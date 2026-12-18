@@ -52,11 +52,17 @@ class ActivitiesService extends ApiService {
     String fromKey,
     String toKey, {
     String? sport,
+    int? sportType,
   }) async {
     const path = '/api/activities';
     final data = await getJsonObject(
       path,
-      query: {'from': fromKey, 'to': toKey, if (sport != null) 'sport': sport},
+      query: {
+        'from': fromKey,
+        'to': toKey,
+        if (sport != null) 'sport': sport,
+        if (sportType != null) 'sportType': '$sportType',
+      },
     );
     return parseModel(path, () {
       final activities = requireList(data, 'activities', path);

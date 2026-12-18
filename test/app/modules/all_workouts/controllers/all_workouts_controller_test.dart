@@ -31,14 +31,24 @@ void main() {
 
   void stubRows(List<ActivityMetric> rows) {
     when(
-      () => activities.fetchRange(any(), any(), sport: any(named: 'sport')),
+      () => activities.fetchRange(
+        any(),
+        any(),
+        sport: any(named: 'sport'),
+        sportType: any(named: 'sportType'),
+      ),
     ).thenAnswer((_) async => rows);
   }
 
   test('loading while the first read runs', () async {
     final gate = Completer<List<ActivityMetric>>();
     when(
-      () => activities.fetchRange(any(), any(), sport: any(named: 'sport')),
+      () => activities.fetchRange(
+        any(),
+        any(),
+        sport: any(named: 'sport'),
+        sportType: any(named: 'sportType'),
+      ),
     ).thenAnswer((_) => gate.future);
     final subject = controller();
 
@@ -90,6 +100,7 @@ void main() {
         '2026-11-01',
         '2026-11-30',
         sport: any(named: 'sport'),
+        sportType: any(named: 'sportType'),
       ),
     ).called(1);
     expect(subject.state, AllWorkoutsState.list);
@@ -163,6 +174,7 @@ void main() {
         any(),
         any(),
         sport: any(named: 'sport'),
+        sportType: any(named: 'sportType'),
       ),
     ).thenAnswer((invocation) async {
       final sport = invocation.namedArguments[#sport] as String?;
@@ -177,6 +189,7 @@ void main() {
         '2026-11-01',
         '2026-11-30',
         sport: 'run',
+        sportType: 1,
       ),
     ).called(1);
     expect(subject.filter.value, AllWorkoutsFilter.run);
@@ -192,6 +205,7 @@ void main() {
         '2026-11-01',
         '2026-11-30',
         sport: 'strength',
+        sportType: 52,
       ),
     ).called(1);
     expect(subject.rows.map((row) => row.id), ['act_strength']);
@@ -211,7 +225,12 @@ void main() {
 
   test('error when the read fails', () async {
     when(
-      () => activities.fetchRange(any(), any(), sport: any(named: 'sport')),
+      () => activities.fetchRange(
+        any(),
+        any(),
+        sport: any(named: 'sport'),
+        sportType: any(named: 'sportType'),
+      ),
     ).thenThrow(StateError('api down'));
 
     final subject = controller();
