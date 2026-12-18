@@ -69,7 +69,7 @@ const List<Sport> sportCatalog = [
     id: 'mountain_hike',
     name: 'Mountain hike',
     family: SportFamily.distance,
-    strapType: 10,
+    strapType: 224,
     gps: true,
   ),
   Sport(
@@ -89,19 +89,21 @@ const List<Sport> sportCatalog = [
     id: 'skiing',
     name: 'Skiing',
     family: SportFamily.distance,
-    strapType: 46,
+    strapType: 12,
     gps: true,
   ),
   Sport(
     id: 'rucking',
     name: 'Rucking',
     family: SportFamily.distance,
+    strapType: 225,
     gps: true,
   ),
   Sport(
     id: 'dog_walking',
     name: 'Dog walking',
     family: SportFamily.distance,
+    strapType: 215,
     gps: true,
   ),
   Sport(
@@ -168,7 +170,7 @@ const List<Sport> sportCatalog = [
     id: 'aerobics',
     name: 'Aerobics',
     family: SportFamily.indoorCardio,
-    strapType: 51,
+    strapType: 109,
   ),
   Sport(
     id: 'dance',
@@ -204,7 +206,7 @@ const List<Sport> sportCatalog = [
     id: 'climbing',
     name: 'Climbing',
     family: SportFamily.strengthIntervals,
-    strapType: 194,
+    strapType: 10,
   ),
   Sport(
     id: 'rock_climbing',
@@ -216,7 +218,6 @@ const List<Sport> sportCatalog = [
     id: 'battle_rope',
     name: 'Battle rope',
     family: SportFamily.strengthIntervals,
-    strapType: 167,
   ),
   Sport(
     id: 'free_training',
@@ -241,7 +242,6 @@ const List<Sport> sportCatalog = [
     id: 'tai_chi',
     name: 'Tai chi',
     family: SportFamily.mindBody,
-    strapType: 100,
   ),
   Sport(
     id: 'football',
@@ -253,7 +253,6 @@ const List<Sport> sportCatalog = [
     id: 'cricket',
     name: 'Cricket',
     family: SportFamily.games,
-    strapType: 78,
   ),
   Sport(
     id: 'basketball',
@@ -280,19 +279,17 @@ const List<Sport> sportCatalog = [
     family: SportFamily.games,
     strapType: 88,
   ),
-  Sport(id: 'squash', name: 'Squash', family: SportFamily.games, strapType: 81),
+  Sport(id: 'squash', name: 'Squash', family: SportFamily.games),
   Sport(id: 'golf', name: 'Golf', family: SportFamily.games, strapType: 83),
   Sport(
     id: 'martial_arts',
     name: 'Martial arts',
     family: SportFamily.other,
-    strapType: 103,
   ),
   Sport(
     id: 'skating',
     name: 'Skating',
     family: SportFamily.other,
-    strapType: 44,
   ),
 ];
 

@@ -31,11 +31,21 @@ Future<AllWorkoutsController> _pump(
 }) async {
   if (fail) {
     when(
-      () => activities.fetchRange(any(), any(), sport: any(named: 'sport')),
+      () => activities.fetchRange(
+        any(),
+        any(),
+        sport: any(named: 'sport'),
+        sportType: any(named: 'sportType'),
+      ),
     ).thenThrow(StateError('api down'));
   } else {
     when(
-      () => activities.fetchRange(any(), any(), sport: any(named: 'sport')),
+      () => activities.fetchRange(
+        any(),
+        any(),
+        sport: any(named: 'sport'),
+        sportType: any(named: 'sportType'),
+      ),
     ).thenAnswer((_) async => rows);
   }
   final connectivity = ConnectivityState()..offline.value = offline;
@@ -193,7 +203,12 @@ void main() {
     final activities = MockAllWorkoutsActivities();
     final gate = Completer<List<ActivityMetric>>();
     when(
-      () => activities.fetchRange(any(), any(), sport: any(named: 'sport')),
+      () => activities.fetchRange(
+        any(),
+        any(),
+        sport: any(named: 'sport'),
+        sportType: any(named: 'sportType'),
+      ),
     ).thenAnswer((_) => gate.future);
 
     final controller = AllWorkoutsController(
@@ -253,7 +268,12 @@ void main() {
     expect(find.text('nothing to show yet'), findsOneWidget);
 
     when(
-      () => activities.fetchRange(any(), any(), sport: any(named: 'sport')),
+      () => activities.fetchRange(
+        any(),
+        any(),
+        sport: any(named: 'sport'),
+        sportType: any(named: 'sportType'),
+      ),
     ).thenAnswer((_) async => _weekRows());
     await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();

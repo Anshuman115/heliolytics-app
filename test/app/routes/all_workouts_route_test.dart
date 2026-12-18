@@ -44,7 +44,12 @@ void main() {
       loadVsUsual: 1.1,
     );
     when(
-      () => activities.fetchRange(any(), any(), sport: any(named: 'sport')),
+      () => activities.fetchRange(
+        any(),
+        any(),
+        sport: any(named: 'sport'),
+        sportType: any(named: 'sportType'),
+      ),
     ).thenAnswer((_) async => [row]);
     Get.put<ActivitiesService>(activities);
     Get.put(ConnectivityState());
@@ -72,7 +77,12 @@ void main() {
     expect(find.text('Outdoor Running'), findsOneWidget);
     expect(find.text('Load 9.6'), findsOneWidget);
     verify(
-      () => activities.fetchRange(any(), any(), sport: any(named: 'sport')),
+      () => activities.fetchRange(
+        any(),
+        any(),
+        sport: any(named: 'sport'),
+        sportType: any(named: 'sportType'),
+      ),
     ).called(1);
   });
 

@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
+import 'package:heliolytics/app/data/models/sport.dart';
 import 'package:heliolytics/app/core/widgets/components/td_dot.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
@@ -85,10 +86,12 @@ class AllWorkoutsController extends GetxController {
     final today = todayDayKey(now: _now());
     final from = shiftDayKey(today, -(windowDays - 1));
     try {
+      final sport = filter.value.sport;
       final rows = await _activities.fetchRange(
         from,
         today,
-        sport: filter.value.sport,
+        sport: sport,
+        sportType: sport == null ? null : sportById(sport)?.strapType,
       );
       if (generation != _generation) return;
       final sorted = [...rows]

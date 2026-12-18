@@ -102,17 +102,32 @@ void main() {
 
     test('fetchRange sends the sport filter when one is chosen', () async {
       final mocked = _mockDio();
+      final requests = <RequestOptions>[];
+      mocked.dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) {
+            requests.add(options);
+            handler.next(options);
+          },
+        ),
+      );
       const route =
-          '$_baseUrl/api/activities?from=2026-07-03&to=2026-08-01&sport=run';
+          '$_baseUrl/api/activities?from=2026-07-03&to=2026-08-01&sport=run&sportType=1';
       mocked.adapter.onGet(route, (server) {
         server.reply(200, {'activities': <dynamic>[]});
       });
 
       final activities = await _service(
         mocked.dio,
-      ).fetchRange('2026-07-03', '2026-08-01', sport: 'run');
+      ).fetchRange('2026-07-03', '2026-08-01', sport: 'run', sportType: 1);
 
       expect(activities, isEmpty);
+      expect(requests.single.uri.queryParameters, {
+        'from': '2026-07-03',
+        'to': '2026-08-01',
+        'sport': 'run',
+        'sportType': '1',
+      });
     });
 
     test('a null activities value is a malformed response', () async {
