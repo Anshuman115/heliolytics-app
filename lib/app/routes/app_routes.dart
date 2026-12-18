@@ -184,6 +184,10 @@ abstract final class Routes {
   static const workoutReady = '/workouts/ready';
   static const workoutLive = '/workouts/live';
 
+  /// Workouts › Heart zones: the max heart rate, its source and the five
+  /// zone edges.
+  static const hrZones = '/workouts/hr-zones';
+
   /// Live workout for every sport family but distance: intervals, indoor
   /// cardio, strength, HIIT, mind and body, and games.
   static const workoutLiveModes = '/workouts/live-modes';

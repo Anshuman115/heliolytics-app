@@ -1,17 +1,21 @@
 import 'dart:convert';
 
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http_mock_adapter/http_mock_adapter.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/utils/hr_zones.dart';
 import 'package:heliolytics/app/data/models/hr_zones.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/api/api_service.dart';
 import 'package:heliolytics/app/data/services/health/hr_zones_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 
 import '../../../../support/hr_zones_support.dart';
 import '../../../../support/memory_settings.dart';
+import '../../../../support/test_api_config.dart';
 
 class _MockProfile extends Mock implements ProfileService {}
 
@@ -244,4 +248,168 @@ void main() {
       );
     });
   });
+
+  group('save', () {
+    test('setting a max sends PUT and updates current to manual', () async {
+      final harness = _SaveHarness();
+      harness.service.current.value = _profile(max: 186, source: 'age');
+
+      final saved = await harness.service.save(maxHrBpm: 185);
+
+      expect(saved.maxHr, 185);
+      expect(saved.source, MaxHrSource.manual);
+      expect(saved.isEstimate, isFalse);
+      expect(harness.service.current.value?.maxHr, 185);
+      expect(harness.service.current.value?.source, MaxHrSource.manual);
+      expect(testSettings.getInt(HrZonesService.manualKey), 185);
+      expect(harness.sentBody, {'maxHrBpm': 185, 'zoneStartsPct': null});
+    });
+
+    test('the usual 50 to 90 zones send zoneStartsPct null', () async {
+      final harness = _SaveHarness();
+      harness.service.current.value = _profile(max: 186, source: 'age');
+
+      await harness.service.save(
+        maxHrBpm: 186,
+        zoneStartsPct: defaultZoneStartsPct,
+      );
+
+      expect(harness.sentBody, {'maxHrBpm': 186, 'zoneStartsPct': null});
+    });
+
+    test('custom zones send five whole percentages', () async {
+      final harness = _SaveHarness();
+      harness.service.current.value = _profile(max: 186, source: 'age');
+
+      final saved = await harness.service.save(
+        maxHrBpm: null,
+        zoneStartsPct: [50, 60, 75, 80, 90],
+      );
+
+      expect(harness.sentBody, {
+        'maxHrBpm': null,
+        'zoneStartsPct': [50, 60, 75, 80, 90],
+      });
+      expect(saved.maxHr, 186);
+      expect(saved.source, MaxHrSource.age);
+      expect(saved.zoneStartsPct, [50, 60, 75, 80, 90]);
+    });
+
+    test('a 4xx throws the server message and keeps current', () async {
+      final harness = _SaveHarness(
+        failStatus: 422,
+        failCode: 'invalid_zone_starts',
+        failMessage: 'Zone starts must be at least 2 bpm apart',
+      );
+      harness.service.current.value = _profile(max: 186, source: 'age');
+
+      await expectLater(
+        harness.service.save(
+          maxHrBpm: null,
+          zoneStartsPct: [50, 60, 75, 80, 90],
+        ),
+        throwsA(
+          isA<ApiException>()
+              .having((e) => e.statusCode, 'status', 422)
+              .having(
+                (e) => e.message,
+                'message',
+                'Zone starts must be at least 2 bpm apart',
+              ),
+        ),
+      );
+      expect(harness.service.current.value?.maxHr, 186);
+      expect(harness.service.current.value?.zoneStartsPct, defaultZoneStartsPct);
+    });
+
+    test('clearing the max removes the manual value and uses the age', () async {
+      final harness = _SaveHarness();
+      harness.service.current.value = _profile(max: 185, source: 'manual');
+      await testSettings.set(HrZonesService.manualKey, 185);
+
+      final saved = await harness.service.save(maxHrBpm: null);
+
+      expect(harness.sentBody, {'maxHrBpm': null, 'zoneStartsPct': null});
+      expect(saved.source, MaxHrSource.age);
+      expect(saved.maxHr, 187);
+      expect(testSettings.getInt(HrZonesService.manualKey), isNull);
+    });
+
+    test('rejects a max outside 120 to 230 and bad zone starts', () async {
+      final harness = _SaveHarness();
+      harness.service.current.value = _profile(max: 120, source: 'age');
+
+      await expectLater(
+        harness.service.save(maxHrBpm: 119),
+        throwsArgumentError,
+      );
+      await expectLater(
+        harness.service.save(maxHrBpm: 231),
+        throwsArgumentError,
+      );
+      await expectLater(
+        harness.service.save(zoneStartsPct: [50, 51, 52, 70, 80]),
+        throwsArgumentError,
+      );
+      expect(harness.sentBody, isNull);
+    });
+  });
+}
+
+HrZoneProfile _profile({required int max, required String source}) =>
+    HrZoneProfile(
+      maxHr: max,
+      source: MaxHrSource.values.byName(source),
+      fromServer: source != 'age',
+      revision: 42,
+    );
+
+class _SaveHarness {
+  _SaveHarness({this.failStatus, this.failCode, this.failMessage}) {
+    when(() => profile.fetchProfile()).thenAnswer(
+      (_) async => UserProfileDetails(
+        birthDate: DateTime.utc(_today.year - 30, 1, 1),
+      ),
+    );
+    final dio = Dio(BaseOptions(validateStatus: (_) => true));
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          final raw = options.data;
+          if (raw is List<int>) {
+            sentBody =
+                jsonDecode(utf8.decode(raw)) as Map<String, dynamic>;
+          }
+          handler.next(options);
+        },
+      ),
+    );
+    adapter = DioAdapter(dio: dio);
+    adapter.onPut(
+      'https://example.test${HrZonesService.path}',
+      (server) {
+        if (failStatus == null) return server.reply(204, null);
+        return server.reply(failStatus!, {
+          'error': {'code': failCode, 'message': failMessage},
+        });
+      },
+      data: Matchers.any,
+    );
+    api = ApiService(testApiConfig, dio: dio);
+  }
+
+  final _MockProfile profile = _MockProfile();
+  late final ApiService api;
+  late final DioAdapter adapter;
+  Map<String, dynamic>? sentBody;
+  final int? failStatus;
+  final String? failCode;
+  final String? failMessage;
+
+  late final HrZonesService service = HrZonesService(
+    api: api,
+    profile: profile,
+    settings: testSettings,
+    now: () => _today,
+  );
 }

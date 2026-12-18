@@ -75,6 +75,16 @@ int _zoneFor(int bpm, List<int> bounds) {
 /// The five zone start percentages every profile begins with.
 const List<double> defaultZoneStartsPct = [50, 60, 70, 80, 90];
 
+/// True when [starts] are the five usual 50 to 90 zones, which the server
+/// stores as no custom value.
+bool isDefaultZoneStarts(List<double> starts) {
+  if (starts.length != defaultZoneStartsPct.length) return false;
+  for (var i = 0; i < starts.length; i++) {
+    if (starts[i] != defaultZoneStartsPct[i]) return false;
+  }
+  return true;
+}
+
 /// A heart rate outside this range is not a reading (30 to 230 bpm).
 const int minValidBpm = 30;
 const int maxValidBpm = 230;
@@ -154,7 +164,7 @@ class HrZoneModel {
   final List<double> startsPct;
 
   /// The first bpm of [zone], 1 to 5.
-  int startBpm(int zone) => (startsPct[zone - 1] * maxHr / 100 - 0.001).ceil();
+  int startBpm(int zone) => zoneStartBpmForPct(startsPct[zone - 1], maxHr);
 
   /// The last bpm of [zone], or null for the open fifth zone.
   int? endBpm(int zone) => zone >= 5 ? null : startBpm(zone + 1) - 1;
@@ -175,4 +185,78 @@ class HrZoneModel {
     if (bpm == null || !isValidBpm(bpm)) return null;
     return zoneOf(bpm) ?? 1;
   }
+}
+
+/// The bpm that starts a zone at [pct] percent of [maxHr].
+int zoneStartBpmForPct(double pct, int maxHr) =>
+    (pct * maxHr / 100 - 0.001).ceil();
+
+/// True when [startsPct] are five whole percentages that are valid for
+/// [maxHr]: the shared percentage rules, adjacent zone starts at least 2 bpm
+/// apart, and the last start below [maxHr].
+bool validZoneStartsForMax(List<double> startsPct, int maxHr) {
+  if (!validZoneStarts(startsPct)) return false;
+  for (final pct in startsPct) {
+    if ((pct - pct.roundToDouble()).abs() > 1e-9) return false;
+  }
+  final starts = [
+    for (final pct in startsPct) zoneStartBpmForPct(pct, maxHr),
+  ];
+  for (var i = 1; i < starts.length; i++) {
+    if (starts[i] - starts[i - 1] < 2) return false;
+  }
+  return starts.last < maxHr;
+}
+
+/// The whole percentage from 30 to 99 whose zone starts at [startBpm] for
+/// [maxHr].
+///
+/// The percentages around the exact ratio are tried and the lowest one whose
+/// zone start equals [startBpm] wins. When no whole percentage lands on it
+/// (possible at a high maximum), the nearest zone start wins, ties to the
+/// lower percentage.
+int zoneStartPctForBpm({required int startBpm, required int maxHr}) {
+  final exact = startBpm * 100 / maxHr;
+  final candidates = <int>{
+    for (var pct = exact.floor() - 2; pct <= exact.ceil() + 2; pct++) pct,
+  }.where((pct) => pct >= 30 && pct < 100).toList()
+    ..sort();
+  if (candidates.isEmpty) return exact.clamp(30, 99).round();
+  for (final pct in candidates) {
+    if (zoneStartBpmForPct(pct.toDouble(), maxHr) == startBpm) return pct;
+  }
+  var best = candidates.first;
+  for (final pct in candidates.skip(1)) {
+    final gap = (zoneStartBpmForPct(pct.toDouble(), maxHr) - startBpm).abs();
+    final bestGap =
+        (zoneStartBpmForPct(best.toDouble(), maxHr) - startBpm).abs();
+    if (gap < bestGap || (gap == bestGap && pct < best)) best = pct;
+  }
+  return best;
+}
+
+/// The whole percentage that starts the zone after an upper edge of
+/// [edgeBpm]: the next zone starts one bpm above the edge (135 stores the
+/// start 136).
+int zoneStartPctForUpperEdge({required int edgeBpm, required int maxHr}) =>
+    zoneStartPctForBpm(startBpm: edgeBpm + 1, maxHr: maxHr);
+
+/// Converts five draft zone start bpms to whole percentages for [maxHr],
+/// keeping them strictly rising.
+List<int> zoneStartsPctForStartsBpm({
+  required List<int> startsBpm,
+  required int maxHr,
+}) {
+  final pcts = [
+    for (final bpm in startsBpm)
+      zoneStartPctForBpm(startBpm: bpm, maxHr: maxHr),
+  ];
+  for (var i = 1; i < pcts.length; i++) {
+    if (pcts[i] <= pcts[i - 1]) pcts[i] = pcts[i - 1] + 1;
+  }
+  if (pcts.isNotEmpty && pcts.last >= 100) pcts[pcts.length - 1] = 99;
+  for (var i = pcts.length - 2; i >= 0; i--) {
+    if (pcts[i] >= pcts[i + 1]) pcts[i] = pcts[i + 1] - 1;
+  }
+  return pcts;
 }

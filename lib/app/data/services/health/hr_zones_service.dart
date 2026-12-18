@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/core/utils/hr_zones.dart';
 import 'package:heliolytics/app/data/models/hr_zones.dart';
+import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/api_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/storage/settings_store.dart';
@@ -58,6 +59,100 @@ class HrZonesService extends GetxService {
   /// Resolves the profile now. A call while one is running joins it.
   Future<HrZoneProfile> resolve() =>
       _resolving ??= _resolve().whenComplete(() => _resolving = null);
+
+  /// Saves the manual maximum and the five zone starts to
+  /// `PUT /api/hr-zones`, then updates [current] so Ready, Live and the
+  /// recorder use them at once.
+  ///
+  /// [maxHrBpm] null clears the owner's manual maximum; a manual maximum is
+  /// 120 to 230 bpm. [zoneStartsPct] null stores the usual 50 to 90 zones;
+  /// otherwise it must be five whole, rising percentages, the first at least
+  /// 30 and the last below 100, with adjacent zone starts at least 2 bpm
+  /// apart and the last start below the maximum. A rejected save throws
+  /// [ApiException] with the server's message and leaves [current] as it was.
+  Future<HrZoneProfile> save({
+    int? maxHrBpm,
+    List<double>? zoneStartsPct,
+  }) async {
+    if (maxHrBpm != null &&
+        (maxHrBpm < minManualMaxHr || maxHrBpm > maxManualMaxHr)) {
+      throw ArgumentError.value(maxHrBpm, 'maxHrBpm', 'must be 120 to 230');
+    }
+    final starts = zoneStartsPct;
+    if (starts != null) {
+      final maxHr = maxHrBpm ?? current.value?.maxHr ?? defaultMaxHrFallback;
+      if (!validZoneStartsForMax(starts, maxHr)) {
+        throw ArgumentError.value(
+          starts,
+          'zoneStartsPct',
+          'must be five whole, rising percentages that fit maxHr',
+        );
+      }
+    }
+    final startsPayload =
+        starts == null || isDefaultZoneStarts(starts)
+        ? null
+        : [for (final pct in starts) pct.round()];
+    final request = await _api.buildJsonPut(path, {
+      'maxHrBpm': maxHrBpm,
+      'zoneStartsPct': startsPayload,
+    });
+    final response = await _api.send(request);
+    final status = response.statusCode;
+    if (status == null || status < 200 || status >= 300) {
+      throw ApiException.forResponse(path: path, response: response);
+    }
+    return _applySaved(
+      maxHrBpm: maxHrBpm,
+      zoneStartsPct: starts == null || startsPayload == null
+          ? defaultZoneStartsPct
+          : [for (final pct in starts) pct.toDouble()],
+    );
+  }
+
+  Future<HrZoneProfile> _applySaved({
+    required int? maxHrBpm,
+    required List<double> zoneStartsPct,
+  }) async {
+    final existing = current.value;
+    final HrZoneProfile next;
+    if (maxHrBpm != null) {
+      await _settings.set(manualKey, maxHrBpm);
+      next = HrZoneProfile(
+        maxHr: maxHrBpm,
+        source: MaxHrSource.manual,
+        zoneStartsPct: zoneStartsPct,
+        revision: existing?.revision,
+        fromServer: true,
+      );
+    } else {
+      await _settings.remove(manualKey);
+      if (existing != null && existing.source != MaxHrSource.manual) {
+        next = HrZoneProfile(
+          maxHr: existing.maxHr,
+          source: existing.source,
+          zoneStartsPct: zoneStartsPct,
+          revision: existing.revision,
+          fromServer: existing.fromServer,
+        );
+      } else {
+        final local = await _local();
+        next = HrZoneProfile(
+          maxHr: local.maxHr,
+          source: local.source,
+          zoneStartsPct: zoneStartsPct,
+          revision: existing?.revision,
+        );
+      }
+    }
+    if (next.fromServer) {
+      await _settings.set(cacheKey, jsonEncode(next.toJson()));
+    } else {
+      await _settings.remove(cacheKey);
+    }
+    current.value = next;
+    return next;
+  }
 
   Future<HrZoneProfile> _resolve() async {
     final cached = _readCache();
