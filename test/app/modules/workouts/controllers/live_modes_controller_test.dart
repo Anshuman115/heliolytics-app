@@ -608,6 +608,38 @@ void main() {
       expect(controller.sessionState, WorkoutSessionState.finished);
     });
 
+    test('ending a saved workout opens its summary', () async {
+      String? opened;
+      final harness = LiveModesFixture.create(openSummary: (id) => opened = id);
+      await harness.controller.load();
+      when(() => harness.uploader.upsert(any(), any())).thenAnswer((
+        invocation,
+      ) async {
+        final session =
+            invocation.positionalArguments[1] as WorkoutSession;
+        return session.copyWith(id: 'act_saved');
+      });
+
+      await harness.controller.stop();
+
+      expect(harness.controller.sessionState, WorkoutSessionState.finished);
+      expect(opened, 'act_saved');
+    });
+
+    test('an unsaved finished workout does not open a summary', () async {
+      String? opened;
+      final harness = LiveModesFixture.create(
+        uploadFails: true,
+        openSummary: (id) => opened = id,
+      );
+      await harness.controller.load();
+
+      await harness.controller.stop();
+
+      expect(harness.controller.notSaved.value, isTrue);
+      expect(opened, isNull);
+    });
+
     test('a failed upload is kept for a retry', () async {
       final harness = await _loaded(uploadFails: true);
       final controller = harness.controller;

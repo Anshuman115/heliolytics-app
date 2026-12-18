@@ -115,6 +115,22 @@ void main() {
       expect(bareJson.containsKey('trainingLoad'), isFalse);
     });
 
+    test('sport 223 names Activity and an unknown id names Activity <id>', () {
+      final strap = ActivityDetail.fromJson({
+        ..._json,
+        'sportName': '',
+        'sportType': 223,
+      });
+      final unknown = ActivityDetail.fromJson({
+        ..._json,
+        'sportName': '',
+        'sportType': 9999,
+      });
+
+      expect(strap.title, 'Activity');
+      expect(unknown.title, 'Activity 9999');
+    });
+
     test('a set without an exercise omits the key', () {
       final detail = ActivityDetail.fromJson({
         ..._json,

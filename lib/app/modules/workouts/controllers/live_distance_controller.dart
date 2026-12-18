@@ -17,6 +17,7 @@ import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_setup_storage.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 
 /// The Live · distance frames OpenPencil draws, highest priority first:
 ///
@@ -65,6 +66,7 @@ class LiveDistanceController extends GetxController {
     DateTime Function()? now,
     Future<bool> Function()? locationAllowed,
     Future<bool> Function()? requestLocationPermission,
+    void Function(String id)? openSummary,
   }) : _recorder = recorder,
        _liveHr = liveHr,
        _band = band,
@@ -74,7 +76,8 @@ class LiveDistanceController extends GetxController {
        _now = now ?? DateTime.now,
        _locationAllowed = locationAllowed ?? _defaultLocationAllowed,
        _requestLocationPermission =
-           requestLocationPermission ?? _defaultRequestLocationPermission {
+           requestLocationPermission ?? _defaultRequestLocationPermission,
+       _openSummary = openSummary ?? _defaultOpenSummary {
     setup = Rx<WorkoutSetup>(WorkoutSetup.defaultsFor(sport));
     live = Rx<LiveHrState>(_liveHr.state.value);
     dayKey = todayDayKey(now: _now());
@@ -98,6 +101,13 @@ class LiveDistanceController extends GetxController {
   final DateTime Function() _now;
   final Future<bool> Function() _locationAllowed;
   final Future<bool> Function() _requestLocationPermission;
+
+  /// Opens the summary of the workout once its upload is saved.
+  final void Function(String id) _openSummary;
+
+  static void _defaultOpenSummary(String id) {
+    unawaited(Get.offNamed<void>(Routes.workoutSummary(id)));
+  }
 
   late final Rx<WorkoutSetup> setup;
   late final Rx<LiveHrState> live;
@@ -360,12 +370,13 @@ class LiveDistanceController extends GetxController {
     if (value != null) lapMarked.value = true;
   }
 
-  /// Ends the workout.
+  /// Ends the workout, then opens its summary when the upload is saved.
   Future<void> stop() async {
     _holdStartedAt = null;
     holdActive.value = false;
     holdProgress.value = 1;
     await _recorder.stop();
+    _openSavedSummary();
   }
 
   /// Uploads the current session again after a failed upload.
@@ -380,6 +391,20 @@ class LiveDistanceController extends GetxController {
     holdActive.value = false;
     holdProgress.value = 1;
     await _recorder.stopAtStill();
+    _openSavedSummary();
+  }
+
+  /// Opens the finished workout's summary when the server stored it and
+  /// returned its id. An unsaved workout stays on the live page with the
+  /// not-saved banner.
+  void _openSavedSummary() {
+    if (_recorder.notSaved.value) return;
+    final value = _recorder.current;
+    if (value == null) return;
+    if (value.session.state != WorkoutSessionState.finished) return;
+    final id = value.session.id;
+    if (id == null || id.isEmpty) return;
+    _openSummary(id);
   }
 
   void dismissLapMark() => lapMarked.value = false;

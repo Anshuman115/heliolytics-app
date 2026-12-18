@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
@@ -8,9 +9,10 @@ import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/modules/day/controllers/day_controller.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 
-/// The day's activities card: the caption and count, and one row per
-/// activity. An empty day shows the outlined empty block instead.
+/// The day's activities card: the caption and count, the All entry, and one
+/// row per activity. An empty day shows the outlined empty block instead.
 class DayActivitiesCard extends StatelessWidget {
   const DayActivitiesCard({super.key, required this.controller});
 
@@ -56,6 +58,11 @@ class DayActivitiesCard extends StatelessWidget {
                   fontWeight: TdWeight.fwBold,
                   color: colors.mut,
                 ),
+              ),
+              TdPill(
+                label: 'All',
+                tone: PillTone.well,
+                onTap: () => Get.toNamed<void>(Routes.allWorkouts),
               ),
             ],
           ),

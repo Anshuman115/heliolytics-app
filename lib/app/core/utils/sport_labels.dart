@@ -1,6 +1,7 @@
 /// Zepp OS workout subType label — mirrors backend sport_names.
 String sportLabel(int id) {
   if (id == 0) return 'Workout';
+  if (id == 223) return 'Activity';
   return _labels[id] ?? 'Activity $id';
 }
 

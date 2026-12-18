@@ -188,6 +188,9 @@ abstract final class Routes {
   /// cardio, strength, HIIT, mind and body, and games.
   static const workoutLiveModes = '/workouts/live-modes';
 
+  /// Workouts › All workouts, opened from the Day page activities list.
+  static const allWorkouts = '/workouts/all';
+
   /// Workouts › Workout summary, with the served activity id in the path:
   /// /workouts/summary/act_01J.
   static const workoutSummaryPattern = '/workouts/summary/:$idParam';

@@ -15,12 +15,17 @@ class ActivitiesService extends ApiService {
   Future<List<ActivityMetric>> fetchDay(String dayKey) =>
       fetchRange(dayKey, dayKey);
 
-  /// Activities whose day is in the inclusive range [fromKey] to [toKey].
-  Future<List<ActivityMetric>> fetchRange(String fromKey, String toKey) async {
+  /// Activities whose day is in the inclusive range [fromKey] to [toKey],
+  /// optionally narrowed to one sport.
+  Future<List<ActivityMetric>> fetchRange(
+    String fromKey,
+    String toKey, {
+    String? sport,
+  }) async {
     const path = '/api/activities';
     final data = await getJsonObject(
       path,
-      query: {'from': fromKey, 'to': toKey},
+      query: {'from': fromKey, 'to': toKey, if (sport != null) 'sport': sport},
     );
     return parseModel(path, () {
       final activities = requireList(data, 'activities', path);
