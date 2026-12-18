@@ -71,11 +71,24 @@ class AllWorkoutsController extends GetxController {
   final activities = <ActivityMetric>[].obs;
 
   int _generation = 0;
+  StreamSubscription<String>? _activityChanges;
 
   @override
   void onInit() {
     super.onInit();
+    _activityChanges = _activities.changes.listen((changed) {
+      if (changed.compareTo(fromKey) < 0 || changed.compareTo(todayKey) > 0) {
+        return;
+      }
+      unawaited(load());
+    });
     unawaited(load());
+  }
+
+  @override
+  void onClose() {
+    unawaited(_activityChanges?.cancel());
+    super.onClose();
   }
 
   /// Reads the 30 days ending today, narrowed by the selected sport.
@@ -151,6 +164,16 @@ class AllWorkoutsController extends GetxController {
       for (final dayKey in order)
         AllWorkoutsDayGroup(dayKey: dayKey, rows: byDay[dayKey]!),
     ];
+  }
+
+  /// The sport the add sheet starts on: the newest visible row's sport, or
+  /// Free training when the window has no row.
+  String get addSportId {
+    for (final row in rows) {
+      final id = row.sportId ?? row.sport?.id;
+      if (id != null && id.isNotEmpty) return id;
+    }
+    return 'free_training';
   }
 
   /// The hero's 30-day count of visible rows.

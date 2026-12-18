@@ -6,6 +6,7 @@ import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/data/models/activity_detail.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
+import 'package:heliolytics/app/data/models/edit_workout_request.dart';
 import 'package:heliolytics/app/data/models/hr_sample.dart';
 import 'package:heliolytics/app/data/models/recovery_time_summary.dart';
 import 'package:heliolytics/app/data/models/sport.dart';
@@ -14,6 +15,7 @@ import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/recovery_time_summary_service.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 
 /// The Workout summary states OpenPencil draws.
 enum WorkoutSummaryState {
@@ -85,11 +87,23 @@ class WorkoutSummaryController extends GetxController {
   List<HeartRateSample> _mindSamples = const [];
   bool _mindSamplesFailed = false;
   int _generation = 0;
+  StreamSubscription<String>? _activityChanges;
 
   @override
   void onInit() {
     super.onInit();
+    _activityChanges = _activities.changes.listen((changed) {
+      final key = detail.value?.dayKey ?? _lastGood?.dayKey;
+      if (key == null || changed != key) return;
+      unawaited(load());
+    });
     unawaited(load());
+  }
+
+  @override
+  void onClose() {
+    unawaited(_activityChanges?.cancel());
+    super.onClose();
   }
 
   /// Reads the workout detail and, in parallel, the day's hand notes. A mind
@@ -157,6 +171,36 @@ class WorkoutSummaryController extends GetxController {
     }
     if (_isMind(loaded)) return WorkoutSummaryState.mind;
     return WorkoutSummaryState.run;
+  }
+
+  /// Opens Edit workout to trim the recorded workout's times.
+  void openEdit() {
+    final loaded = detail.value;
+    if (loaded == null) return;
+    Get.toNamed<void>(
+      Routes.editWorkout,
+      arguments: EditWorkoutRequest.trim(
+        id: loaded.id ?? id,
+        dayKey: loaded.dayKey,
+        start: loaded.startedAt,
+        end: loaded.endedAt,
+        maxHr: loaded.maxHr,
+        samples: _mindSamples,
+      ),
+    );
+  }
+
+  /// Opens the delete confirm over the workout summary.
+  void openDelete() {
+    final loaded = detail.value;
+    if (loaded == null) return;
+    Get.toNamed<void>(
+      Routes.editWorkout,
+      arguments: EditWorkoutRequest.delete(
+        id: loaded.id ?? id,
+        dayKey: loaded.dayKey,
+      ),
+    );
   }
 
   /// Opens the Load info sheet.

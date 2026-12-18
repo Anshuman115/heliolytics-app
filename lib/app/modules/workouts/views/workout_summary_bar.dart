@@ -16,6 +16,7 @@ class WorkoutSummaryBar extends StatelessWidget {
     required this.title,
     required this.onBack,
     this.showEdit = false,
+    this.onEdit,
   });
 
   final String title;
@@ -24,13 +25,17 @@ class WorkoutSummaryBar extends StatelessWidget {
   /// OpenPencil draws the pencil on the strength, mind and no-heart-rate frames.
   final bool showEdit;
 
+  /// Opens Edit workout for this workout.
+  final VoidCallback? onEdit;
+
   @override
   Widget build(BuildContext context) {
     return TdBackBar(
       title: title,
       onBack: onBack,
       actions: [
-        if (showEdit) const TdIconButton(icon: TdIcons.pencil, iconSize: 17),
+        if (showEdit)
+          TdIconButton(icon: TdIcons.pencil, iconSize: 17, onPressed: onEdit),
         const TdIconButton(icon: TdIcons.share2, iconSize: 17),
       ],
     );

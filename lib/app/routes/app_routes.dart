@@ -1,3 +1,4 @@
+import 'package:heliolytics/app/data/models/edit_workout_request.dart';
 import 'package:heliolytics/app/data/models/sport.dart';
 import 'package:heliolytics/app/data/services/api/api_path.dart';
 
@@ -198,6 +199,11 @@ abstract final class Routes {
   /// Workouts › Workout summary, with the served activity id in the path:
   /// /workouts/summary/act_01J.
   static const workoutSummaryPattern = '/workouts/summary/:$idParam';
+
+  /// Workouts › Edit workout: trim, add, suggested, delete confirm and the
+  /// saved toast over the page it was opened from. The mode and data ride as
+  /// the route argument, an [EditWorkoutRequest].
+  static const editWorkout = '/workouts/edit';
 
   static String workoutSummary(String id) =>
       '/workouts/summary/${ApiPath.segment(id)}';

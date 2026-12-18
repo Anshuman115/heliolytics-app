@@ -11,6 +11,7 @@ import 'package:heliolytics/app/core/utils/hr_zones.dart';
 import 'package:heliolytics/app/data/models/activity_detail.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
+import 'package:heliolytics/app/data/models/edit_workout_request.dart';
 import 'package:heliolytics/app/data/models/hr_sample.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
@@ -99,10 +100,22 @@ class ActivityController extends GetxController {
   /// The day's heart rate inside the workout's span, for the chart.
   final RxList<HeartRateSample> samples = <HeartRateSample>[].obs;
 
+  StreamSubscription<String>? _activityChanges;
+
   @override
   void onInit() {
     super.onInit();
+    _activityChanges = _activities.changes.listen((changed) {
+      if (changed != dayKey) return;
+      unawaited(load());
+    });
     unawaited(load());
+  }
+
+  @override
+  void onClose() {
+    unawaited(_activityChanges?.cancel());
+    super.onClose();
   }
 
   /// Reads the day's workout, its detail and the heart rate it covers.
@@ -278,6 +291,24 @@ class ActivityController extends GetxController {
   }
 
   static const String _dash = '\u2014';
+
+  /// Opens Edit workout to trim the recorded workout's times.
+  void openEdit() {
+    final loaded = detail.value;
+    final id = loaded?.id ?? selected.value?.id;
+    if (loaded == null || id == null) return;
+    Get.toNamed<void>(
+      Routes.editWorkout,
+      arguments: EditWorkoutRequest.trim(
+        id: id,
+        dayKey: loaded.dayKey,
+        start: loaded.startedAt,
+        end: loaded.endedAt,
+        maxHr: loaded.maxHr,
+        samples: samples.toList(),
+      ),
+    );
+  }
 
   /// Closes the page: back where it came from, or the day it belongs to.
   void close() {

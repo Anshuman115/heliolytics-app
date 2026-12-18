@@ -149,6 +149,8 @@ import 'package:heliolytics/app/modules/health_metrics/views/breathing_view.dart
 import 'package:heliolytics/app/modules/health_metrics/views/your_normal_view.dart';
 import 'package:heliolytics/app/modules/all_workouts/bindings/all_workouts_binding.dart';
 import 'package:heliolytics/app/modules/all_workouts/views/all_workouts_view.dart';
+import 'package:heliolytics/app/modules/edit_workout/bindings/edit_workout_binding.dart';
+import 'package:heliolytics/app/modules/edit_workout/views/edit_workout_view.dart';
 import 'package:heliolytics/app/modules/workouts/bindings/live_distance_binding.dart';
 import 'package:heliolytics/app/modules/workouts/bindings/live_modes_binding.dart';
 import 'package:heliolytics/app/modules/workouts/bindings/ready_binding.dart';
@@ -498,6 +500,22 @@ abstract final class AppPages {
       Routes.allWorkouts,
       () => const AllWorkoutsView(),
       binding: AllWorkoutsBinding(),
+    ),
+    // The edit sheets are drawn over the page they were opened from, so the
+    // route keeps the page beneath it alive and adds no transition.
+    GetPage<void>(
+      name: Routes.editWorkout,
+      page: () => const EditWorkoutView(),
+      binding: EditWorkoutBinding(),
+      opaque: false,
+      transition: Transition.noTransition,
+      // A full-screen dialog keeps the page beneath from playing its exit
+      // transition, which on Android fades it out and leaves a bare scrim.
+      fullscreenDialog: true,
+      middlewares: [
+        SetupGateMiddleware(),
+        RouteParamsMiddleware(Routes.editWorkout),
+      ],
     ),
     _page(
       Routes.workoutSportChooser,

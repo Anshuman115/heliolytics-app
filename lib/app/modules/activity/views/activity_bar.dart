@@ -10,12 +10,20 @@ import 'package:heliolytics/app/core/widgets/td_icons.dart';
 /// The page's top row: the back button, the title, the share entry and, on a
 /// workout, the edit entry.
 class ActivityBar extends StatelessWidget {
-  const ActivityBar({super.key, required this.onBack, this.showEdit = false});
+  const ActivityBar({
+    super.key,
+    required this.onBack,
+    this.showEdit = false,
+    this.onEdit,
+  });
 
   final VoidCallback onBack;
 
   /// OpenPencil draws the pencil only on a workout with a recorded detail.
   final bool showEdit;
+
+  /// Opens Edit workout for the workout on the page.
+  final VoidCallback? onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -26,15 +34,19 @@ class ActivityBar extends StatelessWidget {
       actions: [
         const TdIconButton(icon: TdIcons.share2),
         if (showEdit)
-          Container(
-            width: TdSize.sp32,
-            height: TdSize.sp32,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: colors.card,
-              borderRadius: BorderRadius.circular(TdSize.rXl),
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onEdit,
+            child: Container(
+              width: TdSize.sp32,
+              height: TdSize.sp32,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: colors.card,
+                borderRadius: BorderRadius.circular(TdSize.rXl),
+              ),
+              child: Icon(TdIcons.pencil, size: TdSize.sp16, color: colors.ink),
             ),
-            child: Icon(TdIcons.pencil, size: TdSize.sp16, color: colors.ink),
           ),
       ],
     );

@@ -24,7 +24,11 @@ mixin WorkoutSummaryServiceLifecycle {
 
 class MockWorkoutSummaryActivities extends Mock
     with WorkoutSummaryServiceLifecycle
-    implements ActivitiesService {}
+    implements ActivitiesService {
+  MockWorkoutSummaryActivities() {
+    when(() => changes).thenAnswer((_) => const Stream<String>.empty());
+  }
+}
 
 class MockWorkoutSummaryNotes extends Mock
     with WorkoutSummaryServiceLifecycle
