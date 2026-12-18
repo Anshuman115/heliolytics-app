@@ -154,6 +154,25 @@ class WorkoutOfflineBanner extends StatelessWidget {
   }
 }
 
+/// The not-saved strip: the workout is still on the phone, with its retry.
+class WorkoutNotSavedBanner extends StatelessWidget {
+  const WorkoutNotSavedBanner({super.key, required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return TdBanner(
+      size: TdBannerSize.compact,
+      icon: TdIcons.triangleAlert,
+      title: WorkoutSummaryCopy.notSavedTitle,
+      subtitle: WorkoutSummaryCopy.notSavedBody,
+      actionLabel: WorkoutSummaryCopy.retry,
+      onAction: onRetry,
+    );
+  }
+}
+
 /// The icon OpenPencil gives the sport: footprints for a run, the dumbbell for a
 /// strength session, the leaf for a mind session, the bolt for rounds.
 IconData sportIcon(String title, int? sportType) {

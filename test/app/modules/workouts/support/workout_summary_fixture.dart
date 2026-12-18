@@ -3,19 +3,25 @@ import 'dart:async';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:heliolytics/app/core/utils/workout_hr_stats.dart';
 import 'package:heliolytics/app/data/models/activity_detail.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/hr_sample.dart';
 import 'package:heliolytics/app/data/models/recovery_time.dart';
 import 'package:heliolytics/app/data/models/recovery_time_summary.dart';
+import 'package:heliolytics/app/data/models/workout_session.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/recovery_time_summary_service.dart';
+import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
+import 'package:heliolytics/app/data/services/workouts/workout_session_service.dart';
 import 'package:heliolytics/app/modules/workouts/controllers/workout_summary_controller.dart';
+
+import '../../../../support/hr_zones_support.dart';
 
 mixin WorkoutSummaryServiceLifecycle {
   final onStart = InternalFinalCallback<void>(callback: () {});
@@ -41,6 +47,15 @@ class MockWorkoutSummarySeries extends Mock
 class MockWorkoutSummaryRecovery extends Mock
     with WorkoutSummaryServiceLifecycle
     implements RecoveryTimeSummaryService {}
+
+class MockWorkoutSummaryUploader extends Mock
+    implements WorkoutSessionService {}
+
+WorkoutSession _summaryFallbackSession() => WorkoutSession(
+  sportId: 'run',
+  state: WorkoutSessionState.finished,
+  startedAt: DateTime.utc(2026, 1, 1),
+);
 
 /// Fixed clock: 2026-12-11 06:00 UTC (11:30 IST).
 DateTime workoutSummaryNow() => DateTime.utc(2026, 12, 11, 6);
@@ -201,6 +216,74 @@ RecoveryTimeSummary recoverySummaryFor(String dayKey, {int hoursLeft = 18}) =>
       ),
     );
 
+/// The finished run the 10 not-saved frame draws, as the phone holds it.
+WorkoutRecording workoutSummaryLocalRecording() {
+  final start = DateTime.utc(2026, 12, 11, 1, 40); // 07:10 IST.
+  const splitSecs = [440, 432, 425, 418, 412, 406];
+  const splitHr = [140, 140, 140, 155, 155, 176];
+  final points = <WorkoutTrackPoint>[
+    WorkoutTrackPoint(
+      at: start,
+      lat: 12.9710,
+      lng: 77.5940,
+      accM: 4,
+      hr: 140,
+      distanceM: 0,
+    ),
+  ];
+  var elapsed = 0;
+  var distance = 0;
+  for (var index = 0; index < splitSecs.length; index++) {
+    elapsed += splitSecs[index];
+    distance += 1000;
+    points.add(
+      WorkoutTrackPoint(
+        at: start.add(Duration(seconds: elapsed)),
+        lat: 12.9710 + index * 0.005,
+        lng: 77.5940 + index * 0.005,
+        accM: 4,
+        hr: splitHr[index],
+        distanceM: distance,
+      ),
+    );
+  }
+  final session = WorkoutSession(
+    sportId: 'run',
+    sportFamily: WorkoutSportFamily.distance,
+    state: WorkoutSessionState.finished,
+    startedAt: start,
+    endedAt: start.add(const Duration(seconds: 2538)),
+    distanceM: 6000,
+    paceSecPerKm: 423,
+    elapsedSec: 2538,
+    steps: 6120,
+    gps: points,
+    hrSamples: [
+      WorkoutHrSample(
+        at: start.add(const Duration(seconds: 60)),
+        hr: 140,
+      ),
+    ],
+  );
+  return WorkoutRecording(
+    session: session,
+    zones: testHrZoneProfile,
+    body: const WorkoutBody(weightKg: 70, ageYears: 30, male: true),
+    gpsAccuracyM: 4,
+    findingGps: false,
+    autoPauseAfter: const Duration(minutes: 8),
+    stillSince: start.add(const Duration(seconds: 2538)),
+    estimateDistanceM: 6000,
+    estimatePaceSecPerKm: 423,
+    avgPaceSecPerKm: 423,
+    avgBpm: 148,
+    kcal: 412,
+    startBpm: 140,
+    peakBpm: 176,
+    zoneMinutes: const [3, 9, 16, 10, 3],
+  );
+}
+
 /// The services behind one Workout summary controller.
 class WorkoutSummaryHarness {
   WorkoutSummaryHarness({
@@ -213,10 +296,30 @@ class WorkoutSummaryHarness {
     this.recoveryFail = false,
     ConnectivityState? connectivity,
     this.detailGate,
+    this.localClientId,
+    WorkoutRecording? recording,
+    this.uploadFails = false,
+    this.servedId = workoutSummaryId,
   }) : detail = detail ?? workoutSummaryDetail(),
        notes = notes ?? const {},
        samples = samples ?? const [],
        connectivity = connectivity ?? ConnectivityState() {
+    if (localClientId != null) {
+      registerFallbackValue(_summaryFallbackSession());
+      when(() => uploader.upsert(any(), any())).thenAnswer((invocation) async {
+        if (uploadFails) throw StateError('upload unavailable');
+        final session = invocation.positionalArguments[1] as WorkoutSession;
+        return session.copyWith(id: servedId);
+      });
+      final recorder = WorkoutRecorderService(
+        uploader: uploader,
+        hrZones: resolvedHrZones(),
+        now: workoutSummaryNow,
+      );
+      recorder.recording.value = recording ?? workoutSummaryLocalRecording();
+      recorder.notSaved.value = true;
+      this.recorder = recorder;
+    }
     when(() => readActivities.fetchDetail(any())).thenAnswer((_) async {
       final gate = detailGate;
       if (gate != null) return gate.future;
@@ -267,14 +370,47 @@ class WorkoutSummaryHarness {
   final ConnectivityState connectivity;
   Completer<ActivityDetail>? detailGate;
 
+  /// The client id the page was opened for when it shows the phone's copy;
+  /// null for a served activity.
+  final String? localClientId;
+
+  /// True when the recorder's retry upload should fail.
+  bool uploadFails;
+
+  /// The server id the upload returns when it succeeds.
+  final String servedId;
+
   final readActivities = MockWorkoutSummaryActivities();
   final readNotes = MockWorkoutSummaryNotes();
   final readSeries = MockWorkoutSummarySeries();
   final readRecovery = MockWorkoutSummaryRecovery();
+  final uploader = MockWorkoutSummaryUploader();
+  WorkoutRecorderService? recorder;
+
+  /// A harness whose summary shows the phone's copy of [recording].
+  static WorkoutSummaryHarness local({
+    WorkoutRecording? recording,
+    Map<String, String>? notes,
+    bool uploadFails = false,
+    String servedId = workoutSummaryId,
+    ActivityDetail? detail,
+  }) {
+    final local = recording ?? workoutSummaryLocalRecording();
+    return WorkoutSummaryHarness(
+      localClientId: local.clientId,
+      recording: local,
+      notes: notes,
+      uploadFails: uploadFails,
+      servedId: servedId,
+      detail: detail,
+    );
+  }
 
   WorkoutSummaryController controller({String id = workoutSummaryId}) =>
       WorkoutSummaryController(
-        id: id,
+        id: localClientId == null ? id : '',
+        localClientId: localClientId,
+        recorder: recorder,
         activities: readActivities,
         notes: readNotes,
         series: readSeries,

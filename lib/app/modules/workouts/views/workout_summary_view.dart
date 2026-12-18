@@ -21,6 +21,9 @@ class WorkoutSummaryView extends GetView<WorkoutSummaryController> {
   Widget build(BuildContext context) {
     return Obx(() {
       final state = controller.state;
+      // Reading the note here keeps the handwritten line tracked when the
+      // day notes answer after the detail.
+      final note = controller.note;
       // The sheets sit outside TdScreen's Scaffold: the Material gives their text the theme's style instead of the debug underline.
       return Material(
         type: MaterialType.transparency,
@@ -46,7 +49,11 @@ class WorkoutSummaryView extends GetView<WorkoutSummaryController> {
                   else if (state == WorkoutSummaryState.failed)
                     WorkoutSummaryFailed(controller: controller)
                   else
-                    WorkoutSummaryContent(controller: controller, state: state),
+                    WorkoutSummaryContent(
+                      controller: controller,
+                      state: state,
+                      note: note,
+                    ),
                 ],
               ),
             ),
@@ -65,6 +72,7 @@ class WorkoutSummaryView extends GetView<WorkoutSummaryController> {
     WorkoutSummaryState.hiitRounds ||
     WorkoutSummaryState.timeToRecover ||
     WorkoutSummaryState.offline ||
+    WorkoutSummaryState.notSaved ||
     WorkoutSummaryState.loadInfo => WorkoutSummaryCopy.titleDone,
     _ => WorkoutSummaryCopy.title,
   };
@@ -82,7 +90,8 @@ class WorkoutSummaryView extends GetView<WorkoutSummaryController> {
       WorkoutSummaryState.run ||
       WorkoutSummaryState.hiitRounds ||
       WorkoutSummaryState.timeToRecover ||
-      WorkoutSummaryState.offline => Column(
+      WorkoutSummaryState.offline ||
+      WorkoutSummaryState.notSaved => Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp10,

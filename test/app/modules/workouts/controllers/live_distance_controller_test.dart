@@ -364,8 +364,12 @@ void main() {
   group('summary after ending', () {
     test('a saved finished workout opens its summary', () async {
       String? opened;
+      bool? openedLocal;
       final harness = LiveDistanceFixture.create(
-        openSummary: (id) => opened = id,
+        openSummary: (id, {bool local = false}) {
+          opened = id;
+          openedLocal = local;
+        },
       );
       await harness.controller.load();
       when(() => harness.uploader.upsert(any(), any())).thenAnswer((
@@ -380,13 +384,18 @@ void main() {
 
       expect(harness.controller.sessionState, WorkoutSessionState.finished);
       expect(opened, 'act_saved');
+      expect(openedLocal, isFalse);
     });
 
     test('an end at still on a saved workout opens its summary', () async {
       String? opened;
+      bool? openedLocal;
       final harness = LiveDistanceFixture.create(
         bpm: 96,
-        openSummary: (id) => opened = id,
+        openSummary: (id, {bool local = false}) {
+          opened = id;
+          openedLocal = local;
+        },
       );
       await harness.controller.load();
       when(() => harness.uploader.upsert(any(), any())).thenAnswer((
@@ -400,20 +409,26 @@ void main() {
       await harness.controller.endAtStill();
 
       expect(opened, 'act_saved');
+      expect(openedLocal, isFalse);
     });
 
-    test('an unsaved workout stays on the live page', () async {
+    test('an unsaved workout opens the phone copy', () async {
       String? opened;
+      bool? openedLocal;
       final harness = LiveDistanceFixture.create(
         uploadFails: true,
-        openSummary: (id) => opened = id,
+        openSummary: (id, {bool local = false}) {
+          opened = id;
+          openedLocal = local;
+        },
       );
       await harness.controller.load();
 
       await harness.controller.stop();
 
       expect(harness.controller.notSaved.value, isTrue);
-      expect(opened, isNull);
+      expect(opened, harness.recorder.clientId);
+      expect(openedLocal, isTrue);
     });
   });
 

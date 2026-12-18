@@ -79,7 +79,7 @@ class LiveModesController extends GetxController {
     required NotesService notes,
     DateTime Function()? now,
     Timer Function(Duration, void Function())? timer,
-    void Function(String id)? openSummary,
+    void Function(String id, {bool local})? openSummary,
   }) : _recorder = recorder,
        _liveHr = liveHr,
        _band = band,
@@ -116,11 +116,16 @@ class LiveModesController extends GetxController {
   final DateTime Function() _now;
   final Timer Function(Duration, void Function()) _newTimer;
 
-  /// Opens the summary of the workout once its upload is saved.
-  final void Function(String id) _openSummary;
+  /// Opens the summary of a finished workout: by server id when saved, or the
+  /// phone's copy under its client id when the upload is not saved yet.
+  final void Function(String id, {bool local}) _openSummary;
 
-  static void _defaultOpenSummary(String id) {
-    unawaited(Get.offNamed<void>(Routes.workoutSummary(id)));
+  static void _defaultOpenSummary(String id, {bool local = false}) {
+    unawaited(
+      Get.offNamed<void>(
+        local ? Routes.workoutSummaryLocal(id) : Routes.workoutSummary(id),
+      ),
+    );
   }
 
   late final Rx<WorkoutSetup> setup;
@@ -729,20 +734,24 @@ class LiveModesController extends GetxController {
     await _recorder.lap();
   }
 
-  /// Ends the workout, then opens its summary when the upload is saved.
+  /// Ends the workout, then opens its summary: the served detail when the
+  /// upload is saved, else the phone's copy.
   Future<void> stop() async {
     _cancelDimTimer();
     await _recorder.stop();
-    _openSavedSummary();
+    _openFinishedSummary();
   }
 
-  /// Opens the finished workout's summary when the server stored it and
-  /// returned its id. An unsaved workout stays on the live page.
-  void _openSavedSummary() {
-    if (_recorder.notSaved.value) return;
+  /// Opens the finished workout's summary. An unsaved upload opens the phone's
+  /// copy; a saved upload opens the server detail by the id it returned.
+  void _openFinishedSummary() {
     final value = _recorder.current;
     if (value == null) return;
     if (value.session.state != WorkoutSessionState.finished) return;
+    if (_recorder.notSaved.value) {
+      _openSummary(value.clientId, local: true);
+      return;
+    }
     final id = value.session.id;
     if (id == null || id.isEmpty) return;
     _openSummary(id);

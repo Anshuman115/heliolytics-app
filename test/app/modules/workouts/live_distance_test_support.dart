@@ -401,7 +401,7 @@ class LiveDistanceFixture {
     WorkoutSetup? setup,
     DayNotes? dayNotes,
     bool uploadFails = false,
-    void Function(String id)? openSummary,
+    void Function(String id, {bool local})? openSummary,
     bool requestLocationAllowed = true,
   }) {
     final liveHr = MockLiveHrService();

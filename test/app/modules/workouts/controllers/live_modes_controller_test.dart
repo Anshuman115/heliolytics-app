@@ -612,7 +612,13 @@ void main() {
 
     test('ending a saved workout opens its summary', () async {
       String? opened;
-      final harness = LiveModesFixture.create(openSummary: (id) => opened = id);
+      bool? openedLocal;
+      final harness = LiveModesFixture.create(
+        openSummary: (id, {bool local = false}) {
+          opened = id;
+          openedLocal = local;
+        },
+      );
       await harness.controller.load();
       when(() => harness.uploader.upsert(any(), any())).thenAnswer((
         invocation,
@@ -626,20 +632,26 @@ void main() {
 
       expect(harness.controller.sessionState, WorkoutSessionState.finished);
       expect(opened, 'act_saved');
+      expect(openedLocal, isFalse);
     });
 
-    test('an unsaved finished workout does not open a summary', () async {
+    test('an unsaved finished workout opens the phone copy', () async {
       String? opened;
+      bool? openedLocal;
       final harness = LiveModesFixture.create(
         uploadFails: true,
-        openSummary: (id) => opened = id,
+        openSummary: (id, {bool local = false}) {
+          opened = id;
+          openedLocal = local;
+        },
       );
       await harness.controller.load();
 
       await harness.controller.stop();
 
       expect(harness.controller.notSaved.value, isTrue);
-      expect(opened, isNull);
+      expect(opened, harness.recorder.clientId);
+      expect(openedLocal, isTrue);
     });
 
     test('a failed upload is kept for a retry', () async {
