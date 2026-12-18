@@ -250,6 +250,27 @@ void main() {
     expect(find.byType(TrendsView), findsOneWidget);
   });
 
+  testWidgets('Back on the Trends tab returns to Today, not out of the app', (
+    tester,
+  ) async {
+    _putServices();
+
+    tester.view.physicalSize = const Size(1800, 2700);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(_shellApp(tab: NavTab.trends));
+    await tester.pumpAndSettle();
+
+    final handled = await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(handled, isTrue);
+    expect(Get.find<ShellNavController>().tab.value, NavTab.today);
+    expect(find.byType(TodayView), findsOneWidget);
+    expect(find.byType(HelioShell), findsOneWidget);
+  });
+
   testWidgets('a day change on Today moves the strap alert row', (
     tester,
   ) async {

@@ -15,7 +15,8 @@ import 'package:heliolytics/app/routes/app_routes.dart';
 /// The app shell: the three tabs and the strap lifecycle.
 ///
 /// Each tab draws its own top bar and bottom nav, as OpenPencil draws them, so the
-/// shell holds the selected page and nothing else.
+/// shell holds the selected page and nothing else. Back on Trends or You
+/// returns to Today; only Back on Today leaves the app.
 class HelioShell extends StatefulWidget {
   const HelioShell({super.key});
 
@@ -47,16 +48,23 @@ class _HelioShellState extends State<HelioShell> {
     return AppLifecycleScope(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        body: Obx(
-          () => SafeArea(
-            top: true,
-            bottom: false,
-            child: IndexedStack(
-              index: _nav.tab.value.index,
-              children: [for (final tab in NavTab.values) _page(tab)],
+        body: Obx(() {
+          final selected = _nav.tab.value;
+          return PopScope(
+            canPop: selected == NavTab.today,
+            onPopInvokedWithResult: (didPop, _) {
+              if (!didPop) _nav.go(NavTab.today);
+            },
+            child: SafeArea(
+              top: true,
+              bottom: false,
+              child: IndexedStack(
+                index: selected.index,
+                children: [for (final tab in NavTab.values) _page(tab)],
+              ),
             ),
-          ),
-        ),
+          );
+        }),
       ),
     );
   }
