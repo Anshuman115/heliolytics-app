@@ -52,7 +52,8 @@ class LiveModesFixture {
 
   static LiveModesFixture create({
     String sportId = 'strength',
-    String? fixture,
+    WorkoutSeed? fixture,
+    bool startFails = false,
     WorkoutSetup? setup,
     int? bpm = 152,
     LiveHrPhase phase = LiveHrPhase.fresh,
@@ -100,7 +101,12 @@ class LiveModesFixture {
       return dayNotes ?? liveModesNotes();
     });
 
-    final recorder = recorderFor(time, uploader: uploader, fixture: fixture);
+    final recorder = recorderFor(
+      time,
+      uploader: uploader,
+      fixture: fixture,
+      failStart: startFails,
+    );
     final controller = LiveModesController(
       sport: sportById(sportId)!,
       recorder: recorder,

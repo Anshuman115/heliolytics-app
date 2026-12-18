@@ -34,7 +34,6 @@ import 'package:heliolytics/app/data/models/strap_alarm_slots.dart';
 import 'package:heliolytics/app/data/models/strap_restart.dart';
 import 'package:heliolytics/app/data/models/strap_wake_alarm.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
-import 'package:heliolytics/app/data/models/workout_recording_seed.dart';
 import 'package:heliolytics/app/data/models/workout_session.dart';
 import 'package:heliolytics/app/data/models/zepp_sign_in.dart';
 
@@ -153,10 +152,6 @@ final Map<String, FixtureModel> fixtureModels = {
     toJson: (model) => {
       'plans': [for (final plan in model as List<IntervalPlan>) plan.toJson()],
     },
-  ),
-  'capabilities/workout-recording': (
-    fromJson: WorkoutRecordingSeed.fromJson,
-    toJson: (seed) => (seed as WorkoutRecordingSeed).toJson(),
   ),
   'routes/workout-session': (
     fromJson: WorkoutSession.fromJson,

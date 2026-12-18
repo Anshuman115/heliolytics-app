@@ -1,5 +1,4 @@
-import 'dart:convert';
-import 'dart:io';
+import 'dart:async';
 
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
@@ -9,7 +8,6 @@ import 'package:heliolytics/app/data/models/sport.dart';
 import 'package:heliolytics/app/data/models/workout_session.dart';
 import 'package:heliolytics/app/data/models/workout_setup.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
-import 'package:heliolytics/app/data/services/api/fixture_store.dart';
 import 'package:heliolytics/app/data/services/health/hr_zones_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
@@ -17,10 +15,11 @@ import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart
 import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_session_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_setup_storage.dart';
+import 'package:heliolytics/app/data/services/workouts/workout_sources.dart';
+import 'package:heliolytics/app/data/services/workouts/workout_track_math.dart';
 import 'package:heliolytics/app/modules/workouts/controllers/live_distance_controller.dart';
 
 import '../../../support/hr_zones_support.dart';
-import '../../../support/memory_asset_bundle.dart';
 
 /// A clock the tests move by hand.
 class TestClock {
@@ -43,13 +42,50 @@ class MockConnectivityState extends Mock implements ConnectivityState {}
 
 class MockNotesService extends Mock implements NotesService {}
 
-const String liveCapabilityAsset =
-    'assets/fixtures/capabilities/workout-recording.json';
-const String liveRouteAsset = 'assets/fixtures/routes/workout-session.json';
+/// The values a seeded screen test starts its workout part way through.
+class WorkoutSeed {
+  const WorkoutSeed({
+    required this.accuracyM,
+    required this.finding,
+    required this.stillSinceSec,
+    required this.elapsedSec,
+    required this.distanceM,
+    required this.paceSecPerKm,
+    required this.avgPaceSecPerKm,
+    required this.kcal,
+    required this.avgHr,
+    required this.steps,
+    required this.lapSecs,
+    required this.startBpm,
+    required this.peakBpm,
+    required this.zoneMinutes,
+    required this.exercise,
+    required this.events,
+    required this.peakHrByRound,
+    required this.effort,
+  });
 
-/// The capability fixture the recorder runs on, with the values a test needs
-/// changed.
-String recordingFixture({
+  final int accuracyM;
+  final bool finding;
+  final int stillSinceSec;
+  final int elapsedSec;
+  final int distanceM;
+  final int paceSecPerKm;
+  final int avgPaceSecPerKm;
+  final int kcal;
+  final int avgHr;
+  final int steps;
+  final List<int> lapSecs;
+  final int? startBpm;
+  final int? peakBpm;
+  final List<int> zoneMinutes;
+  final String? exercise;
+  final List<Map<String, Object?>> events;
+  final List<Map<String, Object?>> peakHrByRound;
+  final int? effort;
+}
+
+WorkoutSeed recordingFixture({
   int accuracyM = 4,
   bool finding = false,
   int stillSinceSec = 482,
@@ -68,44 +104,27 @@ String recordingFixture({
   List<Map<String, Object?>> events = _modeEvents,
   List<Map<String, Object?>> peakHrByRound = _roundPeaks,
   int? effort = 3,
-}) => jsonEncode({
-  'elapsedSec': elapsedSec,
-  'distanceM': distanceM,
-  'paceSecPerKm': paceSecPerKm,
-  'avgPaceSecPerKm': avgPaceSecPerKm,
-  'steps': steps,
-  'kcal': kcal,
-  'avgHr': avgHr,
-  'findingAvgHr': 141,
-  'startBpm': startBpm,
-  'peakBpm': peakBpm,
-  'zoneMinutes': zoneMinutes,
-  'exercise': exercise,
-  'autoPauseAfterSec': 480,
-  'stillSinceSec': stillSinceSec,
-  'gps': {
-    'accuracyM': accuracyM,
-    'finding': finding,
-    'findingElapsedSec': 42,
-    'track': [
-      {'atSec': 0, 'lat': 12.9710, 'lng': 77.5940},
-      {'atSec': 300, 'lat': 12.9722, 'lng': 77.5951},
-      {'atSec': 600, 'lat': 12.9731, 'lng': 77.5964},
-      {'atSec': 900, 'lat': 12.9724, 'lng': 77.5978},
-      {'atSec': 1200, 'lat': 12.9712, 'lng': 77.5971},
-      {'atSec': 1470, 'lat': 12.9706, 'lng': 77.5958},
-    ],
-  },
-  'stepsEstimate': {'distanceM': 4300, 'paceSecPerKm': 350},
-  'laps': [
-    for (final sec in lapSecs) {'sec': sec},
-  ],
-  'events': events,
-  'peakHrByRound': peakHrByRound,
-  'effort': effort,
-});
+}) => WorkoutSeed(
+  accuracyM: accuracyM,
+  finding: finding,
+  stillSinceSec: stillSinceSec,
+  elapsedSec: elapsedSec,
+  distanceM: distanceM,
+  paceSecPerKm: paceSecPerKm,
+  avgPaceSecPerKm: avgPaceSecPerKm,
+  kcal: kcal,
+  avgHr: avgHr,
+  steps: steps,
+  lapSecs: lapSecs,
+  startBpm: startBpm,
+  peakBpm: peakBpm,
+  zoneMinutes: zoneMinutes,
+  exercise: exercise,
+  events: events,
+  peakHrByRound: peakHrByRound,
+  effort: effort,
+);
 
-/// The marks the bundled capability fixture has already recorded.
 const List<Map<String, Object?>> _modeEvents = [
   {'type': 'rep', 'n': 1, 'atSec': 420},
   {'type': 'rep', 'n': 2, 'atSec': 840},
@@ -125,40 +144,207 @@ const List<Map<String, Object?>> _roundPeaks = [
   {'round': 4, 'bpm': 176},
 ];
 
-/// A recorder that starts every workout from the capability fixture, so a
-/// screen test gets a workout that is already part way through whatever the
-/// sport.
+class _NoopPositionSource implements WorkoutPositionSource {
+  @override
+  Future<bool> ensurePermission() async => false;
+
+  @override
+  Stream<WorkoutPosition> positions() => const Stream.empty();
+
+  @override
+  Future<void> stop() async {}
+}
+
+class _NoopStepSource implements WorkoutStepSource {
+  @override
+  Future<bool> ensurePermission() async => false;
+
+  @override
+  Stream<int> steps() => const Stream.empty();
+
+  @override
+  Future<void> stop() async {}
+}
+
+/// A recorder that starts every workout from a [WorkoutSeed], so a screen
+/// test gets a workout that is already part way through whatever the sport.
 class SeededRecorder extends WorkoutRecorderService {
   SeededRecorder({
     required super.uploader,
     required super.hrZones,
-    super.storage,
     super.liveHr,
-    super.profile,
     super.connectivity,
-    super.fixtures,
     super.now,
-  });
+    WorkoutSeed? seed,
+    bool failStart = false,
+  }) : _seed = seed ?? recordingFixture(),
+       _clock = now ?? DateTime.now,
+       _failStart = failStart,
+       super(
+         positionSource: _NoopPositionSource(),
+         stepSource: _NoopStepSource(),
+       );
+
+  final WorkoutSeed _seed;
+  final DateTime Function() _clock;
+  final bool _failStart;
 
   @override
-  Future<WorkoutRecording> start(String sportId) => startSeeded(sportId);
+  Future<WorkoutRecording> start(String sportId) async {
+    if (_failStart) throw StateError('recording unavailable');
+    final base = await super.start(sportId);
+    final seed = _seed;
+    final now = _clock();
+    final finding = seed.finding;
+    final elapsed = finding ? 42 : seed.elapsedSec;
+    final startedAt = now.subtract(Duration(seconds: elapsed));
+    final session = WorkoutSession(
+      sportId: sportId,
+      sportFamily: WorkoutSportFamily.forSport(
+        sportById(sportId)?.family ?? SportFamily.other,
+      ),
+      state: WorkoutSessionState.recording,
+      startedAt: startedAt,
+      distanceM: finding ? null : seed.distanceM,
+      paceSecPerKm: finding ? null : seed.paceSecPerKm,
+      elapsedSec: elapsed,
+      steps: finding ? null : seed.steps,
+      events: [
+        for (final event in seed.events)
+          if ((event['atSec'] as int) <= elapsed)
+            WorkoutSessionEvent(
+              type: WorkoutEventType.fromWire(event['type']),
+              n: event['n'] as int,
+              at: startedAt.add(Duration(seconds: event['atSec'] as int)),
+              reps: event['reps'] as int?,
+              kg: event['kg'] as int?,
+              durationSec: event['durationSec'] as int?,
+            ),
+      ],
+      peakHrByRound: [
+        for (final peak in seed.peakHrByRound)
+          WorkoutRoundPeak(
+            round: peak['round'] as int,
+            bpm: peak['bpm'] as int,
+          ),
+      ],
+      effort: seed.effort,
+      laps: finding
+          ? const <WorkoutLap>[]
+          : _seedLaps(seed.lapSecs, startedAt),
+      gps: finding ? const <WorkoutTrackPoint>[] : _seedTrack(startedAt, seed),
+    );
+    final recording = WorkoutRecording(
+      session: session,
+      zones: base.zones,
+      body: base.body,
+      gpsAccuracyM: finding ? null : seed.accuracyM,
+      findingGps: finding,
+      autoPauseAfter: const Duration(seconds: 480),
+      stillSince: finding
+          ? null
+          : now.subtract(Duration(seconds: seed.stillSinceSec)),
+      estimateDistanceM: 4300,
+      estimatePaceSecPerKm: 350,
+      avgPaceSecPerKm: finding ? null : seed.avgPaceSecPerKm,
+      avgBpm: finding ? 141 : seed.avgHr,
+      kcal: finding ? null : seed.kcal,
+      startBpm: seed.startBpm,
+      peakBpm: seed.peakBpm,
+      zoneMinutes: seed.zoneMinutes,
+      exercise: seed.exercise,
+    );
+    this.recording.value = recording;
+    return recording;
+  }
+
+  static List<WorkoutLap> _seedLaps(List<int> secs, DateTime startedAt) {
+    final laps = <WorkoutLap>[];
+    var at = startedAt;
+    for (var index = 0; index < secs.length; index++) {
+      at = at.add(Duration(seconds: secs[index]));
+      laps.add(WorkoutLap(n: index + 1, at: at));
+    }
+    return laps;
+  }
+
+  static List<WorkoutTrackPoint> _seedTrack(DateTime startedAt, WorkoutSeed seed) {
+    const track = [
+      (0, 12.9710, 77.5940),
+      (300, 12.9722, 77.5951),
+      (600, 12.9731, 77.5964),
+      (900, 12.9724, 77.5978),
+      (1200, 12.9712, 77.5971),
+      (1470, 12.9706, 77.5958),
+    ];
+    return [
+      for (final point in track)
+        if (point.$1 <= seed.elapsedSec)
+          WorkoutTrackPoint(
+            at: startedAt.add(Duration(seconds: point.$1)),
+            lat: point.$2,
+            lng: point.$3,
+            accM: seed.accuracyM,
+          ),
+    ];
+  }
 }
 
 SeededRecorder recorderFor(
   TestClock clock, {
   required WorkoutSessionService uploader,
   HrZonesService? hrZones,
-  String? fixture,
-}) {
-  final source = fixture ?? recordingFixture();
-  return SeededRecorder(
-    uploader: uploader,
-    hrZones: hrZones ?? resolvedHrZones(),
-    fixtures: FixtureStore(
-      bundle: MemoryAssetBundle({liveCapabilityAsset: source}),
-    ),
-    now: () => clock.now,
-  );
+  WorkoutSeed? fixture,
+  bool failStart = false,
+}) => SeededRecorder(
+  uploader: uploader,
+  hrZones: hrZones ?? resolvedHrZones(),
+  seed: fixture ?? recordingFixture(),
+  failStart: failStart,
+  now: () => clock.now,
+);
+
+/// A fake GPS source whose positions a test feeds by hand.
+class FakeWorkoutPositionSource implements WorkoutPositionSource {
+  FakeWorkoutPositionSource({this.permissionGranted = true});
+
+  bool permissionGranted;
+  final StreamController<WorkoutPosition> _controller =
+      StreamController<WorkoutPosition>.broadcast();
+
+  @override
+  Future<bool> ensurePermission() async => permissionGranted;
+
+  @override
+  Stream<WorkoutPosition> positions() => _controller.stream;
+
+  @override
+  Future<void> stop() async {}
+
+  void add(WorkoutPosition position) => _controller.add(position);
+
+  Future<void> dispose() => _controller.close();
+}
+
+/// A fake pedometer whose cumulative counts a test feeds by hand.
+class FakeWorkoutStepSource implements WorkoutStepSource {
+  FakeWorkoutStepSource({this.permissionGranted = true});
+
+  bool permissionGranted;
+  final StreamController<int> _controller = StreamController<int>.broadcast();
+
+  @override
+  Future<bool> ensurePermission() async => permissionGranted;
+
+  @override
+  Stream<int> steps() => _controller.stream;
+
+  @override
+  Future<void> stop() async {}
+
+  void add(int steps) => _controller.add(steps);
+
+  Future<void> dispose() => _controller.close();
 }
 
 /// An upload service that takes every session, for the recorder's own tests.
@@ -206,7 +392,8 @@ class LiveDistanceFixture {
   final LiveDistanceController controller;
 
   static LiveDistanceFixture create({
-    String? fixture,
+    WorkoutSeed? fixture,
+    bool startFails = false,
     int bpm = 152,
     bool offline = false,
     bool locationAllowed = true,
@@ -214,6 +401,7 @@ class LiveDistanceFixture {
     WorkoutSetup? setup,
     DayNotes? dayNotes,
     bool uploadFails = false,
+    bool requestLocationAllowed = true,
   }) {
     final liveHr = MockLiveHrService();
     final uploader = MockWorkoutSessionService();
@@ -251,7 +439,12 @@ class LiveDistanceFixture {
       () => notes.fetchDay(any()),
     ).thenAnswer((_) async => dayNotes ?? livedistanceNotes());
 
-    final recorder = recorderFor(time, uploader: uploader, fixture: fixture);
+    final recorder = recorderFor(
+      time,
+      uploader: uploader,
+      fixture: fixture,
+      failStart: startFails,
+    );
     final controller = LiveDistanceController(
       sport: sportById('run')!,
       recorder: recorder,
@@ -262,7 +455,7 @@ class LiveDistanceFixture {
       notes: notes,
       now: () => time.now,
       locationAllowed: () async => locationAllowed,
-      requestLocationPermission: () async => true,
+      requestLocationPermission: () async => requestLocationAllowed,
     );
 
     return LiveDistanceFixture._(
@@ -298,8 +491,3 @@ DayNotes livedistanceNotes() => const DayNotes(
     'workouts.live-distance.10-location-off': "phone can't see you",
   },
 );
-
-/// The bundled capability fixture as a bundle, for the recorder's own tests.
-MemoryAssetBundle bundledCapability() => MemoryAssetBundle({
-  liveCapabilityAsset: File(liveCapabilityAsset).readAsStringSync(),
-});

@@ -102,6 +102,7 @@ import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart'
 import 'package:heliolytics/app/data/services/setup/setup_permissions.dart';
 import 'package:heliolytics/app/data/services/notifications/notification_permission.dart';
 import 'package:heliolytics/app/data/services/workouts/sport_history_storage.dart';
+import 'package:heliolytics/app/data/services/workouts/workout_live_glance.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_plans_service.dart';
 import 'package:heliolytics/app/data/services/health/hr_zones_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
@@ -303,6 +304,7 @@ Future<void> main() async {
     ),
     permanent: true,
   );
+  Get.put<WorkoutLiveGlanceService>(LocalWorkoutGlance(), permanent: true);
   final recorder = Get.put(
     WorkoutRecorderService(
       uploader: Get.find<WorkoutSessionService>(),

@@ -8,7 +8,6 @@ import 'package:mocktail/mocktail.dart';
 import 'package:heliolytics/app/core/theme/td_theme.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/data/models/workout_session.dart';
-import 'package:heliolytics/app/data/services/api/fixture_store.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/app/modules/live_glance/controllers/live_glance_controller.dart';
 import 'package:heliolytics/app/modules/live_glance/views/live_glance_capsule.dart';
@@ -164,7 +163,6 @@ void main() {
     final recorder = live_support.SeededRecorder(
       uploader: uploader,
       hrZones: resolvedHrZones(),
-      fixtures: FixtureStore(bundle: live_support.bundledCapability()),
       now: () => now,
     );
     final liveHr = live_support.MockLiveHrService();

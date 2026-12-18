@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:get/get.dart';
-import 'package:permission_handler/permission_handler.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
@@ -17,6 +16,7 @@ import 'package:heliolytics/app/data/services/health/hr_zones_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
+import 'package:heliolytics/app/data/services/workouts/workout_location_permission.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_plans_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_setup_storage.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
@@ -1176,13 +1176,12 @@ class ReadyController extends GetxController {
   static int _bounded(int value, int min, int max) =>
       value.clamp(min, max).toInt();
 
-  static Future<bool> _defaultLocationAllowed() async {
-    final status = await Permission.locationWhenInUse.status;
-    return status.isGranted || status.isLimited;
-  }
+  static const WorkoutLocationPermission _locationPermission =
+      PlatformWorkoutLocationPermission();
 
-  static Future<bool> _defaultRequestLocationPermission() async {
-    final status = await Permission.locationWhenInUse.request();
-    return status.isGranted || status.isLimited;
-  }
+  static Future<bool> _defaultLocationAllowed() =>
+      _locationPermission.isAllowed();
+
+  static Future<bool> _defaultRequestLocationPermission() =>
+      _locationPermission.request();
 }

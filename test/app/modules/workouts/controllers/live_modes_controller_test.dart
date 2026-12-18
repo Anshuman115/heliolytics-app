@@ -15,7 +15,7 @@ import '../live_distance_test_support.dart';
 import '../live_modes_test_support.dart';
 
 /// A strength fixture with the last set 30 s ago, so a 90 s rest still runs.
-String _restFixture() => recordingFixture(
+WorkoutSeed _restFixture() => recordingFixture(
   elapsedSec: 1476,
   events: const [
     {
@@ -30,7 +30,7 @@ String _restFixture() => recordingFixture(
 );
 
 /// A strength fixture with the last set 126 s ago, so its rest is over.
-String _setFixture() => recordingFixture(
+WorkoutSeed _setFixture() => recordingFixture(
   elapsedSec: 1476,
   events: const [
     {
@@ -63,7 +63,8 @@ LiveModesFixture _loadedMind(FakeAsync async) {
 
 Future<LiveModesFixture> _loaded({
   String sportId = 'strength',
-  String? fixture,
+  WorkoutSeed? fixture,
+  bool startFails = false,
   WorkoutSetup? setup,
   int? bpm = 152,
   LiveHrPhase phase = LiveHrPhase.fresh,
@@ -75,6 +76,7 @@ Future<LiveModesFixture> _loaded({
   final harness = LiveModesFixture.create(
     sportId: sportId,
     fixture: fixture,
+    startFails: startFails,
     setup: setup,
     bpm: bpm,
     phase: phase,
@@ -121,7 +123,7 @@ void main() {
     );
 
     test('a recording that cannot start leaves the page failed', () async {
-      final harness = await _loaded(fixture: '{}');
+      final harness = await _loaded(startFails: true);
       final controller = harness.controller;
 
       expect(controller.status.value, LoadStatus.failed);

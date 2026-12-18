@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:get/get.dart';
 import 'package:synchronized/synchronized.dart';
 
@@ -10,16 +9,16 @@ import 'package:heliolytics/app/core/utils/hr_zones.dart';
 import 'package:heliolytics/app/core/utils/workout_hr_stats.dart';
 import 'package:heliolytics/app/data/models/hr_zones.dart';
 import 'package:heliolytics/app/data/models/sport.dart';
-import 'package:heliolytics/app/data/models/workout_recording_seed.dart';
 import 'package:heliolytics/app/data/models/workout_session.dart';
 import 'package:heliolytics/app/data/models/user_profile.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
-import 'package:heliolytics/app/data/services/api/fixture_store.dart';
 import 'package:heliolytics/app/data/services/health/hr_zones_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_session_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_session_storage.dart';
+import 'package:heliolytics/app/data/services/workouts/workout_sources.dart';
+import 'package:heliolytics/app/data/services/workouts/workout_track_math.dart';
 
 /// The phone values a live workout shows: the session the phone uploads plus
 /// the readings the screen draws around it.
@@ -89,16 +88,25 @@ class WorkoutRecording {
   /// The id the session is stored under on the server: the instant it started.
   String get clientId => 'w_${session.startedAt.millisecondsSinceEpoch}';
 
-  WorkoutRecording copyWith({WorkoutSession? session}) => WorkoutRecording(
+  WorkoutRecording copyWith({
+    WorkoutSession? session,
+    int? gpsAccuracyM,
+    bool? findingGps,
+    DateTime? stillSince,
+    int? estimateDistanceM,
+    int? estimatePaceSecPerKm,
+    int? avgPaceSecPerKm,
+  }) => WorkoutRecording(
     session: session ?? this.session,
     zones: zones,
-    gpsAccuracyM: gpsAccuracyM,
-    findingGps: findingGps,
+    gpsAccuracyM: gpsAccuracyM ?? this.gpsAccuracyM,
+    findingGps: findingGps ?? this.findingGps,
     autoPauseAfter: autoPauseAfter,
-    stillSince: stillSince,
-    estimateDistanceM: estimateDistanceM,
-    estimatePaceSecPerKm: estimatePaceSecPerKm,
-    avgPaceSecPerKm: avgPaceSecPerKm,
+    stillSince: stillSince ?? this.stillSince,
+    estimateDistanceM: estimateDistanceM ?? this.estimateDistanceM,
+    estimatePaceSecPerKm:
+        estimatePaceSecPerKm ?? this.estimatePaceSecPerKm,
+    avgPaceSecPerKm: avgPaceSecPerKm ?? this.avgPaceSecPerKm,
     avgBpm: avgBpm,
     kcal: kcal,
     startBpm: startBpm,
@@ -188,10 +196,12 @@ class WorkoutRecording {
 /// kept on the phone on every change, restored after the app is killed, and
 /// uploaded under one client id until the server has the newest copy.
 ///
-/// A sport with GPS still takes its distance, pace, route and steps from
-/// `assets/fixtures/capabilities/workout-recording.json`, because the phone
-/// has no GPS or step source yet. Every other sport starts empty and reads no
-/// fixture.
+/// GPS fixes come from [WorkoutPositionSource] and step counts from
+/// [WorkoutStepSource], so tests feed fake streams and the phone runs
+/// `geolocator` and `pedometer`. A GPS sport starts finding a fix; fixes
+/// weaker than [weakAccuracyM] are ignored and distance and pace fall back to
+/// the steps estimate. Location permission is asked only when a GPS sport
+/// starts, and a denial leaves the workout on the steps estimate.
 class WorkoutRecorderService extends GetxService {
   WorkoutRecorderService({
     required WorkoutSessionService uploader,
@@ -200,7 +210,8 @@ class WorkoutRecorderService extends GetxService {
     LiveHrService? liveHr,
     ProfileService? profile,
     ConnectivityState? connectivity,
-    FixtureStore? fixtures,
+    WorkoutPositionSource? positionSource,
+    WorkoutStepSource? stepSource,
     DateTime Function()? now,
   }) : _uploader = uploader,
        _hrZones = hrZones,
@@ -208,18 +219,16 @@ class WorkoutRecorderService extends GetxService {
        _liveHr = liveHr,
        _profile = profile,
        _connectivity = connectivity,
-       _fixtures = fixtures ?? FixtureStore(),
+       _positionSource = positionSource ?? GeolocatorWorkoutPositionSource(),
+       _stepSource = stepSource ?? PedometerWorkoutStepSource(),
        _now = now ?? DateTime.now;
-
-  /// The capability fixture that stands in for the missing GPS and step
-  /// sources.
-  static const String capability = 'workout-recording';
 
   /// A GPS fix worse than this many metres is weak, so distance and pace come
   /// from steps instead.
-  static const int weakAccuracyM = 25;
+  static const int weakAccuracyM = WorkoutTrackMath.weakAccuracyM;
 
-  /// How long without movement an indoor workout waits before asking.
+  /// How long without movement the phone waits before asking whether the
+  /// workout is still going.
   static const Duration defaultAutoPauseAfter = Duration(minutes: 8);
 
   final WorkoutSessionService _uploader;
@@ -228,8 +237,17 @@ class WorkoutRecorderService extends GetxService {
   final LiveHrService? _liveHr;
   final ProfileService? _profile;
   final ConnectivityState? _connectivity;
-  final FixtureStore _fixtures;
+  final WorkoutPositionSource _positionSource;
+  final WorkoutStepSource _stepSource;
   final DateTime Function() _now;
+  WorkoutTrackEngine _track = WorkoutTrackEngine();
+  WorkoutStepCounter _stepCounter = WorkoutStepCounter();
+  StreamSubscription<WorkoutPosition>? _positionSub;
+  StreamSubscription<int>? _stepSub;
+  int _sensorGeneration = 0;
+  String? _activeClientId;
+  int? _latestHr;
+  int _persistedSteps = -1;
 
   /// Serialises uploads so they reach the server in the order they were made.
   final Lock _uploadLock = Lock();
@@ -251,8 +269,6 @@ class WorkoutRecorderService extends GetxService {
   int _revision = 0;
   int _uploadedRevision = 0;
 
-  WorkoutRecordingSeed? _seed;
-
   @override
   void onInit() {
     super.onInit();
@@ -268,6 +284,7 @@ class WorkoutRecorderService extends GetxService {
 
   @override
   void onClose() {
+    unawaited(_stopSensors());
     _liveWorker?.dispose();
     _connectivityWorker?.dispose();
     super.onClose();
@@ -314,14 +331,6 @@ class WorkoutRecorderService extends GetxService {
     return steps ? value.estimatePaceSecPerKm : value.session.paceSecPerKm;
   }
 
-  /// Reads the capability fixture once.
-  Future<void> load() async {
-    if (_seed != null) return;
-    _seed = WorkoutRecordingSeed.fromJson(
-      await gatedCapability(_fixtures, capability),
-    );
-  }
-
   /// Attaches to the workout already running for [sportId], or starts one.
   ///
   /// The live pages and the capsule share one workout: reopening a live screen
@@ -338,34 +347,46 @@ class WorkoutRecorderService extends GetxService {
 
   /// Starts a workout for [sportId].
   ///
-  /// A sport with GPS takes its distance, pace, route and steps from the
-  /// capability fixture; any other sport starts empty and reads no fixture.
-  /// Either way the maximum heart rate and zone starts are resolved now and
-  /// stay the same for the whole workout.
+  /// The maximum heart rate and zone starts are resolved now and stay the same
+  /// for the whole workout. A GPS sport asks for location once and starts
+  /// finding a fix; a denial keeps the workout on the steps estimate.
   Future<WorkoutRecording> start(String sportId) async {
-    final seeded = sportById(sportId)?.gps ?? false;
-    return _begin(
-      seeded ? await _seeded(sportId, fixtureHr: false) : await _empty(sportId),
-    );
+    final value = await _empty(sportId);
+    final gps = sportById(sportId)?.gps ?? false;
+    return _begin(value, gps: gps);
   }
 
-  /// Starts a workout for [sportId] from the capability fixture whatever the
-  /// sport, heart-rate figures included, for tests that need a workout that is
-  /// already part way through.
-  @visibleForTesting
-  Future<WorkoutRecording> startSeeded(String sportId) async =>
-      _begin(await _seeded(sportId, fixtureHr: true));
-
-  Future<WorkoutRecording> _begin(WorkoutRecording value) async {
+  Future<WorkoutRecording> _begin(
+    WorkoutRecording value, {
+    required bool gps,
+  }) async {
+    await _stopSensors();
+    _track = WorkoutTrackEngine();
+    _stepCounter = WorkoutStepCounter();
+    _latestHr = null;
+    _persistedSteps = -1;
     stillDismissed.value = false;
     notSaved.value = false;
     _revision = 0;
     _uploadedRevision = 0;
-    recording.value = value;
-    await _storage?.setActive(value.clientId);
-    _persistMeta(value);
+    _activeClientId = value.clientId;
+    var next = gps ? value.copyWith(findingGps: true) : value;
+    recording.value = next;
+    if (gps) {
+      final allowed = await _ensureGpsPermission();
+      if (!allowed) {
+        _track.setFinding(false);
+        next = next.copyWith(findingGps: false, gpsAccuracyM: null);
+        recording.value = next;
+      } else {
+        _listenPositions();
+      }
+    }
+    await _listenSteps();
+    await _storage?.setActive(next.clientId);
+    _persistMeta(recording.value ?? next);
     _ensureMonitoring();
-    return value;
+    return recording.value ?? next;
   }
 
   Future<WorkoutRecording> _empty(String sportId) async {
@@ -397,56 +418,218 @@ class WorkoutRecorderService extends GetxService {
     );
   }
 
-  Future<WorkoutRecording> _seeded(
-    String sportId, {
-    required bool fixtureHr,
-  }) async {
-    await load();
-    final zones = await _hrZones.resolve();
-    final body = await _readBody();
-    final seed = _seed!;
-    final now = _now();
-    final finding = seed.gps.finding;
-    final elapsed = finding ? seed.gps.findingElapsedSec : seed.elapsedSec;
-    final startedAt = now.subtract(Duration(seconds: elapsed));
-    final accuracy = finding ? null : seed.gps.accuracyM;
-    final session = WorkoutSession(
-      sportId: sportId,
-      sportFamily: WorkoutSportFamily.forSport(
-        sportById(sportId)?.family ?? SportFamily.other,
-      ),
-      state: WorkoutSessionState.recording,
-      startedAt: startedAt,
-      distanceM: finding ? null : seed.distanceM,
-      paceSecPerKm: finding ? null : seed.paceSecPerKm,
+  Future<bool> _ensureGpsPermission() async {
+    try {
+      return await _positionSource.ensurePermission();
+    } catch (error) {
+      AppLogger.instance.log(
+        'Workout location permission failed',
+        tag: 'workouts',
+        error: error,
+      );
+      return false;
+    }
+  }
+
+  void _listenPositions() {
+    final clientId = _activeClientId;
+    if (clientId == null || _positionSub != null) return;
+    final generation = _sensorGeneration;
+    try {
+      _positionSub = _positionSource.positions().listen(
+        (position) => unawaited(_onPosition(position, generation, clientId)),
+        onError: (Object error, StackTrace stack) {
+          AppLogger.instance.log(
+            'Workout location stream failed',
+            tag: 'workouts',
+            error: error,
+          );
+        },
+      );
+    } catch (error) {
+      AppLogger.instance.log(
+        'Workout location stream failed',
+        tag: 'workouts',
+        error: error,
+      );
+      _positionSub = null;
+    }
+  }
+
+  Future<void> _listenSteps() async {
+    final clientId = _activeClientId;
+    if (clientId == null || _stepSub != null) return;
+    bool allowed;
+    try {
+      allowed = await _stepSource.ensurePermission();
+    } catch (error) {
+      AppLogger.instance.log(
+        'Workout steps permission failed',
+        tag: 'workouts',
+        error: error,
+      );
+      allowed = false;
+    }
+    if (!allowed || _activeClientId != clientId || _stepSub != null) return;
+    final generation = _sensorGeneration;
+    try {
+      _stepSub = _stepSource.steps().listen(
+        (total) => _onStep(total, generation, clientId),
+        onError: (Object error, StackTrace stack) {
+          AppLogger.instance.log(
+            'Workout steps stream failed',
+            tag: 'workouts',
+            error: error,
+          );
+        },
+      );
+    } catch (error) {
+      AppLogger.instance.log(
+        'Workout steps stream failed',
+        tag: 'workouts',
+        error: error,
+      );
+      _stepSub = null;
+    }
+  }
+
+  Future<void> _stopSensors() async {
+    _sensorGeneration++;
+    final position = _positionSub;
+    _positionSub = null;
+    final steps = _stepSub;
+    _stepSub = null;
+    await position?.cancel();
+    await steps?.cancel();
+    try {
+      await _positionSource.stop();
+    } catch (_) {}
+    try {
+      await _stepSource.stop();
+    } catch (_) {}
+  }
+
+  Future<void> _pauseSensors() async {
+    await _stopSensors();
+    _stepCounter.resetBaseline();
+  }
+
+  Future<void> _resumeSensors() async {
+    final value = recording.value;
+    if (value == null || !isRunning) return;
+    if (value.session.state != WorkoutSessionState.recording) return;
+    _activeClientId = value.clientId;
+    if (sportById(value.session.sportId)?.gps ?? false) {
+      final allowed = await _ensureGpsPermission();
+      if (!allowed || recording.value?.clientId != value.clientId) return;
+      if (value.session.gps.isEmpty && value.gpsAccuracyM == null) {
+        _track.setFinding(true);
+        final next = value.copyWith(findingGps: true);
+        recording.value = next;
+        _persistMeta(next);
+      }
+      _listenPositions();
+    }
+    await _listenSteps();
+  }
+
+  /// Starts GPS tracking after the user grants location permission.
+  Future<void> startGpsTracking() async {
+    final value = recording.value;
+    if (value == null || !isRunning) return;
+    if (!(sportById(value.session.sportId)?.gps ?? false)) return;
+    _activeClientId = value.clientId;
+    final allowed = await _ensureGpsPermission();
+    if (!allowed || recording.value?.clientId != value.clientId) return;
+    if (value.session.gps.isEmpty && value.gpsAccuracyM == null) {
+      _track.setFinding(true);
+      final next = value.copyWith(findingGps: true);
+      recording.value = next;
+      _persistMeta(next);
+    }
+    _listenPositions();
+  }
+
+  Future<void> _onPosition(
+    WorkoutPosition position,
+    int generation,
+    String clientId,
+  ) async {
+    final value = recording.value;
+    if (value == null ||
+        value.clientId != clientId ||
+        generation != _sensorGeneration) {
+      return;
+    }
+    final session = value.session;
+    if (session.state != WorkoutSessionState.recording) return;
+    if (position.at.isBefore(session.startedAt)) return;
+    final elapsed = _elapsed(position.at, session);
+    final update = _track.add(position, elapsedSec: elapsed, hr: _latestHr);
+    final points = update.point == null
+        ? session.gps
+        : [...session.gps, update.point!];
+    final nextSession = session.copyWith(
+      gps: points,
+      distanceM: update.valid ? update.distanceM : session.distanceM,
+      paceSecPerKm: update.valid
+          ? (update.paceSecPerKm ?? session.paceSecPerKm)
+          : session.paceSecPerKm,
+    );
+    final avgPace = update.valid
+        ? WorkoutTrackMath.paceSecPerKm(
+            distanceM: update.distanceM,
+            elapsedSec: elapsed,
+          )
+        : null;
+    final next = value.copyWith(
+      session: nextSession,
+      gpsAccuracyM: update.accuracyM,
+      findingGps: update.findingGps,
+      stillSince: update.stillSince,
+      avgPaceSecPerKm: avgPace ?? value.avgPaceSecPerKm,
+    );
+    if (update.moved) stillDismissed.value = false;
+    recording.value = next;
+    _revision++;
+    _persistMeta(next);
+  }
+
+  void _onStep(int total, int generation, String clientId) {
+    final value = recording.value;
+    if (value == null ||
+        value.clientId != clientId ||
+        generation != _sensorGeneration) {
+      return;
+    }
+    final session = value.session;
+    if (session.state != WorkoutSessionState.recording) return;
+    final steps = _stepCounter.add(total);
+    if (steps == session.steps) return;
+    final elapsed = _elapsed(_now(), session);
+    final distance = WorkoutTrackMath.stepsDistanceM(steps);
+    final pace = WorkoutTrackMath.stepsPaceSecPerKm(
+      steps: steps,
       elapsedSec: elapsed,
-      steps: finding ? null : seed.steps,
-      events: _seedEvents(seed, startedAt, elapsed),
-      peakHrByRound: seed.peakHrByRound,
-      effort: seed.effort,
-      laps: finding ? const <WorkoutLap>[] : _seedLaps(seed, startedAt),
-      gps: finding ? const <WorkoutTrackPoint>[] : _seedTrack(seed, startedAt),
     );
-    return WorkoutRecording(
-      session: session,
-      zones: zones,
-      body: body,
-      gpsAccuracyM: accuracy,
-      findingGps: finding,
-      autoPauseAfter: Duration(seconds: seed.autoPauseAfterSec),
-      stillSince: finding
-          ? null
-          : now.subtract(Duration(seconds: seed.stillSinceSec)),
-      estimateDistanceM: seed.stepsEstimate.distanceM,
-      estimatePaceSecPerKm: seed.stepsEstimate.paceSecPerKm,
-      avgPaceSecPerKm: finding ? null : seed.avgPaceSecPerKm,
-      avgBpm: fixtureHr ? (finding ? seed.findingAvgHr : seed.avgHr) : null,
-      kcal: fixtureHr && !finding ? seed.kcal : null,
-      startBpm: fixtureHr ? seed.startBpm : null,
-      peakBpm: fixtureHr ? seed.peakBpm : null,
-      zoneMinutes: fixtureHr ? seed.zoneMinutes : const [0, 0, 0, 0, 0],
-      exercise: seed.exercise,
+    final gpsSport = sportById(session.sportId)?.gps ?? false;
+    final nextSession = session.copyWith(
+      steps: steps,
+      distanceM: gpsSport ? session.distanceM : distance,
+      paceSecPerKm: gpsSport || pace == 0 ? session.paceSecPerKm : pace,
     );
+    final next = value.copyWith(
+      session: nextSession,
+      estimateDistanceM: distance,
+      estimatePaceSecPerKm: pace,
+      avgPaceSecPerKm: gpsSport || pace == 0 ? value.avgPaceSecPerKm : pace,
+    );
+    recording.value = next;
+    _revision++;
+    if (steps != _persistedSteps) {
+      _persistedSteps = steps;
+      _persistMeta(next);
+    }
   }
 
   /// What the energy estimate needs, from the profile; null when the profile
@@ -496,6 +679,7 @@ class WorkoutRecorderService extends GetxService {
       ],
     );
     final emitted = _emit(value.copyWith(session: next));
+    await _pauseSensors();
     await push();
     return emitted;
   }
@@ -517,8 +701,12 @@ class WorkoutRecorderService extends GetxService {
       state: WorkoutSessionState.recording,
       elapsedSec: _elapsed(now, resumed),
     );
-    final emitted = _emit(value.copyWith(session: next));
+    _track.markMoved(now);
+    final emitted = _emit(
+      value.copyWith(session: next, stillSince: now),
+    );
     await push();
+    await _resumeSensors();
     return emitted;
   }
 
@@ -627,9 +815,12 @@ class WorkoutRecorderService extends GetxService {
       elapsedSec: _elapsed(now, stopped),
     );
     final emitted = _emit(value.copyWith(session: next));
+    final stopping = _stopSensors();
+    _activeClientId = null;
     await _storage?.setActive(null);
     unawaited(_liveHr?.stopMonitoring());
     await push();
+    await stopping;
     return emitted;
   }
 
@@ -660,6 +851,22 @@ class WorkoutRecorderService extends GetxService {
           await storage.delete(active);
         } else {
           recording.value = restored;
+          _activeClientId = restored.clientId;
+          _track = WorkoutTrackEngine()
+            ..restore(
+              route: restored.session.gps,
+              findingGps: restored.findingGps,
+              accuracyM: restored.gpsAccuracyM,
+              stillSince: restored.stillSince,
+              distanceM: restored.session.distanceM,
+            );
+          _stepCounter = WorkoutStepCounter()
+            ..restore(restored.session.steps ?? 0);
+          final samples = restored.session.hrSamples;
+          _latestHr = samples.isEmpty ? null : samples.last.hr;
+          if (restored.session.state == WorkoutSessionState.recording) {
+            await _resumeSensors();
+          }
           _ensureMonitoring();
         }
       }
@@ -767,6 +974,7 @@ class WorkoutRecorderService extends GetxService {
     if (second.isBefore(session.startedAt)) return;
     final last = session.hrSamples.isEmpty ? null : session.hrSamples.last;
     if (last != null && !second.isAfter(last.at)) return;
+    _latestHr = bpm;
     final readings = [
       ...session.hrSamples,
       WorkoutHrSample(at: second, hr: bpm),
@@ -864,45 +1072,6 @@ class WorkoutRecorderService extends GetxService {
     }
   }
 
-  List<WorkoutSessionEvent> _seedEvents(
-    WorkoutRecordingSeed seed,
-    DateTime startedAt,
-    int elapsed,
-  ) => [
-    for (final event in seed.events)
-      if (event.atSec <= elapsed)
-        WorkoutSessionEvent(
-          type: event.type,
-          n: event.n,
-          at: startedAt.add(Duration(seconds: event.atSec)),
-          reps: event.reps,
-          kg: event.kg,
-          durationSec: event.durationSec,
-        ),
-  ];
-
-  List<WorkoutLap> _seedLaps(WorkoutRecordingSeed seed, DateTime startedAt) {
-    final laps = <WorkoutLap>[];
-    var at = startedAt;
-    for (var index = 0; index < seed.laps.length; index++) {
-      at = at.add(Duration(seconds: seed.laps[index].sec));
-      laps.add(WorkoutLap(n: index + 1, at: at));
-    }
-    return laps;
-  }
-
-  List<WorkoutTrackPoint> _seedTrack(
-    WorkoutRecordingSeed seed,
-    DateTime startedAt,
-  ) => [
-    for (final point in seed.gps.track)
-      WorkoutTrackPoint(
-        at: startedAt.add(Duration(seconds: point.atSec)),
-        lat: point.lat,
-        lng: point.lng,
-        accM: seed.gps.accuracyM,
-      ),
-  ];
 
   /// Time the workout has run at [now], pauses excluded.
   int _elapsed(DateTime now, WorkoutSession session) {

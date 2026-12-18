@@ -9,8 +9,10 @@ import 'package:heliolytics/app/data/models/workout_session.dart';
 import 'package:heliolytics/app/data/models/workout_setup.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
+import 'package:heliolytics/app/data/services/workouts/workout_live_glance.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_setup_storage.dart';
+import 'package:heliolytics/app/modules/live_glance/views/live_glance_copy.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
 /// The frames the live glance draws, highest priority first:
@@ -34,11 +36,13 @@ class LiveGlanceController extends GetxController {
     required LiveHrService liveHr,
     required WorkoutSetupStorage setupStorage,
     required BandSessionService band,
+    WorkoutLiveGlanceService? glance,
     DateTime Function()? now,
   }) : _recorder = recorder,
        _liveHr = liveHr,
        _setupStorage = setupStorage,
        _band = band,
+       _glance = glance,
        _now = now ?? DateTime.now {
     live = Rx<LiveHrState>(_liveHr.state.value);
   }
@@ -50,6 +54,7 @@ class LiveGlanceController extends GetxController {
   final LiveHrService _liveHr;
   final WorkoutSetupStorage _setupStorage;
   final BandSessionService _band;
+  final WorkoutLiveGlanceService? _glance;
   final DateTime Function() _now;
 
   late final Rx<LiveHrState> live;
@@ -83,9 +88,15 @@ class LiveGlanceController extends GetxController {
     _recordingWorker = ever(_recorder.recording, (_) {
       unawaited(_readSetup());
       _syncTicker();
+      unawaited(_syncGlance());
     });
     _syncTicker();
     unawaited(load());
+    final glance = _glance;
+    if (glance != null) {
+      glance.setActionHandler(_onGlanceAction);
+      unawaited(_initGlance(glance));
+    }
   }
 
   @override
@@ -95,6 +106,8 @@ class LiveGlanceController extends GetxController {
     _ticker = null;
     _liveWorker?.dispose();
     _recordingWorker?.dispose();
+    _glance?.setActionHandler(null);
+    if (!active) unawaited(_glance?.cancel());
     super.onClose();
   }
 
@@ -246,11 +259,70 @@ class LiveGlanceController extends GetxController {
   void _syncTicker() {
     final running = state != LiveGlanceState.none;
     if (running && _ticker == null) {
-      _ticker = Timer.periodic(tickInterval, (_) => tick.value++);
+      _ticker = Timer.periodic(tickInterval, (_) {
+        tick.value++;
+        unawaited(_syncGlance());
+      });
     } else if (!running) {
       _ticker?.cancel();
       _ticker = null;
     }
+  }
+
+  Future<void> _initGlance(WorkoutLiveGlanceService glance) async {
+    await glance.initialize();
+    final pending = await glance.consumePending();
+    if (pending != null) await _onGlanceAction(pending);
+    await _syncGlance();
+  }
+
+  Future<void> _onGlanceAction(WorkoutGlanceAction action) async {
+    switch (action) {
+      case WorkoutGlanceAction.pause:
+        await pause();
+      case WorkoutGlanceAction.resume:
+        await resume();
+      case WorkoutGlanceAction.lap:
+        await lap();
+      case WorkoutGlanceAction.endAtStill:
+        await endAtStill();
+      case WorkoutGlanceAction.keepGoing:
+        keepGoing();
+    }
+  }
+
+  Future<void> _syncGlance() async {
+    final glance = _glance;
+    if (glance == null) return;
+    final snapshot = _glanceSnapshot();
+    if (snapshot == null) {
+      await glance.cancel();
+      return;
+    }
+    await glance.show(snapshot);
+  }
+
+  WorkoutGlanceSnapshot? _glanceSnapshot() {
+    tick.value;
+    final current = session;
+    if (current == null || current.state == WorkoutSessionState.finished) {
+      return null;
+    }
+    final mode = _recorder.asksStillAt(_now())
+        ? WorkoutGlanceMode.stillQuestion
+        : current.state == WorkoutSessionState.paused
+        ? WorkoutGlanceMode.paused
+        : WorkoutGlanceMode.recording;
+    return WorkoutGlanceSnapshot(
+      mode: mode,
+      sportName: LiveGlanceCopy.sportName(sportId),
+      clock: LiveGlanceCopy.clock(elapsedSec),
+      signals: LiveGlanceCopy.signals(
+        paceSecPerKm: paceSecPerKm,
+        bpm: bpm,
+        kmToGoM: null,
+      ),
+    );
   }
 
   /// Reads the goal the workout was started with.
