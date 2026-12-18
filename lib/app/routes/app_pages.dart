@@ -157,6 +157,8 @@ import 'package:heliolytics/app/modules/workouts/views/live_modes_view.dart';
 import 'package:heliolytics/app/modules/workouts/views/ready_view.dart';
 import 'package:heliolytics/app/modules/workouts/views/sport_chooser_view.dart';
 import 'package:heliolytics/app/modules/workouts/views/workout_summary_view.dart';
+import 'package:heliolytics/app/modules/hr_zones/bindings/hr_zones_binding.dart';
+import 'package:heliolytics/app/modules/hr_zones/views/hr_zones_view.dart';
 import 'package:heliolytics/app/modules/sleep_edit/bindings/adjust_sleep_binding.dart';
 import 'package:heliolytics/app/modules/sleep_edit/bindings/delete_sleep_binding.dart';
 import 'package:heliolytics/app/modules/sleep_edit/views/adjust_sleep_view.dart';
@@ -509,6 +511,11 @@ abstract final class AppPages {
       Routes.workoutLiveModes,
       () => const LiveModesView(),
       binding: LiveModesBinding(),
+    ),
+    _page(
+      Routes.hrZones,
+      () => const HrZonesView(),
+      binding: HrZonesBinding(),
     ),
     _page(
       Routes.authKey,
