@@ -2,19 +2,14 @@ import 'package:heliolytics/app/data/models/interval_plan.dart';
 import 'package:heliolytics/app/data/services/api/api_service.dart';
 
 /// Saved interval plans on the server, at most ten per user.
-///
-/// The route is not registered on the server yet, so a 404 without an error
-/// body returns the bundled `workout-plans` fixture. Every other failure is
-/// rethrown unchanged.
 class WorkoutPlansService extends ApiService {
   WorkoutPlansService(super.config, {super.dio, super.policy, super.signer});
 
   static const String path = '/api/workout-plans';
-  static const String fixture = 'workout-plans';
 
   /// The saved plans, newest first.
   Future<List<IntervalPlan>> fetch() async {
-    final data = await getJsonObjectOrFixture(path, fixture: fixture);
+    final data = await getJsonObject(path);
     return parseModel(path, () {
       final rows = requireList(data, 'plans', path);
       return [

@@ -15,10 +15,6 @@ import 'package:heliolytics/app/data/services/api/api_service.dart';
 class ActivitiesService extends ApiService {
   ActivitiesService(super.config, {super.dio, super.policy, super.signer});
 
-  /// The route fixture that stands in while `GET /api/activities/{id}` answers
-  /// 404.
-  static const String detailFixture = 'activities-id';
-
   static const String suggestionsPath = '/api/workout-suggestions';
 
   static String activityPath(String id) =>
@@ -74,11 +70,10 @@ class ActivitiesService extends ApiService {
     });
   }
 
-  /// One workout's detail. The route is not served yet, so its fixture stands
-  /// in on a 404 without an error body.
+  /// One workout's detail.
   Future<ActivityDetail> fetchDetail(String id) async {
     final path = activityPath(id);
-    final data = await getJsonObjectOrFixture(path, fixture: detailFixture);
+    final data = await getJsonObject(path);
     return parseModel(path, () => ActivityDetail.fromJson(data));
   }
 

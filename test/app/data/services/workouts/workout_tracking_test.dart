@@ -288,7 +288,7 @@ void main() {
     setUp(() async {
       directory = await Directory.systemTemp.createTemp('heliolytics-gps-');
       Hive.init(directory.path);
-      box = await Hive.openBox<String>('workout-sessions');
+      box = await Hive.openBox<String>('workout_session_test_box');
     });
 
     tearDown(() async {

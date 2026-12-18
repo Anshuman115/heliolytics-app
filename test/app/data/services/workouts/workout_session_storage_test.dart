@@ -13,7 +13,7 @@ void main() {
   setUp(() async {
     directory = await Directory.systemTemp.createTemp('heliolytics-workout-');
     Hive.init(directory.path);
-    box = await Hive.openBox<String>('workout-sessions');
+    box = await Hive.openBox<String>('workout_session_test_box');
     storage = WorkoutSessionStorage(box: box);
   });
 
@@ -30,7 +30,7 @@ void main() {
     await storage.saveSamples('w_1', 0, [reading(0), reading(1)]);
     await box.close();
 
-    box = await Hive.openBox<String>('workout-sessions');
+    box = await Hive.openBox<String>('workout_session_test_box');
     storage = WorkoutSessionStorage(box: box);
 
     expect(storage.readActive(), 'w_1');

@@ -1,14 +1,11 @@
 import 'dart:convert';
 
-import '../../../../support/memory_asset_bundle.dart';
-
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 
 import 'package:heliolytics/app/data/models/api_config.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
-import 'package:heliolytics/app/data/services/api/fixture_store.dart';
 import 'package:heliolytics/app/data/services/api/request_signer.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
@@ -19,7 +16,6 @@ const _route = '$_baseUrl/api/activities?from=$_dayKey&to=$_dayKey';
 const _rangeRoute = '$_baseUrl/api/activities?from=2026-07-03&to=2026-08-01';
 const _detailPath = '/api/activities/act_01J';
 const _detailRoute = '$_baseUrl$_detailPath';
-const _detailFixtureAsset = 'assets/fixtures/routes/activities-id.json';
 const _apiKey =
     'phone.000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
 
@@ -195,21 +191,25 @@ void main() {
       expect(detail.endedAt, DateTime.utc(2026, 12, 6, 2, 22, 18));
     });
 
-    test('404 without an error body returns the route fixture', () async {
-      final mocked = _mockDio();
-      mocked.adapter.onGet(_detailRoute, (server) {
-        server.reply(404, null);
-      });
-      final service = _service(mocked.dio)
-        ..fixtures = FixtureStore(
-          bundle: MemoryAssetBundle({_detailFixtureAsset: jsonEncode(_detailJson)}),
+    for (final status in [404, 405]) {
+      test('a $status without a body is an error, not a fixture', () async {
+        final mocked = _mockDio();
+        mocked.adapter.onGet(_detailRoute, (server) {
+          server.reply(status, null);
+        });
+
+        await expectLater(
+          _service(mocked.dio).fetchDetail('act_01J'),
+          throwsA(
+            isA<ApiException>().having(
+              (error) => error.statusCode,
+              'status',
+              status,
+            ),
+          ),
         );
-
-      final detail = await service.fetchDetail('act_01J');
-
-      expect(detail.title, 'Outdoor Running');
-      expect(detail.zones, hasLength(6));
-    });
+      });
+    }
 
     test('404 with an error body throws', () async {
       final mocked = _mockDio();
@@ -218,13 +218,9 @@ void main() {
           'error': {'code': 'workout_not_found', 'message': 'no such workout'},
         });
       });
-      final service = _service(mocked.dio)
-        ..fixtures = FixtureStore(
-          bundle: MemoryAssetBundle({_detailFixtureAsset: jsonEncode(_detailJson)}),
-        );
 
       await expectLater(
-        service.fetchDetail('act_01J'),
+        _service(mocked.dio).fetchDetail('act_01J'),
         throwsA(
           isA<ApiException>().having(
             (error) => error.type,
@@ -398,13 +394,9 @@ void main() {
           'error': {'code': 'internal', 'message': 'boom'},
         });
       });
-      final service = _service(mocked.dio)
-        ..fixtures = FixtureStore(
-          bundle: MemoryAssetBundle({_detailFixtureAsset: jsonEncode(_detailJson)}),
-        );
 
       await expectLater(
-        service.fetchDetail('act_01J'),
+        _service(mocked.dio).fetchDetail('act_01J'),
         throwsA(
           isA<ApiException>().having(
             (error) => error.type,

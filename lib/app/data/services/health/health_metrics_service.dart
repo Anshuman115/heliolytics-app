@@ -13,11 +13,12 @@ import 'package:heliolytics/app/data/services/api/api_service.dart';
 /// that no other service owns: VO2 max, regularity, breathing disturbances,
 /// heart points, active minutes, distance, floors, on your feet and Habit Age.
 ///
-/// Regularity and breathing are served live. The other routes are not
-/// registered on the server yet, so a 404 without an error body returns that
-/// metric's bundled fixture. Every other failure is rethrown unchanged. Energy
-/// and recovery time are read through the energy service and the recovery
-/// time service, which own those routes.
+/// Regularity, breathing, distance, floors and on your feet are served live.
+/// VO2 max, heart points, active minutes and Habit Age are not registered on
+/// the server yet, so a 404 without an error body returns that metric's
+/// bundled fixture. Every other failure is rethrown unchanged. Energy and
+/// recovery time are read through the energy service and the recovery time
+/// service, which own those routes.
 class HealthMetricsService extends ApiService {
   HealthMetricsService(super.config, {super.dio, super.policy, super.signer});
 
@@ -74,32 +75,21 @@ class HealthMetricsService extends ApiService {
     parse: ActiveMinutesDay.fromJson,
   );
 
-  Future<DistanceDay> fetchDistance(String dayKey, {bool allowFixture = true}) =>
-      _fetchDay(
-        path: distancePath,
-        fixture: 'distance',
-        dayKey: dayKey,
-        allowFixture: allowFixture,
-        parse: DistanceDay.fromJson,
-      );
-
-  Future<FloorsDay> fetchFloors(String dayKey, {bool allowFixture = true}) =>
-      _fetchDay(
-        path: floorsPath,
-        fixture: 'floors',
-        dayKey: dayKey,
-        allowFixture: allowFixture,
-        parse: FloorsDay.fromJson,
-      );
-
-  Future<OnYourFeetDay> fetchOnYourFeet(
-    String dayKey, {
-    bool allowFixture = true,
-  }) => _fetchDay(
-    path: onYourFeetPath,
-    fixture: 'on-your-feet',
+  Future<DistanceDay> fetchDistance(String dayKey) => _fetchDay(
+    path: distancePath,
     dayKey: dayKey,
-    allowFixture: allowFixture,
+    parse: DistanceDay.fromJson,
+  );
+
+  Future<FloorsDay> fetchFloors(String dayKey) => _fetchDay(
+    path: floorsPath,
+    dayKey: dayKey,
+    parse: FloorsDay.fromJson,
+  );
+
+  Future<OnYourFeetDay> fetchOnYourFeet(String dayKey) => _fetchDay(
+    path: onYourFeetPath,
+    dayKey: dayKey,
     parse: OnYourFeetDay.fromJson,
   );
 

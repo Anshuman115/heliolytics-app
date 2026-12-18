@@ -45,39 +45,35 @@ void main() {
       expect(recovery.recovered, isFalse);
     });
 
-    test('a 404 without a body reads the route fixture', () async {
-      final dio = _dio();
-      DioAdapter(dio: dio).onGet(
-        '$_baseUrl/api/recovery-time?date=$_dayKey',
-        (server) => server.reply(404, null),
-      );
+    for (final status in [404, 405]) {
+      test('a $status without a body is an error, not a fixture', () async {
+        final dio = _dio();
+        DioAdapter(dio: dio).onGet(
+          '$_baseUrl/api/recovery-time?date=$_dayKey',
+          (server) => server.reply(status, null),
+        );
 
-      final recovery = await _service(dio).fetchDay(_dayKey);
+        await expectLater(
+          _service(dio).fetchDay(_dayKey),
+          throwsA(
+            isA<ApiException>().having(
+              (e) => e.statusCode,
+              'status',
+              status,
+            ),
+          ),
+        );
+      });
+    }
+
+    test('demo mode reads the demo file', () async {
+      final recovery = await (_service(_dio())..demo = true).fetchDay(_dayKey);
 
       expect(recovery.hoursLeft, 11);
       expect(recovery.readyAt, DateTime.utc(2026, 12, 7, 5));
       expect(recovery.workoutId, 'act_01J');
       expect(recovery.windowHours, 22);
       expect(recovery.recovered, isFalse);
-    });
-
-    test('allowFixture false leaves a bare 404 unserved', () async {
-      final dio = _dio();
-      DioAdapter(dio: dio).onGet(
-        '$_baseUrl/api/recovery-time?date=$_dayKey',
-        (server) => server.reply(404, null),
-      );
-
-      await expectLater(
-        _service(dio).fetchDay(_dayKey, allowFixture: false),
-        throwsA(
-          isA<ApiException>().having(
-            (error) => error.isUnservedRoute,
-            'isUnservedRoute',
-            isTrue,
-          ),
-        ),
-      );
     });
 
     test('a server error is not replaced by the fixture', () async {
@@ -118,5 +114,6 @@ FixtureStore _fixtures() => FixtureStore(
   }),
 );
 
-const _assets = ['assets/fixtures/routes/recovery-time.json'];
+const _assets = ['assets/fixtures/demo/recovery-time.json'];
+
 

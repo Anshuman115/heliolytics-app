@@ -273,14 +273,6 @@ final _cases = <_RouteCase>[
       expect(day.routeIds, ['act_01J']);
       expect(day.totals30.single.classification, DistanceDayBand.long);
     },
-    checkFixture: (value) {
-      final day = value as DistanceDay;
-      expect(day.totalM, 8400);
-      expect(day.hourly, hasLength(16));
-      expect(day.totals30, hasLength(30));
-      expect(day.totals30.first.classification, DistanceDayBand.usual);
-      expect(day.totals30.last.classification, DistanceDayBand.long);
-    },
   ),
   _RouteCase(
     name: 'on your feet',
@@ -318,13 +310,6 @@ final _cases = <_RouteCase>[
       expect(day.offWrist.single.endedAt, DateTime.utc(2026, 12, 6, 8));
       expect(day.hourly.single.standMin, 30);
     },
-    checkFixture: (value) {
-      final day = value as OnYourFeetDay;
-      expect(day.totals?.walkMin, 130);
-      expect(day.totals?.longSit, isFalse);
-      expect(day.hourly, hasLength(24));
-      expect(day.offWrist.single.startedAt, DateTime.utc(2026, 11, 30, 7, 30));
-    },
   ),
   _RouteCase(
     name: 'floors',
@@ -352,14 +337,6 @@ final _cases = <_RouteCase>[
       expect(day.asOfAt, DateTime.utc(2026, 12, 6, 9, 40));
       expect(day.hourly, hasLength(2));
       expect(day.totals30.single.classification, 'close');
-    },
-    checkFixture: (value) {
-      final day = value as FloorsDay;
-      expect(day.total, 12);
-      expect(day.goal, 10);
-      expect(day.goalMetAt, DateTime.utc(2026, 11, 30, 4, 12));
-      expect(day.hourly, hasLength(24));
-      expect(day.totals30, hasLength(4));
     },
   ),
 ];
@@ -436,7 +413,7 @@ void main() {
       });
     }
 
-    test('allowFixture false leaves the four live-only routes unserved', () async {
+    test('allowFixture false leaves the three live-only routes unserved', () async {
       for (final (path, fetch) in <
         (String, Future<Object> Function(HealthMetricsService))
       >[
@@ -451,10 +428,6 @@ void main() {
         (
           HealthMetricsService.activeMinutesPath,
           (s) => s.fetchActiveMinutes(_dayKey, allowFixture: false),
-        ),
-        (
-          HealthMetricsService.distancePath,
-          (s) => s.fetchDistance(_dayKey, allowFixture: false),
         ),
       ]) {
         final dio = _dio();
@@ -523,6 +496,22 @@ void main() {
       expect(day.nights7.last.dayKey, _dayKey);
       expect(day.nights7.last.perHour, isNull);
       expect(day.reason, 'no value last night');
+    });
+
+    test('demo mode reads the distance, floors and on-your-feet files', () async {
+      final service = _service(_dio())..demo = true;
+      final today = todayDayKey();
+
+      final distance = await service.fetchDistance(today);
+      final floors = await service.fetchFloors(today);
+      final feet = await service.fetchOnYourFeet(today);
+
+      expect(distance.totalM, 8400);
+      expect(distance.hourly, hasLength(16));
+      expect(floors.total, 12);
+      expect(floors.hourly, hasLength(24));
+      expect(feet.totals?.onFeetMin, 580);
+      expect(feet.hourly, hasLength(24));
     });
   });
 
@@ -667,8 +656,8 @@ const _assets = [
   'assets/fixtures/routes/vo2max.json',
   'assets/fixtures/routes/heart-points.json',
   'assets/fixtures/routes/active-minutes.json',
-  'assets/fixtures/routes/distance.json',
-  'assets/fixtures/routes/floors.json',
-  'assets/fixtures/routes/on-your-feet.json',
   'assets/fixtures/routes/habit-age.json',
+  'assets/fixtures/demo/distance.json',
+  'assets/fixtures/demo/floors.json',
+  'assets/fixtures/demo/on-your-feet.json',
 ];

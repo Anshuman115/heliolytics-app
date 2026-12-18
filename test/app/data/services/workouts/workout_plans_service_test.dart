@@ -68,14 +68,29 @@ void main() {
       expect(plans.last.repSec, 30);
     });
 
-    test('a 404 without a body reads the route fixture', () async {
-      final dio = _dio();
-      DioAdapter(dio: dio).onGet(
-        '$_baseUrl/api/workout-plans',
-        (server) => server.reply(404, null),
-      );
+    for (final status in [404, 405]) {
+      test('a $status without a body is an error, not a fixture', () async {
+        final dio = _dio();
+        DioAdapter(dio: dio).onGet(
+          '$_baseUrl/api/workout-plans',
+          (server) => server.reply(status, null),
+        );
 
-      final plans = await _service(dio).fetch();
+        await expectLater(
+          _service(dio).fetch(),
+          throwsA(
+            isA<ApiException>().having(
+              (e) => e.statusCode,
+              'status',
+              status,
+            ),
+          ),
+        );
+      });
+    }
+
+    test('demo mode reads the demo file', () async {
+      final plans = await (_service(_dio())..demo = true).fetch();
 
       expect(plans.map((plan) => plan.name), ['Tue intervals', 'Hill reps']);
       expect(plans.first.reps, 6);
@@ -166,5 +181,6 @@ FixtureStore _fixtures() => FixtureStore(
   }),
 );
 
-const _assets = ['assets/fixtures/routes/workout-plans.json'];
+const _assets = ['assets/fixtures/demo/workout-plans.json'];
+
 

@@ -48,10 +48,7 @@ class AllMetricsService {
         () => _energy.fetchDay(dayKey, allowFixture: false),
         null,
       ),
-      unlessUnserved<RecoveryTime?>(
-        () => _recoveryTime.fetchDay(dayKey, allowFixture: false),
-        null,
-      ),
+      _recoveryTime.fetchDay(dayKey),
       unlessUnserved<Vo2MaxDay?>(
         () => _healthMetrics.fetchVo2Max(dayKey, allowFixture: false),
         null,
@@ -72,18 +69,9 @@ class AllMetricsService {
         () => _healthMetrics.fetchActiveMinutes(dayKey, allowFixture: false),
         null,
       ),
-      unlessUnserved<DistanceDay?>(
-        () => _healthMetrics.fetchDistance(dayKey, allowFixture: false),
-        null,
-      ),
-      unlessUnserved<FloorsDay?>(
-        () => _healthMetrics.fetchFloors(dayKey, allowFixture: false),
-        null,
-      ),
-      unlessUnserved<OnYourFeetDay?>(
-        () => _healthMetrics.fetchOnYourFeet(dayKey, allowFixture: false),
-        null,
-      ),
+      _healthMetrics.fetchDistance(dayKey),
+      _healthMetrics.fetchFloors(dayKey),
+      _healthMetrics.fetchOnYourFeet(dayKey),
     ], eagerError: true);
 
     return AllMetricsDay(

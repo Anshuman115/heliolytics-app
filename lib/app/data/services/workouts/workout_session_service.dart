@@ -7,35 +7,24 @@ import 'package:heliolytics/app/data/services/api/api_service.dart';
 ///
 /// The phone owns live state: it sends the session at start, again with
 /// progress and again at finish, and repeating the same id overwrites the
-/// stored workout. The route is not registered on the server yet, so a
-/// missing route is a failure: the live page shows the workout as not saved,
-/// never a fixture the server did not store.
+/// stored workout.
 class WorkoutSessionService extends ApiService {
   WorkoutSessionService(super.config, {super.dio, super.policy, super.signer});
 
   static const String path = '/api/workouts';
-  static const String fixture = 'workout-session';
 
   /// Stores the whole session under [clientId] and returns what the server
-  /// stored. In demo mode nothing leaves the phone and the bundled
-  /// `workout-session` fixture stands in, like every other demo write.
+  /// stored. In demo mode nothing leaves the phone and the sent session is
+  /// returned as stored.
   Future<WorkoutSession> upsert(String clientId, WorkoutSession session) async {
     final route = '$path/${ApiPath.segment(clientId)}';
     if (demo) {
       AppLogger.instance.log('demo: PUT $route');
-      return _fixtureSession(route);
+      return session;
     }
     final request = await buildJsonPut(route, session.toRequestJson(clientId));
     final response = await send(request);
     final data = decodeJsonObject(route, response);
-    return parseModel<WorkoutSession>(
-      route,
-      () => WorkoutSession.fromJson(data),
-    );
-  }
-
-  Future<WorkoutSession> _fixtureSession(String route) async {
-    final data = await fixtures.route(fixture);
     return parseModel<WorkoutSession>(
       route,
       () => WorkoutSession.fromJson(data),

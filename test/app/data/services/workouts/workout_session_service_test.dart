@@ -1,7 +1,3 @@
-import 'dart:io';
-
-import '../../../../support/memory_asset_bundle.dart';
-
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
@@ -9,7 +5,6 @@ import 'package:http_mock_adapter/http_mock_adapter.dart';
 import 'package:heliolytics/app/data/models/workout_session.dart';
 import 'package:heliolytics/app/data/models/api_config.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
-import 'package:heliolytics/app/data/services/api/fixture_store.dart';
 import 'package:heliolytics/app/data/services/api/request_signer.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_session_service.dart';
 
@@ -129,7 +124,7 @@ void main() {
       );
     });
 
-    test('demo returns the fixture session and sends no request', () async {
+    test('demo returns the sent session and sends no request', () async {
       final dio = _dio();
       var sent = 0;
       dio.interceptors.add(
@@ -152,22 +147,14 @@ void main() {
       );
 
       expect(sent, 0);
-      expect(stored.id, 'act_01K');
+      expect(stored.id, isNull);
       expect(stored.sportId, 'run');
-      expect(stored.sportFamily, WorkoutSportFamily.distance);
       expect(stored.state, WorkoutSessionState.recording);
+      expect(stored.startedAt, _started);
       expect(stored.distanceM, 1240);
       expect(stored.paceSecPerKm, 348);
       expect(stored.elapsedSec, 432);
       expect(stored.steps, 3020);
-      expect(stored.plan?.sets, 3);
-      expect(stored.events.single.type, WorkoutEventType.set);
-      expect(stored.events.single.reps, 10);
-      expect(stored.events.single.kg, 40);
-      expect(stored.events.single.durationSec, 48);
-      expect(stored.peakHrByRound.single.bpm, 162);
-      expect(stored.effort, 7);
-      expect(stored.laps.single.distanceM, 1000);
       expect(stored.gps.single.lat, 12.9716);
       expect(stored.gps.single.accM, 6);
     });
@@ -222,16 +209,5 @@ WorkoutSessionService _service(Dio dio, {bool demo = false}) =>
         now: () => 1760000000,
         nonce: () => '00112233445566778899aabbccddeeff',
       ),
-    )
-      ..fixtures = _fixtures()
-      ..fixturesAllowed = true
-      ..demo = demo;
-
-FixtureStore _fixtures() => FixtureStore(
-  bundle: MemoryAssetBundle({
-    for (final path in _assets) path: File(path).readAsStringSync(),
-  }),
-);
-
-const _assets = ['assets/fixtures/routes/workout-session.json'];
+    )..demo = demo;
 
