@@ -20,13 +20,15 @@ ApiException _uploadFailure() =>
     const ApiException(type: ApiFailureType.serverError, path: '/api/workouts');
 
 Future<LiveDistanceFixture> _loaded({
-  String? fixture,
+  WorkoutSeed? fixture,
+  bool startFails = false,
   int bpm = 152,
   bool offline = false,
   bool locationAllowed = true,
 }) async {
   final harness = LiveDistanceFixture.create(
     fixture: fixture,
+    startFails: startFails,
     bpm: bpm,
     offline: offline,
     locationAllowed: locationAllowed,
@@ -142,7 +144,7 @@ void main() {
     });
 
     test('fails the screen when the recording source cannot start', () async {
-      final harness = LiveDistanceFixture.create(fixture: 'not json');
+      final harness = LiveDistanceFixture.create(startFails: true);
       await harness.controller.load();
 
       expect(harness.controller.status.value, LoadStatus.failed);

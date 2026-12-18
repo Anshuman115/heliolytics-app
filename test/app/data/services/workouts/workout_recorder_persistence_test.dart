@@ -9,13 +9,11 @@ import 'package:heliolytics/app/core/utils/hr_zones.dart';
 import 'package:heliolytics/app/data/models/hr_zones.dart';
 import 'package:heliolytics/app/data/models/workout_session.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
-import 'package:heliolytics/app/data/services/api/fixture_store.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_session_storage.dart';
 
 import '../../../../support/hr_zones_support.dart';
-import '../../../../support/memory_asset_bundle.dart';
 import '../../../modules/workouts/live_distance_test_support.dart';
 
 const String _strength = 'strength';
@@ -28,7 +26,8 @@ class _Rig {
     HrZoneProfile? zones,
     MockWorkoutSessionService? uploader,
     ConnectivityState? connectivity,
-    bool gpsFixture = false,
+    FakeWorkoutPositionSource? positionSource,
+    FakeWorkoutStepSource? stepSource,
   }) : uploader = uploader ?? _recordingUploader(),
        live = Rx<LiveHrState>(const LiveHrState()),
        liveHr = MockLiveHrService() {
@@ -41,9 +40,8 @@ class _Rig {
       storage: WorkoutSessionStorage(box: box),
       liveHr: liveHr,
       connectivity: connectivity,
-      fixtures: FixtureStore(
-        bundle: gpsFixture ? bundledCapability() : MemoryAssetBundle({}),
-      ),
+      positionSource: positionSource ?? FakeWorkoutPositionSource(),
+      stepSource: stepSource ?? FakeWorkoutStepSource(),
       now: () => clock!.now,
     )..onInit();
   }
@@ -120,21 +118,19 @@ void main() {
       expect(recording.stillSince, isNull);
     });
 
-    test(
-      'a GPS sport keeps the route fixture but takes no heart-rate figure from it',
-      () async {
-        final rig = _Rig(box, clock: TestClock(), gpsFixture: true);
+    test('a GPS sport starts finding a fix with no numbers yet', () async {
+      final rig = _Rig(box, clock: TestClock());
 
-        final recording = await rig.recorder.start('run');
+      final recording = await rig.recorder.start('run');
 
-        expect(recording.session.distanceM, 4320);
-        expect(recording.session.gps, isNotEmpty);
-        expect(recording.avgBpm, isNull);
-        expect(recording.peakBpm, isNull);
-        expect(recording.kcal, isNull);
-        expect(recording.zoneMinutes, [0, 0, 0, 0, 0]);
-      },
-    );
+      expect(recording.findingGps, isTrue);
+      expect(recording.session.distanceM, isNull);
+      expect(recording.session.gps, isEmpty);
+      expect(recording.avgBpm, isNull);
+      expect(recording.peakBpm, isNull);
+      expect(recording.kcal, isNull);
+      expect(recording.zoneMinutes, [0, 0, 0, 0, 0]);
+    });
 
     test('starting asks for the strap heart rate', () async {
       final rig = _Rig(box, clock: TestClock());

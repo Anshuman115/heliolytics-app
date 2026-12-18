@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:get/get.dart';
-import 'package:permission_handler/permission_handler.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
@@ -15,6 +14,7 @@ import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
+import 'package:heliolytics/app/data/services/workouts/workout_location_permission.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_setup_storage.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
@@ -449,10 +449,13 @@ class LiveDistanceController extends GetxController {
     await stop();
   }
 
-  /// Requests the location permission the recording needs.
+  /// Requests the location permission the recording needs and starts the GPS
+  /// source once it is granted.
   Future<void> requestLocation() async {
     try {
-      locationGranted.value = await _requestLocationPermission();
+      final granted = await _requestLocationPermission();
+      locationGranted.value = granted;
+      if (granted) await _recorder.startGpsTracking();
     } catch (error) {
       AppLogger.instance.log(
         'Live workout location request failed',
@@ -523,13 +526,12 @@ class LiveDistanceController extends GetxController {
     }
   }
 
-  static Future<bool> _defaultLocationAllowed() async {
-    final status = await Permission.locationWhenInUse.status;
-    return status.isGranted || status.isLimited;
-  }
+  static const WorkoutLocationPermission _locationPermission =
+      PlatformWorkoutLocationPermission();
 
-  static Future<bool> _defaultRequestLocationPermission() async {
-    final status = await Permission.locationWhenInUse.request();
-    return status.isGranted || status.isLimited;
-  }
+  static Future<bool> _defaultLocationAllowed() =>
+      _locationPermission.isAllowed();
+
+  static Future<bool> _defaultRequestLocationPermission() =>
+      _locationPermission.request();
 }

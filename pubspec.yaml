@@ -88,6 +88,10 @@ dependencies:
   app_settings: 9.1.0
   # Wi-Fi or mobile data, for the Upload queue's Wi-Fi only choice.
   connectivity_plus: 7.3.1
+  # Live workout GPS fixes, steps and the lock-screen glance.
+  geolocator: 14.0.2
+  pedometer: 4.2.0
+  flutter_local_notifications: 23.2.0
 
 dev_dependencies:
   flutter_test:

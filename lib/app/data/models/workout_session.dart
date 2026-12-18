@@ -420,11 +420,30 @@ class WorkoutSession {
       ..remove('id')
       ..remove('hrSamples');
     json['clientId'] = clientId;
-    final points = <(DateTime, Map<String, dynamic>)>[
-      for (final point in gps) (point.at, point.toJson()),
-      for (final sample in hrSamples) (sample.at, sample.toJson()),
-    ]..sort((a, b) => a.$1.compareTo(b.$1));
-    json['samples'] = [for (final point in points) point.$2];
+    final hrAt = <int, int>{
+      for (final sample in hrSamples)
+        sample.at.millisecondsSinceEpoch: sample.hr,
+    };
+    final merged = <int>{};
+    final rows = <(DateTime, Map<String, dynamic>)>[];
+    for (final point in gps) {
+      final row = point.toJson();
+      final ts = point.at.millisecondsSinceEpoch;
+      final hr = hrAt[ts];
+      if (row['hr'] == null && hr != null) {
+        row['hr'] = hr;
+        merged.add(ts);
+      } else if (row['hr'] != null && hr != null) {
+        merged.add(ts);
+      }
+      rows.add((point.at, row));
+    }
+    for (final sample in hrSamples) {
+      if (merged.contains(sample.at.millisecondsSinceEpoch)) continue;
+      rows.add((sample.at, sample.toJson()));
+    }
+    rows.sort((a, b) => a.$1.compareTo(b.$1));
+    json['samples'] = [for (final row in rows) row.$2];
     json.remove('gps');
     return json;
   }
