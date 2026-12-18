@@ -23,49 +23,61 @@ class EditTodayView extends GetView<EditTodayController> {
   /// The Today controller tag this page drew behind the sheet.
   final String? todayTag;
 
-  /// Closes the route after Cancel.
+  /// Closes the route after Cancel and after a saved Done.
   final VoidCallback? onClose;
+
+  /// Done and Retry: a saved layout returns to the Today page this was opened
+  /// from; a failed save stays on the sheet.
+  Future<void> _save(Future<bool> Function() write) async {
+    final editor = controller;
+    if (await write() && !editor.isClosed) onClose?.call();
+  }
 
   @override
   Widget build(BuildContext context) {
     return Obx(() {
       final state = controller.pageState;
-      return Stack(
-        fit: StackFit.expand,
-        children: [
-          TodayView(
-            tag: todayTag ?? EditTodayBinding.todayTag,
-            editing: true,
-            footer: _footer(context, state),
-          onShowCards: controller.showCards,
-            onEdit: controller.startEdit,
-          ),
-          if (controller.sheetOpen.value) ...[
-            const TodayScrim(),
-            _sheet(context, state),
-          ],
-          if (state == EditTodayPageState.longPressMenu) ...[
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: controller.closeMenu,
-              child: const TodayScrim(),
+      // The route has no Scaffold above it: the Material gives the page's text
+      // the theme's style instead of the debug underline.
+      return Material(
+        type: MaterialType.transparency,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            TodayView(
+              tag: todayTag ?? EditTodayBinding.todayTag,
+              editing: true,
+              footer: _footer(context, state),
+              onShowCards: controller.showCards,
+              onEdit: controller.startEdit,
             ),
-            _holdMenu(context),
-          ],
-          if (state == EditTodayPageState.savedToast)
-            const Positioned(
-              left: 0,
-              right: 0,
-              bottom: TdSize.sp64 + TdSize.sp16,
-              child: Center(
-                child: TdToast(
-                  icon: TdIcons.check,
-                  label: EditTodayCopy.todaySaved,
-                  size: TdToastSize.compact,
+            if (controller.sheetOpen.value) ...[
+              const TodayScrim(),
+              _sheet(context, state),
+            ],
+            if (state == EditTodayPageState.longPressMenu) ...[
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: controller.closeMenu,
+                child: const TodayScrim(),
+              ),
+              _holdMenu(context),
+            ],
+            if (state == EditTodayPageState.savedToast)
+              const Positioned(
+                left: 0,
+                right: 0,
+                bottom: TdSize.sp64 + TdSize.sp16,
+                child: Center(
+                  child: TdToast(
+                    icon: TdIcons.check,
+                    label: EditTodayCopy.todaySaved,
+                    size: TdToastSize.compact,
+                  ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       );
     });
   }
@@ -119,11 +131,7 @@ class EditTodayView extends GetView<EditTodayController> {
             Icon(TdIcons.pencil, size: 14, color: context.td.ink),
             Text(
               EditTodayCopy.edit,
-              style: _sans(
-                TdSize.fsLabel,
-                TdWeight.fwBold,
-                context.td.ink,
-              ),
+              style: _sans(TdSize.fsLabel, TdWeight.fwBold, context.td.ink),
             ),
           ],
         ),
@@ -220,7 +228,7 @@ class EditTodayView extends GetView<EditTodayController> {
                     title: EditTodayCopy.couldNotSave,
                     subtitle: EditTodayCopy.keptOnThisPhone,
                     actionLabel: EditTodayCopy.retry,
-                    onAction: controller.retry,
+                    onAction: () => _save(controller.retry),
                     size: TdBannerSize.problem,
                     radius: TdSize.r22,
                   ),
@@ -270,7 +278,7 @@ class EditTodayView extends GetView<EditTodayController> {
             label: EditTodayCopy.done,
             tone: PillTone.ink,
             size: PillSize.action,
-            onTap: controller.done,
+            onTap: () => _save(controller.done),
           ),
       ],
     );
@@ -296,11 +304,7 @@ class EditTodayView extends GetView<EditTodayController> {
               style: _sans(TdSize.fsBodyLg, TdWeight.fwBold, td.ink),
             ),
           ),
-          _sheetChip(
-            context,
-            label: EditTodayCopy.alwaysFirst,
-            color: td.mut,
-          ),
+          _sheetChip(context, label: EditTodayCopy.alwaysFirst, color: td.mut),
         ],
       ),
     );
@@ -469,8 +473,7 @@ class EditTodayView extends GetView<EditTodayController> {
               ),
             TdToggle(
               value: !controller.isHidden(id),
-              onChanged: (shown) =>
-                  controller.setHidden(id, hidden: !shown),
+              onChanged: (shown) => controller.setHidden(id, hidden: !shown),
             ),
           ],
         ),
@@ -501,10 +504,7 @@ class EditTodayView extends GetView<EditTodayController> {
         spacing: TdSize.sp4,
         children: [
           if (icon != null) Icon(icon, size: 12, color: color),
-          Text(
-            label,
-            style: _sans(TdSize.fsSm, TdWeight.fwBold, color),
-          ),
+          Text(label, style: _sans(TdSize.fsSm, TdWeight.fwBold, color)),
         ],
       ),
     ),
@@ -597,4 +597,3 @@ TextStyle _sans(double size, FontWeight weight, Color color) => TextStyle(
   fontWeight: weight,
   color: color,
 );
-

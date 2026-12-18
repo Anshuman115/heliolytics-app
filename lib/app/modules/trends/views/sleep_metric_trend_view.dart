@@ -14,6 +14,7 @@ import 'package:heliolytics/app/data/models/trend_metric_summaries.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
 import 'package:heliolytics/app/modules/trends/views/trend_metric_parts.dart';
+import 'package:heliolytics/app/modules/trends/views/trends_copy.dart';
 
 /// The two rows ticket 045 draws with the sleep-night layout.
 enum SleepMetricKind { sleepHrs, inBed }
@@ -143,6 +144,10 @@ class SleepMetricTrendView extends StatelessWidget {
 
   Widget _compareCard(BuildContext context, SleepMetricDaySummary? day) {
     final td = context.td;
+    final note = TrendsCopy.monthComparison(
+      day?.metric.delta == null ? null : day!.metric.delta! / 60,
+      decimals: 1,
+    );
     return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp14,
@@ -182,15 +187,16 @@ class SleepMetricTrendView extends StatelessWidget {
               ],
             ),
           ),
-          Text(
-            _isSleep ? 'above your month' : 'steady this month',
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsSm,
-              fontWeight: TdWeight.fwRegular,
-              color: td.mut,
+          if (note != null)
+            Text(
+              note,
+              style: TextStyle(
+                fontFamily: TdFont.fontSans,
+                fontSize: TdSize.fsSm,
+                fontWeight: TdWeight.fwRegular,
+                color: td.mut,
+              ),
             ),
-          ),
         ],
       ),
     );

@@ -47,23 +47,26 @@ class SettingsHubCard extends StatelessWidget {
       ),
       child: Column(
         children: [
-          TdAreaRow(
-            icon: TdIcons.slidersHorizontal,
-            label: SettingsHubCopy.preferences,
-            value: loading
-                ? null
-                : SettingsHubCopy.preferencesValue(
-                    units: controller.units,
-                    timeFormat: controller.timeFormat,
-                    weekStart: controller.weekStart,
-                  ),
-            valueColor: preferencesFailed ? colors.acx : valueColor,
-            warning: preferencesFailed,
-            loading: loading,
-            skeletonWidth: 130,
-            first: true,
-            onTap: loading ? null : () => Get.toNamed<void>(Routes.preferences),
-          ),
+          Obx(() {
+            final summary = SettingsHubCopy.preferencesValue(
+              units: controller.units,
+              timeFormat: controller.timeFormat,
+              weekStart: controller.weekStart,
+            );
+            return TdAreaRow(
+              icon: TdIcons.slidersHorizontal,
+              label: SettingsHubCopy.preferences,
+              value: loading ? null : summary,
+              valueColor: preferencesFailed ? colors.acx : valueColor,
+              warning: preferencesFailed,
+              loading: loading,
+              skeletonWidth: 130,
+              first: true,
+              onTap: loading
+                  ? null
+                  : () => Get.toNamed<void>(Routes.preferences),
+            );
+          }),
           TdAreaRow(
             icon: TdIcons.database,
             label: SettingsHubCopy.data,

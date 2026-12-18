@@ -99,8 +99,9 @@ void main() {
     final controller = fixture.put();
     controller.pin(TodayCardId.body);
 
-    await controller.done();
+    final saved = await controller.done();
 
+    expect(saved, isTrue);
     expect(controller.pageState, EditTodayPageState.savedToast);
     expect(fixture.savedLayout.pinned, [TodayCardId.body]);
     expect(controller.saving.value, isFalse);
@@ -127,8 +128,9 @@ void main() {
     final controller = fixture.put();
     controller.pin(TodayCardId.body);
 
-    await controller.done();
+    final saved = await controller.done();
 
+    expect(saved, isFalse);
     expect(controller.pageState, EditTodayPageState.saveFailed);
     expect(controller.hasSaveError, isTrue);
     expect(fixture.savedLayout.pinned, isEmpty);

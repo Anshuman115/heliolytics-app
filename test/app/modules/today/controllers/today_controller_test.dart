@@ -1452,6 +1452,37 @@ void main() {
       expect(controller.syncFailed, isNull);
     });
 
+    test('a sync the page did not start reloads the day when it ends', () async {
+      final run = Rx(const SyncRunSnapshot());
+      final fixture = TodayFixture()
+        ..now = istAt(7, 50)
+        ..metric = ((key) => DayMetric(dayKey: key))
+        ..activities = []
+        ..sleep = null
+        ..lastSyncedAt = istAt(7, 42, day: 29)
+        ..syncRun = run;
+      final controller = fixture.put()..onInit();
+      addTearDown(controller.onClose);
+      await pumpEventQueue();
+      expect(controller.state, TodayPageState.waitingForSync);
+
+      fixture
+        ..lastSyncedAt = istAt(7, 49)
+        ..sleep = defaultSleep();
+      run.value = SyncRunSnapshot(
+        phase: SyncPhase.uploading,
+        progressPct: 90,
+        startedAt: istAt(7, 48),
+      );
+      await pumpEventQueue();
+      run.value = const SyncRunSnapshot(outcome: SyncNothingNew());
+      await pumpEventQueue();
+
+      expect(controller.lastSyncedAt.value, istAt(7, 49));
+      expect(controller.mainSleep, isNotNull);
+      expect(controller.state, isNot(TodayPageState.waitingForSync));
+    });
+
     test('retrying while a pull sync is running', () async {
       final fixture = TodayFixture()
         ..now = istAt(7, 51)

@@ -21,23 +21,39 @@ class AllMetricsView extends GetView<AllMetricsController> {
   Widget build(BuildContext context) {
     return Obx(() {
       final state = controller.pageState;
-      return TdScreen(
-        padding: const EdgeInsets.fromLTRB(
-          TdSize.sp18,
-          TdSize.sp16,
-          TdSize.sp16,
-          TdSize.sp16,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: TdSize.sp10,
-          children: [
-            _head(context, state),
-            Expanded(child: _body(context, state)),
-          ],
+      return PopScope(
+        canPop: !controller.searchFocused.value,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) controller.unfocusSearch();
+        },
+        child: TdScreen(
+          bottom: controller.searchFocused.value ? _keyboard(context) : null,
+          padding: const EdgeInsets.fromLTRB(
+            TdSize.sp18,
+            TdSize.sp16,
+            TdSize.sp16,
+            TdSize.sp16,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: TdSize.sp10,
+            children: [
+              _head(context, state),
+              Expanded(child: _body(context, state)),
+            ],
+          ),
         ),
       );
     });
+  }
+
+  /// The arrow closes the keyboard first, then leaves, like the system back.
+  void _goBack() {
+    if (controller.searchFocused.value) {
+      controller.unfocusSearch();
+    } else {
+      Get.back<void>();
+    }
   }
 
   Widget _head(BuildContext context, AllMetricsPageState state) {
@@ -50,7 +66,7 @@ class AllMetricsView extends GetView<AllMetricsController> {
         children: [
           GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: Get.back<void>,
+            onTap: _goBack,
             child: Container(
               width: TdSize.sp32 + TdSize.sp4,
               height: TdSize.sp32 + TdSize.sp4,
@@ -102,22 +118,22 @@ class AllMetricsView extends GetView<AllMetricsController> {
     );
   }
 
-  Widget _body(BuildContext context, AllMetricsPageState state) => switch (state) {
-    AllMetricsPageState.loading => _loading(context),
-    AllMetricsPageState.failedToLoad => Align(
-      alignment: Alignment.topCenter,
-      child: Padding(
-        padding: const EdgeInsets.only(top: TdSize.sp64 * 3 + TdSize.sp40 + TdSize.sp4),
-        child: _failed(context),
-      ),
-    ),
-    _ => _list(context, state),
-  };
+  Widget _body(BuildContext context, AllMetricsPageState state) =>
+      switch (state) {
+        AllMetricsPageState.loading => _loading(context),
+        AllMetricsPageState.failedToLoad => Align(
+          alignment: Alignment.topCenter,
+          child: Padding(
+            padding: const EdgeInsets.only(
+              top: TdSize.sp64 * 3 + TdSize.sp40 + TdSize.sp4,
+            ),
+            child: _failed(context),
+          ),
+        ),
+        _ => _list(context, state),
+      };
 
   Widget _list(BuildContext context, AllMetricsPageState state) {
-    final typing =
-        state == AllMetricsPageState.searchTyping ||
-        state == AllMetricsPageState.noResults;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp10,
@@ -134,24 +150,11 @@ class AllMetricsView extends GetView<AllMetricsController> {
           ),
         _searchBar(context),
         _boardLinks(controller.selectedDayKey),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              Expanded(
-                child: SingleChildScrollView(
-                  child: switch (state) {
-                    AllMetricsPageState.noResults => _noResults(context),
-                    AllMetricsPageState.groupsCollapsed => _collapsedGroups(context),
-                    _ => _groups(context),
-                  },
-                ),
-              ),
-              if (typing) _keyboard(context),
-            ],
-          ),
-        ),
+        switch (state) {
+          AllMetricsPageState.noResults => _noResults(context),
+          AllMetricsPageState.groupsCollapsed => _collapsedGroups(context),
+          _ => _groups(context),
+        },
       ],
     );
   }
@@ -178,6 +181,7 @@ class AllMetricsView extends GetView<AllMetricsController> {
               child: Row(
                 spacing: TdSize.sp2,
                 children: [
+                  if (controller.searchFocused.value && !typed) _cursor(td),
                   if (typed || controller.searchFocused.value)
                     Flexible(
                       child: Text(
@@ -196,18 +200,9 @@ class AllMetricsView extends GetView<AllMetricsController> {
                   else
                     Text(
                       AllMetricsCopy.searchHint,
-                      style: _sans(
-                        TdSize.fsBodyLg,
-                        TdWeight.fwRegular,
-                        td.dim,
-                      ),
+                      style: _sans(TdSize.fsBodyLg, TdWeight.fwRegular, td.dim),
                     ),
-                  if (controller.searchFocused.value && typed)
-                    Container(
-                      width: TdSize.sp2,
-                      height: TdSize.sp20,
-                      color: td.acx,
-                    ),
+                  if (controller.searchFocused.value && typed) _cursor(td),
                 ],
               ),
             ),
@@ -231,6 +226,9 @@ class AllMetricsView extends GetView<AllMetricsController> {
       ),
     );
   }
+
+  Widget _cursor(TdColors td) =>
+      Container(width: TdSize.sp2, height: TdSize.sp20, color: td.acx);
 
   /// Compare opens on HRV, the first metric OpenPencil's compare frames draw.
   Widget _boardLinks(String dayKey) => SizedBox(
@@ -256,14 +254,23 @@ class AllMetricsView extends GetView<AllMetricsController> {
     ),
   );
 
-  Widget _groups(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: TdSize.sp10,
-    children: [
-      for (final view in controller.visibleGroups)
-        _groupCard(context, view),
-    ],
-  );
+  /// The grouped list: a group the user closed stays a closed card, so a tap
+  /// on one of the closed cards opens that group alone. A search shows every
+  /// match, closed or not.
+  Widget _groups(BuildContext context) {
+    final searching = controller.query.value.trim().isNotEmpty;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: TdSize.sp10,
+      children: [
+        for (final view in controller.visibleGroups)
+          if (!searching && controller.isCollapsed(view.group))
+            _collapsedCard(context, view.group)
+          else
+            _groupCard(context, view),
+      ],
+    );
+  }
 
   Widget _groupCard(BuildContext context, AllMetricGroupView view) {
     final td = context.td;
@@ -276,9 +283,7 @@ class AllMetricsView extends GetView<AllMetricsController> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SizedBox(
-            height: view.groupMatch
-                ? TdSize.sp32
-                : TdSize.sp26,
+            height: view.groupMatch ? TdSize.sp32 : TdSize.sp26,
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -345,11 +350,7 @@ class AllMetricsView extends GetView<AllMetricsController> {
                 children: [
                   Text(
                     value,
-                    style: _sans(
-                      TdSize.fsTitleSm,
-                      TdWeight.fwBold,
-                      td.ink,
-                    ),
+                    style: _sans(TdSize.fsTitleSm, TdWeight.fwBold, td.ink),
                   ),
                   if (unit.isNotEmpty)
                     Text(
@@ -370,7 +371,9 @@ class AllMetricsView extends GetView<AllMetricsController> {
   }
 
   Widget _dot(BuildContext context, AllMetricBand? band) {
-    if (band == null) return const SizedBox(width: TdSize.sp10, height: TdSize.sp10);
+    if (band == null) {
+      return const SizedBox(width: TdSize.sp10, height: TdSize.sp10);
+    }
     final td = context.td;
     return Container(
       width: TdSize.sp10,
@@ -393,54 +396,12 @@ class AllMetricsView extends GetView<AllMetricsController> {
   }
 
   Widget _collapsedGroups(BuildContext context) {
-    final td = context.td;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp12,
       children: [
-        for (final group in AllMetricGroup.values)
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => controller.toggleGroup(group),
-            child: TdCard(
-              height: TdSize.sp40 + TdSize.sp12,
-              padding: const EdgeInsets.symmetric(
-                vertical: TdSize.sp16,
-                horizontal: TdSize.sp18,
-              ),
-              child: Row(
-                spacing: TdSize.sp10,
-                children: [
-                  Text(
-                    AllMetricsCopy.groupTitle(group),
-                    style: _sans(
-                      TdSize.fsTitleSm,
-                      TdWeight.fwBold,
-                      td.ink,
-                    ),
-                  ),
-                  Expanded(
-                    child: Row(
-                      spacing: TdSize.sp4,
-                      children: [
-                        for (final id in AllMetricsController.rowsOf(group))
-                          _dot(context, controller.bandFor(id)),
-                      ],
-                    ),
-                  ),
-                  Text(
-                    '${AllMetricsController.rowsOf(group).length}',
-                    style: _sans(
-                      TdSize.fsLabel,
-                      TdWeight.fwRegular,
-                      td.mut,
-                    ),
-                  ),
-                  Icon(TdIcons.chevronRight, size: 16, color: td.dim),
-                ],
-              ),
-            ),
-          ),
+        for (final view in controller.visibleGroups)
+          _collapsedCard(context, view.group),
         _legend(context),
         const Align(
           alignment: Alignment.centerLeft,
@@ -450,6 +411,46 @@ class AllMetricsView extends GetView<AllMetricsController> {
           ),
         ),
       ],
+    );
+  }
+
+  /// One closed group: its title, its dots and its row count. A tap opens it.
+  Widget _collapsedCard(BuildContext context, AllMetricGroup group) {
+    final td = context.td;
+    final rows = controller.servedRowsOf(group);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => controller.toggleGroup(group),
+      child: TdCard(
+        height: TdSize.sp40 + TdSize.sp12,
+        padding: const EdgeInsets.symmetric(
+          vertical: TdSize.sp16,
+          horizontal: TdSize.sp18,
+        ),
+        child: Row(
+          spacing: TdSize.sp10,
+          children: [
+            Text(
+              AllMetricsCopy.groupTitle(group),
+              style: _sans(TdSize.fsTitleSm, TdWeight.fwBold, td.ink),
+            ),
+            Expanded(
+              child: Row(
+                spacing: TdSize.sp4,
+                children: [
+                  for (final id in rows)
+                    _dot(context, controller.bandFor(id)),
+                ],
+              ),
+            ),
+            Text(
+              '${rows.length}',
+              style: _sans(TdSize.fsLabel, TdWeight.fwRegular, td.mut),
+            ),
+            Icon(TdIcons.chevronRight, size: 16, color: td.dim),
+          ],
+        ),
+      ),
     );
   }
 
@@ -498,26 +499,26 @@ class AllMetricsView extends GetView<AllMetricsController> {
                 Padding(
                   padding: const EdgeInsets.only(left: TdSize.sp8),
                   child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: TdSize.sp8,
-                  children: [
-                    for (var row = 0; row < 3; row++)
-                      Row(
-                        spacing: TdSize.sp8,
-                        children: [
-                          for (var dot = 0; dot < 9; dot++)
-                            Container(
-                              width: TdSize.sp20,
-                              height: TdSize.sp20,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                border: Border.all(color: td.line),
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: TdSize.sp8,
+                    children: [
+                      for (var row = 0; row < 3; row++)
+                        Row(
+                          spacing: TdSize.sp8,
+                          children: [
+                            for (var dot = 0; dot < 9; dot++)
+                              Container(
+                                width: TdSize.sp20,
+                                height: TdSize.sp20,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: td.line),
+                                ),
                               ),
-                            ),
-                        ],
-                      ),
-                  ],
-                ),
+                          ],
+                        ),
+                    ],
+                  ),
                 ),
                 Text(
                   AllMetricsCopy.noResultTitle(controller.query.value),
@@ -549,16 +550,27 @@ class AllMetricsView extends GetView<AllMetricsController> {
     );
   }
 
-
   Widget _loading(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp10,
       children: [
         _searchBar(context),
-        _skeletonCard(context, rows: 2, height: TdSize.sp64 + TdSize.sp40 + TdSize.sp22),
-        _skeletonCard(context, rows: 2, height: TdSize.sp64 + TdSize.sp40 + TdSize.sp22),
-        _skeletonCard(context, rows: 4, height: TdSize.sp64 * 2 + TdSize.sp64 + TdSize.sp14),
+        _skeletonCard(
+          context,
+          rows: 2,
+          height: TdSize.sp64 + TdSize.sp40 + TdSize.sp22,
+        ),
+        _skeletonCard(
+          context,
+          rows: 2,
+          height: TdSize.sp64 + TdSize.sp40 + TdSize.sp22,
+        ),
+        _skeletonCard(
+          context,
+          rows: 4,
+          height: TdSize.sp64 * 2 + TdSize.sp64 + TdSize.sp14,
+        ),
         const Align(
           alignment: Alignment.centerLeft,
           child: TdHandNote(
@@ -760,10 +772,19 @@ TextStyle _sans(
 );
 
 /// The in-page keyboard OpenPencil draws for search: letters, space and search.
-class _AllMetricsKeyboard extends StatelessWidget {
+class _AllMetricsKeyboard extends StatefulWidget {
   const _AllMetricsKeyboard({required this.controller});
 
   final AllMetricsController controller;
+
+  @override
+  State<_AllMetricsKeyboard> createState() => _AllMetricsKeyboardState();
+}
+
+class _AllMetricsKeyboardState extends State<_AllMetricsKeyboard> {
+  AllMetricsController get controller => widget.controller;
+  bool _shift = false;
+  bool _numbers = false;
 
   static const _rowOne = 'qwertyuiop';
   static const _rowTwo = 'asdfghjkl';
@@ -784,12 +805,15 @@ class _AllMetricsKeyboard extends StatelessWidget {
         borderRadius: BorderRadius.circular(TdSize.rButton),
       ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         spacing: TdSize.sp8,
         children: [
           Row(
             spacing: TdSize.sp4,
             children: [
-              for (final letter in _rowOne.split(''))
+              for (final letter in (_numbers ? '1234567890' : _rowOne).split(
+                '',
+              ))
                 Expanded(child: _letterKey(context, letter)),
             ],
           ),
@@ -808,7 +832,8 @@ class _AllMetricsKeyboard extends StatelessWidget {
             children: [
               _wideKey(
                 width: TdSize.sp40 + TdSize.sp2,
-                fill: td.well,
+                fill: _shift ? td.card : td.well,
+                onTap: () => setState(() => _shift = !_shift),
                 child: Icon(TdIcons.arrowBigUp, size: 16, color: td.ink),
               ),
               for (final letter in _rowThree.split(''))
@@ -827,13 +852,12 @@ class _AllMetricsKeyboard extends StatelessWidget {
               _wideKey(
                 width: TdSize.sp40 + TdSize.sp8,
                 fill: td.well,
+                onTap: () => setState(() => _numbers = !_numbers),
                 child: Text(
-                  AllMetricsCopy.keyboardNumbers,
-                  style: _sans(
-                    TdSize.fsLabel,
-                    TdWeight.fwMedium,
-                    td.ink,
-                  ),
+                  _numbers
+                      ? AllMetricsCopy.keyboardLetters
+                      : AllMetricsCopy.keyboardNumbers,
+                  style: _sans(TdSize.fsLabel, TdWeight.fwMedium, td.ink),
                 ),
               ),
               Expanded(
@@ -842,11 +866,7 @@ class _AllMetricsKeyboard extends StatelessWidget {
                   onTap: () => controller.insertText(' '),
                   child: Text(
                     AllMetricsCopy.keyboardSpace,
-                    style: _sans(
-                      TdSize.fsLabel,
-                      TdWeight.fwMedium,
-                      td.mut,
-                    ),
+                    style: _sans(TdSize.fsLabel, TdWeight.fwMedium, td.mut),
                   ),
                 ),
               ),
@@ -856,11 +876,7 @@ class _AllMetricsKeyboard extends StatelessWidget {
                 onTap: controller.unfocusSearch,
                 child: Text(
                   AllMetricsCopy.keyboardSearch,
-                  style: _sans(
-                    TdSize.fsLabel,
-                    TdWeight.fwBold,
-                    td.onac,
-                  ),
+                  style: _sans(TdSize.fsLabel, TdWeight.fwBold, td.onac),
                 ),
               ),
             ],
@@ -872,9 +888,9 @@ class _AllMetricsKeyboard extends StatelessWidget {
 
   Widget _letterKey(BuildContext context, String letter) => _wideKey(
     fill: context.td.card,
-    onTap: () => controller.insertText(letter),
+    onTap: () => controller.insertText(_shift ? letter.toUpperCase() : letter),
     child: Text(
-      letter,
+      _shift ? letter.toUpperCase() : letter,
       style: _sans(TdSize.fsTitleSm, TdWeight.fwMedium, context.td.ink),
     ),
   );
@@ -899,4 +915,3 @@ class _AllMetricsKeyboard extends StatelessWidget {
     ),
   );
 }
-

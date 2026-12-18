@@ -58,6 +58,41 @@ void main() {
     expect(find.text(SettingsHubCopy.noteLoading), findsNothing);
   });
 
+  testWidgets('the preferences subtitle follows all saved display choices', (
+    tester,
+  ) async {
+    final fixture = SettingsHubFixture.list();
+    await _pump(tester, fixture);
+
+    await fixture.display.apply(
+      units: 'imperial',
+      timeFormat: '12h',
+      weekStart: 'sunday',
+    );
+    await tester.pump();
+
+    expect(
+      find.text(
+        SettingsHubCopy.preferencesValue(
+          units: 'imperial',
+          timeFormat: '12h',
+          weekStart: 'sunday',
+        ),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        SettingsHubCopy.preferencesValue(
+          units: 'metric',
+          timeFormat: '24h',
+          weekStart: 'monday',
+        ),
+      ),
+      findsNothing,
+    );
+  });
+
   testWidgets('a pending profile draws the loading skeletons', (tester) async {
     await _pump(tester, SettingsHubFixture.loading());
 

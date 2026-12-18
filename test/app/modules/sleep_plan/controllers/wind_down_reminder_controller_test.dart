@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
@@ -144,7 +146,7 @@ void main() {
       testSettings.getString(WindDownReminderStorage.patternKey),
       WindDownPattern.threeShort.wireName,
     );
-      });
+  });
 
   test('opening the sheet clears the saved report', () async {
     await settings.setEnabled(true);
@@ -224,21 +226,83 @@ void main() {
     expect(controller.pageState, WindDownPageState.off);
   });
 
-  test('the plan wake follows the day type', () async {
-    final controller = await loaded();
-    expect(controller.todayWake, '08:00');
-
-    final friday = WindDownReminderController(
+  test('the plan wake is the one tomorrow ends the night on', () async {
+    WindDownReminderController on(String day) => WindDownReminderController(
       sleep: sleep,
       notes: notes,
       settings: settings,
       notifications: notifications,
       band: band,
       patterns: patterns,
-      today: () => sleepFriday,
+      today: () => day,
     );
+    final saturday = await loaded();
+    expect(saturday.tonightWake, '08:00');
+    expect(saturday.tonightOff, isTrue);
+
+    final friday = on(sleepFriday);
     await friday.load();
-    expect(friday.todayWake, '06:30');
+    expect(friday.tonightWake, '08:00');
+    expect(friday.tonightOff, isTrue);
+
+    final sunday = on('2026-12-06');
+    await sunday.load();
+    expect(sunday.tonightWake, '06:30');
+    expect(sunday.tonightOff, isFalse);
+  });
+
+  test('a night the mask leaves off is off in the reminder', () async {
+    when(
+      () => sleep.fetchPlan(),
+    ).thenAnswer((_) async => planFixture(daysMask: '0111111', bedtime: null));
+    final controller = WindDownReminderController(
+      sleep: sleep,
+      notes: notes,
+      settings: settings,
+      notifications: notifications,
+      band: band,
+      patterns: patterns,
+      today: () => '2026-12-06',
+    );
+    await controller.load();
+
+    expect(controller.tonightOff, isTrue);
+    expect(controller.buzzAt, isNull);
+    expect(controller.tonightWake, '06:30');
+  });
+
+  test('a lead change from 45 to 30 moves the reminder and back', () async {
+    await settings.setEnabled(true);
+    final controller = await loaded();
+    expect(controller.buzzAt, '22:00');
+
+    await controller.setLeadMin(30);
+    expect(controller.leadMin, 30);
+    expect(controller.buzzAt, '22:15');
+
+    await controller.setLeadMin(45);
+    expect(controller.leadMin, 45);
+    expect(controller.buzzAt, '22:00');
+  });
+
+  test('an older lead save landing late does not win', () async {
+    final first = Completer<SleepPlan>();
+    final second = Completer<SleepPlan>();
+    final replies = [first, second];
+    when(
+      () => sleep.savePlan(any()),
+    ).thenAnswer((_) => replies.removeAt(0).future);
+    final controller = await loaded();
+
+    final slow = controller.setLeadMin(30);
+    final fast = controller.setLeadMin(15);
+    second.complete(planFixture(windDownLeadMin: 15));
+    await fast;
+    first.complete(planFixture(windDownLeadMin: 30));
+    await slow;
+
+    expect(controller.leadMin, 15);
+    verify(() => sleep.markChanged(sleepToday)).called(1);
   });
 
   test('the settings persist through the storage', () async {
@@ -289,9 +353,16 @@ void main() {
 
   test('the test buzz plays the chosen pattern on the strap', () async {
     final link = MockBandLink();
-    when(() => patterns.buzz(any(), slot: any(named: 'slot'), pattern: any(named: 'pattern')))
-        .thenAnswer((_) async {});
-    when(() => band.withLink<void>(any(), any())).thenAnswer((invocation) async {
+    when(
+      () => patterns.buzz(
+        any(),
+        slot: any(named: 'slot'),
+        pattern: any(named: 'pattern'),
+      ),
+    ).thenAnswer((_) async {});
+    when(() => band.withLink<void>(any(), any())).thenAnswer((
+      invocation,
+    ) async {
       final body =
           invocation.positionalArguments[1] as Future<void> Function(BandLink);
       await body(link);
@@ -306,13 +377,15 @@ void main() {
     verify(
       () => band.withLink<void>(BandSessionOp.motorProof, any()),
     ).called(1);
-    final played = verify(
-      () => patterns.buzz(
-        link,
-        slot: VibrationSlot.appAlerts,
-        pattern: captureAny(named: 'pattern'),
-      ),
-    ).captured.single as VibrationPattern;
+    final played =
+        verify(
+              () => patterns.buzz(
+                link,
+                slot: VibrationSlot.appAlerts,
+                pattern: captureAny(named: 'pattern'),
+              ),
+            ).captured.single
+            as VibrationPattern;
     expect(played.onOffMs, [600, 0]);
     expect(controller.buzzSteps, [600, 0]);
   });
@@ -333,15 +406,16 @@ void main() {
 
     verifyNever(() => band.withLink<void>(any(), any()));
     verifyNever(
-      () => patterns.buzz(any(), slot: any(named: 'slot'), pattern: any(named: 'pattern')),
+      () => patterns.buzz(
+        any(),
+        slot: any(named: 'slot'),
+        pattern: any(named: 'pattern'),
+      ),
     );
   });
 
   test('a trailing on step appends a 0 ms off', () {
-    expect(
-      VibrationPattern.forBuzz(const [1200])!.onOffMs,
-      [1200, 0],
-    );
-    expect(VibrationPattern.forBuzz(const []) , isNull);
+    expect(VibrationPattern.forBuzz(const [1200])!.onOffMs, [1200, 0]);
+    expect(VibrationPattern.forBuzz(const []), isNull);
   });
 }

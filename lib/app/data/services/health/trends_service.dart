@@ -165,7 +165,19 @@ class TrendsService {
   /// `sleepScore`, `stressAvg`, `hrv` or `restingHr`). The weekly averages come
   /// from that route; the TODAY chip reads today's value of the same metric
   /// from daily metrics. [now] fixes today for tests.
-  Future<YearTrendSummary> metricYear(String metricId, {DateTime? now}) async {
+  ///
+  /// [to] pages back to the year ending that day. A past year has no TODAY
+  /// chip, so its summary leaves `today` empty and reads no daily metrics.
+  Future<YearTrendSummary> metricYear(
+    String metricId, {
+    DateTime? now,
+    String? to,
+  }) async {
+    if (to != null) {
+      return YearTrendSummary(
+        trend: await _series.fetchYearTrend(metricId, to: to),
+      );
+    }
     final todayKey = todayDayKey(now: now);
     final trendFuture = _series.fetchYearTrend(metricId);
     final todayDay = await _dailyMetrics.fetchDay(todayKey);

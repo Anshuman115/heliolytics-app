@@ -46,7 +46,7 @@ class HrvDetailView extends GetView<HrvDetailController> {
       if (state == HrvDetailPageState.failed) _failedBanner(),
       if (state == HrvDetailPageState.offline) _offlineBanner(),
       HrvWeekStrip(controller: controller),
-      const HrvPeriodBar(),
+      HrvPeriodBar(dayKey: controller.selectedDayKey.value),
       HrvHeroCard(controller: controller),
       HrvBandTiles(controller: controller),
       if (_note() case final note?)
@@ -91,9 +91,7 @@ class HrvDetailView extends GetView<HrvDetailController> {
   Widget _toast() => Align(
     alignment: Alignment.center,
     child: TdToast(
-      icon: controller.scrubAtEnd.value
-          ? TdIcons.flag
-          : TdIcons.moveHorizontal,
+      icon: controller.scrubAtEnd.value ? TdIcons.flag : TdIcons.moveHorizontal,
       label: controller.scrubAtEnd.value
           ? HrvDetailCopy.stopsAtLast
           : HrvDetailCopy.dragToRead,

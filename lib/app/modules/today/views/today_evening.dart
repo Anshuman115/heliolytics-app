@@ -29,7 +29,10 @@ class TodayWindDownCard extends StatelessWidget {
   final TodayEveningPhase phase;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      TodayObx(controller: controller, builder: _build);
+
+  Widget _build(BuildContext context) {
     final td = context.td;
     final soon = phase == TodayEveningPhase.windDownSoon;
     final minutes = controller.minutesToWindDown;
@@ -79,11 +82,6 @@ class TodayWindDownCard extends StatelessWidget {
               if (soon)
                 const TdHandNote(
                   TodayCopy.windDownNote,
-                  size: TdHandNoteSize.compact,
-                )
-              else if ((controller.sleepDebtMin ?? 0) > 0)
-                const TdHandNote(
-                  TodayCopy.debtPendingNote,
                   size: TdHandNoteSize.compact,
                 ),
             ],
@@ -199,7 +197,10 @@ class TodayEveningStressCard extends StatelessWidget {
   static const double _barMax = TdSize.sp24 + TdSize.sp3;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      TodayObx(controller: controller, builder: _build);
+
+  Widget _build(BuildContext context) {
     final td = context.td;
     final summary = controller.stressDay.value;
     final bars = _bars(summary?.halfHours ?? const []);
@@ -324,7 +325,10 @@ class TodayEveningDayCard extends StatelessWidget {
   final VoidCallback? onActivityTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      TodayObx(controller: controller, builder: _build);
+
+  Widget _build(BuildContext context) {
     final td = context.td;
     final steps = controller.steps;
     final kcal = controller.dayCaloriesKcal;
@@ -400,7 +404,10 @@ class TodayLastNightCard extends StatelessWidget {
   final TodayController controller;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      TodayObx(controller: controller, builder: _build);
+
+  Widget _build(BuildContext context) {
     final td = context.td;
     final session = controller.mainSleep;
     return TodayCard(
@@ -479,7 +486,10 @@ class TodaySleepDebtCard extends StatelessWidget {
   final TodayController controller;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      TodayObx(controller: controller, builder: _build);
+
+  Widget _build(BuildContext context) {
     final td = context.td;
     final session = controller.mainSleep;
     final debt = controller.sleepDebtMin;

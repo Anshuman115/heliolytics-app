@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:dio/dio.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 import 'package:heliolytics/app/data/models/ingest_result.dart';
@@ -67,7 +68,8 @@ Map<int, TypeFetchResult> _oneSession([List<int> raw = const [1, 2, 3, 4]]) => {
 };
 
 Map<int, TypeFetchResult> _everyType(TypeFetchOutcome outcome) => {
-  for (final type in productionRecordTypes) type.code: _result(const [], outcome: outcome),
+  for (final type in productionRecordTypes)
+    type.code: _result(const [], outcome: outcome),
 };
 
 class _FetchLink extends BandLink {
@@ -243,10 +245,15 @@ const _snapshot = HealthConfigSnapshot(
 );
 
 class _Harness {
-  _Harness({AuthKeyStorage? auth, this.encoder})
-    : auth = auth ?? AuthKeyStorage(store: MemoryStore(), settings: testSettings);
+  _Harness({AuthKeyStorage? auth, this.encoder, this.memoryUploads})
+    : auth =
+          auth ?? AuthKeyStorage(store: MemoryStore(), settings: testSettings);
 
   final IngestRequestEncoder? encoder;
+
+  /// Keeps the saved upload in memory instead of files, so a test under
+  /// fake_async never waits on real file IO.
+  final _MemoryPendingStore? memoryUploads;
 
   /// The saved upload lives in files under [folder] and a record in
   /// [metadata], so [restart] finds it as the app would after a kill.
@@ -307,18 +314,38 @@ class _Harness {
     return service = build();
   }
 
-  PendingUploadStore _newStore() => FilePendingUploadStore(
-    metadata: metadata,
-    baseDirectory: () async => folder,
-  );
+  PendingUploadStore _newStore() =>
+      memoryUploads ??
+      FilePendingUploadStore(
+        metadata: metadata,
+        baseDirectory: () async => folder,
+      );
+}
+
+class _MemoryPendingStore implements PendingUploadStore {
+  List<PendingUpload> parts = const [];
+
+  @override
+  Future<List<PendingUpload>> load() async => List.of(parts);
+
+  @override
+  Future<void> save(List<PendingUpload> next) async => parts = List.of(next);
+
+  @override
+  Future<void> clear() async => parts = const [];
 }
 
 Future<_Harness> _harness({
   bool paired = true,
   AuthKeyStorage? auth,
   IngestRequestEncoder? encoder,
+  bool memoryUploads = false,
 }) async {
-  final h = _Harness(auth: auth, encoder: encoder);
+  final h = _Harness(
+    auth: auth,
+    encoder: encoder,
+    memoryUploads: memoryUploads ? _MemoryPendingStore() : null,
+  );
   if (paired) {
     await h.auth.save('0102030405060708090a0b0c0d0e0f10');
     await h.auth.saveMac('AA:BB:CC:DD:EE:FF');
@@ -342,17 +369,10 @@ Uint8List endpointReply(List<int> endpoints) => Uint8List.fromList([
   0x04,
   endpoints.length,
   0x00,
-  for (final endpoint in endpoints) ...[
-    endpoint & 0xff,
-    endpoint >> 8,
-    0x00,
-  ],
+  for (final endpoint in endpoints) ...[endpoint & 0xff, endpoint >> 8, 0x00],
 ]);
 
-String _bodyText(Uint8List body) => latin1.decode(
-  body,
-  allowInvalid: true,
-);
+String _bodyText(Uint8List body) => latin1.decode(body, allowInvalid: true);
 
 void main() {
   test(
@@ -372,8 +392,14 @@ void main() {
       expect((outcome as SyncAccepted).partial, isFalse);
       expect(h.repository.requests, hasLength(1));
       expect(h.repository.requests.single.sessionId, isNotEmpty);
-      expect(h.repository.requests.single.contentType, contains('multipart/form-data'));
-      expect(_bodyText(h.repository.requests.single.body), contains('0x01_raw.bin'));
+      expect(
+        h.repository.requests.single.contentType,
+        contains('multipart/form-data'),
+      );
+      expect(
+        _bodyText(h.repository.requests.single.body),
+        contains('0x01_raw.bin'),
+      );
       expect(opDuringUpload, BandSessionOp.none);
       expect(phaseDuringUpload, SyncPhase.uploading);
       expect(await h.auth.readBattery(), 87);
@@ -388,29 +414,32 @@ void main() {
     },
   );
 
-  test('a list without 0x0048 or 0x0049 still asks every record type', () async {
-    final h = await _harness();
-    h.session.endpointListReply = endpointReply([
-      0x0028,
-      0x0022,
-      0x0032,
-      0x004b,
-    ]);
+  test(
+    'a list without 0x0048 or 0x0049 still asks every record type',
+    () async {
+      final h = await _harness();
+      h.session.endpointListReply = endpointReply([
+        0x0028,
+        0x0022,
+        0x0032,
+        0x004b,
+      ]);
 
-    await h.service.connect();
+      await h.service.connect();
 
-    expect(h.link.endpointListReads, 1);
-    expect(
-      h.link.sinceByCode.keys,
-      unorderedEquals(
-        productionRecordTypes
-            .map((type) => type.code)
-            // 0x06 is requested with 0x05 for each workout, so an empty
-            // summary page never asks for it on its own.
-            .where((code) => code != 0x06),
-      ),
-    );
-  });
+      expect(h.link.endpointListReads, 1);
+      expect(
+        h.link.sinceByCode.keys,
+        unorderedEquals(
+          productionRecordTypes
+              .map((type) => type.code)
+              // 0x06 is requested with 0x05 for each workout, so an empty
+              // summary page never asks for it on its own.
+              .where((code) => code != 0x06),
+        ),
+      );
+    },
+  );
 
   test('a run reports fetch progress then upload progress', () async {
     final h = await _harness();
@@ -432,22 +461,25 @@ void main() {
     expect(uploadProgress, 80);
   });
 
-  test('rounds inside a type move the fetch progress up to 80 at most', () async {
-    final h = await _harness();
-    final seen = <int>[];
-    h.session.onLink = (link) {
-      link.roundClock = () => h.now;
-      link.roundShares[0x01] = [0, 1, 0.25];
-      link.onRound = () => seen.add(h.service.run.value.progressPct);
-    };
+  test(
+    'rounds inside a type move the fetch progress up to 80 at most',
+    () async {
+      final h = await _harness();
+      final seen = <int>[];
+      h.session.onLink = (link) {
+        link.roundClock = () => h.now;
+        link.roundShares[0x01] = [0, 1, 0.25];
+        link.onRound = () => seen.add(h.service.run.value.progressPct);
+      };
 
-    await h.service.connect();
+      await h.service.connect();
 
-    expect(seen, hasLength(3));
-    expect(seen[1], greaterThan(seen[0]), reason: 'a round moves the bar');
-    expect(seen[2], seen[1], reason: 'a cursor that goes back keeps the bar');
-    expect(seen.every((pct) => pct < 80), isTrue);
-  });
+      expect(seen, hasLength(3));
+      expect(seen[1], greaterThan(seen[0]), reason: 'a round moves the bar');
+      expect(seen[2], seen[1], reason: 'a cursor that goes back keeps the bar');
+      expect(seen.every((pct) => pct < 80), isTrue);
+    },
+  );
 
   test('a missing endpoint list asks every type', () async {
     final h = await _harness();
@@ -470,22 +502,25 @@ void main() {
     expect(h.repository.requests, hasLength(2));
   });
 
-  test('a finished sync writes the strap clock once, after the fetch, on the lease', () async {
-    final h = await _harness();
-    BandSessionOp? opAtWrite;
-    var fetchedAtWrite = false;
-    h.session.onLink = (link) => link.onClockWrite = () {
-      opAtWrite = _op(h);
-      fetchedAtWrite = link.fetched;
-    };
+  test(
+    'a finished sync writes the strap clock once, after the fetch, on the lease',
+    () async {
+      final h = await _harness();
+      BandSessionOp? opAtWrite;
+      var fetchedAtWrite = false;
+      h.session.onLink = (link) => link.onClockWrite = () {
+        opAtWrite = _op(h);
+        fetchedAtWrite = link.fetched;
+      };
 
-    final outcome = await h.service.connect();
+      final outcome = await h.service.connect();
 
-    expect(outcome, isA<SyncAccepted>());
-    expect(h.link.clockWrites, 1);
-    expect(fetchedAtWrite, isTrue);
-    expect(opAtWrite, BandSessionOp.sync);
-  });
+      expect(outcome, isA<SyncAccepted>());
+      expect(h.link.clockWrites, 1);
+      expect(fetchedAtWrite, isTrue);
+      expect(opAtWrite, BandSessionOp.sync);
+    },
+  );
 
   test(
     'a held strap blocks the sync with the holder-specific message',
@@ -532,63 +567,80 @@ void main() {
     await read;
   });
 
-  test('a second sync while one runs is refused; the first still uploads', () async {
-    final h = await _harness();
-    final gate = Completer<void>();
-    h.reconcile = (_) async {
-      await gate.future;
-      return _snapshot;
-    };
-
-    final first = h.service.connect();
-    await Future<void>.delayed(Duration.zero);
-    final second = await h.service.connect();
-
-    expect((second as SyncFailed).message, 'Wait for the current sync operation to finish');
-
-    gate.complete();
-    expect(await first, isA<SyncAccepted>());
-
-    expect(h.coverageFetches, 1);
-    expect(h.repository.requests, hasLength(1));
-    expect(h.service.lastError.value, isNull);
-  });
-
-  test('strap drop mid-fetch fails the run without storing a fetch time', () async {
-    final h = await _harness();
-    h.session.results = _everyType(TypeFetchOutcome.disconnected);
-
-    final outcome = await h.service.connect();
-
-    expect(
-      (outcome as SyncFailed).message,
-      'Strap disconnected during sync. Reconnect and retry.',
-    );
-    expect(await h.auth.readLastFetchAt(), isNull);
-    expect(h.repository.requests, isEmpty);
-    expect(_op(h), BandSessionOp.none);
-  });
-
-  group('run outcomes', () {
-    test('one failed type and one valid type upload only the valid bytes', () async {
+  test(
+    'a second sync while one runs is refused; the first still uploads',
+    () async {
       final h = await _harness();
-      h.session.results = {
-        _hr: _result(const [1, 2, 3, 4]),
-        _stress: _result(const [], outcome: TypeFetchOutcome.badPage),
+      final gate = Completer<void>();
+      h.reconcile = (_) async {
+        await gate.future;
+        return _snapshot;
       };
+
+      final first = h.service.connect();
+      await Future<void>.delayed(Duration.zero);
+      final second = await h.service.connect();
+
+      expect(
+        (second as SyncFailed).message,
+        'Wait for the current sync operation to finish',
+      );
+
+      gate.complete();
+      expect(await first, isA<SyncAccepted>());
+
+      expect(h.coverageFetches, 1);
+      expect(h.repository.requests, hasLength(1));
+      expect(h.service.lastError.value, isNull);
+    },
+  );
+
+  test(
+    'strap drop mid-fetch fails the run without storing a fetch time',
+    () async {
+      final h = await _harness();
+      h.session.results = _everyType(TypeFetchOutcome.disconnected);
 
       final outcome = await h.service.connect();
 
-      expect(outcome, isA<SyncAccepted>());
-      final accepted = outcome as SyncAccepted;
-      expect(accepted.partial, isTrue);
-      expect(accepted.missingTypes[_stressKey], TypeFetchOutcome.badPage);
-      expect(h.repository.requests, hasLength(1));
-      final body = _bodyText(h.repository.requests.single.body);
-      expect(body, contains(productionRecordTypes.firstWhere((t) => t.code == _hr).rawFileName));
-      expect(body, isNot(contains('0x13_raw.bin')));
-      expect(h.service.lastError.value, isNull);
-    });
+      expect(
+        (outcome as SyncFailed).message,
+        'Strap disconnected during sync. Reconnect and retry.',
+      );
+      expect(await h.auth.readLastFetchAt(), isNull);
+      expect(h.repository.requests, isEmpty);
+      expect(_op(h), BandSessionOp.none);
+    },
+  );
+
+  group('run outcomes', () {
+    test(
+      'one failed type and one valid type upload only the valid bytes',
+      () async {
+        final h = await _harness();
+        h.session.results = {
+          _hr: _result(const [1, 2, 3, 4]),
+          _stress: _result(const [], outcome: TypeFetchOutcome.badPage),
+        };
+
+        final outcome = await h.service.connect();
+
+        expect(outcome, isA<SyncAccepted>());
+        final accepted = outcome as SyncAccepted;
+        expect(accepted.partial, isTrue);
+        expect(accepted.missingTypes[_stressKey], TypeFetchOutcome.badPage);
+        expect(h.repository.requests, hasLength(1));
+        final body = _bodyText(h.repository.requests.single.body);
+        expect(
+          body,
+          contains(
+            productionRecordTypes.firstWhere((t) => t.code == _hr).rawFileName,
+          ),
+        );
+        expect(body, isNot(contains('0x13_raw.bin')));
+        expect(h.service.lastError.value, isNull);
+      },
+    );
 
     test('all types empty is nothing new and uploads nothing', () async {
       final h = await _harness();
@@ -602,20 +654,23 @@ void main() {
       expect(await h.auth.readLastFetchAt(), h.now);
     });
 
-    test('all measured types failed is a failed run, not an empty one', () async {
-      final h = await _harness();
-      h.session.results = _everyType(TypeFetchOutcome.refused);
+    test(
+      'all measured types failed is a failed run, not an empty one',
+      () async {
+        final h = await _harness();
+        h.session.results = _everyType(TypeFetchOutcome.refused);
 
-      final outcome = await h.service.connect();
+        final outcome = await h.service.connect();
 
-      expect(outcome, isA<SyncFailed>());
-      final failed = outcome as SyncFailed;
-      expect(failed.canRetryUpload, isFalse);
-      expect(failed.hasPendingUpload, isFalse);
-      expect(failed.missingTypes, isNotEmpty);
-      expect(h.repository.requests, isEmpty);
-      expect(h.service.lastError.value, failed.message);
-    });
+        expect(outcome, isA<SyncFailed>());
+        final failed = outcome as SyncFailed;
+        expect(failed.canRetryUpload, isFalse);
+        expect(failed.hasPendingUpload, isFalse);
+        expect(failed.missingTypes, isNotEmpty);
+        expect(h.repository.requests, isEmpty);
+        expect(h.service.lastError.value, failed.message);
+      },
+    );
 
     test('raw-only data beside a measured type is accepted complete', () async {
       final h = await _harness();
@@ -633,58 +688,73 @@ void main() {
 
     test('raw-only data alone is accepted, not partial', () async {
       final h = await _harness();
-      h.session.results = {_rawOnly: _result(const [9, 8, 7])};
-
-      final outcome = await h.service.connect();
-
-      expect((outcome as SyncAccepted).partial, isFalse);
-    });
-
-    test('a failed raw-only type does not make a measured sync partial', () async {
-      final h = await _harness();
       h.session.results = {
-        _hr: _result(const [1, 2, 3, 4]),
-        _rawOnly: _result(const [], outcome: TypeFetchOutcome.refused),
+        _rawOnly: _result(const [9, 8, 7]),
       };
 
       final outcome = await h.service.connect();
 
       expect((outcome as SyncAccepted).partial, isFalse);
-      expect(outcome.missingTypes, isEmpty);
     });
 
-    test('a server partial answer is an accepted partial, not success', () async {
-      final h = await _harness();
-      h.repository.respond = (request) => IngestResult(
-        sessionId: request.sessionId,
-        complete: false,
-        types: const {
-          '0x01': IngestTypeResult(code: '0x01', status: IngestStatus.partial, dropped: 2),
-        },
-      );
+    test(
+      'a failed raw-only type does not make a measured sync partial',
+      () async {
+        final h = await _harness();
+        h.session.results = {
+          _hr: _result(const [1, 2, 3, 4]),
+          _rawOnly: _result(const [], outcome: TypeFetchOutcome.refused),
+        };
 
-      final outcome = await h.service.connect();
+        final outcome = await h.service.connect();
 
-      final accepted = outcome as SyncAccepted;
-      expect(accepted.partial, isTrue);
-      expect(accepted.partialCodes, ['0x01']);
-      expect(accepted.message, 'Some data synced');
-    });
+        expect((outcome as SyncAccepted).partial, isFalse);
+        expect(outcome.missingTypes, isEmpty);
+      },
+    );
 
-    test('an unrefreshed cache keeps the accepted result and clears the upload', () async {
-      final h = await _harness();
-      h.afterUploadError = StateError('cache');
+    test(
+      'a server partial answer is an accepted partial, not success',
+      () async {
+        final h = await _harness();
+        h.repository.respond = (request) => IngestResult(
+          sessionId: request.sessionId,
+          complete: false,
+          types: const {
+            '0x01': IngestTypeResult(
+              code: '0x01',
+              status: IngestStatus.partial,
+              dropped: 2,
+            ),
+          },
+        );
 
-      final outcome = await h.service.connect();
+        final outcome = await h.service.connect();
 
-      final accepted = outcome as SyncAccepted;
-      expect(accepted.partial, isFalse);
-      expect(accepted.refreshFailed, isTrue);
-      expect(accepted.message, contains('Refresh to see the new data'));
-      expect(h.service.hasPendingUpload, isFalse);
-      expect(await h.service.retryLastUpload(), isA<SyncFailed>());
-      expect(h.repository.requests, hasLength(1));
-    });
+        final accepted = outcome as SyncAccepted;
+        expect(accepted.partial, isTrue);
+        expect(accepted.partialCodes, ['0x01']);
+        expect(accepted.message, 'Some data synced');
+      },
+    );
+
+    test(
+      'an unrefreshed cache keeps the accepted result and clears the upload',
+      () async {
+        final h = await _harness();
+        h.afterUploadError = StateError('cache');
+
+        final outcome = await h.service.connect();
+
+        final accepted = outcome as SyncAccepted;
+        expect(accepted.partial, isFalse);
+        expect(accepted.refreshFailed, isTrue);
+        expect(accepted.message, contains('Refresh to see the new data'));
+        expect(h.service.hasPendingUpload, isFalse);
+        expect(await h.service.retryLastUpload(), isA<SyncFailed>());
+        expect(h.repository.requests, hasLength(1));
+      },
+    );
 
     test('a fetch that raises an error records that type as failed', () async {
       final h = await _harness();
@@ -715,7 +785,10 @@ void main() {
         live.release();
 
         final blocked = await h.service.connect();
-        expect((blocked as SyncFailed).message, 'Wait for the current sync operation to finish');
+        expect(
+          (blocked as SyncFailed).message,
+          'Wait for the current sync operation to finish',
+        );
         expect(h.repository.requests, hasLength(1));
 
         h.repository.gate!.complete();
@@ -736,7 +809,10 @@ void main() {
 
       final second = await h.service.retryLastUpload();
 
-      expect((second as SyncFailed).message, contains('Wait for the current sync'));
+      expect(
+        (second as SyncFailed).message,
+        contains('Wait for the current sync'),
+      );
       expect(h.repository.requests, hasLength(2));
 
       h.repository.gate!.complete();
@@ -744,58 +820,67 @@ void main() {
       expect(h.repository.requests, hasLength(2));
     });
 
-    test('a timeout retries without the strap with identical bytes and type', () async {
-      final h = await _harness();
-      h.repository.error = TimeoutException('no answer');
-      final first = await h.service.connect() as SyncFailed;
-      expect(first.canRetryUpload, isTrue);
-      expect(first.recovery, SyncRecovery.retryUpload);
-      final connects = h.session.connects;
-      await h.session.disconnect();
+    test(
+      'a timeout retries without the strap with identical bytes and type',
+      () async {
+        final h = await _harness();
+        h.repository.error = TimeoutException('no answer');
+        final first = await h.service.connect() as SyncFailed;
+        expect(first.canRetryUpload, isTrue);
+        expect(first.recovery, SyncRecovery.retryUpload);
+        final connects = h.session.connects;
+        await h.session.disconnect();
 
-      h.repository.error = null;
-      final outcome = await h.service.retryLastUpload();
+        h.repository.error = null;
+        final outcome = await h.service.retryLastUpload();
 
-      expect(outcome, isA<SyncAccepted>());
-      expect(h.session.connects, connects);
-      expect(h.repository.requests[1].body, h.repository.requests[0].body);
-      expect(
-        h.repository.requests[1].contentType,
-        h.repository.requests[0].contentType,
-      );
-      expect(h.repository.requests[1].sessionId, h.repository.requests[0].sessionId);
-    });
+        expect(outcome, isA<SyncAccepted>());
+        expect(h.session.connects, connects);
+        expect(h.repository.requests[1].body, h.repository.requests[0].body);
+        expect(
+          h.repository.requests[1].contentType,
+          h.repository.requests[0].contentType,
+        );
+        expect(
+          h.repository.requests[1].sessionId,
+          h.repository.requests[0].sessionId,
+        );
+      },
+    );
 
-    test('a 409 is not offered as a retry and a new sync plans a new session', () async {
-      final h = await _harness();
-      h.repository.error = const ApiException(
-        type: ApiFailureType.conflict,
-        path: '/api/ingest',
-        statusCode: 409,
-        code: 'session_conflict',
-      );
+    test(
+      'a 409 is not offered as a retry and a new sync plans a new session',
+      () async {
+        final h = await _harness();
+        h.repository.error = const ApiException(
+          type: ApiFailureType.conflict,
+          path: '/api/ingest',
+          statusCode: 409,
+          code: 'session_conflict',
+        );
 
-      final outcome = await h.service.connect();
+        final outcome = await h.service.connect();
 
-      final failed = outcome as SyncFailed;
-      expect(failed.canRetryUpload, isFalse);
-      expect(failed.hasPendingUpload, isFalse);
-      expect(failed.blockedCode, 'session_conflict');
-      expect(failed.failureType, ApiFailureType.conflict);
-      expect(failed.recovery, SyncRecovery.syncAgain);
-      expect(failed.message, contains('session'));
-      expect(h.service.hasPendingUpload, isFalse);
-      final firstSession = h.repository.requests.single.sessionId;
+        final failed = outcome as SyncFailed;
+        expect(failed.canRetryUpload, isFalse);
+        expect(failed.hasPendingUpload, isFalse);
+        expect(failed.blockedCode, 'session_conflict');
+        expect(failed.failureType, ApiFailureType.conflict);
+        expect(failed.recovery, SyncRecovery.syncAgain);
+        expect(failed.message, contains('session'));
+        expect(h.service.hasPendingUpload, isFalse);
+        final firstSession = h.repository.requests.single.sessionId;
 
-      final again = await h.service.retryLastUpload();
-      expect((again as SyncFailed).message, contains('No upload'));
-      expect(h.repository.requests, hasLength(1));
+        final again = await h.service.retryLastUpload();
+        expect((again as SyncFailed).message, contains('No upload'));
+        expect(h.repository.requests, hasLength(1));
 
-      h.repository.error = null;
-      expect(await h.service.connect(), isA<SyncAccepted>());
-      expect(h.repository.requests, hasLength(2));
-      expect(h.repository.requests[1].sessionId, isNot(firstSession));
-    });
+        h.repository.error = null;
+        expect(await h.service.connect(), isA<SyncAccepted>());
+        expect(h.repository.requests, hasLength(2));
+        expect(h.repository.requests[1].sessionId, isNot(firstSession));
+      },
+    );
 
     test('a 503 refusal reads server busy and keeps the retry', () async {
       final h = await _harness();
@@ -813,22 +898,25 @@ void main() {
       expect(h.service.hasPendingUpload, isTrue);
     });
 
-    test('a new sync retries the pending upload before fetching again', () async {
-      final h = await _harness();
-      h.repository.error = Exception('offline');
+    test(
+      'a new sync retries the pending upload before fetching again',
+      () async {
+        final h = await _harness();
+        h.repository.error = Exception('offline');
 
-      await h.service.connect();
-      expect(h.service.hasPendingUpload, isTrue);
-      final connects = h.session.connects;
+        await h.service.connect();
+        expect(h.service.hasPendingUpload, isTrue);
+        final connects = h.session.connects;
 
-      await h.service.connect();
+        await h.service.connect();
 
-      expect(h.session.connects, connects);
-      expect(h.repository.requests, hasLength(2));
-      expect(h.repository.requests[1].body, h.repository.requests[0].body);
-      expect(h.service.hasPendingUpload, isTrue);
-      expect(h.service.lastError.value, isNotNull);
-    });
+        expect(h.session.connects, connects);
+        expect(h.repository.requests, hasLength(2));
+        expect(h.repository.requests[1].body, h.repository.requests[0].body);
+        expect(h.service.hasPendingUpload, isTrue);
+        expect(h.service.lastError.value, isNotNull);
+      },
+    );
 
     test('a completion for another session is not accepted', () async {
       final h = await _harness();
@@ -843,36 +931,42 @@ void main() {
       expect(h.afterUploads, 0);
     });
 
-    test('the pending summary follows the held upload and clears on accept', () async {
-      final h = await _harness();
-      expect(h.service.pendingSummary.value, PendingUploadSummary.none);
-      h.repository.error = Exception('offline');
+    test(
+      'the pending summary follows the held upload and clears on accept',
+      () async {
+        final h = await _harness();
+        expect(h.service.pendingSummary.value, PendingUploadSummary.none);
+        h.repository.error = Exception('offline');
 
-      await h.service.connect();
+        await h.service.connect();
 
-      final held = h.service.pendingSummary.value;
-      expect(held.hasPending, isTrue);
-      expect(held.parts, 1);
-      expect(held.bytes, h.repository.requests[0].body.length);
-      expect(held.totalBytes, held.bytes);
-      expect(held.sentBytes, 0);
-      expect(held.oldestAt, h.now);
+        final held = h.service.pendingSummary.value;
+        expect(held.hasPending, isTrue);
+        expect(held.parts, 1);
+        expect(held.bytes, h.repository.requests[0].body.length);
+        expect(held.totalBytes, held.bytes);
+        expect(held.sentBytes, 0);
+        expect(held.oldestAt, h.now);
 
-      h.repository.error = null;
-      await h.service.retryLastUpload();
+        h.repository.error = null;
+        await h.service.retryLastUpload();
 
-      expect(h.service.pendingSummary.value, PendingUploadSummary.none);
-    });
+        expect(h.service.pendingSummary.value, PendingUploadSummary.none);
+      },
+    );
 
-    test('a retry with no pending upload reports it and keeps the error', () async {
-      final h = await _harness();
+    test(
+      'a retry with no pending upload reports it and keeps the error',
+      () async {
+        final h = await _harness();
 
-      final outcome = await h.service.retryLastUpload();
+        final outcome = await h.service.retryLastUpload();
 
-      expect((outcome as SyncFailed).message, contains('No upload'));
-      expect(h.service.lastError.value, isNull);
-      expect(h.repository.requests, isEmpty);
-    });
+        expect((outcome as SyncFailed).message, contains('No upload'));
+        expect(h.service.lastError.value, isNull);
+        expect(h.repository.requests, isEmpty);
+      },
+    );
   });
 
   group('split uploads', () {
@@ -908,63 +1002,69 @@ void main() {
       expect(h.service.lastError.value, isNull);
     });
 
-    test('a refused part 2 stays pending and the retry sends only part 2', () async {
-      final h = await _harness(encoder: smallEncoder());
-      h.session.results = overBudget();
-      h.repository.respond = (request) {
-        if (request.sessionId.endsWith('-p2')) {
-          throw TimeoutException('no answer');
-        }
-        return IngestResult(sessionId: request.sessionId, complete: true);
-      };
+    test(
+      'a refused part 2 stays pending and the retry sends only part 2',
+      () async {
+        final h = await _harness(encoder: smallEncoder());
+        h.session.results = overBudget();
+        h.repository.respond = (request) {
+          if (request.sessionId.endsWith('-p2')) {
+            throw TimeoutException('no answer');
+          }
+          return IngestResult(sessionId: request.sessionId, complete: true);
+        };
 
-      final failed = await h.service.connect();
+        final failed = await h.service.connect();
 
-      expect((failed as SyncFailed).canRetryUpload, isTrue);
-      expect(failed.hasPendingUpload, isTrue);
-      expect(h.repository.requests, hasLength(2));
-      expect(h.afterUploads, 0);
+        expect((failed as SyncFailed).canRetryUpload, isTrue);
+        expect(failed.hasPendingUpload, isTrue);
+        expect(h.repository.requests, hasLength(2));
+        expect(h.afterUploads, 0);
 
-      h.repository.respond = (request) =>
-          IngestResult(sessionId: request.sessionId, complete: true);
-      final retried = await h.service.retryLastUpload();
+        h.repository.respond = (request) =>
+            IngestResult(sessionId: request.sessionId, complete: true);
+        final retried = await h.service.retryLastUpload();
 
-      expect(retried, isA<SyncAccepted>());
-      expect(h.repository.requests, hasLength(3));
-      expect(
-        h.repository.requests[2].sessionId,
-        h.repository.requests[1].sessionId,
-      );
-      expect(
-        h.repository.requests[2].sessionId,
-        isNot(h.repository.requests[0].sessionId),
-      );
-      expect(h.repository.requests[2].body, h.repository.requests[1].body);
-      expect(h.afterUploads, 1);
-      expect(h.service.hasPendingUpload, isFalse);
-      expect(h.service.lastError.value, isNull);
-    });
+        expect(retried, isA<SyncAccepted>());
+        expect(h.repository.requests, hasLength(3));
+        expect(
+          h.repository.requests[2].sessionId,
+          h.repository.requests[1].sessionId,
+        );
+        expect(
+          h.repository.requests[2].sessionId,
+          isNot(h.repository.requests[0].sessionId),
+        );
+        expect(h.repository.requests[2].body, h.repository.requests[1].body);
+        expect(h.afterUploads, 1);
+        expect(h.service.hasPendingUpload, isFalse);
+        expect(h.service.lastError.value, isNull);
+      },
+    );
 
-    test('the pending summary counts the confirmed part bytes of a refused part 2', () async {
-      final h = await _harness(encoder: smallEncoder());
-      h.session.results = overBudget();
-      h.repository.respond = (request) {
-        if (request.sessionId.endsWith('-p2')) {
-          throw TimeoutException('no answer');
-        }
-        return IngestResult(sessionId: request.sessionId, complete: true);
-      };
+    test(
+      'the pending summary counts the confirmed part bytes of a refused part 2',
+      () async {
+        final h = await _harness(encoder: smallEncoder());
+        h.session.results = overBudget();
+        h.repository.respond = (request) {
+          if (request.sessionId.endsWith('-p2')) {
+            throw TimeoutException('no answer');
+          }
+          return IngestResult(sessionId: request.sessionId, complete: true);
+        };
 
-      await h.service.connect();
+        await h.service.connect();
 
-      final summary = h.service.pendingSummary.value;
-      final first = h.repository.requests[0].body.length;
-      final second = h.repository.requests[1].body.length;
-      expect(summary.parts, 1);
-      expect(summary.bytes, second);
-      expect(summary.totalBytes, first + second);
-      expect(summary.sentBytes, first);
-    });
+        final summary = h.service.pendingSummary.value;
+        final first = h.repository.requests[0].body.length;
+        final second = h.repository.requests[1].body.length;
+        expect(summary.parts, 1);
+        expect(summary.bytes, second);
+        expect(summary.totalBytes, first + second);
+        expect(summary.sentBytes, first);
+      },
+    );
   });
 
   group('health settings', () {
@@ -981,22 +1081,25 @@ void main() {
       expect(h.repository.requests, isEmpty);
     });
 
-    test('a mismatch on a ready link continues with the strap values', () async {
-      final h = await _harness();
-      const actual = HealthConfigSnapshot(
-        version: 2,
-        spo2AllDay: true,
-        sleepBreathing: true,
-        spo2LowAlert: 90,
-      );
-      h.reconcile = (_) async =>
-          throw const HealthConfigError('mismatch', actual: actual);
+    test(
+      'a mismatch on a ready link continues with the strap values',
+      () async {
+        final h = await _harness();
+        const actual = HealthConfigSnapshot(
+          version: 2,
+          spo2AllDay: true,
+          sleepBreathing: true,
+          spo2LowAlert: 90,
+        );
+        h.reconcile = (_) async =>
+            throw const HealthConfigError('mismatch', actual: actual);
 
-      await h.service.connect();
+        await h.service.connect();
 
-      expect(h.service.lastError.value, isNull);
-      expect(h.repository.requests, hasLength(1));
-    });
+        expect(h.service.lastError.value, isNull);
+        expect(h.repository.requests, hasLength(1));
+      },
+    );
 
     test('a mismatch after the link dropped stops the run', () async {
       final h = await _harness();
@@ -1047,17 +1150,20 @@ void main() {
       expect(h.afterUploads, 1);
     });
 
-    test('any accepted upload clears setup pending, even a partial one', () async {
-      final h = await _harness();
-      h.repository.respond = (request) =>
-          IngestResult(sessionId: request.sessionId, complete: false);
-      await h.auth.markSetupPending();
+    test(
+      'any accepted upload clears setup pending, even a partial one',
+      () async {
+        final h = await _harness();
+        h.repository.respond = (request) =>
+            IngestResult(sessionId: request.sessionId, complete: false);
+        await h.auth.markSetupPending();
 
-      await h.service.connect();
+        await h.service.connect();
 
-      expect(await h.auth.isSetupPending(), isFalse);
-      expect(h.service.lastError.value, isNull);
-    });
+        expect(await h.auth.isSetupPending(), isFalse);
+        expect(h.service.lastError.value, isNull);
+      },
+    );
 
     test('nothing new leaves setup pending and uploads nothing', () async {
       final h = await _harness();
@@ -1100,25 +1206,32 @@ void main() {
       expect(h.link.sinceByCode[0x48]!.isAtSameMomentAs(historyStart), isTrue);
     });
 
-    test('a failed first fetch keeps setup pending and the retry fetches all history', () async {
-      final auth = AuthKeyStorage(store: MemoryStore(), settings: testSettings);
-      final first = await _harness(auth: auth);
-      first.session.failure = BandFailure.unreachable;
-      await first.service.startSetupSync();
-      expect(await auth.isSetupPending(), isTrue);
+    test(
+      'a failed first fetch keeps setup pending and the retry fetches all history',
+      () async {
+        final auth = AuthKeyStorage(
+          store: MemoryStore(),
+          settings: testSettings,
+        );
+        final first = await _harness(auth: auth);
+        first.session.failure = BandFailure.unreachable;
+        await first.service.startSetupSync();
+        expect(await auth.isSetupPending(), isTrue);
 
-      final second = await _harness(auth: auth);
-      second.coverage = () async => const SyncCoverage(hasData: false, types: {});
+        final second = await _harness(auth: auth);
+        second.coverage = () async =>
+            const SyncCoverage(hasData: false, types: {});
 
-      await second.service.connect();
+        await second.service.connect();
 
-      expect(second.link.sinceByCode, isNotEmpty);
-      for (final e in second.link.sinceByCode.entries.where(
-        (e) => e.key != 0x2C,
-      )) {
-        expect(e.value.isAtSameMomentAs(historyStart), isTrue);
-      }
-    });
+        expect(second.link.sinceByCode, isNotEmpty);
+        for (final e in second.link.sinceByCode.entries.where(
+          (e) => e.key != 0x2C,
+        )) {
+          expect(e.value.isAtSameMomentAs(historyStart), isTrue);
+        }
+      },
+    );
 
     test('unavailable coverage falls back to the 20-day window', () async {
       final h = await _harness();
@@ -1129,9 +1242,10 @@ void main() {
       final expected = h.now.subtract(
         const Duration(days: initialSyncBackfillDays),
       );
-      for (final since in h.link.sinceByCode.entries
-          .where((e) => e.key != 0x2C)
-          .map((e) => e.value)) {
+      for (final since
+          in h.link.sinceByCode.entries
+              .where((e) => e.key != 0x2C)
+              .map((e) => e.value)) {
         expect(
           since.difference(expected).abs(),
           lessThan(const Duration(minutes: 1)),
@@ -1140,34 +1254,40 @@ void main() {
     });
 
     group('connectForSetup', () {
-      test('reads health settings under the strapConfig lease and never uploads', () async {
-        final h = await _harness();
-        BandSessionOp? during;
-        h.reconcile = (_) async {
-          during = _op(h);
-          return _snapshot;
-        };
+      test(
+        'reads health settings under the strapConfig lease and never uploads',
+        () async {
+          final h = await _harness();
+          BandSessionOp? during;
+          h.reconcile = (_) async {
+            during = _op(h);
+            return _snapshot;
+          };
 
-        final ok = await h.service.connectForSetup();
+          final ok = await h.service.connectForSetup();
 
-        expect(ok, isTrue);
-        expect(during, BandSessionOp.strapConfig);
-        expect(h.repository.requests, isEmpty);
-        expect(await h.auth.readLastFetchAt(), isNull);
-        expect(h.service.lastError.value, isNull);
-        expect(_op(h), BandSessionOp.none);
-      });
+          expect(ok, isTrue);
+          expect(during, BandSessionOp.strapConfig);
+          expect(h.repository.requests, isEmpty);
+          expect(await h.auth.readLastFetchAt(), isNull);
+          expect(h.service.lastError.value, isNull);
+          expect(_op(h), BandSessionOp.none);
+        },
+      );
 
-      test('a successful run clears the previous error without uploading', () async {
-        final h = await _harness();
-        h.repository.error = Exception('offline');
-        await h.service.connect();
-        expect(h.service.lastError.value, isNotNull);
+      test(
+        'a successful run clears the previous error without uploading',
+        () async {
+          final h = await _harness();
+          h.repository.error = Exception('offline');
+          await h.service.connect();
+          expect(h.service.lastError.value, isNotNull);
 
-        expect(await h.service.connectForSetup(), isTrue);
+          expect(await h.service.connectForSetup(), isTrue);
 
-        expect(h.service.lastError.value, isNull);
-      });
+          expect(h.service.lastError.value, isNull);
+        },
+      );
 
       test('a dropped strap fails with the setup message', () async {
         final h = await _harness();
@@ -1196,14 +1316,17 @@ void main() {
       expect(await h.auth.readLastFetchAt(), h.now);
     });
 
-    test('a failed upload still records the fetch time after the run', () async {
-      final h = await _harness();
-      h.repository.error = Exception('offline');
+    test(
+      'a failed upload still records the fetch time after the run',
+      () async {
+        final h = await _harness();
+        h.repository.error = Exception('offline');
 
-      await h.service.connect();
+        await h.service.connect();
 
-      expect(await h.auth.readLastFetchAt(), h.now);
-    });
+        expect(await h.auth.readLastFetchAt(), h.now);
+      },
+    );
 
     test('a failed fetch does not record a fetch time', () async {
       final h = await _harness();
@@ -1263,9 +1386,7 @@ void main() {
 
     test('within the cooldown', () async {
       final h = await _harness();
-      await h.auth.saveLastFetchAt(
-        h.now.subtract(const Duration(minutes: 14)),
-      );
+      await h.auth.saveLastFetchAt(h.now.subtract(const Duration(minutes: 14)));
       await expectSkipped(h);
     });
 
@@ -1297,24 +1418,25 @@ void main() {
         changes: const Stream.empty(),
       );
       h.service = h.build();
-      await h.auth.saveLastFetchAt(
-        h.now.subtract(const Duration(minutes: 16)),
-      );
+      await h.auth.saveLastFetchAt(h.now.subtract(const Duration(minutes: 16)));
       return (h, preferences, connection);
     }
 
-    test('Wi-Fi only on mobile data keeps the fetched upload and sends nothing', () async {
-      final (h, _, _) = await gated();
+    test(
+      'Wi-Fi only on mobile data keeps the fetched upload and sends nothing',
+      () async {
+        final (h, _, _) = await gated();
 
-      await h.service.scheduleAutoConnect();
+        await h.service.scheduleAutoConnect();
 
-      expect(h.session.connects, 1);
-      expect(h.repository.requests, isEmpty);
-      expect(h.service.hasPendingUpload, isTrue);
-      final outcome = h.service.run.value.outcome as SyncFailed;
-      expect(outcome.hasPendingUpload, isTrue);
-      expect(outcome.message, contains('Wi-Fi'));
-    });
+        expect(h.session.connects, 1);
+        expect(h.repository.requests, isEmpty);
+        expect(h.service.hasPendingUpload, isTrue);
+        final outcome = h.service.run.value.outcome as SyncFailed;
+        expect(outcome.hasPendingUpload, isTrue);
+        expect(outcome.message, contains('Wi-Fi'));
+      },
+    );
 
     test('on Wi-Fi the automatic upload runs', () async {
       final (h, _, connection) = await gated();
@@ -1336,42 +1458,48 @@ void main() {
       expect(h.repository.requests, hasLength(1));
     });
 
-    test('the held upload waits for the next auto-sync on Wi-Fi, with no strap', () async {
-      final (h, _, connection) = await gated();
-      await h.service.scheduleAutoConnect();
-      await h.auth.saveLastFetchAt(
-        h.now.subtract(const Duration(minutes: 16)),
-      );
+    test(
+      'the held upload waits for the next auto-sync on Wi-Fi, with no strap',
+      () async {
+        final (h, _, connection) = await gated();
+        await h.service.scheduleAutoConnect();
+        await h.auth.saveLastFetchAt(
+          h.now.subtract(const Duration(minutes: 16)),
+        );
 
-      await h.service.scheduleAutoConnect();
-      expect(h.repository.requests, isEmpty);
-      expect(h.session.connects, 1);
+        await h.service.scheduleAutoConnect();
+        expect(h.repository.requests, isEmpty);
+        expect(h.session.connects, 1);
 
-      connection
-        ..clear()
-        ..add(ConnectivityResult.wifi);
-      await h.service.scheduleAutoConnect();
+        connection
+          ..clear()
+          ..add(ConnectivityResult.wifi);
+        await h.service.scheduleAutoConnect();
 
-      expect(h.repository.requests, hasLength(1));
-      expect(h.session.connects, 1);
-      expect(h.service.hasPendingUpload, isFalse);
-    });
+        expect(h.repository.requests, hasLength(1));
+        expect(h.session.connects, 1);
+        expect(h.service.hasPendingUpload, isFalse);
+      },
+    );
 
-    test('Upload now on mobile data sends nothing until the owner uses mobile data once', () async {
-      final (h, _, _) = await gated();
-      await h.service.scheduleAutoConnect();
+    test(
+      'Upload now on mobile data sends nothing until the owner uses mobile data once',
+      () async {
+        final (h, _, _) = await gated();
+        await h.service.scheduleAutoConnect();
 
-      final held = await h.service.retryLastUpload();
+        final held = await h.service.retryLastUpload();
 
-      expect((held as SyncFailed).canRetryUpload, isTrue);
-      expect(h.repository.requests, isEmpty);
+        expect((held as SyncFailed).canRetryUpload, isTrue);
+        expect(h.repository.requests, isEmpty);
 
-      final sent = await h.service.retryLastUpload(useMobileDataOnce: true);
+        final sent = await h.service.retryLastUpload(useMobileDataOnce: true);
 
-      expect(sent, isA<SyncAccepted>());
-      expect(h.repository.requests, hasLength(1));
-      expect(h.service.hasPendingUpload, isFalse);
-    });
+        expect(sent, isA<SyncAccepted>());
+        expect(h.repository.requests, hasLength(1));
+        expect(h.service.hasPendingUpload, isFalse);
+      },
+    );
 
     test('mobile data once does not turn Wi-Fi only off', () async {
       final (h, preferences, _) = await gated();
@@ -1382,22 +1510,25 @@ void main() {
       expect(preferences.wifiOnly.value, isTrue);
     });
 
-    test('upload after sync off keeps the fetched upload even on Wi-Fi', () async {
-      final (h, _, connection) = await gated(afterSync: false);
-      connection
-        ..clear()
-        ..add(ConnectivityResult.wifi);
+    test(
+      'upload after sync off keeps the fetched upload even on Wi-Fi',
+      () async {
+        final (h, _, connection) = await gated(afterSync: false);
+        connection
+          ..clear()
+          ..add(ConnectivityResult.wifi);
 
-      await h.service.scheduleAutoConnect();
+        await h.service.scheduleAutoConnect();
 
-      expect(h.repository.requests, isEmpty);
-      expect(h.service.hasPendingUpload, isTrue);
+        expect(h.repository.requests, isEmpty);
+        expect(h.service.hasPendingUpload, isTrue);
 
-      final sent = await h.service.retryLastUpload();
+        final sent = await h.service.retryLastUpload();
 
-      expect(sent, isA<SyncAccepted>());
-      expect(h.repository.requests, hasLength(1));
-    });
+        expect(sent, isA<SyncAccepted>());
+        expect(h.repository.requests, hasLength(1));
+      },
+    );
 
     test('Sync now is the owner asking and is not held', () async {
       final (h, _, _) = await gated();
@@ -1412,92 +1543,102 @@ void main() {
   group('auto-sync after the cooldown', () {
     test('runs once the last fetch is older than the cooldown', () async {
       final h = await _harness();
-      await h.auth.saveLastFetchAt(
-        h.now.subtract(const Duration(minutes: 16)),
-      );
+      await h.auth.saveLastFetchAt(h.now.subtract(const Duration(minutes: 16)));
 
       await h.service.scheduleAutoConnect();
 
       expect(h.repository.requests, hasLength(1));
     });
 
-    test('after a restart it resends the saved upload exactly and does not touch the strap', () async {
-      final h = await _harness();
-      h.repository.gate = Completer<void>();
-      // The app is killed while the first send waits for its reply.
-      unawaited(h.service.connect());
-      await h.repository.started.future;
-      h.repository.gate = null;
-      await h.session.disconnect();
-      final coverageReads = h.coverageFetches;
-      h.restart();
+    test(
+      'after a restart it resends the saved upload exactly and does not touch the strap',
+      () async {
+        final h = await _harness();
+        h.repository.gate = Completer<void>();
+        // The app is killed while the first send waits for its reply.
+        unawaited(h.service.connect());
+        await h.repository.started.future;
+        h.repository.gate = null;
+        await h.session.disconnect();
+        final coverageReads = h.coverageFetches;
+        h.restart();
 
-      await h.service.scheduleAutoConnect();
+        await h.service.scheduleAutoConnect();
 
-      expect(h.repository.requests, hasLength(2));
-      expect(h.repository.requests[1].body, h.repository.requests[0].body);
-      expect(
-        h.repository.requests[1].sessionId,
-        h.repository.requests[0].sessionId,
-      );
-      expect(h.session.connects, 1);
-      expect(h.session.current, isNull);
-      expect(h.coverageFetches, coverageReads);
-      expect(h.service.hasPendingUpload, isFalse);
-      expect(h.service.run.value.outcome, isA<SyncAccepted>());
-      await h.service.settled;
-      expect(h.metadata.data, isEmpty);
-    });
+        expect(h.repository.requests, hasLength(2));
+        expect(h.repository.requests[1].body, h.repository.requests[0].body);
+        expect(
+          h.repository.requests[1].sessionId,
+          h.repository.requests[0].sessionId,
+        );
+        expect(h.session.connects, 1);
+        expect(h.session.current, isNull);
+        expect(h.coverageFetches, coverageReads);
+        expect(h.service.hasPendingUpload, isFalse);
+        expect(h.service.run.value.outcome, isA<SyncAccepted>());
+        await h.service.settled;
+        expect(h.metadata.data, isEmpty);
+      },
+    );
 
-    test('a restored upload is resent even though the last fetch is recent', () async {
-      final h = await _harness();
-      h.repository.gate = Completer<void>();
-      // The app is killed after the fetch, while the first send waits.
-      unawaited(h.service.connect());
-      await h.repository.started.future;
-      h.repository.gate = null;
-      await h.session.disconnect();
-      await h.auth.saveLastFetchAt(h.now);
-      final coverageReads = h.coverageFetches;
-      h.restart();
+    test(
+      'a restored upload is resent even though the last fetch is recent',
+      () async {
+        final h = await _harness();
+        h.repository.gate = Completer<void>();
+        // The app is killed after the fetch, while the first send waits.
+        unawaited(h.service.connect());
+        await h.repository.started.future;
+        h.repository.gate = null;
+        await h.session.disconnect();
+        await h.auth.saveLastFetchAt(h.now);
+        final coverageReads = h.coverageFetches;
+        h.restart();
 
-      await h.service.scheduleAutoConnect();
+        await h.service.scheduleAutoConnect();
 
-      expect(h.repository.requests, hasLength(2));
-      expect(h.repository.requests[1].sessionId, h.repository.requests[0].sessionId);
-      expect(h.repository.requests[1].body, h.repository.requests[0].body);
-      expect(h.session.connects, 1);
-      expect(h.coverageFetches, coverageReads);
-      expect(h.service.hasPendingUpload, isFalse);
-    });
+        expect(h.repository.requests, hasLength(2));
+        expect(
+          h.repository.requests[1].sessionId,
+          h.repository.requests[0].sessionId,
+        );
+        expect(h.repository.requests[1].body, h.repository.requests[0].body);
+        expect(h.session.connects, 1);
+        expect(h.coverageFetches, coverageReads);
+        expect(h.service.hasPendingUpload, isFalse);
+      },
+    );
 
-    test('a saved retry time still holds the resend while the last fetch is recent', () async {
-      final h = await _harness();
-      h.repository.error = ApiException(
-        type: ApiFailureType.rateLimited,
-        path: '/api/ingest',
-        statusCode: 429,
-        code: 'rate_limited',
-        retryAfter: '600',
-      );
-      await h.service.connect();
-      await h.service.settled;
-      final again = h.restart();
-      h.repository.error = null;
+    test(
+      'a saved retry time still holds the resend while the last fetch is recent',
+      () async {
+        final h = await _harness();
+        h.repository.error = const ApiException(
+          type: ApiFailureType.rateLimited,
+          path: '/api/ingest',
+          statusCode: 429,
+          code: 'rate_limited',
+          retryAfter: '600',
+        );
+        await h.service.connect();
+        await h.service.settled;
+        final again = h.restart();
+        h.repository.error = null;
 
-      h.now = h.now.add(const Duration(minutes: 5));
-      await again.scheduleAutoConnect();
-      expect(h.repository.requests, hasLength(1));
-      expect(again.hasPendingUpload, isTrue);
+        h.now = h.now.add(const Duration(minutes: 5));
+        await again.scheduleAutoConnect();
+        expect(h.repository.requests, hasLength(1));
+        expect(again.hasPendingUpload, isTrue);
 
-      // The retry time has passed; the 15-minute fetch cooldown has not.
-      h.now = h.now.add(const Duration(minutes: 7));
-      await again.scheduleAutoConnect();
+        // The retry time has passed; the 15-minute fetch cooldown has not.
+        h.now = h.now.add(const Duration(minutes: 7));
+        await again.scheduleAutoConnect();
 
-      expect(h.repository.requests, hasLength(2));
-      expect(h.session.connects, 1);
-      expect(again.hasPendingUpload, isFalse);
-    });
+        expect(h.repository.requests, hasLength(2));
+        expect(h.session.connects, 1);
+        expect(again.hasPendingUpload, isFalse);
+      },
+    );
 
     test('a confirmed resend lets the next auto-sync fetch normally', () async {
       final h = await _harness();
@@ -1521,37 +1662,43 @@ void main() {
       expect(h.session.connects, 2);
       expect(h.repository.requests, hasLength(3));
       expect(h.repository.requests[2].sessionId, isNot(resentSession));
-      expect(_bodyText(h.repository.requests[2].body), contains('0x01_raw.bin'));
+      expect(
+        _bodyText(h.repository.requests[2].body),
+        contains('0x01_raw.bin'),
+      );
     });
 
-    test('a failed auto resend keeps the upload and waits out the gap', () async {
-      final h = await _harness();
-      h.repository.gate = Completer<void>();
-      unawaited(h.service.connect());
-      await h.repository.started.future;
-      h.repository.gate = null;
-      h.repository.error = TimeoutException('no answer');
-      h.restart();
+    test(
+      'a failed auto resend keeps the upload and waits out the gap',
+      () async {
+        final h = await _harness();
+        h.repository.gate = Completer<void>();
+        unawaited(h.service.connect());
+        await h.repository.started.future;
+        h.repository.gate = null;
+        h.repository.error = TimeoutException('no answer');
+        h.restart();
 
-      await h.service.scheduleAutoConnect();
+        await h.service.scheduleAutoConnect();
 
-      expect(h.service.hasPendingUpload, isTrue);
-      expect(h.repository.requests, hasLength(2));
-      await h.service.scheduleAutoConnect();
-      expect(h.repository.requests, hasLength(2));
-      expect(h.session.connects, 1);
+        expect(h.service.hasPendingUpload, isTrue);
+        expect(h.repository.requests, hasLength(2));
+        await h.service.scheduleAutoConnect();
+        expect(h.repository.requests, hasLength(2));
+        expect(h.session.connects, 1);
 
-      // After the gap the same saved bytes go again, still without the strap.
-      h.repository.error = null;
-      h.now = h.now.add(const Duration(minutes: 16));
-      await h.session.disconnect();
-      await h.service.scheduleAutoConnect();
+        // After the gap the same saved bytes go again, still without the strap.
+        h.repository.error = null;
+        h.now = h.now.add(const Duration(minutes: 16));
+        await h.session.disconnect();
+        await h.service.scheduleAutoConnect();
 
-      expect(h.repository.requests, hasLength(3));
-      expect(h.repository.requests[2].body, h.repository.requests[0].body);
-      expect(h.session.connects, 1);
-      expect(h.service.hasPendingUpload, isFalse);
-    });
+        expect(h.repository.requests, hasLength(3));
+        expect(h.repository.requests[2].body, h.repository.requests[0].body);
+        expect(h.session.connects, 1);
+        expect(h.service.hasPendingUpload, isFalse);
+      },
+    );
 
     test('re-checks setup pending after the delay', () async {
       final h = await _harness();
@@ -1570,9 +1717,7 @@ void main() {
         now: () => h.now,
         delay: (_) => gate.future,
       );
-      await h.auth.saveLastFetchAt(
-        h.now.subtract(const Duration(minutes: 16)),
-      );
+      await h.auth.saveLastFetchAt(h.now.subtract(const Duration(minutes: 16)));
 
       final run = h.service.scheduleAutoConnect();
       await Future<void>.delayed(Duration.zero);
@@ -1682,54 +1827,57 @@ void main() {
       );
     }
 
-    test('a lost reply is resent as the exact frozen body and returns the recorded result', () async {
-      final h = await _harness();
-      final wire = wireSyncService(h);
-      replyLost(wire.adapter);
+    test(
+      'a lost reply is resent as the exact frozen body and returns the recorded result',
+      () async {
+        final h = await _harness();
+        final wire = wireSyncService(h);
+        replyLost(wire.adapter);
 
-      final first = await h.service.connect() as SyncFailed;
+        final first = await h.service.connect() as SyncFailed;
 
-      expect(first.canRetryUpload, isTrue);
-      expect(first.hasPendingUpload, isTrue);
-      final sessionId = sessionIdOf(wire.sent.single.body);
-      replyWith(wire.adapter, 200, {
-        'sessionId': sessionId,
-        'complete': true,
-        'types': {
-          '0x01': {
-            'status': 'accepted',
-            'rows': 1,
-            'dropped': 0,
-            'flagged': 0,
-            'trailingBytes': 0,
-            'warnings': <String>[],
-            'dataThrough': '2026-12-10T08:00:00Z',
+        expect(first.canRetryUpload, isTrue);
+        expect(first.hasPendingUpload, isTrue);
+        final sessionId = sessionIdOf(wire.sent.single.body);
+        replyWith(wire.adapter, 200, {
+          'sessionId': sessionId,
+          'complete': true,
+          'types': {
+            '0x01': {
+              'status': 'accepted',
+              'rows': 1,
+              'dropped': 0,
+              'flagged': 0,
+              'trailingBytes': 0,
+              'warnings': <String>[],
+              'dataThrough': '2026-12-10T08:00:00Z',
+            },
           },
-        },
-        'warnings': <String>[],
-      });
+          'warnings': <String>[],
+        });
 
-      final retried = await h.service.retryLastUpload() as SyncAccepted;
+        final retried = await h.service.retryLastUpload() as SyncAccepted;
 
-      expect(retried.partial, isFalse);
-      expect(retried.storedRows, 1);
-      expect(wire.sent, hasLength(2));
-      expect(wire.sent[1].body, wire.sent[0].body);
-      expect(sessionIdOf(wire.sent[1].body), sessionId);
-      expect(
-        wire.sent[1].headers[Headers.contentTypeHeader],
-        wire.sent[0].headers[Headers.contentTypeHeader],
-      );
-      expect(
-        wire.sent[1].headers[RequestSigner.authHeaderName],
-        isNot(wire.sent[0].headers[RequestSigner.authHeaderName]),
-      );
-      expect(
-        wire.sent[1].headers[RequestSigner.authHeaderName],
-        contains('nonce-1'),
-      );
-      expect(h.service.hasPendingUpload, isFalse);
-    });
+        expect(retried.partial, isFalse);
+        expect(retried.storedRows, 1);
+        expect(wire.sent, hasLength(2));
+        expect(wire.sent[1].body, wire.sent[0].body);
+        expect(sessionIdOf(wire.sent[1].body), sessionId);
+        expect(
+          wire.sent[1].headers[Headers.contentTypeHeader],
+          wire.sent[0].headers[Headers.contentTypeHeader],
+        );
+        expect(
+          wire.sent[1].headers[RequestSigner.authHeaderName],
+          isNot(wire.sent[0].headers[RequestSigner.authHeaderName]),
+        );
+        expect(
+          wire.sent[1].headers[RequestSigner.authHeaderName],
+          contains('nonce-1'),
+        );
+        expect(h.service.hasPendingUpload, isFalse);
+      },
+    );
 
     test('an unreadable reply is resent the same way', () async {
       final h = await _harness();
@@ -1752,74 +1900,98 @@ void main() {
       expect(wire.sent[1].body, wire.sent[0].body);
     });
 
-    test('a restart between send and reply resends the same body and session id', () async {
-      final h = await _harness();
-      h.repository.gate = Completer<void>();
-      // The app is killed while this send waits for its reply.
-      unawaited(h.service.connect());
-      await h.repository.started.future;
-      expect(h.metadata.data, isNotEmpty);
-      h.repository.gate = null;
+    test(
+      'a restart between send and reply resends the same body and session id',
+      () async {
+        final h = await _harness();
+        h.repository.gate = Completer<void>();
+        // The app is killed while this send waits for its reply.
+        unawaited(h.service.connect());
+        await h.repository.started.future;
+        expect(h.metadata.data, isNotEmpty);
+        h.repository.gate = null;
 
-      final restarted = h.restart();
-      expect(restarted.hasPendingUpload, isFalse);
-      await restarted.restorePending();
-      expect(restarted.hasPendingUpload, isTrue);
-      final outcome = await restarted.retryLastUpload();
+        final restarted = h.restart();
+        expect(restarted.hasPendingUpload, isFalse);
+        await restarted.restorePending();
+        expect(restarted.hasPendingUpload, isTrue);
+        final outcome = await restarted.retryLastUpload();
 
-      expect(outcome, isA<SyncAccepted>());
-      expect(h.repository.requests, hasLength(2));
-      expect(h.repository.requests[1].body, h.repository.requests[0].body);
-      expect(h.repository.requests[1].sessionId, h.repository.requests[0].sessionId);
-      expect(
-        h.repository.requests[1].contentType,
-        h.repository.requests[0].contentType,
-      );
-      expect(h.session.connects, 1);
-      await restarted.settled;
-      expect(h.metadata.data, isEmpty);
-      expect(h.folder.existsSync() && h.folder.listSync().isNotEmpty, isFalse);
-    });
+        expect(outcome, isA<SyncAccepted>());
+        expect(h.repository.requests, hasLength(2));
+        expect(h.repository.requests[1].body, h.repository.requests[0].body);
+        expect(
+          h.repository.requests[1].sessionId,
+          h.repository.requests[0].sessionId,
+        );
+        expect(
+          h.repository.requests[1].contentType,
+          h.repository.requests[0].contentType,
+        );
+        expect(h.session.connects, 1);
+        await restarted.settled;
+        expect(h.metadata.data, isEmpty);
+        expect(
+          h.folder.existsSync() && h.folder.listSync().isNotEmpty,
+          isFalse,
+        );
+      },
+    );
 
-    test('a restart then a new sync resends the saved upload before fetching', () async {
-      final h = await _harness();
-      h.repository.error = TimeoutException('no answer');
-      await h.service.connect();
-      h.repository.error = null;
-      h.restart();
+    test(
+      'a restart then a new sync resends the saved upload before fetching',
+      () async {
+        final h = await _harness();
+        h.repository.error = TimeoutException('no answer');
+        await h.service.connect();
+        h.repository.error = null;
+        h.restart();
 
-      final outcome = await h.service.connect();
+        final outcome = await h.service.connect();
 
-      expect(outcome, isA<SyncAccepted>());
-      expect(h.repository.requests[1].body, h.repository.requests[0].body);
-      expect(h.repository.requests[1].sessionId, h.repository.requests[0].sessionId);
-      // Resent first; the run then fetches what the strap holds now.
-      expect(h.repository.requests, hasLength(3));
-      expect(h.repository.requests[2].sessionId, isNot(h.repository.requests[0].sessionId));
-    });
+        expect(outcome, isA<SyncAccepted>());
+        expect(h.repository.requests[1].body, h.repository.requests[0].body);
+        expect(
+          h.repository.requests[1].sessionId,
+          h.repository.requests[0].sessionId,
+        );
+        // Resent first; the run then fetches what the strap holds now.
+        expect(h.repository.requests, hasLength(3));
+        expect(
+          h.repository.requests[2].sessionId,
+          isNot(h.repository.requests[0].sessionId),
+        );
+      },
+    );
 
-    test('a restart after part 1 was confirmed resends only the unconfirmed part', () async {
-      final h = await _harness(encoder: smallEncoder());
-      h.session.results = twoTypes();
-      h.repository.respond = (request) {
-        if (request.sessionId.endsWith('-p2')) {
-          throw TimeoutException('no answer');
-        }
-        return IngestResult(sessionId: request.sessionId, complete: true);
-      };
-      await h.service.connect();
-      h.repository.respond = (request) =>
-          IngestResult(sessionId: request.sessionId, complete: true);
+    test(
+      'a restart after part 1 was confirmed resends only the unconfirmed part',
+      () async {
+        final h = await _harness(encoder: smallEncoder());
+        h.session.results = twoTypes();
+        h.repository.respond = (request) {
+          if (request.sessionId.endsWith('-p2')) {
+            throw TimeoutException('no answer');
+          }
+          return IngestResult(sessionId: request.sessionId, complete: true);
+        };
+        await h.service.connect();
+        h.repository.respond = (request) =>
+            IngestResult(sessionId: request.sessionId, complete: true);
 
-      final restarted = h.restart();
-      final outcome = await restarted.retryLastUpload();
+        final restarted = h.restart();
+        final outcome = await restarted.retryLastUpload();
 
-      expect(outcome, isA<SyncAccepted>());
-      expect(h.repository.requests, hasLength(3));
-      expect(h.repository.requests[2].sessionId, h.repository.requests[1].sessionId);
-      expect(h.repository.requests[2].body, h.repository.requests[1].body);
-      expect(h.afterUploads, 1);
-    });
+        expect(outcome, isA<SyncAccepted>());
+        expect(h.repository.requests, hasLength(3));
+        expect(
+          h.repository.requests[2].sessionId,
+          h.repository.requests[1].sessionId,
+        );
+        expect(h.repository.requests[2].body, h.repository.requests[1].body);
+        expect(h.afterUploads, 1);
+      },
+    );
 
     test('a confirmed result removes the saved upload', () async {
       final h = await _harness();
@@ -1833,34 +2005,40 @@ void main() {
       expect(restarted.hasPendingUpload, isFalse);
     });
 
-    test('a saved upload is dropped when the origin or key changed before the restart', () async {
-      final h = await _harness();
-      h.repository.error = TimeoutException('no answer');
-      await h.service.connect();
-      h.repository.destinationId = 'dest-b';
+    test(
+      'a saved upload is dropped when the origin or key changed before the restart',
+      () async {
+        final h = await _harness();
+        h.repository.error = TimeoutException('no answer');
+        await h.service.connect();
+        h.repository.destinationId = 'dest-b';
 
-      final restarted = h.restart();
-      await restarted.restorePending();
-      await restarted.settled;
+        final restarted = h.restart();
+        await restarted.restorePending();
+        await restarted.settled;
 
-      expect(restarted.hasPendingUpload, isFalse);
-      expect(h.metadata.data, isEmpty);
-      expect(h.repository.requests, hasLength(1));
-    });
+        expect(restarted.hasPendingUpload, isFalse);
+        expect(h.metadata.data, isEmpty);
+        expect(h.repository.requests, hasLength(1));
+      },
+    );
 
-    test('a saved body that no longer matches is dropped, never resent', () async {
-      final h = await _harness();
-      h.repository.error = TimeoutException('no answer');
-      await h.service.connect();
-      (h.folder.listSync(recursive: true).whereType<File>().single)
-          .writeAsBytesSync([0, 0, 0]);
+    test(
+      'a saved body that no longer matches is dropped, never resent',
+      () async {
+        final h = await _harness();
+        h.repository.error = TimeoutException('no answer');
+        await h.service.connect();
+        (h.folder.listSync(recursive: true).whereType<File>().single)
+            .writeAsBytesSync([0, 0, 0]);
 
-      final restarted = h.restart();
-      final outcome = await restarted.retryLastUpload();
+        final restarted = h.restart();
+        final outcome = await restarted.retryLastUpload();
 
-      expect((outcome as SyncFailed).message, contains('No upload'));
-      expect(h.repository.requests, hasLength(1));
-    });
+        expect((outcome as SyncFailed).message, contains('No upload'));
+        expect(h.repository.requests, hasLength(1));
+      },
+    );
 
     test('an upload that cannot be saved is not sent', () async {
       final h = await _harness();
@@ -1877,81 +2055,95 @@ void main() {
       expect(h.service.hasPendingUpload, isFalse);
     });
 
-    test('a saved upload that cannot be read leaves no pending upload', () async {
-      final h = await _harness();
-      h.store = _LoadFails();
-      h.service = h.build();
-
-      final outcome = await h.service.retryLastUpload();
-
-      expect((outcome as SyncFailed).message, contains('No upload'));
-      expect(h.service.hasPendingUpload, isFalse);
-    });
-
-    test('type_rejected is not resent; the type is fetched again under a new session and its sibling stays stored', () async {
-      final h = await _harness();
-      h.session.results = {
-        _hr: _result(const [1, 2, 3, 4]),
-        _stress: _result(const [5, 6, 7, 8]),
-      };
-      h.repository.respond = (request) => answer(request, {
-        '0x01': rejected('0x01'),
-        '0x13': accepted('0x13', rows: 5),
-      }, complete: false);
-
-      final outcome = await h.service.connect() as SyncAccepted;
-
-      expect(outcome.partial, isTrue);
-      expect(outcome.rejectedCodes, ['0x01']);
-      expect(outcome.partialCodes, isEmpty);
-      expect(outcome.storedRows, 5);
-      expect(outcome.canRetryUpload, isFalse);
-      expect(h.service.hasPendingUpload, isFalse);
-      expect(h.repository.requests, hasLength(1));
-      await h.service.settled;
-      expect(h.metadata.data, isEmpty);
-      expect(await h.service.retryLastUpload(), isA<SyncFailed>());
-      expect(await h.restart().retryLastUpload(), isA<SyncFailed>());
-      expect(h.repository.requests, hasLength(1));
-
-      h.repository.respond = (request) =>
-          answer(request, {'0x01': accepted('0x01'), '0x13': accepted('0x13')});
-      final next = await h.service.connect();
-
-      expect(next, isA<SyncAccepted>());
-      expect(h.repository.requests, hasLength(2));
-      expect(
-        h.repository.requests[1].sessionId,
-        isNot(h.repository.requests[0].sessionId),
-      );
-      expect(_bodyText(h.repository.requests[1].body), contains('0x01_raw.bin'));
-    });
-
-    test('a rejected 0x05 or 0x06 withholds both marks and both are fetched again', () async {
-      for (final failing in ['0x05', '0x06']) {
+    test(
+      'a saved upload that cannot be read leaves no pending upload',
+      () async {
         final h = await _harness();
-        final other = failing == '0x05' ? '0x06' : '0x05';
+        h.store = _LoadFails();
+        h.service = h.build();
+
+        final outcome = await h.service.retryLastUpload();
+
+        expect((outcome as SyncFailed).message, contains('No upload'));
+        expect(h.service.hasPendingUpload, isFalse);
+      },
+    );
+
+    test(
+      'type_rejected is not resent; the type is fetched again under a new session and its sibling stays stored',
+      () async {
+        final h = await _harness();
+        h.session.results = {
+          _hr: _result(const [1, 2, 3, 4]),
+          _stress: _result(const [5, 6, 7, 8]),
+        };
         h.repository.respond = (request) => answer(request, {
-          failing: rejected(failing),
-          other: accepted(other, rows: 3),
-          '0x01': accepted('0x01', rows: 4),
+          '0x01': rejected('0x01'),
+          '0x13': accepted('0x13', rows: 5),
         }, complete: false);
 
         final outcome = await h.service.connect() as SyncAccepted;
 
-        expect(outcome.rejectedCodes, ['0x05', '0x06'], reason: failing);
-        expect(outcome.storedRows, 4, reason: failing);
-        expect(outcome.partial, isTrue, reason: failing);
-        expect(h.service.hasPendingUpload, isFalse, reason: failing);
-        expect(h.repository.requests, hasLength(1), reason: failing);
-      }
-    });
+        expect(outcome.partial, isTrue);
+        expect(outcome.rejectedCodes, ['0x01']);
+        expect(outcome.partialCodes, isEmpty);
+        expect(outcome.storedRows, 5);
+        expect(outcome.canRetryUpload, isFalse);
+        expect(h.service.hasPendingUpload, isFalse);
+        expect(h.repository.requests, hasLength(1));
+        await h.service.settled;
+        expect(h.metadata.data, isEmpty);
+        expect(await h.service.retryLastUpload(), isA<SyncFailed>());
+        expect(await h.restart().retryLastUpload(), isA<SyncFailed>());
+        expect(h.repository.requests, hasLength(1));
 
-    test('a readable partial is committed and never resent to repair it', () async {
-      final h = await _harness();
-      h.repository.respond = (request) => answer(
-        request,
-        {
+        h.repository.respond = (request) => answer(request, {
+          '0x01': accepted('0x01'),
+          '0x13': accepted('0x13'),
+        });
+        final next = await h.service.connect();
+
+        expect(next, isA<SyncAccepted>());
+        expect(h.repository.requests, hasLength(2));
+        expect(
+          h.repository.requests[1].sessionId,
+          isNot(h.repository.requests[0].sessionId),
+        );
+        expect(
+          _bodyText(h.repository.requests[1].body),
+          contains('0x01_raw.bin'),
+        );
+      },
+    );
+
+    test(
+      'a rejected 0x05 or 0x06 withholds both marks and both are fetched again',
+      () async {
+        for (final failing in ['0x05', '0x06']) {
+          final h = await _harness();
+          final other = failing == '0x05' ? '0x06' : '0x05';
+          h.repository.respond = (request) => answer(request, {
+            failing: rejected(failing),
+            other: accepted(other, rows: 3),
+            '0x01': accepted('0x01', rows: 4),
+          }, complete: false);
+
+          final outcome = await h.service.connect() as SyncAccepted;
+
+          expect(outcome.rejectedCodes, ['0x05', '0x06'], reason: failing);
+          expect(outcome.storedRows, 4, reason: failing);
+          expect(outcome.partial, isTrue, reason: failing);
+          expect(h.service.hasPendingUpload, isFalse, reason: failing);
+          expect(h.repository.requests, hasLength(1), reason: failing);
+        }
+      },
+    );
+
+    test(
+      'a readable partial is committed and never resent to repair it',
+      () async {
+        final h = await _harness();
+        h.repository.respond = (request) => answer(request, {
           '0x01': const IngestTypeResult(
             code: '0x01',
             status: IngestStatus.partial,
@@ -1960,76 +2152,84 @@ void main() {
             trailingBytes: 4,
             warnings: ['trailing_fragment offset=16892 count=4'],
           ),
-        },
-        complete: false,
-      );
+        }, complete: false);
 
-      final outcome = await h.service.connect() as SyncAccepted;
+        final outcome = await h.service.connect() as SyncAccepted;
 
-      expect(outcome.partial, isTrue);
-      expect(outcome.partialCodes, ['0x01']);
-      expect(outcome.rejectedCodes, isEmpty);
-      expect(outcome.storedRows, 9);
-      expect(outcome.canRetryUpload, isFalse);
-      expect(h.service.hasPendingUpload, isFalse);
-      expect(h.afterUploads, 1);
-      expect((await h.service.retryLastUpload() as SyncFailed).message, contains('No upload'));
-      expect(await h.restart().retryLastUpload(), isA<SyncFailed>());
-      expect(h.repository.requests, hasLength(1));
-    });
+        expect(outcome.partial, isTrue);
+        expect(outcome.partialCodes, ['0x01']);
+        expect(outcome.rejectedCodes, isEmpty);
+        expect(outcome.storedRows, 9);
+        expect(outcome.canRetryUpload, isFalse);
+        expect(h.service.hasPendingUpload, isFalse);
+        expect(h.afterUploads, 1);
+        expect(
+          (await h.service.retryLastUpload() as SyncFailed).message,
+          contains('No upload'),
+        );
+        expect(await h.restart().retryLastUpload(), isA<SyncFailed>());
+        expect(h.repository.requests, hasLength(1));
+      },
+    );
 
-    test('422 invalid_catalog stores nothing and the same body is not sent again', () async {
-      final h = await _harness();
-      final wire = wireSyncService(h);
-      replyWith(wire.adapter, 422, {
-        'error': {'code': 'invalid_catalog', 'message': 'catalog rejected'},
-      });
+    test(
+      '422 invalid_catalog stores nothing and the same body is not sent again',
+      () async {
+        final h = await _harness();
+        final wire = wireSyncService(h);
+        replyWith(wire.adapter, 422, {
+          'error': {'code': 'invalid_catalog', 'message': 'catalog rejected'},
+        });
 
-      final outcome = await h.service.startSetupSync() as SyncFailed;
+        final outcome = await h.service.startSetupSync() as SyncFailed;
 
-      expect(outcome.requestRejected, isTrue);
-      expect(outcome.failureType, ApiFailureType.clientError);
-      expect(outcome.canRetryUpload, isFalse);
-      expect(outcome.hasPendingUpload, isFalse);
-      expect(outcome.recovery, SyncRecovery.syncAgain);
-      expect(outcome.message, contains('none of it'));
-      expect(h.afterUploads, 0);
-      expect(await h.auth.isSetupPending(), isTrue);
-      expect(h.service.hasPendingUpload, isFalse);
-      await h.service.settled;
-      expect(h.metadata.data, isEmpty);
-      expect(await h.restart().retryLastUpload(), isA<SyncFailed>());
-      expect(wire.sent, hasLength(1));
-    });
+        expect(outcome.requestRejected, isTrue);
+        expect(outcome.failureType, ApiFailureType.clientError);
+        expect(outcome.canRetryUpload, isFalse);
+        expect(outcome.hasPendingUpload, isFalse);
+        expect(outcome.recovery, SyncRecovery.syncAgain);
+        expect(outcome.message, contains('none of it'));
+        expect(h.afterUploads, 0);
+        expect(await h.auth.isSetupPending(), isTrue);
+        expect(h.service.hasPendingUpload, isFalse);
+        await h.service.settled;
+        expect(h.metadata.data, isEmpty);
+        expect(await h.restart().retryLastUpload(), isA<SyncFailed>());
+        expect(wire.sent, hasLength(1));
+      },
+    );
 
-    test('400 malformed multipart stores nothing and a new sync uses a new session', () async {
-      final h = await _harness();
-      final wire = wireSyncService(h);
-      replyWith(wire.adapter, 400, {
-        'error': {'code': 'malformed_multipart', 'message': 'bad form'},
-      });
+    test(
+      '400 malformed multipart stores nothing and a new sync uses a new session',
+      () async {
+        final h = await _harness();
+        final wire = wireSyncService(h);
+        replyWith(wire.adapter, 400, {
+          'error': {'code': 'malformed_multipart', 'message': 'bad form'},
+        });
 
-      final outcome = await h.service.connect() as SyncFailed;
+        final outcome = await h.service.connect() as SyncFailed;
 
-      expect(outcome.requestRejected, isTrue);
-      expect(outcome.hasPendingUpload, isFalse);
-      expect(h.afterUploads, 0);
-      expect(wire.sent, hasLength(1));
-      final firstSession = sessionIdOf(wire.sent.single.body);
+        expect(outcome.requestRejected, isTrue);
+        expect(outcome.hasPendingUpload, isFalse);
+        expect(h.afterUploads, 0);
+        expect(wire.sent, hasLength(1));
+        final firstSession = sessionIdOf(wire.sent.single.body);
 
-      replyWith(wire.adapter, 200, {
-        'sessionId': 'x',
-        'complete': true,
-        'types': <String, dynamic>{},
-        'warnings': <String>[],
-      });
-      // The next session id differs, so the server's answer names it.
-      final again = await h.service.connect();
+        replyWith(wire.adapter, 200, {
+          'sessionId': 'x',
+          'complete': true,
+          'types': <String, dynamic>{},
+          'warnings': <String>[],
+        });
+        // The next session id differs, so the server's answer names it.
+        final again = await h.service.connect();
 
-      expect(again, isA<SyncFailed>());
-      expect(wire.sent, hasLength(2));
-      expect(sessionIdOf(wire.sent[1].body), isNot(firstSession));
-    });
+        expect(again, isA<SyncFailed>());
+        expect(wire.sent, hasLength(2));
+        expect(sessionIdOf(wire.sent[1].body), isNot(firstSession));
+      },
+    );
 
     test('a 422 on part 2 keeps part 1 as stored and drops the rest', () async {
       final h = await _harness(encoder: smallEncoder());
@@ -2056,28 +2256,31 @@ void main() {
       expect(h.metadata.data, isEmpty);
     });
 
-    test('a 409 session conflict is not resent after a restart either', () async {
-      final h = await _harness();
-      h.repository.error = const ApiException(
-        type: ApiFailureType.conflict,
-        path: '/api/ingest',
-        statusCode: 409,
-        code: 'session_conflict',
-      );
+    test(
+      'a 409 session conflict is not resent after a restart either',
+      () async {
+        final h = await _harness();
+        h.repository.error = const ApiException(
+          type: ApiFailureType.conflict,
+          path: '/api/ingest',
+          statusCode: 409,
+          code: 'session_conflict',
+        );
 
-      final outcome = await h.service.connect() as SyncFailed;
+        final outcome = await h.service.connect() as SyncFailed;
 
-      expect(outcome.requestRejected, isFalse);
-      expect(outcome.canRetryUpload, isFalse);
-      await h.service.settled;
-      // The blocked bytes stay saved, but are never sent again.
-      expect(h.metadata.data, isNotEmpty);
-      final again = h.restart();
-      expect(await again.retryLastUpload(), isA<SyncFailed>());
-      expect(again.hasPendingUpload, isFalse);
-      expect(again.hasBlockedUpload, isTrue);
-      expect(h.repository.requests, hasLength(1));
-    });
+        expect(outcome.requestRejected, isFalse);
+        expect(outcome.canRetryUpload, isFalse);
+        await h.service.settled;
+        // The blocked bytes stay saved, but are never sent again.
+        expect(h.metadata.data, isNotEmpty);
+        final again = h.restart();
+        expect(await again.retryLastUpload(), isA<SyncFailed>());
+        expect(again.hasPendingUpload, isFalse);
+        expect(again.hasBlockedUpload, isTrue);
+        expect(h.repository.requests, hasLength(1));
+      },
+    );
 
     test('progress moves only on confirmed server results', () async {
       final h = await _harness(encoder: smallEncoder());
@@ -2092,9 +2295,8 @@ void main() {
 
       await h.service.connect();
 
-      int highest() => h.snapshots.map((s) => s.progressPct).reduce(
-        (a, b) => a > b ? a : b,
-      );
+      int highest() =>
+          h.snapshots.map((s) => s.progressPct).reduce((a, b) => a > b ? a : b);
       // 80 is the finished fetch; 90 is part 1 of 2 confirmed.
       expect(highest(), 90);
       expect(h.snapshots.any((s) => s.progressPct == 100), isFalse);
@@ -2106,9 +2308,9 @@ void main() {
 
       expect(h.snapshots.any((s) => s.progressPct == 100), isTrue);
       expect(
-        h.snapshots.takeWhile((s) => s.progressPct != 100).every(
-          (s) => s.progressPct <= 80,
-        ),
+        h.snapshots
+            .takeWhile((s) => s.progressPct != 100)
+            .every((s) => s.progressPct <= 80),
         isTrue,
       );
     });
@@ -2118,45 +2320,51 @@ void main() {
     SyncKindEntry entryOf(_Harness h, SyncKind kind) =>
         h.service.kinds.value.entryOf(kind);
 
-    test('an accepted upload marks the kinds done with the server rows', () async {
-      final h = await _harness();
-      h.session.results = {_stress: _result(List.filled(8, 2))};
-      h.repository.respond = (request) => IngestResult(
-        sessionId: request.sessionId,
-        complete: true,
-        types: const {
-          _stressKey: IngestTypeResult(
-            code: _stressKey,
-            status: IngestStatus.accepted,
-            dropped: 0,
-            rows: 1440,
-          ),
-        },
-      );
+    test(
+      'an accepted upload marks the kinds done with the server rows',
+      () async {
+        final h = await _harness();
+        h.session.results = {_stress: _result(List.filled(8, 2))};
+        h.repository.respond = (request) => IngestResult(
+          sessionId: request.sessionId,
+          complete: true,
+          types: const {
+            _stressKey: IngestTypeResult(
+              code: _stressKey,
+              status: IngestStatus.accepted,
+              dropped: 0,
+              rows: 1440,
+            ),
+          },
+        );
 
-      await h.service.connect();
+        await h.service.connect();
 
-      final stress = entryOf(h, SyncKind.stress);
-      expect(stress.status, SyncKindStatus.done);
-      expect(stress.rows, 1440);
-      expect(stress.lastGoodAt, h.now);
-      expect(entryOf(h, SyncKind.sleep).status, SyncKindStatus.done);
-      expect(h.service.kinds.value.doneCount, SyncKind.values.length);
-    });
+        final stress = entryOf(h, SyncKind.stress);
+        expect(stress.status, SyncKindStatus.done);
+        expect(stress.rows, 1440);
+        expect(stress.lastGoodAt, h.now);
+        expect(entryOf(h, SyncKind.sleep).status, SyncKindStatus.done);
+        expect(h.service.kinds.value.doneCount, SyncKind.values.length);
+      },
+    );
 
-    test('a type the strap did not finish fails its kind and no other', () async {
-      final h = await _harness();
-      h.session.results = {
-        _stress: _result(const [], outcome: TypeFetchOutcome.refused),
-      };
+    test(
+      'a type the strap did not finish fails its kind and no other',
+      () async {
+        final h = await _harness();
+        h.session.results = {
+          _stress: _result(const [], outcome: TypeFetchOutcome.refused),
+        };
 
-      await h.service.connect();
+        await h.service.connect();
 
-      final stress = entryOf(h, SyncKind.stress);
-      expect(stress.status, SyncKindStatus.failed);
-      expect(stress.fetchOutcome, TypeFetchOutcome.refused);
-      expect(h.service.kinds.value.failedCount, 1);
-    });
+        final stress = entryOf(h, SyncKind.stress);
+        expect(stress.status, SyncKindStatus.failed);
+        expect(stress.fetchOutcome, TypeFetchOutcome.refused);
+        expect(h.service.kinds.value.failedCount, 1);
+      },
+    );
 
     test('a structural rejection fails the kind after the upload', () async {
       final h = await _harness();
@@ -2233,26 +2441,29 @@ void main() {
       expect(heart.lastGoodAt, first);
     });
 
-    test('the kinds pass from waiting to pulling to done during the fetch', () async {
-      final h = await _harness();
-      final seen = <String>[];
-      h.service.kinds.listen((kinds) {
-        final current = kinds.current;
-        if (current != null && (seen.isEmpty || seen.last != current.name)) {
-          seen.add(current.name);
-        }
-      });
+    test(
+      'the kinds pass from waiting to pulling to done during the fetch',
+      () async {
+        final h = await _harness();
+        final seen = <String>[];
+        h.service.kinds.listen((kinds) {
+          final current = kinds.current;
+          if (current != null && (seen.isEmpty || seen.last != current.name)) {
+            seen.add(current.name);
+          }
+        });
 
-      await h.service.connect();
+        await h.service.connect();
 
-      // The strap is read in fetch order: daily resting HR first, then sleep,
-      // then the per-minute heart rate.
-      expect(seen.first, SyncKind.restingHr.name);
-      expect(
-        seen.indexOf(SyncKind.sleep.name),
-        lessThan(seen.indexOf(SyncKind.heartRate.name)),
-      );
-    });
+        // The strap is read in fetch order: daily resting HR first, then sleep,
+        // then the per-minute heart rate.
+        expect(seen.first, SyncKind.restingHr.name);
+        expect(
+          seen.indexOf(SyncKind.sleep.name),
+          lessThan(seen.indexOf(SyncKind.heartRate.name)),
+        );
+      },
+    );
 
     test('the last sync per kind is the same after a restart', () async {
       final h = await _harness();
@@ -2306,44 +2517,47 @@ void main() {
       expect(after.entryOf(SyncKind.stress).lastGoodAt, isNull);
     });
 
-    test('last checked, newest sample and last error are the same after a restart', () async {
-      final h = await _harness();
-      final through = DateTime.utc(2026, 12, 10, 8, 30);
-      h.session.results = {
-        _hr: _result(List.filled(8, 1)),
-        _stress: _result(const [], outcome: TypeFetchOutcome.badPage),
-      };
-      h.repository.respond = (request) => IngestResult(
-        sessionId: request.sessionId,
-        complete: true,
-        types: {
-          _hrKey: IngestTypeResult(
-            code: _hrKey,
-            status: IngestStatus.accepted,
-            dropped: 0,
-            rows: 7,
-            dataThrough: through,
-          ),
-        },
-      );
-      await h.service.connect();
-      await h.service.settled;
+    test(
+      'last checked, newest sample and last error are the same after a restart',
+      () async {
+        final h = await _harness();
+        final through = DateTime.utc(2026, 12, 10, 8, 30);
+        h.session.results = {
+          _hr: _result(List.filled(8, 1)),
+          _stress: _result(const [], outcome: TypeFetchOutcome.badPage),
+        };
+        h.repository.respond = (request) => IngestResult(
+          sessionId: request.sessionId,
+          complete: true,
+          types: {
+            _hrKey: IngestTypeResult(
+              code: _hrKey,
+              status: IngestStatus.accepted,
+              dropped: 0,
+              rows: 7,
+              dataThrough: through,
+            ),
+          },
+        );
+        await h.service.connect();
+        await h.service.settled;
 
-      final again = h.restart();
-      await again.restorePending();
+        final again = h.restart();
+        await again.restorePending();
 
-      final heart = again.kinds.value.entryOf(SyncKind.heartRate);
-      expect(heart.lastCheckedAt, h.now);
-      expect(heart.newestSampleAt, through);
-      expect(heart.lastGoodAt, h.now);
-      expect(heart.lastError, isNull);
-      final stress = again.kinds.value.entryOf(SyncKind.stress);
-      expect(stress.lastCheckedAt, h.now);
-      expect(stress.lastError, 'badPage');
-      expect(stress.lastErrorAt, h.now);
-      expect(stress.lastGoodAt, isNull);
-      expect(stress.newestSampleAt, isNull);
-    });
+        final heart = again.kinds.value.entryOf(SyncKind.heartRate);
+        expect(heart.lastCheckedAt, h.now);
+        expect(heart.newestSampleAt, through);
+        expect(heart.lastGoodAt, h.now);
+        expect(heart.lastError, isNull);
+        final stress = again.kinds.value.entryOf(SyncKind.stress);
+        expect(stress.lastCheckedAt, h.now);
+        expect(stress.lastError, 'badPage');
+        expect(stress.lastErrorAt, h.now);
+        expect(stress.lastGoodAt, isNull);
+        expect(stress.newestSampleAt, isNull);
+      },
+    );
 
     test('a kind that was never synced stays empty after a restart', () async {
       final h = await _harness();
@@ -2377,33 +2591,36 @@ void main() {
       expect(again.kinds.value.doneCount, 0);
     });
 
-    test('a restored run is finished by the upload that answers later', () async {
-      final h = await _harness();
-      h.repository.error = TimeoutException('no answer');
-      await h.service.connect();
-      await h.service.settled;
-      final again = h.restart();
-      h.repository.error = null;
-      h.repository.respond = (request) => IngestResult(
-        sessionId: request.sessionId,
-        complete: true,
-        types: const {
-          _hrKey: IngestTypeResult(
-            code: _hrKey,
-            status: IngestStatus.accepted,
-            dropped: 0,
-            rows: 5,
-          ),
-        },
-      );
+    test(
+      'a restored run is finished by the upload that answers later',
+      () async {
+        final h = await _harness();
+        h.repository.error = TimeoutException('no answer');
+        await h.service.connect();
+        await h.service.settled;
+        final again = h.restart();
+        h.repository.error = null;
+        h.repository.respond = (request) => IngestResult(
+          sessionId: request.sessionId,
+          complete: true,
+          types: const {
+            _hrKey: IngestTypeResult(
+              code: _hrKey,
+              status: IngestStatus.accepted,
+              dropped: 0,
+              rows: 5,
+            ),
+          },
+        );
 
-      await again.retryLastUpload();
+        await again.retryLastUpload();
 
-      final heart = again.kinds.value.entryOf(SyncKind.heartRate);
-      expect(heart.status, SyncKindStatus.done);
-      expect(heart.rows, 5);
-      expect(heart.lastGoodAt, h.now);
-    });
+        final heart = again.kinds.value.entryOf(SyncKind.heartRate);
+        expect(heart.status, SyncKindStatus.done);
+        expect(heart.rows, 5);
+        expect(heart.lastGoodAt, h.now);
+      },
+    );
 
     test('a strap drop fails the kind being pulled and says so', () async {
       final h = await _harness();
@@ -2460,69 +2677,81 @@ void main() {
       retryAfter: retryAfter,
     );
 
-    test('a 409 blocks the upload with the server code and keeps its bytes', () async {
-      final h = await _harness();
-      h.repository.error = conflict;
+    test(
+      'a 409 blocks the upload with the server code and keeps its bytes',
+      () async {
+        final h = await _harness();
+        h.repository.error = conflict;
 
-      final outcome = await h.service.connect() as SyncFailed;
-      await h.service.settled;
+        final outcome = await h.service.connect() as SyncFailed;
+        await h.service.settled;
 
-      expect(outcome.blockedCode, 'ingest_conflict');
-      expect(outcome.message, contains('session'));
-      expect(h.service.hasPendingUpload, isFalse);
-      final summary = h.service.pendingSummary.value;
-      expect(summary.blockedParts, 1);
-      expect(summary.blockedBytes, h.repository.requests.single.body.length);
-      expect(summary.blockedCode, 'ingest_conflict');
-      expect(h.service.nextUploadTryAt.value, isNull);
+        expect(outcome.blockedCode, 'ingest_conflict');
+        expect(outcome.message, contains('session'));
+        expect(h.service.hasPendingUpload, isFalse);
+        final summary = h.service.pendingSummary.value;
+        expect(summary.blockedParts, 1);
+        expect(summary.blockedBytes, h.repository.requests.single.body.length);
+        expect(summary.blockedCode, 'ingest_conflict');
+        expect(h.service.nextUploadTryAt.value, isNull);
 
-      final again = h.restart();
-      await again.restorePending();
-      expect(again.hasPendingUpload, isFalse);
-      expect(again.pendingSummary.value, summary);
-    });
+        final again = h.restart();
+        await again.restorePending();
+        expect(again.hasPendingUpload, isFalse);
+        expect(again.pendingSummary.value, summary);
+      },
+    );
 
-    test('a later sync makes a new session and the blocked bytes stay', () async {
-      final h = await _harness();
-      h.repository.error = conflict;
-      await h.service.connect();
-      final blockedSession = h.repository.requests.single.sessionId;
-      h.repository.error = null;
+    test(
+      'a later sync makes a new session and the blocked bytes stay',
+      () async {
+        final h = await _harness();
+        h.repository.error = conflict;
+        await h.service.connect();
+        final blockedSession = h.repository.requests.single.sessionId;
+        h.repository.error = null;
 
-      final outcome = await h.service.connect();
-      await h.service.settled;
+        final outcome = await h.service.connect();
+        await h.service.settled;
 
-      expect(outcome, isA<SyncAccepted>());
-      expect(h.repository.requests, hasLength(2));
-      expect(h.repository.requests[1].sessionId, isNot(blockedSession));
-      expect(h.service.pendingSummary.value.blockedParts, 1);
-      expect(h.service.hasPendingUpload, isFalse);
-      expect(h.metadata.data, isNotEmpty);
-    });
+        expect(outcome, isA<SyncAccepted>());
+        expect(h.repository.requests, hasLength(2));
+        expect(h.repository.requests[1].sessionId, isNot(blockedSession));
+        expect(h.service.pendingSummary.value.blockedParts, 1);
+        expect(h.service.hasPendingUpload, isFalse);
+        expect(h.metadata.data, isNotEmpty);
+      },
+    );
 
-    test('a 429 with Retry-After in seconds holds automatic sends, across a restart', () async {
-      final h = await _harness();
-      h.repository.error = rateLimited('3600');
+    test(
+      'a 429 with Retry-After in seconds holds automatic sends, across a restart',
+      () async {
+        final h = await _harness();
+        h.repository.error = rateLimited('3600');
 
-      await h.service.connect();
+        await h.service.connect();
 
-      expect(h.service.nextUploadTryAt.value, h.now.add(const Duration(hours: 1)));
-      await h.service.settled;
-      final again = h.restart();
-      h.repository.error = null;
-      h.now = h.now.add(const Duration(minutes: 16));
-      await again.scheduleAutoConnect();
-      expect(h.repository.requests, hasLength(1));
-      expect(again.hasPendingUpload, isTrue);
+        expect(
+          h.service.nextUploadTryAt.value,
+          h.now.add(const Duration(hours: 1)),
+        );
+        await h.service.settled;
+        final again = h.restart();
+        h.repository.error = null;
+        h.now = h.now.add(const Duration(minutes: 16));
+        await again.scheduleAutoConnect();
+        expect(h.repository.requests, hasLength(1));
+        expect(again.hasPendingUpload, isTrue);
 
-      h.now = h.now.add(const Duration(minutes: 46));
-      await again.scheduleAutoConnect();
+        h.now = h.now.add(const Duration(minutes: 46));
+        await again.scheduleAutoConnect();
 
-      expect(h.repository.requests, hasLength(2));
-      expect(h.repository.requests[1].body, h.repository.requests[0].body);
-      expect(again.hasPendingUpload, isFalse);
-      expect(again.nextUploadTryAt.value, isNull);
-    });
+        expect(h.repository.requests, hasLength(2));
+        expect(h.repository.requests[1].body, h.repository.requests[0].body);
+        expect(again.hasPendingUpload, isFalse);
+        expect(again.nextUploadTryAt.value, isNull);
+      },
+    );
 
     test('a 429 with an HTTP date waits until that date', () async {
       final h = await _harness();
@@ -2547,33 +2776,36 @@ void main() {
       expect(h.service.nextUploadTryAt.value, isNull);
     });
 
-    test('5xx, a timeout and no internet each keep the upload and wait 30 s first', () async {
-      final errors = <Object>[
-        const ApiException(
-          type: ApiFailureType.serverError,
-          path: '/api/ingest',
-          statusCode: 500,
-        ),
-        TimeoutException('no answer'),
-        DioException(
-          requestOptions: RequestOptions(path: '/api/ingest'),
-          type: DioExceptionType.connectionError,
-        ),
-      ];
-      for (final error in errors) {
-        final h = await _harness();
-        h.repository.error = error;
+    test(
+      '5xx, a timeout and no internet each keep the upload and wait 30 s first',
+      () async {
+        final errors = <Object>[
+          const ApiException(
+            type: ApiFailureType.serverError,
+            path: '/api/ingest',
+            statusCode: 500,
+          ),
+          TimeoutException('no answer'),
+          DioException(
+            requestOptions: RequestOptions(path: '/api/ingest'),
+            type: DioExceptionType.connectionError,
+          ),
+        ];
+        for (final error in errors) {
+          final h = await _harness();
+          h.repository.error = error;
 
-        await h.service.connect();
+          await h.service.connect();
 
-        expect(h.service.hasPendingUpload, isTrue, reason: '$error');
-        expect(
-          h.service.nextUploadTryAt.value!.difference(h.now),
-          const Duration(seconds: 30),
-          reason: '$error',
-        );
-      }
-    });
+          expect(h.service.hasPendingUpload, isTrue, reason: '$error');
+          expect(
+            h.service.nextUploadTryAt.value!.difference(h.now),
+            const Duration(seconds: 30),
+            reason: '$error',
+          );
+        }
+      },
+    );
 
     group('a connection error', () {
       final lookupFailure = DioException(
@@ -2594,16 +2826,19 @@ void main() {
         return h;
       }
 
-      test('with the phone offline says there is no internet, not API_URL', () async {
-        final h = await failedWith([ConnectivityResult.none]);
+      test(
+        'with the phone offline says there is no internet, not API_URL',
+        () async {
+          final h = await failedWith([ConnectivityResult.none]);
 
-        final outcome = await h.service.connect() as SyncFailed;
+          final outcome = await h.service.connect() as SyncFailed;
 
-        expect(outcome.message, noInternetMessage);
-        expect(outcome.message, isNot(contains('API_URL')));
-        expect(outcome.hasPendingUpload, isTrue);
-        expect(h.service.hasPendingUpload, isTrue);
-      });
+          expect(outcome.message, noInternetMessage);
+          expect(outcome.message, isNot(contains('API_URL')));
+          expect(outcome.hasPendingUpload, isTrue);
+          expect(h.service.hasPendingUpload, isTrue);
+        },
+      );
 
       test('with the phone online still names API_URL', () async {
         final h = await failedWith([ConnectivityResult.wifi]);
@@ -2615,58 +2850,76 @@ void main() {
       });
     });
 
-    test('the wait doubles to a 30 minute cap and survives a restart', () async {
-      final h = await _harness();
-      h.repository.error = TimeoutException('no answer');
-      await h.service.connect();
-      final waits = [h.service.nextUploadTryAt.value!.difference(h.now)];
-      var service = h.service;
-      for (var i = 0; i < 7; i++) {
-        if (i == 1) {
-          await service.settled;
-          service = h.restart();
+    test(
+      'the wait doubles to a 30 minute cap and survives a restart',
+      () async {
+        final h = await _harness();
+        h.repository.error = TimeoutException('no answer');
+        await h.service.connect();
+        final waits = [h.service.nextUploadTryAt.value!.difference(h.now)];
+        var service = h.service;
+        for (var i = 0; i < 7; i++) {
+          if (i == 1) {
+            await service.settled;
+            service = h.restart();
+          }
+          await service.retryLastUpload();
+          waits.add(service.nextUploadTryAt.value!.difference(h.now));
         }
-        await service.retryLastUpload();
-        waits.add(service.nextUploadTryAt.value!.difference(h.now));
-      }
 
-      expect(waits.map((w) => w.inSeconds), [30, 60, 120, 240, 480, 960, 1800, 1800]);
-      expect(h.repository.requests, hasLength(8));
-    });
+        expect(waits.map((w) => w.inSeconds), [
+          30,
+          60,
+          120,
+          240,
+          480,
+          960,
+          1800,
+          1800,
+        ]);
+        expect(h.repository.requests, hasLength(8));
+      },
+    );
 
-    test('a mismatched reply keeps the upload and waits before the next try', () async {
-      final h = await _harness();
-      h.repository.respond = (_) =>
-          const IngestResult(sessionId: 'another-session', complete: true);
+    test(
+      'a mismatched reply keeps the upload and waits before the next try',
+      () async {
+        final h = await _harness();
+        h.repository.respond = (_) =>
+            const IngestResult(sessionId: 'another-session', complete: true);
 
-      await h.service.connect();
-      await h.service.settled;
+        await h.service.connect();
+        await h.service.settled;
 
-      expect(h.service.hasPendingUpload, isTrue);
-      expect(h.metadata.data, isNotEmpty);
-      expect(h.service.nextUploadTryAt.value, isNotNull);
-    });
+        expect(h.service.hasPendingUpload, isTrue);
+        expect(h.metadata.data, isNotEmpty);
+        expect(h.service.nextUploadTryAt.value, isNotNull);
+      },
+    );
 
-    test('bytes prepared for another account are not sent and stay saved, blocked', () async {
-      final h = await _harness();
-      h.repository.error = TimeoutException('no answer');
-      await h.service.connect();
-      h.repository.error = null;
-      h.repository.destinationId = 'dest-b';
+    test(
+      'bytes prepared for another account are not sent and stay saved, blocked',
+      () async {
+        final h = await _harness();
+        h.repository.error = TimeoutException('no answer');
+        await h.service.connect();
+        h.repository.error = null;
+        h.repository.destinationId = 'dest-b';
 
-      final outcome = await h.service.retryLastUpload() as SyncFailed;
-      await h.service.settled;
+        final outcome = await h.service.retryLastUpload() as SyncFailed;
+        await h.service.settled;
 
-      expect(outcome.blockedCode, destinationChangedCode);
-      expect(h.repository.requests, hasLength(1));
-      expect(h.service.hasPendingUpload, isFalse);
-      expect(h.service.pendingSummary.value.blockedParts, 1);
-      expect(h.metadata.data, isNotEmpty);
+        expect(outcome.blockedCode, destinationChangedCode);
+        expect(h.repository.requests, hasLength(1));
+        expect(h.service.hasPendingUpload, isFalse);
+        expect(h.service.pendingSummary.value.blockedParts, 1);
+        expect(h.metadata.data, isNotEmpty);
 
-      expect(await h.service.connect(), isA<SyncAccepted>());
-      expect(h.repository.requests, hasLength(2));
-      expect(h.repository.requests[1].destination, 'dest-b');
-    });
+        expect(await h.service.connect(), isA<SyncAccepted>());
+        expect(h.repository.requests, hasLength(2));
+        expect(h.repository.requests[1].destination, 'dest-b');
+      },
+    );
 
     test('the account guard also stops the automatic resend', () async {
       final h = await _harness();
@@ -2683,20 +2936,396 @@ void main() {
     });
   });
 
-  group('whole-sync clocks', () {
-    test('a full success sets the last sync, keeps it across a restart', () async {
-      final h = await _harness();
+  group('the saved retry time wakes the resend', () {
+    ApiException rateLimited(String retryAfter) => ApiException(
+      type: ApiFailureType.rateLimited,
+      path: '/api/ingest',
+      statusCode: 429,
+      code: 'rate_limited',
+      retryAfter: retryAfter,
+    );
 
+    /// An upload saved after a failed send whose wait ends ten minutes after
+    /// [_Harness.now]. The first app run is stopped, so only restarts act.
+    Future<_Harness> waiting({Object? error}) async {
+      final h = await _harness(memoryUploads: true);
+      h.repository.error = error ?? rateLimited('600');
       await h.service.connect();
+      await h.service.settled;
+      h.service.onDelete();
+      h.repository.error = null;
+      return h;
+    }
 
-      expect(h.service.lastSyncDone.value, h.now);
-      expect(h.service.syncFailingSince.value, isNull);
-      expect(
-        testSettings.getString(SyncClocksStorage.lastSyncDoneKey),
-        h.now.toIso8601String(),
+    /// Moves the injected clock and the fake timers together.
+    void advance(FakeAsync async, _Harness h, Duration by) {
+      h.now = h.now.add(by);
+      async.elapse(by);
+      async.flushMicrotasks();
+    }
+
+    (UploadNetworkGate, List<ConnectivityResult>) gateFor(
+      _Harness h, {
+      required ConnectivityResult connection,
+      bool wifiOnly = true,
+      bool afterSync = true,
+    }) {
+      final preferences = UploadPreferencesStorage(testSettings);
+      preferences.wifiOnly.value = wifiOnly;
+      preferences.afterSync.value = afterSync;
+      final current = [connection];
+      final gate = UploadNetworkGate(
+        preferences: preferences,
+        check: () async => [...current],
+        changes: const Stream.empty(),
       );
-      expect(h.restart().lastSyncDone.value, h.now);
+      h.uploadGate = gate;
+      return (gate, current);
+    }
+
+    test(
+      'a Retry-After of zero backs off instead of resending at once',
+      () async {
+        final h = await _harness();
+        h.repository.error = rateLimited('0');
+
+        await h.service.connect();
+
+        expect(
+          h.service.nextUploadTryAt.value!.difference(h.now),
+          const Duration(seconds: 30),
+        );
+      },
+    );
+
+    test(
+      'a restart before the wait ends sends once when it ends and never reads the strap',
+      () async {
+        final h = await waiting();
+        final connects = h.session.connects;
+        final coverageReads = h.coverageFetches;
+        fakeAsync((async) {
+          final again = h.restart();
+          h.now = h.now.add(const Duration(minutes: 5));
+          unawaited(again.scheduleAutoConnect());
+          async.flushMicrotasks();
+          expect(h.repository.requests, hasLength(1));
+          expect(again.hasPendingUpload, isTrue);
+
+          advance(async, h, const Duration(minutes: 4, seconds: 59));
+          expect(h.repository.requests, hasLength(1));
+
+          advance(async, h, const Duration(seconds: 1));
+          expect(h.repository.requests, hasLength(2));
+          expect(
+            h.repository.requests[1].sessionId,
+            h.repository.requests[0].sessionId,
+          );
+          expect(h.repository.requests[1].body, h.repository.requests[0].body);
+          expect(again.hasPendingUpload, isFalse);
+          expect(again.nextUploadTryAt.value, isNull);
+
+          advance(async, h, const Duration(hours: 2));
+          expect(h.repository.requests, hasLength(2));
+        });
+        expect(h.session.connects, connects);
+        expect(h.coverageFetches, coverageReads);
+      },
+    );
+
+    test(
+      'a restart after the wait ended sends once at start and no wake-up repeats it',
+      () async {
+        final h = await waiting();
+        fakeAsync((async) {
+          final again = h.restart();
+          h.now = h.now.add(const Duration(minutes: 11));
+          unawaited(again.scheduleAutoConnect());
+          async.flushMicrotasks();
+          expect(h.repository.requests, hasLength(2));
+
+          advance(async, h, const Duration(hours: 2));
+          expect(h.repository.requests, hasLength(2));
+        });
+      },
+    );
+
+    test(
+      'a failed wake-up send waits its backoff, sends again once, and never loops',
+      () async {
+        final h = await waiting();
+        fakeAsync((async) {
+          final again = h.restart();
+          h.repository.error = TimeoutException('no answer');
+          unawaited(again.scheduleAutoConnect());
+          async.flushMicrotasks();
+
+          advance(async, h, const Duration(minutes: 10));
+          expect(h.repository.requests, hasLength(2));
+          expect(
+            again.nextUploadTryAt.value!.difference(h.now),
+            const Duration(seconds: 30),
+          );
+
+          advance(async, h, const Duration(seconds: 29));
+          expect(h.repository.requests, hasLength(2));
+
+          h.repository.error = null;
+          advance(async, h, const Duration(seconds: 1));
+          expect(h.repository.requests, hasLength(3));
+          expect(again.hasPendingUpload, isFalse);
+
+          advance(async, h, const Duration(hours: 1));
+          expect(h.repository.requests, hasLength(3));
+        });
+      },
+    );
+
+    test(
+      'Wi-Fi only on mobile data holds the due send until Wi-Fi arrives, then sends once',
+      () async {
+        final h = await waiting();
+        final (gate, connection) = gateFor(
+          h,
+          connection: ConnectivityResult.mobile,
+        );
+        fakeAsync((async) {
+          final again = h.restart();
+          unawaited(again.scheduleAutoConnect());
+          async.flushMicrotasks();
+
+          advance(async, h, const Duration(minutes: 10));
+          advance(async, h, const Duration(hours: 2));
+          expect(h.repository.requests, hasLength(1));
+          expect(again.hasPendingUpload, isTrue);
+
+          connection
+            ..clear()
+            ..add(ConnectivityResult.wifi);
+          unawaited(gate.refresh());
+          async.flushMicrotasks();
+
+          expect(h.repository.requests, hasLength(2));
+          expect(h.repository.requests[1].body, h.repository.requests[0].body);
+          expect(again.hasPendingUpload, isFalse);
+
+          advance(async, h, const Duration(hours: 1));
+          expect(h.repository.requests, hasLength(2));
+        });
+      },
+    );
+
+    test('upload after sync off keeps the due upload for Upload now', () async {
+      final h = await waiting();
+      final (gate, connection) = gateFor(
+        h,
+        connection: ConnectivityResult.wifi,
+        afterSync: false,
+      );
+      fakeAsync((async) {
+        final again = h.restart();
+        unawaited(again.scheduleAutoConnect());
+        async.flushMicrotasks();
+
+        advance(async, h, const Duration(minutes: 10));
+        connection
+          ..clear()
+          ..add(ConnectivityResult.mobile);
+        unawaited(gate.refresh());
+        async.flushMicrotasks();
+        connection
+          ..clear()
+          ..add(ConnectivityResult.wifi);
+        unawaited(gate.refresh());
+        async.flushMicrotasks();
+        advance(async, h, const Duration(hours: 2));
+        expect(h.repository.requests, hasLength(1));
+        expect(again.hasPendingUpload, isTrue);
+
+        unawaited(again.retryLastUpload());
+        async.flushMicrotasks();
+        expect(h.repository.requests, hasLength(2));
+        expect(again.hasPendingUpload, isFalse);
+      });
     });
+
+    test(
+      'a phone offline at the due time sends when a connection returns',
+      () async {
+        final h = await waiting();
+        final (gate, connection) = gateFor(
+          h,
+          connection: ConnectivityResult.none,
+        );
+        fakeAsync((async) {
+          final again = h.restart();
+          unawaited(again.scheduleAutoConnect());
+          async.flushMicrotasks();
+
+          advance(async, h, const Duration(minutes: 10));
+          advance(async, h, const Duration(hours: 2));
+          expect(h.repository.requests, hasLength(1));
+          expect(again.hasPendingUpload, isTrue);
+          expect(again.nextUploadTryAt.value, isNotNull);
+
+          connection
+            ..clear()
+            ..add(ConnectivityResult.wifi);
+          unawaited(gate.refresh());
+          async.flushMicrotasks();
+
+          expect(h.repository.requests, hasLength(2));
+          expect(again.hasPendingUpload, isFalse);
+        });
+      },
+    );
+
+    test(
+      'bytes for another account are blocked at the due time, not sent',
+      () async {
+        final h = await waiting();
+        fakeAsync((async) {
+          final again = h.restart();
+          unawaited(again.scheduleAutoConnect());
+          async.flushMicrotasks();
+          h.repository.destinationId = 'dest-b';
+
+          advance(async, h, const Duration(minutes: 10));
+
+          expect(h.repository.requests, hasLength(1));
+          expect(again.hasPendingUpload, isFalse);
+          expect(again.pendingSummary.value.blockedParts, 1);
+        });
+      },
+    );
+
+    test('a setup that became pending stops the due send', () async {
+      final h = await waiting();
+      fakeAsync((async) {
+        final again = h.restart();
+        unawaited(again.scheduleAutoConnect());
+        async.flushMicrotasks();
+        unawaited(h.auth.markSetupPending());
+        async.flushMicrotasks();
+
+        advance(async, h, const Duration(minutes: 10));
+
+        expect(h.repository.requests, hasLength(1));
+        expect(again.hasPendingUpload, isTrue);
+      });
+    });
+
+    test('closing the service cancels the wake-up', () async {
+      final h = await waiting();
+      final connects = h.session.connects;
+      fakeAsync((async) {
+        final again = h.restart();
+        unawaited(again.scheduleAutoConnect());
+        async.flushMicrotasks();
+
+        again.onDelete();
+        advance(async, h, const Duration(hours: 1));
+
+        expect(h.repository.requests, hasLength(1));
+      });
+      expect(h.session.connects, connects);
+    });
+
+    test(
+      'Upload now before the due time leaves nothing for the wake-up',
+      () async {
+        final h = await waiting();
+        final connects = h.session.connects;
+        fakeAsync((async) {
+          final again = h.restart();
+          unawaited(again.scheduleAutoConnect());
+          async.flushMicrotasks();
+          advance(async, h, const Duration(minutes: 5));
+
+          unawaited(again.retryLastUpload());
+          async.flushMicrotasks();
+          expect(h.repository.requests, hasLength(2));
+          expect(again.hasPendingUpload, isFalse);
+
+          advance(async, h, const Duration(hours: 1));
+          expect(h.repository.requests, hasLength(2));
+        });
+        expect(h.session.connects, connects);
+      },
+    );
+
+    test('a send still running at the due time is not duplicated', () async {
+      final h = await waiting();
+      fakeAsync((async) {
+        final again = h.restart();
+        unawaited(again.scheduleAutoConnect());
+        async.flushMicrotasks();
+        advance(async, h, const Duration(minutes: 5));
+        h.repository.gate = Completer<void>();
+        unawaited(again.retryLastUpload());
+        async.flushMicrotasks();
+        expect(h.repository.requests, hasLength(2));
+
+        advance(async, h, const Duration(minutes: 5));
+        expect(h.repository.requests, hasLength(2));
+
+        h.repository.gate!.complete();
+        async.flushMicrotasks();
+        expect(again.hasPendingUpload, isFalse);
+        advance(async, h, const Duration(hours: 1));
+        expect(h.repository.requests, hasLength(2));
+      });
+    });
+
+    test(
+      'a manual failure replaces the wake-up with its own, which sends once',
+      () async {
+        final h = await waiting();
+        final connects = h.session.connects;
+        fakeAsync((async) {
+          final again = h.restart();
+          unawaited(again.scheduleAutoConnect());
+          async.flushMicrotasks();
+          advance(async, h, const Duration(minutes: 5));
+          h.repository.error = TimeoutException('no answer');
+          unawaited(again.retryLastUpload());
+          async.flushMicrotasks();
+          expect(h.repository.requests, hasLength(2));
+          expect(
+            again.nextUploadTryAt.value!.difference(h.now),
+            const Duration(seconds: 30),
+          );
+
+          h.repository.error = null;
+          advance(async, h, const Duration(seconds: 30));
+          expect(h.repository.requests, hasLength(3));
+          expect(again.hasPendingUpload, isFalse);
+
+          advance(async, h, const Duration(hours: 1));
+          expect(h.repository.requests, hasLength(3));
+        });
+        expect(h.session.connects, connects);
+      },
+    );
+  });
+
+  group('whole-sync clocks', () {
+    test(
+      'a full success sets the last sync, keeps it across a restart',
+      () async {
+        final h = await _harness();
+
+        await h.service.connect();
+
+        expect(h.service.lastSyncDone.value, h.now);
+        expect(h.service.syncFailingSince.value, isNull);
+        expect(
+          testSettings.getString(SyncClocksStorage.lastSyncDoneKey),
+          h.now.toIso8601String(),
+        );
+        expect(h.restart().lastSyncDone.value, h.now);
+      },
+    );
 
     test('nothing new from a clean fetch is a full success', () async {
       final h = await _harness();
@@ -2707,71 +3336,83 @@ void main() {
       expect(h.service.lastSyncDone.value, h.now);
     });
 
-    test('the failing time is set once, kept through failures, cleared by a success', () async {
-      final h = await _harness();
-      h.repository.error = Exception('offline');
-      final first = h.now;
+    test(
+      'the failing time is set once, kept through failures, cleared by a success',
+      () async {
+        final h = await _harness();
+        h.repository.error = Exception('offline');
+        final first = h.now;
 
-      await h.service.connect();
-      h.now = h.now.add(const Duration(hours: 1));
-      await h.service.retryLastUpload();
+        await h.service.connect();
+        h.now = h.now.add(const Duration(hours: 1));
+        await h.service.retryLastUpload();
 
-      expect(h.service.syncFailingSince.value, first);
-      expect(h.service.lastSyncDone.value, isNull);
-      expect(h.restart().syncFailingSince.value, first);
+        expect(h.service.syncFailingSince.value, first);
+        expect(h.service.lastSyncDone.value, isNull);
+        expect(h.restart().syncFailingSince.value, first);
 
-      h.repository.error = null;
-      h.now = h.now.add(const Duration(hours: 1));
-      await h.service.retryLastUpload();
+        h.repository.error = null;
+        h.now = h.now.add(const Duration(hours: 1));
+        await h.service.retryLastUpload();
 
-      expect(h.service.lastSyncDone.value, h.now);
-      expect(h.service.syncFailingSince.value, isNull);
-      expect(testSettings.getString(SyncClocksStorage.failingSinceKey), isNull);
-    });
+        expect(h.service.lastSyncDone.value, h.now);
+        expect(h.service.syncFailingSince.value, isNull);
+        expect(
+          testSettings.getString(SyncClocksStorage.failingSinceKey),
+          isNull,
+        );
+      },
+    );
 
-    test('a failed fetch is a failure and does not move the last sync', () async {
-      final h = await _harness();
-      await h.service.connect();
-      final done = h.now;
-      h.now = h.now.add(const Duration(hours: 3));
-      await h.session.disconnect();
-      h.session.failure = BandFailure.unreachable;
+    test(
+      'a failed fetch is a failure and does not move the last sync',
+      () async {
+        final h = await _harness();
+        await h.service.connect();
+        final done = h.now;
+        h.now = h.now.add(const Duration(hours: 3));
+        await h.session.disconnect();
+        h.session.failure = BandFailure.unreachable;
 
-      await h.service.connect();
+        await h.service.connect();
 
-      expect(h.service.lastSyncDone.value, done);
-      expect(h.service.syncFailingSince.value, h.now);
-    });
+        expect(h.service.lastSyncDone.value, done);
+        expect(h.service.syncFailingSince.value, h.now);
+      },
+    );
 
-    test('one failed kind keeps the others and does not move the last sync', () async {
-      final h = await _harness();
-      h.session.results = {
-        _hr: _result(const [1, 2, 3, 4]),
-        _stress: _result(const [], outcome: TypeFetchOutcome.badPage),
-      };
-      h.repository.respond = (request) => IngestResult(
-        sessionId: request.sessionId,
-        complete: true,
-        types: const {
-          _hrKey: IngestTypeResult(
-            code: _hrKey,
-            status: IngestStatus.accepted,
-            dropped: 0,
-            rows: 3,
-          ),
-        },
-      );
+    test(
+      'one failed kind keeps the others and does not move the last sync',
+      () async {
+        final h = await _harness();
+        h.session.results = {
+          _hr: _result(const [1, 2, 3, 4]),
+          _stress: _result(const [], outcome: TypeFetchOutcome.badPage),
+        };
+        h.repository.respond = (request) => IngestResult(
+          sessionId: request.sessionId,
+          complete: true,
+          types: const {
+            _hrKey: IngestTypeResult(
+              code: _hrKey,
+              status: IngestStatus.accepted,
+              dropped: 0,
+              rows: 3,
+            ),
+          },
+        );
 
-      final outcome = await h.service.connect();
+        final outcome = await h.service.connect();
 
-      expect((outcome as SyncAccepted).partial, isTrue);
-      expect(h.service.lastSyncDone.value, isNull);
-      expect(h.service.syncFailingSince.value, isNull);
-      final kinds = h.service.kinds.value;
-      expect(kinds.entryOf(SyncKind.heartRate).status, SyncKindStatus.done);
-      expect(kinds.entryOf(SyncKind.heartRate).lastGoodAt, h.now);
-      expect(kinds.entryOf(SyncKind.stress).status, SyncKindStatus.failed);
-    });
+        expect((outcome as SyncAccepted).partial, isTrue);
+        expect(h.service.lastSyncDone.value, isNull);
+        expect(h.service.syncFailingSince.value, isNull);
+        final kinds = h.service.kinds.value;
+        expect(kinds.entryOf(SyncKind.heartRate).status, SyncKindStatus.done);
+        expect(kinds.entryOf(SyncKind.heartRate).lastGoodAt, h.now);
+        expect(kinds.entryOf(SyncKind.stress).status, SyncKindStatus.failed);
+      },
+    );
 
     test('an upload the owner held back is not a failure', () async {
       final h = await _harness();
@@ -2798,44 +3439,53 @@ void main() {
       (e) => e.status == SyncKindStatus.pulling,
     );
 
-    test('a strap that cannot be reached leaves the run idle and no kind pulling', () async {
-      final h = await _harness();
-      h.session.failure = BandFailure.unreachable;
+    test(
+      'a strap that cannot be reached leaves the run idle and no kind pulling',
+      () async {
+        final h = await _harness();
+        h.session.failure = BandFailure.unreachable;
 
-      await h.service.connect();
+        await h.service.connect();
 
-      expect(h.service.run.value.phase, SyncPhase.idle);
-      expect(h.service.run.value.isRunning, isFalse);
-      expect(pulling(h), isFalse);
-    });
+        expect(h.service.run.value.phase, SyncPhase.idle);
+        expect(h.service.run.value.isRunning, isFalse);
+        expect(pulling(h), isFalse);
+      },
+    );
 
-    test('a link that drops mid-fetch leaves the run idle and no kind pulling', () async {
-      final h = await _harness();
-      final drop = _everyType(TypeFetchOutcome.complete);
-      drop[0x2C] = _result(const [], outcome: TypeFetchOutcome.disconnected);
-      h.session.results = drop;
+    test(
+      'a link that drops mid-fetch leaves the run idle and no kind pulling',
+      () async {
+        final h = await _harness();
+        final drop = _everyType(TypeFetchOutcome.complete);
+        drop[0x2C] = _result(const [], outcome: TypeFetchOutcome.disconnected);
+        h.session.results = drop;
 
-      final outcome = await h.service.connect() as SyncFailed;
+        final outcome = await h.service.connect() as SyncFailed;
 
-      expect(outcome.cause, SyncFailureCause.linkDropped);
-      expect(h.service.run.value.phase, SyncPhase.idle);
-      expect(pulling(h), isFalse);
-      expect(_op(h), BandSessionOp.none);
-    });
+        expect(outcome.cause, SyncFailureCause.linkDropped);
+        expect(h.service.run.value.phase, SyncPhase.idle);
+        expect(pulling(h), isFalse);
+        expect(_op(h), BandSessionOp.none);
+      },
+    );
 
-    test('an unexpected error after the fetch leaves the run idle and frees the guard', () async {
-      final h = await _harness(
-        auth: _BatteryFails(store: MemoryStore(), settings: testSettings),
-      );
+    test(
+      'an unexpected error after the fetch leaves the run idle and frees the guard',
+      () async {
+        final h = await _harness(
+          auth: _BatteryFails(store: MemoryStore(), settings: testSettings),
+        );
 
-      final outcome = await h.service.connect();
+        final outcome = await h.service.connect();
 
-      expect(outcome, isA<SyncFailed>());
-      expect(h.service.run.value.phase, SyncPhase.idle);
-      expect(pulling(h), isFalse);
-      final again = await h.service.connect() as SyncFailed;
-      expect(again.message, isNot(contains('Wait for the current sync')));
-    });
+        expect(outcome, isA<SyncFailed>());
+        expect(h.service.run.value.phase, SyncPhase.idle);
+        expect(pulling(h), isFalse);
+        final again = await h.service.connect() as SyncFailed;
+        expect(again.message, isNot(contains('Wait for the current sync')));
+      },
+    );
   });
 }
 

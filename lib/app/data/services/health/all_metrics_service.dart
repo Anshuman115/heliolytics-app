@@ -42,17 +42,17 @@ class AllMetricsService {
   Future<AllMetricsDay> fetchDay(String dayKey) async {
     final responses = await Future.wait<Object?>([
       _dailyMetrics.fetchDay(dayKey),
-      unlessUnserved(
-        () => _energy.fetchDay(dayKey),
-        EnergyDay(dayKey: dayKey),
+      unlessUnserved<EnergyDay?>(
+        () => _energy.fetchDay(dayKey, allowFixture: false),
+        null,
       ),
-      unlessUnserved(
-        () => _recoveryTime.fetchDay(dayKey),
-        RecoveryTime(dayKey: dayKey),
+      unlessUnserved<RecoveryTime?>(
+        () => _recoveryTime.fetchDay(dayKey, allowFixture: false),
+        null,
       ),
-      unlessUnserved(
-        () => _healthMetrics.fetchVo2Max(dayKey),
-        Vo2MaxDay(dayKey: dayKey),
+      unlessUnserved<Vo2MaxDay?>(
+        () => _healthMetrics.fetchVo2Max(dayKey, allowFixture: false),
+        null,
       ),
       unlessUnserved(
         () => _healthMetrics.fetchRegularity(dayKey),
@@ -62,31 +62,31 @@ class AllMetricsService {
         () => _healthMetrics.fetchBreathing(dayKey),
         BreathingDay(dayKey: dayKey),
       ),
-      unlessUnserved(
-        () => _healthMetrics.fetchHeartPoints(dayKey),
-        HeartPointsDay(dayKey: dayKey),
+      unlessUnserved<HeartPointsDay?>(
+        () => _healthMetrics.fetchHeartPoints(dayKey, allowFixture: false),
+        null,
       ),
-      unlessUnserved(
-        () => _healthMetrics.fetchActiveMinutes(dayKey),
-        ActiveMinutesDay(dayKey: dayKey),
+      unlessUnserved<ActiveMinutesDay?>(
+        () => _healthMetrics.fetchActiveMinutes(dayKey, allowFixture: false),
+        null,
       ),
-      unlessUnserved(
-        () => _healthMetrics.fetchDistance(dayKey),
-        DistanceDay(dayKey: dayKey),
+      unlessUnserved<DistanceDay?>(
+        () => _healthMetrics.fetchDistance(dayKey, allowFixture: false),
+        null,
       ),
     ], eagerError: true);
 
     return AllMetricsDay(
       dayKey: dayKey,
       day: responses[0] as DayMetric?,
-      energy: responses[1] as EnergyDay,
-      recoveryTime: responses[2] as RecoveryTime,
-      vo2Max: responses[3] as Vo2MaxDay,
+      energy: responses[1] as EnergyDay?,
+      recoveryTime: responses[2] as RecoveryTime?,
+      vo2Max: responses[3] as Vo2MaxDay?,
       regularity: responses[4] as RegularityDay,
       breathing: responses[5] as BreathingDay,
-      heartPoints: responses[6] as HeartPointsDay,
-      activeMinutes: responses[7] as ActiveMinutesDay,
-      distance: responses[8] as DistanceDay,
+      heartPoints: responses[6] as HeartPointsDay?,
+      activeMinutes: responses[7] as ActiveMinutesDay?,
+      distance: responses[8] as DistanceDay?,
     );
   }
 }

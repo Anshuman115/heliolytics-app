@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
@@ -10,7 +11,28 @@ import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
+import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
 import 'package:heliolytics/app/modules/today/views/today_copy.dart';
+
+/// Redraws a Today card when a controller value its [builder] reads changes.
+///
+/// A card's build runs outside the page's own Obx, so a value the page does
+/// not read itself (the dot history, the body status, a past day's late
+/// reads) would otherwise never redraw the card. Every card draws the
+/// selected day, so the day is always among the values read; that keeps the
+/// Obx valid in a branch that reads nothing else.
+class TodayObx extends StatelessWidget {
+  const TodayObx({super.key, required this.controller, required this.builder});
+
+  final TodayController controller;
+  final WidgetBuilder builder;
+
+  @override
+  Widget build(BuildContext context) => Obx(() {
+    controller.selectedDayKey.value;
+    return builder(context);
+  });
+}
 
 /// A sans line at one of OpenPencil's sizes.
 TextStyle todaySans({

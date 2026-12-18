@@ -1,6 +1,5 @@
 // ignore_for_file: deprecated_member_use
 
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -11,6 +10,7 @@ import 'package:heliolytics/app/core/theme/td_theme.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/modules/you/controllers/you_controller.dart';
 import 'package:heliolytics/app/modules/you/views/you_copy.dart';
 import 'package:heliolytics/app/modules/you/views/you_menu_card.dart';
@@ -286,6 +286,38 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('auth key'), findsOneWidget);
+  });
+
+  testWidgets('returning from the editor refreshes the weight on You', (
+    tester,
+  ) async {
+    final fixture = YouFixture.loaded();
+    fixture.put();
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 760);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: tdTheme(TdMode.light, TdDayState.on),
+        initialRoute: '/start',
+        getPages: [
+          GetPage<void>(name: '/start', page: () => const YouView()),
+          GetPage<void>(name: Routes.profileEdit, page: () => const Scaffold()),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('72 kg'), findsOneWidget);
+    await tester.tap(find.byIcon(TdIcons.pencil));
+    await tester.pumpAndSettle();
+    expect(Get.currentRoute, Routes.profileEdit);
+    when(() => fixture.mocks.profile.fetchProfile()).thenAnswer(
+      (_) async => const UserProfileDetails(name: 'Anshu', weightKg: 73),
+    );
+    Get.back<void>();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('73 kg'), findsOneWidget);
+    expect(find.textContaining('72 kg'), findsNothing);
   });
 
   testWidgets('the goals pill opens the goals sheet', (tester) async {

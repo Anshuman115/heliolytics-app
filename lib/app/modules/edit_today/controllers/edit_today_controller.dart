@@ -94,8 +94,7 @@ class EditTodayController extends GetxController {
   ];
 
   /// The empty pinned places OpenPencil draws as `Pin a card here`.
-  int get emptySlots =>
-      TodayLayout.maxPinned - draft.value.pinned.length;
+  int get emptySlots => TodayLayout.maxPinned - draft.value.pinned.length;
 
   bool isPinned(TodayCardId id) => draft.value.isPinned(id);
 
@@ -103,8 +102,7 @@ class EditTodayController extends GetxController {
 
   /// True when the card can take a pin now.
   bool canPin(TodayCardId id) =>
-      isPinned(id) ||
-      draft.value.pinned.length < TodayLayout.maxPinned;
+      isPinned(id) || draft.value.pinned.length < TodayLayout.maxPinned;
 
   /// True when both places are taken and this card is not one of them.
   bool isFull(TodayCardId id) => !isPinned(id) && !canPin(id);
@@ -135,9 +133,10 @@ class EditTodayController extends GetxController {
   }
 
   /// Writes the draft to the phone. Success closes the sheet and shows the
-  /// toast; failure keeps the sheet open over the error banner.
-  Future<void> done() async {
-    if (saving.value) return;
+  /// toast; failure keeps the sheet open over the error banner. Returns true
+  /// when the layout was saved.
+  Future<bool> done() async {
+    if (saving.value) return false;
     saving.value = true;
     saveFailed.value = false;
     thirdPinRefused.value = false;
@@ -146,6 +145,7 @@ class EditTodayController extends GetxController {
       sheetOpen.value = false;
       savedToast.value = true;
       saveFailed.value = false;
+      return true;
     } catch (error) {
       AppLogger.instance.log(
         'Today layout save failed',
@@ -153,13 +153,14 @@ class EditTodayController extends GetxController {
         error: error,
       );
       saveFailed.value = true;
+      return false;
     } finally {
       saving.value = false;
     }
   }
 
   /// The failed banner's Retry.
-  Future<void> retry() => done();
+  Future<bool> retry() => done();
 
   /// Pins a card under the top card. A third card is refused with the toast.
   bool pin(TodayCardId id) {

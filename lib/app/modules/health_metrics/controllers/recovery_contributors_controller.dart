@@ -8,6 +8,7 @@ import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/core/utils/display_format.dart';
+import 'package:heliolytics/app/core/widgets/components/td_nav.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
@@ -17,6 +18,8 @@ import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
+import 'package:heliolytics/app/modules/shell/controllers/shell_nav_controller.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 
 /// The Recovery contributors page states OpenPencil draws
 /// (`health-metrics/recovery-contributors`). The loaded state is [nine], after
@@ -85,6 +88,11 @@ class ContributorRow {
 /// The `sleep` and `hrv_balance` rows print the asleep duration instead of the
 /// served component value: last night's `sleepMins` and the mean of
 /// `sleepMins` over the seven days ending on the selected day.
+///
+/// The `skin_temp` row is served as an absolute temperature, but its usual band
+/// is a deviation from the user's own baseline. The row therefore prints the
+/// day's `skinTempDeviationC` and its seven-night series is the deviations of
+/// the seven days ending on the selected day; a day without one stays a gap.
 class RecoveryContributorsController extends GetxController {
   RecoveryContributorsController({
     required String dayKey,
@@ -125,6 +133,10 @@ class RecoveryContributorsController extends GetxController {
 
   /// The row whose value is the seven-day asleep duration mean.
   static const String recentSleepRow = 'hrv_balance';
+
+  /// The row read as a deviation from the user's own baseline, drawn around
+  /// zero.
+  static const String deviationRow = 'skin_temp';
 
   /// The usual-band signal each contributor reads, from `GET /api/your-normal`.
   /// A contributor missing here has no usual band and draws none.
@@ -190,7 +202,9 @@ class RecoveryContributorsController extends GetxController {
           nights: component.nights,
           center: component.center,
           sd: component.sd,
-          series7: component.series7 ?? const [],
+          series7: name == deviationRow
+              ? _deviationSeries()
+              : component.series7 ?? const [],
         ),
       );
     }
@@ -277,6 +291,9 @@ class RecoveryContributorsController extends GetxController {
     return normalZone(value, signal);
   }
 
+  /// True when the open contributor is read as a deviation around zero.
+  bool get detailIsDeviation => detailRow?.name == deviationRow;
+
   /// Last night's asleep duration, in minutes.
   int? get lastNightSleepMins => day.value?.sleepMins;
 
@@ -346,6 +363,16 @@ class RecoveryContributorsController extends GetxController {
   /// Closes the detail card and returns to the list.
   void closeDetail() => detailName.value = null;
 
+  /// Opens Trends on resting heart rate for the selected day.
+  Future<void> openRestingHr() => Get.find<ShellNavController>().open(
+    NavTab.trends,
+    metric: 'rhr',
+    dayKey: dayKey.value,
+  );
+
+  /// Opens the night page for the selected day.
+  void openSleep() => Get.toNamed<void>(Routes.night(dayKey.value));
+
   /// Reads the seven days ending on the selected day, the day's usual bands
   /// and the hand note in parallel. A note or usual-band failure leaves its
   /// value null and the page loaded.
@@ -378,7 +405,26 @@ class RecoveryContributorsController extends GetxController {
   double? _valueFor(String name, ReadinessContributor component) {
     if (name == lastNightRow) return lastNightSleepMins?.toDouble();
     if (name == recentSleepRow) return recentSleepMins;
+    if (name == deviationRow) return day.value?.skinTempDeviationC;
     return component.value;
+  }
+
+  /// The seven days ending on the selected day, oldest first, as their skin
+  /// temperature deviation. A day the window does not hold, or one without a
+  /// deviation, is null.
+  List<double?> _deviationSeries() {
+    final byDay = <String, double?>{
+      for (final entry in [..._window, ?day.value])
+        entry.dayKey: entry.skinTempDeviationC,
+    };
+    try {
+      return [
+        for (var back = learningNights - 1; back >= 0; back--)
+          byDay[shiftDayKey(dayKey.value, -back)],
+      ];
+    } on FormatException {
+      return [day.value?.skinTempDeviationC];
+    }
   }
 
   DayMetric? _dayFor(List<DayMetric> days, String key) {

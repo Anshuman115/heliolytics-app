@@ -163,7 +163,8 @@ abstract final class Routes {
   /// Today › Edit Today, opened from the Today Edit entries.
   static const editToday = '/today/edit';
 
-  /// Today › All metrics.
+  /// Today › All metrics, with the day in the query:
+  /// /today/metrics?dayKey=2026-11-30.
   static const allMetrics = '/today/metrics';
 
   /// Today › Your week story, with the day's week in the query:
@@ -259,6 +260,15 @@ abstract final class Routes {
 
   /// Health metrics › Breathing disturbances, with the same day query.
   static const healthBreathing = '/health/breathing';
+
+  /// A link to All metrics for [dayKey], e.g.
+  /// /today/metrics?dayKey=2026-11-30.
+  static String allMetricsFor(String dayKey) =>
+      '$allMetrics?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
+
+  /// A link to Edit Today opened from the Today page of [dayKey].
+  static String editTodayFor(String dayKey) =>
+      '$editToday?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
 
   static String day(String dayKey) => '/day/$dayKey';
   static String activityDay(String dayKey) => '/activity-day/$dayKey';

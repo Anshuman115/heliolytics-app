@@ -1,5 +1,7 @@
 import 'package:intl/intl.dart';
 
+import 'package:heliolytics/app/core/day_key.dart';
+
 /// Every word and number format on the Health metrics › Energy and Steps
 /// rows. OpenPencil's frames for `health-metrics/energy` and `health-metrics/steps`
 /// carry the text; the controllers carry the numbers and the rules.
@@ -29,8 +31,46 @@ abstract final class HealthMetricsCopy {
   static const List<String> floorsSwitcher = ['Calories', 'Floors', 'Distance'];
   static const int switcherSelected = 1;
 
+  /// The switcher positions of the neighbour on each side of the selected chip.
+  static const int switcherPrevious = 0;
+  static const int switcherNext = 2;
+
   static const List<String> periods = ['Day', 'W', 'M', '6M', 'Y'];
   static const int periodSelected = 0;
+
+  /// `30 NOV`, a day key as a range's end label; the key itself when it
+  /// cannot be read.
+  static String shortDate(String dayKey) =>
+      _dateText(dayKey, DateFormat('d MMM'));
+
+  /// `NOV 2026`, a day key as a year range's end label.
+  static String monthYear(String dayKey) =>
+      _dateText(dayKey, DateFormat('MMM yyyy'));
+
+  static String _dateText(String dayKey, DateFormat format) {
+    try {
+      return format.format(dayKeyToDate(dayKey)).toUpperCase();
+    } on FormatException {
+      return dayKey;
+    }
+  }
+
+  /// `24 NOV \u2013 30 NOV`, the span a range page shows.
+  static String dateSpan(String from, String to) => '$from \u2013 $to';
+
+  // Range pages (W, M, 6M, Y).
+  static const String lastSixMonths = 'LAST 6 MONTHS';
+  static const String lastTwelveMonths = 'LAST 12 MONTHS';
+  static const String byWeek = 'BY WEEK';
+  static const String avgPerDay = 'avg a day';
+
+  /// `5 of 7 days`, the days in the range that have a reading.
+  static String daysCount(int withData, int total) =>
+      '$withData of $total days';
+
+  static const String gapsDays = 'Blank bars are days with no steps counted.';
+  static const String gapsWeeks =
+      'Weekly average of the days with steps. Blank bars are weeks with none.';
 
   // Hero captions.
   static const String energyLabel = 'ENERGY';
@@ -54,6 +94,9 @@ abstract final class HealthMetricsCopy {
       clock == null ? stepsLabel : '$stepsLabel$dot$atLabel $clock';
 
   static String stepsTodayCaption() => '$stepsLabel$dot$todayLabel';
+
+  /// `STEPS \u00b7 LAST 7 DAYS`, the caption of a range page.
+  static String stepsRangeCaption(String span) => '$stepsLabel$dot$span';
 
   static String floorsCaption(String? clock) =>
       clock == null ? floorsLabel : '$floorsLabel$dot$byLabel $clock';

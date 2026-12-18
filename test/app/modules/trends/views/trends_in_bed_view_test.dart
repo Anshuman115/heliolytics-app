@@ -30,7 +30,7 @@ void main() {
     expect(find.text('95%'), findsNWidgets(2));
     expect(find.text('VS 30-DAY AVERAGE'), findsOneWidget);
     expect(find.text('+0.1'), findsOneWidget);
-    expect(find.text('steady this month'), findsOneWidget);
+    expect(find.text('above your month'), findsOneWidget);
     expect(find.text('LAST NIGHT'), findsOneWidget);
     expect(find.text('Asleep'), findsOneWidget);
     expect(find.text('7h 46m'), findsOneWidget);

@@ -13,12 +13,11 @@ class RecoveryTimeService extends ApiService {
   static const String path = '/api/recovery-time';
   static const String fixture = 'recovery-time';
 
-  Future<RecoveryTime> fetchDay(String dayKey) async {
-    final data = await getJsonObjectOrFixture(
-      path,
-      query: {'date': dayKey},
-      fixture: fixture,
-    );
+  Future<RecoveryTime> fetchDay(String dayKey, {bool allowFixture = true}) async {
+    final query = {'date': dayKey};
+    final data = allowFixture
+        ? await getJsonObjectOrFixture(path, query: query, fixture: fixture)
+        : await getJsonObject(path, query: query);
     return parseModel(path, () => RecoveryTime.fromJson(data));
   }
 }

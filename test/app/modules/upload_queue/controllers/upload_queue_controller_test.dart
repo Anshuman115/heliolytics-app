@@ -7,6 +7,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/data/services/sync/pending_upload.dart';
 import 'package:heliolytics/app/data/services/sync/sync_kinds.dart';
+import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/modules/upload_queue/controllers/upload_queue_controller.dart';
 
@@ -263,6 +264,147 @@ void main() {
       controller.dismissSent();
 
       expect(controller.state, UploadQueueState.empty);
+    });
+
+    test('blocked only is the blocked state, never empty or sent', () async {
+      final controller = await UploadQueueFixture(
+        summary: blockedOnly,
+      ).putLoaded();
+
+      expect(controller.state, UploadQueueState.blocked);
+      expect(controller.hasPending, isFalse);
+      expect(controller.hasBlocked, isTrue);
+      expect(controller.blockedParts, 1);
+      expect(controller.blockedBytes, 44236);
+      expect(controller.blockedCode, sessionConflictCode);
+      expect(controller.rows, isEmpty);
+      expect(controller.heroDots, [UploadHeroDot.empty]);
+      expect(controller.wifiOnly, isTrue);
+      expect(controller.uploadAfterSync, isTrue);
+    });
+
+    test('blocked only after a restart is read from the restore', () async {
+      final fixture = UploadQueueFixture()..restoreGate = Completer<void>();
+      final controller = fixture.put();
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.state, UploadQueueState.loading);
+
+      fixture.summaryRx.value = blockedOnly;
+      fixture.restoreGate!.complete();
+      await Future<void>.delayed(Duration.zero);
+
+      expect(controller.state, UploadQueueState.blocked);
+      expect(controller.blockedBytes, 44236);
+    });
+
+    test('blocked beside waiting keeps the waiting state', () async {
+      final controller = await UploadQueueFixture(
+        summary: waitingAndBlocked,
+      ).putLoaded();
+
+      expect(controller.state, UploadQueueState.threeWaiting);
+      expect(controller.pendingParts, 3);
+      expect(controller.hasBlocked, isTrue);
+      expect(controller.blockedBytes, 44236);
+      expect(controller.waitingBytes, 5300000);
+    });
+
+    test('blocked beside waiting keeps the offline state', () async {
+      final fixture = UploadQueueFixture(summary: waitingAndBlocked);
+      fixture.connectivity.markSavedCopy(DateTime.utc(2026, 11, 30));
+      final controller = await fixture.putLoaded();
+
+      expect(controller.state, UploadQueueState.offline);
+      expect(controller.hasBlocked, isTrue);
+    });
+
+    test('blocked beside waiting keeps the Wi-Fi only state', () async {
+      final controller = await UploadQueueFixture(
+        summary: waitingAndBlocked,
+        connection: ConnectivityResult.mobile,
+      ).putLoaded();
+
+      expect(controller.state, UploadQueueState.wifiOnly);
+      expect(controller.hasBlocked, isTrue);
+    });
+
+    test('nothing blocked and nothing waiting is empty', () async {
+      final controller = await UploadQueueFixture().putLoaded();
+
+      expect(controller.hasBlocked, isFalse);
+      expect(controller.state, UploadQueueState.empty);
+    });
+
+    test('the others sent leave the block, not a caught up page', () async {
+      final fixture = UploadQueueFixture(summary: waitingAndBlocked);
+      final controller = await fixture.putLoaded();
+      fixture.retryOutcome = () {
+        fixture.summaryRx.value = blockedOnly;
+        return const SyncAccepted();
+      };
+
+      await controller.uploadNow();
+
+      expect(controller.state, UploadQueueState.blocked);
+      expect(controller.sentNights.value, 3);
+      expect(controller.blockedBytes, 44236);
+    });
+
+    test('a send that ends on a block counts the parts ahead of it', () async {
+      final fixture = UploadQueueFixture(summary: waiting);
+      final controller = await fixture.putLoaded();
+      fixture.retryOutcome = () {
+        // Two parts were sent, the last was blocked.
+        fixture.summaryRx.value = blockedOnly;
+        return const SyncFailed(
+          'The cloud already holds a different upload.',
+          blockedCode: sessionConflictCode,
+        );
+      };
+
+      await controller.uploadNow();
+
+      expect(controller.state, UploadQueueState.blocked);
+      expect(controller.sentNights.value, 2);
+    });
+
+    test('a block that sent nothing is not an upload', () async {
+      final fixture = UploadQueueFixture(
+        summary: const PendingUploadSummary(
+          parts: 1,
+          items: [PendingPartSummary(bytes: 44236)],
+          bytes: 44236,
+          totalBytes: 44236,
+        ),
+      );
+      final controller = await fixture.putLoaded();
+      fixture.retryOutcome = () {
+        fixture.summaryRx.value = const PendingUploadSummary(
+          blockedParts: 1,
+          blockedBytes: 44236,
+          blockedCode: destinationChangedCode,
+        );
+        return const SyncFailed(
+          'Prepared for another account.',
+          blockedCode: destinationChangedCode,
+        );
+      };
+
+      await controller.uploadNow();
+
+      expect(controller.state, UploadQueueState.blocked);
+      expect(controller.sentNights.value, isNull);
+    });
+
+    test('Upload now with only blocked uploads sends nothing', () async {
+      final fixture = UploadQueueFixture(summary: blockedOnly);
+      final controller = await fixture.putLoaded();
+
+      await controller.uploadNow();
+      await controller.uploadOnMobileData();
+
+      expect(fixture.retries, 0);
+      expect(controller.state, UploadQueueState.blocked);
     });
 
     test('values follow the pending upload summary', () async {

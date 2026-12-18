@@ -1,6 +1,7 @@
 import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/widgets/components/td_nav.dart';
+import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
@@ -23,12 +24,17 @@ class ShellNavController extends GetxController {
   ///
   /// Screens that used to push the Trends or You page call this instead, so
   /// the app keeps one of each and the tab's nav stays live.
-  Future<void> open(NavTab next, {String? metric, String? dayKey}) async {
+  Future<void> open(
+    NavTab next, {
+    String? metric,
+    String? dayKey,
+    TrendPeriod? period,
+  }) async {
     Get.until((route) => route.settings.name == Routes.home);
     tab.value = next;
     if (next != NavTab.trends) return;
     await Get.find<TrendsController>(
       tag: trendsTag,
-    ).openLink(metricId: metric, dayKey: dayKey);
+    ).openLink(metricId: metric, dayKey: dayKey, requestedPeriod: period);
   }
 }

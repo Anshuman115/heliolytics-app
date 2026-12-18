@@ -1,13 +1,17 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
+import 'package:heliolytics/app/core/day_key.dart';
+import 'package:heliolytics/app/core/widgets/components/td_nav.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/steps.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/steps_controller.dart';
+import 'package:heliolytics/app/modules/shell/controllers/shell_nav_controller.dart';
 
 import '../../../../support/getx_test_helpers.dart';
 import '../health_metrics_test_support.dart';
@@ -19,9 +23,26 @@ Future<StepsController> _load(StepsFixture fixture) async {
   return controller;
 }
 
+class _MockShell extends Mock
+    with HealthTestLifecycle
+    implements ShellNavController {}
+
+StepsDayTotal _total(String dayKey, int steps) =>
+    StepsDayTotal(dayKey: dayKey, steps: steps);
+
+void _stubHistory(StepsFixture fixture, List<DayMetric> days) {
+  when(
+    () => fixture.metrics.fetchRange(
+      from: any(named: 'from'),
+      to: any(named: 'to'),
+    ),
+  ).thenAnswer((_) async => days);
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  setUpAll(() => registerFallbackValue(NavTab.today));
   tearDown(resetGetx);
 
   test('a day ahead of usual draws the bars and the ahead chip', () async {
@@ -267,5 +288,194 @@ void main() {
 
     expect(controller.steps.value?.dayKey, '2026-11-29');
     expect(controller.status.value, LoadStatus.ready);
+  });
+
+  test('the week and month read the loaded totals and keep missing days '
+      'missing', () async {
+    final fixture = StepsFixture.hourlyBars();
+    final controller = await _load(fixture);
+    controller.steps.value = healthSparseStepsDay();
+
+    await controller.selectPeriod(StepsPeriod.week);
+
+    expect(controller.pageState, StepsPageState.range);
+    expect(controller.rangeStart, '2026-11-24');
+    expect(controller.rangeBars, [null, 6000, null, 9000, null, null, 3000]);
+    expect(controller.rangeDaysWithData, 3);
+    expect(controller.rangeAverage, 6000);
+
+    await controller.selectPeriod(StepsPeriod.month);
+
+    final bars = controller.rangeBars;
+    expect(bars, hasLength(30));
+    expect(bars.whereType<double>(), [12000, 6000, 9000, 3000]);
+    expect(bars[19], 12000);
+    expect(bars[28], isNull);
+    expect(controller.rangeDaysWithData, 4);
+    expect(controller.rangeAverage, 7500);
+    verifyNever(
+      () => fixture.metrics.fetchRange(
+        from: any(named: 'from'),
+        to: any(named: 'to'),
+      ),
+    );
+  });
+
+  test('a range with no counted day draws the empty page', () async {
+    final controller = await _load(StepsFixture.hourlyBars());
+    controller.steps.value = StepsDay(
+      dayKey: healthDayKey,
+      totals30: [_total('2026-11-10', 5000), _total('2026-11-28', 0)],
+    );
+
+    await controller.selectPeriod(StepsPeriod.week);
+
+    expect(controller.pageState, StepsPageState.noSteps);
+    expect(controller.rangeAverage, isNull);
+    expect(controller.rangeBars, everyElement(isNull));
+  });
+
+  test('6M and Y read the dated history once each, inside the cap', () async {
+    final fixture = StepsFixture.hourlyBars();
+    _stubHistory(fixture, const [
+      DayMetric(dayKey: '2026-06-03', steps: 4000),
+      DayMetric(dayKey: '2026-06-04'),
+      DayMetric(dayKey: '2026-11-25', steps: 6000),
+      DayMetric(dayKey: '2026-11-29', steps: 8000),
+    ]);
+    final controller = await _load(fixture);
+
+    await controller.selectPeriod(StepsPeriod.sixMonths);
+
+    verify(
+      () => fixture.metrics.fetchRange(from: '2026-06-02', to: '2026-11-30'),
+    ).called(1);
+    final bars = controller.rangeBars;
+    expect(bars, hasLength(26));
+    expect(bars.first, 4000);
+    expect(bars.last, 7000);
+    expect(bars.sublist(1, 25), everyElement(isNull));
+    expect(controller.rangeDaysWithData, 3);
+    expect(controller.rangeAverage, 6000);
+    expect(controller.pageState, StepsPageState.range);
+
+    await controller.selectPeriod(StepsPeriod.week);
+    await controller.selectPeriod(StepsPeriod.sixMonths);
+    verifyNever(
+      () => fixture.metrics.fetchRange(
+        from: any(named: 'from'),
+        to: any(named: 'to'),
+      ),
+    );
+
+    await controller.selectPeriod(StepsPeriod.year);
+
+    verify(
+      () => fixture.metrics.fetchRange(from: '2025-12-02', to: '2026-11-30'),
+    ).called(1);
+    expect(controller.rangeBars, hasLength(52));
+    expect(StepsPeriod.year.days, lessThanOrEqualTo(366));
+  });
+
+  test('a failed history read can be retried and never shows data', () async {
+    final fixture = StepsFixture.hourlyBars();
+    var calls = 0;
+    when(
+      () => fixture.metrics.fetchRange(
+        from: any(named: 'from'),
+        to: any(named: 'to'),
+      ),
+    ).thenAnswer((_) async {
+      if (calls++ == 0) {
+        throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/daily-metrics',
+        );
+      }
+      return const [DayMetric(dayKey: '2026-11-29', steps: 8000)];
+    });
+    final controller = await _load(fixture);
+
+    await controller.selectPeriod(StepsPeriod.sixMonths);
+    expect(controller.pageState, StepsPageState.failed);
+    expect(controller.history, isEmpty);
+
+    controller.retry();
+    await Future<void>.delayed(Duration.zero);
+
+    expect(controller.pageState, StepsPageState.range);
+    expect(controller.rangeAverage, 8000);
+  });
+
+  test('a late history reply for an earlier period never replaces the '
+      'newer one', () async {
+    final fixture = StepsFixture.hourlyBars();
+    final six = Completer<List<DayMetric>>();
+    final year = Completer<List<DayMetric>>();
+    when(
+      () => fixture.metrics.fetchRange(from: '2026-06-02', to: '2026-11-30'),
+    ).thenAnswer((_) => six.future);
+    when(
+      () => fixture.metrics.fetchRange(from: '2025-12-02', to: '2026-11-30'),
+    ).thenAnswer((_) => year.future);
+    final controller = await _load(fixture);
+
+    final sixRead = controller.selectPeriod(StepsPeriod.sixMonths);
+    final yearRead = controller.selectPeriod(StepsPeriod.year);
+    year.complete(const [DayMetric(dayKey: '2026-03-01', steps: 5000)]);
+    await yearRead;
+    six.complete(const [DayMetric(dayKey: '2026-11-29', steps: 9000)]);
+    await sixRead;
+
+    expect(controller.period.value, StepsPeriod.year);
+    expect(controller.history.map((day) => day.dayKey), ['2026-03-01']);
+    expect(controller.rangeAverage, 5000);
+  });
+
+  test('the next day stops at today and the previous day moves back', () async {
+    final today = todayDayKey();
+    final fixture = StepsFixture.hourlyBars();
+    fixture.put();
+    final controller = StepsController(
+      dayKey: shiftDayKey(today, -1),
+      metrics: fixture.metrics,
+      steps: fixture.stepsService,
+      notes: fixture.notes,
+      connectivity: fixture.connectivity,
+    );
+    await controller.load();
+    expect(controller.canGoNext, isTrue);
+
+    await controller.nextDay();
+    expect(controller.dayKey.value, today);
+    expect(controller.canGoNext, isFalse);
+    clearInteractions(fixture.stepsService);
+
+    await controller.nextDay();
+    expect(controller.dayKey.value, today);
+    verifyNever(() => fixture.stepsService.fetchDay(any()));
+
+    await controller.previousDay();
+    expect(controller.dayKey.value, shiftDayKey(today, -1));
+  });
+
+  test('the neighbours open for the day on screen', () async {
+    final shell = _MockShell();
+    when(
+      () => shell.open(
+        any(),
+        metric: any(named: 'metric'),
+        dayKey: any(named: 'dayKey'),
+      ),
+    ).thenAnswer((_) async {});
+    Get.put<ShellNavController>(shell);
+    final controller = await _load(StepsFixture.hourlyBars());
+    await controller.setDay('2026-11-12');
+
+    controller.openCalories();
+
+    verify(
+      () => shell.open(NavTab.trends, metric: 'calories', dayKey: '2026-11-12'),
+    ).called(1);
   });
 }

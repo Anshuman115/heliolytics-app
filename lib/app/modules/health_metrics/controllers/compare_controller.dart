@@ -11,23 +11,24 @@ import 'package:heliolytics/app/data/models/compare_series.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
-import 'package:heliolytics/app/data/services/health/energy_service.dart';
 import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 
 /// The Compare page states OpenPencil draws (`health-metrics/compare`).
-enum ComparePageState {
-  loading,
-  failed,
-  offline,
-  noOverlap,
-  overlaid,
+enum ComparePageState { loading, failed, offline, noOverlap, overlaid }
+
+/// The two pills on Compare, and so the metric a picker sheet edits.
+enum CompareSide {
+  first,
+  second;
+
+  /// The side the sheet leaves out of its rows.
+  CompareSide get other => this == first ? second : first;
 }
 
 /// Health metrics › Compare: two metrics over the current period ending
-/// today, the days they moved together and the sheet that picks the second
-/// metric.
+/// today, the days they moved together and the sheet that picks either one.
 ///
 /// The server sends each day's relationship and the link label, so this
 /// controller never decides either. The route still accepts a day so old
@@ -39,7 +40,6 @@ class CompareController extends GetxController {
     String metricB = defaultMetricB,
     required MetricSeriesService metricSeries,
     required DailyMetricsService daily,
-    required EnergyService energy,
     required HealthMetricsService healthMetrics,
     required NotesService notes,
     required ConnectivityState connectivity,
@@ -52,7 +52,6 @@ class CompareController extends GetxController {
       dayKey: todayDayKey(now: now?.call()),
       metricSeries: metricSeries,
       daily: daily,
-      energy: energy,
       healthMetrics: healthMetrics,
       notes: notes,
       connectivity: connectivity,
@@ -65,7 +64,6 @@ class CompareController extends GetxController {
     required String dayKey,
     required MetricSeriesService metricSeries,
     required DailyMetricsService daily,
-    required EnergyService energy,
     required HealthMetricsService healthMetrics,
     required NotesService notes,
     required ConnectivityState connectivity,
@@ -74,7 +72,6 @@ class CompareController extends GetxController {
        dayKey = dayKey.obs,
        _metricSeries = metricSeries,
        _daily = daily,
-       _energy = energy,
        _health = healthMetrics,
        _notes = notes,
        _connectivity = connectivity;
@@ -91,24 +88,21 @@ class CompareController extends GetxController {
   /// The data note slot when the two metrics share no day.
   static const String noOverlapSlot = 'health-metrics.compare.no-overlap';
 
-  /// The metric ids the picker offers, in the order OpenPencil lists them. Labels
-  /// and units are view copy, so only ids travel.
+  /// The metric ids the picker offers for either pill, in the order OpenPencil
+  /// lists them. Labels and units are view copy, so only ids travel.
   static const List<String> pickerIds = [
     'sleepScore',
     'restingHr',
     'stressAvg',
     'steps',
-    'energy',
     'regularity',
+    defaultMetricA,
   ];
 
-  /// The ids the compare route accepts, in picker order: the picker's
-  /// options, then the two the metric links pass as the first metric.
-  /// `recoveryTime` stays accepted but off the picker until the server serves
-  /// its values (backend M5 `recovery-time`); it returns null points today.
+  /// Workout links remain readable, but do not offer unavailable metrics.
   static const List<String> supportedIds = [
     ...pickerIds,
-    defaultMetricA,
+    'energy',
     'vo2max',
     'recoveryTime',
   ];
@@ -126,10 +120,8 @@ class CompareController extends GetxController {
     return supportedIds[(index + 1) % supportedIds.length];
   }
 
-
   final MetricSeriesService _metricSeries;
   final DailyMetricsService _daily;
-  final EnergyService _energy;
   final HealthMetricsService _health;
   final NotesService _notes;
   final ConnectivityState _connectivity;
@@ -137,7 +129,7 @@ class CompareController extends GetxController {
   /// The metric the page compares from; set by the route.
   final RxString metricA;
 
-  /// The metric the page compares with; [pickSecond] sets it.
+  /// The metric the page compares with; [pick] sets it.
   final RxString metricB;
 
   /// The period the chart draws; [setRange] sets it.
@@ -153,6 +145,9 @@ class CompareController extends GetxController {
 
   /// True while the picker sheet is open; the view stacks it over the page.
   final RxBool pickerOpen = false.obs;
+
+  /// The pill the open sheet edits; [openPicker] sets it.
+  final Rx<CompareSide> pickerSide = CompareSide.second.obs;
 
   /// The picker's values by metric id. A metric without a reading has no
   /// entry, and its row draws the dash.
@@ -221,12 +216,20 @@ class CompareController extends GetxController {
     return [for (final key in axisDays) byDay[key]];
   }
 
-  /// The picker rows the sheet can draw: every metric but the first, in OpenPencil's
-  /// order.
-  List<String> get pickerRows => [
-    for (final id in pickerIds)
-      if (id != metricA.value) id,
-  ];
+  /// The metric [side] holds now.
+  String metricOf(CompareSide side) =>
+      side == CompareSide.first ? metricA.value : metricB.value;
+
+  /// The rows a sheet editing [side] draws, in OpenPencil's order: every
+  /// metric but the one on the other side. The side's own metric stays so the
+  /// sheet can mark it.
+  List<String> pickerRows(CompareSide side) {
+    final taken = metricOf(side.other);
+    return [
+      for (final id in pickerIds)
+        if (id != taken) id,
+    ];
+  }
 
   /// The picker's value for [id], or null when that metric has no reading or
   /// the values belong to another range.
@@ -270,20 +273,23 @@ class CompareController extends GetxController {
     unawaited(load());
   }
 
-  void openPicker() => pickerOpen.value = true;
+  void openPicker(CompareSide side) {
+    pickerSide.value = side;
+    pickerOpen.value = true;
+  }
 
   void closePicker() => pickerOpen.value = false;
 
-  /// Picks the second metric and reads the pair again. Picking the metric
-  /// already chosen only closes the sheet.
-  Future<void> pickSecond(String id) async {
+  /// Sets [side]'s metric and reads the pair again. Picking the metric the
+  /// side already holds, or the one on the other side, only closes the sheet.
+  Future<void> pick(CompareSide side, String id) async {
     pickerOpen.value = false;
     if (!supportedIds.contains(id) ||
-        id == metricA.value ||
-        id == metricB.value) {
+        id == metricOf(side) ||
+        id == metricOf(side.other)) {
       return;
     }
-    metricB.value = id;
+    (side == CompareSide.first ? metricA : metricB).value = id;
     await load();
   }
 
@@ -361,8 +367,8 @@ class CompareController extends GetxController {
 
   /// Reads what the picker sheet shows. Sleep, Resting HR, Stress and Steps
   /// come from one day read, so a failed read leaves those four previews
-  /// empty; Energy and Regularity fail on their own. The values publish only
-  /// for the range that asked for them.
+  /// empty; Regularity fails on its own. The values publish only for the
+  /// range that asked for them.
   Future<void> _readPicker(
     String key,
     int generation,
@@ -378,6 +384,7 @@ class CompareController extends GetxController {
           if (value != null) values[id] = value;
         }
 
+        put('hrv', day.hrvRmssd);
         put('sleepScore', day.sleepScore);
         put('restingHr', day.restingHr);
         put('stressAvg', day.stressAvg);
@@ -385,20 +392,6 @@ class CompareController extends GetxController {
       } catch (error) {
         AppLogger.instance.log(
           'Compare picker day failed',
-          tag: 'health-metrics',
-          error: error,
-        );
-      }
-    }
-
-    Future<void> readEnergy() async {
-      try {
-        final day = await _energy.fetchDay(key);
-        final value = day.now;
-        if (value != null) values['energy'] = value;
-      } catch (error) {
-        AppLogger.instance.log(
-          'Compare picker energy failed',
           tag: 'health-metrics',
           error: error,
         );
@@ -419,7 +412,7 @@ class CompareController extends GetxController {
       }
     }
 
-    await Future.wait([readDaily(), readEnergy(), readRegularity()]);
+    await Future.wait([readDaily(), readRegularity()]);
     if (generation != _generation || query != range.value) return;
     _pickerQuery = query.wire;
     picker.value = values;

@@ -10,8 +10,10 @@ import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
+import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/modules/hrv_detail/controllers/hrv_detail_controller.dart';
 import 'package:heliolytics/app/modules/hrv_detail/views/hrv_detail_copy.dart';
+import 'package:heliolytics/app/modules/shell/controllers/shell_nav_controller.dart';
 
 /// The HRV page's title bar: back, the screen name and the info button.
 class HrvDetailHeader extends StatelessWidget {
@@ -50,11 +52,7 @@ class HrvDetailHeader extends StatelessWidget {
                     height: 22 / TdSize.fsTitle,
                   ),
                 ),
-                Icon(
-                  TdIcons.chevronsUpDown,
-                  size: 14,
-                  color: colors.mut,
-                ),
+                Icon(TdIcons.chevronsUpDown, size: 14, color: colors.mut),
               ],
             ),
           ),
@@ -144,9 +142,7 @@ class _Day extends StatelessWidget {
             decoration: BoxDecoration(
               // Today is the accent; a past day picked from the strip is ink,
               // and today keeps a ring so it still reads as today.
-              color: selected
-                  ? (today ? colors.ac : colors.ink)
-                  : colors.well,
+              color: selected ? (today ? colors.ac : colors.ink) : colors.well,
               shape: BoxShape.circle,
               border: today && !selected
                   ? Border.all(color: colors.acx, width: 1.5)
@@ -172,10 +168,31 @@ class _Day extends StatelessWidget {
   }
 }
 
-/// The Day, W, M, 6M and Y bar. OpenPencil draws it with Day picked; the page reads
-/// one night, so the other tiles have nothing to show yet.
+/// The Day, W, M, 6M and Y bar. OpenPencil draws it with Day picked: the page reads
+/// one night, so Day is this page and W, M, 6M and Y open the Trends HRV frame for
+/// that range, ending on [dayKey].
 class HrvPeriodBar extends StatelessWidget {
-  const HrvPeriodBar({super.key});
+  const HrvPeriodBar({super.key, required this.dayKey});
+
+  /// The day the Trends range ends on.
+  final String dayKey;
+
+  /// The Trends period each tile after Day opens, in tile order.
+  static const List<TrendPeriod> _periods = [
+    TrendPeriod.week,
+    TrendPeriod.month,
+    TrendPeriod.sixMonths,
+    TrendPeriod.year,
+  ];
+
+  Future<void> _open(TrendPeriod period) async {
+    await Get.find<ShellNavController>().open(
+      NavTab.trends,
+      metric: 'hrv',
+      dayKey: dayKey,
+      period: period,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -192,21 +209,25 @@ class HrvPeriodBar extends StatelessWidget {
         children: [
           for (final (index, label) in HrvDetailCopy.periods.indexed)
             Expanded(
-              child: Container(
-                height: TdSize.sp32,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: index == 0 ? colors.ink : null,
-                  borderRadius: BorderRadius.circular(TdSize.rMd),
-                ),
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsBody,
-                    fontWeight: TdWeight.fwBold,
-                    color: index == 0 ? colors.card : colors.mut,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: index == 0 ? null : () => _open(_periods[index - 1]),
+                child: Container(
+                  height: TdSize.sp32,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: index == 0 ? colors.ink : null,
+                    borderRadius: BorderRadius.circular(TdSize.rMd),
+                  ),
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontFamily: TdFont.fontSans,
+                      fontSize: TdSize.fsBody,
+                      fontWeight: TdWeight.fwBold,
+                      color: index == 0 ? colors.card : colors.mut,
+                    ),
                   ),
                 ),
               ),

@@ -160,6 +160,64 @@ void main() {
     expect(find.text('gaps hurt scores'), findsOneWidget);
   });
 
+  testWidgets('Why explains the part day from the segments, not by retrying', (
+    tester,
+  ) async {
+    final fixture = StrapWearFixture(
+      today: openPencilToday(
+        wornMin: 540,
+        segments: const [
+          WearSegment(start: '00:00', end: '06:40', state: 'worn'),
+          WearSegment(start: '06:40', end: '14:00', state: 'off'),
+          WearSegment(start: '14:00', end: '18:00', state: 'worn'),
+        ],
+      ),
+    );
+    await _pump(tester, fixture);
+    final reads = fixture.wearCalls;
+
+    await tester.tap(find.text('Why'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('9h worn, 1h short of 10h · Off 7h 20m'), findsOneWidget);
+    expect(find.text('Scores need 10h'), findsNothing);
+    expect(find.text('Why'), findsNothing);
+    expect(fixture.wearCalls, reads);
+
+    await tester.tap(find.text('Hide'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Scores need 10h'), findsOneWidget);
+    expect(find.text('Why'), findsOneWidget);
+  });
+
+  testWidgets('Why names charging and no-signal time and skips the shortfall '
+      'when the floor is met', (tester) async {
+    await _pump(
+      tester,
+      StrapWearFixture(
+        today: wearDay(
+          '2026-12-11',
+          wornMin: 900,
+          partial: true,
+          segments: const [
+            WearSegment(start: '00:00', end: '10:00', state: 'worn'),
+            WearSegment(start: '10:00', end: '10:30', state: 'charging'),
+            WearSegment(start: '11:00', end: '12:00', state: 'worn'),
+          ],
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Why'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('15h worn · Charging 30m · No signal 30m'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('the threshold copy is 10h for the served 600', (tester) async {
     await _pump(
       tester,

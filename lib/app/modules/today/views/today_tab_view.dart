@@ -63,9 +63,7 @@ class _TodayTabViewState extends State<TodayTabView> {
   Widget build(BuildContext context) => TodayView(
     tag: _tag,
     onOpenActivity: widget.onOpenActivity,
-    onEdit: () => Get.toNamed<void>(
-      Routes.editToday,
-      parameters: {Routes.dayKeyParam: _controller.displayedDayKey},
-    ),
+    onEdit: () =>
+        Get.toNamed<void>(Routes.editTodayFor(_controller.displayedDayKey)),
   );
 }

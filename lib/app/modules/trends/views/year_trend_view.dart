@@ -161,7 +161,10 @@ class YearTrendView extends StatelessWidget {
               caption: caption,
               value: controller.yearAverageText,
               unit: TrendsCopy.yearUnit(metric),
-              todayValue: controller.yearTodayValueText,
+              // Only the latest year ends today; a past year has no chip.
+              todayValue: controller.yearIsLatest
+                  ? controller.yearTodayValueText
+                  : null,
             ),
             if (note == null)
               const SizedBox(height: _noteSpace)
@@ -201,6 +204,11 @@ class YearTrendView extends StatelessWidget {
       gap: TdSize.sp10,
       ticks: _yearTicks(context, trend),
       periodLabel: _yearRangeLabel(trend),
+      pagedPeriod: true,
+      onPreviousPeriod: controller.yearCanPrevious
+          ? controller.showPreviousYear
+          : null,
+      onNextPeriod: controller.yearCanNext ? controller.showNextYear : null,
       footer: sentence == null
           ? null
           : SizedBox(

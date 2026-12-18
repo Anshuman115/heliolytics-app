@@ -77,6 +77,9 @@ class WindDownReminderController extends GetxController {
   final VibrationPatternService _patterns;
   final String Function() _today;
 
+  /// Counts lead taps so an older save's reply cannot replace a newer one.
+  int _leadWrite = 0;
+
   /// The plan the reminder counts back from.
   final Rxn<SleepPlan> plan = Rxn<SleepPlan>();
 
@@ -163,14 +166,13 @@ class WindDownReminderController extends GetxController {
   /// The plan's lights out time.
   String? get lightsOut => plan.value?.bedtime;
 
-  /// The plan's wake time for today's day type.
-  String? get todayWake {
-    final value = plan.value;
-    if (value == null) return null;
-    final weekday = dayKeyToDate(_today()).weekday;
-    final weekend = weekday == DateTime.saturday || weekday == DateTime.sunday;
-    return weekend ? value.wakeWeekend : value.wakeWeekday;
-  }
+  /// The wake time tonight's sleep ends on, by tomorrow's day type, the same
+  /// rule the Sleep plan page uses.
+  String? get tonightWake => plan.value?.nextWake(_today());
+
+  /// True when the stored mask leaves tonight off, so the plan has no lights
+  /// out time and no reminder for it.
+  bool get tonightOff => plan.value?.nextNightOff(_today()) ?? false;
 
   /// The clock time the reminder fires: lights out minus the lead.
   int? get buzzAtMin {
@@ -196,6 +198,7 @@ class WindDownReminderController extends GetxController {
   /// Stores the lead on the server sleep plan and reports the plan change.
   Future<void> setLeadMin(int minutes) async {
     _clearSaved();
+    final write = ++_leadWrite;
     final current = plan.value;
     final wakeWeekday = current?.wakeWeekday;
     final wakeWeekend = current?.wakeWeekend;
@@ -215,6 +218,8 @@ class WindDownReminderController extends GetxController {
           windDownLeadMin: minutes,
         ),
       );
+      // A later tap owns the plan: this older reply must not replace it.
+      if (write != _leadWrite) return;
       plan.value = saved;
       _sleep.markChanged(_today());
     } on ApiException catch (error) {

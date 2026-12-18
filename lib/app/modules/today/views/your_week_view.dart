@@ -25,6 +25,19 @@ class YourWeekView extends StatelessWidget {
   YourWeekController get controller =>
       Get.find<YourWeekController>(tag: YourWeekBinding.tag);
 
+  /// Shares the week's dates and the numbers the story page draws.
+  Future<void> _share() => controller.shareWeek(
+    YourWeekCopy.shareText(
+      weekStart: controller.weekStart,
+      weekEnd: controller.weekEnd,
+      stepsADayCount: controller.stepsPerDay,
+      activeMin: controller.activeMinTotal,
+      workouts: controller.workoutsTotal,
+      asleepMins: controller.avgAsleepMins,
+    ),
+    subject: YourWeekCopy.title,
+  );
+
   @override
   Widget build(BuildContext context) {
     return Obx(() {
@@ -56,10 +69,20 @@ class YourWeekView extends StatelessWidget {
                 actions: [
                   if (dayByDay)
                     const SizedBox(width: TdSize.sp40 + TdSize.sp2)
+                  else if (controller.canShare)
+                    TdIconButton(icon: TdIcons.share2, onPressed: _share)
                   else
-                    TdIconButton(icon: TdIcons.share2, onPressed: () {}),
+                    const SizedBox(width: TdSize.sp32 + TdSize.sp4),
                 ],
               ),
+              if (controller.shareFailed.value) ...[
+                const SizedBox(height: TdSize.sp10),
+                const TdToast(
+                  icon: TdIcons.triangleAlert,
+                  label: YourWeekCopy.shareFailed,
+                  size: TdToastSize.compact,
+                ),
+              ],
               const SizedBox(height: TdSize.sp10),
               body,
             ],

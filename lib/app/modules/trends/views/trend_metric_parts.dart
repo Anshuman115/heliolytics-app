@@ -315,7 +315,16 @@ class TrendChartCard extends StatelessWidget {
     this.periodLabel,
     this.bandLabel,
     this.footer,
+    this.pagedPeriod = false,
+    this.onPreviousPeriod,
+    this.onNextPeriod,
   });
+
+  /// The period nav's paging, handed to [TrendPeriodNav]: whether the frame
+  /// pages and the two arrow taps.
+  final bool pagedPeriod;
+  final VoidCallback? onPreviousPeriod;
+  final VoidCallback? onNextPeriod;
 
   final Widget chart;
   final double chartHeight;
@@ -359,7 +368,13 @@ class TrendChartCard extends StatelessWidget {
                 color: td.mut,
               ),
             ),
-          if (label != null) TrendPeriodNav(label: label),
+          if (label != null)
+            TrendPeriodNav(
+              label: label,
+              paged: pagedPeriod,
+              onPrevious: onPreviousPeriod,
+              onNext: onNextPeriod,
+            ),
           if (band != null)
             Text(
               band,
@@ -378,10 +393,26 @@ class TrendChartCard extends StatelessWidget {
 }
 
 /// The two range arrows and the selected range label.
+///
+/// A frame that pages sets [paged] and passes [onPrevious] and [onNext]; a
+/// paged arrow without its tap is dim. Unpaged ranges show just the dates.
 class TrendPeriodNav extends StatelessWidget {
-  const TrendPeriodNav({super.key, required this.label});
+  const TrendPeriodNav({
+    super.key,
+    required this.label,
+    this.paged = false,
+    this.onPrevious,
+    this.onNext,
+  });
+
+  /// The keys the two arrows carry, for taps in tests.
+  static const Key previousKey = ValueKey('trend-period-previous');
+  static const Key nextKey = ValueKey('trend-period-next');
 
   final String label;
+  final bool paged;
+  final VoidCallback? onPrevious;
+  final VoidCallback? onNext;
 
   @override
   Widget build(BuildContext context) {
@@ -390,16 +421,28 @@ class TrendPeriodNav extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Container(
-          width: TdSize.sp26,
-          height: TdSize.sp26,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: td.well,
-            borderRadius: BorderRadius.circular(TdSize.rToggle),
+        if (!paged)
+          const SizedBox(width: TdSize.sp26)
+        else
+          GestureDetector(
+            key: previousKey,
+            behavior: HitTestBehavior.opaque,
+            onTap: onPrevious,
+            child: Container(
+              width: TdSize.sp26,
+              height: TdSize.sp26,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: td.well,
+                borderRadius: BorderRadius.circular(TdSize.rToggle),
+              ),
+              child: Icon(
+                TdIcons.chevronLeft,
+                size: TdSize.sp14,
+                color: onPrevious == null ? td.dim : td.ink,
+              ),
+            ),
           ),
-          child: Icon(TdIcons.chevronLeft, size: TdSize.sp14, color: td.ink),
-        ),
         Flexible(
           child: Text(
             label,
@@ -413,15 +456,28 @@ class TrendPeriodNav extends StatelessWidget {
             ),
           ),
         ),
-        Container(
-          width: TdSize.sp26,
-          height: TdSize.sp26,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(TdSize.rToggle),
+        if (!paged)
+          const SizedBox(width: TdSize.sp26)
+        else
+          GestureDetector(
+            key: nextKey,
+            behavior: HitTestBehavior.opaque,
+            onTap: onNext,
+            child: Container(
+              width: TdSize.sp26,
+              height: TdSize.sp26,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: onNext == null ? null : td.well,
+                borderRadius: BorderRadius.circular(TdSize.rToggle),
+              ),
+              child: Icon(
+                TdIcons.chevronRight,
+                size: TdSize.sp14,
+                color: onNext == null ? td.dim : td.ink,
+              ),
+            ),
           ),
-          child: Icon(TdIcons.chevronRight, size: TdSize.sp14, color: td.dim),
-        ),
       ],
     );
   }
@@ -430,7 +486,9 @@ class TrendPeriodNav extends StatelessWidget {
 /// A metric line with an optional usual band and the latest point marked.
 ///
 /// Points are in x order. A jump larger than one x step starts a new segment,
-/// so missing days and unmeasured minutes stay unconnected.
+/// so missing days and unmeasured minutes stay unconnected. The x domain spans
+/// every point, measured or not, so a range with empty buckets keeps each
+/// value at its own place on the axis.
 class TrendLineChart extends StatelessWidget {
   const TrendLineChart({
     super.key,
@@ -467,8 +525,8 @@ class TrendLineChart extends StatelessWidget {
     if (high != null && high > highY) highY = high;
     final span = highY - lowY;
     final pad = span == 0 ? (highY.abs() * 0.1 + 1) : span * 0.14;
-    final minX = measured.first.x;
-    final maxX = measured.last.x;
+    final minX = points.first.x;
+    final maxX = points.last.x;
 
     final segments = <List<TrendChartPoint>>[];
     var current = <TrendChartPoint>[];
@@ -607,10 +665,7 @@ class TrendBarChart extends StatelessWidget {
 /// The dots card maps a band to a [DotKind], so the bars reuse that mapping:
 /// good is the filled dot, fair the fair ring, low the low dot and an empty
 /// dot is as pale as a low bar.
-List<Color> trendSixMonthBarColors(
-  TdColors td,
-  List<TrendBand?> dots,
-) => [
+List<Color> trendSixMonthBarColors(TdColors td, List<TrendBand?> dots) => [
   for (var index = 0; index < dots.length; index++)
     switch (trendDotKind(dots[index], today: index == dots.length - 1)) {
       DotKind.good => td.dg,

@@ -6,6 +6,7 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
+import 'package:heliolytics/app/data/models/trend_metric_summaries.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
 import 'package:heliolytics/app/modules/trends/views/trends_view.dart';
@@ -42,6 +43,41 @@ void main() {
     final note = tester.widget<TdHandNote>(find.byType(TdHandNote));
     expect(note.size, TdHandNoteSize.regular);
   });
+
+  for (final (delta, shown, line) in const <(double?, String, String?)>[
+    (-128.0, '-128', 'below your month'),
+    (128.0, '+128', 'above your month'),
+    (0.0, '+0', 'steady this month'),
+    (0.4, '+0', 'steady this month'),
+    (-0.4, '+0', 'steady this month'),
+    (null, '—', null),
+  ]) {
+    testWidgets('Calories Day compare line reads a $delta kcal delta', (
+      tester,
+    ) async {
+      final controller = await _pump(tester, TrendPeriod.day);
+      controller.caloriesDay.value = CaloriesDaySummary(
+        metric: MetricDaySummary(
+          dayKey: metricDayKey,
+          value: 540,
+          average: 412,
+          delta: delta,
+        ),
+        workoutCount: 2,
+        dayTotalKcal: 2480,
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text(shown), findsOneWidget);
+      for (final word in const [
+        'above your month',
+        'below your month',
+        'steady this month',
+      ]) {
+        expect(find.text(word), word == line ? findsOneWidget : findsNothing);
+      }
+    });
+  }
 
   testWidgets('Calories W draws the average, tiles, dots and fixed note', (
     tester,
@@ -98,12 +134,12 @@ void main() {
   });
 }
 
-Future<void> _pump(WidgetTester tester, TrendPeriod period) async {
+Future<TrendsController> _pump(WidgetTester tester, TrendPeriod period) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(800, 900);
   addTearDown(tester.view.reset);
 
-  await metricController(
+  final controller = await metricController(
     metric: TrendsMetric.calories,
     period: period,
     notes: caloriesNotes(),
@@ -115,4 +151,5 @@ Future<void> _pump(WidgetTester tester, TrendPeriod period) async {
     ),
   );
   await tester.pumpAndSettle();
+  return controller;
 }

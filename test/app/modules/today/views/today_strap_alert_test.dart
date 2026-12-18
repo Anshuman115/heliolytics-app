@@ -5,9 +5,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/nudges.dart';
+import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/nudges_service.dart';
 import 'package:heliolytics/app/modules/today/controllers/strap_alert_controller.dart';
 import 'package:heliolytics/app/modules/today/views/strap_alert_copy.dart';
@@ -80,7 +82,7 @@ void main() {
 
   StrapAlertController build(List<Nudge> alerts) {
     when(
-      () => nudges.fetchHealthDay(any()),
+      () => nudges.fetchHealthDay(any(), allowFixture: false),
     ).thenAnswer((_) async => _day(alerts));
     return StrapAlertController(
       nudges: nudges,
@@ -163,6 +165,44 @@ void main() {
     expect(find.text(StrapAlertCopy.noneTitle), findsOneWidget);
     expect(find.text(StrapAlertCopy.noneSubtitle), findsOneWidget);
     expect(find.text('+1'), findsNothing);
+  });
+
+  testWidgets('a route the server does not serve draws no row', (tester) async {
+    final controller = build(const []);
+    when(() => nudges.fetchHealthDay(any(), allowFixture: false)).thenAnswer(
+      (_) => Future<Nudges>.error(
+        const ApiException(
+          type: ApiFailureType.notFound,
+          path: '/api/nudges',
+        ),
+      ),
+    );
+    Get.put(controller);
+    addTearDown(() => Get.delete<StrapAlertController>(force: true));
+    await controller.load();
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 760);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SizedBox.fromSize(
+          size: const Size(360, 760),
+          child: themed(
+            TdMode.light,
+            TdDayState.on,
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: StrapAlertCard(controller: controller),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(controller.status.value, LoadStatus.ready);
+    expect(find.text(StrapAlertCopy.noneTitle), findsNothing);
+    expect(find.text(StrapAlertCopy.noneSubtitle), findsNothing);
   });
 
   testWidgets('the row counts the alerts behind it', (tester) async {

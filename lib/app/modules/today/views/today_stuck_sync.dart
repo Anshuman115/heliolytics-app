@@ -30,7 +30,10 @@ class TodayStuckTopBar extends StatelessWidget {
   final VoidCallback? onOpenStrap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      TodayObx(controller: controller, builder: _build);
+
+  Widget _build(BuildContext context) {
     final td = context.td;
     final visual = _stuckChipVisual(context, controller, state);
     return Padding(
@@ -195,7 +198,10 @@ class TodayStuckSyncBody extends StatelessWidget {
       variant == TodayStuckSyncVariant.retrying;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      TodayObx(controller: controller, builder: _build);
+
+  Widget _build(BuildContext context) {
     final children = _waiting ? _waitingCards(context) : _notSyncedCards(context);
     return SingleChildScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
@@ -266,7 +272,10 @@ class _OnStrapHero extends StatelessWidget {
   final VoidCallback? onSync;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      TodayObx(controller: controller, builder: _build);
+
+  Widget _build(BuildContext context) {
     final td = context.td;
     return TodayCard(
       padding: const EdgeInsets.symmetric(
@@ -359,7 +368,10 @@ class _NotSyncedHero extends StatelessWidget {
   final VoidCallback? onSync;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      TodayObx(controller: controller, builder: _build);
+
+  Widget _build(BuildContext context) {
     final td = context.td;
     return TodayCard(
       padding: const EdgeInsets.symmetric(
@@ -552,7 +564,10 @@ class _StuckDots extends StatelessWidget {
   final TodayController controller;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      TodayObx(controller: controller, builder: _build);
+
+  Widget _build(BuildContext context) {
     final dots = controller.dots;
     final today = dots.length - 1;
     return Column(
@@ -688,7 +703,10 @@ class _StuckStepsCard extends StatelessWidget {
   final String cutoffLabel;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      TodayObx(controller: controller, builder: _build);
+
+  Widget _build(BuildContext context) {
     final td = context.td;
     final hourly = controller.stepsDay.value?.hourly ?? const <int>[];
     final columns = <int>[
@@ -827,7 +845,10 @@ class _RecoveryMiniCard extends StatelessWidget {
   static const double _height = 110;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      TodayObx(controller: controller, builder: _build);
+
+  Widget _build(BuildContext context) {
     final td = context.td;
     final verdict = controller.verdict;
     final dots = controller.dots.isEmpty
@@ -906,7 +927,10 @@ class _LastNightMiniCard extends StatelessWidget {
   static const double _height = 110;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      TodayObx(controller: controller, builder: _build);
+
+  Widget _build(BuildContext context) {
     final td = context.td;
     final session = controller.mainSleep;
     return TodayCard(

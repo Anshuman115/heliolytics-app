@@ -19,7 +19,10 @@ class TodayPartialDayStrip extends StatelessWidget {
   final TodayController controller;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      TodayObx(controller: controller, builder: _build);
+
+  Widget _build(BuildContext context) {
     final td = context.td;
     final worn = controller.partialWornMin;
     final span = controller.partialSpanMin ?? worn;
@@ -107,7 +110,10 @@ class TodayPartialDaySheet extends StatelessWidget {
   static const double sheetHeight = 420;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      TodayObx(controller: controller, builder: _build);
+
+  Widget _build(BuildContext context) {
     final td = context.td;
     final worn = controller.partialWornMin ?? 0;
     final span = controller.partialSpanMin ?? worn;

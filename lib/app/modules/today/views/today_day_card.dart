@@ -43,7 +43,10 @@ class TodayDayCard extends StatelessWidget {
   final VoidCallback? onActivityTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      TodayObx(controller: controller, builder: _build);
+
+  Widget _build(BuildContext context) {
     final td = context.td;
     final pastDay = !controller.isTodaySelected && !stale;
     return TodayCard(

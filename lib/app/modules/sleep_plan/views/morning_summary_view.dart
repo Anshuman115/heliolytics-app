@@ -62,8 +62,11 @@ class _Hero extends StatelessWidget {
   Widget build(BuildContext context) {
     final td = context.td;
     final shortfall = controller.shortfallMin;
+    final upLine = controller.hasAlarm
+        ? MorningSummaryCopy.upBeforeAlarm
+        : MorningSummaryCopy.upBeforePlan;
     final sub = state == MorningSummaryPageState.wokeBeforeAlarm
-        ? MorningSummaryCopy.upBeforeAlarm(
+        ? upLine(
             controller.wakeActual ?? MorningSummaryCopy.missing,
             controller.wakePlan ?? MorningSummaryCopy.missing,
           )

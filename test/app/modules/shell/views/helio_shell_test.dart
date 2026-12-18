@@ -1,5 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -37,6 +39,7 @@ import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/core/widgets/components/td_nav.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/services/strap/wear/wear_segments_service.dart';
+import 'package:heliolytics/app/modules/setup/controllers/first_sync_controller.dart';
 import 'package:heliolytics/app/modules/shell/controllers/shell_nav_controller.dart';
 import 'package:heliolytics/app/modules/shell/views/helio_shell.dart';
 import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
@@ -46,6 +49,7 @@ import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dar
 import 'package:heliolytics/app/modules/trends/views/trends_view.dart';
 import 'package:heliolytics/app/modules/you/controllers/you_controller.dart';
 import 'package:heliolytics/app/modules/you/views/you_view.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 
 import '../../today/today_test_support.dart';
 import '../../you/you_test_support.dart';
@@ -89,7 +93,7 @@ TodayFixture _putServices() {
   when(() => pending.clear()).thenAnswer((_) async {});
 
   final nudges = _MockNudges();
-  when(() => nudges.fetchHealthDay(any())).thenAnswer(
+  when(() => nudges.fetchHealthDay(any(), allowFixture: false)).thenAnswer(
     (_) async => const Nudges(),
   );
 
@@ -246,6 +250,27 @@ void main() {
     expect(find.byType(TrendsView), findsOneWidget);
   });
 
+  testWidgets('Back on the Trends tab returns to Today, not out of the app', (
+    tester,
+  ) async {
+    _putServices();
+
+    tester.view.physicalSize = const Size(1800, 2700);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(_shellApp(tab: NavTab.trends));
+    await tester.pumpAndSettle();
+
+    final handled = await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(handled, isTrue);
+    expect(Get.find<ShellNavController>().tab.value, NavTab.today);
+    expect(find.byType(TodayView), findsOneWidget);
+    expect(find.byType(HelioShell), findsOneWidget);
+  });
+
   testWidgets('a day change on Today moves the strap alert row', (
     tester,
   ) async {
@@ -268,5 +293,76 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(strapAlert.dayKey, '2026-11-29');
+  });
+
+  testWidgets('Start syncing from You returns to the same shell', (
+    tester,
+  ) async {
+    final fixture = _putServices();
+    when(
+      () => fixture.sync.startSetupSync(),
+    ).thenAnswer((_) async => const SyncAccepted());
+
+    tester.view.physicalSize = const Size(1800, 2700);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: tdTheme(TdMode.light, TdDayState.on),
+        initialRoute: Routes.home,
+        getPages: [
+          GetPage<void>(
+            name: Routes.home,
+            page: () => const HelioShell(),
+            binding: BindingsBuilder(
+              () => Get.put<ShellNavController>(ShellNavController()),
+            ),
+          ),
+          GetPage<void>(
+            name: Routes.setupFirstSync,
+            page: () => const Text('first sync'),
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final shell = Get.find<ShellNavController>()..go(NavTab.you);
+    await tester.pumpAndSettle();
+    final today = Get.find<TodayController>(tag: 'today-tab');
+    final trends = Get.find<TrendsController>(tag: ShellNavController.trendsTag);
+
+    unawaited(Get.toNamed<void>(Routes.setupFirstSync));
+    await tester.pumpAndSettle();
+    expect(Get.currentRoute, Routes.setupFirstSync);
+
+    unawaited(FirstSyncController(sync: fixture.sync).start());
+    await tester.pumpAndSettle();
+
+    expect(Get.currentRoute, Routes.home);
+    expect(find.byType(HelioShell), findsOneWidget);
+    expect(find.text('first sync'), findsNothing);
+    expect(Get.find<ShellNavController>(), same(shell));
+    expect(shell.tab.value, NavTab.today);
+    expect(Get.find<TodayController>(tag: 'today-tab'), same(today));
+    expect(
+      Get.find<TrendsController>(tag: ShellNavController.trendsTag),
+      same(trends),
+    );
+    expect(find.byType(TodayView), findsOneWidget);
+
+    Get.closeAllSnackbars();
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(TdNav),
+        matching: find.byIcon(TdIcons.grip),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(shell.tab.value, NavTab.trends);
+    expect(find.byType(TrendsView), findsOneWidget);
   });
 }

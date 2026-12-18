@@ -5,7 +5,7 @@ import 'package:get/get.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/data/services/sync/sync_window.dart';
-import 'package:heliolytics/app/routes/app_routes.dart';
+import 'package:heliolytics/app/modules/setup/controllers/first_sync_controller.dart';
 
 /// Setup step 5 after the strap link dropped during the first sync.
 ///
@@ -49,7 +49,7 @@ class SyncInterruptedController extends GetxController {
     final dropped =
         outcome is SyncFailed && outcome.cause == SyncFailureCause.linkDropped;
     if (dropped) return;
-    Get.offAllNamed(SetupWizard.after(Routes.setupFirstSync));
+    FirstSyncController.leaveSetup();
     Get.snackbar('First sync', outcome.message);
   }
 }

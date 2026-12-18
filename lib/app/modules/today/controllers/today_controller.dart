@@ -262,6 +262,7 @@ class TodayController extends GetxController {
   /// follows it to the next.
   late String _lastToday;
   Worker? _newDay;
+  Worker? _syncEnded;
   StreamSubscription<String>? _sleepChanges;
 
   /// The saved strap level at or below which the edges banner draws.
@@ -388,6 +389,7 @@ class TodayController extends GetxController {
     super.onInit();
     _startClock();
     _newDay = ever<String>(_dayKey.today, _onNewDay);
+    _syncEnded = ever<SyncRunSnapshot>(_sync.run, _onSyncRun);
     _sleepChanges = _sleep.changes.listen(_onSleepChanged);
     unawaited(load());
   }
@@ -395,6 +397,7 @@ class TodayController extends GetxController {
   @override
   void onClose() {
     _newDay?.dispose();
+    _syncEnded?.dispose();
     _generation++;
     _clockTimer?.cancel();
     _clockTimer = null;
@@ -413,6 +416,14 @@ class TodayController extends GetxController {
   Future<void> _reloadAfterSleepChange(String dayKey) async {
     await _cache.delete(dayKey);
     await load();
+  }
+
+  /// A run Today did not start (the shell's auto-connect, Strap, You) ended:
+  /// read the day again so the page shows what the run uploaded and the new
+  /// last sync time. A run Today started reloads at the end of [_runSync].
+  void _onSyncRun(SyncRunSnapshot run) {
+    if (!run.hasEnded || _syncEntryBusy) return;
+    unawaited(load());
   }
 
   /// A new IST day: a page that showed the old today moves to the new one;
@@ -489,21 +500,27 @@ class TodayController extends GetxController {
     );
 
     DayBundle? loaded;
+    Object? failure;
     try {
       loaded = await bundle;
+    } catch (error) {
+      failure = error;
+    }
+    // A newer load owns the page now; this one must not flip its status.
+    if (generation != _generation) return;
+    if (failure == null) {
       status.value = LoadStatus.ready;
       keyRefused.value = false;
-    } on ApiException catch (error) {
+    } else if (failure is ApiException) {
       status.value = LoadStatus.failed;
       keyRefused.value =
-          error.type == ApiFailureType.unauthorized ||
-          error.type == ApiFailureType.forbidden;
-    } catch (error) {
-      AppLogger.instance.log('Today day failed', tag: 'today', error: error);
+          failure.type == ApiFailureType.unauthorized ||
+          failure.type == ApiFailureType.forbidden;
+    } else {
+      AppLogger.instance.log('Today day failed', tag: 'today', error: failure);
       status.value = LoadStatus.failed;
       keyRefused.value = false;
     }
-    if (generation != _generation) return;
 
     loadedDayKey.value = target;
     if (loaded != null) {
@@ -532,19 +549,26 @@ class TodayController extends GetxController {
     }
 
     try {
-      normal.value = await bands;
+      final read = await bands;
+      if (generation != _generation) return;
+      normal.value = read;
       bodyStatus.value = TodayBodyStatus.ready;
     } catch (error) {
+      if (generation != _generation) return;
       AppLogger.instance.log('Today body failed', tag: 'today', error: error);
       bodyStatus.value = TodayBodyStatus.failed;
     }
 
-    dayNotes.value = await notes;
+    final notesRead = await notes;
+    if (generation != _generation) return;
+    dayNotes.value = notesRead;
     await stress;
     await planRead;
     await momentReads;
     await deletedRead;
-    wearDay.value = await wearRead;
+    final wear = await wearRead;
+    if (generation != _generation) return;
+    wearDay.value = wear;
   }
 
   /// Reads whether the user deleted [dayKey]'s main sleep and can still

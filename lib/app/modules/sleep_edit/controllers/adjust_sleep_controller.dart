@@ -74,6 +74,10 @@ class AdjustSleepController extends GetxController {
   /// How far the axis runs past the strap's times at either end, in minutes.
   static const int axisPadMin = 120;
 
+  /// The minutes one tap on a stepper button, or one snap of a drag, moves a
+  /// handle.
+  static const int stepMin = 5;
+
   /// The session the route named; null when the route carried no id.
   final String? sleepId;
 
@@ -308,16 +312,18 @@ class AdjustSleepController extends GetxController {
         !saved.value;
   }
 
-  /// Moves the bed handle, clamped to the strap's original bounds.
+  /// Moves the bed handle, clamped to the strap's original bounds. A save in
+  /// flight leaves the handles where they are.
   void setStart(int minutes) {
-    if (status.value != LoadStatus.ready) return;
+    if (status.value != LoadStatus.ready || saving.value) return;
     startDraftMin.value = _clampToBounds(minutes);
     _clearSaveReport();
   }
 
-  /// Moves the wake handle, clamped to the strap's original bounds.
+  /// Moves the wake handle, clamped to the strap's original bounds. A save in
+  /// flight leaves the handles where they are.
   void setEnd(int minutes) {
-    if (status.value != LoadStatus.ready) return;
+    if (status.value != LoadStatus.ready || saving.value) return;
     endDraftMin.value = _clampToBounds(minutes);
     _clearSaveReport();
   }

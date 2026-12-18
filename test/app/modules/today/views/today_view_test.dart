@@ -232,6 +232,21 @@ void main() {
     expect(find.text('All normal'), findsNothing);
   });
 
+  testWidgets('the loading frame fits a short screen under the sync strip', (
+    tester,
+  ) async {
+    final fixture = TodayFixture()
+      ..pending = true
+      ..syncRun = Rx(
+        const SyncRunSnapshot(phase: SyncPhase.fetching, progressPct: 0),
+      );
+    await _pump(tester, fixture, size: const Size(360, 700));
+
+    expect(find.text('Syncing strap \u00b7 0%'), findsOneWidget);
+    expect(find.text('RECOVERY'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a failed load draws the error and last good day cards', (
     tester,
   ) async {
@@ -337,7 +352,7 @@ void main() {
     expect(find.text('Wind down'), findsOneWidget);
     expect(find.text('Now'), findsOneWidget);
     expect(find.text('Lights out now'), findsOneWidget);
-    expect(find.text('debt pending'), findsOneWidget);
+    expect(find.text('debt pending'), findsNothing);
     expect(find.text('SLEEP DEBT'), findsOneWidget);
     expect(find.text('Off'), findsOneWidget);
     expect(find.text('1h 55m'), findsOneWidget);
@@ -628,6 +643,24 @@ void main() {
     expect(find.text('Mon 30 Nov'), findsOneWidget);
   });
 
+  testWidgets('a past day redraws its body card when the read lands', (
+    tester,
+  ) async {
+    await _pump(tester, openPencilPastDay());
+    final controller = Get.find<TodayController>();
+    expect(find.byType(TodayBodySkeleton), findsNothing);
+
+    // The page's own Obx does not read the body status on a past day, so
+    // only the card's own subscription can redraw it.
+    controller.bodyStatus.value = TodayBodyStatus.loading;
+    await tester.pump();
+    expect(find.byType(TodayBodySkeleton), findsOneWidget);
+
+    controller.bodyStatus.value = TodayBodyStatus.ready;
+    await tester.pump();
+    expect(find.byType(TodayBodySkeleton), findsNothing);
+  });
+
   testWidgets('a 12 h and imperial choice redraws the past day rows', (
     tester,
   ) async {
@@ -832,7 +865,22 @@ void main() {
     await tester.tap(row);
     await tester.pumpAndSettle();
 
-    expect(Get.currentRoute, Routes.allMetrics);
+    expect(Get.currentRoute, Routes.allMetricsFor(todayKey));
+  });
+
+  testWidgets('All metrics opens on the past day the page shows', (
+    tester,
+  ) async {
+    final past = shiftDayKey(todayKey, -3);
+    await _pumpRouted(tester, openPencilGoodMorning()..initialDayKey = past);
+
+    final row = find.text('All metrics');
+    await tester.ensureVisible(row);
+    await tester.pumpAndSettle();
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+
+    expect(Get.currentRoute, Routes.allMetricsFor(past));
   });
 
   testWidgets('the sleep card opens the night page for the shown day', (
@@ -1095,7 +1143,7 @@ void main() {
       if (strapAlertRegistered) {
         final nudges = MockNudges();
         when(
-          () => nudges.fetchHealthDay(any()),
+          () => nudges.fetchHealthDay(any(), allowFixture: false),
         ).thenAnswer((_) async => Nudges(items: alerts));
         final notes = MockNotes();
         when(

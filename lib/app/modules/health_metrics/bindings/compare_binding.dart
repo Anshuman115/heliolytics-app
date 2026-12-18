@@ -2,7 +2,6 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
-import 'package:heliolytics/app/data/services/health/energy_service.dart';
 import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
@@ -23,7 +22,6 @@ class CompareBinding extends Bindings {
             CompareController.defaultMetricA,
         metricSeries: Get.find<MetricSeriesService>(),
         daily: Get.find<DailyMetricsService>(),
-        energy: Get.find<EnergyService>(),
         healthMetrics: Get.find<HealthMetricsService>(),
         notes: Get.find<NotesService>(),
         connectivity: Get.find<ConnectivityState>(),

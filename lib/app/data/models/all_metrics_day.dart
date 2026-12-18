@@ -18,28 +18,40 @@ class AllMetricsDay {
   const AllMetricsDay({
     required this.dayKey,
     required this.day,
-    required this.energy,
-    required this.recoveryTime,
-    required this.vo2Max,
+    this.energy,
+    this.recoveryTime,
+    this.vo2Max,
     required this.regularity,
     required this.breathing,
-    required this.heartPoints,
-    required this.activeMinutes,
-    required this.distance,
+    this.heartPoints,
+    this.activeMinutes,
+    this.distance,
   });
 
   final String dayKey;
 
   /// The daily summary, or null when the server has no row for the day.
   final DayMetric? day;
-  final EnergyDay energy;
+
+  /// Null means the server does not serve that route yet.
+  final EnergyDay? energy;
 
   /// The hours left before the newest workout is recovered from.
-  final RecoveryTime recoveryTime;
-  final Vo2MaxDay vo2Max;
+  ///
+  /// Null means the server does not serve that route yet.
+  final RecoveryTime? recoveryTime;
+
+  /// Null means the server does not serve that route yet.
+  final Vo2MaxDay? vo2Max;
   final RegularityDay regularity;
   final BreathingDay breathing;
-  final HeartPointsDay heartPoints;
-  final ActiveMinutesDay activeMinutes;
-  final DistanceDay distance;
+
+  /// Null means the server does not serve that route yet.
+  final HeartPointsDay? heartPoints;
+
+  /// Null means the server does not serve that route yet.
+  final ActiveMinutesDay? activeMinutes;
+
+  /// Null means the server does not serve that route yet.
+  final DistanceDay? distance;
 }

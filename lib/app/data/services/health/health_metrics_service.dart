@@ -31,12 +31,14 @@ class HealthMetricsService extends ApiService {
   static const String onYourFeetPath = '/api/on-your-feet';
   static const String habitAgePath = '/api/habit-age';
 
-  Future<Vo2MaxDay> fetchVo2Max(String dayKey) => _fetchDay(
-    path: vo2MaxPath,
-    fixture: 'vo2max',
-    dayKey: dayKey,
-    parse: Vo2MaxDay.fromJson,
-  );
+  Future<Vo2MaxDay> fetchVo2Max(String dayKey, {bool allowFixture = true}) =>
+      _fetchDay(
+        path: vo2MaxPath,
+        fixture: 'vo2max',
+        dayKey: dayKey,
+        allowFixture: allowFixture,
+        parse: Vo2MaxDay.fromJson,
+      );
 
   Future<RegularityDay> fetchRegularity(String dayKey) => _fetchDay(
     path: regularityPath,
@@ -50,26 +52,36 @@ class HealthMetricsService extends ApiService {
     parse: BreathingDay.fromJson,
   );
 
-  Future<HeartPointsDay> fetchHeartPoints(String dayKey) => _fetchDay(
+  Future<HeartPointsDay> fetchHeartPoints(
+    String dayKey, {
+    bool allowFixture = true,
+  }) => _fetchDay(
     path: heartPointsPath,
     fixture: 'heart-points',
     dayKey: dayKey,
+    allowFixture: allowFixture,
     parse: HeartPointsDay.fromJson,
   );
 
-  Future<ActiveMinutesDay> fetchActiveMinutes(String dayKey) => _fetchDay(
+  Future<ActiveMinutesDay> fetchActiveMinutes(
+    String dayKey, {
+    bool allowFixture = true,
+  }) => _fetchDay(
     path: activeMinutesPath,
     fixture: 'active-minutes',
     dayKey: dayKey,
+    allowFixture: allowFixture,
     parse: ActiveMinutesDay.fromJson,
   );
 
-  Future<DistanceDay> fetchDistance(String dayKey) => _fetchDay(
-    path: distancePath,
-    fixture: 'distance',
-    dayKey: dayKey,
-    parse: DistanceDay.fromJson,
-  );
+  Future<DistanceDay> fetchDistance(String dayKey, {bool allowFixture = true}) =>
+      _fetchDay(
+        path: distancePath,
+        fixture: 'distance',
+        dayKey: dayKey,
+        allowFixture: allowFixture,
+        parse: DistanceDay.fromJson,
+      );
 
   Future<FloorsDay> fetchFloors(String dayKey) => _fetchDay(
     path: floorsPath,
@@ -99,9 +111,10 @@ class HealthMetricsService extends ApiService {
     required String dayKey,
     required T Function(Map<String, dynamic>) parse,
     String? fixture,
+    bool allowFixture = true,
   }) async {
     final query = {'date': dayKey};
-    final data = fixture == null
+    final data = fixture == null || !allowFixture
         ? await getJsonObject(path, query: query)
         : await getJsonObjectOrFixture(path, query: query, fixture: fixture);
     return parseModel(path, () => parse(data));

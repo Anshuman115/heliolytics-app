@@ -265,7 +265,7 @@ class _Steppers extends StatelessWidget {
 
   final AdjustSleepController controller;
 
-  static const int stepMin = 5;
+  static const int stepMin = AdjustSleepController.stepMin;
 
   @override
   Widget build(BuildContext context) {

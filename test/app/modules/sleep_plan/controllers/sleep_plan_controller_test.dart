@@ -603,14 +603,152 @@ void main() {
     expect(controller.pageState, SleepPlanPageState.set);
   });
 
-  test('todayWake follows the day type', () async {
+  test('todayOnPlan follows the mask for the day', () async {
     final saturday = await loaded();
     final friday = await loaded(today: sleepFriday);
 
-    expect(saturday.todayWake, '08:00');
     expect(saturday.todayOnPlan, isFalse);
-    expect(friday.todayWake, '06:30');
     expect(friday.todayOnPlan, isTrue);
+  });
+
+  test('Friday night wakes by the weekend time, Sunday night by the weekday '
+      'time', () async {
+    final friday = await loaded(today: sleepFriday);
+    final sunday = await loaded(today: '2026-12-06');
+
+    expect(friday.tonightWake, '08:00');
+    expect(sunday.tonightWake, '06:30');
+  });
+
+  test('a night the mask leaves off is off whatever today is', () async {
+    // 0111111 turns Monday off: Sunday night ends on Monday.
+    final sunday = await loaded(
+      plan: planFixture(daysMask: '0111111', bedtime: null),
+      today: '2026-12-06',
+    );
+    final monday = await loaded(
+      plan: planFixture(daysMask: '0111111'),
+      today: '2026-12-07',
+    );
+
+    expect(sunday.tonightOff, isTrue);
+    expect(sunday.tonightWake, '06:30');
+    expect(monday.tonightOff, isFalse);
+  });
+
+  test('a failed day chip after a landed save never says saved', () async {
+    var calls = 0;
+    when(() => sleep.savePlan(any())).thenAnswer((_) async {
+      calls++;
+      if (calls == 2) {
+        throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: SleepService.planPath,
+        );
+      }
+      return planFixture();
+    });
+    final controller = await loaded();
+    controller.openEditWake();
+    expect(await controller.saveWake(), isTrue);
+    expect(controller.saved.value, isTrue);
+
+    final pending = controller.toggleNight(0);
+
+    expect(controller.saved.value, isFalse);
+    expect(await pending, isFalse);
+    expect(controller.saveFailed.value, isTrue);
+    expect(controller.saved.value, isFalse);
+    expect(controller.pageState, SleepPlanPageState.set);
+  });
+
+  test('a new save clears the goal toast and a landed save', () async {
+    final gate = Completer<SleepPlan>();
+    when(() => sleep.savePlan(any())).thenAnswer((_) => gate.future);
+    final controller = await loaded();
+    await controller.onGoalSaved(480);
+    controller.saved.value = true;
+
+    final pending = controller.toggleNight(1);
+
+    expect(controller.goalSavedMin.value, isNull);
+    expect(controller.saved.value, isFalse);
+    gate.complete(planFixture(daysMask: '1011100'));
+    expect(await pending, isTrue);
+    expect(controller.saved.value, isTrue);
+  });
+
+  test('a retry that fails again keeps the draft for the next retry', () async {
+    final sent = <SleepPlanUpdate>[];
+    var attempts = 0;
+    when(() => sleep.savePlan(any())).thenAnswer((invocation) async {
+      sent.add(invocation.positionalArguments.first as SleepPlanUpdate);
+      if (++attempts < 3) {
+        throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: SleepService.planPath,
+        );
+      }
+      return planFixture(wakeWeekday: '07:00', wakeWeekend: '07:00');
+    });
+    final controller = await loaded();
+    controller.openEditWake();
+    controller.selectWakeTarget(WakeTarget.everyDay);
+    controller.setDraftWake('07:00');
+
+    expect(await controller.saveWake(), isFalse);
+    expect(await controller.retrySave(), isFalse);
+    expect(controller.saveFailed.value, isTrue);
+    expect(controller.saved.value, isFalse);
+    expect(await controller.retrySave(), isTrue);
+
+    expect(sent.map((update) => update.wakeWeekday), everyElement('07:00'));
+    expect(sent.map((update) => update.daysMask), everyElement('1111111'));
+    expect(controller.saveFailed.value, isFalse);
+  });
+
+  test('refreshPlan shows a lead another page saved', () async {
+    final controller = await loaded();
+    when(
+      () => sleep.fetchPlan(),
+    ).thenAnswer((_) async => planFixture(windDownLeadMin: 30));
+
+    await controller.refreshPlan();
+
+    expect(controller.plan.value?.windDownLeadMin, 30);
+    expect(controller.windDownTime, '22:15');
+    expect(controller.pageState, SleepPlanPageState.set);
+  });
+
+  test('a refresh that lands after a save does not overwrite it', () async {
+    final controller = await loaded();
+    final stale = Completer<SleepPlan>();
+    when(() => sleep.fetchPlan()).thenAnswer((_) => stale.future);
+    final refresh = controller.refreshPlan();
+    when(
+      () => sleep.savePlan(any()),
+    ).thenAnswer((_) async => planFixture(daysMask: '1011100'));
+
+    expect(await controller.toggleNight(1), isTrue);
+    stale.complete(planFixture());
+    await refresh;
+
+    expect(controller.plan.value?.daysMask, '1011100');
+  });
+
+  test('a failed refresh keeps the plan shown', () async {
+    final controller = await loaded();
+    when(() => sleep.fetchPlan()).thenThrow(
+      const ApiException(
+        type: ApiFailureType.serverError,
+        path: SleepService.planPath,
+      ),
+    );
+
+    await controller.refreshPlan();
+
+    expect(controller.pageState, SleepPlanPageState.set);
+    expect(controller.plan.value?.bedtime, '22:45');
   });
 
   test('tonight follows the day the sleep ends on, as bedtime does', () async {
@@ -619,6 +757,7 @@ void main() {
     final friday = await loaded(today: sleepFriday);
     expect(friday.tonightWake, '08:00');
     expect(friday.tonightOff, isTrue);
+    expect(planFixture().nextWake(sleepFriday), friday.tonightWake);
 
     final thursday = await loaded(today: '2026-12-03');
     expect(thursday.tonightWake, '06:30');

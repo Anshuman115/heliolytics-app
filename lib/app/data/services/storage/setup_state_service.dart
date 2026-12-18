@@ -3,6 +3,7 @@ import 'package:heliolytics/app/data/models/user_profile.dart';
 import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 import 'package:heliolytics/app/routes/middlewares/setup_gate_middleware.dart';
 
 /// Onboarding and auth-key status for [SetupGateMiddleware].
@@ -55,14 +56,18 @@ class SetupStateService extends GetxService {
   /// The profile saved on this device, for prefilling About you.
   Future<UserProfile?> readProfile() => _profiles.readProfile();
 
-  /// Saves the setup profile and completes onboarding, then moves the app to
-  /// the auth key step.
+  /// Saves the setup profile and completes onboarding, then moves setup
+  /// forward according to whether an auth key is already saved.
   Future<void> saveProfile(UserProfile profile) async {
     backTo = null;
     await _profiles.saveProfile(profile);
     await _profiles.markOnboardingComplete();
     onboardingDone.value = true;
-    _enforce();
+    if (hasKey.value) {
+      _goTo(SetupWizard.first);
+    } else {
+      _enforce();
+    }
   }
 
   /// The auth key saved on this phone, or null when there is none.

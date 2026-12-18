@@ -28,8 +28,10 @@ abstract final class AllMetricsCopy {
   static const String keyboardSpace = 'space';
   static const String keyboardSearch = 'search';
   static const String keyboardNumbers = '123';
+  static const String keyboardLetters = 'ABC';
 
-  static String noResultTitle(String query) => 'No metric called \u201c$query\u201d';
+  static String noResultTitle(String query) =>
+      'No metric called \u201c$query\u201d';
 
   static String savedAgo(int? hours) {
     if (hours == null || hours <= 0) return 'Saved just now';

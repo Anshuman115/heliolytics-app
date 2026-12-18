@@ -15,7 +15,8 @@ import 'package:heliolytics/app/modules/health_metrics/controllers/compare_contr
 import 'package:heliolytics/app/modules/health_metrics/views/compare_copy.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/health_metrics_copy.dart';
 
-/// The two metric pills and the word between them; a tap opens the picker.
+/// The two metric pills and the word between them; a tap opens the picker for
+/// the pill's side.
 class ComparePickers extends StatelessWidget {
   const ComparePickers({
     super.key,
@@ -30,7 +31,7 @@ class ComparePickers extends StatelessWidget {
   /// The metric it compares with.
   final String second;
 
-  final VoidCallback onTap;
+  final ValueChanged<CompareSide> onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -39,7 +40,11 @@ class ComparePickers extends StatelessWidget {
       spacing: TdSize.sp8,
       children: [
         Expanded(
-          child: _PickerPill(name: first, swatch: td.ink, onTap: onTap),
+          child: _PickerPill(
+            name: first,
+            swatch: td.ink,
+            onTap: () => onTap(CompareSide.first),
+          ),
         ),
         Text(
           CompareCopy.versus,
@@ -51,7 +56,11 @@ class ComparePickers extends StatelessWidget {
           ),
         ),
         Expanded(
-          child: _PickerPill(name: second, swatch: td.acx, onTap: onTap),
+          child: _PickerPill(
+            name: second,
+            swatch: td.acx,
+            onTap: () => onTap(CompareSide.second),
+          ),
         ),
       ],
     );
@@ -299,12 +308,20 @@ class _CompareChartPainter extends CustomPainter {
 
 /// The sheet over the scrim: the metric search, the rows and the apply.
 ///
-/// The search filters the sheet's own rows; picking a row reads the pair
-/// again and closes the sheet.
+/// The search filters the sheet's own rows; picking a row sets the metric on
+/// [side], reads the pair again and closes the sheet. The rows scroll when the
+/// screen is too short for them.
 class ComparePickerSheet extends StatefulWidget {
-  const ComparePickerSheet({super.key, required this.controller});
+  const ComparePickerSheet({
+    super.key,
+    required this.controller,
+    required this.side,
+  });
 
   final CompareController controller;
+
+  /// The pill the sheet edits.
+  final CompareSide side;
 
   @override
   State<ComparePickerSheet> createState() => _ComparePickerSheetState();
@@ -323,9 +340,10 @@ class _ComparePickerSheetState extends State<ComparePickerSheet> {
   Widget build(BuildContext context) {
     final td = context.td;
     final controller = widget.controller;
+    final side = widget.side;
     final query = _query.text.trim().toLowerCase();
     final rows = [
-      for (final id in controller.pickerRows)
+      for (final id in controller.pickerRows(side))
         if (query.isEmpty ||
             CompareCopy.metricName(id).toLowerCase().contains(query))
           id,
@@ -374,7 +392,7 @@ class _ComparePickerSheetState extends State<ComparePickerSheet> {
                     ),
                     Text(
                       CompareCopy.pickerCaption(
-                        CompareCopy.metricName(controller.metricA.value),
+                        CompareCopy.metricName(controller.metricOf(side.other)),
                       ),
                       style: TextStyle(
                         fontFamily: TdFont.fontSans,
@@ -422,21 +440,26 @@ class _ComparePickerSheetState extends State<ComparePickerSheet> {
                       controller: _query,
                       onChanged: (_) => setState(() {}),
                     ),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: TdSize.sp10,
-                      children: [
-                        for (final id in rows)
-                          _PickerRow(
-                            id: id,
-                            controller: controller,
-                            onTap: () => controller.pickSecond(id),
-                          ),
-                      ],
+                    Expanded(
+                      child: SingleChildScrollView(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          spacing: TdSize.sp10,
+                          children: [
+                            for (final id in rows)
+                              _PickerRow(
+                                id: id,
+                                picked: controller.metricOf(side) == id,
+                                controller: controller,
+                                onTap: () => controller.pick(side, id),
+                              ),
+                          ],
+                        ),
+                      ),
                     ),
                     _CompareButton(
                       onTap: () =>
-                          controller.pickSecond(controller.metricB.value),
+                          controller.pick(side, controller.metricOf(side)),
                     ),
                   ],
                 ),
@@ -504,18 +527,21 @@ class _SearchField extends StatelessWidget {
 class _PickerRow extends StatelessWidget {
   const _PickerRow({
     required this.id,
+    required this.picked,
     required this.controller,
     required this.onTap,
   });
 
   final String id;
+
+  /// True for the metric the edited pill holds now.
+  final bool picked;
   final CompareController controller;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    final picked = controller.metricB.value == id;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,

@@ -14,7 +14,9 @@ import '../health_metrics_test_support.dart';
 
 Widget _screen(CompareFixture fixture, {bool picking = false}) {
   fixture.put();
-  if (picking) Get.find<CompareController>().openPicker();
+  if (picking) {
+    Get.find<CompareController>().openPicker(CompareSide.second);
+  }
   return const CompareView();
 }
 

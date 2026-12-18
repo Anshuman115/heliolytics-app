@@ -129,6 +129,25 @@ void main() {
       expect(nudges.items.last.value, 88);
     });
 
+    test('allowFixture false leaves a bare 404 unserved', () async {
+      final dio = _dio();
+      DioAdapter(dio: dio).onGet(
+        '$_baseUrl/api/nudges?filter=health&from=$_dayKey&to=$_dayKey',
+        (server) => server.reply(404, null),
+      );
+
+      await expectLater(
+        _service(dio).fetchHealthDay(_dayKey, allowFixture: false),
+        throwsA(
+          isA<ApiException>().having(
+            (error) => error.isUnservedRoute,
+            'isUnservedRoute',
+            isTrue,
+          ),
+        ),
+      );
+    });
+
     test('a server error is not replaced by the fixture', () async {
       final dio = _dio();
       DioAdapter(dio: dio).onGet(

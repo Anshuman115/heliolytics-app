@@ -75,10 +75,26 @@ class MorningSummaryController extends GetxController {
 
   final Rxn<DayNotes> dayNotes = Rxn<DayNotes>();
 
+  StreamSubscription<String>? _sleepChanges;
+
+  /// Bumped by every [load]; a read that finishes after a newer one started,
+  /// even for the same day, writes nothing.
+  int _generation = 0;
+
   @override
   void onInit() {
     super.onInit();
+    _sleepChanges = _sleep.changes.listen((changed) {
+      if (changed != dayKey.value) return;
+      unawaited(load());
+    });
     unawaited(load());
+  }
+
+  @override
+  void onClose() {
+    unawaited(_sleepChanges?.cancel());
+    super.onClose();
   }
 
   /// Moves the page to [day] and reads it again.
@@ -93,20 +109,22 @@ class MorningSummaryController extends GetxController {
   /// Reads the night, the plan behind the dot row and the hand note in
   /// parallel. Only the night read decides the page state.
   Future<void> load() async {
+    final generation = ++_generation;
     status.value = LoadStatus.loading;
     final key = dayKey.value;
-    final notesFuture = _readNotes(key);
-    final planFuture = _readPlan(key);
+    bool stale() => generation != _generation || key != dayKey.value;
+    final notesFuture = _readNotes(stale);
+    final planFuture = _readPlan(stale);
     try {
       final read = await _sleep.fetchMorningSummary(key);
-      if (key != dayKey.value) return;
+      if (stale()) return;
       summary.value = read;
       status.value = LoadStatus.ready;
     } on ApiException {
-      if (key != dayKey.value) return;
+      if (stale()) return;
       status.value = LoadStatus.failed;
     } catch (error) {
-      if (key != dayKey.value) return;
+      if (stale()) return;
       AppLogger.instance.log(
         'Morning summary failed',
         tag: 'morning_summary',
@@ -114,7 +132,7 @@ class MorningSummaryController extends GetxController {
       );
       status.value = LoadStatus.failed;
     }
-    if (key != dayKey.value) return;
+    if (stale()) return;
     await Future.wait([notesFuture, planFuture]);
   }
 
@@ -236,10 +254,10 @@ class MorningSummaryController extends GetxController {
     return hour * 60 + minute;
   }
 
-  Future<void> _readPlan(String key) async {
+  Future<void> _readPlan(bool Function() stale) async {
     try {
       final read = await _sleep.fetchPlan();
-      if (key == dayKey.value) plan.value = read;
+      if (!stale()) plan.value = read;
     } catch (error) {
       AppLogger.instance.log(
         'Morning summary plan failed',
@@ -249,10 +267,10 @@ class MorningSummaryController extends GetxController {
     }
   }
 
-  Future<void> _readNotes(String key) async {
+  Future<void> _readNotes(bool Function() stale) async {
     try {
-      final notes = await _notes.fetchDay(key);
-      if (key == dayKey.value) dayNotes.value = notes;
+      final notes = await _notes.fetchDay(dayKey.value);
+      if (!stale()) dayNotes.value = notes;
     } catch (error) {
       AppLogger.instance.log(
         'Morning summary notes failed',

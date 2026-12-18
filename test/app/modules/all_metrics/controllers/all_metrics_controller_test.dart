@@ -2,7 +2,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
+import 'package:heliolytics/app/data/models/all_metrics_day.dart';
+import 'package:heliolytics/app/data/models/breathing_day.dart';
+import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
+import 'package:heliolytics/app/data/models/regularity_day.dart';
 import 'package:heliolytics/app/modules/all_metrics/controllers/all_metrics_controller.dart';
 import 'package:heliolytics/app/modules/all_metrics/views/all_metrics_copy.dart';
 
@@ -119,6 +123,71 @@ void main() {
     expect(AllMetricsCopy.unit(AllMetricId.distance), 'mi');
   });
 
+  test('routes the server does not serve hide their rows', () async {
+    final fixture = AllMetricsFixture()
+      ..day = const AllMetricsDay(
+        dayKey: allMetricsDayKey,
+        day: DayMetric(
+          dayKey: allMetricsDayKey,
+          steps: 11240,
+          sleepScore: 86,
+          dayCaloriesKcal: 2480,
+          trainingLoad: 12.4,
+          readiness: 78,
+        ),
+        regularity: RegularityDay(dayKey: allMetricsDayKey, index: 82),
+        breathing: BreathingDay(dayKey: allMetricsDayKey, perHour: 3),
+      );
+    final controller = fixture.put();
+    await controller.load();
+
+    final groups = {
+      for (final view in controller.visibleGroups) view.group: view.rows,
+    };
+    expect(groups[AllMetricGroup.recovery], [AllMetricId.recovery]);
+    expect(groups[AllMetricGroup.activity], [
+      AllMetricId.steps,
+      AllMetricId.calories,
+      AllMetricId.load,
+    ]);
+    expect(controller.isServed(AllMetricId.energy), isFalse);
+    expect(controller.isServed(AllMetricId.recoveryTime), isFalse);
+    expect(controller.isServed(AllMetricId.vo2Max), isFalse);
+    expect(controller.isServed(AllMetricId.heartPoints), isFalse);
+    expect(controller.isServed(AllMetricId.activeMinutes), isFalse);
+    expect(controller.isServed(AllMetricId.distance), isFalse);
+    expect(controller.valueFor(AllMetricId.energy), isNull);
+    expect(controller.bandFor(AllMetricId.vo2Max), isNull);
+    expect(controller.valueFor(AllMetricId.steps), '11,240');
+
+    controller.setQuery('energy');
+    expect(controller.visibleGroups, isEmpty);
+    expect(controller.pageState, AllMetricsPageState.noResults);
+  });
+
+  test('served rows show their values in visibleGroups', () async {
+    final controller = AllMetricsFixture().put();
+    await controller.load();
+
+    final rows = [
+      for (final view in controller.visibleGroups) ...view.rows,
+    ];
+    expect(rows, containsAll([
+      AllMetricId.energy,
+      AllMetricId.recoveryTime,
+      AllMetricId.vo2Max,
+      AllMetricId.heartPoints,
+      AllMetricId.activeMinutes,
+      AllMetricId.distance,
+    ]));
+    expect(controller.valueFor(AllMetricId.energy), '64');
+    expect(controller.valueFor(AllMetricId.recoveryTime), '9');
+    expect(controller.valueFor(AllMetricId.vo2Max), '46');
+    expect(controller.valueFor(AllMetricId.heartPoints), '38');
+    expect(controller.valueFor(AllMetricId.activeMinutes), '46');
+    expect(controller.valueFor(AllMetricId.distance), '8.4');
+  });
+
   test('the row values and bands match the OpenPencil frame', () async {
     final fixture = AllMetricsFixture();
     final controller = fixture.put();
@@ -139,10 +208,7 @@ void main() {
 
     expect(controller.bandFor(AllMetricId.recovery), AllMetricBand.good);
     expect(controller.bandFor(AllMetricId.energy), AllMetricBand.fair);
-    expect(
-      controller.bandFor(AllMetricId.recoveryTime),
-      AllMetricBand.fair,
-    );
+    expect(controller.bandFor(AllMetricId.recoveryTime), AllMetricBand.fair);
     expect(controller.bandFor(AllMetricId.heartPoints), AllMetricBand.fair);
     expect(controller.bandFor(AllMetricId.load), AllMetricBand.fair);
     expect(controller.bandFor(AllMetricId.steps), AllMetricBand.good);
@@ -192,4 +258,41 @@ void main() {
     expect(controller.searchFocused.value, isFalse);
     expect(controller.pageState, AllMetricsPageState.groupedList);
   });
+
+  test(
+    'the search focuses from an empty query once the day has loaded',
+    () async {
+      final fixture = AllMetricsFixture();
+      final controller = fixture.put();
+
+      controller.focusSearch();
+      expect(controller.searchFocused.value, isFalse);
+
+      await controller.load();
+      controller.focusSearch();
+
+      expect(controller.searchFocused.value, isTrue);
+      expect(controller.query.value, isEmpty);
+      expect(controller.pageState, AllMetricsPageState.groupedList);
+
+      controller.unfocusSearch();
+
+      expect(controller.searchFocused.value, isFalse);
+    },
+  );
+
+  test(
+    'opening one group from the collapsed state leaves the others closed',
+    () async {
+      final fixture = AllMetricsFixture()..collapsedAll = true;
+      final controller = fixture.put();
+      await controller.load();
+
+      controller.toggleGroup(AllMetricGroup.body);
+
+      expect(controller.isCollapsed(AllMetricGroup.body), isFalse);
+      expect(controller.isCollapsed(AllMetricGroup.recovery), isTrue);
+      expect(controller.pageState, AllMetricsPageState.groupedList);
+    },
+  );
 }

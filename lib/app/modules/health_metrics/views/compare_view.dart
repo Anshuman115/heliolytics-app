@@ -22,7 +22,7 @@ import 'package:heliolytics/app/modules/health_metrics/views/time_to_recover_cop
 import 'package:heliolytics/app/modules/shell/controllers/shell_nav_controller.dart';
 
 /// Health metrics › Compare: two metrics over a period, the days they moved
-/// together and the sheet that picks the second metric.
+/// together and the sheet that picks either metric.
 class CompareView extends GetView<CompareController> {
   const CompareView({super.key});
 
@@ -72,7 +72,10 @@ class CompareView extends GetView<CompareController> {
               ),
             ),
             if (controller.pickerOpen.value)
-              ComparePickerSheet(controller: controller),
+              ComparePickerSheet(
+                controller: controller,
+                side: controller.pickerSide.value,
+              ),
           ],
         ),
       );
@@ -218,6 +221,7 @@ class CompareView extends GetView<CompareController> {
     final states = controller.dotStates;
     final noOverlap = state == ComparePageState.noOverlap;
     return MetricDotsCard(
+      caption: CompareCopy.historyCaption(controller.range.value.days),
       legend: noOverlap
           ? const [
               (label: CompareCopy.legendBoth, kind: DotKind.good),

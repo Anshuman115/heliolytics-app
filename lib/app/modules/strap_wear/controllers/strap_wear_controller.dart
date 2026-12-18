@@ -104,6 +104,9 @@ class StrapWearController extends GetxController {
   final Rxn<DateTime> lastSyncAt = Rxn<DateTime>();
   final Rx<String> strapLabel = Rx<String>('');
 
+  /// Whether the part-day banner shows why instead of the scoring floor.
+  final RxBool whyOpen = false.obs;
+
   /// The hero caption, e.g. `HELIO ..A3F2`.
   String get heroLabel => strapLabel.value;
 
@@ -157,6 +160,40 @@ class StrapWearController extends GetxController {
   bool get noData {
     final day = _shownDay;
     return day != null && day.wornMin == null;
+  }
+
+  /// Shows or hides the part-day evidence on the banner.
+  void togglePartDayWhy() => whyOpen.toggle();
+
+  /// Minutes today in segments of [state], from the shown day.
+  int _minutesIn(String state) {
+    var total = 0;
+    for (final segment in _shownDay?.segments ?? const <WearSegment>[]) {
+      if (segment.state == state) {
+        total += _minutesBetween(segment.start, segment.end);
+      }
+    }
+    return total;
+  }
+
+  /// Off-wrist minutes across today's segments.
+  int get offTodayMin => _minutesIn('off');
+
+  /// Charging minutes across today's segments.
+  int get chargingTodayMin => _minutesIn('charging');
+
+  /// Minutes from midnight to the latest segment end that no segment covers:
+  /// no wear evidence, neither off nor worn.
+  int get gapTodayMin {
+    final segments = _shownDay?.segments ?? const <WearSegment>[];
+    var covered = 0;
+    var end = 0;
+    for (final segment in segments) {
+      covered += _minutesBetween(segment.start, segment.end);
+      final to = _toMinutes(segment.end);
+      if (to > end) end = to;
+    }
+    return end > covered ? end - covered : 0;
   }
 
   /// The state OpenPencil draws. The first match wins:
@@ -267,6 +304,7 @@ class StrapWearController extends GetxController {
   Future<void> load() {
     final generation = ++_generation;
     status.value = LoadStatus.loading;
+    whyOpen.value = false;
     return _load(generation);
   }
 

@@ -8,6 +8,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:heliolytics/app/core/theme/td_theme.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
+import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/user_profile.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
@@ -141,6 +142,61 @@ void main() {
     expect(Get.currentRoute, Routes.auth);
     expect(find.text('Enter your'), findsOneWidget);
     verify(() => services.profileService.submitProfile(any())).called(1);
+  });
+
+  testWidgets('saving About you with a retained key starts the strap setup', (
+    tester,
+  ) async {
+    size(tester);
+    start(onboarded: false, key: true);
+    await tester.pumpWidget(app(Routes.setupAboutYou));
+    await tester.pumpAndSettle();
+
+    final controller = Get.find<SetupController>();
+    controller.setName('Ada');
+    controller.setBirthDate('1990-01-01');
+    controller.setSex(UserProfile.female);
+    controller.setHeight('170');
+    controller.setWeight('65');
+    await tester.pump();
+
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+
+    expect(await profiles.isOnboardingComplete(), isTrue);
+    expect(Get.currentRoute, SetupWizard.first);
+    expect(Get.currentRoute, isNot(Routes.auth));
+    expect(Get.currentRoute, isNot(Routes.home));
+  });
+
+  testWidgets('Back can deliberately reopen About you with a saved key', (
+    tester,
+  ) async {
+    size(tester);
+    start(onboarded: true, key: true);
+    await tester.pumpWidget(app(SetupWizard.first));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(TdIcons.chevronLeft));
+    await tester.pumpAndSettle();
+    expect(Get.currentRoute, Routes.auth);
+
+    await tester.tap(find.byIcon(TdIcons.chevronLeft));
+    await tester.pumpAndSettle();
+    expect(Get.currentRoute, Routes.setupAboutYou);
+    expect(find.text('Tell us'), findsOneWidget);
+
+    final controller = Get.find<SetupController>();
+    controller.setName('Ada');
+    controller.setBirthDate('1990-01-01');
+    controller.setSex(UserProfile.female);
+    controller.setHeight('170');
+    controller.setWeight('65');
+    await tester.pump();
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+
+    expect(Get.currentRoute, SetupWizard.first);
   });
 
   testWidgets('first run goes Welcome, About you, Auth key, Bluetooth', (

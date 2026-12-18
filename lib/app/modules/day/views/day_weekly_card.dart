@@ -1,125 +1,216 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
+import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/td_card.dart';
+import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/modules/day/controllers/day_controller.dart';
 import 'package:heliolytics/app/modules/day/views/day_bars.dart';
 
-/// The weekly load card: the caption and period control, seven bars and their
-/// weekday initials. The no-trend state replaces the chart with its message.
+/// The load card: the caption and period control, the bars of the selected
+/// range and their labels. A range without a trend replaces the chart with its
+/// message.
 class DayWeeklyCard extends StatelessWidget {
   const DayWeeklyCard({super.key, required this.controller});
 
   final DayController controller;
 
+  static String _caption(TrendPeriod period) => switch (period) {
+    TrendPeriod.month => '30-DAY LOAD',
+    TrendPeriod.sixMonths => '6-MONTH LOAD',
+    _ => 'WEEKLY LOAD',
+  };
+
+  static String _pillLabel(TrendPeriod period) => switch (period) {
+    TrendPeriod.month => 'M',
+    TrendPeriod.sixMonths => '6M',
+    _ => 'W',
+  };
+
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
     final state = controller.pageState;
-    return TdCard(
-      padding: const EdgeInsets.symmetric(
-        horizontal: TdSize.sp18,
-        vertical: TdSize.sp10,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: TdSize.sp6,
-        children: [
-          Row(
-            children: [
-              Text(
-                'WEEKLY LOAD',
-                style: TextStyle(
-                  fontFamily: TdFont.fontSans,
-                  fontSize: TdSize.fsCaption,
-                  fontWeight: TdWeight.fwMedium,
-                  color: colors.mut,
-                  letterSpacing: TdSize.lsCaps,
+    return Obx(() {
+      final period = controller.period.value;
+      return TdCard(
+        padding: const EdgeInsets.symmetric(
+          horizontal: TdSize.sp18,
+          vertical: TdSize.sp10,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: TdSize.sp6,
+          children: [
+            Row(
+              children: [
+                Text(
+                  _caption(period),
+                  style: TextStyle(
+                    fontFamily: TdFont.fontSans,
+                    fontSize: TdSize.fsCaption,
+                    fontWeight: TdWeight.fwMedium,
+                    color: colors.mut,
+                    letterSpacing: TdSize.lsCaps,
+                  ),
                 ),
-              ),
-              const Spacer(),
-              const _PeriodControl(),
-            ],
-          ),
-          if (state == DayPageState.noTrend)
-            const _EmptyTrend()
-          else if (state == DayPageState.needsProfile)
-            DayBars(
-              values: controller.weeklyBars,
-              barWidth: TdSize.sp26,
-              chartHeight: TdSize.sp40 + TdSize.sp14,
-              minHeight: TdSize.sp28,
-              maxHeight: TdSize.sp40 + TdSize.sp12,
-              barColor: colors.dim,
-            )
-          else
-            DayBars(
-              values: controller.weeklyBars,
-              barWidth: TdSize.sp26,
-              minHeight: TdSize.sp16,
-              barColor: colors.dim,
+                const Spacer(),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: TdSize.sp3,
+                  children: [
+                    for (final option in DayController.periods)
+                      _PeriodPill(
+                        label: _pillLabel(option),
+                        active: option == period,
+                        onTap: () => controller.selectPeriod(option),
+                      ),
+                  ],
+                ),
+              ],
             ),
-          if (state != DayPageState.noTrend)
-            _DayLabels(initials: controller.weeklyDayInitials),
-        ],
-      ),
-    );
+            ..._body(colors, state, period),
+          ],
+        ),
+      );
+    });
   }
-}
 
-class _PeriodControl extends StatelessWidget {
-  const _PeriodControl();
+  List<Widget> _body(TdColors colors, DayPageState state, TrendPeriod period) {
+    if (period != TrendPeriod.week) {
+      return _rangeBody(colors, period);
+    }
+    if (state == DayPageState.noTrend) return const [_EmptyTrend()];
+    return [
+      if (state == DayPageState.needsProfile)
+        DayBars(
+          values: controller.weeklyBars,
+          barWidth: TdSize.sp26,
+          chartHeight: TdSize.sp40 + TdSize.sp14,
+          minHeight: TdSize.sp28,
+          maxHeight: TdSize.sp40 + TdSize.sp12,
+          barColor: colors.dim,
+        )
+      else
+        DayBars(
+          values: controller.weeklyBars,
+          barWidth: TdSize.sp26,
+          minHeight: TdSize.sp16,
+          barColor: colors.dim,
+        ),
+      _DayLabels(initials: controller.weeklyDayInitials),
+    ];
+  }
 
-  @override
-  Widget build(BuildContext context) {
-    return const Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: TdSize.sp3,
-      children: [
-        _PeriodPill(label: 'W', active: true),
-        _PeriodPill(label: 'M'),
-        _PeriodPill(label: '6M'),
-      ],
-    );
+  /// The M and 6M body: the range bars with their first and last day, or the
+  /// loading, failed or empty message.
+  List<Widget> _rangeBody(TdColors colors, TrendPeriod period) {
+    switch (controller.periodStatus.value) {
+      case LoadStatus.loading:
+        return const [_EmptyTrend(title: 'Loading…', subtitle: null)];
+      case LoadStatus.failed:
+        return const [
+          _EmptyTrend(
+            title: "Couldn't load this range.",
+            subtitle: 'Tap it again to retry.',
+          ),
+        ];
+      case LoadStatus.ready:
+        break;
+    }
+    final range = controller.periodRange;
+    if (!controller.periodHasTrend || range == null) {
+      return const [_EmptyTrend(subtitle: 'Load builds over time.')];
+    }
+    return [
+      DayBars(
+        values: controller.periodBars,
+        barWidth: period == TrendPeriod.month ? TdSize.sp6 : TdSize.sp16,
+        minHeight: TdSize.sp16,
+        barColor: colors.dim,
+      ),
+      _RangeLabels(from: range.from, to: range.to),
+    ];
   }
 }
 
 class _PeriodPill extends StatelessWidget {
-  const _PeriodPill({required this.label, this.active = false});
+  const _PeriodPill({
+    required this.label,
+    required this.active,
+    required this.onTap,
+  });
 
   final String label;
   final bool active;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: TdSize.sp9,
-        vertical: TdSize.sp4,
-      ),
-      decoration: BoxDecoration(
-        color: active ? colors.ac : null,
-        borderRadius: BorderRadius.circular(TdSize.rPill),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontFamily: TdFont.fontSans,
-          fontSize: TdSize.fsCaption,
-          fontWeight: TdWeight.fwBold,
-          color: active ? colors.onac : colors.mut,
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: TdSize.sp9,
+          vertical: TdSize.sp4,
+        ),
+        decoration: BoxDecoration(
+          color: active ? colors.ac : null,
+          borderRadius: BorderRadius.circular(TdSize.rPill),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontFamily: TdFont.fontSans,
+            fontSize: TdSize.fsCaption,
+            fontWeight: TdWeight.fwBold,
+            color: active ? colors.onac : colors.mut,
+          ),
         ),
       ),
     );
   }
 }
 
+class _RangeLabels extends StatelessWidget {
+  const _RangeLabels({required this.from, required this.to});
+
+  final String from;
+  final String to;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.td;
+    final style = TextStyle(
+      fontFamily: TdFont.fontSans,
+      fontSize: TdSize.fsXs,
+      fontWeight: TdWeight.fwRegular,
+      color: colors.mut,
+    );
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(from, style: style),
+        Text(to, style: style),
+      ],
+    );
+  }
+}
+
 class _EmptyTrend extends StatelessWidget {
-  const _EmptyTrend();
+  const _EmptyTrend({
+    this.title = 'No trend data yet.',
+    this.subtitle = 'Load builds over the week.',
+  });
+
+  final String title;
+  final String? subtitle;
 
   @override
   Widget build(BuildContext context) {
@@ -134,7 +225,7 @@ class _EmptyTrend extends StatelessWidget {
           spacing: TdSize.sp4,
           children: [
             Text(
-              'No trend data yet.',
+              title,
               style: TextStyle(
                 fontFamily: TdFont.fontSans,
                 fontSize: TdSize.fsLabel,
@@ -142,15 +233,16 @@ class _EmptyTrend extends StatelessWidget {
                 color: colors.mut,
               ),
             ),
-            Text(
-              'Load builds over the week.',
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsXs,
-                fontWeight: TdWeight.fwRegular,
-                color: colors.dim,
+            if (subtitle != null)
+              Text(
+                subtitle!,
+                style: TextStyle(
+                  fontFamily: TdFont.fontSans,
+                  fontSize: TdSize.fsXs,
+                  fontWeight: TdWeight.fwRegular,
+                  color: colors.dim,
+                ),
               ),
-            ),
           ],
         ),
       ),

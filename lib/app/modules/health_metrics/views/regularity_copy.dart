@@ -14,6 +14,9 @@ abstract final class RegularityCopy {
 
   // The hero.
   static const String indexCaption = 'REGULARITY \u00b7 LAST 7 NIGHTS';
+  static const String monthCaption = 'REGULARITY \u00b7 LAST 30 NIGHTS';
+  static const String sixMonthsCaption = 'REGULARITY \u00b7 LAST 6 MONTHS';
+  static const String yearCaption = 'REGULARITY \u00b7 LAST 12 MONTHS';
   static const String atLabel = 'AT';
   static const String unit = '/100';
 
@@ -31,6 +34,19 @@ abstract final class RegularityCopy {
   static String asleepBy(String clock) => '$asleepByPrefix$clock';
 
   static String upAt(String clock) => '$upAtPrefix$clock';
+
+  // The range pages (M, 6M, Y).
+  static const String byNight = 'BY NIGHT';
+  static const String byWeek = 'BY WEEK';
+  static const String gapsNights =
+      'Blank bars are nights without a regularity score.';
+  static const String gapsWeeks =
+      'Weekly average score. Blank bars are weeks with none.';
+  static const String noScores = 'No regularity scores';
+  static const String needsWear = 'Wear the strap overnight to score them.';
+
+  /// `20 of 26 weeks`: the weeks of a 6M or Y range that have a score.
+  static String weeksCount(int weeks, int of) => '$weeks of $of weeks';
 
   // The 30-night card.
   static const String dotsCaption = 'LAST 30 NIGHTS';

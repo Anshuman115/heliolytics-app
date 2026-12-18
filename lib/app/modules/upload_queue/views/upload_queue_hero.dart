@@ -63,6 +63,8 @@ class UploadQueueHero extends StatelessWidget {
   Widget _body(TdColors colors) {
     final chip = _chip();
     final foot = _foot();
+    final blocked = state == UploadQueueState.blocked;
+    final count = blocked ? controller.blockedParts : controller.nightsLeft;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp12,
@@ -73,7 +75,7 @@ class UploadQueueHero extends StatelessWidget {
           children: [
             ...[
               Text(
-                '${controller.nightsLeft}',
+                '$count',
                 style: TextStyle(
                   fontFamily: TdFont.fontSans,
                   fontSize: TdSize.fsHero,
@@ -86,16 +88,12 @@ class UploadQueueHero extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _unit(
-                    colors,
-                    UploadQueueCopy.nightsUnit(controller.nightsLeft),
-                  ),
-                  _unit(
-                    colors,
-                    state == UploadQueueState.uploading
-                        ? UploadQueueCopy.leftWord
-                        : UploadQueueCopy.waitingWord,
-                  ),
+                  _unit(colors, UploadQueueCopy.nightsUnit(count)),
+                  _unit(colors, switch (state) {
+                    UploadQueueState.uploading => UploadQueueCopy.leftWord,
+                    UploadQueueState.blocked => UploadQueueCopy.blockedWord,
+                    _ => UploadQueueCopy.waitingWord,
+                  }),
                 ],
               ),
             ],
@@ -145,6 +143,10 @@ class UploadQueueHero extends StatelessWidget {
   );
 
   Widget _chip() => switch (state) {
+    UploadQueueState.blocked => const TdPill(
+      label: UploadQueueCopy.chipNotSent,
+      icon: TdIcons.circleAlert,
+    ),
     UploadQueueState.uploading => const TdPill(
       label: UploadQueueCopy.chipUploading,
       icon: TdIcons.loader,
@@ -172,6 +174,7 @@ class UploadQueueHero extends StatelessWidget {
   };
 
   String? _foot() => switch (state) {
+    UploadQueueState.blocked => UploadQueueCopy.kept(controller.blockedBytes),
     UploadQueueState.uploading => UploadQueueCopy.sizeOf(
       controller.sentBytes,
       controller.totalBytes,

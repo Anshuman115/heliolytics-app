@@ -14,12 +14,15 @@ import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/hr_sample.dart';
+import 'package:heliolytics/app/data/models/trend_metric_summaries.dart';
+import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/models/user_profile.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
+import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 
@@ -70,6 +73,7 @@ class DayController extends GetxController {
     required AuthKeyStorage auth,
     required NotesService notes,
     required SleepService sleep,
+    required TrendsService trends,
     DateTime Function()? now,
   }) : _metrics = metrics,
        _activities = activities,
@@ -78,9 +82,18 @@ class DayController extends GetxController {
        _auth = auth,
        _notes = notes,
        _sleep = sleep,
+       _trends = trends,
        _now = now ?? DateTime.now;
 
+  /// The ranges the weekly load card offers: W, M and 6M.
+  static const List<TrendPeriod> periods = [
+    TrendPeriod.week,
+    TrendPeriod.month,
+    TrendPeriod.sixMonths,
+  ];
+
   static final DateFormat _dayTitle = DateFormat('EEE d MMM');
+  static final DateFormat _rangeDay = DateFormat('d MMM');
   static final DateFormat _weekday = DateFormat('E');
 
   /// The day this page shows.
@@ -93,9 +106,11 @@ class DayController extends GetxController {
   final AuthKeyStorage _auth;
   final NotesService _notes;
   final SleepService _sleep;
+  final TrendsService _trends;
   final DateTime Function() _now;
 
   StreamSubscription<String>? _sleepChanges;
+  int _periodRequest = 0;
 
   /// The slot this row draws its handwritten line from.
   static const String noteSlot = 'day-details.day';
@@ -120,6 +135,12 @@ class DayController extends GetxController {
   final RxBool hrMissing = true.obs;
   final RxBool strainSheetOpen = false.obs;
 
+  /// The load card's range. W reads the days already loaded; M and 6M read
+  /// the Trends load frame ending on [dayKey].
+  final Rx<TrendPeriod> period = TrendPeriod.week.obs;
+  final Rx<LoadStatus> periodStatus = LoadStatus.ready.obs;
+  final Rxn<MetricTrendSummary> periodTrend = Rxn<MetricTrendSummary>();
+
   HrZoneBreakdown _zones = computeHrZones(const <HeartRateSample>[]);
 
   @override
@@ -141,6 +162,10 @@ class DayController extends GetxController {
   /// Loads the day, its history, heart rate, activities and phone state.
   Future<void> load() async {
     status.value = LoadStatus.loading;
+    _periodRequest++;
+    period.value = TrendPeriod.week;
+    periodStatus.value = LoadStatus.ready;
+    periodTrend.value = null;
     day.value = null;
     dayNotes.value = null;
     final notes = _readNotes();
@@ -149,16 +174,13 @@ class DayController extends GetxController {
     hrMissing.value = true;
     _zones = computeHrZones(const <HeartRateSample>[]);
     try {
-      final responses = await Future.wait<Object?>(
-        [
-          _metrics.fetchRange(from: shiftDayKey(dayKey, -30), to: dayKey),
-          _series.fetchHeartRateForDay(dayKey),
-          _activities.fetchDay(dayKey),
-          _readProfile(),
-          _readBattery(),
-        ],
-        eagerError: true,
-      );
+      final responses = await Future.wait<Object?>([
+        _metrics.fetchRange(from: shiftDayKey(dayKey, -30), to: dayKey),
+        _series.fetchHeartRateForDay(dayKey),
+        _activities.fetchDay(dayKey),
+        _readProfile(),
+        _readBattery(),
+      ], eagerError: true);
       final days = responses[0]! as List<DayMetric>;
       final heartRate = responses[1]! as List<HeartRateSample>;
       final activityList = responses[2]! as List<ActivityMetric>;
@@ -286,12 +308,58 @@ class DayController extends GetxController {
     for (var i = 6; i >= 0; i--) _loadOn(shiftDayKey(dayKey, -i)),
   ];
 
+  /// Switches the load card's range. M and 6M read their load frame; a
+  /// failed read can be retried by selecting the range again. A reply for a
+  /// range the user has left is dropped.
+  Future<void> selectPeriod(TrendPeriod next) async {
+    if (period.value == next && periodStatus.value != LoadStatus.failed) return;
+    final request = ++_periodRequest;
+    period.value = next;
+    periodTrend.value = null;
+    if (next == TrendPeriod.week) {
+      periodStatus.value = LoadStatus.ready;
+      return;
+    }
+    periodStatus.value = LoadStatus.loading;
+    try {
+      final summary = await _trends.loadTrend(dayKey: dayKey, period: next);
+      if (request != _periodRequest) return;
+      periodTrend.value = summary;
+      periodStatus.value = LoadStatus.ready;
+    } catch (_) {
+      if (request != _periodRequest) return;
+      periodStatus.value = LoadStatus.failed;
+    }
+  }
+
+  /// The bars of the selected range, oldest first: seven days for W, thirty
+  /// days for M and twelve fifteen-day averages for 6M.
+  List<double?> get periodBars => period.value == TrendPeriod.week
+      ? weeklyBars
+      : [
+          for (final point in periodTrend.value?.points ?? const <TrendPoint>[])
+            point.value,
+        ];
+
+  /// Whether the loaded M or 6M range has at least two days with a load.
+  bool get periodHasTrend =>
+      (periodTrend.value?.dailyValues.whereType<double>().length ?? 0) >= 2;
+
+  /// The first and last day the M or 6M bars cover, as `3 Nov`; null until
+  /// the range is read.
+  ({String from, String to})? get periodRange {
+    final points = periodTrend.value?.points;
+    if (points == null || points.isEmpty) return null;
+    return (
+      from: _rangeDay.format(dayKeyToDate(points.first.fromDayKey)),
+      to: _rangeDay.format(dayKeyToDate(points.last.toDayKey)),
+    );
+  }
+
   /// The first letter of each weekly bar's weekday, oldest first.
   List<String> get weeklyDayInitials => [
     for (var i = 6; i >= 0; i--)
-      _weekday
-          .format(dayKeyToDate(shiftDayKey(dayKey, -i)))
-          .substring(0, 1),
+      _weekday.format(dayKeyToDate(shiftDayKey(dayKey, -i))).substring(0, 1),
   ];
 
   String get zonesLowText => _zoneText(_zoneSeconds(1, 3));

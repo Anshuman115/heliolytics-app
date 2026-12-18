@@ -141,14 +141,17 @@ class TdTopBar extends StatelessWidget {
         statusText,
         _tap(onInfo, Icon(TdIcons.info, size: _iconSize, color: colors.mut)),
       ], TdSize.sp6),
+      // Every entry of this kind is drawn only with its callback, so the bar
+      // never shows an icon that does nothing.
       TopBarKind.trendsEntries => _row([
-        _entry(
-          colors,
-          icon: TdIcons.calendarDays,
-          size: 30,
-          radius: TdSize.rPill,
-          onTap: onRecaps,
-        ),
+        if (onRecaps != null)
+          _entry(
+            colors,
+            icon: TdIcons.calendarDays,
+            size: 30,
+            radius: TdSize.rPill,
+            onTap: onRecaps,
+          ),
         if (onBoard != null)
           _entry(
             colors,
@@ -159,14 +162,16 @@ class TdTopBar extends StatelessWidget {
           ),
         dot,
         statusText,
-        _tap(onInfo, Icon(TdIcons.info, size: _iconSize, color: colors.mut)),
-        _entry(
-          colors,
-          icon: TdIcons.tags,
-          size: 28,
-          radius: TdSize.rTile,
-          onTap: onTagInsights,
-        ),
+        if (onInfo != null)
+          _tap(onInfo, Icon(TdIcons.info, size: _iconSize, color: colors.mut)),
+        if (onTagInsights != null)
+          _entry(
+            colors,
+            icon: TdIcons.tags,
+            size: 28,
+            radius: TdSize.rTile,
+            onTap: onTagInsights,
+          ),
       ], TdSize.sp6),
       TopBarKind.todayBell => _row([
         _entry(

@@ -22,7 +22,10 @@ class YouProfileHero extends StatelessWidget {
   static const double _avatarSize = TdSize.sp40 + TdSize.sp6;
   static const double _editSize = TdSize.sp28;
 
-  static void _openProfileEdit() => Get.toNamed<void>(Routes.profileEdit);
+  static Future<void> _openProfileEdit(YouController controller) async {
+    await Get.toNamed<void>(Routes.profileEdit);
+    await controller.retryProfile();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -81,14 +84,14 @@ class YouProfileHero extends StatelessWidget {
           ),
           if (!empty) _TodayScores(controller: controller),
           if (empty)
-            const TdPill(
+            TdPill(
               label: YouCopy.add,
               icon: TdIcons.plus,
               size: PillSize.action,
-              onTap: _openProfileEdit,
+              onTap: () => _openProfileEdit(controller),
             )
           else
-            const _EditButton(onTap: _openProfileEdit),
+            _EditButton(onTap: () => _openProfileEdit(controller)),
         ],
       ),
     );

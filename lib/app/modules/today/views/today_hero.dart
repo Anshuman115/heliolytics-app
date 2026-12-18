@@ -44,7 +44,10 @@ class TodayHero extends StatelessWidget {
   bool get _learning => mode == TodayHeroMode.learning;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      TodayObx(controller: controller, builder: _build);
+
+  Widget _build(BuildContext context) {
     final td = context.td;
     final note = switch (mode) {
       TodayHeroMode.score => controller.note,

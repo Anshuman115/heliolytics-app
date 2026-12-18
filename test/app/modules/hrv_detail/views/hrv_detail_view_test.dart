@@ -1,19 +1,24 @@
 // ignore_for_file: deprecated_member_use
 
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/theme/td_theme.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
+import 'package:heliolytics/app/data/models/health_sample.dart';
+import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/td_nav.dart';
 import 'package:heliolytics/app/modules/hrv_detail/controllers/hrv_detail_controller.dart';
 import 'package:heliolytics/app/modules/hrv_detail/views/hrv_detail_chart.dart';
 import 'package:heliolytics/app/modules/hrv_detail/views/hrv_detail_copy.dart';
+import 'package:heliolytics/app/modules/hrv_detail/views/hrv_detail_header.dart';
 import 'package:heliolytics/app/modules/hrv_detail/views/hrv_detail_view.dart';
 import 'package:heliolytics/app/modules/shell/controllers/shell_nav_controller.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
@@ -60,10 +65,13 @@ void main() {
   setUpAll(() async {
     await loadOpenPencilFonts();
     registerFallbackValue(NavTab.today);
+    registerFallbackValue(TrendPeriod.day);
   });
   tearDown(resetGetx);
 
-  testWidgets('a served day draws the line and its three tiles', (tester) async {
+  testWidgets('a served day draws the line and its three tiles', (
+    tester,
+  ) async {
     await _pump(tester, Fixture());
     expect(find.byType(HrvLineChart), findsOneWidget);
     expect(find.text(HrvDetailCopy.failedTitle), findsNothing);
@@ -211,5 +219,248 @@ void main() {
 
     expect(controller.scrubbing, isFalse);
     expect(controller.scrubBucket, isNull);
+  });
+
+  testWidgets('W, M, 6M and Y open the Trends HRV frame for the shown day', (
+    tester,
+  ) async {
+    final shell = _MockShell();
+    when(
+      () => shell.open(
+        any(),
+        metric: any(named: 'metric'),
+        dayKey: any(named: 'dayKey'),
+        period: any(named: 'period'),
+      ),
+    ).thenAnswer((_) async {});
+    Get.put<ShellNavController>(shell);
+    await _pump(tester, Fixture(), dayKey: yesterdayKey);
+    // The week strip also spells W and M, so look inside the bar.
+    Finder tile(String label) => find.descendant(
+      of: find.byType(HrvPeriodBar),
+      matching: find.text(label),
+    );
+
+    for (final (label, period) in const [
+      ('W', TrendPeriod.week),
+      ('M', TrendPeriod.month),
+      ('6M', TrendPeriod.sixMonths),
+      ('Y', TrendPeriod.year),
+    ]) {
+      await tester.tap(tile(label));
+      await tester.pumpAndSettle();
+      verify(
+        () => shell.open(
+          NavTab.trends,
+          metric: 'hrv',
+          dayKey: yesterdayKey,
+          period: period,
+        ),
+      ).called(1);
+    }
+
+    // Day is this page: tapping it opens nothing.
+    await tester.tap(tile('Day'));
+    await tester.pumpAndSettle();
+    verifyNoMoreInteractions(shell);
+  });
+
+  group('a night far outside the usual band', () {
+    // 27 to 90 ms against a 57 to 63 ms band: the scale the band alone set
+    // drew the line through the controls around the chart.
+    Fixture wide() => Fixture()
+      ..normal = usual(low: 57, high: 63)
+      ..series = [
+        for (final (minute, value) in const [
+          (1, 27.0),
+          (3, 60.0),
+          (5, 90.0),
+          (8, 58.0),
+        ])
+          HealthSample(
+            metric: HealthSeries.hrv,
+            dayKey: todayKey,
+            sampledAt: istAt(23, minute, day: 29),
+            value: value,
+          ),
+      ];
+
+    testWidgets('keep every reading and the band inside the plot', (
+      tester,
+    ) async {
+      final controller = await _pump(tester, wide());
+      final plot = HrvPlot(
+        points: controller.chart,
+        from: controller.chartFrom,
+        to: controller.chartTo,
+        low: controller.normalLow,
+        high: controller.normalHigh,
+        width: 320,
+      );
+
+      final ys = [for (final point in controller.chart) plot.y(point.value)];
+      for (final y in ys) {
+        expect(y, inInclusiveRange(HrvPlot.top, HrvPlot.bottom));
+      }
+      // The extremes are drawn apart, not pinned to an edge.
+      expect(ys.reduce((a, b) => a > b ? a : b), lessThan(HrvPlot.bottom));
+      expect(ys.reduce((a, b) => a < b ? a : b), greaterThan(HrvPlot.top));
+      final band = plot.bandRect()!;
+      expect(band.top, greaterThanOrEqualTo(HrvPlot.top));
+      expect(band.bottom, lessThanOrEqualTo(HrvPlot.bottom));
+      expect(band.height, lessThan(HrvPlot.bottom - HrvPlot.top));
+    });
+
+    testWidgets('draw nothing outside the chart box', (tester) async {
+      final fixture = wide();
+      final controller = fixture.put();
+      Get.put<HrvDetailController>(controller);
+      final boundary = GlobalKey();
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(400, 300);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RepaintBoundary(
+            key: boundary,
+            child: ColoredBox(
+              color: const Color(0xFFFFFFFF),
+              child: Padding(
+                padding: const EdgeInsets.all(40),
+                child: themed(
+                  TdMode.light,
+                  TdDayState.on,
+                  HrvLineChart(controller: controller),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final box = tester.getRect(find.byType(HrvLineChart));
+      final image = (await tester.runAsync(
+        () =>
+            (boundary.currentContext!.findRenderObject()!
+                    as RenderRepaintBoundary)
+                .toImage(),
+      ))!;
+      final bytes = (await tester.runAsync(
+        () => image.toByteData(format: ui.ImageByteFormat.rawRgba),
+      ))!;
+      var inside = 0;
+      for (var y = 0; y < image.height; y++) {
+        for (var x = 0; x < image.width; x++) {
+          final offset = (y * image.width + x) * 4;
+          final white = bytes.getUint32(offset) == 0xFFFFFFFF; // r, g, b, a
+          if (box.contains(Offset(x + 0.5, y + 0.5))) {
+            if (!white) inside++;
+          } else {
+            expect(white, isTrue, reason: 'pixel $x,$y is outside the chart');
+          }
+        }
+      }
+      expect(inside, greaterThan(0));
+    });
+
+    testWidgets('keep the scrub point on the line inside the chart', (
+      tester,
+    ) async {
+      final controller = await _pump(tester, wide());
+      final rect = tester.getRect(find.byKey(HrvLineChart.viewKey));
+      final dot = find.byWidgetPredicate(
+        (widget) =>
+            widget is Container &&
+            widget.decoration is BoxDecoration &&
+            (widget.decoration! as BoxDecoration).shape == BoxShape.circle &&
+            (widget.decoration! as BoxDecoration).border != null &&
+            widget.constraints?.maxWidth == 12,
+      );
+      final gesture = await tester.startGesture(
+        Offset(rect.left + rect.width * 0.05, rect.center.dy),
+      );
+      await gesture.moveBy(Offset(rect.width * 0.1, 0));
+      await tester.pump();
+      expect(controller.scrubbing, isTrue);
+
+      for (var step = 0; step < 9; step++) {
+        expect(dot, findsOneWidget);
+        final at = tester.getRect(dot);
+        expect(at.top, greaterThanOrEqualTo(rect.top));
+        expect(at.bottom, lessThanOrEqualTo(rect.bottom));
+        expect(at.left, greaterThanOrEqualTo(rect.left));
+        expect(at.right, lessThanOrEqualTo(rect.right));
+        await gesture.moveBy(Offset(rect.width * 0.12, 0));
+        await tester.pump();
+      }
+      await gesture.up();
+    });
+  });
+
+  group('HrvPlot', () {
+    final from = DateTime.utc(2026, 11, 29, 23);
+    final to = from.add(const Duration(minutes: 10));
+    HrvPlot plot(
+      List<double> values, {
+      double? low,
+      double? high,
+      double width = 300,
+    }) => HrvPlot(
+      points: [
+        for (final (index, value) in values.indexed)
+          HrvChartPoint(
+            at: from.add(Duration(minutes: index)),
+            value: value,
+          ),
+      ],
+      from: from,
+      to: to,
+      low: low,
+      high: high,
+      width: width,
+    );
+
+    test('a flat night sits mid plot', () {
+      final flat = plot([52, 52, 52]);
+      expect(flat.y(52), closeTo((HrvPlot.top + HrvPlot.bottom) / 2, 1e-9));
+      expect(flat.bandRect(), isNull);
+    });
+
+    test('a barely moving night is not stretched to full height', () {
+      final tiny = plot([52, 52.05, 52.1]);
+      final spread = tiny.y(52) - tiny.y(52.1);
+      expect(spread, lessThan((HrvPlot.bottom - HrvPlot.top) * 0.2));
+      expect(tiny.y(52.1), greaterThan(HrvPlot.top));
+      expect(tiny.y(52), lessThan(HrvPlot.bottom));
+    });
+
+    test('one outlier keeps the rest of the line and the band readable', () {
+      final spiky = plot([55, 58, 56, 180], low: 50, high: 60);
+      for (final value in [55.0, 58.0, 56.0, 180.0]) {
+        expect(spiky.y(value), inInclusiveRange(HrvPlot.top, HrvPlot.bottom));
+      }
+      expect(spiky.y(180), greaterThan(HrvPlot.top));
+      expect(spiky.bandRect()!.top, greaterThan(spiky.y(180)));
+    });
+
+    test('a reading past the band widens the domain instead of leaving', () {
+      final low = plot([10, 20], low: 57, high: 63);
+      expect(low.y(10), lessThanOrEqualTo(HrvPlot.bottom));
+      expect(low.bandRect()!.top, greaterThanOrEqualTo(HrvPlot.top));
+    });
+
+    test('time maps across the margins and a touch reads the same share', () {
+      final spread = plot([50, 60]);
+      expect(spread.x(from), HrvPlot.inset);
+      expect(spread.x(to), 300 - HrvPlot.inset);
+      expect(spread.x(from.subtract(const Duration(hours: 1))), HrvPlot.inset);
+      expect(spread.fractionAt(0), 0);
+      expect(spread.fractionAt(300), 1);
+      expect(
+        spread.fractionAt(spread.x(from.add(const Duration(minutes: 5)))),
+        closeTo(0.5, 1e-9),
+      );
+    });
   });
 }

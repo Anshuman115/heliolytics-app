@@ -46,7 +46,7 @@ void main() {
     nudges = MockNudgesService();
     notes = MockNotes();
     when(
-      () => nudges.fetchHealthDay(any()),
+      () => nudges.fetchHealthDay(any(), allowFixture: false),
     ).thenAnswer((_) async => replies(const []));
     when(() => notes.fetchDay(any())).thenAnswer(
       (_) async => const DayNotes(
@@ -61,7 +61,7 @@ void main() {
 
   Future<StrapAlertController> loaded(List<Nudge> items) async {
     when(
-      () => nudges.fetchHealthDay(any()),
+      () => nudges.fetchHealthDay(any(), allowFixture: false),
     ).thenAnswer((_) async => replies(items));
     final strap = controller();
     await strap.load();
@@ -80,7 +80,7 @@ void main() {
     expect(strap.alertCount, 1);
     expect(strap.moreCount, 0);
     expect(strap.note, 'plenty left');
-    verify(() => nudges.fetchHealthDay(todayKey)).called(1);
+    verify(() => nudges.fetchHealthDay(todayKey, allowFixture: false)).called(1);
   });
 
   test('a low blood oxygen alert maps spo2Dip', () async {
@@ -144,7 +144,7 @@ void main() {
   });
 
   test('a failed read leaves no alerts and logs the failure', () async {
-    when(() => nudges.fetchHealthDay(any())).thenAnswer(
+    when(() => nudges.fetchHealthDay(any(), allowFixture: false)).thenAnswer(
       (_) => Future<Nudges>.error(
         const ApiException(
           type: ApiFailureType.serverError,
@@ -160,8 +160,26 @@ void main() {
     expect(strap.note, 'plenty left');
   });
 
+  test('a route the server does not serve leaves no alerts and is ready', () async {
+    when(() => nudges.fetchHealthDay(any(), allowFixture: false)).thenAnswer(
+      (_) => Future<Nudges>.error(
+        const ApiException(
+          type: ApiFailureType.notFound,
+          path: '/api/nudges',
+        ),
+      ),
+    );
+    final strap = controller();
+    await strap.load();
+    expect(strap.status.value, LoadStatus.ready);
+    expect(strap.alerts, isEmpty);
+    expect(strap.state, StrapAlertState.noneToday);
+    expect(strap.served.value, isFalse);
+    expect(strap.note, 'plenty left');
+  });
+
   test('a failed note read leaves the note null', () async {
-    when(() => nudges.fetchHealthDay(any())).thenAnswer(
+    when(() => nudges.fetchHealthDay(any(), allowFixture: false)).thenAnswer(
       (_) async => replies([nudge('highHeartRate', value: 128, unit: 'bpm')]),
     );
     when(() => notes.fetchDay(any())).thenAnswer(
@@ -182,7 +200,9 @@ void main() {
     'a day selected while a read is in flight keeps the new reply',
     () async {
       final slow = Completer<Nudges>();
-      when(() => nudges.fetchHealthDay(any())).thenAnswer((invocation) {
+      when(
+        () => nudges.fetchHealthDay(any(), allowFixture: false),
+      ).thenAnswer((invocation) {
         final day = invocation.positionalArguments.first as String;
         if (day == todayKey) return slow.future;
         return Future.value(

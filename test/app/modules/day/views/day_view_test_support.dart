@@ -16,6 +16,7 @@ import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart'
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
+import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/modules/day/controllers/day_controller.dart';
@@ -103,6 +104,21 @@ class DayViewFixture {
     );
   }
 
+  /// Makes the M and 6M range reads fail after a loaded state.
+  void failRange() {
+    for (final back in [-29, -179]) {
+      when(
+        () =>
+            _metrics.fetchRange(from: shiftDayKey(_dayKey, back), to: _dayKey),
+      ).thenThrow(
+        const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/daily-metrics',
+        ),
+      );
+    }
+  }
+
   void noActivities() {
     _dayKey = dayToday;
     _stub(days: _days(dayToday), heartRate: _zoneHeartRate());
@@ -166,9 +182,7 @@ class DayViewFixture {
   }
 
   DayController put() {
-    when(() => _sleep.changes).thenAnswer(
-      (_) => const Stream<String>.empty(),
-    );
+    when(() => _sleep.changes).thenAnswer((_) => const Stream<String>.empty());
     final controller = DayController(
       dayKey: _dayKey,
       metrics: _metrics,
@@ -178,6 +192,12 @@ class DayViewFixture {
       auth: _auth,
       notes: _notes,
       sleep: _sleep,
+      trends: TrendsService(
+        dailyMetrics: _metrics,
+        series: _series,
+        sleep: _sleep,
+        activities: _activities,
+      ),
       now: dayNow,
     );
     Get.put(controller);
@@ -195,6 +215,13 @@ class DayViewFixture {
     _stubNotes(note: note);
     when(
       () => _metrics.fetchRange(from: shiftDayKey(_dayKey, -30), to: _dayKey),
+    ).thenAnswer((_) async => days);
+    // The M and 6M ranges of the load card read the same served days.
+    when(
+      () => _metrics.fetchRange(from: shiftDayKey(_dayKey, -29), to: _dayKey),
+    ).thenAnswer((_) async => days.sublist(1));
+    when(
+      () => _metrics.fetchRange(from: shiftDayKey(_dayKey, -179), to: _dayKey),
     ).thenAnswer((_) async => days);
     when(
       () => _series.fetchHeartRateForDay(_dayKey),

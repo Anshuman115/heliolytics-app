@@ -359,7 +359,10 @@ class _LeadCard extends StatelessWidget {
               ),
               Text(
                 WindDownCopy.lightsOutLine(
-                  controller.lightsOut ?? WindDownCopy.missing,
+                  controller.lightsOut ??
+                      (controller.tonightOff
+                          ? WindDownCopy.offWord
+                          : WindDownCopy.missing),
                 ),
                 style: _sans(size: TdSize.fsLabel, color: td.mut),
               ),
@@ -414,9 +417,12 @@ class _EveningLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    final reminder = controller.buzzAt ?? WindDownCopy.missing;
-    final bed = controller.lightsOut ?? WindDownCopy.missing;
-    final wake = controller.todayWake ?? WindDownCopy.missing;
+    final none = controller.tonightOff
+        ? WindDownCopy.offWord
+        : WindDownCopy.missing;
+    final reminder = controller.buzzAt ?? none;
+    final bed = controller.lightsOut ?? none;
+    final wake = controller.tonightWake ?? WindDownCopy.missing;
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: TdSize.sp8,

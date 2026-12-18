@@ -36,6 +36,36 @@ Future<void> _pump(
   await tester.pumpAndSettle();
 }
 
+Future<void> _pumpRouted(WidgetTester tester, DayViewFixture fixture) async {
+  tester.view.physicalSize = const Size(360, 760);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  fixture.put();
+  await tester.pumpWidget(
+    GetMaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: Center(
+        child: SizedBox.fromSize(
+          size: const Size(360, 760),
+          child: themeWithoutMaterial(
+            TdMode.light,
+            TdDayState.on,
+            const DayView(),
+          ),
+        ),
+      ),
+      getPages: [
+        GetPage<void>(
+          name: Routes.healthSteps,
+          page: () => Text('steps ${Get.parameters[Routes.dayKeyParam]}'),
+        ),
+        GetPage<void>(name: Routes.goals, page: () => const Text('goals stub')),
+      ],
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
 void main() {
   setUpAll(loadOpenPencilFonts);
   tearDown(resetGetx);
@@ -227,6 +257,76 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Ready stub'), findsOneWidget);
+  });
+
+  testWidgets('Steps opens the steps page for the day on screen', (
+    tester,
+  ) async {
+    await _pumpRouted(tester, DayViewFixture()..pastDay());
+
+    await tester.tap(find.text('Steps'));
+    await tester.pumpAndSettle();
+
+    expect(Get.currentRoute, startsWith(Routes.healthSteps));
+    expect(find.text('steps $dayPast'), findsOneWidget);
+  });
+
+  testWidgets('Goals opens the goals page', (tester) async {
+    await _pumpRouted(tester, DayViewFixture()..loaded());
+
+    await tester.tap(find.text('Goals'));
+    await tester.pumpAndSettle();
+
+    expect(Get.currentRoute, Routes.goals);
+    expect(find.text('goals stub'), findsOneWidget);
+  });
+
+  testWidgets('M and 6M redraw the load card from their own range', (
+    tester,
+  ) async {
+    await _pump(tester, DayViewFixture()..loaded());
+
+    await tester.tap(find.text('M').first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('30-DAY LOAD'), findsOneWidget);
+    expect(find.text('WEEKLY LOAD'), findsNothing);
+    expect(find.text('1 Nov'), findsOneWidget);
+    expect(find.text('30 Nov'), findsOneWidget);
+
+    await tester.tap(find.text('6M'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('6-MONTH LOAD'), findsOneWidget);
+    expect(find.text('4 Jun'), findsOneWidget);
+    expect(find.text('30 Nov'), findsOneWidget);
+
+    await tester.tap(find.text('W').first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('WEEKLY LOAD'), findsOneWidget);
+    expect(find.text('4 Jun'), findsNothing);
+  });
+
+  testWidgets('a failed M range says so and keeps the pills working', (
+    tester,
+  ) async {
+    final fixture = DayViewFixture()
+      ..loaded()
+      ..failRange();
+    await _pump(tester, fixture);
+
+    await tester.tap(find.text('M').first);
+    await tester.pumpAndSettle();
+
+    expect(find.text("Couldn't load this range."), findsOneWidget);
+    expect(find.text('Tap it again to retry.'), findsOneWidget);
+
+    await tester.tap(find.text('W').first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('WEEKLY LOAD'), findsOneWidget);
+    expect(find.text("Couldn't load this range."), findsNothing);
   });
 
   testWidgets('strain sheet opens over the page and closes', (tester) async {
