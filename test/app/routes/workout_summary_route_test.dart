@@ -118,7 +118,7 @@ void main() {
 
     expect(find.byType(WorkoutSummaryView), findsOneWidget);
     expect(find.text('Not saved yet'), findsOneWidget);
-    expect(find.text('Outdoor Running'), findsOneWidget);
+    expect(find.text('Outdoor run'), findsOneWidget);
     expect(find.text('6.0'), findsOneWidget);
     expect(find.text('negative split'), findsOneWidget);
     verifyNever(() => harness.readActivities.fetchDetail(any()));
