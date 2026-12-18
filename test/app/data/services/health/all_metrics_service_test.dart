@@ -6,7 +6,9 @@ import 'package:heliolytics/app/data/models/breathing_day.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/distance_day.dart';
 import 'package:heliolytics/app/data/models/energy.dart';
+import 'package:heliolytics/app/data/models/floors_day.dart';
 import 'package:heliolytics/app/data/models/heart_points_day.dart';
+import 'package:heliolytics/app/data/models/on_your_feet_day.dart';
 import 'package:heliolytics/app/data/models/recovery_time.dart';
 import 'package:heliolytics/app/data/models/regularity_day.dart';
 import 'package:heliolytics/app/data/models/vo2_max_day.dart';
@@ -73,6 +75,17 @@ void main() {
     when(
       () => health.fetchDistance(_dayKey, allowFixture: false),
     ).thenAnswer((_) async => const DistanceDay(dayKey: _dayKey));
+    when(
+      () => health.fetchFloors(_dayKey, allowFixture: false),
+    ).thenAnswer((_) async => const FloorsDay(dayKey: _dayKey, total: 12));
+    when(
+      () => health.fetchOnYourFeet(_dayKey, allowFixture: false),
+    ).thenAnswer(
+      (_) async => const OnYourFeetDay(
+        dayKey: _dayKey,
+        totals: OnYourFeetTotals(onFeetMin: 580),
+      ),
+    );
   });
 
   test('reads the summary and every metric detail for the day', () async {
@@ -81,6 +94,8 @@ void main() {
     expect(result.dayKey, _dayKey);
     expect(result.day?.readiness, 78);
     expect(result.energy?.now, 64);
+    expect(result.floors?.total, 12);
+    expect(result.onYourFeet?.totals?.onFeetMin, 580);
     verify(() => daily.fetchDay(_dayKey)).called(1);
     verify(() => energy.fetchDay(_dayKey, allowFixture: false)).called(1);
     verify(
@@ -97,6 +112,10 @@ void main() {
     ).called(1);
     verify(
       () => health.fetchDistance(_dayKey, allowFixture: false),
+    ).called(1);
+    verify(() => health.fetchFloors(_dayKey, allowFixture: false)).called(1);
+    verify(
+      () => health.fetchOnYourFeet(_dayKey, allowFixture: false),
     ).called(1);
   });
 
@@ -123,6 +142,12 @@ void main() {
     when(
       () => health.fetchDistance(_dayKey, allowFixture: false),
     ).thenThrow(unserved);
+    when(
+      () => health.fetchFloors(_dayKey, allowFixture: false),
+    ).thenThrow(unserved);
+    when(
+      () => health.fetchOnYourFeet(_dayKey, allowFixture: false),
+    ).thenThrow(unserved);
 
     final day = await service.fetchDay(_dayKey);
 
@@ -132,6 +157,8 @@ void main() {
     expect(day.heartPoints, isNull);
     expect(day.activeMinutes, isNull);
     expect(day.distance, isNull);
+    expect(day.floors, isNull);
+    expect(day.onYourFeet, isNull);
     expect(day.regularity.dayKey, _dayKey);
     expect(day.breathing.dayKey, _dayKey);
   });

@@ -7,6 +7,7 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/utils/max_hr_source_copy.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/hr_zones/controllers/hr_zones_controller.dart';
@@ -221,7 +222,7 @@ class HrZonesMaxSheet extends StatelessWidget {
         ),
         const Center(
           child: TdPill(
-            label: HrZonesCopy.setByYou,
+            label: MaxHrSourceCopy.setByYou,
             icon: TdIcons.user,
             tone: PillTone.accent,
           ),

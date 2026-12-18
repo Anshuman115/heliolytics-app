@@ -4,7 +4,9 @@ import 'package:heliolytics/app/data/models/breathing_day.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/distance_day.dart';
 import 'package:heliolytics/app/data/models/energy.dart';
+import 'package:heliolytics/app/data/models/floors_day.dart';
 import 'package:heliolytics/app/data/models/heart_points_day.dart';
+import 'package:heliolytics/app/data/models/on_your_feet_day.dart';
 import 'package:heliolytics/app/data/models/recovery_time.dart';
 import 'package:heliolytics/app/data/models/regularity_day.dart';
 import 'package:heliolytics/app/data/models/vo2_max_day.dart';
@@ -74,6 +76,14 @@ class AllMetricsService {
         () => _healthMetrics.fetchDistance(dayKey, allowFixture: false),
         null,
       ),
+      unlessUnserved<FloorsDay?>(
+        () => _healthMetrics.fetchFloors(dayKey, allowFixture: false),
+        null,
+      ),
+      unlessUnserved<OnYourFeetDay?>(
+        () => _healthMetrics.fetchOnYourFeet(dayKey, allowFixture: false),
+        null,
+      ),
     ], eagerError: true);
 
     return AllMetricsDay(
@@ -87,6 +97,8 @@ class AllMetricsService {
       heartPoints: responses[6] as HeartPointsDay?,
       activeMinutes: responses[7] as ActiveMinutesDay?,
       distance: responses[8] as DistanceDay?,
+      floors: responses[9] as FloorsDay?,
+      onYourFeet: responses[10] as OnYourFeetDay?,
     );
   }
 }

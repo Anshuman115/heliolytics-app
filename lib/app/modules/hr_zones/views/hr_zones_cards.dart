@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/utils/hr_zones.dart';
+import 'package:heliolytics/app/core/utils/max_hr_source_copy.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/hr_zones.dart';
@@ -29,7 +30,7 @@ class HrZonesHeroCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    final (sourceLabel, sourceIcon) = HrZonesCopy.sourceChip(profile.source);
+    final (sourceLabel, sourceIcon) = MaxHrSourceCopy.chip(profile.source);
     return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp14,

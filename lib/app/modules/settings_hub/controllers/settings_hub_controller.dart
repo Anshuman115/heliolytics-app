@@ -5,10 +5,12 @@ import 'package:get/get.dart';
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/data/models/backup_status.dart';
+import 'package:heliolytics/app/data/models/hr_zones.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/app/app_version_service.dart';
 import 'package:heliolytics/app/data/services/backup/backup_settings_storage.dart';
 import 'package:heliolytics/app/data/services/backup/export_service.dart';
+import 'package:heliolytics/app/data/services/health/hr_zones_service.dart';
 import 'package:heliolytics/app/data/services/profile/display_prefs_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 
@@ -29,6 +31,7 @@ class SettingsHubController extends GetxController {
     required ExportService exports,
     required BackupSettingsStorage settings,
     required DisplayPrefsService display,
+    required HrZonesService hrZones,
     int additionalFixes = 0,
     DateTime Function()? now,
   }) : _profileService = profile,
@@ -37,6 +40,7 @@ class SettingsHubController extends GetxController {
        _exports = exports,
        _settings = settings,
        _display = display,
+       _hrZones = hrZones,
        _additionalFixes = additionalFixes,
        _now = now ?? DateTime.now;
 
@@ -46,11 +50,13 @@ class SettingsHubController extends GetxController {
   final ExportService _exports;
   final BackupSettingsStorage _settings;
   final DisplayPrefsService _display;
+  final HrZonesService _hrZones;
   final int _additionalFixes;
   final DateTime Function() _now;
 
   final Rx<LoadStatus> status = LoadStatus.loading.obs;
   final Rxn<BackupStatus> backup = Rxn<BackupStatus>();
+  final Rxn<HrZoneProfile> hrZones = Rxn<HrZoneProfile>();
   int _backupGeneration = 0;
 
   @override
@@ -65,6 +71,7 @@ class SettingsHubController extends GetxController {
   Future<void> load() async {
     status.value = LoadStatus.loading;
     final backupRead = _loadBackup();
+    final zonesRead = _loadHrZones();
     Object? error;
     try {
       await _profileService.fetchProfile();
@@ -72,6 +79,7 @@ class SettingsHubController extends GetxController {
       error = caught;
     }
     await backupRead;
+    await zonesRead;
     if (error != null) {
       status.value = LoadStatus.failed;
       AppLogger.instance.log(
@@ -108,6 +116,20 @@ class SettingsHubController extends GetxController {
       );
       AppLogger.instance.log(
         'Settings hub backup read failed',
+        tag: 'settings',
+        error: error,
+      );
+    }
+  }
+
+  /// Reads the heart-rate zones profile behind the Heart-rate zones row from
+  /// the one provider. A failure leaves the row without a summary.
+  Future<void> _loadHrZones() async {
+    try {
+      hrZones.value = await _hrZones.resolve();
+    } catch (error) {
+      AppLogger.instance.log(
+        'Settings hub heart-rate zones read failed',
         tag: 'settings',
         error: error,
       );

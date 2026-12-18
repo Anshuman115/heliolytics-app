@@ -31,5 +31,6 @@ void main() {
         ..offline = true
         ..savedAt = DateTime.now().subtract(const Duration(hours: 2)),
     ),
+    '07-floors-and-on-your-feet': () => _screen(AllMetricsFixture()),
   });
 }

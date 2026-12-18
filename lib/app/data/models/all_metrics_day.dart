@@ -3,7 +3,9 @@ import 'package:heliolytics/app/data/models/breathing_day.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/distance_day.dart';
 import 'package:heliolytics/app/data/models/energy.dart';
+import 'package:heliolytics/app/data/models/floors_day.dart';
 import 'package:heliolytics/app/data/models/heart_points_day.dart';
+import 'package:heliolytics/app/data/models/on_your_feet_day.dart';
 import 'package:heliolytics/app/data/models/recovery_time.dart';
 import 'package:heliolytics/app/data/models/regularity_day.dart';
 import 'package:heliolytics/app/data/models/vo2_max_day.dart';
@@ -26,6 +28,8 @@ class AllMetricsDay {
     this.heartPoints,
     this.activeMinutes,
     this.distance,
+    this.floors,
+    this.onYourFeet,
   });
 
   final String dayKey;
@@ -54,4 +58,10 @@ class AllMetricsDay {
 
   /// Null means the server does not serve that route yet.
   final DistanceDay? distance;
+
+  /// Null means the server does not serve that route yet.
+  final FloorsDay? floors;
+
+  /// Null means the server does not serve that route yet.
+  final OnYourFeetDay? onYourFeet;
 }

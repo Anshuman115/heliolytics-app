@@ -30,6 +30,13 @@ class SettingsHubCard extends StatelessWidget {
     await controller.load();
   }
 
+  /// Opens the Heart zones page, then reads the profile again so the row
+  /// shows the zones that were just saved.
+  Future<void> _openHrZones() async {
+    await Get.toNamed<void>(Routes.hrZones);
+    await controller.load();
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
@@ -65,6 +72,20 @@ class SettingsHubCard extends StatelessWidget {
               onTap: loading
                   ? null
                   : () => Get.toNamed<void>(Routes.preferences),
+            );
+          }),
+          Obx(() {
+            final zones = controller.hrZones.value;
+            return TdAreaRow(
+              icon: TdIcons.heartPulse,
+              label: SettingsHubCopy.heartRateZones,
+              value: loading
+                  ? null
+                  : SettingsHubCopy.heartRateZonesValue(zones),
+              valueColor: valueColor,
+              loading: loading,
+              skeletonWidth: 100,
+              onTap: loading ? null : () => _openHrZones(),
             );
           }),
           TdAreaRow(

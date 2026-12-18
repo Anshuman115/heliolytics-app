@@ -12,6 +12,7 @@ import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/all_metrics/controllers/all_metrics_controller.dart';
 import 'package:heliolytics/app/modules/all_metrics/views/all_metrics_copy.dart';
 import 'package:heliolytics/app/modules/all_metrics/views/all_metrics_view.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 
 import '../../../../support/getx_test_helpers.dart';
 import '../../../core/support/component_harness.dart';
@@ -40,6 +41,14 @@ Future<AllMetricsFixture> _pump(
           name: _metricsPage,
           page: () =>
               themed(TdMode.light, TdDayState.on, const AllMetricsView()),
+        ),
+        GetPage<void>(
+          name: Routes.healthFloors,
+          page: () => const Text('floors page'),
+        ),
+        GetPage<void>(
+          name: Routes.healthOnYourFeet,
+          page: () => const Text('feet page'),
         ),
       ],
     ),
@@ -184,6 +193,42 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(Get.currentRoute, _otherPage);
+  });
+
+  testWidgets('the Floors and On your feet rows draw, search and open', (
+    tester,
+  ) async {
+    final fixture = await _pump(tester);
+
+    expect(find.text('Floors'), findsOneWidget);
+    expect(find.text('On your feet'), findsOneWidget);
+    expect(find.text('12'), findsOneWidget);
+    expect(find.text('9 h 40'), findsOneWidget);
+
+    await tester.tap(find.text(AllMetricsCopy.searchHint));
+    await tester.pumpAndSettle();
+    await _type(tester, 'floor');
+
+    expect(fixture.controller.query.value, 'floor');
+    expect(find.text('Floors'), findsOneWidget);
+    expect(find.text('Steps'), findsNothing);
+
+    await tester.tap(find.text('Floors'));
+    await tester.pumpAndSettle();
+    expect(Get.currentRoute, Routes.floors(allMetricsDayKey));
+    expect(find.text('floors page'), findsOneWidget);
+
+    Get.back<void>();
+    await tester.pumpAndSettle();
+    fixture.controller.clearQuery();
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('On your feet'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('On your feet'));
+    await tester.pumpAndSettle();
+    expect(Get.currentRoute, Routes.onYourFeet(allMetricsDayKey));
+    expect(find.text('feet page'), findsOneWidget);
   });
 
   testWidgets('a closed group opens by itself and the others stay closed', (

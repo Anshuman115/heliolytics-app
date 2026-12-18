@@ -132,7 +132,10 @@ class _StubHealthMetrics extends HealthMetricsService {
   }
 
   @override
-  Future<FloorsDay> fetchFloors(String dayKey) async {
+  Future<FloorsDay> fetchFloors(
+    String dayKey, {
+    bool allowFixture = true,
+  }) async {
     fetched.add(dayKey);
     return FloorsDay(
       dayKey: dayKey,
@@ -180,7 +183,10 @@ class _StubHealthMetrics extends HealthMetricsService {
   }
 
   @override
-  Future<OnYourFeetDay> fetchOnYourFeet(String dayKey) async {
+  Future<OnYourFeetDay> fetchOnYourFeet(
+    String dayKey, {
+    bool allowFixture = true,
+  }) async {
     fetched.add(dayKey);
     return OnYourFeetDay(
       dayKey: dayKey,

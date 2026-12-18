@@ -36,7 +36,7 @@ enum AllMetricsPageState {
 /// The five groups OpenPencil draws, in order.
 enum AllMetricGroup { recovery, sleep, activity, heart, body }
 
-/// The twenty rows OpenPencil draws.
+/// The twenty-two rows OpenPencil draws.
 enum AllMetricId {
   recovery,
   energy,
@@ -51,6 +51,8 @@ enum AllMetricId {
   load,
   activeMinutes,
   distance,
+  floors,
+  onYourFeet,
   heartRate,
   restingHr,
   hrv,
@@ -225,6 +227,8 @@ class AllMetricsController extends GetxController {
       AllMetricId.heartPoints => day.heartPoints != null,
       AllMetricId.activeMinutes => day.activeMinutes != null,
       AllMetricId.distance => day.distance != null,
+      AllMetricId.floors => day.floors != null,
+      AllMetricId.onYourFeet => day.onYourFeet != null,
       _ => true,
     };
   }
@@ -249,6 +253,8 @@ class AllMetricsController extends GetxController {
       AllMetricId.load,
       AllMetricId.activeMinutes,
       AllMetricId.distance,
+      AllMetricId.floors,
+      AllMetricId.onYourFeet,
     ],
     AllMetricGroup.heart => const [
       AllMetricId.heartRate,
@@ -325,6 +331,8 @@ class AllMetricsController extends GetxController {
       AllMetricId.distance => _decimal(
         distanceM == null ? null : distanceInChosenUnit(distanceM / 1000),
       ),
+      AllMetricId.floors => _int(day.floors?.total),
+      AllMetricId.onYourFeet => _onYourFeet(day.onYourFeet?.totals?.onFeetMin),
       AllMetricId.heartRate => _int(latestHr),
       AllMetricId.restingHr => _decimal(day.day?.restingHr),
       AllMetricId.hrv => _decimal(day.day?.hrvRmssd),
@@ -354,6 +362,9 @@ class AllMetricsController extends GetxController {
       AllMetricId.load => day.day?.trainingLoad,
       AllMetricId.activeMinutes => _activeMinutes(day)?.toDouble(),
       AllMetricId.distance => distanceM == null ? null : distanceM / 1000,
+      AllMetricId.floors => day.floors?.total?.toDouble(),
+      AllMetricId.onYourFeet =>
+        day.onYourFeet?.totals?.onFeetMin?.toDouble(),
       AllMetricId.heartRate => latestHr?.toDouble(),
       AllMetricId.restingHr => day.day?.restingHr,
       AllMetricId.hrv => day.day?.hrvRmssd,
@@ -429,6 +440,15 @@ class AllMetricsController extends GetxController {
   static String? _int(int? value) =>
       value == null ? null : NumberFormat.decimalPattern('en_US').format(value);
 
+  /// `9 h 40` for 580 minutes; under an hour just the minutes.
+  static String? _onYourFeet(int? minutes) {
+    if (minutes == null) return null;
+    final hours = minutes ~/ 60;
+    final rest = minutes % 60;
+    if (hours == 0) return '$rest';
+    return '$hours h ${rest.toString().padLeft(2, '0')}';
+  }
+
   static String? _decimal(double? value) {
     if (value == null) return null;
     if (value == value.roundToDouble()) return value.toStringAsFixed(0);
@@ -458,6 +478,8 @@ class AllMetricsController extends GetxController {
     AllMetricId.load => _higherIsBetter(value, 14, 7),
     AllMetricId.activeMinutes => _higherIsBetter(value, 30, 15),
     AllMetricId.distance => _higherIsBetter(value, 5, 2),
+    AllMetricId.floors => _higherIsBetter(value, 10, 5),
+    AllMetricId.onYourFeet => _higherIsBetter(value, 480, 180),
     AllMetricId.heartRate => _inRange(value, 50, 100),
     AllMetricId.restingHr => _inRange(value, 50, 60),
     AllMetricId.hrv => _higherIsBetter(value, 50, 30),

@@ -3,12 +3,15 @@ import 'dart:async';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:heliolytics/app/core/utils/hr_zones.dart';
 import 'package:heliolytics/app/data/models/export_job.dart';
+import 'package:heliolytics/app/data/models/hr_zones.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/app/app_version_service.dart';
 import 'package:heliolytics/app/data/services/backup/backup_settings_storage.dart';
 import 'package:heliolytics/app/data/services/backup/export_service.dart';
+import 'package:heliolytics/app/data/services/health/hr_zones_service.dart';
 import 'package:heliolytics/app/data/services/profile/display_prefs_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/modules/settings_hub/controllers/settings_hub_controller.dart';
@@ -27,6 +30,15 @@ class _MockProfile extends Mock
 class _MockExports extends Mock
     with _ServiceLifecycle
     implements ExportService {}
+
+class _MockHrZones extends Mock
+    with _ServiceLifecycle
+    implements HrZonesService {}
+
+const HrZoneProfile manualHrZonesProfile = HrZoneProfile(
+  maxHr: 185,
+  source: MaxHrSource.manual,
+);
 
 /// The backup the hub's Data row reads: a folder and an ok last run.
 BackupSettingsStorage goodBackupSettings() {
@@ -95,6 +107,7 @@ class SettingsHubFixture {
     required this.exports,
     required this.settings,
     required this.display,
+    required this.hrZones,
     this.additionalFixes = 0,
   });
 
@@ -104,6 +117,7 @@ class SettingsHubFixture {
   final ExportService exports;
   final BackupSettingsStorage settings;
   final DisplayPrefsService display;
+  final HrZonesService hrZones;
   final int additionalFixes;
 
   static SettingsHubFixture _base({int additionalFixes = 0}) {
@@ -112,6 +126,8 @@ class SettingsHubFixture {
     final version = AppVersionService()..version.value = '1.0.2';
     final exports = _MockExports();
     when(() => exports.status(any())).thenAnswer((_) async => goodBackupJob());
+    final hrZones = _MockHrZones();
+    when(() => hrZones.resolve()).thenAnswer((_) async => manualHrZonesProfile);
     return SettingsHubFixture._(
       profile: profile,
       version: version,
@@ -119,6 +135,7 @@ class SettingsHubFixture {
       exports: exports,
       settings: goodBackupSettings(),
       display: DisplayPrefsService(testSettings),
+      hrZones: hrZones,
       additionalFixes: additionalFixes,
     );
   }
@@ -154,6 +171,7 @@ class SettingsHubFixture {
     Get.put<ConnectivityState>(connectivity, permanent: true);
     Get.put<ExportService>(exports, permanent: true);
     Get.put<BackupSettingsStorage>(settings, permanent: true);
+    Get.put<HrZonesService>(hrZones, permanent: true);
     return Get.put<SettingsHubController>(
       SettingsHubController(
         profile: profile,
@@ -162,6 +180,7 @@ class SettingsHubFixture {
         exports: exports,
         settings: settings,
         display: display,
+        hrZones: hrZones,
         additionalFixes: additionalFixes,
         now: () => hubNow,
       ),

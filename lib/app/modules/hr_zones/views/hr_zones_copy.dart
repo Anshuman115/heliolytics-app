@@ -1,8 +1,3 @@
-import 'package:flutter/widgets.dart';
-
-import 'package:heliolytics/app/core/utils/hr_zones.dart';
-import 'package:heliolytics/app/core/widgets/td_icons.dart';
-
 /// The words the Heart zones screen draws.
 abstract final class HrZonesCopy {
   static const String title = 'Heart zones';
@@ -35,7 +30,6 @@ abstract final class HrZonesCopy {
   static const String maxSheetTitle = 'Your max heart rate';
   static const String maxSheetSubtitle =
       'From a test or a flat-out race.';
-  static const String setByYou = 'Set by you';
 
   static const String saveFailedTitle = "Couldn't save";
   static const String saveFailedSub = "Cloud didn't answer";
@@ -72,13 +66,4 @@ abstract final class HrZonesCopy {
   /// The line under Ends at: where the zone above starts.
   static String zoneAboveStartsAt(int zone, int endBpm) =>
       'Zone ${zone + 1} starts at ${endBpm + 1}';
-
-  /// The source chip's label and icon for the profile's maximum.
-  static (String, IconData) sourceChip(MaxHrSource source) => switch (source) {
-    MaxHrSource.manual => (setByYou, TdIcons.user),
-    MaxHrSource.learned => ('Learned from workouts', TdIcons.sparkles),
-    MaxHrSource.age => ('Your age, for now', TdIcons.calendar),
-    MaxHrSource.strap => ('From your strap', TdIcons.watch),
-    MaxHrSource.fallback => ('Default, for now', TdIcons.info),
-  };
 }

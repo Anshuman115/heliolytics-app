@@ -1,5 +1,7 @@
+import 'package:heliolytics/app/core/utils/max_hr_source_copy.dart';
 import 'package:heliolytics/app/core/utils/relative_time.dart';
 import 'package:heliolytics/app/data/models/backup_status.dart';
+import 'package:heliolytics/app/data/models/hr_zones.dart';
 
 /// The words the Settings hub draws.
 abstract final class SettingsHubCopy {
@@ -27,6 +29,7 @@ abstract final class SettingsHubCopy {
 
   // Rows.
   static const String preferences = 'Preferences';
+  static const String heartRateZones = 'Heart-rate zones';
   static const String data = 'Data';
   static const String dataBackedUp = 'Backed up';
   static const String dataFailed = 'Backup failed';
@@ -69,6 +72,11 @@ abstract final class SettingsHubCopy {
     final stale = status?.stale ?? false;
     return stale ? '$withSaved$separator$dataStale' : withSaved;
   }
+
+  /// The Heart-rate zones row's summary, e.g. `Max 185 · manual`.
+  static String? heartRateZonesValue(HrZoneProfile? profile) => profile == null
+      ? null
+      : 'Max ${profile.maxHr}$separator${MaxHrSourceCopy.word(profile.source)}';
 
   static const String dataDump = 'Data dump';
   static const String dataDumpValue = 'Private strap copy · phone only';

@@ -83,17 +83,23 @@ class HealthMetricsService extends ApiService {
         parse: DistanceDay.fromJson,
       );
 
-  Future<FloorsDay> fetchFloors(String dayKey) => _fetchDay(
-    path: floorsPath,
-    fixture: 'floors',
-    dayKey: dayKey,
-    parse: FloorsDay.fromJson,
-  );
+  Future<FloorsDay> fetchFloors(String dayKey, {bool allowFixture = true}) =>
+      _fetchDay(
+        path: floorsPath,
+        fixture: 'floors',
+        dayKey: dayKey,
+        allowFixture: allowFixture,
+        parse: FloorsDay.fromJson,
+      );
 
-  Future<OnYourFeetDay> fetchOnYourFeet(String dayKey) => _fetchDay(
+  Future<OnYourFeetDay> fetchOnYourFeet(
+    String dayKey, {
+    bool allowFixture = true,
+  }) => _fetchDay(
     path: onYourFeetPath,
     fixture: 'on-your-feet',
     dayKey: dayKey,
+    allowFixture: allowFixture,
     parse: OnYourFeetDay.fromJson,
   );
 
