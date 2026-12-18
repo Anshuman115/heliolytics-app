@@ -80,11 +80,6 @@ class TodayWindDownCard extends StatelessWidget {
                 const TdHandNote(
                   TodayCopy.windDownNote,
                   size: TdHandNoteSize.compact,
-                )
-              else if ((controller.sleepDebtMin ?? 0) > 0)
-                const TdHandNote(
-                  TodayCopy.debtPendingNote,
-                  size: TdHandNoteSize.compact,
                 ),
             ],
           ),

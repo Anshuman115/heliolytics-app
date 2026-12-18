@@ -25,10 +25,24 @@ class RegularityView extends GetView<RegularityController> {
         status: _status(state),
         statusMuted: _muted(state),
         switcher: RegularityCopy.switcher,
-        period: const MetricPeriodControl(selected: 1, dayLocked: true),
+        onSwitch: _openNeighbor,
+        period: MetricPeriodControl(
+          selected: controller.period.value.index,
+          dayLocked: true,
+          onChanged: (index) =>
+              controller.selectPeriod(RegularityPeriod.values[index]),
+        ),
         content: _content(state),
       );
     });
+  }
+
+  void _openNeighbor(int index) {
+    if (index == HealthMetricsCopy.switcherPrevious) {
+      controller.openSleep();
+    } else if (index == HealthMetricsCopy.switcherNext) {
+      controller.openStress();
+    }
   }
 
   String _status(RegularityPageState state) => switch (state) {
@@ -38,6 +52,10 @@ class RegularityView extends GetView<RegularityController> {
     RegularityPageState.notEnoughNights => HealthMetricsCopy.statusLearning,
     _ => HealthMetricsCopy.statusThirtyDays,
   };
+
+  /// The 30-night strip belongs to the W and M pages; 6M and Y span longer
+  /// than it does.
+  bool get _showsDots => !controller.period.value.fromTrend;
 
   bool _muted(RegularityPageState state) =>
       state == RegularityPageState.loading ||
@@ -58,10 +76,10 @@ class RegularityView extends GetView<RegularityController> {
       spacing: TdSize.sp10,
       children: [
         ...switch (state) {
-          RegularityPageState.loading => const [
-            HealthMetricsHeroSkeleton(),
-            HealthMetricsChartSkeleton(),
-            HealthMetricsDotsSkeleton(),
+          RegularityPageState.loading => [
+            const HealthMetricsHeroSkeleton(),
+            const HealthMetricsChartSkeleton(),
+            if (_showsDots) const HealthMetricsDotsSkeleton(),
           ],
           RegularityPageState.failed => [
             HealthMetricsBanner(
@@ -87,7 +105,11 @@ class RegularityView extends GetView<RegularityController> {
             ),
             // The saved copy is drawn lighter, as OpenPencil shows a cached day.
             Opacity(opacity: HealthMetricsCopy.cachedFade, child: _hero(state)),
-            Opacity(opacity: HealthMetricsCopy.cachedFade, child: _dots(state)),
+            if (_showsDots)
+              Opacity(
+                opacity: HealthMetricsCopy.cachedFade,
+                child: _dots(state),
+              ),
           ],
           RegularityPageState.notEnoughNights => [
             _hero(state),
@@ -99,20 +121,92 @@ class RegularityView extends GetView<RegularityController> {
             RegularityChartCard(controller: controller),
             _dots(state),
           ],
+          RegularityPageState.rangeScored => [
+            _hero(state),
+            _rangeCard(),
+            if (_showsDots) _dots(state),
+          ],
+          RegularityPageState.rangeEmpty => [
+            _hero(state),
+            const HealthMetricsDashedBox(
+              height: 200,
+              title: RegularityCopy.noScores,
+              subtitle: RegularityCopy.needsWear,
+            ),
+            if (_showsDots) _dots(state),
+          ],
         },
         HealthMetricsNote(text: note),
       ],
     );
   }
 
+  /// The range's first and last day, as M and 6M name them; the year names its
+  /// months.
+  (String, String) get _rangeEnds {
+    final from = controller.rangeStart;
+    final to = controller.rangeEnd;
+    if (from == null || to == null) {
+      return (HealthMetricsCopy.dash, HealthMetricsCopy.dash);
+    }
+    return controller.period.value == RegularityPeriod.year
+        ? (HealthMetricsCopy.monthYear(from), HealthMetricsCopy.monthYear(to))
+        : (HealthMetricsCopy.shortDate(from), HealthMetricsCopy.shortDate(to));
+  }
+
+  Widget _rangeCard() {
+    final (from, to) = _rangeEnds;
+    final nights = controller.period.value == RegularityPeriod.month;
+    return MetricRangeBarsCard(
+      caption: nights ? RegularityCopy.byNight : RegularityCopy.byWeek,
+      values: controller.rangeValues,
+      startLabel: from,
+      endLabel: to,
+      footnote: nights ? RegularityCopy.gapsNights : RegularityCopy.gapsWeeks,
+    );
+  }
+
+  Widget _rangeHero() {
+    final selected = controller.period.value;
+    final average = controller.rangeAverage;
+    final (from, to) = _rangeEnds;
+    final withData = controller.rangeWithData;
+    return HealthMetricsHero(
+      caption: switch (selected) {
+        RegularityPeriod.year => RegularityCopy.yearCaption,
+        RegularityPeriod.sixMonths => RegularityCopy.sixMonthsCaption,
+        _ => RegularityCopy.monthCaption,
+      },
+      dayHeader: controller.rangeStart == null
+          ? ''
+          : HealthMetricsCopy.dateSpan(from, to),
+      value: average?.toString(),
+      unit: RegularityCopy.unit,
+      chip: MetricChipSpec(
+        label: selected.fromTrend
+            ? RegularityCopy.weeksCount(withData, controller.rangeValues.length)
+            : RegularityCopy.nightsCount(
+                withData,
+                RegularityController.monthNights,
+              ),
+        icon: TdIcons.moon,
+        tone: MetricChipTone.well,
+      ),
+      dashed: average == null,
+    );
+  }
+
   Widget _hero(RegularityPageState state) {
+    final selected = controller.period.value;
+    if (selected != RegularityPeriod.week) return _rangeHero();
     final caption = state == RegularityPageState.offline
         ? RegularityCopy.savedCaption(
             controller.savedCopyClock ?? HealthMetricsCopy.dash,
           )
         : RegularityCopy.indexCaption;
     final index = controller.index;
-    final dashed = index == null && state == RegularityPageState.notEnoughNights;
+    final dashed =
+        index == null && state == RegularityPageState.notEnoughNights;
     return HealthMetricsHero(
       caption: caption,
       dayHeader: '',
@@ -125,18 +219,17 @@ class RegularityView extends GetView<RegularityController> {
 
   /// The learning chip on a short day; a scored day shows no band word,
   /// because the server sends no hero band yet.
-  MetricChipSpec? _chip(RegularityPageState state) =>
-      switch (state) {
-        RegularityPageState.notEnoughNights => MetricChipSpec(
-          label: RegularityCopy.nightsCount(
-            controller.nightsUsed,
-            controller.minNights,
-          ),
-          icon: TdIcons.moon,
-          tone: MetricChipTone.well,
-        ),
-        _ => null,
-      };
+  MetricChipSpec? _chip(RegularityPageState state) => switch (state) {
+    RegularityPageState.notEnoughNights => MetricChipSpec(
+      label: RegularityCopy.nightsCount(
+        controller.nightsUsed,
+        controller.minNights,
+      ),
+      icon: TdIcons.moon,
+      tone: MetricChipTone.well,
+    ),
+    _ => null,
+  };
 
   Widget _dots(RegularityPageState state) {
     final bands = controller.dots;

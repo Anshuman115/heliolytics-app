@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/data/services/sync/pending_upload.dart';
+import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/modules/upload_queue/views/upload_queue_view.dart';
 
 import '../../../../app/core/support/component_harness.dart';
@@ -121,7 +122,7 @@ void main() {
         expect(find.text('Sending'), findsOneWidget);
         expect(find.text('Waiting'), findsOneWidget);
         expect(find.text('1.1 MB'), findsOneWidget);
-        expect(find.text('0.8 MB'), findsOneWidget);
+        expect(find.text('800.0 KB'), findsOneWidget);
         expect(find.byType(TdDot), findsNothing);
         expect(find.text('almost there'), findsOneWidget);
         expect(find.text('Upload now'), findsNothing);
@@ -264,10 +265,10 @@ void main() {
     expect(find.text('night'), findsOneWidget);
     expect(find.text('nights'), findsNothing);
     expect(find.text('waiting'), findsOneWidget);
-    expect(find.text('0.1 MB on phone'), findsOneWidget);
+    expect(find.text('100.0 KB on phone'), findsOneWidget);
     expect(find.text('Oldest Thu 17'), findsOneWidget);
     expect(find.text('Thu 17 Dec'), findsOneWidget);
-    expect(find.text('0.1 MB'), findsOneWidget);
+    expect(find.text('100.0 KB'), findsOneWidget);
     expect(find.text('Sun 29 Nov'), findsNothing);
     expect(find.text('Sleep \u00b7 HR \u00b7 steps'), findsNothing);
     expect(find.text('LAST 7 NIGHTS'), findsNothing);
@@ -276,16 +277,129 @@ void main() {
   testWidgets('a part saved without a time is labelled Saved upload', (
     tester,
   ) async {
-    final summary = PendingUploadSummary(
+    final summary = const PendingUploadSummary(
       parts: 1,
-      items: const [PendingPartSummary(bytes: 100000)],
+      items: [PendingPartSummary(bytes: 100000)],
       bytes: 100000,
       totalBytes: 100000,
     );
     await _pump(tester, UploadQueueFixture(summary: summary));
 
     expect(find.text('Saved upload'), findsOneWidget);
-    expect(find.text('0.1 MB'), findsOneWidget);
+    expect(find.text('100.0 KB'), findsOneWidget);
+  });
+
+  group('blocked uploads', () {
+    testWidgets('blocked only is not caught up and offers no upload', (
+      tester,
+    ) async {
+      await _pump(tester, UploadQueueFixture(summary: blockedOnly));
+
+      expect(find.text('1'), findsOneWidget);
+      expect(find.text('night'), findsOneWidget);
+      expect(find.text('blocked'), findsOneWidget);
+      expect(find.text('Not sent'), findsOneWidget);
+      expect(find.text('44.2 KB kept'), findsOneWidget);
+      expect(find.text('1 upload blocked'), findsOneWidget);
+      expect(
+        find.textContaining('already holds a different upload'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Sync again'), findsOneWidget);
+      expect(find.text('kept on phone'), findsOneWidget);
+      expect(find.text('All uploaded'), findsNothing);
+      expect(find.text('all caught up'), findsNothing);
+      expect(find.text('0.0 MB'), findsNothing);
+      expect(find.text('Upload now'), findsNothing);
+      expect(find.text('Retry upload'), findsNothing);
+      expect(find.text('Retry'), findsNothing);
+      expect(find.byType(TdToggle), findsNWidgets(2));
+    });
+
+    testWidgets('another account reads differently from a 409', (tester) async {
+      await _pump(tester, UploadQueueFixture(summary: blockedOtherAccount));
+
+      expect(find.text('2'), findsOneWidget);
+      expect(find.text('nights'), findsOneWidget);
+      expect(find.text('2 uploads blocked'), findsOneWidget);
+      expect(find.textContaining('another Cloud account'), findsOneWidget);
+      expect(find.textContaining('different upload'), findsNothing);
+      expect(find.text('44.2 KB kept'), findsOneWidget);
+      expect(find.text('Upload now'), findsNothing);
+    });
+
+    testWidgets('a code the server names is shown as its own cause', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        UploadQueueFixture(
+          summary: const PendingUploadSummary(
+            blockedParts: 1,
+            blockedBytes: 512,
+            blockedCode: 'bad_session',
+          ),
+        ),
+      );
+
+      expect(find.textContaining('refused it (bad_session)'), findsOneWidget);
+      expect(find.text('512 B kept'), findsOneWidget);
+    });
+
+    testWidgets('blocked beside waiting keeps the send and shows the block', (
+      tester,
+    ) async {
+      final fixture = UploadQueueFixture(summary: waitingAndBlocked);
+      await _pump(tester, fixture);
+
+      expect(find.text('3'), findsOneWidget);
+      expect(find.text('waiting'), findsOneWidget);
+      expect(find.text('5.3 MB on phone'), findsOneWidget);
+      expect(find.text('1 upload blocked'), findsOneWidget);
+      expect(
+        find.textContaining('44.2 KB stays on this phone'),
+        findsOneWidget,
+      );
+      expect(find.text('Upload now'), findsOneWidget);
+      expect(find.text('All uploaded'), findsNothing);
+
+      await tester.ensureVisible(find.text('Upload now'));
+      await tester.tap(find.text('Upload now'));
+      await tester.pump();
+
+      expect(fixture.retries, 1);
+    });
+
+    testWidgets('what the others sent shows beside the block that stays', (
+      tester,
+    ) async {
+      final fixture = UploadQueueFixture(summary: waitingAndBlocked);
+      fixture.retryOutcome = () {
+        fixture.summaryRx.value = blockedOnly;
+        return const SyncAccepted();
+      };
+      await _pump(tester, fixture);
+
+      await tester.ensureVisible(find.text('Upload now'));
+      await tester.tap(find.text('Upload now'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('3 nights uploaded'), findsOneWidget);
+      expect(find.text('1 upload blocked'), findsOneWidget);
+      expect(find.text('Not sent'), findsOneWidget);
+      expect(find.text('All uploaded'), findsNothing);
+      expect(find.text('Upload now'), findsNothing);
+    });
+
+    testWidgets('nothing blocked and nothing waiting is still caught up', (
+      tester,
+    ) async {
+      await _pump(tester, UploadQueueFixture());
+
+      expect(find.text('All uploaded'), findsOneWidget);
+      expect(find.textContaining('blocked'), findsNothing);
+      expect(find.text('Not sent'), findsNothing);
+    });
   });
 
   testWidgets('Upload now sends the waiting upload through the retry', (

@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
@@ -11,6 +12,7 @@ import 'package:heliolytics/app/modules/day/views/day_activities_card.dart';
 import 'package:heliolytics/app/modules/day/views/day_copy.dart';
 import 'package:heliolytics/app/modules/day/views/day_hero_card.dart';
 import 'package:heliolytics/app/modules/day/views/day_weekly_card.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 
 /// The loaded family of the Day screen: hero, signals, metric entries, the
 /// activities card and the weekly chart. The state picks the variants.
@@ -36,7 +38,7 @@ class DayLoadedContent extends StatelessWidget {
       children: [
         DayHeroCard(controller: controller),
         _Signals(controller: controller),
-        const _MetricEntries(),
+        _MetricEntries(dayKey: controller.dayKey),
         if (hrMissing) const _HrNote(),
         DayActivitiesCard(controller: controller),
         DayWeeklyCard(controller: controller),
@@ -146,22 +148,31 @@ class _MissingSignal extends StatelessWidget {
 }
 
 class _MetricEntries extends StatelessWidget {
-  const _MetricEntries();
+  const _MetricEntries({required this.dayKey});
 
-  static const List<String> _labels = [
-    'Steps',
-    'Heart pts',
-    'Active min',
-    'Distance',
-    'Goals',
-  ];
+  /// The day the page shows; Steps opens on it.
+  final String dayKey;
 
   @override
   Widget build(BuildContext context) {
     return Row(
       spacing: TdSize.sp4,
       children: [
-        for (final label in _labels) Expanded(child: _MetricEntry(label)),
+        Expanded(
+          child: _MetricEntry(
+            'Steps',
+            onTap: () => Get.toNamed<void>(Routes.steps(dayKey)),
+          ),
+        ),
+        const Expanded(child: _MetricEntry('Heart pts')),
+        const Expanded(child: _MetricEntry('Active min')),
+        const Expanded(child: _MetricEntry('Distance')),
+        Expanded(
+          child: _MetricEntry(
+            'Goals',
+            onTap: () => Get.toNamed<void>(Routes.goals),
+          ),
+        ),
       ],
     );
   }
@@ -170,33 +181,38 @@ class _MetricEntries extends StatelessWidget {
 /// The OpenPencil's compact metric entry: a 62.5 px well pill, tighter than the
 /// shared pill's 12 px horizontal padding.
 class _MetricEntry extends StatelessWidget {
-  const _MetricEntry(this.label);
+  const _MetricEntry(this.label, {this.onTap});
 
   final String label;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return Container(
-      alignment: Alignment.center,
-      padding: const EdgeInsets.symmetric(
-        horizontal: TdSize.sp2,
-        vertical: TdSize.sp6,
-      ),
-      decoration: BoxDecoration(
-        color: colors.well,
-        borderRadius: BorderRadius.circular(TdSize.rPill),
-      ),
-      child: Text(
-        label,
-        maxLines: 1,
-        softWrap: false,
-        overflow: TextOverflow.visible,
-        style: TextStyle(
-          fontFamily: TdFont.fontSans,
-          fontSize: TdSize.fsSm,
-          fontWeight: TdWeight.fwBold,
-          color: colors.ink,
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(
+          horizontal: TdSize.sp2,
+          vertical: TdSize.sp6,
+        ),
+        decoration: BoxDecoration(
+          color: colors.well,
+          borderRadius: BorderRadius.circular(TdSize.rPill),
+        ),
+        child: Text(
+          label,
+          maxLines: 1,
+          softWrap: false,
+          overflow: TextOverflow.visible,
+          style: TextStyle(
+            fontFamily: TdFont.fontSans,
+            fontSize: TdSize.fsSm,
+            fontWeight: TdWeight.fwBold,
+            color: onTap == null ? colors.dim : colors.ink,
+          ),
         ),
       ),
     );

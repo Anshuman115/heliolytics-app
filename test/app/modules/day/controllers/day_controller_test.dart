@@ -14,6 +14,7 @@ import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/hr_sample.dart';
+import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/models/user_profile.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
@@ -23,6 +24,7 @@ import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart'
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
+import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/modules/day/controllers/day_controller.dart';
@@ -114,13 +116,10 @@ class _Mocks {
     );
   }
 
-  DayController controller({
-    required String dayKey,
-    DateTime Function()? now,
-  }) {
-    when(() => sleepService.changes).thenAnswer(
-      (_) => changes?.stream ?? const Stream<String>.empty(),
-    );
+  DayController controller({required String dayKey, DateTime Function()? now}) {
+    when(
+      () => sleepService.changes,
+    ).thenAnswer((_) => changes?.stream ?? const Stream<String>.empty());
     return DayController(
       dayKey: dayKey,
       metrics: metrics,
@@ -130,6 +129,12 @@ class _Mocks {
       auth: authStorage,
       notes: notesService,
       sleep: sleepService,
+      trends: TrendsService(
+        dailyMetrics: metrics,
+        series: series,
+        sleep: sleepService,
+        activities: activitiesService,
+      ),
       now: now,
     );
   }
@@ -552,6 +557,181 @@ void main() {
       expect(controller.weeklyBars.where((load) => load != null), hasLength(2));
     });
 
+    group('load card period', () {
+      Future<(_Mocks, DayController)> loaded() async {
+        final mocks = _Mocks();
+        mocks.stub(
+          dayKey: _today,
+          days: _days(_today),
+          heartRate: _zoneHeartRate(),
+          dayActivities: _todayActivities(),
+        );
+        final controller = mocks.controller(dayKey: _today, now: _now);
+        await controller.load();
+        return (mocks, controller);
+      }
+
+      test('W is the default and reads the days already loaded', () async {
+        final (mocks, controller) = await loaded();
+
+        expect(controller.period.value, TrendPeriod.week);
+        expect(controller.periodBars, controller.weeklyBars);
+        verifyNever(
+          () => mocks.metrics.fetchRange(
+            from: shiftDayKey(_today, -29),
+            to: _today,
+          ),
+        );
+      });
+
+      test('M reads thirty daily loads ending on the day', () async {
+        final (mocks, controller) = await loaded();
+        when(
+          () => mocks.metrics.fetchRange(
+            from: shiftDayKey(_today, -29),
+            to: _today,
+          ),
+        ).thenAnswer(
+          (_) async => [
+            for (var i = 29; i >= 0; i--)
+              DayMetric(
+                dayKey: shiftDayKey(_today, -i),
+                trainingLoad: i == 0 ? 12.4 : (i == 10 ? 3.5 : null),
+              ),
+          ],
+        );
+
+        await controller.selectPeriod(TrendPeriod.month);
+
+        expect(controller.period.value, TrendPeriod.month);
+        expect(controller.periodStatus.value, LoadStatus.ready);
+        expect(controller.periodBars, hasLength(30));
+        expect(controller.periodBars[19], 3.5);
+        expect(controller.periodBars.last, 12.4);
+        expect(controller.periodHasTrend, isTrue);
+        expect(controller.periodRange, (from: '1 Nov', to: '30 Nov'));
+      });
+
+      test('6M folds 180 days into twelve fifteen-day averages', () async {
+        final (mocks, controller) = await loaded();
+        when(
+          () => mocks.metrics.fetchRange(
+            from: shiftDayKey(_today, -179),
+            to: _today,
+          ),
+        ).thenAnswer(
+          (_) async => [
+            for (var i = 179; i >= 0; i--)
+              DayMetric(
+                dayKey: shiftDayKey(_today, -i),
+                trainingLoad: i < 15 ? 10.0 : 4.0,
+              ),
+          ],
+        );
+
+        await controller.selectPeriod(TrendPeriod.sixMonths);
+
+        expect(controller.periodBars, hasLength(12));
+        expect(controller.periodBars.first, 4.0);
+        expect(controller.periodBars.last, 10.0);
+        expect(controller.periodRange, (from: '4 Jun', to: '30 Nov'));
+      });
+
+      test('a range with one loaded day has no trend', () async {
+        final (mocks, controller) = await loaded();
+        when(
+          () => mocks.metrics.fetchRange(
+            from: shiftDayKey(_today, -29),
+            to: _today,
+          ),
+        ).thenAnswer(
+          (_) async => [const DayMetric(dayKey: _today, trainingLoad: 12.4)],
+        );
+
+        await controller.selectPeriod(TrendPeriod.month);
+
+        expect(controller.periodStatus.value, LoadStatus.ready);
+        expect(controller.periodHasTrend, isFalse);
+      });
+
+      test(
+        'a failed range read fails and selecting it again retries',
+        () async {
+          final (mocks, controller) = await loaded();
+          when(
+            () => mocks.metrics.fetchRange(
+              from: shiftDayKey(_today, -29),
+              to: _today,
+            ),
+          ).thenThrow(
+            const ApiException(
+              type: ApiFailureType.serverError,
+              path: '/api/daily-metrics',
+            ),
+          );
+
+          await controller.selectPeriod(TrendPeriod.month);
+
+          expect(controller.periodStatus.value, LoadStatus.failed);
+          expect(controller.periodTrend.value, isNull);
+
+          when(
+            () => mocks.metrics.fetchRange(
+              from: shiftDayKey(_today, -29),
+              to: _today,
+            ),
+          ).thenAnswer(
+            (_) async => [
+              DayMetric(dayKey: shiftDayKey(_today, -1), trainingLoad: 9.5),
+              const DayMetric(dayKey: _today, trainingLoad: 12.4),
+            ],
+          );
+          await controller.selectPeriod(TrendPeriod.month);
+
+          expect(controller.periodStatus.value, LoadStatus.ready);
+          expect(controller.periodHasTrend, isTrue);
+        },
+      );
+
+      test('a reply for a range the user left is dropped', () async {
+        final (mocks, controller) = await loaded();
+        final pending = Completer<List<DayMetric>>();
+        when(
+          () => mocks.metrics.fetchRange(
+            from: shiftDayKey(_today, -179),
+            to: _today,
+          ),
+        ).thenAnswer((_) => pending.future);
+
+        final slow = controller.selectPeriod(TrendPeriod.sixMonths);
+        expect(controller.periodStatus.value, LoadStatus.loading);
+        await controller.selectPeriod(TrendPeriod.week);
+        pending.complete([const DayMetric(dayKey: _today, trainingLoad: 12.4)]);
+        await slow;
+
+        expect(controller.period.value, TrendPeriod.week);
+        expect(controller.periodTrend.value, isNull);
+        expect(controller.periodStatus.value, LoadStatus.ready);
+        expect(controller.periodBars, controller.weeklyBars);
+      });
+
+      test('reloading the day goes back to W', () async {
+        final (mocks, controller) = await loaded();
+        when(
+          () => mocks.metrics.fetchRange(
+            from: shiftDayKey(_today, -29),
+            to: _today,
+          ),
+        ).thenAnswer((_) async => _days(_today).sublist(1));
+        await controller.selectPeriod(TrendPeriod.month);
+
+        await controller.load();
+
+        expect(controller.period.value, TrendPeriod.week);
+        expect(controller.periodTrend.value, isNull);
+      });
+    });
+
     test(
       'profile needed when the load is missing and the profile is empty',
       () async {
@@ -694,21 +874,30 @@ void main() {
       when(
         () => mocks.notesService.fetchDay(todayDayKey()),
       ).thenAnswer((_) async => DayNotes(dayKey: todayDayKey()));
+      final demoMetrics = DailyMetricsService(testApiConfig)
+        ..demo = true
+        ..fixtures = _demoBundle('daily-metrics');
+      final demoActivities = ActivitiesService(testApiConfig)
+        ..demo = true
+        ..fixtures = _demoBundle('activities');
+      final demoSeries = MetricSeriesService(testApiConfig)
+        ..demo = true
+        ..fixtures = _demoBundle('metrics-hr');
       final controller = DayController(
         dayKey: todayDayKey(),
-        metrics: DailyMetricsService(testApiConfig)
-          ..demo = true
-          ..fixtures = _demoBundle('daily-metrics'),
-        activities: ActivitiesService(testApiConfig)
-          ..demo = true
-          ..fixtures = _demoBundle('activities'),
-        series: MetricSeriesService(testApiConfig)
-          ..demo = true
-          ..fixtures = _demoBundle('metrics-hr'),
+        metrics: demoMetrics,
+        activities: demoActivities,
+        series: demoSeries,
         profile: mocks.profileStorage,
         auth: mocks.authStorage,
         notes: mocks.notesService,
         sleep: mocks.sleepService,
+        trends: TrendsService(
+          dailyMetrics: demoMetrics,
+          series: demoSeries,
+          sleep: mocks.sleepService,
+          activities: demoActivities,
+        ),
       );
 
       await controller.load();

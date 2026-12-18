@@ -28,9 +28,10 @@ class RecoveryContributorsView extends GetView<RecoveryContributorsController> {
     return Obx(() {
       final state = controller.pageState;
       final note = switch (state) {
-        RecoveryContributorsPageState.failed => controller.phoneOffline
-            ? RecoveryContributorsCopy.checkConnection
-            : HealthMetricsCopy.cloudIsQuiet,
+        RecoveryContributorsPageState.failed =>
+          controller.phoneOffline
+              ? RecoveryContributorsCopy.checkConnection
+              : HealthMetricsCopy.cloudIsQuiet,
         RecoveryContributorsPageState.offline =>
           RecoveryContributorsCopy.savedCopy,
         RecoveryContributorsPageState.loading => null,
@@ -477,6 +478,7 @@ class _WeekCard extends StatelessWidget {
               values: controller.detailRow?.series7 ?? const [],
               low: low,
               high: high,
+              aroundZero: controller.detailIsDeviation,
             ),
           ),
           SizedBox(
@@ -506,15 +508,27 @@ class _WeekCard extends StatelessWidget {
 }
 
 class _WeekPlot extends StatelessWidget {
-  const _WeekPlot({required this.values, this.low, this.high});
+  const _WeekPlot({
+    required this.values,
+    this.low,
+    this.high,
+    this.aroundZero = false,
+  });
 
   final List<double?> values;
   final double? low;
   final double? high;
 
+  /// True for a deviation series: bars grow up from a zero line when positive
+  /// and down from it when negative.
+  final bool aroundZero;
+
   @override
   Widget build(BuildContext context) {
     final td = context.td;
+    if (aroundZero) {
+      return _DeviationPlot(values: values, low: low, high: high);
+    }
     final numbers = [
       for (final value in values)
         if (value != null) value,
@@ -566,6 +580,80 @@ class _WeekPlot extends StatelessWidget {
   }
 }
 
+/// The week plot for a deviation: the usual band and the nights around a zero
+/// line, a positive night above it and a negative night below it.
+class _DeviationPlot extends StatelessWidget {
+  const _DeviationPlot({required this.values, this.low, this.high});
+
+  static const double _height = 110;
+  static const double _minBar = 4;
+
+  final List<double?> values;
+  final double? low;
+  final double? high;
+
+  @override
+  Widget build(BuildContext context) {
+    final td = context.td;
+    final numbers = [
+      0.0,
+      for (final value in values)
+        if (value != null) value,
+      if (low != null) low!,
+      if (high != null) high!,
+    ];
+    final min = numbers.reduce((a, b) => a < b ? a : b);
+    final max = numbers.reduce((a, b) => a > b ? a : b);
+    final span = max == min ? 1.0 : max - min;
+    double y(double value) => (max - value) / span * _height;
+    final zero = y(0);
+    return Stack(
+      children: [
+        if (low != null && high != null)
+          Positioned(
+            left: 0,
+            right: 0,
+            top: y(high!),
+            height: (y(low!) - y(high!)).clamp(8.0, _height),
+            child: Container(
+              decoration: BoxDecoration(
+                color: td.well,
+                borderRadius: BorderRadius.circular(TdSize.rMd),
+              ),
+            ),
+          ),
+        Positioned(
+          left: 0,
+          right: 0,
+          top: zero,
+          height: 1,
+          child: ColoredBox(color: td.line),
+        ),
+        for (var index = 0; index < values.length; index++)
+          if (values[index] != null)
+            _bar(td, index, values[index]!, zero, y(values[index]!)),
+      ],
+    );
+  }
+
+  Widget _bar(TdColors td, int index, double value, double zero, double top) {
+    final negative = value < 0;
+    final length = (top - zero).abs().clamp(_minBar, _height);
+    return Positioned(
+      left: index * 41 + 9,
+      top: negative ? zero : zero - length,
+      width: 24,
+      height: length,
+      child: Container(
+        decoration: BoxDecoration(
+          color: index == values.length - 1 ? td.ac : td.df,
+          borderRadius: BorderRadius.circular(TdSize.rSm),
+        ),
+      ),
+    );
+  }
+}
+
 class _RelatedCard extends StatelessWidget {
   const _RelatedCard({required this.controller});
 
@@ -591,44 +679,54 @@ class _RelatedCard extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           for (var index = 0; index < rows.length; index++)
-            Container(
-              height: 44,
-              padding: const EdgeInsets.symmetric(vertical: TdSize.sp12),
-              decoration: index == 0
-                  ? null
-                  : BoxDecoration(
-                      border: Border(top: BorderSide(color: td.line)),
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: rows[index].name == 'sleep'
+                  ? controller.openSleep
+                  : controller.openRestingHr,
+              child: Container(
+                height: 44,
+                padding: const EdgeInsets.symmetric(vertical: TdSize.sp12),
+                decoration: index == 0
+                    ? null
+                    : BoxDecoration(
+                        border: Border(top: BorderSide(color: td.line)),
+                      ),
+                child: Row(
+                  spacing: TdSize.sp12,
+                  children: [
+                    Icon(_icon(rows[index].name), size: 20, color: td.acx),
+                    Text(
+                      RecoveryContributorsCopy.relatedLabel(rows[index].name),
+                      style: TextStyle(
+                        fontFamily: TdFont.fontSans,
+                        fontSize: TdSize.fsBodyLg,
+                        fontWeight: TdWeight.fwMedium,
+                        color: td.ink,
+                      ),
                     ),
-              child: Row(
-                spacing: TdSize.sp12,
-                children: [
-                  Icon(_icon(rows[index].name), size: 20, color: td.acx),
-                  Text(
-                    RecoveryContributorsCopy.relatedLabel(rows[index].name),
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsBodyLg,
-                      fontWeight: TdWeight.fwMedium,
-                      color: td.ink,
+                    const Spacer(),
+                    Text(
+                      _value(rows[index]) == null
+                          ? RecoveryContributorsCopy.dash
+                          : RecoveryContributorsCopy.relatedValue(
+                              rows[index].name,
+                              _value(rows[index])!,
+                            ),
+                      style: TextStyle(
+                        fontFamily: TdFont.fontSans,
+                        fontSize: TdSize.fsBody,
+                        fontWeight: TdWeight.fwRegular,
+                        color: td.mut,
+                      ),
                     ),
-                  ),
-                  const Spacer(),
-                  Text(
-                    _value(rows[index]) == null
-                        ? RecoveryContributorsCopy.dash
-                        : RecoveryContributorsCopy.relatedValue(
-                            rows[index].name,
-                            _value(rows[index])!,
-                          ),
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsBody,
-                      fontWeight: TdWeight.fwRegular,
+                    Icon(
+                      TdIcons.chevronRight,
+                      size: TdSize.sp16,
                       color: td.mut,
                     ),
-                  ),
-                  Icon(TdIcons.chevronRight, size: TdSize.sp16, color: td.mut),
-                ],
+                  ],
+                ),
               ),
             ),
         ],

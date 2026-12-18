@@ -94,6 +94,7 @@ class SettingsHubFixture {
     required this.connectivity,
     required this.exports,
     required this.settings,
+    required this.display,
     this.additionalFixes = 0,
   });
 
@@ -102,6 +103,7 @@ class SettingsHubFixture {
   final ConnectivityState connectivity;
   final ExportService exports;
   final BackupSettingsStorage settings;
+  final DisplayPrefsService display;
   final int additionalFixes;
 
   static SettingsHubFixture _base({int additionalFixes = 0}) {
@@ -116,6 +118,7 @@ class SettingsHubFixture {
       connectivity: ConnectivityState(),
       exports: exports,
       settings: goodBackupSettings(),
+      display: DisplayPrefsService(testSettings),
       additionalFixes: additionalFixes,
     );
   }
@@ -158,7 +161,7 @@ class SettingsHubFixture {
         connectivity: connectivity,
         exports: exports,
         settings: settings,
-        display: DisplayPrefsService(testSettings),
+        display: display,
         additionalFixes: additionalFixes,
         now: () => hubNow,
       ),

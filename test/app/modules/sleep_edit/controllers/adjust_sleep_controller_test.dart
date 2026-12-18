@@ -251,6 +251,26 @@ void main() {
     expect(adjust.canSave, isTrue);
   });
 
+  test('the handles stay put while a save is in flight', () async {
+    final adjust = await loaded();
+    adjust.setStart(23 * 60 + 10);
+    final pendingSave = Completer<SleepTimes>();
+    when(
+      () => sleep.saveTimes(sleepEditId, any()),
+    ).thenAnswer((_) => pendingSave.future);
+    final saving = adjust.save();
+
+    adjust.setStart(23 * 60 + 40);
+    adjust.setEnd(5 * 60 + 30 + 24 * 60);
+
+    expect(adjust.startClockMin, 23 * 60 + 10);
+    expect(adjust.endClockMin, 6 * 60 + 44);
+    pendingSave.complete(trimmedNight);
+    await saving;
+    adjust.setStart(23 * 60 + 40);
+    expect(adjust.startClockMin, 23 * 60 + 40);
+  });
+
   test('a save failure keeps the edits', () async {
     final adjust = await loaded();
     adjust.setStart(23 * 60 + 10);

@@ -265,9 +265,7 @@ class _NotSetPage extends StatelessWidget {
         _Hero(
           word: SleepPlanCopy.noPlan,
           sub: SleepPlanCopy.pickWake,
-          pill: failed
-              ? SleepPlanCopy.notSavedPill
-              : SleepPlanCopy.notSetChip,
+          pill: failed ? SleepPlanCopy.notSavedPill : SleepPlanCopy.notSetChip,
           pillTone: PillTone.well,
           line: TdSize.fsNum72,
         ),
@@ -363,19 +361,24 @@ class _PlanCard extends StatelessWidget {
           _PlanRow(
             icon: TdIcons.alarmClock,
             label: SleepPlanCopy.wake,
-            value: controller.todayWake ?? SleepPlanCopy.missing,
+            value: controller.tonightWake ?? SleepPlanCopy.missing,
             onTap: controller.openEditWake,
           ),
           _PlanRow(
             icon: TdIcons.sunset,
             label: SleepPlanCopy.windDown,
             value: controller.windDownTime == null
-                ? SleepPlanCopy.missing
+                ? (controller.tonightOff
+                      ? SleepPlanCopy.off
+                      : SleepPlanCopy.missing)
                 : SleepPlanCopy.windDownLine(
                     controller.windDownTime!,
                     on: controller.windDownOn,
                   ),
-            onTap: () => Get.toNamed<void>(Routes.windDown),
+            onTap: () async {
+              await Get.toNamed<void>(Routes.windDown);
+              await controller.refreshPlan();
+            },
             last: releaseHiddenControls,
           ),
           if (!releaseHiddenControls)
@@ -567,11 +570,7 @@ String _heroWord(SleepPlanController controller) =>
     (controller.tonightOff ? SleepPlanCopy.off : SleepPlanCopy.missing);
 
 class _DayChip extends StatelessWidget {
-  const _DayChip({
-    required this.letter,
-    required this.on,
-    required this.onTap,
-  });
+  const _DayChip({required this.letter, required this.on, required this.onTap});
 
   final String letter;
   final bool on;
@@ -963,14 +962,14 @@ class _EstimateCard extends StatelessWidget {
               Expanded(
                 child: _SignalTile(
                   label: SleepPlanCopy.wake,
-                  value: controller.todayWake ?? SleepPlanCopy.missing,
+                  value: controller.tonightWake ?? SleepPlanCopy.missing,
                   filled: true,
                 ),
               ),
               Expanded(
                 child: _SignalTile(
                   label: SleepPlanCopy.lightsOut,
-                  value: controller.bedtime ?? SleepPlanCopy.missing,
+                  value: _heroWord(controller),
                   filled: true,
                 ),
               ),

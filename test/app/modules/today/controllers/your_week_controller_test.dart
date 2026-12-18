@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:share_plus/share_plus.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
@@ -521,6 +522,105 @@ void main() {
     ).thenAnswer((_) async => const StepsDay(dayKey: todayKey, goal: 7500));
     final data = await loaded();
     expect(data.stepGoal.value, 7500);
+  });
+
+  group('share', () {
+    YourWeekController withShare(
+      Future<ShareResult> Function(ShareParams) share,
+    ) => YourWeekController(
+      week: week,
+      metrics: metrics,
+      steps: steps,
+      activities: activities,
+      notes: notes,
+      connectivity: connectivity,
+      now: fixedNow,
+      share: share,
+    );
+
+    test('shares only the text it is given, with the page title', () async {
+      final sent = <ShareParams>[];
+      final data = withShare((params) async {
+        sent.add(params);
+        return const ShareResult('', ShareResultStatus.success);
+      });
+      await data.load();
+
+      expect(data.canShare, isTrue);
+      expect(await data.shareWeek('the week', subject: 'Your week'), isTrue);
+      expect(sent.single.text, 'the week');
+      expect(sent.single.subject, 'Your week');
+      expect(sent.single.files, isNull);
+      expect(data.shareFailed.value, isFalse);
+    });
+
+    test('a dismissed sheet is not a failure', () async {
+      final data = withShare(
+        (_) async => const ShareResult('', ShareResultStatus.dismissed),
+      );
+      await data.load();
+
+      expect(await data.shareWeek('the week'), isFalse);
+      expect(data.shareFailed.value, isFalse);
+    });
+
+    test('a sheet that cannot open sets the failure and the next share '
+        'clears it', () async {
+      var fail = true;
+      final data = withShare((_) async {
+        if (fail) throw StateError('no sheet');
+        return const ShareResult('', ShareResultStatus.success);
+      });
+      await data.load();
+
+      expect(await data.shareWeek('the week'), isFalse);
+      expect(data.shareFailed.value, isTrue);
+
+      fail = false;
+      expect(await data.shareWeek('the week'), isTrue);
+      expect(data.shareFailed.value, isFalse);
+    });
+
+    test('nothing is shared while loading, after a failed load, with no '
+        'recorded day or on the day by day page', () async {
+      var calls = 0;
+      Future<ShareResult> share(ShareParams _) async {
+        calls++;
+        return const ShareResult('', ShareResultStatus.success);
+      }
+
+      final pending = Completer<WeekSummary>();
+      when(() => week.fetchWeek(any())).thenAnswer((_) => pending.future);
+      final loading = withShare(share);
+      final load = loading.load();
+      expect(loading.canShare, isFalse);
+      expect(await loading.shareWeek('x'), isFalse);
+      pending.complete(weekSummary());
+      await load;
+      expect(loading.canShare, isTrue);
+
+      loading.openDayByDay();
+      expect(loading.canShare, isFalse);
+      expect(await loading.shareWeek('x'), isFalse);
+
+      when(() => week.fetchWeek(any())).thenThrow(
+        const ApiException(type: ApiFailureType.serverError, path: '/api/week'),
+      );
+      final failed = withShare(share);
+      await failed.load();
+      expect(failed.canShare, isFalse);
+      expect(await failed.shareWeek('x'), isFalse);
+
+      when(
+        () => week.fetchWeek(any()),
+      ).thenAnswer((_) async => weekSummary(days: recordedDays(0)));
+      final empty = withShare(share);
+      await empty.load();
+      expect(empty.canShare, isFalse);
+      expect(await empty.shareWeek('x'), isFalse);
+
+      expect(calls, 0);
+    });
   });
 
   test('a past week reports it is not this week', () async {

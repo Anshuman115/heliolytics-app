@@ -105,9 +105,19 @@ class StrapWearView extends GetView<StrapWearController> {
     StrapWearPageState.partDay => TdBanner(
       icon: TdIcons.clock3,
       title: StrapWearCopy.partDayTitle,
-      subtitle: StrapWearCopy.scoresNeedLine(controller.scoringFloorMin),
-      actionLabel: StrapWearCopy.why,
-      onAction: controller.retryHistory,
+      subtitle: controller.whyOpen.value
+          ? StrapWearCopy.partDayWhy(
+              wornMin: controller.shownWornMin ?? 0,
+              floorMin: controller.scoringFloorMin,
+              offMin: controller.offTodayMin,
+              chargingMin: controller.chargingTodayMin,
+              gapMin: controller.gapTodayMin,
+            )
+          : StrapWearCopy.scoresNeedLine(controller.scoringFloorMin),
+      actionLabel: controller.whyOpen.value
+          ? StrapWearCopy.hide
+          : StrapWearCopy.why,
+      onAction: controller.togglePartDayWhy,
     ),
     _ => null,
   };

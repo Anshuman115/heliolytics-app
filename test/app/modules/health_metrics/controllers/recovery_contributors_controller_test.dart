@@ -94,6 +94,7 @@ void main() {
     controller.day.value = DayMetric(
       dayKey: healthDayKey,
       sleepMins: 466,
+      skinTempDeviationC: 0.1,
       readiness: 78,
       readinessComponents: ReadinessComponents(
         status: ReadinessStatus.scored,
@@ -180,6 +181,80 @@ void main() {
     expect(controller.detailRow?.value, 52);
     expect(controller.detailSignal, isNull);
     expect(controller.detailZone, isNull);
+  });
+
+  test('skin temp reads the day deviation against its usual band', () async {
+    final controller = await _load(
+      RecoveryContributorsFixture.skinTemp(const [
+        0.1,
+        null,
+        -0.42,
+        0.0,
+        null,
+        0.1,
+        0.25,
+      ]),
+    );
+
+    controller.openDetail('skin_temp');
+
+    expect(controller.detailRow?.value, 0.25);
+    expect(controller.detailIsDeviation, isTrue);
+    expect(controller.detailLow, -0.3);
+    expect(controller.detailHigh, 0.4);
+    expect(controller.detailZone, NormalZone.normal);
+    expect(controller.detailRow?.series7, [
+      0.1,
+      null,
+      -0.42,
+      0.0,
+      null,
+      0.1,
+      0.25,
+    ]);
+  });
+
+  test('a negative skin temp deviation keeps its sign and reads low', () async {
+    final controller = await _load(
+      RecoveryContributorsFixture.skinTemp(const [
+        0.1,
+        0.2,
+        -0.1,
+        0.1,
+        0.3,
+        0.0,
+        -0.42,
+      ]),
+    );
+
+    controller.openDetail('skin_temp');
+
+    expect(controller.detailRow?.value, -0.42);
+    expect(controller.detailZone, NormalZone.low);
+  });
+
+  test('a day without a skin temp deviation has no reading', () async {
+    final controller = await _load(
+      RecoveryContributorsFixture.skinTemp(const [
+        0.1,
+        0.2,
+        -0.1,
+        0.1,
+        0.3,
+        0.0,
+        null,
+      ]),
+    );
+    final skin = controller.rows.firstWhere((row) => row.name == 'skin_temp');
+
+    expect(skin.value, isNull);
+    expect(skin.hasReading, isFalse);
+    expect(skin.series7.last, isNull);
+    expect(controller.pageState, RecoveryContributorsPageState.someMissing);
+
+    controller.openDetail('skin_temp');
+
+    expect(controller.detailName.value, isNull);
   });
 
   test('a row with no reading cannot open its detail', () async {

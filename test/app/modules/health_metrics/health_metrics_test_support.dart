@@ -36,6 +36,7 @@ import 'package:heliolytics/app/data/models/verdict.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/models/trend_metric_summaries.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
+import 'package:heliolytics/app/data/models/year_trend.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
@@ -83,6 +84,11 @@ DateTime healthIstOn(String dayKey, int hour, int minute) {
     hour,
     minute,
   ).subtract(const Duration(hours: 5, minutes: 30));
+}
+
+mixin HealthTestLifecycle {
+  final onStart = InternalFinalCallback<void>(callback: () {});
+  final onDelete = InternalFinalCallback<void>(callback: () {});
 }
 
 class MockEnergyService extends Mock implements EnergyService {}
@@ -304,6 +310,21 @@ ActivityMetric healthRouteActivity() => ActivityMetric(
   distanceM: 5900,
 );
 
+/// The Nov 30 page's 30 day totals as the server sends them, only for the days
+/// it has: three counted days in the week (Nov 25, 27 and 30), a day with zero
+/// steps on Nov 28, and Nov 20, which only the month reaches.
+StepsDay healthSparseStepsDay() => const StepsDay(
+  dayKey: healthDayKey,
+  goal: 10000,
+  totals30: [
+    StepsDayTotal(dayKey: '2026-11-20', steps: 12000),
+    StepsDayTotal(dayKey: '2026-11-25', steps: 6000),
+    StepsDayTotal(dayKey: '2026-11-27', steps: 9000),
+    StepsDayTotal(dayKey: '2026-11-28', steps: 0),
+    StepsDayTotal(dayKey: '2026-11-30', steps: 3000),
+  ],
+);
+
 /// 11,240 steps as 24 hours, the count the step estimate was made from.
 StepsDay healthStepsDay() => const StepsDay(
   dayKey: healthDayKey,
@@ -430,7 +451,9 @@ List<EnergyWakingDay> _waking30(int todayValue) => [
   for (var index = 0; index < _openPencilBands.length; index++)
     EnergyWakingDay(
       dayKey: _dayKeyAt(index),
-      value: index == _openPencilBands.length - 1 ? todayValue : 60 + index % 30,
+      value: index == _openPencilBands.length - 1
+          ? todayValue
+          : 60 + index % 30,
       classification: _openPencilBands[index],
     ),
 ];
@@ -439,7 +462,9 @@ List<StepsDayTotal> _totals30(int todaySteps) => [
   for (var index = 0; index < _openPencilStepBands.length; index++)
     StepsDayTotal(
       dayKey: _dayKeyAt(index),
-      steps: index == _openPencilStepBands.length - 1 ? todaySteps : 8000 + index,
+      steps: index == _openPencilStepBands.length - 1
+          ? todaySteps
+          : 8000 + index,
       classification: _openPencilStepBands[index],
     ),
 ];
@@ -1316,7 +1341,11 @@ class ActiveMinutesFixture {
   /// 164 of 150, met on the Sunday before the frame's day.
   factory ActiveMinutesFixture.aimMet({String? note = 'met this week'}) =>
       ActiveMinutesFixture._(
-        day: _activeWeek(_openPencilMinuteWeek, total7: 164, aimMetOn: '2026-11-29'),
+        day: _activeWeek(
+          _openPencilMinuteWeek,
+          total7: 164,
+          aimMetOn: '2026-11-29',
+        ),
         note: note,
       );
 
@@ -1435,7 +1464,9 @@ List<FloorsDayTotal> _floorTotals30(int todayFloors, {String? todayBand}) => [
   for (var index = 0; index < _openPencilHealthBands.length; index++)
     FloorsDayTotal(
       dayKey: _dayKeyAt(index),
-      floors: index == _openPencilHealthBands.length - 1 ? todayFloors : 2 + index % 9,
+      floors: index == _openPencilHealthBands.length - 1
+          ? todayFloors
+          : 2 + index % 9,
       classification: index == _openPencilHealthBands.length - 1
           ? todayBand ?? _openPencilHealthBands[index]
           : _openPencilHealthBands[index],
@@ -1576,6 +1607,26 @@ List<RegularityNightScore> _regularitySeries(int count) => _seriesFrom(
   count >= 30 ? _openPencilScores : List<int>.filled(count, 78),
 );
 
+/// The yearly regularity trend ending on [healthDayKey]: [weeks] weekly
+/// averages, oldest first, scoring 60 plus the week's position, with no
+/// average for the weeks in [gaps].
+YearTrend healthRegularityTrend(int weeks, {Set<int> gaps = const {}}) =>
+    YearTrend(
+      metricId: 'regularity',
+      range: 'year',
+      fromDayKey: shiftDayKey(healthDayKey, -7 * weeks + 1),
+      toDayKey: healthDayKey,
+      counts: const YearTrendCounts(),
+      points: [
+        for (var week = 0; week < weeks; week++)
+          YearTrendPoint(
+            weekStart: shiftDayKey(healthDayKey, -7 * (weeks - 1 - week)),
+            avg: gaps.contains(week) ? null : 60.0 + week,
+            daysWithData: gaps.contains(week) ? 0 : 7,
+          ),
+      ],
+    );
+
 /// A strip of [scores] (oldest first) ending on [dayKey].
 List<RegularityNightScore> _seriesFrom(String dayKey, List<int> scores) => [
   for (var index = 0; index < scores.length; index++)
@@ -1710,6 +1761,7 @@ class RegularityFixture {
   final bool notesFail;
 
   final MockHealthMetricsService health = MockHealthMetricsService();
+  final MockMetricSeriesService series = MockMetricSeriesService();
   final MockNotesService notes = MockNotesService();
   final ConnectivityState connectivity = ConnectivityState();
 
@@ -1742,6 +1794,7 @@ class RegularityFixture {
     final controller = RegularityController(
       dayKey: dayKey,
       healthMetrics: health,
+      series: series,
       notes: notes,
       connectivity: connectivity,
     );
@@ -2067,10 +2120,8 @@ class BreathingFixture {
   factory BreathingFixture.failed() => BreathingFixture._(failing: true);
 
   /// A failed read with the phone offline: the notice names the connection.
-  factory BreathingFixture.failedOffline() => BreathingFixture._(
-    failing: true,
-    offlineAt: healthIst(21, 2),
-  );
+  factory BreathingFixture.failedOffline() =>
+      BreathingFixture._(failing: true, offlineAt: healthIst(21, 2));
 
   factory BreathingFixture.loading() => BreathingFixture._(pending: true);
 
@@ -2365,13 +2416,13 @@ List<ReadinessContributor> openPencilContributors({
   ),
   ReadinessContributor(
     name: 'skin_temp',
-    value: someMissing ? null : 0.1,
+    value: someMissing ? null : 34.33,
     delta: null,
-    center: 0.1,
+    center: 34.2,
     sd: 0.3,
     n: 30,
     z: 0.2,
-    series7: const [0.0, 0.2, -0.1, 0.1, 0.3, 0.0, 0.1],
+    series7: const [34.2, 34.4, 34.1, 34.3, 34.5, 34.2, 34.33],
     effect: ContributorEffect.normal,
   ),
   const ReadinessContributor(
@@ -2422,9 +2473,13 @@ List<ReadinessContributor> openPencilContributors({
 
 /// The seven days ending on [healthDayKey]: 7h 46m last night against a
 /// 7h 12m seven-day mean.
+///
+/// [skinDeviations] are the seven days' `skinTempDeviationC`, oldest first;
+/// the contributor itself carries the absolute temperature.
 List<DayMetric> recoveryDays({
   List<ReadinessContributor>? contributors,
   int? readiness = 78,
+  List<double?> skinDeviations = const [0.0, 0.2, -0.1, 0.1, 0.3, 0.0, 0.1],
 }) {
   const sleeps = [420, 430, 425, 430, 428, 425, 466];
   final start = dayKeyToDate(healthDayKey).subtract(const Duration(days: 6));
@@ -2434,6 +2489,7 @@ List<DayMetric> recoveryDays({
         dayKey: dayKeyFor(start.add(Duration(days: index))),
         sleepMins: sleeps[index],
         sleepScore: index == sleeps.length - 1 ? 86 : null,
+        skinTempDeviationC: skinDeviations[index],
         readiness: index == sleeps.length - 1 ? readiness : null,
         verdict: index == sleeps.length - 1 ? Verdict.push : null,
         readinessComponents: index == sleeps.length - 1
@@ -2483,9 +2539,19 @@ class RecoveryContributorsFixture {
   factory RecoveryContributorsFixture.someMissing({
     String? note = "scored from what's there",
   }) => RecoveryContributorsFixture._(
-    days: recoveryDays(contributors: openPencilContributors(someMissing: true)),
+    days: recoveryDays(
+      contributors: openPencilContributors(someMissing: true),
+      skinDeviations: const [0.0, 0.2, -0.1, 0.1, 0.3, 0.0, null],
+    ),
     note: note,
   );
+
+  /// Nine readings whose skin temperature deviations are [deviations], oldest
+  /// first, ending on the selected day.
+  factory RecoveryContributorsFixture.skinTemp(List<double?> deviations) =>
+      RecoveryContributorsFixture._(
+        days: recoveryDays(skinDeviations: deviations),
+      );
 
   /// Nine readings, with the HRV state word left off the wire.
   factory RecoveryContributorsFixture.withoutEffect() =>

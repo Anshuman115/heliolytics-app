@@ -42,6 +42,51 @@ void main() {
       expect(calls, ['bell', 'tag', 'edit']);
     });
 
+    testWidgets('the Trends entries are drawn only with their callbacks', (
+      tester,
+    ) async {
+      Future<void> pump({
+        VoidCallback? onRecaps,
+        VoidCallback? onInfo,
+        VoidCallback? onTagInsights,
+      }) => tester.pumpWidget(
+        _host(
+          SizedBox(
+            width: 328,
+            child: TdTopBar(
+              kind: TopBarKind.trendsEntries,
+              title: 'Trends',
+              status: '30 days',
+              onRecaps: onRecaps,
+              onInfo: onInfo,
+              onTagInsights: onTagInsights,
+            ),
+          ),
+        ),
+      );
+
+      await pump();
+      expect(find.text('30 days'), findsOneWidget);
+      expect(find.byIcon(TdIcons.calendarDays), findsNothing);
+      expect(find.byIcon(TdIcons.info), findsNothing);
+      expect(find.byIcon(TdIcons.tags), findsNothing);
+
+      final calls = <String>[];
+      await pump(
+        onRecaps: () => calls.add('recaps'),
+        onInfo: () => calls.add('info'),
+      );
+      expect(find.byIcon(TdIcons.tags), findsNothing);
+      await tester.tap(find.byIcon(TdIcons.calendarDays));
+      await tester.tap(find.byIcon(TdIcons.info));
+
+      await pump(onTagInsights: () => calls.add('tags'));
+      expect(find.byIcon(TdIcons.calendarDays), findsNothing);
+      await tester.tap(find.byIcon(TdIcons.tags));
+
+      expect(calls, ['recaps', 'info', 'tags']);
+    });
+
     testWidgets('the edge states colour the status and keep an ink dot', (
       tester,
     ) async {
@@ -124,5 +169,8 @@ Widget _bar(
     status: status,
     statusMuted: muted,
     onBoard: () {},
+    onRecaps: () {},
+    onInfo: () {},
+    onTagInsights: () {},
   ),
 );

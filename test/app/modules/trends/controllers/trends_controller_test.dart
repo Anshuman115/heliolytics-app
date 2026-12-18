@@ -1592,6 +1592,269 @@ void main() {
       },
     );
   });
+
+  group('TrendsController year paging', () {
+    // A Wednesday, so the latest year ends in a partial week.
+    const latestEnd = '2026-12-02';
+    late _MockTrendsService service;
+
+    void stubPage(String to, {Object? error, Completer<YearTrendSummary>? at}) {
+      when(
+        () => service.metricYear(
+          'readiness',
+          now: any(named: 'now'),
+          to: to,
+        ),
+      ).thenAnswer((_) async {
+        if (error != null) throw error;
+        if (at != null) return at.future;
+        return _yearEnding(to);
+      });
+    }
+
+    Future<TrendsController> openYear() async {
+      final controller = TrendsController(
+        service,
+        notes: _stubNotes(),
+        dayKeys: fixedToday(latestEnd),
+      );
+      controller.period.value = TrendPeriod.year;
+      await controller.load();
+      return controller;
+    }
+
+    setUp(() {
+      service = _MockTrendsService();
+      when(
+        () => service.metricYear('readiness', now: any(named: 'now')),
+      ).thenAnswer((_) async => _yearEnding(latestEnd, today: 78));
+    });
+
+    test('the first request has no end and the latest year cannot page '
+        'forward', () async {
+      final controller = await openYear();
+
+      expect(controller.yearTo.value, isNull);
+      expect(controller.yearIsLatest, isTrue);
+      expect(controller.yearTodayValueText, '78');
+      expect(controller.yearCanPrevious, isTrue);
+      expect(controller.yearCanNext, isFalse);
+      await controller.showNextYear();
+
+      verify(
+        () => service.metricYear('readiness', now: any(named: 'now')),
+      ).called(1);
+      verifyNoMoreInteractions(service);
+    });
+
+    test('back and forward share no week and return to the latest year '
+        'without an end', () async {
+      stubPage('2025-12-07');
+      stubPage('2024-12-08');
+      final controller = await openYear();
+      final latestFrom = controller.yearTrend!.fromDayKey;
+
+      await controller.showPreviousYear();
+      expect(controller.yearTo.value, shiftDayKey(latestFrom, -1));
+      expect(controller.yearTo.value, '2025-12-07');
+      expect(controller.yearIsLatest, isFalse);
+      expect(controller.yearCanNext, isTrue);
+      expect(controller.screenState, TrendsScreenState.year);
+      final lastOfPast = controller.yearTrend!.points.last.weekStart;
+      expect(
+        dayKeyToDate(lastOfPast).isBefore(dayKeyToDate(latestFrom)),
+        isTrue,
+        reason: 'the past year ends before the latest year starts',
+      );
+
+      await controller.showPreviousYear();
+      expect(controller.yearTo.value, '2024-12-08');
+
+      await controller.showNextYear();
+      expect(controller.yearTo.value, '2025-12-07');
+      expect(controller.yearTrend!.toDayKey, '2025-12-07');
+
+      await controller.showNextYear();
+      expect(controller.yearTo.value, isNull);
+      expect(controller.yearIsLatest, isTrue);
+      expect(controller.yearTrend!.toDayKey, latestEnd);
+      expect(controller.yearTodayValueText, '78');
+      expect(controller.yearCanNext, isFalse);
+
+      verify(
+        () => service.metricYear('readiness', now: any(named: 'now')),
+      ).called(2);
+      // 2025-12-07 plus a year of weeks is past today, so it is capped to the
+      // latest year instead of asking for a future end.
+      verifyNever(
+        () => service.metricYear(
+          'readiness',
+          now: any(named: 'now'),
+          to: '2026-12-06',
+        ),
+      );
+    });
+
+    test('a server that does not know the end fails the page and retry '
+        'asks for the same end', () async {
+      stubPage(
+        '2025-12-07',
+        error: const ApiException(
+          type: ApiFailureType.malformedResponse,
+          path: '/api/metrics/readiness/trend',
+        ),
+      );
+      final controller = await openYear();
+
+      await controller.showPreviousYear();
+
+      expect(controller.yearStatus.value, LoadStatus.failed);
+      expect(controller.screenState, TrendsScreenState.yearFailed);
+      expect(controller.yearTrend, isNull);
+      expect(controller.yearTo.value, '2025-12-07');
+      expect(controller.yearCanPrevious, isFalse);
+
+      await controller.retry();
+
+      verify(
+        () => service.metricYear(
+          'readiness',
+          now: any(named: 'now'),
+          to: '2025-12-07',
+        ),
+      ).called(2);
+    });
+
+    test(
+      'a reply for an older page is dropped after the metric changes',
+      () async {
+        final pending = Completer<YearTrendSummary>();
+        stubPage('2025-12-07', at: pending);
+        when(
+          () => service.metricYear('sleepScore', now: any(named: 'now')),
+        ).thenAnswer(
+          (_) async => _yearEnding(latestEnd, metricId: 'sleepScore'),
+        );
+        final controller = await openYear();
+
+        final paging = controller.showPreviousYear();
+        await controller.selectMetric(TrendsMetric.sleep);
+        pending.complete(_yearEnding('2025-12-07'));
+        await paging;
+
+        expect(controller.yearTo.value, isNull);
+        expect(controller.yearTrend?.metricId, 'sleepScore');
+        expect(controller.yearTrend?.toDayKey, latestEnd);
+        expect(controller.yearStatus.value, LoadStatus.ready);
+      },
+    );
+
+    test('a new day or metric starts from the selected year end', () async {
+      stubPage('2025-12-07');
+      stubPage('2026-12-01');
+      when(
+        () => service.metricYear(
+          'sleepScore',
+          now: any(named: 'now'),
+          to: '2026-12-01',
+        ),
+      ).thenAnswer(
+        (_) async => _yearEnding('2026-12-01', metricId: 'sleepScore'),
+      );
+      final controller = await openYear();
+
+      await controller.showPreviousYear();
+      await controller.selectDay('2026-12-01');
+      expect(controller.yearTo.value, isNull);
+      expect(controller.yearTrend?.toDayKey, '2026-12-01');
+      expect(controller.yearIsLatest, isFalse);
+      expect(controller.yearCanNext, isFalse);
+
+      await controller.showPreviousYear();
+      expect(controller.yearTo.value, isNotNull);
+      await controller.selectMetric(TrendsMetric.sleep);
+      expect(controller.yearTo.value, isNull);
+    });
+
+    test(
+      'a historical HRV link loads the chosen year without a Day read',
+      () async {
+        const end = '2026-11-24';
+        when(
+          () => service.metricYear(
+            'hrv',
+            now: any(named: 'now'),
+            to: end,
+          ),
+        ).thenAnswer((_) async => _yearEnding(end, metricId: 'hrv'));
+        final controller = TrendsController(
+          service,
+          notes: _stubNotes(),
+          dayKeys: fixedToday(latestEnd),
+        );
+        await controller.openLink(
+          metricId: 'hrv',
+          dayKey: end,
+          requestedPeriod: TrendPeriod.year,
+        );
+        expect(controller.yearTrend?.toDayKey, end);
+        verify(
+          () => service.metricYear(
+            'hrv',
+            now: any(named: 'now'),
+            to: end,
+          ),
+        ).called(1);
+        verifyNoMoreInteractions(service);
+      },
+    );
+
+    test('only the HRV Day frame has an info sheet', () {
+      final controller = TrendsController(
+        service,
+        notes: _stubNotes(),
+        dayKeys: fixedToday(latestEnd),
+      );
+
+      expect(controller.hasInfoSheet, isFalse);
+      controller.metric.value = TrendsMetric.hrv;
+      expect(controller.hasInfoSheet, isTrue);
+      controller.period.value = TrendPeriod.week;
+      expect(controller.hasInfoSheet, isFalse);
+      controller.metric.value = TrendsMetric.sleep;
+      controller.period.value = TrendPeriod.day;
+      expect(controller.hasInfoSheet, isFalse);
+    });
+  });
+}
+
+/// A year of 52 whole weeks, the last one partial, ending on [to] the way the
+/// server serves it: `from` is the first week's Monday.
+YearTrendSummary _yearEnding(
+  String to, {
+  int? today,
+  String metricId = 'readiness',
+}) {
+  final lastWeek = weekStartKey(to, startWeekday: DateTime.monday);
+  final first = shiftDayKey(lastWeek, -51 * 7);
+  return YearTrendSummary(
+    today: today,
+    trend: YearTrend(
+      metricId: metricId,
+      range: 'year',
+      fromDayKey: first,
+      toDayKey: to,
+      counts: const YearTrendCounts(good: 28, fair: 19, low: 5),
+      points: [
+        for (var index = 0; index < 52; index++)
+          YearTrendPoint(
+            weekStart: shiftDayKey(first, index * 7),
+            avg: 60,
+            daysWithData: 7,
+          ),
+      ],
+    ),
+  );
 }
 
 void _stubYear(

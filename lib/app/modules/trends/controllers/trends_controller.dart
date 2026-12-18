@@ -244,6 +244,10 @@ class TrendsController extends GetxController {
   /// The year route's own status, kept apart from [status] so a year request
   /// never blanks the other rows' data.
   final yearStatus = LoadStatus.loading.obs;
+
+  /// The day the year frame ends on once the chart has paged back, as a day
+  /// key; null is the latest year, which the server ends on today.
+  final yearTo = RxnString();
   final sleepDay = Rxn<SleepDaySummary>();
   final sleepTrend = Rxn<SleepTrendSummary>();
   final stressDay = Rxn<StressDaySummary>();
@@ -340,6 +344,7 @@ class TrendsController extends GetxController {
     unknownLinkName.value = null;
     metric.value = TrendsMetric.recovery;
     period.value = TrendPeriod.day;
+    yearTo.value = null;
     await load();
   }
 
@@ -349,14 +354,21 @@ class TrendsController extends GetxController {
   /// An id the app does not know opens the unknown-metric frame on that day,
   /// the same way [initialMetric] does at start-up. A link with no metric only
   /// moves the day.
-  Future<void> openLink({String? metricId, String? dayKey}) async {
+  Future<void> openLink({
+    String? metricId,
+    String? dayKey,
+    TrendPeriod? requestedPeriod,
+  }) async {
     var dayChanged = false;
     if (dayKey != null && dayKey.isNotEmpty && dayKey != this.dayKey.value) {
       this.dayKey.value = dayKey;
       dayChanged = true;
     }
     if (metricId == null || metricId.isEmpty) {
-      if (dayChanged) await load();
+      if (dayChanged) {
+        yearTo.value = null;
+        await load();
+      }
       return;
     }
     final resolved = TrendsMetric.fromLinkId(metricId);
@@ -375,7 +387,18 @@ class TrendsController extends GetxController {
         period.value = TrendPeriod.day;
       }
     }
-    if (metricChanged || dayChanged) await load();
+    if (requestedPeriod != null) {
+      infoSheet.value = false;
+      if (requestedPeriod != period.value &&
+          (requestedPeriod != TrendPeriod.year || resolved.hasYear)) {
+        await selectPeriod(requestedPeriod);
+        return;
+      }
+    }
+    if (metricChanged || dayChanged) {
+      yearTo.value = null;
+      await load();
+    }
   }
 
   Future<void> load() async {
@@ -408,10 +431,12 @@ class TrendsController extends GetxController {
       switch (selectedMetric) {
         case _ when isYear:
           yearStatus.value = LoadStatus.loading;
-          final data = await _service.metricYear(
-            selectedMetric.yearMetricId!,
-            now: dayKeyToDate(selectedDay),
-          );
+          final pagedTo = yearTo.value ?? (isToday ? null : selectedDay);
+          final id = selectedMetric.yearMetricId!;
+          final now = dayKeyToDate(selectedDay);
+          final data = pagedTo == null
+              ? await _service.metricYear(id, now: now)
+              : await _service.metricYear(id, now: now, to: pagedTo);
           if (request != _request) return;
           yearSummary.value = data;
           yearStatus.value = LoadStatus.ready;
@@ -710,6 +735,7 @@ class TrendsController extends GetxController {
   Future<void> selectMetric(TrendsMetric value) async {
     if (metric.value == value) return;
     metric.value = value;
+    yearTo.value = null;
     infoSheet.value = false;
     if (period.value == TrendPeriod.year && !value.hasYear) {
       period.value = TrendPeriod.day;
@@ -721,6 +747,7 @@ class TrendsController extends GetxController {
     if (period.value == value) return;
     if (value == TrendPeriod.year && !metric.value.hasYear) return;
     period.value = value;
+    yearTo.value = null;
     if (metric.value == TrendsMetric.hrv && measuresVisible.value) {
       if (value == TrendPeriod.week) {
         hrvMeasure.value = HrvMeasure.sdnn;
@@ -767,10 +794,13 @@ class TrendsController extends GetxController {
     await load();
   }
 
+  /// Whether the selection has an info sheet to open: only the HRV Day frame
+  /// does today.
+  bool get hasInfoSheet =>
+      metric.value == TrendsMetric.hrv && period.value == TrendPeriod.day;
+
   void showInfoSheet() {
-    if (metric.value == TrendsMetric.hrv && period.value == TrendPeriod.day) {
-      infoSheet.value = true;
-    }
+    if (hasInfoSheet) infoSheet.value = true;
   }
 
   void hideInfoSheet() => infoSheet.value = false;
@@ -778,6 +808,7 @@ class TrendsController extends GetxController {
   Future<void> selectDay(String value) async {
     if (dayKey.value == value) return;
     dayKey.value = value;
+    yearTo.value = null;
     await load();
   }
 
@@ -802,9 +833,7 @@ class TrendsController extends GetxController {
           break;
       }
       if (connectivityOffline) return TrendsScreenState.yearOffline;
-      return yearSparse
-          ? TrendsScreenState.sparseYear
-          : TrendsScreenState.year;
+      return yearSparse ? TrendsScreenState.sparseYear : TrendsScreenState.year;
     }
     switch (status.value) {
       case LoadStatus.loading:
@@ -1145,6 +1174,40 @@ class TrendsController extends GetxController {
   static const int sparseYearWeeks = 40;
 
   YearTrend? get yearTrend => yearSummary.value?.trend;
+
+  /// The days a year page's end moves forward in one step: 52 whole weeks.
+  static const int _yearPageDays = 52 * 7;
+
+  /// Only a range ending today can carry a TODAY chip.
+  bool get yearIsLatest => yearTo.value == null && isToday;
+
+  /// Whether the year chart can page back: a year is on screen to page from.
+  bool get yearCanPrevious =>
+      isYearFrame &&
+      yearStatus.value == LoadStatus.ready &&
+      !connectivityOffline &&
+      yearTrend != null;
+
+  /// Whether the year chart can page forward: it is on a past year.
+  bool get yearCanNext => yearCanPrevious && yearTo.value != null;
+
+  /// Pages to the year that ends the day before the shown year starts, so the
+  /// two never share a week.
+  Future<void> showPreviousYear() async {
+    final trend = yearTrend;
+    if (!yearCanPrevious || trend == null) return;
+    yearTo.value = shiftDayKey(trend.fromDayKey, -1);
+    await load();
+  }
+
+  /// Page forward to the selected day, including its partial final week.
+  Future<void> showNextYear() async {
+    final trend = yearTrend;
+    if (!yearCanNext || trend == null) return;
+    final next = shiftDayKey(trend.toDayKey, _yearPageDays);
+    yearTo.value = next.compareTo(dayKey.value) < 0 ? next : null;
+    await load();
+  }
 
   bool get yearSparse => (yearTrend?.weeksWithData ?? 0) < sparseYearWeeks;
 

@@ -6,6 +6,7 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
+import 'package:heliolytics/app/data/models/trend_metric_summaries.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
 import 'package:heliolytics/app/modules/trends/views/trend_metric_parts.dart';
@@ -43,6 +44,40 @@ void main() {
     expect(find.text('woke twice'), findsOneWidget);
     expect(find.byType(TrendBarChart), findsNothing);
   });
+
+  for (final (minutes, shown, line) in const <(double?, String, String?)>[
+    (-24.0, '-0.4', 'below your month'),
+    (24.0, '+0.4', 'above your month'),
+    (0.0, '+0.0', 'steady this month'),
+    (2.0, '+0.0', 'steady this month'),
+    (-2.0, '+0.0', 'steady this month'),
+    (null, '—', null),
+  ]) {
+    testWidgets('Sleep hrs Day compare line reads a $minutes min delta', (
+      tester,
+    ) async {
+      final controller = await _pump(tester, TrendPeriod.day);
+      controller.sleepHrsDay.value = SleepMetricDaySummary(
+        metric: MetricDaySummary(
+          dayKey: metricDayKey,
+          value: 468,
+          average: 444,
+          delta: minutes,
+        ),
+        night: sleepHrsDayFixture().night,
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text(shown), findsOneWidget);
+      for (final word in const [
+        'above your month',
+        'below your month',
+        'steady this month',
+      ]) {
+        expect(find.text(word), word == line ? findsOneWidget : findsNothing);
+      }
+    });
+  }
 
   testWidgets('Sleep hrs W draws the average, bars, tiles and dots', (
     tester,
@@ -95,12 +130,12 @@ void main() {
   });
 }
 
-Future<void> _pump(WidgetTester tester, TrendPeriod period) async {
+Future<TrendsController> _pump(WidgetTester tester, TrendPeriod period) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(800, 900);
   addTearDown(tester.view.reset);
 
-  await metricController(
+  final controller = await metricController(
     metric: TrendsMetric.sleepHrs,
     period: period,
     notes: sleepHrsNotes(),
@@ -112,4 +147,5 @@ Future<void> _pump(WidgetTester tester, TrendPeriod period) async {
     ),
   );
   await tester.pumpAndSettle();
+  return controller;
 }

@@ -13,6 +13,7 @@ import 'package:heliolytics/app/modules/today/controllers/today_controller.dart'
 import 'package:heliolytics/app/modules/edit_today/controllers/edit_today_controller.dart';
 import 'package:heliolytics/app/modules/edit_today/views/edit_today_view.dart';
 
+import '../../../support/memory_settings.dart';
 import '../today/today_test_support.dart';
 
 const String editTodayDayKey = '2026-11-30';
@@ -20,6 +21,19 @@ const String editTodayDayKey = '2026-11-30';
 class MockLayoutStorage extends Mock implements TodayLayoutStorage {}
 
 class MockEditNotes extends Mock implements NotesService {}
+
+/// A layout storage whose write fails while [failing] is set.
+class FlakyLayoutStorage extends TodayLayoutStorage {
+  FlakyLayoutStorage() : super(testSettings);
+
+  bool failing = false;
+
+  @override
+  Future<void> write(TodayLayout value) {
+    if (failing) return Future<void>.error(StateError('write failed'));
+    return super.write(value);
+  }
+}
 
 /// One Edit Today screen over a stubbed phone layout and notes route.
 class EditTodayFixture {
@@ -71,16 +85,18 @@ class EditTodayFixture {
   EditTodayController get controller => _controller!;
 }
 
-
 /// One Edit Today page over the Today fixture, for captures and view tests.
 class EditTodayScreen {
   EditTodayScreen({
     this.layout = const TodayLayout(),
+    this.dayKey = editTodayDayKey,
+    TodayLayoutStorage? editStorage,
     void Function(EditTodayController controller)? setup,
   }) {
     const loads = [4.4, 6.9, 2.5, 9.4, 6.3, 12.5, 8.1];
     final end = DateTime.parse(editTodayDayKey);
     final today = TodayFixture()
+      ..initialDayKey = dayKey
       ..initialLayout = layout
       ..metric = ((dayKey) {
         final offset = end.difference(DateTime.parse(dayKey)).inDays;
@@ -99,9 +115,9 @@ class EditTodayScreen {
     });
     storage = today.layout;
     final edit = EditTodayController(
-      storage: storage,
+      storage: editStorage ?? storage,
       notes: notes,
-      dayKey: editTodayDayKey,
+      dayKey: dayKey,
     );
     Get.put<EditTodayController>(edit);
     setup?.call(edit);
@@ -109,9 +125,12 @@ class EditTodayScreen {
   }
 
   final TodayLayout layout;
+
+  /// The day the page was opened from.
+  final String dayKey;
   final MockEditNotes notes = MockEditNotes();
   late final TodayLayoutStorage storage;
   late final EditTodayController controller;
 
-  Widget view() => const EditTodayView();
+  Widget view({VoidCallback? onClose}) => EditTodayView(onClose: onClose);
 }

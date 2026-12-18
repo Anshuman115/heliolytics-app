@@ -139,10 +139,7 @@ void main() {
 
     expect(controller.bandFor(AllMetricId.recovery), AllMetricBand.good);
     expect(controller.bandFor(AllMetricId.energy), AllMetricBand.fair);
-    expect(
-      controller.bandFor(AllMetricId.recoveryTime),
-      AllMetricBand.fair,
-    );
+    expect(controller.bandFor(AllMetricId.recoveryTime), AllMetricBand.fair);
     expect(controller.bandFor(AllMetricId.heartPoints), AllMetricBand.fair);
     expect(controller.bandFor(AllMetricId.load), AllMetricBand.fair);
     expect(controller.bandFor(AllMetricId.steps), AllMetricBand.good);
@@ -192,4 +189,41 @@ void main() {
     expect(controller.searchFocused.value, isFalse);
     expect(controller.pageState, AllMetricsPageState.groupedList);
   });
+
+  test(
+    'the search focuses from an empty query once the day has loaded',
+    () async {
+      final fixture = AllMetricsFixture();
+      final controller = fixture.put();
+
+      controller.focusSearch();
+      expect(controller.searchFocused.value, isFalse);
+
+      await controller.load();
+      controller.focusSearch();
+
+      expect(controller.searchFocused.value, isTrue);
+      expect(controller.query.value, isEmpty);
+      expect(controller.pageState, AllMetricsPageState.groupedList);
+
+      controller.unfocusSearch();
+
+      expect(controller.searchFocused.value, isFalse);
+    },
+  );
+
+  test(
+    'opening one group from the collapsed state leaves the others closed',
+    () async {
+      final fixture = AllMetricsFixture()..collapsedAll = true;
+      final controller = fixture.put();
+      await controller.load();
+
+      controller.toggleGroup(AllMetricGroup.body);
+
+      expect(controller.isCollapsed(AllMetricGroup.body), isFalse);
+      expect(controller.isCollapsed(AllMetricGroup.recovery), isTrue);
+      expect(controller.pageState, AllMetricsPageState.groupedList);
+    },
+  );
 }

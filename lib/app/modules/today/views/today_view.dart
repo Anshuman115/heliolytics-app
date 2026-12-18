@@ -81,7 +81,9 @@ class TodayView extends GetView<TodayController> {
   void _openBody() =>
       Get.toNamed<void>(Routes.body(controller.displayedDayKey));
 
-  void _openAllMetrics() => Get.toNamed<void>(Routes.allMetrics);
+  /// All metrics for the day on screen.
+  void _openAllMetrics() =>
+      Get.toNamed<void>(Routes.allMetricsFor(controller.displayedDayKey));
 
   /// The stress page for the day on screen.
   void _openStress() =>
@@ -648,7 +650,12 @@ class TodayView extends GetView<TodayController> {
 
   Widget _body(TodayPageState state, double gap) {
     return switch (state) {
-      TodayPageState.loading => TodayLoading(controller: controller),
+      // The loading frame scrolls so the sync strip above it, or a short
+      // screen, never overflows it.
+      TodayPageState.loading => SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        child: TodayLoading(controller: controller),
+      ),
       TodayPageState.failedToLoad => _failed(),
       TodayPageState.noDataForDay => _noData(),
       TodayPageState.calendarSheet ||

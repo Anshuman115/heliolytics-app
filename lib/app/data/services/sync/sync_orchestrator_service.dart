@@ -105,6 +105,14 @@ class SyncOrchestratorService extends GetxService {
        _random = random ?? math.Random() {
     lastSyncDone.value = clocksStorage?.lastSyncDone;
     syncFailingSince.value = clocksStorage?.failingSince;
+    // A due upload that was held for the connection resumes when the phone
+    // reaches a usable network.
+    if (uploadGate != null) {
+      _connectionWorker = ever<UploadConnection?>(
+        uploadGate.connection,
+        _onConnectionChanged,
+      );
+    }
   }
 
   final BandSessionService _band;
@@ -142,6 +150,7 @@ class SyncOrchestratorService extends GetxService {
     if (value == null) {
       _sendSentBytes = 0;
       _sendTotalBytes = 0;
+      _cancelRetryTimer();
     }
     _publishPending();
   }
@@ -167,6 +176,18 @@ class SyncOrchestratorService extends GetxService {
 
   /// Failed sends in a row for the pending upload; sets the backoff.
   int _uploadAttempts = 0;
+
+  /// The one wake-up for [nextUploadTryAt]. It only ever resends the saved
+  /// upload; it never reads the strap.
+  Timer? _retryTimer;
+
+  /// True while an automatic resend is being decided or sent, so a timer or
+  /// connection wake-up never starts a second one.
+  bool _autoResending = false;
+
+  /// Set once the service is closed; nothing is armed or sent after it.
+  bool _closed = false;
+  Worker? _connectionWorker;
 
   /// What the current send started with and how much the server confirmed.
   int _sendTotalBytes = 0;
@@ -305,6 +326,7 @@ class SyncOrchestratorService extends GetxService {
         ..addAll(live.skip(1));
       _publishPending();
       _restoreRetry(live.first.sessionId);
+      _armRetryTimer();
       syncLog('• restored saved upload ${live.first.sessionId}');
     } catch (e) {
       syncLog('• saved upload not restored', error: e);
@@ -359,6 +381,7 @@ class SyncOrchestratorService extends GetxService {
 
   /// No wait for the next send: the upload went through, or a new one begins.
   Future<void> _clearRetry() async {
+    _cancelRetryTimer();
     _uploadAttempts = 0;
     nextUploadTryAt.value = null;
     try {
@@ -370,7 +393,9 @@ class SyncOrchestratorService extends GetxService {
 
   /// Sets and keeps the earliest automatic resend of [pending] after a
   /// failed send: the server's `Retry-After` for 429 and 503 when it sent a
-  /// readable one, otherwise capped exponential backoff with jitter.
+  /// readable one, otherwise capped exponential backoff with jitter. A
+  /// `Retry-After` of zero names no time, so it counts as unreadable: the
+  /// resend must not loop.
   Future<void> _scheduleRetry(PendingUpload pending, Object? error) async {
     final asked = switch (error) {
       ApiException(
@@ -381,7 +406,7 @@ class SyncOrchestratorService extends GetxService {
       _ => null,
     };
     final Duration wait;
-    if (asked != null) {
+    if (asked != null && asked > Duration.zero) {
       wait = asked;
     } else {
       _uploadAttempts++;
@@ -389,6 +414,7 @@ class SyncOrchestratorService extends GetxService {
     }
     final next = _now().add(wait);
     nextUploadTryAt.value = next;
+    _armRetryTimer();
     syncLog('• next automatic upload try in ${wait.inSeconds} s');
     try {
       await _retryStorage?.save(
@@ -407,6 +433,100 @@ class SyncOrchestratorService extends GetxService {
   bool get _retryWaiting {
     final next = nextUploadTryAt.value;
     return next != null && _now().isBefore(next);
+  }
+
+  /// Replaces the wake-up with one that fires at [nextUploadTryAt]. Nothing
+  /// is armed without a held upload, without a wait, or for a time already
+  /// reached: an overdue upload is the start-up resend's or the connection
+  /// wake-up's to send, never a zero-delay loop.
+  void _armRetryTimer() {
+    _cancelRetryTimer();
+    final next = nextUploadTryAt.value;
+    if (_closed || _held == null || next == null) return;
+    final wait = next.difference(_now());
+    if (wait <= Duration.zero) return;
+    _retryTimer = Timer(wait, () {
+      _retryTimer = null;
+      _wake();
+    });
+  }
+
+  void _cancelRetryTimer() {
+    _retryTimer?.cancel();
+    _retryTimer = null;
+  }
+
+  void _onConnectionChanged(UploadConnection? connection) {
+    if (connection == null || _held == null || nextUploadTryAt.value == null) {
+      return;
+    }
+    _wake();
+  }
+
+  void _wake() => unawaited(
+    _autoResend(wakeup: true).catchError(
+      (Object e) => syncLog('• automatic upload wake-up failed', error: e),
+    ),
+  );
+
+  /// The pending upload may be resent automatically by [_autoResend].
+  bool _canAutoResend({required bool wakeup}) =>
+      !_closed &&
+      !_running &&
+      _held != null &&
+      (!wakeup || nextUploadTryAt.value != null);
+
+  /// A paired strap, with its key, and no first-time setup under way.
+  Future<bool> _autoEligible() async =>
+      await _auth.hasKey() &&
+      await _auth.hasMac() &&
+      !await _auth.isSetupPending();
+
+  /// Resends the saved upload as it is, with no strap, when every gate
+  /// agrees: auth, the saved retry time, the upload choices and the phone's
+  /// connection. Every gate is read again after the reads that awaited, so a
+  /// manual send, a clear or a close in between is never overtaken. A hold
+  /// arms nothing: the next start-up or connection change tries again.
+  /// [wakeup] is a timer or connection wake-up, which needs a saved wait.
+  Future<void> _autoResend({bool wakeup = false}) async {
+    if (_autoResending) return;
+    _autoResending = true;
+    try {
+      if (!await _autoEligible() || !_canAutoResend(wakeup: wakeup)) return;
+      if (_retryWaiting) {
+        syncLog(
+          'Auto-sync skipped: the saved upload waits until '
+          '${nextUploadTryAt.value!.toIso8601String()}',
+        );
+        _armRetryTimer();
+        return;
+      }
+      if (await _automaticHold() != null) {
+        syncLog('Auto-sync skipped: the saved upload waits (upload choices)');
+        return;
+      }
+      if (await _phoneOffline()) {
+        syncLog('Auto-sync skipped: the phone is offline; the upload waits');
+        return;
+      }
+      if (!_canAutoResend(wakeup: wakeup)) return;
+      if (_retryWaiting) {
+        _armRetryTimer();
+        return;
+      }
+      syncLog('Auto-sync: resending the saved upload');
+      await _resendSaved();
+    } finally {
+      _autoResending = false;
+    }
+  }
+
+  @override
+  void onClose() {
+    _closed = true;
+    _cancelRetryTimer();
+    _connectionWorker?.dispose();
+    super.onClose();
   }
 
   Future<SyncRunOutcome> connect() => _sync();
@@ -440,31 +560,19 @@ class SyncOrchestratorService extends GetxService {
   /// as it is saved: same bytes and session id, a fresh signature, and no
   /// strap. The resend does not wait for the cooldown: the cooldown guards
   /// reading the strap, and a resend reads nothing. Only the saved retry time
-  /// and the upload choices (such as Wi-Fi only) hold it back. The strap is
+  /// and the upload choices (such as Wi-Fi only) hold it back. A saved retry
+  /// time that is still ahead arms one wake-up that resends then, through the
+  /// same checks and never reading the strap. The strap is
   /// read only by a later auto-sync, once that upload is confirmed or
   /// dropped, and only when the last fetch is older than the cooldown.
   Future<void> scheduleAutoConnect() async {
     await restorePending();
-    if (!await _auth.hasKey() ||
-        !await _auth.hasMac() ||
-        await _auth.isSetupPending()) {
+    if (_closed || _running) return;
+    if (_pending != null) {
+      await _autoResend();
       return;
     }
-    if (_running) return;
-    if (_pending != null) {
-      if (_retryWaiting) {
-        syncLog(
-          'Auto-sync skipped: the saved upload waits until '
-          '${nextUploadTryAt.value!.toIso8601String()}',
-        );
-        return;
-      }
-      if (await _automaticHold() != null) {
-        syncLog('Auto-sync skipped: the saved upload waits (upload choices)');
-        return;
-      }
-      syncLog('Auto-sync: resending the saved upload');
-      await _resendSaved();
+    if (!await _autoEligible() || _closed || _running || _pending != null) {
       return;
     }
     if (_strapBusy || _band.automaticConnectBlocked) return;
@@ -524,6 +632,11 @@ class SyncOrchestratorService extends GetxService {
     }
     if (!useMobileDataOnce && await _wifiOnlyHolds()) {
       return _refuseHeld(UploadHold.waitingForWifi);
+    }
+    // The connection read awaited; an automatic resend may have run since.
+    if (_running) return _refuse(_busyMessage);
+    if (_pending == null) {
+      return const SyncFailed('No upload is waiting. Sync first.');
     }
     _running = true;
     try {

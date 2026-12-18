@@ -30,10 +30,29 @@ class MetricSeriesService extends ApiService {
 
   /// The 52 weekly averages for one metric over the last 12 months, oldest
   /// first.
-  Future<YearTrend> fetchYearTrend(String metricId) async {
+  ///
+  /// [to] ends the year on that day (`YYYY-MM-DD`) instead of today; leave it
+  /// out for the current year. A server that does not know `to` replies with
+  /// the current year, so a reply whose end is not [to] is rejected instead of
+  /// being shown as the year that was asked for.
+  Future<YearTrend> fetchYearTrend(String metricId, {String? to}) async {
     final path = '/api/metrics/${ApiPath.segment(metricId)}/trend';
-    final data = await getJsonObject(path, query: {'range': 'year'});
-    return parseModel(path, () => YearTrend.fromJson(data));
+    final data = await getJsonObject(
+      path,
+      query: {'range': 'year', if (to != null) 'to': to},
+    );
+    return parseModel(path, () {
+      final trend = YearTrend.fromJson(data);
+      if (to != null && trend.toDayKey != to) {
+        throw ApiException.malformed(
+          path: path,
+          cause: FormatException(
+            'Year trend ends ${trend.toDayKey}, not the requested $to',
+          ),
+        );
+      }
+      return trend;
+    });
   }
 
   Future<List<HealthSample>> fetchSeriesForDay(String dayKey) =>

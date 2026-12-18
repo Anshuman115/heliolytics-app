@@ -6,6 +6,15 @@ import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dar
 
 /// The words the Trends frames put around their numbers.
 abstract final class TrendsCopy {
+  /// Use the same precision as the displayed delta; suppress missing values.
+  static String? monthComparison(double? delta, {required int decimals}) {
+    if (delta == null) return null;
+    final shown = double.parse(delta.toStringAsFixed(decimals));
+    if (shown < 0) return 'below your month';
+    if (shown > 0) return 'above your month';
+    return 'steady this month';
+  }
+
   // The Recovery day footnote.
 
   /// The words for one server readiness flag code, or null for a code the app

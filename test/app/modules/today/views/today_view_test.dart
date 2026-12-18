@@ -232,6 +232,21 @@ void main() {
     expect(find.text('All normal'), findsNothing);
   });
 
+  testWidgets('the loading frame fits a short screen under the sync strip', (
+    tester,
+  ) async {
+    final fixture = TodayFixture()
+      ..pending = true
+      ..syncRun = Rx(
+        const SyncRunSnapshot(phase: SyncPhase.fetching, progressPct: 0),
+      );
+    await _pump(tester, fixture, size: const Size(360, 700));
+
+    expect(find.text('Syncing strap \u00b7 0%'), findsOneWidget);
+    expect(find.text('RECOVERY'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a failed load draws the error and last good day cards', (
     tester,
   ) async {
@@ -337,7 +352,7 @@ void main() {
     expect(find.text('Wind down'), findsOneWidget);
     expect(find.text('Now'), findsOneWidget);
     expect(find.text('Lights out now'), findsOneWidget);
-    expect(find.text('debt pending'), findsOneWidget);
+    expect(find.text('debt pending'), findsNothing);
     expect(find.text('SLEEP DEBT'), findsOneWidget);
     expect(find.text('Off'), findsOneWidget);
     expect(find.text('1h 55m'), findsOneWidget);
@@ -832,7 +847,22 @@ void main() {
     await tester.tap(row);
     await tester.pumpAndSettle();
 
-    expect(Get.currentRoute, Routes.allMetrics);
+    expect(Get.currentRoute, Routes.allMetricsFor(todayKey));
+  });
+
+  testWidgets('All metrics opens on the past day the page shows', (
+    tester,
+  ) async {
+    final past = shiftDayKey(todayKey, -3);
+    await _pumpRouted(tester, openPencilGoodMorning()..initialDayKey = past);
+
+    final row = find.text('All metrics');
+    await tester.ensureVisible(row);
+    await tester.pumpAndSettle();
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+
+    expect(Get.currentRoute, Routes.allMetricsFor(past));
   });
 
   testWidgets('the sleep card opens the night page for the shown day', (

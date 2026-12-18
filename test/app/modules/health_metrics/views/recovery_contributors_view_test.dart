@@ -1,19 +1,27 @@
 // ignore_for_file: deprecated_member_use
 
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:mocktail/mocktail.dart';
 
+import 'package:heliolytics/app/core/theme/td_theme.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_nav.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/recovery_contributors_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/health_metrics_copy.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/recovery_contributors_view.dart';
+import 'package:heliolytics/app/modules/shell/controllers/shell_nav_controller.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 
 import '../../../../app/core/support/component_harness.dart';
 import '../../../../support/getx_test_helpers.dart';
 import '../health_metrics_test_support.dart';
+
+class _MockShell extends Mock
+    with HealthTestLifecycle
+    implements ShellNavController {}
 
 Future<void> _pump(
   WidgetTester tester,
@@ -36,7 +44,10 @@ Future<void> _pump(
 }
 
 void main() {
-  setUpAll(loadOpenPencilFonts);
+  setUpAll(() async {
+    await loadOpenPencilFonts();
+    registerFallbackValue(NavTab.today);
+  });
   tearDown(resetGetx);
 
   for (final mode in TdMode.values) {
@@ -126,6 +137,182 @@ void main() {
       expect(find.text('86'), findsOneWidget);
       expect(find.text('right in your normal'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+      'a positive skin temp deviation prints signed, never absolute',
+      (tester) async {
+        await _pump(
+          tester,
+          RecoveryContributorsFixture.skinTemp(const [
+            0.1,
+            0.2,
+            -0.1,
+            0.1,
+            0.3,
+            0.0,
+            0.26,
+          ]),
+          mode: mode,
+        );
+
+        expect(find.text('+0.3\u00b0'), findsOneWidget);
+        expect(find.textContaining('34.'), findsNothing);
+
+        await tester.tap(find.text('Skin temp'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('+0.3'), findsOneWidget);
+        expect(find.text('\u00b0'), findsOneWidget);
+        expect(find.text('Normal -0.3\u20130.4'), findsOneWidget);
+        expect(find.textContaining('34.'), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets('a negative skin temp deviation keeps its minus sign', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        RecoveryContributorsFixture.skinTemp(const [
+          0.1,
+          0.2,
+          -0.1,
+          0.1,
+          0.3,
+          0.0,
+          -0.42,
+        ]),
+        mode: mode,
+      );
+
+      expect(find.text('\u22120.4\u00b0'), findsOneWidget);
+
+      await tester.tap(find.text('Skin temp'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('\u22120.4'), findsOneWidget);
+      expect(find.textContaining('34.'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a missing skin temp deviation has no reading to open', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        RecoveryContributorsFixture.skinTemp(const [
+          0.1,
+          0.2,
+          -0.1,
+          0.1,
+          0.3,
+          0.0,
+          null,
+        ]),
+        mode: mode,
+      );
+
+      expect(find.text('8 of 9'), findsOneWidget);
+      expect(find.text('No reading'), findsOneWidget);
+      expect(find.textContaining('34.'), findsNothing);
+
+      await tester.tap(find.text('Skin temp'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Contributors'), findsOneWidget);
+      expect(find.text('LAST 7 NIGHTS'), findsNothing);
+    });
+
+    testWidgets('skin temp nights grow from a zero line, gaps stay empty', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        RecoveryContributorsFixture.skinTemp(const [
+          0.2,
+          -0.3,
+          null,
+          0.0,
+          0.1,
+          -0.1,
+          0.26,
+        ]),
+        mode: mode,
+      );
+      await tester.tap(find.text('Skin temp'));
+      await tester.pumpAndSettle();
+
+      final td = Theme.of(
+        tester.element(find.byType(RecoveryContributorsView)),
+      ).extension<TdColors>()!;
+      final zero = tester.getRect(
+        find.byWidgetPredicate(
+          (widget) => widget is ColoredBox && widget.color == td.line,
+        ),
+      );
+      final bars = find.byWidgetPredicate(
+        (widget) => widget is Positioned && widget.width == 24,
+      );
+
+      // Six bars: the third night is a gap. Positive nights end on the line,
+      // negative ones start on it, and 0.0 keeps a stub above it.
+      expect(bars, findsNWidgets(6));
+      for (final above in [0, 2, 3, 5]) {
+        expect(tester.getRect(bars.at(above)).bottom, closeTo(zero.top, 0.01));
+      }
+      for (final below in [1, 4]) {
+        expect(tester.getRect(bars.at(below)).top, closeTo(zero.top, 0.01));
+      }
+      expect(
+        tester.getRect(bars.at(2)).left - tester.getRect(bars.at(1)).left,
+        2 * 41,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the related rows open resting HR trends and the night', (
+      tester,
+    ) async {
+      final shell = _MockShell();
+      when(
+        () => shell.open(
+          any(),
+          metric: any(named: 'metric'),
+          dayKey: any(named: 'dayKey'),
+        ),
+      ).thenAnswer((_) async {});
+      Get.put<ShellNavController>(shell);
+      RecoveryContributorsFixture.nine().put();
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(360, 760);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        GetMaterialApp(
+          theme: tdTheme(mode, TdDayState.on),
+          home: const RecoveryContributorsView(),
+          getPages: [
+            GetPage<void>(
+              name: Routes.night(healthDayKey),
+              page: () => const Text('night page'),
+            ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('HRV'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Resting HR'));
+      await tester.pumpAndSettle();
+      verify(
+        () => shell.open(NavTab.trends, metric: 'rhr', dayKey: healthDayKey),
+      ).called(1);
+
+      await tester.tap(find.text('Sleep'));
+      await tester.pumpAndSettle();
+      expect(find.text('night page'), findsOneWidget);
     });
 
     testWidgets('every detail hero prints the list text for its row', (

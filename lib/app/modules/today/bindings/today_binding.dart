@@ -37,8 +37,10 @@ class TodayBinding extends Bindings {
   }
 
   /// The controller over the services main.dart registers. The shell's home
-  /// tab builds its own tagged one from here.
-  static TodayController create() => TodayController(
+  /// tab builds its own tagged one from here. [initialDayKey] opens the page
+  /// on another day; null opens today.
+  static TodayController create({String? initialDayKey}) => TodayController(
+    initialDayKey: initialDayKey,
     metrics: Get.find<DailyMetricsService>(),
     sleep: Get.find<SleepService>(),
     activities: Get.find<ActivitiesService>(),

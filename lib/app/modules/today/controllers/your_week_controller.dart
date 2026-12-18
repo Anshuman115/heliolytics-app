@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:get/get.dart';
+import 'package:share_plus/share_plus.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
@@ -60,13 +61,15 @@ class YourWeekController extends GetxController {
     required ConnectivityState connectivity,
     String? dayKey,
     DateTime Function()? now,
+    Future<ShareResult> Function(ShareParams params)? share,
   }) : _week = week,
        _metrics = metrics,
        _steps = steps,
        _activities = activities,
        _notes = notes,
        _connectivity = connectivity,
-       _now = now ?? DateTime.now {
+       _now = now ?? DateTime.now,
+       _share = share ?? SharePlus.instance.share {
     _dayKey = (dayKey ?? todayDayKey(now: _now())).obs;
   }
 
@@ -98,6 +101,7 @@ class YourWeekController extends GetxController {
   final NotesService _notes;
   final ConnectivityState _connectivity;
   final DateTime Function() _now;
+  final Future<ShareResult> Function(ShareParams params) _share;
 
   late final RxString _dayKey;
   int _generation = 0;
@@ -136,6 +140,20 @@ class YourWeekController extends GetxController {
 
   /// The screen drawn: the Today card, the week story or the day by day list.
   final Rx<YourWeekPage> page = YourWeekPage.todayWeek.obs;
+
+  /// True when the last share could not open the share sheet; the next share
+  /// or a week load clears it.
+  final RxBool shareFailed = false.obs;
+  bool _sharing = false;
+
+  /// Whether there is a loaded week with a recorded day to share. Loading, a
+  /// failed load, a week with nothing recorded and the day by day page have
+  /// nothing to share.
+  bool get canShare =>
+      status.value == LoadStatus.ready &&
+      page.value != YourWeekPage.dayByDay &&
+      week.value != null &&
+      recordedDays > 0;
 
   /// True when the latest week reply came from the phone's saved copy.
   bool get offline => _connectivity.offline.value;
@@ -350,6 +368,7 @@ class YourWeekController extends GetxController {
     final generation = ++_generation;
     final start = weekStart;
     status.value = LoadStatus.loading;
+    shareFailed.value = false;
     final side = Future.wait([
       _readNotes(_dayKey.value, generation),
       _readMetrics(start, generation),
@@ -400,6 +419,30 @@ class YourWeekController extends GetxController {
   }
 
   Future<void> retry() => load();
+
+  /// Opens the share sheet with [text], which the view builds from the numbers
+  /// it draws. Returns false when there is nothing to share, a share is
+  /// already open, the sheet could not open ([shareFailed] is then set) or the
+  /// user closed it without sharing.
+  Future<bool> shareWeek(String text, {String? subject}) async {
+    if (!canShare || _sharing) return false;
+    _sharing = true;
+    shareFailed.value = false;
+    try {
+      final shared = await _share(ShareParams(text: text, subject: subject));
+      return shared.status != ShareResultStatus.dismissed;
+    } catch (error) {
+      AppLogger.instance.log(
+        'Today your week share failed',
+        tag: 'today',
+        error: error,
+      );
+      shareFailed.value = true;
+      return false;
+    } finally {
+      _sharing = false;
+    }
+  }
 
   /// Opens the week story page over the card.
   void openStory() => page.value = YourWeekPage.weekStory;

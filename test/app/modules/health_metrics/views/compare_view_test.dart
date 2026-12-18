@@ -8,6 +8,7 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/td_dot.dart';
+import 'package:heliolytics/app/core/widgets/components/td_nav.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/compare_series.dart';
 import 'package:heliolytics/app/data/models/energy.dart';
@@ -26,15 +27,16 @@ Future<CompareController> _pump(
   WidgetTester tester,
   CompareFixture fixture, {
   TdMode mode = TdMode.light,
+  Size size = const Size(360, 760),
 }) async {
   final controller = fixture.put();
   tester.view.devicePixelRatio = 1;
-  tester.view.physicalSize = const Size(360, 760);
+  tester.view.physicalSize = size;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     MaterialApp(
       home: SizedBox.fromSize(
-        size: const Size(360, 760),
+        size: size,
         child: themeWithoutMaterial(mode, TdDayState.on, const CompareView()),
       ),
     ),
@@ -42,6 +44,11 @@ Future<CompareController> _pump(
   await tester.pumpAndSettle();
   return controller;
 }
+
+Finder _inSheet(String text) => find.descendant(
+  of: find.byType(ComparePickerSheet),
+  matching: find.text(text),
+);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -76,14 +83,15 @@ void main() {
     });
   }
 
-  testWidgets('a metric pill opens the picker sheet with the day readings', (
+  testWidgets('the right pill opens the picker sheet with the day readings', (
     tester,
   ) async {
     final controller = await _pump(tester, CompareFixture.overlaid());
 
-    await tester.tap(find.text('HRV'));
+    await tester.tap(find.text('Sleep'));
     await tester.pumpAndSettle();
 
+    expect(controller.pickerSide.value, CompareSide.second);
     expect(find.text(CompareCopy.pickerCaption('HRV')), findsOneWidget);
     expect(find.text(CompareCopy.pickHeading), findsOneWidget);
     expect(
@@ -128,9 +136,206 @@ void main() {
     await tester.tap(find.text('Resting HR'));
     await tester.pumpAndSettle();
 
+    expect(controller.metricA.value, 'hrv');
     expect(controller.metricB.value, 'restingHr');
     expect(find.text(CompareCopy.pickHeading), findsNothing);
   });
+
+  testWidgets(
+    'the left pill edits the first metric and leaves out the second',
+    (tester) async {
+      final fixture = CompareFixture.overlaid();
+      final controller = await _pump(tester, fixture);
+
+      await tester.tap(find.text('HRV'));
+      await tester.pumpAndSettle();
+
+      expect(controller.pickerSide.value, CompareSide.first);
+      expect(find.text(CompareCopy.pickerCaption('Sleep')), findsOneWidget);
+      expect(_inSheet('Sleep'), findsNothing);
+      expect(_inSheet('HRV'), findsOneWidget);
+      expect(_inSheet('VO2 max'), findsNothing);
+      expect(_inSheet('Recovery time'), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(ComparePickerSheet),
+          matching: find.byIcon(TdIcons.check),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(_inSheet('Steps'));
+      await tester.pumpAndSettle();
+
+      expect(controller.metricA.value, 'steps');
+      expect(controller.metricB.value, 'sleepScore');
+      expect(find.text(CompareCopy.pickHeading), findsNothing);
+      verify(
+        () => fixture.metricSeries.fetchCompare(
+          metricA: 'steps',
+          metricB: 'sleepScore',
+          range: CompareRange.month,
+        ),
+      ).called(1);
+    },
+  );
+
+  testWidgets('the right pill offers HRV when it is not the first metric', (
+    tester,
+  ) async {
+    final fixture = CompareFixture.overlaid(metricA: 'steps');
+    final controller = await _pump(tester, fixture);
+
+    await tester.tap(find.text('Sleep'));
+    await tester.pumpAndSettle();
+
+    expect(_inSheet('Steps'), findsNothing);
+    expect(_inSheet('Recovery time'), findsNothing);
+    await tester.ensureVisible(_inSheet('HRV'));
+    await tester.tap(_inSheet('HRV'));
+    await tester.pumpAndSettle();
+
+    expect(controller.metricA.value, 'steps');
+    expect(controller.metricB.value, 'hrv');
+    verify(
+      () => fixture.metricSeries.fetchCompare(
+        metricA: 'steps',
+        metricB: 'hrv',
+        range: CompareRange.month,
+      ),
+    ).called(1);
+  });
+
+  testWidgets('a swap changes what each pill offers', (tester) async {
+    await _pump(tester, CompareFixture.overlaid());
+
+    await tester.tap(find.byIcon(TdIcons.arrowLeftRight));
+    await tester.pumpAndSettle();
+
+    // Sleep is the first metric now and HRV the second.
+    await tester.tap(find.text('HRV'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(CompareCopy.pickerCaption('Sleep')), findsOneWidget);
+    expect(_inSheet('Sleep'), findsNothing);
+    expect(_inSheet('HRV'), findsOneWidget);
+
+    await tester.tap(find.byIcon(TdIcons.x));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sleep'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(CompareCopy.pickerCaption('HRV')), findsOneWidget);
+    expect(_inSheet('HRV'), findsNothing);
+    expect(_inSheet('Sleep'), findsOneWidget);
+  });
+
+  for (final side in CompareSide.values) {
+    testWidgets(
+      'the ${side.name} sheet closes without a read on its own choice',
+      (tester) async {
+        final fixture = CompareFixture.overlaid();
+        final controller = await _pump(tester, fixture);
+        final pill = side == CompareSide.first ? 'HRV' : 'Sleep';
+
+        await tester.tap(find.text(pill));
+        await tester.pumpAndSettle();
+        await tester.tap(_inSheet(CompareCopy.compareButton));
+        await tester.pumpAndSettle();
+
+        expect(find.text(CompareCopy.pickHeading), findsNothing);
+        expect(controller.metricA.value, 'hrv');
+        expect(controller.metricB.value, 'sleepScore');
+
+        await tester.tap(find.text(pill));
+        await tester.pumpAndSettle();
+        await tester.tap(_inSheet(pill));
+        await tester.pumpAndSettle();
+
+        expect(find.text(CompareCopy.pickHeading), findsNothing);
+        verify(
+          () => fixture.metricSeries.fetchCompare(
+            metricA: any(named: 'metricA'),
+            metricB: any(named: 'metricB'),
+            range: any(named: 'range'),
+          ),
+        ).called(1);
+      },
+    );
+  }
+
+  for (final (tile, days) in const [
+    ('W', 7),
+    ('M', 30),
+    ('6M', 180),
+    ('Y', 365),
+  ]) {
+    testWidgets('the $tile tile labels the history $days days', (tester) async {
+      final controller = await _pump(tester, CompareFixture.overlaid());
+
+      await tester.tap(find.text(tile));
+      await tester.pumpAndSettle();
+
+      expect(controller.range.value.days, days);
+      expect(find.text('LAST $days DAYS'), findsOneWidget);
+      // The dots card draws one dot per day and its three legend keys.
+      expect(find.byType(TdDot), findsNWidgets(days + 3));
+    });
+  }
+
+  testWidgets('the page scrolls on a short screen instead of overflowing', (
+    tester,
+  ) async {
+    final controller = await _pump(
+      tester,
+      CompareFixture.overlaid(),
+      size: const Size(360, 480),
+    );
+
+    await controller.setRange(CompareRange.year);
+    await tester.pumpAndSettle();
+
+    final page = find.byType(Scrollable).first;
+    expect(
+      tester.state<ScrollableState>(page).position.maxScrollExtent,
+      greaterThan(0),
+    );
+    await tester.scrollUntilVisible(find.byType(TdNav), 300, scrollable: page);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'the picker rows scroll on a short screen instead of overflowing',
+    (tester) async {
+      final controller = await _pump(
+        tester,
+        CompareFixture.overlaid(),
+        size: const Size(360, 400),
+      );
+
+      await tester.tap(find.text('HRV'));
+      await tester.pumpAndSettle();
+
+      final rows = find.descendant(
+        of: find.descendant(
+          of: find.byType(ComparePickerSheet),
+          matching: find.byType(SingleChildScrollView),
+        ),
+        matching: find.byType(Scrollable),
+      );
+      await tester.scrollUntilVisible(
+        _inSheet('Regularity'),
+        50,
+        scrollable: rows,
+      );
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(_inSheet('Regularity'));
+      await tester.pumpAndSettle();
+
+      expect(controller.metricA.value, 'regularity');
+    },
+  );
 
   testWidgets(
     'the picker does not offer Recovery time while the server has no values',
@@ -141,13 +346,14 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(ComparePickerSheet), findsOneWidget);
-      expect(
-        find.descendant(
-          of: find.byType(ComparePickerSheet),
-          matching: find.text('Recovery time'),
-        ),
-        findsNothing,
-      );
+      expect(_inSheet('Recovery time'), findsNothing);
+
+      await tester.tap(find.byIcon(TdIcons.x));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('HRV'));
+      await tester.pumpAndSettle();
+
+      expect(_inSheet('Recovery time'), findsNothing);
     },
   );
 
@@ -157,7 +363,7 @@ void main() {
       final fixture = CompareFixture.recoveryTime();
       final controller = await _pump(tester, fixture);
 
-      await controller.pickSecond('recoveryTime');
+      await controller.pick(CompareSide.second, 'recoveryTime');
       await tester.pumpAndSettle();
 
       expect(controller.metricB.value, 'recoveryTime');
@@ -230,7 +436,7 @@ void main() {
       final fixture = CompareFixture.noOverlap();
       final controller = await _pump(tester, fixture);
 
-      await tester.tap(find.text('HRV'));
+      await tester.tap(find.text('VO2 max'));
       await tester.pumpAndSettle();
 
       expect(find.text(CompareCopy.pickHeading), findsOneWidget);
@@ -257,7 +463,7 @@ void main() {
       final fixture = CompareFixture.pickerDayFails();
       final controller = await _pump(tester, fixture);
 
-      await tester.tap(find.text('HRV'));
+      await tester.tap(find.text('Sleep'));
       await tester.pumpAndSettle();
       expect(find.text(HealthMetricsCopy.dash), findsWidgets);
 

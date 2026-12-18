@@ -129,11 +129,11 @@ void main() {
   });
 
   test(
-    'the picker lists every metric but the first, with its values',
+    'the right picker lists every metric but the first, with its values',
     () async {
       final controller = await _load(CompareFixture.overlaid());
 
-      expect(controller.pickerRows, [
+      expect(controller.pickerRows(CompareSide.second), [
         'sleepScore',
         'restingHr',
         'stressAvg',
@@ -150,24 +150,150 @@ void main() {
     },
   );
 
-  test('the picker sheet is an overlay and never changes the page state', () async {
+  test(
+    'the left picker lists every metric but the second, HRV included',
+    () async {
+      final controller = await _load(CompareFixture.overlaid());
+
+      expect(controller.pickerRows(CompareSide.first), [
+        'restingHr',
+        'stressAvg',
+        'steps',
+        'energy',
+        'regularity',
+        'hrv',
+      ]);
+      expect(
+        controller.pickerRows(CompareSide.first),
+        isNot(contains('recoveryTime')),
+      );
+    },
+  );
+
+  test(
+    'the right picker offers HRV when HRV is not the first metric',
+    () async {
+      final controller = await _load(CompareFixture.overlaid(metricA: 'steps'));
+
+      expect(controller.pickerRows(CompareSide.second), contains('hrv'));
+      expect(
+        controller.pickerRows(CompareSide.second),
+        isNot(contains('steps')),
+      );
+      expect(
+        controller.pickerRows(CompareSide.second),
+        isNot(contains('recoveryTime')),
+      );
+    },
+  );
+
+  test('the sheet rows follow a swap', () async {
     final controller = await _load(CompareFixture.overlaid());
 
-    controller.openPicker();
-    expect(controller.pickerOpen.value, isTrue);
-    expect(controller.pageState, ComparePageState.overlaid);
-    expect(controller.note, 'often move together');
+    await controller.swap();
 
+    expect(controller.pickerRows(CompareSide.first), isNot(contains('hrv')));
+    expect(controller.pickerRows(CompareSide.first), contains('sleepScore'));
+    expect(
+      controller.pickerRows(CompareSide.second),
+      isNot(contains('sleepScore')),
+    );
+    expect(controller.pickerRows(CompareSide.second), contains('hrv'));
+  });
+
+  test('opening a picker names the side it edits', () async {
+    final controller = await _load(CompareFixture.overlaid());
+
+    controller.openPicker(CompareSide.first);
+    expect(controller.pickerSide.value, CompareSide.first);
     controller.closePicker();
-    expect(controller.pageState, ComparePageState.overlaid);
+    controller.openPicker(CompareSide.second);
+    expect(controller.pickerSide.value, CompareSide.second);
+  });
+
+  test(
+    'the picker sheet is an overlay and never changes the page state',
+    () async {
+      final controller = await _load(CompareFixture.overlaid());
+
+      controller.openPicker(CompareSide.second);
+      expect(controller.pickerOpen.value, isTrue);
+      expect(controller.pageState, ComparePageState.overlaid);
+      expect(controller.note, 'often move together');
+
+      controller.closePicker();
+      expect(controller.pageState, ComparePageState.overlaid);
+    },
+  );
+
+  test(
+    'picking the first metric sets it, closes the sheet and reads again',
+    () async {
+      final fixture = CompareFixture.overlaid();
+      final controller = await _load(fixture);
+      controller.openPicker(CompareSide.first);
+
+      await controller.pick(CompareSide.first, 'steps');
+
+      expect(controller.metricA.value, 'steps');
+      expect(controller.metricB.value, 'sleepScore');
+      expect(controller.pickerOpen.value, isFalse);
+      expect(controller.pageState, ComparePageState.overlaid);
+      verify(
+        () => fixture.metricSeries.fetchCompare(
+          metricA: 'steps',
+          metricB: 'sleepScore',
+          range: CompareRange.month,
+        ),
+      ).called(1);
+    },
+  );
+
+  test('either side takes HRV once the other side lets it go', () async {
+    final fixture = CompareFixture.overlaid(metricA: 'steps');
+    final controller = await _load(fixture);
+
+    await controller.pick(CompareSide.second, 'hrv');
+
+    expect(controller.metricA.value, 'steps');
+    expect(controller.metricB.value, 'hrv');
+    verify(
+      () => fixture.metricSeries.fetchCompare(
+        metricA: 'steps',
+        metricB: 'hrv',
+        range: CompareRange.month,
+      ),
+    ).called(1);
+  });
+
+  test('a side never takes the metric the other side holds', () async {
+    final fixture = CompareFixture.overlaid();
+    final controller = await _load(fixture);
+    clearInteractions(fixture.metricSeries);
+
+    controller.openPicker(CompareSide.first);
+    await controller.pick(CompareSide.first, 'sleepScore');
+    controller.openPicker(CompareSide.second);
+    await controller.pick(CompareSide.second, 'hrv');
+
+    expect(controller.metricA.value, 'hrv');
+    expect(controller.metricB.value, 'sleepScore');
+    expect(controller.pickerOpen.value, isFalse);
+    verifyNever(
+      () => fixture.metricSeries.fetchCompare(
+        metricA: any(named: 'metricA'),
+        metricB: any(named: 'metricB'),
+        range: any(named: 'range'),
+      ),
+    );
   });
 
   test('picking the second metric closes the sheet and reads again', () async {
     final fixture = CompareFixture.overlaid();
     final controller = await _load(fixture);
-    controller.openPicker();
+    controller.openPicker(CompareSide.second);
 
-    await controller.pickSecond('steps');
+    await controller.pick(CompareSide.second, 'steps');
 
     expect(controller.metricB.value, 'steps');
     expect(controller.pickerOpen.value, isFalse);
@@ -181,50 +307,59 @@ void main() {
     ).called(1);
   });
 
-  test('picking Recovery time draws its count, link and mixed no-workout days', () async {
-    final fixture = CompareFixture.recoveryTime();
-    final controller = await _load(fixture);
-    controller.openPicker();
+  test(
+    'picking Recovery time draws its count, link and mixed no-workout days',
+    () async {
+      final fixture = CompareFixture.recoveryTime();
+      final controller = await _load(fixture);
+      controller.openPicker(CompareSide.second);
 
-    await controller.pickSecond('recoveryTime');
+      await controller.pick(CompareSide.second, 'recoveryTime');
 
-    expect(controller.metricB.value, 'recoveryTime');
-    expect(controller.movedTogetherDays, 9);
-    expect(controller.sharedDays, 30);
-    expect(controller.link, CompareLink.some);
-    expect(controller.note, 'sometimes together');
-    final noWorkoutDays = controller.days.where(
-      (day) =>
-          day.b == null && day.state == CompareDayState.mixed,
+      expect(controller.metricB.value, 'recoveryTime');
+      expect(controller.movedTogetherDays, 9);
+      expect(controller.sharedDays, 30);
+      expect(controller.link, CompareLink.some);
+      expect(controller.note, 'sometimes together');
+      final noWorkoutDays = controller.days.where(
+        (day) => day.b == null && day.state == CompareDayState.mixed,
+      );
+      expect(noWorkoutDays, hasLength(18));
+      verify(
+        () => fixture.metricSeries.fetchCompare(
+          metricA: 'hrv',
+          metricB: 'recoveryTime',
+          range: CompareRange.month,
+        ),
+      ).called(1);
+    },
+  );
+
+  for (final side in CompareSide.values) {
+    test(
+      'picking the metric the ${side.name} side holds only closes the sheet',
+      () async {
+        final fixture = CompareFixture.overlaid();
+        final controller = await _load(fixture);
+        controller.openPicker(side);
+        clearInteractions(fixture.metricSeries);
+
+        await controller.pick(side, controller.metricOf(side));
+
+        expect(controller.pickerOpen.value, isFalse);
+        expect(controller.metricA.value, 'hrv');
+        expect(controller.metricB.value, 'sleepScore');
+        expect(controller.pageState, ComparePageState.overlaid);
+        verifyNever(
+          () => fixture.metricSeries.fetchCompare(
+            metricA: any(named: 'metricA'),
+            metricB: any(named: 'metricB'),
+            range: any(named: 'range'),
+          ),
+        );
+      },
     );
-    expect(noWorkoutDays, hasLength(18));
-    verify(
-      () => fixture.metricSeries.fetchCompare(
-        metricA: 'hrv',
-        metricB: 'recoveryTime',
-        range: CompareRange.month,
-      ),
-    ).called(1);
-  });
-
-  test('picking the metric already chosen only closes the sheet', () async {
-    final fixture = CompareFixture.overlaid();
-    final controller = await _load(fixture);
-    controller.openPicker();
-    clearInteractions(fixture.metricSeries);
-
-    await controller.pickSecond('sleepScore');
-
-    expect(controller.pickerOpen.value, isFalse);
-    expect(controller.pageState, ComparePageState.overlaid);
-    verifyNever(
-      () => fixture.metricSeries.fetchCompare(
-        metricA: any(named: 'metricA'),
-        metricB: any(named: 'metricB'),
-        range: any(named: 'range'),
-      ),
-    );
-  });
+  }
 
   test('a new period reads again, the same period does not', () async {
     final fixture = CompareFixture.overlaid();
@@ -299,7 +434,7 @@ void main() {
     final controller = await _load(CompareFixture.pickerDayFails());
 
     expect(controller.pageState, ComparePageState.overlaid);
-    expect(controller.pickerRows, [
+    expect(controller.pickerRows(CompareSide.second), [
       'sleepScore',
       'restingHr',
       'stressAvg',
@@ -346,20 +481,23 @@ void main() {
     ).called(2);
   });
 
-  test('a first metric equal to the default second takes the next one', () async {
-    final fixture = CompareFixture.overlaid(metricA: 'sleepScore');
-    final controller = await _load(fixture);
+  test(
+    'a first metric equal to the default second takes the next one',
+    () async {
+      final fixture = CompareFixture.overlaid(metricA: 'sleepScore');
+      final controller = await _load(fixture);
 
-    expect(controller.metricA.value, 'sleepScore');
-    expect(controller.metricB.value, 'restingHr');
-    verify(
-      () => fixture.metricSeries.fetchCompare(
-        metricA: 'sleepScore',
-        metricB: 'restingHr',
-        range: CompareRange.month,
-      ),
-    ).called(2);
-  });
+      expect(controller.metricA.value, 'sleepScore');
+      expect(controller.metricB.value, 'restingHr');
+      verify(
+        () => fixture.metricSeries.fetchCompare(
+          metricA: 'sleepScore',
+          metricB: 'restingHr',
+          range: CompareRange.month,
+        ),
+      ).called(2);
+    },
+  );
 
   test('a reply for another pair is a failed load', () async {
     final fixture = CompareFixture.overlaid();
@@ -418,52 +556,56 @@ void main() {
     expect(controller.pageState, ComparePageState.overlaid);
   });
 
-  test('a range change clears the previews until the new read answers', () async {
-    final fixture = CompareFixture.overlaid();
-    final controller = await _load(fixture);
-    expect(controller.pickerValue('sleepScore'), 78);
+  test(
+    'a range change clears the previews until the new read answers',
+    () async {
+      final fixture = CompareFixture.overlaid();
+      final controller = await _load(fixture);
+      expect(controller.pickerValue('sleepScore'), 78);
 
-    final slow = Completer<DayMetric>();
-    when(
-      () => fixture.daily.fetchDay(any()),
-    ).thenAnswer((_) => slow.future);
-    final load = controller.setRange(CompareRange.week);
-    await Future<void>.delayed(Duration.zero);
+      final slow = Completer<DayMetric>();
+      when(() => fixture.daily.fetchDay(any())).thenAnswer((_) => slow.future);
+      final load = controller.setRange(CompareRange.week);
+      await Future<void>.delayed(Duration.zero);
 
-    expect(controller.pickerValue('sleepScore'), isNull);
-    expect(controller.pickerValue('energy'), isNull);
+      expect(controller.pickerValue('sleepScore'), isNull);
+      expect(controller.pickerValue('energy'), isNull);
 
-    slow.complete(comparePickerDay());
-    await load;
+      slow.complete(comparePickerDay());
+      await load;
 
-    expect(controller.pickerValue('sleepScore'), 78);
-    expect(controller.pickerValue('energy'), 62);
-  });
+      expect(controller.pickerValue('sleepScore'), 78);
+      expect(controller.pickerValue('energy'), 62);
+    },
+  );
 
-  test('a late picker read for an old range never replaces the new one', () async {
-    final fixture = CompareFixture.overlaid();
-    final controller = await _load(fixture);
-    final slow = Completer<DayMetric>();
-    final fresh = Completer<DayMetric>();
-    var calls = 0;
-    when(() => fixture.daily.fetchDay(any())).thenAnswer((_) {
-      calls++;
-      return calls == 1 ? slow.future : fresh.future;
-    });
+  test(
+    'a late picker read for an old range never replaces the new one',
+    () async {
+      final fixture = CompareFixture.overlaid();
+      final controller = await _load(fixture);
+      final slow = Completer<DayMetric>();
+      final fresh = Completer<DayMetric>();
+      var calls = 0;
+      when(() => fixture.daily.fetchDay(any())).thenAnswer((_) {
+        calls++;
+        return calls == 1 ? slow.future : fresh.future;
+      });
 
-    final staleLoad = controller.setRange(CompareRange.week);
-    final freshLoad = controller.setRange(CompareRange.year);
-    fresh.complete(
-      const DayMetric(dayKey: healthDayKey, sleepScore: 91, steps: 9000),
-    );
-    await freshLoad;
-    slow.complete(comparePickerDay());
-    await staleLoad;
+      final staleLoad = controller.setRange(CompareRange.week);
+      final freshLoad = controller.setRange(CompareRange.year);
+      fresh.complete(
+        const DayMetric(dayKey: healthDayKey, sleepScore: 91, steps: 9000),
+      );
+      await freshLoad;
+      slow.complete(comparePickerDay());
+      await staleLoad;
 
-    expect(controller.range.value, CompareRange.year);
-    expect(controller.pickerValue('sleepScore'), 91);
-    expect(controller.pickerValue('steps'), 9000);
-  });
+      expect(controller.range.value, CompareRange.year);
+      expect(controller.pickerValue('sleepScore'), 91);
+      expect(controller.pickerValue('steps'), 9000);
+    },
+  );
 
   test('retry after a failure reads the pair again', () async {
     final fixture = CompareFixture.failed();
@@ -551,8 +693,8 @@ void main() {
       ),
     );
 
-    final stalePick = controller.pickSecond('stressAvg');
-    final freshPick = controller.pickSecond('energy');
+    final stalePick = controller.pick(CompareSide.second, 'stressAvg');
+    final freshPick = controller.pick(CompareSide.second, 'energy');
     await freshPick;
     slow.complete(openPencilCompareSeries());
     await stalePick;
@@ -560,6 +702,40 @@ void main() {
     expect(controller.metricB.value, 'energy');
     expect(controller.compare.value?.metrics, ['hrv', 'energy']);
     expect(controller.movedTogetherDays, 12);
+    expect(controller.pageState, ComparePageState.overlaid);
+  });
+
+  test('a slow first-side pick never replaces a newer swap', () async {
+    final fixture = CompareFixture.overlaid();
+    final controller = await _load(fixture);
+    final slow = Completer<CompareSeries>();
+    when(
+      () => fixture.metricSeries.fetchCompare(
+        metricA: 'steps',
+        metricB: 'sleepScore',
+        range: any(named: 'range'),
+      ),
+    ).thenAnswer((_) => slow.future);
+
+    final stalePick = controller.pick(CompareSide.first, 'steps');
+    final freshSwap = controller.swap();
+    await freshSwap;
+    slow.complete(
+      const CompareSeries(
+        range: 'month',
+        metrics: ['steps', 'sleepScore'],
+        sharedDays: 30,
+        movedTogetherDays: 3,
+        link: CompareLink.weak,
+      ),
+    );
+    await stalePick;
+
+    expect(controller.metricA.value, 'sleepScore');
+    expect(controller.metricB.value, 'steps');
+    expect(controller.compare.value?.metrics, ['sleepScore', 'steps']);
+    expect(controller.movedTogetherDays, 23);
+    expect(controller.link, CompareLink.strong);
     expect(controller.pageState, ComparePageState.overlaid);
   });
 

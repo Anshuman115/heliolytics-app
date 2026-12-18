@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/utils/formatters.dart';
+import 'package:heliolytics/app/core/widgets/chart_bounds.dart';
 import 'package:heliolytics/app/core/widgets/components/td_dashed.dart';
 import 'package:heliolytics/app/modules/hrv_detail/controllers/hrv_detail_controller.dart';
 
@@ -28,12 +29,21 @@ class HrvLineChart extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final width = constraints.maxWidth;
+          final plot = HrvPlot(
+            points: points,
+            from: controller.chartFrom,
+            to: controller.chartTo,
+            low: controller.normalLow,
+            high: controller.normalHigh,
+            width: width,
+          );
           return GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onHorizontalDragStart: (details) =>
-                controller.startScrub(_fraction(details.localPosition.dx, width)),
+            onHorizontalDragStart: (details) => controller.startScrub(
+              plot.fractionAt(details.localPosition.dx),
+            ),
             onHorizontalDragUpdate: (details) =>
-                controller.moveScrub(_fraction(details.localPosition.dx, width)),
+                controller.moveScrub(plot.fractionAt(details.localPosition.dx)),
             onHorizontalDragEnd: (_) => controller.endScrub(),
             onHorizontalDragCancel: controller.endScrub,
             child: Stack(
@@ -42,11 +52,8 @@ class HrvLineChart extends StatelessWidget {
                 Positioned.fill(
                   child: CustomPaint(
                     painter: _HrvLinePainter(
+                      plot: plot,
                       points: points,
-                      from: controller.chartFrom,
-                      to: controller.chartTo,
-                      low: controller.normalLow,
-                      high: controller.normalHigh,
                       band: context.td.well,
                       line: context.td.ink,
                       last: context.td.ac,
@@ -54,7 +61,7 @@ class HrvLineChart extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (controller.scrubbing) _scrub(context, width),
+                if (controller.scrubbing) _scrub(context, plot, width),
               ],
             ),
           );
@@ -63,10 +70,7 @@ class HrvLineChart extends StatelessWidget {
     );
   }
 
-  static double _fraction(double dx, double width) =>
-      width <= 0 ? 0 : (dx / width).clamp(0.0, 1.0);
-
-  Widget _scrub(BuildContext context, double width) {
+  Widget _scrub(BuildContext context, HrvPlot plot, double width) {
     final colors = context.td;
     final at = controller.scrubAt;
     final from = controller.chartFrom;
@@ -74,11 +78,7 @@ class HrvLineChart extends StatelessWidget {
     if (at == null || from == null || to == null || !to.isAfter(from)) {
       return const SizedBox.shrink();
     }
-    final span = to.difference(from).inMicroseconds;
-    if (span <= 0) return const SizedBox.shrink();
-    final fraction =
-        (at.difference(from).inMicroseconds / span).clamp(0.0, 1.0);
-    final x = width * fraction;
+    final x = plot.x(at);
     final label = formatChartTime(at);
     const pillWidth = 44.0;
     final pillLeft = (x - pillWidth / 2).clamp(0.0, width - pillWidth);
@@ -94,7 +94,7 @@ class HrvLineChart extends StatelessWidget {
         ),
         Positioned(
           left: x - 6,
-          top: _pointTop(),
+          top: _pointTop(plot),
           child: Container(
             width: 12,
             height: 12,
@@ -134,33 +134,10 @@ class HrvLineChart extends StatelessWidget {
   }
 
   /// The scrub point sits on the line at the value under the finger.
-  double _pointTop() {
+  double _pointTop(HrvPlot plot) {
     final points = controller.chart;
-    if (points.isEmpty) return height / 2;
-    final read = controller.scrubValue ?? points.last.value;
-    final low = controller.normalLow;
-    final high = controller.normalHigh;
-    double y;
-    if (low == null || high == null || high <= low) {
-      final values = [for (final point in points) point.value];
-      var min = values.first;
-      var max = values.first;
-      for (final value in values) {
-        if (value < min) min = value;
-        if (value > max) max = value;
-      }
-      final span = max - min;
-      y = span < 1
-          ? _HrvLinePainter._bandTop + _HrvLinePainter._bandHeight / 2
-          : _HrvLinePainter._bandTop +
-                _HrvLinePainter._bandHeight -
-                (read - min) / span * _HrvLinePainter._bandHeight;
-    } else {
-      y = _HrvLinePainter._bandTop +
-          _HrvLinePainter._bandHeight -
-          (read - low) / (high - low) * _HrvLinePainter._bandHeight;
-    }
-    return y - 6;
+    if (points.isEmpty) return height / 2 - 6;
+    return plot.y(controller.scrubValue ?? points.last.value) - 6;
   }
 }
 
@@ -214,111 +191,157 @@ class HrvMissingChart extends StatelessWidget {
   }
 }
 
+/// Where the night's readings land in the chart box.
+///
+/// The y domain covers every reading and the usual band, so the line, the band,
+/// the latest dot and the scrub point share one scale and stay inside the box.
+/// The plot keeps a margin above for the scrub pill and a side margin the dot's
+/// radius wide, and the time axis maps [from] to [to] across what is left.
+class HrvPlot {
+  HrvPlot({
+    required List<HrvChartPoint> points,
+    required DateTime? from,
+    required DateTime? to,
+    required double? low,
+    required double? high,
+    required this.width,
+  }) : _start = from ?? (points.isEmpty ? null : points.first.at),
+       _end = to ?? (points.isEmpty ? null : points.last.at),
+       bandLow = low != null && high != null && high > low ? low : null,
+       bandHigh = low != null && high != null && high > low ? high : null {
+    final (bottom, top) = chartLineBounds(
+      [for (final point in points) point.value],
+      bandLow: bandLow,
+      bandHigh: bandHigh,
+    );
+    _minY = bottom;
+    _maxY = top;
+  }
+
+  /// The chart box's width.
+  final double width;
+
+  /// The usual band, or null when the day has none.
+  final double? bandLow;
+  final double? bandHigh;
+
+  final DateTime? _start;
+  final DateTime? _end;
+  late final double _minY;
+  late final double _maxY;
+
+  /// OpenPencil's chart is 112 px tall: the scrub pill takes the top 19 px, and
+  /// the bottom keeps a gap under the lowest reading.
+  static const double top = 24;
+  static const double bottom = HrvLineChart.height - 8;
+
+  /// The dot's radius plus its edge, so the latest dot is never cut at the side.
+  static const double inset = 6;
+
+  double get _plotWidth => width - 2 * inset;
+
+  /// The y of [value]; a value past the domain sits on its edge.
+  double y(double value) {
+    final share = (_maxY - value.clamp(_minY, _maxY)) / (_maxY - _minY);
+    return top + share * (bottom - top);
+  }
+
+  /// The x of the instant [at]; the night's ends hold the first and last x.
+  double x(DateTime at) {
+    final start = _start;
+    final end = _end;
+    if (start == null || end == null || _plotWidth <= 0) return inset;
+    final span = end.difference(start).inMicroseconds;
+    if (span <= 0) return inset;
+    final share = (at.difference(start).inMicroseconds / span).clamp(0.0, 1.0);
+    return inset + share * _plotWidth;
+  }
+
+  /// The share of the night a touch at [dx] reads, the inverse of [x].
+  double fractionAt(double dx) =>
+      _plotWidth <= 0 ? 0 : ((dx - inset) / _plotWidth).clamp(0.0, 1.0);
+
+  /// The rows the band covers, or null without a band.
+  Rect? bandRect() {
+    final low = bandLow;
+    final high = bandHigh;
+    if (low == null || high == null) return null;
+    final bandTop = y(high);
+    return Rect.fromLTRB(0, bandTop, width, y(low));
+  }
+}
+
 class _HrvLinePainter extends CustomPainter {
   _HrvLinePainter({
+    required this.plot,
     required this.points,
-    required this.from,
-    required this.to,
-    required this.low,
-    required this.high,
     required this.band,
     required this.line,
     required this.last,
     required this.showLast,
   });
 
+  final HrvPlot plot;
   final List<HrvChartPoint> points;
-  final DateTime? from;
-  final DateTime? to;
-  final double? low;
-  final double? high;
   final Color band;
   final Color line;
   final Color last;
   final bool showLast;
 
-  /// OpenPencil's band sits 30 px down a 112 px chart and is 38 px tall; the line uses
-  /// the same scale as the band, so a reading above the band draws above it.
-  static const double _bandTop = 30;
-  static const double _bandHeight = 38;
-
-  double _y(double value) {
-    final low = this.low;
-    final high = this.high;
-    if (low == null || high == null || high <= low) {
-      final values = [for (final point in points) point.value];
-      if (values.isEmpty) return _bandTop;
-      var min = values.first;
-      var max = values.first;
-      for (final value in values) {
-        if (value < min) min = value;
-        if (value > max) max = value;
-      }
-      if (max - min < 1) return _bandTop + _bandHeight / 2;
-      return _bandTop +
-          _bandHeight -
-          (value - min) / (max - min) * _bandHeight;
-    }
-    return _bandTop + _bandHeight - (value - low) / (high - low) * _bandHeight;
-  }
-
   @override
   void paint(Canvas canvas, Size size) {
     if (size.width <= 0 || size.height <= 0) return;
-    final bandLow = low;
-    final bandHigh = high;
-    if (bandLow != null && bandHigh != null && bandHigh > bandLow) {
+    canvas.save();
+    canvas.clipRect(Offset.zero & size);
+    final bandRect = plot.bandRect();
+    if (bandRect != null) {
       canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(0, _bandTop, size.width, _bandHeight),
-          const Radius.circular(TdSize.rMd),
-        ),
+        RRect.fromRectAndRadius(bandRect, const Radius.circular(TdSize.rMd)),
         Paint()..color = band,
       );
     }
-    if (points.length < 2) return;
-    final start = from ?? points.first.at;
-    final end = to ?? points.last.at;
-    final span = end.difference(start).inMicroseconds;
-    if (span <= 0) return;
-    final path = Path();
-    for (var index = 0; index < points.length; index++) {
-      final point = points[index];
-      final x = size.width *
-          (point.at.difference(start).inMicroseconds / span).clamp(0.0, 1.0);
-      final y = _y(point.value);
-      if (index == 0) {
-        path.moveTo(x, y);
-      } else {
-        path.lineTo(x, y);
+    if (points.length >= 2) {
+      final path = Path();
+      for (var index = 0; index < points.length; index++) {
+        final point = points[index];
+        final x = plot.x(point.at);
+        final y = plot.y(point.value);
+        if (index == 0) {
+          path.moveTo(x, y);
+        } else {
+          path.lineTo(x, y);
+        }
       }
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = line
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..strokeJoin = StrokeJoin.round
+          ..strokeCap = StrokeCap.round,
+      );
     }
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = line
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
-        ..strokeJoin = StrokeJoin.round
-        ..strokeCap = StrokeCap.round,
-    );
-    if (showLast) {
+    if (showLast && points.isNotEmpty) {
+      final latest = points.last;
       canvas.drawCircle(
-        Offset(size.width, _y(points.last.value)),
+        Offset(plot.x(latest.at), plot.y(latest.value)),
         5,
         Paint()..color = last,
       );
     }
+    canvas.restore();
   }
 
   @override
   bool shouldRepaint(_HrvLinePainter oldDelegate) =>
       oldDelegate.points != points ||
       oldDelegate.showLast != showLast ||
-      oldDelegate.from != from ||
-      oldDelegate.to != to ||
-      oldDelegate.low != low ||
-      oldDelegate.high != high ||
+      oldDelegate.plot.width != plot.width ||
+      oldDelegate.plot._start != plot._start ||
+      oldDelegate.plot._end != plot._end ||
+      oldDelegate.plot.bandLow != plot.bandLow ||
+      oldDelegate.plot.bandHigh != plot.bandHigh ||
       oldDelegate.band != band ||
       oldDelegate.line != line ||
       oldDelegate.last != last;

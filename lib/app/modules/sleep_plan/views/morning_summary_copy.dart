@@ -49,6 +49,11 @@ abstract final class MorningSummaryCopy {
   static String upBeforeAlarm(String wake, String alarm) =>
       'Up $wake \u00b7 alarm $alarm';
 
+  /// The same line when the night carries no strap alarm, so it names the
+  /// planned wake, not an alarm that never existed.
+  static String upBeforePlan(String wake, String plan) =>
+      'Up $wake \u00b7 plan $plan';
+
   /// A signed delta as OpenPencil writes it, e.g. `+13m`, `+2h 03m`, `\u22121h 28m`.
   static String delta(int minutes) {
     final sign = minutes < 0 ? '\u2212' : '+';

@@ -30,6 +30,7 @@ import 'package:heliolytics/app/modules/trends/views/trends_copy.dart';
 import 'package:heliolytics/app/modules/trends/views/trends_shared_states.dart';
 import 'package:heliolytics/app/modules/trends/views/unknown_metric_view.dart';
 import 'package:heliolytics/app/modules/trends/views/year_trend_view.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 
 /// Every metric of the switcher, in OpenPencil order. A null metric belongs to a row
 /// another ticket owns; its chip is drawn but cannot be selected yet.
@@ -91,7 +92,16 @@ class TrendsView extends GetView<TrendsController> {
                       statusDotColor: _statusMuted(state)
                           ? context.td.dim
                           : null,
-                      onInfo: controller.showInfoSheet,
+                      // The calendar opens Your week on the selected day.
+                      // Tags and insights have no screen yet, so no tags
+                      // entry is drawn; the info icon only on a frame that has
+                      // an info sheet.
+                      onRecaps: () => Get.toNamed<void>(
+                        Routes.yourWeekFor(controller.dayKey.value),
+                      ),
+                      onInfo: controller.hasInfoSheet
+                          ? controller.showInfoSheet
+                          : null,
                     ),
                     if (loading)
                       const TrendsMetricSwitcherSkeleton()

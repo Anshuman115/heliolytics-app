@@ -2,6 +2,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/modules/sleep_plan/controllers/morning_summary_controller.dart';
@@ -9,6 +10,7 @@ import 'package:heliolytics/app/modules/sleep_plan/views/morning_summary_view.da
 
 import '../../../core/support/component_harness.dart';
 import '../../../../support/getx_test_helpers.dart';
+import '../sleep_plan_test_support.dart';
 import 'sleep_rows_test_support.dart';
 
 Future<void> _pump(WidgetTester tester, Widget view) async {
@@ -92,10 +94,35 @@ void main() {
     await _pump(tester, const MorningSummaryView());
 
     expect(controller.hasAlarm, isFalse);
+    expect(controller.pageState, MorningSummaryPageState.wokeBeforeAlarm);
     expect(find.text('FRI 4 DEC'), findsOneWidget);
+    expect(find.text('Up 06:12 \u00b7 plan 06:30'), findsOneWidget);
+    expect(find.textContaining('alarm'), findsNothing);
     expect(find.textContaining('Buzz set'), findsNothing);
     expect(find.text('Alarm stays set.'), findsNothing);
     expect(find.text('Open night'), findsOneWidget);
+  });
+
+  testWidgets('a sleep edit on the night redraws the page', (tester) async {
+    final fixture = MorningSummaryFixture.noAlarm();
+    fixture.put();
+    await _pump(tester, const MorningSummaryView());
+    expect(find.text('Up 06:12 \u00b7 plan 06:30'), findsOneWidget);
+
+    when(() => fixture.sleep.fetchMorningSummary(any())).thenAnswer(
+      (_) async => morningSummaryFixture(
+        dayKey: '2026-12-04',
+        wakeActual: '06:30',
+        wakeDeltaMin: 0,
+        asleepMin: 480,
+      ),
+    );
+    fixture.changes.add('2026-12-04');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Up 06:12 \u00b7 plan 06:30'), findsNothing);
+    expect(find.text('plan hit'), findsWidgets);
+    expect(find.text('8h 00m'), findsWidgets);
   });
 
   testWidgets('a short night without a late or early edge uses the missed '

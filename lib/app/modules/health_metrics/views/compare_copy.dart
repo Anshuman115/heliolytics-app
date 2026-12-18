@@ -20,6 +20,9 @@ abstract final class CompareCopy {
 
   static const String chartCaption = 'OVERLAID';
 
+  /// `LAST 7 DAYS`, the dots card's head over a period of [days] days.
+  static String historyCaption(int days) => 'LAST $days DAYS';
+
   /// The word between the two picker pills.
   static const String versus = 'vs';
 

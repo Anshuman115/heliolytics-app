@@ -30,6 +30,24 @@ abstract final class YourWeekCopy {
   static const String noDaysRecorded = 'No days recorded';
   static const String oneMoreWorkout = 'One more workout';
   static const String oneFewerWorkout = 'One fewer workout';
+  static const String shareFailed = "Couldn't open the share sheet";
+
+  /// The shared text: the week's dates and the numbers the story page draws.
+  /// A number the week does not have is left out.
+  static String shareText({
+    required String weekStart,
+    required String weekEnd,
+    required int? stepsADayCount,
+    required int activeMin,
+    required int workouts,
+    required int? asleepMins,
+  }) => [
+    '$title · ${weekRange(weekStart, weekEnd)}',
+    if (stepsADayCount != null) '${stepsValue(stepsADayCount)} steps a day',
+    '$activeMin min active',
+    '$workouts ${workouts == 1 ? 'workout' : 'workouts'}',
+    if (asleepMins != null) 'Avg asleep ${asleep(asleepMins)}',
+  ].join('\n');
 
   /// The day letters of a Monday-first week.
   static const List<String> dayLetters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];

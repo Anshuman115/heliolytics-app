@@ -25,9 +25,23 @@ class StepsView extends GetView<StepsController> {
         status: _status(state),
         statusMuted: _muted(state),
         switcher: HealthMetricsCopy.stepsSwitcher,
+        onSwitch: _openNeighbor,
+        period: MetricPeriodControl(
+          selected: controller.period.value.index,
+          onChanged: (index) =>
+              controller.selectPeriod(StepsPeriod.values[index]),
+        ),
         content: _content(context, state),
       );
     });
+  }
+
+  void _openNeighbor(int index) {
+    if (index == HealthMetricsCopy.switcherPrevious) {
+      controller.openCalories();
+    } else if (index == HealthMetricsCopy.switcherNext) {
+      controller.openDistance();
+    }
   }
 
   String _status(StepsPageState state) => switch (state) {
@@ -43,6 +57,7 @@ class StepsView extends GetView<StepsController> {
       state == StepsPageState.offline;
 
   Widget _content(BuildContext context, StepsPageState state) {
+    final showDots = !controller.period.value.fromHistory;
     final note = switch (state) {
       StepsPageState.failed => HealthMetricsCopy.cloudIsQuiet,
       StepsPageState.offline =>
@@ -56,10 +71,10 @@ class StepsView extends GetView<StepsController> {
       spacing: TdSize.sp10,
       children: [
         ...switch (state) {
-          StepsPageState.loading => const [
-            HealthMetricsHeroSkeleton(),
-            HealthMetricsChartSkeleton(),
-            HealthMetricsDotsSkeleton(),
+          StepsPageState.loading => [
+            const HealthMetricsHeroSkeleton(),
+            const HealthMetricsChartSkeleton(),
+            if (showDots) const HealthMetricsDotsSkeleton(),
           ],
           StepsPageState.failed => [
             HealthMetricsBanner(
@@ -85,7 +100,8 @@ class StepsView extends GetView<StepsController> {
             ),
             // The cached drawer is drawn lighter, as OpenPencil shows a saved copy.
             Opacity(opacity: HealthMetricsCopy.cachedFade, child: _hero(state)),
-            Opacity(opacity: HealthMetricsCopy.cachedFade, child: _dots()),
+            if (showDots)
+              Opacity(opacity: HealthMetricsCopy.cachedFade, child: _dots()),
           ],
           StepsPageState.noSteps => [
             _hero(state),
@@ -94,7 +110,12 @@ class StepsView extends GetView<StepsController> {
               title: HealthMetricsCopy.noStepsRecorded,
               subtitle: HealthMetricsCopy.wearStrap,
             ),
-            _dots(),
+            if (showDots) _dots(),
+          ],
+          StepsPageState.range => [
+            _hero(state),
+            _rangeCard(),
+            if (showDots) _dots(),
           ],
           StepsPageState.hourlyBars ||
           StepsPageState.goalMet ||
@@ -109,7 +130,62 @@ class StepsView extends GetView<StepsController> {
     );
   }
 
-  Widget _hero(StepsPageState state) {
+  Widget _hero(StepsPageState state) =>
+      controller.period.value == StepsPeriod.day
+      ? _dayHero(state)
+      : _rangeHero(state);
+
+  /// The range's first and last day, as W, M and 6M name them; the year names
+  /// its months.
+  (String, String) get _rangeEnds {
+    final from = controller.rangeStart;
+    final to = controller.dayKey.value;
+    return controller.period.value == StepsPeriod.year
+        ? (HealthMetricsCopy.monthYear(from), HealthMetricsCopy.monthYear(to))
+        : (HealthMetricsCopy.shortDate(from), HealthMetricsCopy.shortDate(to));
+  }
+
+  Widget _rangeHero(StepsPageState state) {
+    final selected = controller.period.value;
+    final average = controller.rangeAverage;
+    final (from, to) = _rangeEnds;
+    return HealthMetricsHero(
+      caption: HealthMetricsCopy.stepsRangeCaption(switch (selected) {
+        StepsPeriod.year => HealthMetricsCopy.lastTwelveMonths,
+        StepsPeriod.sixMonths => HealthMetricsCopy.lastSixMonths,
+        StepsPeriod.month => HealthMetricsCopy.lastThirtyDays,
+        _ => HealthMetricsCopy.lastSevenDays,
+      }),
+      dayHeader: HealthMetricsCopy.dateSpan(from, to),
+      value: average == null ? null : HealthMetricsCopy.stepsCount(average),
+      unit: HealthMetricsCopy.avgPerDay,
+      chip: MetricChipSpec(
+        label: HealthMetricsCopy.daysCount(
+          controller.rangeDaysWithData,
+          selected.days,
+        ),
+        icon: TdIcons.footprints,
+        tone: MetricChipTone.well,
+      ),
+      dashed: state == StepsPageState.noSteps,
+    );
+  }
+
+  Widget _rangeCard() {
+    final (from, to) = _rangeEnds;
+    final weekly = controller.period.value.fromHistory;
+    return MetricRangeBarsCard(
+      caption: weekly ? HealthMetricsCopy.byWeek : HealthMetricsCopy.byDay,
+      values: controller.rangeBars,
+      startLabel: from,
+      endLabel: to,
+      footnote: weekly
+          ? HealthMetricsCopy.gapsWeeks
+          : HealthMetricsCopy.gapsDays,
+    );
+  }
+
+  Widget _dayHero(StepsPageState state) {
     final total = controller.total;
     final caption = switch (state) {
       StepsPageState.noSteps => HealthMetricsCopy.stepsTodayCaption(),
@@ -137,7 +213,13 @@ class StepsView extends GetView<StepsController> {
     };
     return HealthMetricsHero(
       caption: caption,
-      dayHeader: HealthMetricsCopy.dayHeader(controller.dayLabel),
+      dayHeader: '',
+      trailing: HealthMetricsDateNav(
+        label: controller.dayLabel,
+        onPrevious: controller.previousDay,
+        onNext: controller.nextDay,
+        atEnd: !controller.canGoNext,
+      ),
       value: total == null ? null : HealthMetricsCopy.stepsCount(total),
       chip: state == StepsPageState.noSteps
           ? const MetricChipSpec(

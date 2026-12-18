@@ -243,8 +243,7 @@ class AllMetricsController extends GetxController {
   ];
 
   /// True when every group is closed and the top action would reopen them.
-  bool get allCollapsed =>
-      collapsed.length == AllMetricGroup.values.length;
+  bool get allCollapsed => collapsed.length == AllMetricGroup.values.length;
 
   bool isCollapsed(AllMetricGroup group) => collapsed.contains(group);
 
@@ -296,9 +295,10 @@ class AllMetricsController extends GetxController {
       AllMetricId.calories => _int(day.day?.dayCaloriesKcal),
       AllMetricId.load => _decimal(day.day?.trainingLoad),
       AllMetricId.activeMinutes => _int(_activeMinutes(day)),
-      AllMetricId.distance => day.distance.totalM == null
-          ? null
-          : _decimal(distanceInChosenUnit(day.distance.totalM! / 1000)),
+      AllMetricId.distance =>
+        day.distance.totalM == null
+            ? null
+            : _decimal(distanceInChosenUnit(day.distance.totalM! / 1000)),
       AllMetricId.heartRate => _int(latestHr),
       AllMetricId.restingHr => _decimal(day.day?.restingHr),
       AllMetricId.hrv => _decimal(day.day?.hrvRmssd),
@@ -326,9 +326,8 @@ class AllMetricsController extends GetxController {
       AllMetricId.calories => day.day?.dayCaloriesKcal?.toDouble(),
       AllMetricId.load => day.day?.trainingLoad,
       AllMetricId.activeMinutes => _activeMinutes(day)?.toDouble(),
-      AllMetricId.distance => day.distance.totalM == null
-          ? null
-          : day.distance.totalM! / 1000,
+      AllMetricId.distance =>
+        day.distance.totalM == null ? null : day.distance.totalM! / 1000,
       AllMetricId.heartRate => latestHr?.toDouble(),
       AllMetricId.restingHr => day.day?.restingHr,
       AllMetricId.hrv => day.day?.hrvRmssd,
@@ -351,7 +350,10 @@ class AllMetricsController extends GetxController {
     searchFocused.value = false;
   }
 
-  void focusSearch() => searchFocused.value = true;
+  /// Opens the keyboard; the field is only live once the day has loaded.
+  void focusSearch() {
+    if (status.value == LoadStatus.ready) searchFocused.value = true;
+  }
 
   void unfocusSearch() => searchFocused.value = false;
 
@@ -411,31 +413,31 @@ class AllMetricsController extends GetxController {
     return value < 0 ? '-$text' : '+$text';
   }
 
-  static AllMetricBand _bandFor(AllMetricId id, double value) =>
-      switch (id) {
-        AllMetricId.recovery => _higherIsBetter(value, 70, 40),
-        AllMetricId.energy => _higherIsBetter(value, 80, 40),
-        AllMetricId.recoveryTime => value <= 0
-            ? AllMetricBand.good
-            : (value <= 24 ? AllMetricBand.fair : AllMetricBand.low),
-        AllMetricId.vo2Max => _higherIsBetter(value, 40, 30),
-        AllMetricId.sleep => _higherIsBetter(value, 80, 60),
-        AllMetricId.regularity => _higherIsBetter(value, 80, 60),
-        AllMetricId.disturbances => _lowerIsBetter(value, 5, 10),
-        AllMetricId.steps => _higherIsBetter(value, 8000, 4000),
-        AllMetricId.heartPoints => _higherIsBetter(value, 40, 20),
-        AllMetricId.calories => _higherIsBetter(value, 2000, 1000),
-        AllMetricId.load => _higherIsBetter(value, 14, 7),
-        AllMetricId.activeMinutes => _higherIsBetter(value, 30, 15),
-        AllMetricId.distance => _higherIsBetter(value, 5, 2),
-        AllMetricId.heartRate => _inRange(value, 50, 100),
-        AllMetricId.restingHr => _inRange(value, 50, 60),
-        AllMetricId.hrv => _higherIsBetter(value, 50, 30),
-        AllMetricId.spo2 => _higherIsBetter(value, 95, 90),
-        AllMetricId.skinTemp => _lowerIsBetter(value.abs(), 0.5, 1),
-        AllMetricId.breath => _inRange(value, 12, 16),
-        AllMetricId.stress => _lowerIsBetter(value, 40, 70),
-      };
+  static AllMetricBand _bandFor(AllMetricId id, double value) => switch (id) {
+    AllMetricId.recovery => _higherIsBetter(value, 70, 40),
+    AllMetricId.energy => _higherIsBetter(value, 80, 40),
+    AllMetricId.recoveryTime =>
+      value <= 0
+          ? AllMetricBand.good
+          : (value <= 24 ? AllMetricBand.fair : AllMetricBand.low),
+    AllMetricId.vo2Max => _higherIsBetter(value, 40, 30),
+    AllMetricId.sleep => _higherIsBetter(value, 80, 60),
+    AllMetricId.regularity => _higherIsBetter(value, 80, 60),
+    AllMetricId.disturbances => _lowerIsBetter(value, 5, 10),
+    AllMetricId.steps => _higherIsBetter(value, 8000, 4000),
+    AllMetricId.heartPoints => _higherIsBetter(value, 40, 20),
+    AllMetricId.calories => _higherIsBetter(value, 2000, 1000),
+    AllMetricId.load => _higherIsBetter(value, 14, 7),
+    AllMetricId.activeMinutes => _higherIsBetter(value, 30, 15),
+    AllMetricId.distance => _higherIsBetter(value, 5, 2),
+    AllMetricId.heartRate => _inRange(value, 50, 100),
+    AllMetricId.restingHr => _inRange(value, 50, 60),
+    AllMetricId.hrv => _higherIsBetter(value, 50, 30),
+    AllMetricId.spo2 => _higherIsBetter(value, 95, 90),
+    AllMetricId.skinTemp => _lowerIsBetter(value.abs(), 0.5, 1),
+    AllMetricId.breath => _inRange(value, 12, 16),
+    AllMetricId.stress => _lowerIsBetter(value, 40, 70),
+  };
 
   static AllMetricBand _higherIsBetter(
     double value,
@@ -445,11 +447,8 @@ class AllMetricsController extends GetxController {
       ? AllMetricBand.good
       : (value >= fair ? AllMetricBand.fair : AllMetricBand.low);
 
-  static AllMetricBand _lowerIsBetter(
-    double value,
-    double good,
-    double fair,
-  ) => value <= good
+  static AllMetricBand _lowerIsBetter(double value, double good, double fair) =>
+      value <= good
       ? AllMetricBand.good
       : (value <= fair ? AllMetricBand.fair : AllMetricBand.low);
 

@@ -16,15 +16,16 @@ class EditTodayBinding extends Bindings {
 
   @override
   void dependencies() {
+    final dayKey = Get.parameters[Routes.dayKeyParam] ?? todayDayKey();
     Get.lazyPut<TodayController>(
-      TodayBinding.create,
+      () => TodayBinding.create(initialDayKey: dayKey),
       tag: todayTag,
     );
     Get.lazyPut<EditTodayController>(
       () => EditTodayController(
         storage: Get.find<TodayLayoutStorage>(),
         notes: Get.find<NotesService>(),
-        dayKey: Get.parameters[Routes.dayKeyParam] ?? todayDayKey(),
+        dayKey: dayKey,
       ),
     );
   }

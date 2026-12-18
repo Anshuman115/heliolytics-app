@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/chart_bounds.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/data/models/trend_metric_summaries.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
@@ -21,6 +22,37 @@ const double _noteSpace = 28;
 /// The row ids the Trends HRV notes use in their slots.
 const String _noteRow = 'trends-hrv';
 const String _sdnnNoteRow = 'trends-hrv-sdnn';
+
+/// The OpenPencil's HRV y frame. It holds while every reading and the usual band
+/// sit inside it, and grows on the side one does not.
+const double _frameMinY = 18;
+const double _frameMaxY = 69;
+
+/// The HRV line over [points] and the usual band, on a domain that holds all of
+/// them so nothing draws past the card.
+TrendLineChart _hrvChart(
+  List<TrendChartPoint> points, {
+  double? bandLow,
+  double? bandHigh,
+}) {
+  final (minY, maxY) = chartLineBounds(
+    [
+      for (final point in points)
+        if (point.value != null) point.value!,
+    ],
+    bandLow: bandLow,
+    bandHigh: bandHigh,
+    minY: _frameMinY,
+    maxY: _frameMaxY,
+  );
+  return TrendLineChart(
+    points: points,
+    bandLow: bandLow,
+    bandHigh: bandHigh,
+    minY: minY,
+    maxY: maxY,
+  );
+}
 
 /// The Trends · HRV body: the Day frame, the W, M and 6M frames, the no-minutes
 /// frame and the HRV · SDNN measures row.
@@ -57,12 +89,10 @@ class HrvTrendView extends StatelessWidget {
           ],
         ),
         TrendChartCard(
-          chart: TrendLineChart(
-            points: day?.chart ?? const [],
+          chart: _hrvChart(
+            day?.chart ?? const [],
             bandLow: controller.hrvBandLow,
             bandHigh: controller.hrvBandHigh,
-            minY: 18,
-            maxY: 69,
           ),
           chartHeight: 150,
           caption: 'Per minute · gaps stay unmeasured',
@@ -90,12 +120,10 @@ class HrvTrendView extends StatelessWidget {
         else
           TdHandNote(note, size: TdHandNoteSize.h3),
         TrendChartCard(
-          chart: TrendLineChart(
-            points: _rangePoints(trend?.points ?? const []),
+          chart: _hrvChart(
+            _rangePoints(trend?.points ?? const []),
             bandLow: controller.hrvBandLow,
             bandHigh: controller.hrvBandHigh,
-            minY: 18,
-            maxY: 69,
           ),
           chartHeight: controller.period.value == TrendPeriod.month ? 126 : 130,
           gap: TdSize.sp10,
@@ -159,12 +187,10 @@ class HrvTrendView extends StatelessWidget {
         else if (week || controller.period.value == TrendPeriod.month)
           const SizedBox(height: _noteSpace),
         TrendChartCard(
-          chart: TrendLineChart(
-            points: _rangePoints(points),
+          chart: _hrvChart(
+            _rangePoints(points),
             bandLow: bandLow,
             bandHigh: bandHigh,
-            minY: 18,
-            maxY: 69,
           ),
           chartHeight: week ? 130 : 126,
           gap: TdSize.sp10,

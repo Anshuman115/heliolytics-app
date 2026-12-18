@@ -450,6 +450,60 @@ void main() {
       expect(trend.maxAverage, 66);
     });
 
+    test(
+      'a year trend ends on the requested day when it is asked to',
+      () async {
+        final mocked = _mockDio();
+        mocked.adapter.onGet(
+          '$_baseUrl/api/metrics/readiness/trend?range=year&to=2025-12-07',
+          (server) => server.reply(200, {
+            'metricId': 'readiness',
+            'range': 'year',
+            'from': '2024-12-09',
+            'to': '2025-12-07',
+            'points': [
+              {'weekStart': '2025-12-01', 'avg': 61, 'daysWithData': 7},
+            ],
+            'counts': {'good': 1, 'fair': 0, 'low': 0},
+          }),
+        );
+
+        final trend = await _service(
+          mocked.dio,
+        ).fetchYearTrend('readiness', to: '2025-12-07');
+
+        expect(trend.toDayKey, '2025-12-07');
+        expect(trend.fromDayKey, '2024-12-09');
+      },
+    );
+
+    test('a server that ignores the end is rejected, not shown as the '
+        'year that was asked for', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(
+        '$_baseUrl/api/metrics/readiness/trend?range=year&to=2025-12-07',
+        (server) => server.reply(200, {
+          'metricId': 'readiness',
+          'range': 'year',
+          'from': '2025-12-08',
+          'to': '2026-11-30',
+          'points': <dynamic>[],
+          'counts': {'good': 0, 'fair': 0, 'low': 0},
+        }),
+      );
+
+      await expectLater(
+        _service(mocked.dio).fetchYearTrend('readiness', to: '2025-12-07'),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.type,
+            'type',
+            ApiFailureType.malformedResponse,
+          ),
+        ),
+      );
+    });
+
     test('a year trend 404 throws a not-found error', () async {
       final mocked = _mockDio();
       mocked.adapter.onGet(

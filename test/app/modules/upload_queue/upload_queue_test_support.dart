@@ -66,6 +66,34 @@ final PendingUploadSummary sending = PendingUploadSummary(
   oldestAt: DateTime.utc(2026, 11, 28, 6, 30),
 );
 
+/// Nothing waits; one kept upload of 44,236 bytes is blocked by a 409 that
+/// names no error code.
+const PendingUploadSummary blockedOnly = PendingUploadSummary(
+  blockedParts: 1,
+  blockedBytes: 44236,
+  blockedCode: sessionConflictCode,
+);
+
+/// Two kept uploads of 44,236 bytes in all, blocked because they were
+/// prepared for another account.
+const PendingUploadSummary blockedOtherAccount = PendingUploadSummary(
+  blockedParts: 2,
+  blockedBytes: 44236,
+  blockedCode: destinationChangedCode,
+);
+
+/// [waiting] with one blocked upload of 44,236 bytes beside it.
+final PendingUploadSummary waitingAndBlocked = PendingUploadSummary(
+  parts: waiting.parts,
+  items: waiting.items,
+  bytes: waiting.bytes,
+  totalBytes: waiting.totalBytes,
+  oldestAt: waiting.oldestAt,
+  blockedParts: 1,
+  blockedBytes: 44236,
+  blockedCode: sessionConflictCode,
+);
+
 const SyncRunSnapshot uploadingRun = SyncRunSnapshot(
   phase: SyncPhase.uploading,
   progressPct: 93,

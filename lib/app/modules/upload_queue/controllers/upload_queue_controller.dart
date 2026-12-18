@@ -14,8 +14,11 @@ import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/data/services/sync/upload_network_gate.dart';
 import 'package:heliolytics/app/data/services/storage/upload_preferences_storage.dart';
 
-/// The Upload queue states OpenPencil draws, in manifest order.
+/// The Upload queue states: the ones OpenPencil draws, in manifest order, and
+/// [blocked], which has no frame of its own and reuses the failed page's
+/// parts.
 enum UploadQueueState {
+  blocked,
   empty,
   failed,
   loading,
@@ -126,15 +129,22 @@ class UploadQueueController extends GetxController {
   /// The state OpenPencil draws. The first match wins:
   /// 1. the first read is running,
   /// 2. a send is running with an upload waiting,
-  /// 3. a send started here landed and nothing waits,
-  /// 4. an upload waits and the phone is offline,
-  /// 5. an upload waits, Wi-Fi only is on and the phone is on mobile data,
-  /// 6. an upload waits and the last send failed,
-  /// 7. an upload waits,
-  /// 8. nothing waits.
+  /// 3. nothing waits but kept uploads are blocked,
+  /// 4. a send started here landed and nothing waits,
+  /// 5. an upload waits and the phone is offline,
+  /// 6. an upload waits, Wi-Fi only is on and the phone is on mobile data,
+  /// 7. an upload waits and the last send failed,
+  /// 8. an upload waits,
+  /// 9. nothing waits.
+  ///
+  /// Blocked uploads never count as waiting or as uploaded, so a page with
+  /// only blocked uploads is never empty or sent. When some wait besides the
+  /// blocked ones, the page keeps the waiting state and adds the blocked
+  /// notice.
   UploadQueueState get state {
     if (status.value == LoadStatus.loading) return UploadQueueState.loading;
     if (uploadingNow) return UploadQueueState.uploading;
+    if (!hasPending && hasBlocked) return UploadQueueState.blocked;
     if (!hasPending && sentNights.value != null) return UploadQueueState.sent;
     if (!hasPending) return UploadQueueState.empty;
     if (_connectivity.offline.value) return UploadQueueState.offline;
@@ -147,6 +157,19 @@ class UploadQueueController extends GetxController {
 
   /// True while an upload is held on the phone.
   bool get hasPending => summary.hasPending;
+
+  /// True while kept uploads are blocked: the server or the account refused
+  /// them and they are never sent again. They stay saved on the phone.
+  bool get hasBlocked => summary.hasBlocked;
+
+  /// How many kept uploads are blocked.
+  int get blockedParts => summary.blockedParts;
+
+  /// The bytes of the blocked uploads.
+  int get blockedBytes => summary.blockedBytes;
+
+  /// The code of the newest blocked upload; null when none is blocked.
+  String? get blockedCode => summary.blockedCode;
 
   bool get uploadingNow => hasPending && _sync.run.value.isUploading;
 
@@ -232,6 +255,10 @@ class UploadQueueController extends GetxController {
         heroDotCount,
         UploadHeroDot.empty,
       ),
+      UploadQueueState.blocked => List.filled(
+        math.min(blockedParts, heroDotCount),
+        UploadHeroDot.empty,
+      ),
       UploadQueueState.sent => List.filled(heroDotCount, UploadHeroDot.sent),
       UploadQueueState.uploading => _summaryDots(),
       _ => List.filled(
@@ -286,13 +313,19 @@ class UploadQueueController extends GetxController {
 
   Future<void> _send(bool useMobileDataOnce) async {
     final waiting = pendingParts;
+    final blockedBefore = blockedParts;
     try {
       final outcome = await _sync.retryLastUpload(
         useMobileDataOnce: useMobileDataOnce,
       );
-      if (outcome is SyncAccepted && !hasPending && waiting > 0) {
-        sentNights.value = waiting;
-      }
+      // A part leaves the queue by being sent or by being blocked, so the
+      // sent ones are the rest. A send that ended on a block still sent the
+      // parts ahead of it.
+      final landed =
+          outcome is SyncAccepted ||
+          (outcome is SyncFailed && outcome.isBlocked);
+      final sent = waiting - blockedParts + blockedBefore;
+      if (landed && !hasPending && sent > 0) sentNights.value = sent;
     } catch (error) {
       AppLogger.instance.log('Upload failed', tag: _logTag, error: error);
     }

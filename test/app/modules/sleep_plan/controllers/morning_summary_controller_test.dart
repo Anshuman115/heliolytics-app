@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/data/models/morning_summary.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/modules/sleep_plan/controllers/morning_summary_controller.dart';
@@ -12,10 +13,14 @@ import '../sleep_plan_test_support.dart';
 void main() {
   late MockSleepService sleep;
   late MockNotesService notes;
+  late StreamController<String> changes;
 
   setUp(() {
     sleep = MockSleepService();
     notes = MockNotesService();
+    changes = StreamController<String>.broadcast();
+    addTearDown(changes.close);
+    when(() => sleep.changes).thenAnswer((_) => changes.stream);
     when(
       () => sleep.fetchMorningSummary(any()),
     ).thenAnswer((_) async => morningSummaryFixture());
@@ -297,6 +302,88 @@ void main() {
     await page.setDay(sleepToday);
 
     verifyNever(() => sleep.fetchMorningSummary(any()));
+  });
+
+  test('a sleep change on the shown day reads the night again', () async {
+    final page = controller()..onInit();
+    await pumpEventQueue();
+    expect(page.summary.value!.deltas!.bedMin, 7);
+    clearInteractions(sleep);
+    when(
+      () => sleep.fetchMorningSummary(sleepToday),
+    ).thenAnswer((_) async => morningSummaryFixture(bedDeltaMin: 99));
+
+    changes.add(sleepToday);
+    await pumpEventQueue();
+
+    verify(() => sleep.fetchMorningSummary(sleepToday)).called(1);
+    expect(page.summary.value!.deltas!.bedMin, 99);
+    expect(page.pageState, MorningSummaryPageState.missed);
+    page.onClose();
+  });
+
+  test('a sleep change on another day reads nothing', () async {
+    final page = controller()..onInit();
+    await pumpEventQueue();
+    clearInteractions(sleep);
+
+    changes.add(sleepFriday);
+    await pumpEventQueue();
+
+    verifyNever(() => sleep.fetchMorningSummary(any()));
+    page.onClose();
+  });
+
+  test('a sleep change follows the day after setDay', () async {
+    final page = controller()..onInit();
+    await pumpEventQueue();
+    when(
+      () => sleep.fetchMorningSummary(sleepFriday),
+    ).thenAnswer((_) async => morningSummaryFixture(dayKey: sleepFriday));
+    await page.setDay(sleepFriday);
+    clearInteractions(sleep);
+
+    changes.add(sleepToday);
+    await pumpEventQueue();
+    verifyNever(() => sleep.fetchMorningSummary(any()));
+
+    changes.add(sleepFriday);
+    await pumpEventQueue();
+    verify(() => sleep.fetchMorningSummary(sleepFriday)).called(1);
+    page.onClose();
+  });
+
+  test('closing the page cancels its sleep subscription', () async {
+    final page = controller()..onInit();
+    await pumpEventQueue();
+    expect(changes.hasListener, isTrue);
+
+    page.onClose();
+
+    expect(changes.hasListener, isFalse);
+  });
+
+  test('an older read of the same day cannot overwrite a newer one', () async {
+    final older = Completer<void>();
+    var calls = 0;
+    when(() => sleep.fetchMorningSummary(sleepToday)).thenAnswer((_) async {
+      calls++;
+      if (calls == 1) {
+        await older.future;
+        return morningSummaryFixture(bedDeltaMin: 99);
+      }
+      return morningSummaryFixture(bedDeltaMin: 7);
+    });
+    final page = controller();
+    unawaited(page.load());
+    await page.load();
+    expect(page.summary.value!.deltas!.bedMin, 7);
+
+    older.complete();
+    await pumpEventQueue();
+
+    expect(page.summary.value!.deltas!.bedMin, 7);
+    expect(page.status.value, LoadStatus.ready);
   });
 
   test('a night read that started on another day publishes nothing', () async {

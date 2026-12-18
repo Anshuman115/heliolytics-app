@@ -22,6 +22,7 @@ class UploadQueueView extends GetView<UploadQueueController> {
   const UploadQueueView({super.key});
 
   static const Set<UploadQueueState> _offTone = {
+    UploadQueueState.blocked,
     UploadQueueState.failed,
     UploadQueueState.offline,
     UploadQueueState.wifiOnly,
@@ -42,6 +43,7 @@ class UploadQueueView extends GetView<UploadQueueController> {
             children: [
               const StrapHeader(title: UploadQueueCopy.title),
               ?_banner(state),
+              ?_blockedBanner(state),
               UploadQueueHero(controller: controller, state: state),
               if (state == UploadQueueState.loading)
                 const UploadQueueNightsLoading()
@@ -55,7 +57,9 @@ class UploadQueueView extends GetView<UploadQueueController> {
               const Spacer(),
               if (note != null)
                 Center(child: TdHandNote(note, size: TdHandNoteSize.h2)),
-              if (state == UploadQueueState.sent)
+              if (state == UploadQueueState.sent ||
+                  (state == UploadQueueState.blocked &&
+                      controller.sentNights.value != null))
                 GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: controller.dismissSent,
@@ -103,6 +107,21 @@ class UploadQueueView extends GetView<UploadQueueController> {
     _ => null,
   };
 
+  /// The notice for uploads the cloud or the account refused: how many, how
+  /// big, why, and that a fresh sync is the way on. It has no action: the
+  /// kept bytes are neither deleted nor sent again.
+  Widget? _blockedBanner(UploadQueueState state) =>
+      controller.hasBlocked && state != UploadQueueState.loading
+      ? TdBanner(
+          icon: TdIcons.shieldAlert,
+          title: UploadQueueCopy.blockedTitle(controller.blockedParts),
+          subtitle: UploadQueueCopy.blockedSub(
+            controller.blockedCode,
+            controller.blockedBytes,
+          ),
+        )
+      : null;
+
   Widget? _action(UploadQueueState state) => switch (state) {
     UploadQueueState.threeWaiting => TdButton(
       label: UploadQueueCopy.uploadNow,
@@ -132,6 +151,7 @@ class UploadQueueView extends GetView<UploadQueueController> {
     final wifi = controller.wifiOnly;
     final afterSync = controller.uploadAfterSync;
     final onList =
+        state == UploadQueueState.blocked ||
         state == UploadQueueState.empty ||
         state == UploadQueueState.threeWaiting ||
         state == UploadQueueState.wifiOnly;
@@ -144,7 +164,7 @@ class UploadQueueView extends GetView<UploadQueueController> {
           value: wifi,
           onChanged: (next) => unawaited(controller.setWifiOnly(next)),
         ),
-      if (state == UploadQueueState.empty)
+      if (state == UploadQueueState.empty || state == UploadQueueState.blocked)
         UploadQueueSetting(
           icon: TdIcons.refreshCw,
           title: UploadQueueCopy.afterSyncTitle,
@@ -156,6 +176,7 @@ class UploadQueueView extends GetView<UploadQueueController> {
   }
 
   String? _note(UploadQueueState state) => switch (state) {
+    UploadQueueState.blocked => UploadQueueCopy.noteBlocked,
     UploadQueueState.empty => UploadQueueCopy.noteEmpty,
     UploadQueueState.failed => UploadQueueCopy.noteFailed,
     UploadQueueState.loading => UploadQueueCopy.noteLoading,

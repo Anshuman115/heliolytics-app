@@ -1,6 +1,5 @@
 // ignore_for_file: deprecated_member_use
 
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -13,12 +12,18 @@ import 'package:heliolytics/app/modules/edit_today/bindings/edit_today_binding.d
 import 'package:heliolytics/app/modules/edit_today/controllers/edit_today_controller.dart';
 import 'package:heliolytics/app/modules/edit_today/views/edit_today_copy.dart';
 import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
+import 'package:heliolytics/app/modules/today/views/today_view.dart';
 
 import '../../../../app/core/support/component_harness.dart';
 import '../../../../support/getx_test_helpers.dart';
 import '../edit_today_test_support.dart';
 
-Future<void> _pump(WidgetTester tester, EditTodayScreen screen) async {
+Future<void> _pump(
+  WidgetTester tester,
+  EditTodayScreen screen, {
+  VoidCallback? onClose,
+  bool withMaterial = true,
+}) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(360, 760);
   addTearDown(tester.view.reset);
@@ -30,7 +35,11 @@ Future<void> _pump(WidgetTester tester, EditTodayScreen screen) async {
     MaterialApp(
       home: SizedBox.fromSize(
         size: const Size(360, 760),
-        child: themed(TdMode.light, TdDayState.on, screen.view()),
+        child: (withMaterial ? themed : themeWithoutMaterial)(
+          TdMode.light,
+          TdDayState.on,
+          screen.view(onClose: onClose),
+        ),
       ),
     ),
   );
@@ -79,9 +88,95 @@ void main() {
     expect(find.text(EditTodayCopy.todaySaved), findsOneWidget);
   });
 
-  testWidgets('a Pin chip pins the card into the pinned list', (
+  testWidgets('the page brings its own Material, as the route has none', (
     tester,
   ) async {
+    final screen = EditTodayScreen();
+    await _pump(tester, screen, withMaterial: false);
+
+    expect(
+      find.ancestor(
+        of: find.byType(TodayView),
+        matching: find.byType(Material),
+      ),
+      findsWidgets,
+    );
+    expect(
+      DefaultTextStyle.of(
+        tester.element(find.text(EditTodayCopy.sheetTitle)),
+      ).style.decoration,
+      isNot(TextDecoration.underline),
+    );
+  });
+
+  testWidgets('a past day opens the Today page of that day', (tester) async {
+    const past = '2026-11-27';
+    final screen = EditTodayScreen(dayKey: past);
+    await _pump(tester, screen);
+
+    final today = Get.find<TodayController>(tag: EditTodayBinding.todayTag);
+    expect(today.selectedDayKey.value, past);
+    expect(today.isTodaySelected, isFalse);
+  });
+
+  testWidgets('Done returns to the Today page once the layout is saved', (
+    tester,
+  ) async {
+    var closed = 0;
+    final screen = EditTodayScreen();
+    await _pump(tester, screen, onClose: () => closed++);
+    await tester.tap(find.text(EditTodayCopy.pin).first);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(EditTodayCopy.done));
+    await tester.pumpAndSettle();
+
+    expect(closed, 1);
+    expect(screen.storage.pinned, isNotEmpty);
+  });
+
+  testWidgets('Cancel returns to the Today page and keeps the layout', (
+    tester,
+  ) async {
+    var closed = 0;
+    final screen = EditTodayScreen();
+    await _pump(tester, screen, onClose: () => closed++);
+    await tester.tap(find.text(EditTodayCopy.pin).first);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(EditTodayCopy.cancel));
+    await tester.pumpAndSettle();
+
+    expect(closed, 1);
+    expect(screen.storage.pinned, isEmpty);
+  });
+
+  testWidgets('a failed save stays on the sheet and Retry then returns', (
+    tester,
+  ) async {
+    var closed = 0;
+    final flaky = FlakyLayoutStorage()..failing = true;
+    final screen = EditTodayScreen(editStorage: flaky);
+    await _pump(tester, screen, onClose: () => closed++);
+    await tester.tap(find.text(EditTodayCopy.pin).first);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(EditTodayCopy.done));
+    await tester.pumpAndSettle();
+
+    expect(closed, 0);
+    expect(screen.controller.pageState, EditTodayPageState.saveFailed);
+    expect(find.text(EditTodayCopy.retry), findsOneWidget);
+
+    flaky.failing = false;
+    await tester.tap(find.text(EditTodayCopy.retry));
+    await tester.pumpAndSettle();
+
+    expect(closed, 1);
+    expect(flaky.pinned, isNotEmpty);
+  });
+
+  testWidgets('a Pin chip pins the card into the pinned list', (tester) async {
     final screen = EditTodayScreen();
     await _pump(tester, screen);
 
@@ -115,7 +210,9 @@ void main() {
     );
     await _pump(tester, screen);
 
-    await tester.longPress(find.text(EditTodayCopy.cardLabel(TodayCardId.load)));
+    await tester.longPress(
+      find.text(EditTodayCopy.cardLabel(TodayCardId.load)),
+    );
     await tester.pumpAndSettle();
 
     expect(screen.controller.pageState, EditTodayPageState.longPressMenu);
@@ -138,7 +235,9 @@ void main() {
     );
     await _pump(tester, screen);
 
-    await tester.longPress(find.text(EditTodayCopy.cardLabel(TodayCardId.load)));
+    await tester.longPress(
+      find.text(EditTodayCopy.cardLabel(TodayCardId.load)),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text(EditTodayCopy.menuPin));
     await tester.pumpAndSettle();
@@ -147,10 +246,7 @@ void main() {
       TodayCardId.sleep,
       TodayCardId.load,
     ]);
-    expect(screen.storage.layout.pinned, [
-      TodayCardId.sleep,
-      TodayCardId.load,
-    ]);
+    expect(screen.storage.layout.pinned, [TodayCardId.sleep, TodayCardId.load]);
     expect(screen.controller.pageState, EditTodayPageState.savedToast);
   });
 

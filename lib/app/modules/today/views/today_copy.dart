@@ -219,7 +219,6 @@ abstract final class TodayCopy {
   static const String deep = 'DEEP';
   static const String awake = 'AWAKE';
   static const String windDownNote = 'wind down';
-  static const String debtPendingNote = 'debt pending';
   static const String catchUpNote = 'catch up';
 
   // The phone edges.

@@ -1,5 +1,6 @@
 import 'package:json_annotation/json_annotation.dart';
 
+import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/data/models/json_converters.dart';
 
 part 'sleep_plan.g.dart';
@@ -110,6 +111,24 @@ class SleepPlan {
   /// True once a wake time is saved. The server leaves [bedtime] null while
   /// the sleep need is unknown, so a saved plan can still lack lights out.
   bool get isSet => wakeWeekday != null || wakeWeekend != null;
+
+  /// The wake time of the sleep that starts on [todayKey]'s night. It ends
+  /// the next day, so that day's type picks the time: Friday night wakes by
+  /// the weekend time, Sunday night by the weekday time. The server's
+  /// [bedtime] counts toward the same day.
+  String? nextWake(String todayKey) {
+    final weekday = dayKeyToDate(shiftDayKey(todayKey, 1)).weekday;
+    final weekend = weekday == DateTime.saturday || weekday == DateTime.sunday;
+    return weekend ? wakeWeekend : wakeWeekday;
+  }
+
+  /// True when the mask leaves the day [todayKey]'s night ends on off, so the
+  /// plan has no lights out time for it.
+  bool nextNightOff(String todayKey) {
+    final mask = daysMask;
+    if (mask == null || mask.length != 7) return false;
+    return mask[dayKeyToDate(shiftDayKey(todayKey, 1)).weekday - 1] == '0';
+  }
 
   /// [bedtime] in minutes after local midnight; null when absent or unparsable.
   int? get bedtimeMin => _minutesAfterMidnight(bedtime);

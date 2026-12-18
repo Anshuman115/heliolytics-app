@@ -284,6 +284,33 @@ void main() {
       expect(summary.today, 52);
     });
 
+    test('a past year reads only its trend and has no TODAY value', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(
+        '$_baseUrl/api/metrics/readiness/trend?range=year&to=2025-11-30',
+        (server) => server.reply(200, {
+          'metricId': 'readiness',
+          'range': 'year',
+          'from': '2024-12-02',
+          'to': '2025-11-30',
+          'points': [
+            {'weekStart': '2025-11-24', 'avg': 61, 'daysWithData': 7},
+          ],
+          'counts': {'good': 1, 'fair': 0, 'low': 0},
+        }),
+      );
+      // No daily-metrics route is mocked: reading today's value would fail.
+
+      final summary = await _service(mocked.dio).metricYear(
+        'readiness',
+        now: DateTime.utc(2026, 11, 30, 12),
+        to: '2025-11-30',
+      );
+
+      expect(summary.trend.toDayKey, '2025-11-30');
+      expect(summary.today, isNull);
+    });
+
     test('an unscored today stays null beside the trend', () async {
       final mocked = _mockDio();
       mocked.adapter.onGet(

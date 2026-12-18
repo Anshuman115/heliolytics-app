@@ -18,6 +18,7 @@ abstract final class StrapWearCopy {
   static const String scan = 'Scan';
   static const String allow = 'Allow';
   static const String why = 'Why';
+  static const String hide = 'Hide';
 
   static const String hourWorn = 'Worn';
   static const String hourOff = 'Off';
@@ -69,6 +70,7 @@ abstract final class StrapWearCopy {
 
   /// `20h 40m` or `19h` from a minute count.
   static String duration(int minutes) {
+    if (minutes > 0 && minutes < 60) return '${minutes}m';
     final hours = minutes ~/ 60;
     final rest = minutes % 60;
     return rest == 0 ? '${hours}h' : '${hours}h ${rest}m';
@@ -90,6 +92,27 @@ abstract final class StrapWearCopy {
 
   /// `Needs 10h`, from the scoring floor in minutes.
   static String needsLine(int minutes) => 'Needs ${duration(minutes)}';
+
+  /// The part-day evidence: worn time against the floor, then what filled
+  /// the rest of today. `9h worn, 1h short of 10h · Off 7h 20m`.
+  static String partDayWhy({
+    required int wornMin,
+    required int floorMin,
+    required int offMin,
+    required int chargingMin,
+    required int gapMin,
+  }) {
+    final worn = wornMin < floorMin
+        ? '${duration(wornMin)} worn, ${duration(floorMin - wornMin)} short of '
+              '${duration(floorMin)}'
+        : '${duration(wornMin)} worn';
+    return [
+      worn,
+      if (offMin > 0) 'Off ${duration(offMin)}',
+      if (chargingMin > 0) 'Charging ${duration(chargingMin)}',
+      if (gapMin > 0) 'No signal ${duration(gapMin)}',
+    ].join(separator);
+  }
 
   /// `Since 14:20` from an `HH:mm` segment time, or a dash.
   static String sinceTime(String? time) => time == null ? dash : 'Since $time';

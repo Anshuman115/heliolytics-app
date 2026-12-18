@@ -9,6 +9,7 @@ import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/core/utils/display_format.dart';
+import 'package:heliolytics/app/core/widgets/components/td_nav.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/steps.dart';
@@ -16,8 +17,11 @@ import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/steps_service.dart';
+import 'package:heliolytics/app/modules/shell/controllers/shell_nav_controller.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 
-/// The Steps page states OpenPencil draws (`health-metrics/steps`).
+/// The Steps page states OpenPencil draws (`health-metrics/steps`), plus
+/// [range] for the W, M, 6M and Y tiles.
 enum StepsPageState {
   loading,
   failed,
@@ -26,6 +30,26 @@ enum StepsPageState {
   behindUsual,
   hourlyBars,
   goalMet,
+  range,
+}
+
+/// The span the Steps page shows, in the order of the period tiles.
+enum StepsPeriod {
+  day(1),
+  week(7),
+  month(30),
+  sixMonths(26 * 7),
+  year(52 * 7);
+
+  const StepsPeriod(this.days);
+
+  /// The days the span reaches back over, the page's day included. The year
+  /// stays inside the daily metrics' 366 day cap.
+  final int days;
+
+  /// 6M and Y read the dated daily metrics history, drawn as weekly averages;
+  /// W and M read the page's own 30 day totals.
+  bool get fromHistory => this == sixMonths || this == year;
 }
 
 /// The words of the steps chip beside the number.
@@ -93,6 +117,18 @@ class StepsController extends GetxController {
   final Rxn<DayMetric> metric = Rxn<DayMetric>();
   final Rxn<DayNotes> dayNotes = Rxn<DayNotes>();
 
+  /// The selected period tile; [selectPeriod] moves it.
+  final Rx<StepsPeriod> period = StepsPeriod.day.obs;
+
+  /// The state of the 6M and Y history read, which W and M never make.
+  final Rx<LoadStatus> historyStatus = LoadStatus.loading.obs;
+  final RxList<DayMetric> history = <DayMetric>[].obs;
+
+  /// The period and day [history] was read for, so a repeated tap does not
+  /// read it again.
+  String? _historyKey;
+  int _historyGeneration = 0;
+
   /// The server's hand note for the loaded screen, or null when it has none.
   String? get note => dayNotes.value?.text(noteSlot);
 
@@ -100,13 +136,22 @@ class StepsController extends GetxController {
   /// then a day with no steps, then the saved copy, then the chip's three
   /// outcomes.
   StepsPageState get pageState {
-    switch (status.value) {
+    final selected = period.value;
+    switch (selected.fromHistory ? historyStatus.value : status.value) {
       case LoadStatus.loading:
         return StepsPageState.loading;
       case LoadStatus.failed:
         return StepsPageState.failed;
       case LoadStatus.ready:
         break;
+    }
+    if (selected != StepsPeriod.day) {
+      if (!selected.fromHistory && steps.value == null) {
+        return StepsPageState.failed;
+      }
+      if (rangeDaysWithData == 0) return StepsPageState.noSteps;
+      if (_connectivity.offline.value) return StepsPageState.offline;
+      return StepsPageState.range;
     }
     if (steps.value == null) return StepsPageState.failed;
     final total = this.total;
@@ -192,6 +237,76 @@ class StepsController extends GetxController {
     return saved == null ? null : formatWallClock(istWallClock(saved));
   }
 
+  /// True while a later day exists to move to; the next chevron stops at today.
+  bool get canGoNext => dayKey.value.compareTo(todayDayKey()) < 0;
+
+  /// The first day of the range the period shows, the page's day last.
+  String get rangeStart => shiftDayKey(dayKey.value, 1 - period.value.days);
+
+  /// The steps of every day the range has a count for. A day the server did
+  /// not send, and a day it sent with no steps, is missing, never a zero.
+  Map<String, int> get _rangeCounts {
+    final counts = <String, int>{};
+    final days = period.value.fromHistory
+        ? [
+            for (final day in history)
+              if (day.steps != null) (dayKey: day.dayKey, steps: day.steps!),
+          ]
+        : [
+            for (final total in totals30)
+              (dayKey: total.dayKey, steps: total.steps),
+          ];
+    final first = rangeStart;
+    final last = dayKey.value;
+    for (final day in days) {
+      if (day.steps > 0 &&
+          day.dayKey.compareTo(first) >= 0 &&
+          day.dayKey.compareTo(last) <= 0) {
+        counts[day.dayKey] = day.steps;
+      }
+    }
+    return counts;
+  }
+
+  /// The days of the range that have a count.
+  int get rangeDaysWithData => _rangeCounts.length;
+
+  /// The mean steps of the days that have a count; null with none.
+  int? get rangeAverage {
+    final counts = _rangeCounts.values;
+    if (counts.isEmpty) return null;
+    return (counts.fold<int>(0, (sum, steps) => sum + steps) / counts.length)
+        .round();
+  }
+
+  /// One bar per day for W and M, one per week for 6M and Y, oldest first.
+  /// A bar is the mean steps of its days that have a count, or null for a
+  /// span with none.
+  List<double?> get rangeBars {
+    final counts = _rangeCounts;
+    final selected = period.value;
+    final start = rangeStart;
+    if (!selected.fromHistory) {
+      return [
+        for (var day = 0; day < selected.days; day++)
+          counts[shiftDayKey(start, day)]?.toDouble(),
+      ];
+    }
+    return [
+      for (var week = 0; week < selected.days ~/ 7; week++)
+        _mean([
+          for (var day = 0; day < 7; day++)
+            counts[shiftDayKey(start, week * 7 + day)],
+        ]),
+    ];
+  }
+
+  double? _mean(List<int?> values) {
+    final present = values.whereType<int>().toList();
+    if (present.isEmpty) return null;
+    return present.fold<int>(0, (sum, value) => sum + value) / present.length;
+  }
+
   /// `MON 30 NOV`, the selected day as OpenPencil writes it.
   String get dayLabel {
     try {
@@ -258,16 +373,41 @@ class StepsController extends GetxController {
     unawaited(load());
   }
 
-  /// Moves the page to [day] and reads it again.
+  /// Moves the page to [day] and reads it again, with the history too while
+  /// 6M or Y is selected.
   Future<void> setDay(String day) async {
     if (day == dayKey.value) return;
     dayKey.value = day;
-    await load();
+    _historyKey = null;
+    await Future.wait([load(), if (period.value.fromHistory) _loadHistory()]);
   }
 
   Future<void> previousDay() => setDay(shiftDayKey(dayKey.value, -1));
 
-  Future<void> nextDay() => setDay(shiftDayKey(dayKey.value, 1));
+  /// The next day; never past today.
+  Future<void> nextDay() =>
+      canGoNext ? setDay(shiftDayKey(dayKey.value, 1)) : Future<void>.value();
+
+  /// Selects a period tile. W and M draw from the loaded 30 day totals; 6M
+  /// and Y read their history once, when first chosen for the day.
+  Future<void> selectPeriod(StepsPeriod next) async {
+    if (next == period.value) return;
+    period.value = next;
+    if (next.fromHistory) await _loadHistory();
+  }
+
+  /// Opens the Calories trend on the Trends tab for the page's day.
+  void openCalories() => unawaited(
+    Get.find<ShellNavController>().open(
+      NavTab.trends,
+      metric: 'calories',
+      dayKey: dayKey.value,
+    ),
+  );
+
+  /// Opens the Distance page for the page's day.
+  void openDistance() =>
+      unawaited(Get.toNamed<void>(Routes.distance(dayKey.value)));
 
   /// Reads the day's total, its hourly split and the hand note in parallel.
   /// A note failure leaves the note null.
@@ -294,7 +434,37 @@ class StepsController extends GetxController {
     await notes;
   }
 
-  void retry() => unawaited(load());
+  void retry() =>
+      unawaited(period.value.fromHistory ? _loadHistory(force: true) : load());
+
+  /// Reads the dated daily metrics of the selected 6M or Y span in one
+  /// request. A reply for an earlier choice never replaces a newer one.
+  Future<void> _loadHistory({bool force = false}) async {
+    final selected = period.value;
+    final anchor = dayKey.value;
+    final key = '${selected.name}:$anchor';
+    if (!force &&
+        _historyKey == key &&
+        historyStatus.value == LoadStatus.ready) {
+      return;
+    }
+    final generation = ++_historyGeneration;
+    historyStatus.value = LoadStatus.loading;
+    try {
+      final days = await _metrics.fetchRange(
+        from: shiftDayKey(anchor, 1 - selected.days),
+        to: anchor,
+      );
+      if (generation != _historyGeneration) return;
+      history.assignAll(days);
+      _historyKey = key;
+      historyStatus.value = LoadStatus.ready;
+    } catch (_) {
+      if (generation != _historyGeneration) return;
+      _historyKey = null;
+      historyStatus.value = LoadStatus.failed;
+    }
+  }
 
   Future<void> _readNotes(String key) async {
     try {

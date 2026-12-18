@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 
 import 'package:heliolytics/app/core/day_key.dart';
@@ -22,9 +23,6 @@ const String _noteRow = 'trends-calories';
 /// The OpenPencil's fixed note under every range frame.
 const String _rangeNote = 'workouts only';
 
-/// The OpenPencil's line under the workout total, which compares it with the month.
-const String _monthCompareNote = 'above your month';
-
 /// The Trends · Calories body: the Day frame and the W, M and 6M frames.
 class CaloriesTrendView extends StatelessWidget {
   const CaloriesTrendView({super.key, required this.controller});
@@ -34,7 +32,7 @@ class CaloriesTrendView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return switch (controller.period.value) {
-      TrendPeriod.day => _day(context),
+      TrendPeriod.day => Obx(() => _day(context)),
       TrendPeriod.week ||
       TrendPeriod.month ||
       TrendPeriod.sixMonths => _range(context),
@@ -118,6 +116,10 @@ class CaloriesTrendView extends StatelessWidget {
 
   Widget _compareCard(BuildContext context) {
     final td = context.td;
+    final note = TrendsCopy.monthComparison(
+      controller.caloriesDay.value?.metric.delta,
+      decimals: 0,
+    );
     return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp14,
@@ -153,15 +155,16 @@ class CaloriesTrendView extends StatelessWidget {
               ),
             ],
           ),
-          Text(
-            _monthCompareNote,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsSm,
-              fontWeight: TdWeight.fwRegular,
-              color: td.mut,
+          if (note != null)
+            Text(
+              note,
+              style: TextStyle(
+                fontFamily: TdFont.fontSans,
+                fontSize: TdSize.fsSm,
+                fontWeight: TdWeight.fwRegular,
+                color: td.mut,
+              ),
             ),
-          ),
         ],
       ),
     );

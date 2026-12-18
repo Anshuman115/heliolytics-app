@@ -148,6 +148,10 @@ class SleepPlanController extends GetxController {
   String _weekendDraft = '';
   int _loadGeneration = 0;
 
+  /// Counts the reads and writes of the plan so an older reply cannot
+  /// replace a newer plan.
+  int _planVersion = 0;
+
   @override
   void onInit() {
     super.onInit();
@@ -171,6 +175,7 @@ class SleepPlanController extends GetxController {
   /// A newer read keeps the page, so an older reply cannot replace it.
   Future<void> load() async {
     final generation = ++_loadGeneration;
+    final version = ++_planVersion;
     status.value = LoadStatus.loading;
     final notesFuture = _readNotes(generation);
     final profileFuture = _readProfile(generation);
@@ -182,7 +187,7 @@ class SleepPlanController extends GetxController {
     try {
       final fresh = await _sleep.fetchPlan();
       if (generation != _loadGeneration) return;
-      plan.value = fresh;
+      if (version == _planVersion) plan.value = fresh;
       status.value = LoadStatus.ready;
     } on ApiException {
       if (generation != _loadGeneration) return;
@@ -197,6 +202,26 @@ class SleepPlanController extends GetxController {
       status.value = LoadStatus.failed;
     }
     await Future.wait([notesFuture, profileFuture, historyFuture, alarmFuture]);
+  }
+
+  /// Reads the plan again without leaving the page, for a plan another screen
+  /// may have changed, such as the lead the Wind-down page saves. A save or a
+  /// newer read in flight wins over this reply, and a failure keeps the plan
+  /// shown.
+  Future<void> refreshPlan() async {
+    if (status.value != LoadStatus.ready || saving.value) return;
+    final version = ++_planVersion;
+    try {
+      final fresh = await _sleep.fetchPlan();
+      if (version != _planVersion) return;
+      plan.value = fresh;
+    } catch (error) {
+      AppLogger.instance.log(
+        'Sleep plan refresh failed',
+        tag: 'sleep_plan',
+        error: error,
+      );
+    }
   }
 
   /// The page state OpenPencil names.
@@ -268,32 +293,12 @@ class SleepPlanController extends GetxController {
 
   String get todayKey => _today();
 
-  /// The plan's wake time for today's day type.
-  String? get todayWake {
-    final value = plan.value;
-    if (value == null) return null;
-    return _isWeekend ? value.wakeWeekend : value.wakeWeekday;
-  }
-
-  /// The day tonight's sleep ends on: the server's [bedtime] is for it.
-  DateTime get _tonightEnds => dayKeyToDate(shiftDayKey(todayKey, 1));
-
   /// The wake time tonight's sleep ends on, by tomorrow's day type.
-  String? get tonightWake {
-    final value = plan.value;
-    if (value == null) return null;
-    final weekday = _tonightEnds.weekday;
-    final weekend = weekday == DateTime.saturday || weekday == DateTime.sunday;
-    return weekend ? value.wakeWeekend : value.wakeWeekday;
-  }
+  String? get tonightWake => plan.value?.nextWake(todayKey);
 
   /// True when the stored mask leaves tonight off, so the plan has no lights
   /// out time for it.
-  bool get tonightOff {
-    final mask = plan.value?.daysMask;
-    if (mask == null || mask.length != weekNightsWindow) return false;
-    return mask[_tonightEnds.weekday - 1] == '0';
-  }
+  bool get tonightOff => plan.value?.nextNightOff(todayKey) ?? false;
 
   /// Whether today is a night the plan runs.
   bool get todayOnPlan {
@@ -532,12 +537,17 @@ class SleepPlanController extends GetxController {
     required void Function() close,
   }) async {
     saving.value = true;
+    saved.value = false;
+    goalSavedMin.value = null;
     saveFailed.value = false;
     saveError.value = null;
     _retryWrite = null;
     _retryClose = null;
+    _planVersion++;
     try {
-      plan.value = await write();
+      final stored = await write();
+      _planVersion++;
+      plan.value = stored;
       close();
       saved.value = true;
       _sleep.markChanged(todayKey);
@@ -653,10 +663,5 @@ class SleepPlanController extends GetxController {
         error: error,
       );
     }
-  }
-
-  bool get _isWeekend {
-    final weekday = dayKeyToDate(todayKey).weekday;
-    return weekday == DateTime.saturday || weekday == DateTime.sunday;
   }
 }

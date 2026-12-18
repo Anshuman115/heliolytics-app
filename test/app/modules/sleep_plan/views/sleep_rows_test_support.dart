@@ -300,6 +300,9 @@ class MorningSummaryFixture {
   final MockSleepService sleep = MockSleepService();
   final MockNotesService notes = MockNotesService();
 
+  /// The days whose sleep changed, as the sleep service reports them.
+  final StreamController<String> changes = StreamController<String>.broadcast();
+
   /// Puts the services the route's binding reads.
   void registerServices() {
     when(
@@ -321,6 +324,7 @@ class MorningSummaryFixture {
         () => sleep.fetchMorningSummary(any()),
       ).thenAnswer((_) async => summary!);
     }
+    when(() => sleep.changes).thenAnswer((_) => changes.stream);
     _stubLifecycle(sleep);
     _stubLifecycle(notes);
     Get.put<SleepService>(sleep);
