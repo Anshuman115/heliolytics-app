@@ -278,7 +278,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Retry'), findsOneWidget);
-      expect(find.text('Outdoor Running'), findsOneWidget);
+      expect(find.text('Outdoor run'), findsOneWidget);
       expect(find.text('Just now \u00b7 7:10\u20137:52'), findsOneWidget);
       expect(find.text('DISTANCE'), findsOneWidget);
       expect(find.text('6.0'), findsOneWidget);
