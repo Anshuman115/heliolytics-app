@@ -13,16 +13,16 @@ enum DistanceDayBand {
   short,
 }
 
-/// One hour's distance, split by phone route and step estimate.
+/// One hour's distance, split by phone route and strap.
 @JsonSerializable()
 class DistanceHour {
-  const DistanceHour({required this.hour, this.routeM = 0, this.stepM = 0});
+  const DistanceHour({required this.hour, this.routeM = 0, this.strapM = 0});
 
   final int hour;
   @JsonKey(defaultValue: 0)
   final double routeM;
   @JsonKey(defaultValue: 0)
-  final double stepM;
+  final double strapM;
 
   factory DistanceHour.fromJson(Map<String, dynamic> json) =>
       _$DistanceHourFromJson(json);
@@ -59,7 +59,6 @@ class DistanceDay {
     required this.dayKey,
     this.totalM,
     this.hourly = const [],
-    this.strideM,
     this.routeIds = const [],
     this.totals30 = const [],
   });
@@ -68,12 +67,10 @@ class DistanceDay {
   final double? totalM;
 
   /// The day's distance hour by hour; an hour with route metres came from the
-  /// phone's GPS, the rest from steps.
+  /// phone's GPS, the rest from the strap.
   @JsonKey(defaultValue: <DistanceHour>[])
   final List<DistanceHour> hourly;
 
-  /// The average stride from the user's height.
-  final double? strideM;
   @JsonKey(defaultValue: <String>[])
   final List<String> routeIds;
   @JsonKey(defaultValue: <DistanceDayTotal>[])

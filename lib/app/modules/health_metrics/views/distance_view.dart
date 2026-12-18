@@ -16,8 +16,8 @@ import 'package:heliolytics/app/modules/health_metrics/views/health_metrics_copy
 import 'package:heliolytics/app/modules/health_metrics/views/health_metrics_parts.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
-/// Health metrics › Distance: the day's total, the phone route behind it, the
-/// step estimate and the last 30 days.
+/// Health metrics › Distance: the day's total, the phone route and strap
+/// behind it, and the last 30 days.
 class DistanceView extends GetView<DistanceController> {
   const DistanceView({super.key});
 
@@ -99,7 +99,7 @@ class DistanceView extends GetView<DistanceController> {
           ],
           DistancePageState.dayTotal ||
           DistancePageState.fromRoute ||
-          DistancePageState.estimated => [
+          DistancePageState.strapOnly => [
             _hero(context, state),
             DistanceChartCard(
               controller: controller,
@@ -116,7 +116,6 @@ class DistanceView extends GetView<DistanceController> {
 
   Widget _hero(BuildContext context, DistancePageState state) {
     final total = controller.totalKm;
-    final estimated = state == DistancePageState.estimated;
     final caption = state == DistancePageState.offline
         ? DistanceCopy.savedCaption(
             controller.savedCopyClock ?? HealthMetricsCopy.dash,
@@ -128,8 +127,6 @@ class DistanceView extends GetView<DistanceController> {
       trailing: _dateNav(context),
       value: total == null
           ? null
-          : estimated
-          ? DistanceCopy.estimatedValue(total)
           : distanceInChosenUnit(total).toStringAsFixed(1),
       unit: distanceUnitLabel(),
       chip: _chip(state),
@@ -185,13 +182,13 @@ class DistanceView extends GetView<DistanceController> {
   }
 
   MetricChipSpec _chip(DistancePageState state) => switch (state) {
-    DistancePageState.estimated => const MetricChipSpec(
-      label: DistanceCopy.chipEstimated,
+    DistancePageState.strapOnly => const MetricChipSpec(
+      label: DistanceCopy.chipStrapOnly,
       icon: TdIcons.footprints,
       tone: MetricChipTone.well,
     ),
     _ => const MetricChipSpec(
-      label: DistanceCopy.chipRouteSteps,
+      label: DistanceCopy.chipRouteStrap,
       icon: TdIcons.route,
       tone: MetricChipTone.accent,
     ),

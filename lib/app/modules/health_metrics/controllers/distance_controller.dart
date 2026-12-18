@@ -12,26 +12,24 @@ import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/distance_day.dart';
 import 'package:heliolytics/app/data/models/steps.dart';
-import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/steps_service.dart';
-import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 
-/// The Distance page states OpenPencil draws (`health-metrics/distance`).
+/// The Distance page states OpenPencil draws (`health-metrics/distance-strap`).
 enum DistancePageState {
   loading,
   failed,
   offline,
-  estimated,
+  strapOnly,
   fromRoute,
   dayTotal,
 }
 
-/// Health metrics › Distance: the day's total split by phone route and step
-/// estimate, the source row behind a route hour, and the last 30 days.
+/// Health metrics › Distance: the day's total split by phone route and strap,
+/// the source row behind a route hour, and the last 30 days.
 class DistanceController extends GetxController {
   DistanceController({
     required String dayKey,
@@ -39,14 +37,12 @@ class DistanceController extends GetxController {
     required StepsService steps,
     required ActivitiesService activities,
     required NotesService notes,
-    required ProfileService profile,
     required ConnectivityState connectivity,
   }) : dayKey = dayKey.obs,
        _health = healthMetrics,
        _steps = steps,
        _activities = activities,
        _notes = notes,
-       _profile = profile,
        _connectivity = connectivity;
 
   /// The hand note slot for this row.
@@ -58,7 +54,6 @@ class DistanceController extends GetxController {
   final StepsService _steps;
   final ActivitiesService _activities;
   final NotesService _notes;
-  final ProfileService _profile;
   final ConnectivityState _connectivity;
 
   /// The day this page shows; [setDay] moves it.
@@ -68,7 +63,6 @@ class DistanceController extends GetxController {
   final Rxn<DistanceDay> distance = Rxn<DistanceDay>();
   final Rxn<StepsDay> steps = Rxn<StepsDay>();
   final RxList<ActivityMetric> activities = <ActivityMetric>[].obs;
-  final Rxn<UserProfileDetails> profile = Rxn<UserProfileDetails>();
   final Rxn<DayNotes> dayNotes = Rxn<DayNotes>();
 
   /// Counts loads so a slow earlier day cannot replace a newer one.
@@ -91,7 +85,7 @@ class DistanceController extends GetxController {
     }
     if (distance.value == null) return DistancePageState.failed;
     if (_connectivity.offline.value) return DistancePageState.offline;
-    if (!hasRoute) return DistancePageState.estimated;
+    if (!hasRoute) return DistancePageState.strapOnly;
     if (routeActivity == null) return DistancePageState.dayTotal;
     return DistancePageState.fromRoute;
   }
@@ -104,8 +98,8 @@ class DistanceController extends GetxController {
   /// The distance that came from the phone's route.
   double get routeM => hourly.fold<double>(0, (sum, hour) => sum + hour.routeM);
 
-  /// The distance estimated from steps.
-  double get stepM => hourly.fold<double>(0, (sum, hour) => sum + hour.stepM);
+  /// The distance that came from the strap.
+  double get strapM => hourly.fold<double>(0, (sum, hour) => sum + hour.strapM);
 
   /// `8.4`, the day's distance in km to one decimal.
   double? get totalKm {
@@ -116,8 +110,8 @@ class DistanceController extends GetxController {
   /// `5.9`, the route distance in km to one decimal.
   double get routeKm => _km(routeM);
 
-  /// `2.5`, the step estimate in km to one decimal.
-  double get stepKm => _km(stepM);
+  /// `2.5`, the strap distance in km to one decimal.
+  double get strapKm => _km(strapM);
 
   /// True when any hour came from the phone's route.
   bool get hasRoute => hourly.any((hour) => hour.routeM > 0);
@@ -149,15 +143,9 @@ class DistanceController extends GetxController {
     return ended == null ? null : formatWallClock(istWallClock(ended));
   }
 
-  /// The day's steps, the count the step estimate was made from.
+  /// The day's steps, the count the strap-only state names.
   int get stepsTotal =>
       steps.value?.hourly.fold<int>(0, (sum, value) => sum + value) ?? 0;
-
-  /// `0.72`, the stride the step estimate used.
-  double? get strideM => day?.strideM;
-
-  /// `178`, the height the stride came from.
-  double? get heightCm => profile.value?.heightCm;
 
   /// `09:40`, the saved copy's IST time while offline.
   String? get savedCopyClock {
@@ -199,7 +187,7 @@ class DistanceController extends GetxController {
   void retry() => unawaited(load());
 
   /// Reads the day's distance as the page's required data, and the steps, the
-  /// activities and the profile beside it. Only the distance read decides the
+  /// activities and the note beside it. Only the distance read decides the
   /// page's failed state; the others leave their value empty and are logged.
   /// Starting a load clears the side reads of the day it replaces, so the new
   /// day never renders the prior day's steps, activities or note, and a
@@ -213,7 +201,6 @@ class DistanceController extends GetxController {
     dayNotes.value = null;
     final stepsRead = _readSteps(generation, key);
     final activitiesRead = _readActivities(generation, key);
-    final profileRead = _readProfile(generation, key);
     final notes = _readNotes(generation, key);
     try {
       final day = await _health.fetchDistance(key);
@@ -224,7 +211,7 @@ class DistanceController extends GetxController {
       if (generation != _generation) return;
       status.value = LoadStatus.failed;
     }
-    await Future.wait([stepsRead, activitiesRead, profileRead, notes]);
+    await Future.wait([stepsRead, activitiesRead, notes]);
   }
 
   double _km(double metres) => (metres / 100).round() / 10;
@@ -251,20 +238,6 @@ class DistanceController extends GetxController {
     } catch (error) {
       AppLogger.instance.log(
         'Distance activities failed',
-        tag: 'health-metrics',
-        error: error,
-      );
-    }
-  }
-
-  Future<void> _readProfile(int generation, String key) async {
-    try {
-      final details = await _profile.fetchProfile();
-      if (generation != _generation || key != dayKey.value) return;
-      profile.value = details;
-    } catch (error) {
-      AppLogger.instance.log(
-        'Distance profile failed',
         tag: 'health-metrics',
         error: error,
       );

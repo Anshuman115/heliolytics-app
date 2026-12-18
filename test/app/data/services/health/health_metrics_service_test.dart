@@ -257,9 +257,8 @@ final _cases = <_RouteCase>[
       'dayKey': _dayKey,
       'totalM': 8400,
       'hourly': [
-        {'hour': 17, 'routeM': 5120, 'stepM': 340},
+        {'hour': 17, 'routeM': 5120, 'strapM': 340},
       ],
-      'strideM': 0.72,
       'routeIds': ['act_01J'],
       'totals30': [
         {'dayKey': '2026-11-07', 'm': 6120, 'classification': 'long'},
@@ -269,15 +268,15 @@ final _cases = <_RouteCase>[
     checkServed: (value) {
       final day = value as DistanceDay;
       expect(day.totalM, 8400);
-      expect(day.strideM, 0.72);
       expect(day.hourly.single.routeM, 5120);
+      expect(day.hourly.single.strapM, 340);
       expect(day.routeIds, ['act_01J']);
       expect(day.totals30.single.classification, DistanceDayBand.long);
     },
     checkFixture: (value) {
       final day = value as DistanceDay;
-      expect(day.totalM, 7340);
-      expect(day.hourly, hasLength(3));
+      expect(day.totalM, 8400);
+      expect(day.hourly, hasLength(16));
       expect(day.totals30, hasLength(30));
       expect(day.totals30.first.classification, DistanceDayBand.usual);
       expect(day.totals30.last.classification, DistanceDayBand.long);

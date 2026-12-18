@@ -196,68 +196,55 @@ Vo2MaxDay healthVo2Max({
   totals30: value == null ? const [] : healthVo2Totals(),
 );
 
-/// The OpenPencil day split by hour: 5.9 km from the phone and the step stubs
-/// around it.
-List<DistanceHour> healthDistanceHours({bool withRoute = true}) => [
-  DistanceHour(
-    hour: 7,
-    routeM: withRoute ? 5120 : 0,
-    stepM: withRoute ? 340 : 5460,
-  ),
-  const DistanceHour(hour: 18, routeM: 0, stepM: 620),
-  const DistanceHour(hour: 19, routeM: 0, stepM: 1260),
-];
-
-/// The OpenPencil day total with the 30-day strip.
-DistanceDay healthDistance({bool withRoute = true}) => DistanceDay(
-  dayKey: healthDayKey,
-  totalM: 7340,
-  hourly: healthDistanceHours(withRoute: withRoute),
-  strideM: 0.72,
-  routeIds: withRoute ? const ['act_01J'] : const [],
-  totals30: [
-    for (var offset = 29; offset >= 0; offset--)
-      DistanceDayTotal(
-        dayKey: shiftDayKey(healthDayKey, -offset),
-        m: 6120,
-        classification: healthDistanceBand(29 - offset),
-      ),
-  ],
-);
-
-/// The day OpenPencil draws: 8.4 km, the route in hour 7 and 2.5 km from steps.
-List<DistanceHour> healthOpenPencilDistanceHours({bool withRoute = true}) {
+/// The OpenPencil day split by hour: 5.9 km from the route in hour 7 and
+/// 2.5 km from the strap across the day, or 7.9 km all from the strap.
+List<DistanceHour> healthDistanceHours({bool withRoute = true}) {
   if (!withRoute) {
     return [
-      const DistanceHour(hour: 7, routeM: 0, stepM: 5200),
-      const DistanceHour(hour: 8, routeM: 0, stepM: 700),
+      const DistanceHour(hour: 7, strapM: 5200),
+      const DistanceHour(hour: 8, strapM: 700),
       for (var hour = 9; hour <= 21; hour++)
-        DistanceHour(hour: hour, routeM: 0, stepM: hour == 21 ? 164 : 153),
+        DistanceHour(hour: hour, strapM: hour == 21 ? 164 : 153),
     ];
   }
   return [
-    const DistanceHour(hour: 6, routeM: 0, stepM: 166),
-    const DistanceHour(hour: 7, routeM: 5900, stepM: 0),
+    const DistanceHour(hour: 6, strapM: 166),
+    const DistanceHour(hour: 7, routeM: 5900),
     for (var hour = 8; hour <= 21; hour++)
-      DistanceHour(hour: hour, routeM: 0, stepM: hour == 18 ? 176 : 166),
+      DistanceHour(hour: hour, strapM: hour == 18 ? 176 : 166),
   ];
 }
 
-/// OpenPencil's Distance day with its 30-day strip.
-DistanceDay healthOpenPencilDistance({bool withRoute = true}) => DistanceDay(
+/// The 30-day strip OpenPencil draws for the Distance row, oldest first.
+List<DistanceDayTotal> healthDistanceTotals30() => [
+  for (var index = 0; index < 30; index++)
+    DistanceDayTotal(
+      dayKey: shiftDayKey(healthDayKey, index - 29),
+      m: 6120,
+      classification: healthDistanceBand(index),
+    ),
+];
+
+/// The OpenPencil day total with the 30-day strip: 8.4 km, route 5.9 and
+/// strap 2.5 with a route, or 7.9 km from the strap alone.
+DistanceDay healthDistance({bool withRoute = true}) => DistanceDay(
   dayKey: healthDayKey,
   totalM: withRoute ? 8400 : 7900,
-  hourly: healthOpenPencilDistanceHours(withRoute: withRoute),
-  strideM: 0.72,
+  hourly: healthDistanceHours(withRoute: withRoute),
   routeIds: withRoute ? const ['act_01J'] : const [],
-  totals30: [
-    for (var index = 0; index < 30; index++)
-      DistanceDayTotal(
-        dayKey: shiftDayKey(healthDayKey, index - 29),
-        m: 6120,
-        classification: healthDistanceBand(index),
-      ),
+  totals30: healthDistanceTotals30(),
+);
+
+/// OpenPencil's offline saved copy: 6.6 km from 4.2 route and 2.4 strap.
+DistanceDay healthOfflineDistance() => DistanceDay(
+  dayKey: healthDayKey,
+  totalM: 6600,
+  hourly: const [
+    DistanceHour(hour: 7, routeM: 4200, strapM: 100),
+    DistanceHour(hour: 18, strapM: 2300),
   ],
+  routeIds: const ['act_01J'],
+  totals30: healthDistanceTotals30(),
 );
 
 /// The strip OpenPencil draws for the Distance row, oldest first.
@@ -2941,10 +2928,9 @@ class DistanceFixture {
     this.notesFail = false,
     this.stepsFail = false,
     this.activitiesFail = false,
-    this.profileFail = false,
   });
 
-  /// 7.3 km with a route hour and no workout row.
+  /// 8.4 km with a route hour and no workout row.
   factory DistanceFixture.dayTotal({
     String? note = 'phone came along',
     String? dayKey,
@@ -2955,35 +2941,15 @@ class DistanceFixture {
     dayKey: dayKey ?? healthDayKey,
   );
 
-  /// OpenPencil's own day: 8.4 km, route 5.9 and steps 2.5, the route in hour 7.
-  factory DistanceFixture.openPencilDayTotal() => DistanceFixture._(
-    day: healthOpenPencilDistance(),
-    stepsDay: healthStepsDay(),
-    note: 'phone came along',
-  );
-
-  /// OpenPencil's route day, with the 07:10 Outdoor Running workout.
-  factory DistanceFixture.openPencilFromRoute() => DistanceFixture._(
-    day: healthOpenPencilDistance(),
-    stepsDay: healthStepsDay(),
-    activities: [healthRouteActivity()],
-  );
-
-  /// OpenPencil's step-only day: about 7.9 km, all of it estimated.
-  factory DistanceFixture.openPencilEstimated() => DistanceFixture._(
-    day: healthOpenPencilDistance(withRoute: false),
-    stepsDay: healthStepsDay(),
-  );
-
-  /// The route hour with its Outdoor Running workout.
+  /// The route hour with its 07:10 Outdoor Running workout.
   factory DistanceFixture.fromRoute() => DistanceFixture._(
     day: healthDistance(),
     stepsDay: healthStepsDay(),
     activities: [healthRouteActivity()],
   );
 
-  /// A day with no route metres, all of it estimated from steps.
-  factory DistanceFixture.estimated({String? note}) => DistanceFixture._(
+  /// A day with no route metres, 7.9 km all from the strap.
+  factory DistanceFixture.strapOnly({String? note}) => DistanceFixture._(
     day: healthDistance(withRoute: false),
     stepsDay: healthStepsDay(),
     note: note,
@@ -2995,7 +2961,7 @@ class DistanceFixture {
 
   /// The saved copy from 09:40, with the frame's total.
   factory DistanceFixture.offline() => DistanceFixture._(
-    day: healthDistance(),
+    day: healthOfflineDistance(),
     stepsDay: healthStepsDay(),
     offlineAt: healthIst(9, 40),
   );
@@ -3017,13 +2983,6 @@ class DistanceFixture {
     activitiesFail: true,
   );
 
-  /// A failed profile read on an otherwise loaded day.
-  factory DistanceFixture.profileFail() => DistanceFixture._(
-    day: healthDistance(),
-    stepsDay: healthStepsDay(),
-    profileFail: true,
-  );
-
   final DistanceDay? day;
   final StepsDay? stepsDay;
   final List<ActivityMetric> activities;
@@ -3035,13 +2994,11 @@ class DistanceFixture {
   final bool notesFail;
   final bool stepsFail;
   final bool activitiesFail;
-  final bool profileFail;
 
   final MockHealthMetricsService health = MockHealthMetricsService();
   final MockStepsService steps = MockStepsService();
   final MockActivitiesService activityService = MockActivitiesService();
   final MockNotesService notes = MockNotesService();
-  final MockProfileService profile = MockProfileService();
   final ConnectivityState connectivity = ConnectivityState();
 
   DistanceController create() {
@@ -3053,15 +3010,6 @@ class DistanceFixture {
         );
       }
       return healthNotes(note, slot: DistanceController.noteSlot);
-    });
-    when(() => profile.fetchProfile()).thenAnswer((_) async {
-      if (profileFail) {
-        throw const ApiException(
-          type: ApiFailureType.serverError,
-          path: ProfileService.profilePath,
-        );
-      }
-      return healthProfile();
     });
     when(() => steps.fetchDay(any())).thenAnswer((_) async {
       if (stepsFail) {
@@ -3103,7 +3051,6 @@ class DistanceFixture {
       steps: steps,
       activities: activityService,
       notes: notes,
-      profile: profile,
       connectivity: connectivity,
     );
   }

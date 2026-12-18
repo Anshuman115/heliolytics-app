@@ -22,27 +22,36 @@ void main() {
 
   tearDown(resetGetx);
 
-  test('the day total splits 7.3 km into route and step metres', () async {
+  test('the day total splits 8.4 km into route and strap metres', () async {
     final controller = await _load(DistanceFixture.dayTotal());
 
     expect(controller.pageState, DistancePageState.dayTotal);
     expect(controller.status.value, LoadStatus.ready);
-    expect(controller.totalM, 7340);
-    expect(controller.totalKm, 7.3);
-    expect(controller.routeM, 5120);
-    expect(controller.routeKm, 5.1);
-    expect(controller.stepM, 2220);
-    expect(controller.stepKm, 2.2);
+    expect(controller.totalM, 8400);
+    expect(controller.totalKm, 8.4);
+    expect(controller.routeM, 5900);
+    expect(controller.routeKm, 5.9);
+    expect(controller.strapM, 2500);
+    expect(controller.strapKm, 2.5);
     expect(controller.hasRoute, isTrue);
     expect(controller.routeActivity, isNull);
-    expect(controller.hourly, hasLength(3));
+    expect(controller.hourly, hasLength(16));
     expect(controller.totals30, hasLength(30));
     expect(controller.stepsTotal, 11240);
-    expect(controller.strideM, 0.72);
-    expect(controller.heightCm, 178);
     expect(controller.dayLabel, 'MON 30 NOV');
     expect(controller.note, 'phone came along');
     expect(controller.savedCopyClock, isNull);
+  });
+
+  test('the day total equals the sum of route and strap metres over '
+      'the hours', () async {
+    final controller = await _load(DistanceFixture.dayTotal());
+
+    final sum = controller.hourly.fold<double>(
+      0,
+      (sum, hour) => sum + hour.routeM + hour.strapM,
+    );
+    expect(controller.totalM, sum);
   });
 
   test('the route hour draws the workout behind it', () async {
@@ -52,33 +61,32 @@ void main() {
     expect(controller.routeActivity?.sportName, 'Outdoor Running');
     expect(controller.routeStartClock, '07:10');
     expect(controller.routeEndClock, '07:52');
-    expect(controller.routeKm, 5.1);
+    expect(controller.routeKm, 5.9);
     expect(controller.note, isNull);
   });
 
-  test('a day with no route metres is estimated from steps', () async {
-    final controller = await _load(DistanceFixture.estimated());
+  test('a day with no route metres draws the strap-only state', () async {
+    final controller = await _load(DistanceFixture.strapOnly());
 
-    expect(controller.pageState, DistancePageState.estimated);
+    expect(controller.pageState, DistancePageState.strapOnly);
     expect(controller.hasRoute, isFalse);
     expect(controller.routeM, 0);
     expect(controller.routeKm, 0);
-    expect(controller.stepM, 7340);
-    expect(controller.stepKm, 7.3);
-    expect(controller.totalKm, 7.3);
+    expect(controller.strapM, 7900);
+    expect(controller.strapKm, 7.9);
+    expect(controller.totalKm, 7.9);
     expect(controller.stepsTotal, 11240);
-    expect(controller.heightCm, 178);
   });
 
-  test('one route hour is enough to leave the estimated state', () async {
-    final controller = await _load(DistanceFixture.estimated());
+  test('one route hour is enough to leave the strap-only state', () async {
+    final controller = await _load(DistanceFixture.strapOnly());
 
     controller.distance.value = const DistanceDay(
       dayKey: healthDayKey,
       totalM: 7340,
       hourly: [
-        DistanceHour(hour: 17, routeM: 120, stepM: 6000),
-        DistanceHour(hour: 18, stepM: 1220),
+        DistanceHour(hour: 17, routeM: 120, strapM: 6000),
+        DistanceHour(hour: 18, strapM: 1220),
       ],
     );
 
@@ -91,7 +99,7 @@ void main() {
 
     controller.distance.value = DistanceDay(
       dayKey: healthDayKey,
-      totalM: 7340,
+      totalM: 8400,
       hourly: healthDistanceHours(),
       routeIds: const ['act_other'],
     );
@@ -104,7 +112,7 @@ void main() {
 
     expect(controller.pageState, DistancePageState.offline);
     expect(controller.savedCopyClock, '09:40');
-    expect(controller.totalKm, 7.3);
+    expect(controller.totalKm, 6.6);
     expect(controller.note, isNull);
   });
 
@@ -128,7 +136,7 @@ void main() {
 
     expect(controller.pageState, DistancePageState.dayTotal);
     expect(controller.stepsTotal, 0);
-    expect(controller.stepKm, 2.2);
+    expect(controller.strapKm, 2.5);
   });
 
   test('a failed activities read falls back to the day total', () async {
@@ -137,14 +145,6 @@ void main() {
     expect(controller.pageState, DistancePageState.dayTotal);
     expect(controller.hasRoute, isTrue);
     expect(controller.routeActivity, isNull);
-  });
-
-  test('a failed profile read leaves the height null', () async {
-    final controller = await _load(DistanceFixture.profileFail());
-
-    expect(controller.pageState, DistancePageState.dayTotal);
-    expect(controller.heightCm, isNull);
-    expect(controller.strideM, 0.72);
   });
 
   test('a failed note read leaves the note null and the page loaded', () async {
@@ -230,7 +230,6 @@ void main() {
       (_) async => const DistanceDay(
         dayKey: '2026-12-01',
         totalM: 5000,
-        strideM: 0.7,
         routeIds: ['act_01J'],
       ),
     );

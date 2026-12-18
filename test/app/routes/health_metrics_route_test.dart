@@ -173,10 +173,9 @@ class _StubHealthMetrics extends HealthMetricsService {
     distanceFetched.add(dayKey);
     return DistanceDay(
       dayKey: dayKey,
-      totalM: 7340,
-      strideM: 0.72,
+      totalM: 8400,
       routeIds: const ['act_01J'],
-      hourly: const [DistanceHour(hour: 7, routeM: 5120, stepM: 340)],
+      hourly: const [DistanceHour(hour: 7, routeM: 5900)],
     );
   }
 
@@ -616,7 +615,7 @@ void main() {
     final controller = Get.find<DistanceController>();
     expect(controller.dayKey.value, '2026-11-30');
     expect(controller.pageState, DistancePageState.fromRoute);
-    expect(controller.totalKm, 7.3);
+    expect(controller.totalKm, 8.4);
     expect(controller.routeActivity?.sportName, 'Outdoor Running');
     expect(healthMetrics.distanceFetched, ['2026-11-30']);
     expect(notes.fetched, ['2026-11-30']);
