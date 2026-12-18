@@ -445,7 +445,7 @@ void main() {
       final controller = await _loaded(harness);
 
       expect(controller.state, WorkoutSummaryState.notSaved);
-      expect(controller.sportName, 'Outdoor Running');
+      expect(controller.sportName, 'Outdoor run');
       expect(controller.sportType, 1);
       expect(controller.distanceM, 6000);
       expect(controller.durationSec, 2538);
