@@ -7,6 +7,7 @@ import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/interval_plan.dart';
 import 'package:heliolytics/app/data/models/sport.dart';
+import 'package:heliolytics/app/data/models/strap_battery_status.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/models/workout_setup.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
@@ -161,6 +162,11 @@ void main() {
         )).state,
       );
 
+      final lowBattery = await _loaded(
+        ReadyHarness(storedSetup: _setupFor('run'), battery: 18),
+      );
+      seen.add(lowBattery.state);
+
       final intervals = _setupFor(
         'run',
         values: _setupFor('run').copyWith(goal: DistanceGoal.intervals),
@@ -168,6 +174,18 @@ void main() {
       final sheet = await _loaded(ReadyHarness(storedSetup: intervals));
       sheet.openSavePlan(name: 'Track 400s');
       seen.add(sheet.state);
+
+      final atLimit = await _loaded(
+        ReadyHarness(
+          storedSetup: intervals,
+          plans: [
+            for (var index = 0; index < ReadyController.planLimit; index++)
+              readyPlan(id: 'pln_$index', name: 'Plan $index'),
+          ],
+        ),
+      );
+      atLimit.openSavePlan(name: 'Track 400s');
+      seen.add(atLimit.state);
 
       final savingHarness = ReadyHarness(
         storedSetup: intervals,
@@ -999,10 +1017,69 @@ void main() {
 
       expect(controller.canSavePlan, isFalse);
       controller.openSavePlan(name: 'Track 400s');
+      expect(controller.state, ReadyPageState.planLimit);
       await controller.savePlan();
 
       expect(harness.sentPlan, isNull);
-      expect(controller.state, ReadyPageState.saveIntervalsSheet);
+      expect(controller.planLimitReached, isTrue);
+      expect(controller.sheetOpen, isTrue);
+      expect(controller.state, ReadyPageState.planLimit);
+    });
+
+    test('a server workout_plan_limit refusal shows the limit state', () async {
+      final plans = [
+        for (var index = 0; index < ReadyController.planLimit - 1; index++)
+          readyPlan(id: 'pln_$index', name: 'Plan $index'),
+      ];
+      final harness = ReadyHarness(
+        storedSetup: _setupFor(
+          'run',
+          values: _setupFor('run').copyWith(goal: DistanceGoal.intervals),
+        ),
+        plans: plans,
+      );
+      final controller = await _loaded(harness);
+      when(() => harness.readPlans.save(any())).thenThrow(
+        const ApiException(
+          type: ApiFailureType.clientError,
+          path: '/api/workout-plans',
+          statusCode: 422,
+          code: 'workout_plan_limit',
+        ),
+      );
+
+      expect(controller.canSavePlan, isTrue);
+      controller.openSavePlan(name: 'Track 400s');
+      await controller.savePlan();
+
+      expect(controller.savedPlanCount, 9);
+      expect(controller.planLimitReached, isTrue);
+      expect(controller.sheetOpen, isTrue);
+      expect(controller.state, ReadyPageState.planLimit);
+      expect(controller.planName.value, 'Track 400s');
+    });
+
+    test('a plan the server no longer has is not selected', () async {
+      final controller = await _loaded(
+        ReadyHarness(
+          storedSetup: _setupFor(
+            'run',
+            values: _setupFor('run').copyWith(goal: DistanceGoal.intervals),
+          ),
+          plans: [
+            readyPlan(
+              id: 'pln_hill',
+              name: 'Hill reps',
+              reps: 8,
+              repDistanceM: 800,
+              restSec: 120,
+            ),
+          ],
+        ),
+      );
+
+      expect(controller.selectedPlanId, isNull);
+      expect(controller.plansForSport.map((plan) => plan.name), ['Hill reps']);
     });
 
     test(
@@ -1077,6 +1154,133 @@ void main() {
 
       expect(controller.plansStatus.value, LoadStatus.ready);
       expect(controller.savedPlanCount, 1);
+    });
+  });
+
+  group('strap battery', () {
+    test('20 percent and not charging shows the low battery strip', () async {
+      final controller = await _loaded(
+        ReadyHarness(storedSetup: _setupFor('run'), battery: 20),
+      );
+
+      expect(controller.batteryLow, isTrue);
+      expect(controller.state, ReadyPageState.strapBatteryLow);
+    });
+
+    test('21 percent stays on the frame', () async {
+      final controller = await _loaded(
+        ReadyHarness(storedSetup: _setupFor('run'), battery: 21),
+      );
+
+      expect(controller.batteryLow, isFalse);
+      expect(controller.state, ReadyPageState.distanceGoal);
+    });
+
+    test('charging hides the strip at 20 percent', () async {
+      final charging = await _loaded(
+        ReadyHarness(
+          storedSetup: _setupFor('run'),
+          battery: 20,
+          batteryStatus: readyBatteryStatus(
+            level: 20,
+            chargeState: StrapChargeState.charging,
+          ),
+        ),
+      );
+
+      expect(charging.batteryCharging.value, isTrue);
+      expect(charging.batteryLow, isFalse);
+      expect(charging.state, ReadyPageState.distanceGoal);
+
+      final full = await _loaded(
+        ReadyHarness(
+          storedSetup: _setupFor('run'),
+          battery: 20,
+          batteryStatus: readyBatteryStatus(
+            level: 20,
+            chargeState: StrapChargeState.full,
+          ),
+        ),
+      );
+
+      expect(full.batteryCharging.value, isTrue);
+      expect(full.state, ReadyPageState.distanceGoal);
+    });
+
+    test('the strap status supplies the level when it is newer', () async {
+      final controller = await _loaded(
+        ReadyHarness(
+          storedSetup: _setupFor('run'),
+          battery: 84,
+          batteryStatus: readyBatteryStatus(level: 18),
+        ),
+      );
+
+      expect(controller.batteryPercent.value, 18);
+      expect(controller.state, ReadyPageState.strapBatteryLow);
+    });
+
+    test('the other strips outrank low battery', () async {
+      final connectivity = ConnectivityState()
+        ..markSavedCopy(DateTime.utc(2026, 12, 11, 5));
+      final offline = await _loaded(
+        ReadyHarness(
+          storedSetup: _setupFor('run'),
+          battery: 18,
+          connectivity: connectivity,
+        ),
+      );
+      expect(offline.state, ReadyPageState.offline);
+
+      final noLocation = await _loaded(
+        ReadyHarness(
+          storedSetup: _setupFor('run'),
+          battery: 18,
+          locationAllowed: false,
+        ),
+      );
+      expect(noLocation.state, ReadyPageState.locationOff);
+
+      final noStrap = await _loaded(
+        ReadyHarness(
+          storedSetup: _setupFor('run'),
+          battery: 18,
+          live: const LiveHrState(),
+        ),
+      );
+      expect(noStrap.state, ReadyPageState.strapNotConnected);
+
+      final error = await _loaded(
+        ReadyHarness(
+          storedSetup: _setupFor('run'),
+          battery: 18,
+          plansFail: true,
+          activitiesFail: true,
+        ),
+      );
+      expect(error.state, ReadyPageState.error);
+    });
+
+    test('the strip keeps the frame content, note and Start', () async {
+      final harness = ReadyHarness(
+        storedSetup: _setupFor('run'),
+        battery: 18,
+        notes: {'workouts.ready.00-distance-goal': 'monday took 42:18'},
+      );
+      final controller = await _loaded(harness);
+
+      expect(controller.state, ReadyPageState.strapBatteryLow);
+      expect(controller.frameState, ReadyPageState.distanceGoal);
+      expect(controller.lastTimeFigures, const [
+        LastTimeFigure.time,
+        LastTimeFigure.distance,
+        LastTimeFigure.averageBpm,
+      ]);
+      expect(controller.noteSlot, 'workouts.ready.00-distance-goal');
+      expect(controller.note, 'monday took 42:18');
+
+      await controller.start();
+      expect(harness.savedSetup, isNotNull);
     });
   });
 

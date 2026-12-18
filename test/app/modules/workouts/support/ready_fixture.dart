@@ -8,11 +8,13 @@ import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/interval_plan.dart';
 import 'package:heliolytics/app/data/models/sport.dart';
+import 'package:heliolytics/app/data/models/strap_battery_status.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/models/workout_setup.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
+import 'package:heliolytics/app/data/services/health/hr_zones_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
@@ -124,6 +126,15 @@ ActivityDetail readyDetail({
   ],
 );
 
+StrapBatteryStatus readyBatteryStatus({
+  int level = 84,
+  StrapChargeState chargeState = StrapChargeState.notCharging,
+}) => StrapBatteryStatus(
+  flags: 0,
+  level: level,
+  chargeState: chargeState,
+);
+
 IntervalPlan readyPlan({
   String id = 'pln_tue',
   String name = 'Tue intervals',
@@ -158,6 +169,7 @@ class ReadyHarness {
     Map<String, String>? notes,
     LiveHrState? live,
     this.battery = 84,
+    this.batteryStatus,
     this.activitiesFail = false,
     this.plansFail = false,
     this.notesFail = false,
@@ -172,11 +184,13 @@ class ReadyHarness {
     UserProfileDetails? profile,
     this.profileFail = false,
     ConnectivityState? connectivity,
+    HrZonesService? hrZones,
   }) : connectivity = connectivity ?? ConnectivityState(),
        profile = profile ?? readyProfile(),
        activities = activities ?? const [],
        plans = plans ?? const [],
-       notes = notes ?? const {} {
+       notes = notes ?? const {},
+       _providedHrZones = hrZones {
     when(() => readActivities.fetchRange(any(), any())).thenAnswer((_) async {
       final gate = activitiesGate;
       if (gate != null) return gate.future;
@@ -248,6 +262,9 @@ class ReadyHarness {
       return DayNotes(dayKey: readyDayKey, notes: this.notes);
     });
     when(() => band.savedBattery()).thenAnswer((_) async => battery);
+    when(
+      () => band.batteryStatus,
+    ).thenReturn(Rxn<StrapBatteryStatus>(batteryStatus));
     when(() => readProfile.fetchProfile()).thenAnswer((_) async {
       if (profileFail) {
         throw const ApiException(
@@ -269,6 +286,7 @@ class ReadyHarness {
   final List<IntervalPlan> plans;
   final Map<String, String> notes;
   final int? battery;
+  final StrapBatteryStatus? batteryStatus;
   final bool activitiesFail;
   final bool plansFail;
   final bool notesFail;
@@ -291,11 +309,10 @@ class ReadyHarness {
   final liveHr = MockReadyLiveHr();
   final band = MockReadyBand();
   final readProfile = MockReadyProfile();
-  late final hrZones = offlineHrZones(
-    profile: readProfile,
-    settings: testSettings,
-    now: readyNow,
-  );
+  final HrZonesService? _providedHrZones;
+  late final hrZones =
+      _providedHrZones ??
+      offlineHrZones(profile: readProfile, settings: testSettings, now: readyNow);
 
   WorkoutSetup? savedSetup;
   IntervalPlan? sentPlan;

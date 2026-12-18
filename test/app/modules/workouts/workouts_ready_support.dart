@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/interval_plan.dart';
 import 'package:heliolytics/app/data/models/sport.dart';
+import 'package:heliolytics/app/data/models/strap_battery_status.dart';
 import 'package:heliolytics/app/data/models/workout_setup.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
@@ -25,6 +26,8 @@ class ReadyScreenFixture {
     this.now,
     this.detailRounds = 0,
     this.live,
+    this.battery = 84,
+    this.batteryStatus,
     this.activitiesFail = false,
     this.plansFail = false,
     this.saveFail = false,
@@ -376,6 +379,40 @@ class ReadyScreenFixture {
     },
   );
 
+  factory ReadyScreenFixture.strapBatteryLow() => ReadyScreenFixture._(
+    sport: sportById('run')!,
+    setup: WorkoutSetup.defaultsFor(sportById('run')!).copyWith(
+      goal: DistanceGoal.distance,
+      distanceM: 5000,
+      outdoor: true,
+      askToEnd: true,
+    ),
+    activities: _runLast(),
+    note: 'monday took 42:18',
+    battery: 18,
+    batteryStatus: readyBatteryStatus(level: 18),
+    now: DateTime.utc(2026, 12, 11, 12, 40),
+  );
+
+  factory ReadyScreenFixture.planLimit() => ReadyScreenFixture._(
+    sport: sportById('run')!,
+    setup: _intervalsSetup,
+    plans: [
+      readyPlan(id: 'pln_tue', name: 'Tue intervals'),
+      readyPlan(
+        id: 'pln_hill',
+        name: 'Hill reps',
+        reps: 8,
+        repDistanceM: 800,
+        restSec: 120,
+      ),
+      for (var index = 0; index < 8; index++)
+        readyPlan(id: 'pln_extra_$index', name: 'Plan ${index + 3}'),
+    ],
+    now: DateTime.utc(2026, 12, 11, 12, 40),
+    prepare: (controller) async => controller.openSavePlan(name: 'Track 400s'),
+  );
+
   factory ReadyScreenFixture.saveFailed() => ReadyScreenFixture._(
     sport: sportById('run')!,
     setup: _intervalsSetup,
@@ -396,6 +433,8 @@ class ReadyScreenFixture {
   final DateTime? now;
   final int detailRounds;
   final LiveHrState? live;
+  final int? battery;
+  final StrapBatteryStatus? batteryStatus;
   final bool activitiesFail;
   final bool plansFail;
   final bool saveFail;
@@ -414,6 +453,8 @@ class ReadyScreenFixture {
       plans: plans,
       detailRounds: detailRounds,
       live: live,
+      battery: battery,
+      batteryStatus: batteryStatus,
       activitiesFail: activitiesFail,
       plansFail: plansFail,
       saveFail: saveFail,
