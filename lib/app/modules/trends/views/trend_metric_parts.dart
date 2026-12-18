@@ -486,7 +486,9 @@ class TrendPeriodNav extends StatelessWidget {
 /// A metric line with an optional usual band and the latest point marked.
 ///
 /// Points are in x order. A jump larger than one x step starts a new segment,
-/// so missing days and unmeasured minutes stay unconnected.
+/// so missing days and unmeasured minutes stay unconnected. The x domain spans
+/// every point, measured or not, so a range with empty buckets keeps each
+/// value at its own place on the axis.
 class TrendLineChart extends StatelessWidget {
   const TrendLineChart({
     super.key,
@@ -523,8 +525,8 @@ class TrendLineChart extends StatelessWidget {
     if (high != null && high > highY) highY = high;
     final span = highY - lowY;
     final pad = span == 0 ? (highY.abs() * 0.1 + 1) : span * 0.14;
-    final minX = measured.first.x;
-    final maxX = measured.last.x;
+    final minX = points.first.x;
+    final maxX = points.last.x;
 
     final segments = <List<TrendChartPoint>>[];
     var current = <TrendChartPoint>[];
