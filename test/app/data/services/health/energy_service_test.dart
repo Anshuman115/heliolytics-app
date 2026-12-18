@@ -84,6 +84,25 @@ void main() {
       expect(day.series, hasLength(288));
     });
 
+    test('allowFixture false leaves a bare 404 unserved', () async {
+      final dio = _dio();
+      DioAdapter(dio: dio).onGet(
+        '$_baseUrl/api/energy?date=$_dayKey',
+        (server) => server.reply(404, null),
+      );
+
+      await expectLater(
+        _service(dio).fetchDay(_dayKey, allowFixture: false),
+        throwsA(
+          isA<ApiException>().having(
+            (error) => error.isUnservedRoute,
+            'isUnservedRoute',
+            isTrue,
+          ),
+        ),
+      );
+    });
+
     test('a server error is not replaced by the fixture', () async {
       final dio = _dio();
       DioAdapter(dio: dio).onGet(

@@ -50,13 +50,13 @@ void main() {
       () => daily.fetchDay(_dayKey),
     ).thenAnswer((_) async => const DayMetric(dayKey: _dayKey, readiness: 78));
     when(
-      () => energy.fetchDay(_dayKey),
+      () => energy.fetchDay(_dayKey, allowFixture: false),
     ).thenAnswer((_) async => const EnergyDay(dayKey: _dayKey, now: 64));
     when(
-      () => recoveryTime.fetchDay(_dayKey),
+      () => recoveryTime.fetchDay(_dayKey, allowFixture: false),
     ).thenAnswer((_) async => const RecoveryTime(dayKey: _dayKey));
     when(
-      () => health.fetchVo2Max(_dayKey),
+      () => health.fetchVo2Max(_dayKey, allowFixture: false),
     ).thenAnswer((_) async => const Vo2MaxDay(dayKey: _dayKey));
     when(
       () => health.fetchRegularity(_dayKey),
@@ -65,13 +65,13 @@ void main() {
       () => health.fetchBreathing(_dayKey),
     ).thenAnswer((_) async => const BreathingDay(dayKey: _dayKey));
     when(
-      () => health.fetchHeartPoints(_dayKey),
+      () => health.fetchHeartPoints(_dayKey, allowFixture: false),
     ).thenAnswer((_) async => const HeartPointsDay(dayKey: _dayKey));
     when(
-      () => health.fetchActiveMinutes(_dayKey),
+      () => health.fetchActiveMinutes(_dayKey, allowFixture: false),
     ).thenAnswer((_) async => const ActiveMinutesDay(dayKey: _dayKey));
     when(
-      () => health.fetchDistance(_dayKey),
+      () => health.fetchDistance(_dayKey, allowFixture: false),
     ).thenAnswer((_) async => const DistanceDay(dayKey: _dayKey));
   });
 
@@ -80,16 +80,60 @@ void main() {
 
     expect(result.dayKey, _dayKey);
     expect(result.day?.readiness, 78);
-    expect(result.energy.now, 64);
+    expect(result.energy?.now, 64);
     verify(() => daily.fetchDay(_dayKey)).called(1);
-    verify(() => energy.fetchDay(_dayKey)).called(1);
-    verify(() => recoveryTime.fetchDay(_dayKey)).called(1);
-    verify(() => health.fetchVo2Max(_dayKey)).called(1);
+    verify(() => energy.fetchDay(_dayKey, allowFixture: false)).called(1);
+    verify(
+      () => recoveryTime.fetchDay(_dayKey, allowFixture: false),
+    ).called(1);
+    verify(() => health.fetchVo2Max(_dayKey, allowFixture: false)).called(1);
     verify(() => health.fetchRegularity(_dayKey)).called(1);
     verify(() => health.fetchBreathing(_dayKey)).called(1);
-    verify(() => health.fetchHeartPoints(_dayKey)).called(1);
-    verify(() => health.fetchActiveMinutes(_dayKey)).called(1);
-    verify(() => health.fetchDistance(_dayKey)).called(1);
+    verify(
+      () => health.fetchHeartPoints(_dayKey, allowFixture: false),
+    ).called(1);
+    verify(
+      () => health.fetchActiveMinutes(_dayKey, allowFixture: false),
+    ).called(1);
+    verify(
+      () => health.fetchDistance(_dayKey, allowFixture: false),
+    ).called(1);
+  });
+
+  test('every live-only route the server does not serve comes back null', () async {
+    const unserved = ApiException(
+      type: ApiFailureType.notFound,
+      path: '/api/some-route',
+    );
+    when(
+      () => energy.fetchDay(_dayKey, allowFixture: false),
+    ).thenThrow(unserved);
+    when(
+      () => recoveryTime.fetchDay(_dayKey, allowFixture: false),
+    ).thenThrow(unserved);
+    when(
+      () => health.fetchVo2Max(_dayKey, allowFixture: false),
+    ).thenThrow(unserved);
+    when(
+      () => health.fetchHeartPoints(_dayKey, allowFixture: false),
+    ).thenThrow(unserved);
+    when(
+      () => health.fetchActiveMinutes(_dayKey, allowFixture: false),
+    ).thenThrow(unserved);
+    when(
+      () => health.fetchDistance(_dayKey, allowFixture: false),
+    ).thenThrow(unserved);
+
+    final day = await service.fetchDay(_dayKey);
+
+    expect(day.energy, isNull);
+    expect(day.recoveryTime, isNull);
+    expect(day.vo2Max, isNull);
+    expect(day.heartPoints, isNull);
+    expect(day.activeMinutes, isNull);
+    expect(day.distance, isNull);
+    expect(day.regularity.dayKey, _dayKey);
+    expect(day.breathing.dayKey, _dayKey);
   });
 
   test('one failed detail fails the day instead of returning a gap', () async {

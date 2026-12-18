@@ -57,6 +57,10 @@ class StrapAlertController extends GetxController {
 
   final Rx<LoadStatus> status = LoadStatus.loading.obs;
 
+  /// True when the nudges route answered this day; false when the server does
+  /// not serve it yet, so the row stays hidden.
+  final RxBool served = true.obs;
+
   /// The day's strap alerts, newest first as the server sends them.
   final RxList<Nudge> alerts = <Nudge>[].obs;
 
@@ -118,18 +122,25 @@ class StrapAlertController extends GetxController {
     status.value = LoadStatus.loading;
     final notes = _readNotes(dayKey, generation);
     try {
-      final reply = await _nudges.fetchHealthDay(dayKey);
+      final reply = await _nudges.fetchHealthDay(dayKey, allowFixture: false);
       if (generation != _generation) return;
+      served.value = true;
       alerts.assignAll(reply.items.where(_isStrapAlert));
       status.value = LoadStatus.ready;
     } on ApiException catch (error) {
       if (generation != _generation) return;
-      status.value = LoadStatus.failed;
-      AppLogger.instance.log(
-        'Today strap alert failed',
-        tag: 'today',
-        error: error,
-      );
+      if (error.isUnservedRoute) {
+        served.value = false;
+        alerts.clear();
+        status.value = LoadStatus.ready;
+      } else {
+        status.value = LoadStatus.failed;
+        AppLogger.instance.log(
+          'Today strap alert failed',
+          tag: 'today',
+          error: error,
+        );
+      }
     } catch (error) {
       if (generation != _generation) return;
       status.value = LoadStatus.failed;

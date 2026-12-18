@@ -11,7 +11,6 @@ import 'package:heliolytics/app/data/models/compare_series.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
-import 'package:heliolytics/app/data/services/health/energy_service.dart';
 import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
@@ -41,7 +40,6 @@ class CompareController extends GetxController {
     String metricB = defaultMetricB,
     required MetricSeriesService metricSeries,
     required DailyMetricsService daily,
-    required EnergyService energy,
     required HealthMetricsService healthMetrics,
     required NotesService notes,
     required ConnectivityState connectivity,
@@ -54,7 +52,6 @@ class CompareController extends GetxController {
       dayKey: todayDayKey(now: now?.call()),
       metricSeries: metricSeries,
       daily: daily,
-      energy: energy,
       healthMetrics: healthMetrics,
       notes: notes,
       connectivity: connectivity,
@@ -67,7 +64,6 @@ class CompareController extends GetxController {
     required String dayKey,
     required MetricSeriesService metricSeries,
     required DailyMetricsService daily,
-    required EnergyService energy,
     required HealthMetricsService healthMetrics,
     required NotesService notes,
     required ConnectivityState connectivity,
@@ -76,7 +72,6 @@ class CompareController extends GetxController {
        dayKey = dayKey.obs,
        _metricSeries = metricSeries,
        _daily = daily,
-       _energy = energy,
        _health = healthMetrics,
        _notes = notes,
        _connectivity = connectivity;
@@ -100,7 +95,6 @@ class CompareController extends GetxController {
     'restingHr',
     'stressAvg',
     'steps',
-    'energy',
     'regularity',
     defaultMetricA,
   ];
@@ -108,6 +102,7 @@ class CompareController extends GetxController {
   /// Workout links remain readable, but do not offer unavailable metrics.
   static const List<String> supportedIds = [
     ...pickerIds,
+    'energy',
     'vo2max',
     'recoveryTime',
   ];
@@ -127,7 +122,6 @@ class CompareController extends GetxController {
 
   final MetricSeriesService _metricSeries;
   final DailyMetricsService _daily;
-  final EnergyService _energy;
   final HealthMetricsService _health;
   final NotesService _notes;
   final ConnectivityState _connectivity;
@@ -373,8 +367,8 @@ class CompareController extends GetxController {
 
   /// Reads what the picker sheet shows. Sleep, Resting HR, Stress and Steps
   /// come from one day read, so a failed read leaves those four previews
-  /// empty; Energy and Regularity fail on their own. The values publish only
-  /// for the range that asked for them.
+  /// empty; Regularity fails on its own. The values publish only for the
+  /// range that asked for them.
   Future<void> _readPicker(
     String key,
     int generation,
@@ -404,20 +398,6 @@ class CompareController extends GetxController {
       }
     }
 
-    Future<void> readEnergy() async {
-      try {
-        final day = await _energy.fetchDay(key);
-        final value = day.now;
-        if (value != null) values['energy'] = value;
-      } catch (error) {
-        AppLogger.instance.log(
-          'Compare picker energy failed',
-          tag: 'health-metrics',
-          error: error,
-        );
-      }
-    }
-
     Future<void> readRegularity() async {
       try {
         final day = await _health.fetchRegularity(key);
@@ -432,7 +412,7 @@ class CompareController extends GetxController {
       }
     }
 
-    await Future.wait([readDaily(), readEnergy(), readRegularity()]);
+    await Future.wait([readDaily(), readRegularity()]);
     if (generation != _generation || query != range.value) return;
     _pickerQuery = query.wire;
     picker.value = values;

@@ -11,7 +11,7 @@ import 'package:heliolytics/app/core/widgets/components/td_dot.dart';
 import 'package:heliolytics/app/core/widgets/components/td_nav.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/compare_series.dart';
-import 'package:heliolytics/app/data/models/energy.dart';
+import 'package:heliolytics/app/data/models/regularity_day.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/compare_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/compare_copy.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/compare_parts.dart';
@@ -111,7 +111,6 @@ void main() {
       'Resting HR',
       'Stress',
       'Steps',
-      'Energy',
       'Regularity',
     ]) {
       expect(
@@ -122,6 +121,7 @@ void main() {
         findsOneWidget,
       );
     }
+    expect(find.text('Energy'), findsNothing);
     expect(find.text('54 bpm'), findsOneWidget);
     expect(find.text('11,240'), findsOneWidget);
     expect(find.text('84'), findsOneWidget);
@@ -392,7 +392,7 @@ void main() {
 
     expect(find.text('Steps'), findsOneWidget);
     expect(find.text('Resting HR'), findsNothing);
-    expect(find.text('Energy'), findsNothing);
+    expect(find.text('Regularity'), findsNothing);
   });
 
   testWidgets('the close button shuts the sheet', (tester) async {
@@ -442,15 +442,15 @@ void main() {
       expect(find.text(CompareCopy.pickHeading), findsOneWidget);
       expect(find.text(CompareCopy.pickerCaption('HRV')), findsOneWidget);
 
-      await tester.tap(find.text('Energy'));
+      await tester.tap(find.text('Steps'));
       await tester.pumpAndSettle();
 
-      expect(controller.metricB.value, 'energy');
+      expect(controller.metricB.value, 'steps');
       expect(find.text(CompareCopy.pickHeading), findsNothing);
       verify(
         () => fixture.metricSeries.fetchCompare(
           metricA: 'hrv',
-          metricB: 'energy',
+          metricB: 'steps',
           range: CompareRange.month,
         ),
       ).called(1);
@@ -496,21 +496,23 @@ void main() {
     await tester.tap(find.text('HRV'));
     await tester.pumpAndSettle();
 
-    final energy = Completer<EnergyDay>();
-    when(() => fixture.energy.fetchDay(any())).thenAnswer((_) => energy.future);
+    final regularity = Completer<RegularityDay>();
+    when(
+      () => fixture.health.fetchRegularity(any()),
+    ).thenAnswer((_) => regularity.future);
 
     final load = controller.setRange(CompareRange.week);
     await tester.pump();
 
     expect(find.text(CompareCopy.pickHeading), findsOneWidget);
-    expect(find.text('62'), findsNothing);
+    expect(find.text('84'), findsNothing);
 
-    energy.complete(const EnergyDay(dayKey: healthDayKey, now: 62));
+    regularity.complete(const RegularityDay(dayKey: healthDayKey, index: 84));
     await load;
     await tester.pump();
 
     expect(find.text(CompareCopy.pickHeading), findsOneWidget);
-    expect(find.text('62'), findsOneWidget);
+    expect(find.text('84'), findsOneWidget);
   });
 
   testWidgets('the Day tile is locked and keeps the month', (tester) async {

@@ -79,7 +79,7 @@ class _StubEnergy extends EnergyService {
   final List<String> fetched = [];
 
   @override
-  Future<EnergyDay> fetchDay(String dayKey) async {
+  Future<EnergyDay> fetchDay(String dayKey, {bool allowFixture = true}) async {
     fetched.add(dayKey);
     return EnergyDay(dayKey: dayKey, now: 62);
   }
@@ -108,13 +108,19 @@ class _StubHealthMetrics extends HealthMetricsService {
   final List<String> distanceFetched = [];
 
   @override
-  Future<HeartPointsDay> fetchHeartPoints(String dayKey) async {
+  Future<HeartPointsDay> fetchHeartPoints(
+    String dayKey, {
+    bool allowFixture = true,
+  }) async {
     heartFetched.add(dayKey);
     return HeartPointsDay(dayKey: dayKey, points: 12, total7: 86, aim: 100);
   }
 
   @override
-  Future<ActiveMinutesDay> fetchActiveMinutes(String dayKey) async {
+  Future<ActiveMinutesDay> fetchActiveMinutes(
+    String dayKey, {
+    bool allowFixture = true,
+  }) async {
     activeFetched.add(dayKey);
     return ActiveMinutesDay(
       dayKey: dayKey,
@@ -148,7 +154,7 @@ class _StubHealthMetrics extends HealthMetricsService {
   }
 
   @override
-  Future<Vo2MaxDay> fetchVo2Max(String dayKey) async {
+  Future<Vo2MaxDay> fetchVo2Max(String dayKey, {bool allowFixture = true}) async {
     vo2Fetched.add(dayKey);
     return Vo2MaxDay(
       dayKey: dayKey,
@@ -160,7 +166,10 @@ class _StubHealthMetrics extends HealthMetricsService {
   }
 
   @override
-  Future<DistanceDay> fetchDistance(String dayKey) async {
+  Future<DistanceDay> fetchDistance(
+    String dayKey, {
+    bool allowFixture = true,
+  }) async {
     distanceFetched.add(dayKey);
     return DistanceDay(
       dayKey: dayKey,

@@ -44,7 +44,8 @@ class StrapAlertCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final td = context.td;
     return Obx(() {
-      if (controller.status.value != LoadStatus.ready) {
+      if (controller.status.value != LoadStatus.ready ||
+          !controller.served.value) {
         return const SizedBox.shrink();
       }
       final alert = controller.alert;

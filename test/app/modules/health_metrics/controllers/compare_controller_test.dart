@@ -138,14 +138,12 @@ void main() {
         'restingHr',
         'stressAvg',
         'steps',
-        'energy',
         'regularity',
       ]);
       expect(controller.pickerValue('sleepScore'), 78);
       expect(controller.pickerValue('restingHr'), 54);
       expect(controller.pickerValue('stressAvg'), 32);
       expect(controller.pickerValue('steps'), 11240);
-      expect(controller.pickerValue('energy'), 62);
       expect(controller.pickerValue('regularity'), 84);
     },
   );
@@ -159,7 +157,6 @@ void main() {
         'restingHr',
         'stressAvg',
         'steps',
-        'energy',
         'regularity',
         'hrv',
       ]);
@@ -439,14 +436,12 @@ void main() {
       'restingHr',
       'stressAvg',
       'steps',
-      'energy',
       'regularity',
     ]);
     expect(controller.pickerValue('sleepScore'), isNull);
     expect(controller.pickerValue('restingHr'), isNull);
     expect(controller.pickerValue('stressAvg'), isNull);
     expect(controller.pickerValue('steps'), isNull);
-    expect(controller.pickerValue('energy'), 62);
     expect(controller.pickerValue('regularity'), 84);
   });
 
@@ -462,8 +457,16 @@ void main() {
     expect(controller.axisDays.last, '2026-12-11');
     verify(() => fixture.notes.fetchDay('2026-12-11')).called(2);
     verify(() => fixture.daily.fetchDay('2026-12-11')).called(2);
-    verify(() => fixture.energy.fetchDay('2026-12-11')).called(2);
     verify(() => fixture.health.fetchRegularity('2026-12-11')).called(2);
+  });
+
+  test('energy stays a link while its picker row is gone', () async {
+    expect(CompareController.pickerIds, isNot(contains('energy')));
+    expect(CompareController.supportedIds, contains('energy'));
+    final controller = await _load(CompareFixture.overlaid(metricA: 'energy'));
+
+    expect(controller.metricA.value, 'energy');
+    expect(controller.metricB.value, 'sleepScore');
   });
 
   test('an unknown first metric falls back to the default', () async {
@@ -569,13 +572,11 @@ void main() {
       await Future<void>.delayed(Duration.zero);
 
       expect(controller.pickerValue('sleepScore'), isNull);
-      expect(controller.pickerValue('energy'), isNull);
 
       slow.complete(comparePickerDay());
       await load;
 
       expect(controller.pickerValue('sleepScore'), 78);
-      expect(controller.pickerValue('energy'), 62);
     },
   );
 
@@ -680,13 +681,13 @@ void main() {
     when(
       () => fixture.metricSeries.fetchCompare(
         metricA: any(named: 'metricA'),
-        metricB: 'energy',
+        metricB: 'regularity',
         range: any(named: 'range'),
       ),
     ).thenAnswer(
       (_) async => const CompareSeries(
         range: 'month',
-        metrics: ['hrv', 'energy'],
+        metrics: ['hrv', 'regularity'],
         sharedDays: 30,
         movedTogetherDays: 12,
         link: CompareLink.some,
@@ -694,13 +695,13 @@ void main() {
     );
 
     final stalePick = controller.pick(CompareSide.second, 'stressAvg');
-    final freshPick = controller.pick(CompareSide.second, 'energy');
+    final freshPick = controller.pick(CompareSide.second, 'regularity');
     await freshPick;
     slow.complete(openPencilCompareSeries());
     await stalePick;
 
-    expect(controller.metricB.value, 'energy');
-    expect(controller.compare.value?.metrics, ['hrv', 'energy']);
+    expect(controller.metricB.value, 'regularity');
+    expect(controller.compare.value?.metrics, ['hrv', 'regularity']);
     expect(controller.movedTogetherDays, 12);
     expect(controller.pageState, ComparePageState.overlaid);
   });

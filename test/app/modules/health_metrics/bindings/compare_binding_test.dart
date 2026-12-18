@@ -4,11 +4,9 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/data/models/compare_series.dart';
-import 'package:heliolytics/app/data/models/energy.dart';
 import 'package:heliolytics/app/data/models/regularity_day.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
-import 'package:heliolytics/app/data/services/health/energy_service.dart';
 import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
@@ -33,10 +31,6 @@ class _MockDaily extends Mock
     with _ServiceLifecycle
     implements DailyMetricsService {}
 
-class _MockEnergy extends Mock
-    with _ServiceLifecycle
-    implements EnergyService {}
-
 class _MockHealth extends Mock
     with _ServiceLifecycle
     implements HealthMetricsService {}
@@ -46,7 +40,6 @@ class _MockNotes extends Mock with _ServiceLifecycle implements NotesService {}
 ({_MockMetricSeries metricSeries, _MockNotes notes}) _register() {
   final metricSeries = _MockMetricSeries();
   final daily = _MockDaily();
-  final energy = _MockEnergy();
   final health = _MockHealth();
   final notes = _MockNotes();
   when(
@@ -68,9 +61,6 @@ class _MockNotes extends Mock with _ServiceLifecycle implements NotesService {}
     );
   });
   when(() => daily.fetchDay(any())).thenAnswer((_) async => comparePickerDay());
-  when(
-    () => energy.fetchDay(any()),
-  ).thenAnswer((_) async => const EnergyDay(dayKey: healthDayKey, now: 62));
   when(() => health.fetchRegularity(any())).thenAnswer(
     (_) async => const RegularityDay(dayKey: healthDayKey, index: 84),
   );
@@ -82,7 +72,6 @@ class _MockNotes extends Mock with _ServiceLifecycle implements NotesService {}
   );
   Get.put<MetricSeriesService>(metricSeries);
   Get.put<DailyMetricsService>(daily);
-  Get.put<EnergyService>(energy);
   Get.put<HealthMetricsService>(health);
   Get.put<NotesService>(notes);
   Get.put<ConnectivityState>(ConnectivityState());

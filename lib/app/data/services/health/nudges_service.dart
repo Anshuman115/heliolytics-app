@@ -18,16 +18,21 @@ class NudgesService extends ApiService {
     String filter = 'all',
     required String from,
     required String to,
+    bool allowFixture = true,
   }) async {
-    final data = await getJsonObjectOrFixture(
-      path,
-      query: {'filter': filter, 'from': from, 'to': to},
-      fixture: fixture,
-    );
+    final query = {'filter': filter, 'from': from, 'to': to};
+    final data = allowFixture
+        ? await getJsonObjectOrFixture(path, query: query, fixture: fixture)
+        : await getJsonObject(path, query: query);
     return parseModel(path, () => Nudges.fromJson(data));
   }
 
   /// The health nudges for [dayKey], the source of the Today strap alert row.
-  Future<Nudges> fetchHealthDay(String dayKey) =>
-      fetch(filter: 'health', from: dayKey, to: dayKey);
+  Future<Nudges> fetchHealthDay(String dayKey, {bool allowFixture = true}) =>
+      fetch(
+        filter: 'health',
+        from: dayKey,
+        to: dayKey,
+        allowFixture: allowFixture,
+      );
 }

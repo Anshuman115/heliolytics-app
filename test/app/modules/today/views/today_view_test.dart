@@ -1125,7 +1125,7 @@ void main() {
       if (strapAlertRegistered) {
         final nudges = MockNudges();
         when(
-          () => nudges.fetchHealthDay(any()),
+          () => nudges.fetchHealthDay(any(), allowFixture: false),
         ).thenAnswer((_) async => Nudges(items: alerts));
         final notes = MockNotes();
         when(

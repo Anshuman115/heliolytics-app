@@ -437,6 +437,46 @@ void main() {
       });
     }
 
+    test('allowFixture false leaves the four live-only routes unserved', () async {
+      for (final (path, fetch) in <
+        (String, Future<Object> Function(HealthMetricsService))
+      >[
+        (
+          HealthMetricsService.vo2MaxPath,
+          (s) => s.fetchVo2Max(_dayKey, allowFixture: false),
+        ),
+        (
+          HealthMetricsService.heartPointsPath,
+          (s) => s.fetchHeartPoints(_dayKey, allowFixture: false),
+        ),
+        (
+          HealthMetricsService.activeMinutesPath,
+          (s) => s.fetchActiveMinutes(_dayKey, allowFixture: false),
+        ),
+        (
+          HealthMetricsService.distancePath,
+          (s) => s.fetchDistance(_dayKey, allowFixture: false),
+        ),
+      ]) {
+        final dio = _dio();
+        DioAdapter(dio: dio).onGet(
+          '$_baseUrl$path?date=$_dayKey',
+          (server) => server.reply(404, null),
+        );
+
+        await expectLater(
+          fetch(_service(dio, fixtures: _fixtures())),
+          throwsA(
+            isA<ApiException>().having(
+              (error) => error.isUnservedRoute,
+              'isUnservedRoute',
+              isTrue,
+            ),
+          ),
+        );
+      }
+    });
+
     test('a regularity reply without series30 keeps an empty strip', () async {
       final dio = _dio();
       DioAdapter(dio: dio).onGet(

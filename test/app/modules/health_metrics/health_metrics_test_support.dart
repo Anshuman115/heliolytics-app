@@ -3414,7 +3414,6 @@ class CompareFixture {
 
   final MockMetricSeriesService metricSeries = MockMetricSeriesService();
   final MockDailyMetricsService daily = MockDailyMetricsService();
-  final MockEnergyService energy = MockEnergyService();
   final MockHealthMetricsService health = MockHealthMetricsService();
   final MockNotesService notes = MockNotesService();
   final ConnectivityState connectivity = ConnectivityState();
@@ -3473,9 +3472,6 @@ class CompareFixture {
       }
       return comparePickerDay();
     });
-    when(
-      () => energy.fetchDay(any()),
-    ).thenAnswer((_) async => const EnergyDay(dayKey: healthDayKey, now: 62));
     when(() => health.fetchRegularity(any())).thenAnswer(
       (_) async => const RegularityDay(dayKey: healthDayKey, index: 84),
     );
@@ -3486,7 +3482,6 @@ class CompareFixture {
       metricB: metricB,
       metricSeries: metricSeries,
       daily: daily,
-      energy: energy,
       healthMetrics: health,
       notes: notes,
       connectivity: connectivity,

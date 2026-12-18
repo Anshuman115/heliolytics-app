@@ -93,7 +93,7 @@ TodayFixture _putServices() {
   when(() => pending.clear()).thenAnswer((_) async {});
 
   final nudges = _MockNudges();
-  when(() => nudges.fetchHealthDay(any())).thenAnswer(
+  when(() => nudges.fetchHealthDay(any(), allowFixture: false)).thenAnswer(
     (_) async => const Nudges(),
   );
 

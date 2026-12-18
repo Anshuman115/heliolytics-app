@@ -400,8 +400,8 @@ class AllMetricsView extends GetView<AllMetricsController> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp12,
       children: [
-        for (final group in AllMetricGroup.values)
-          _collapsedCard(context, group),
+        for (final view in controller.visibleGroups)
+          _collapsedCard(context, view.group),
         _legend(context),
         const Align(
           alignment: Alignment.centerLeft,
@@ -417,6 +417,7 @@ class AllMetricsView extends GetView<AllMetricsController> {
   /// One closed group: its title, its dots and its row count. A tap opens it.
   Widget _collapsedCard(BuildContext context, AllMetricGroup group) {
     final td = context.td;
+    final rows = controller.servedRowsOf(group);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => controller.toggleGroup(group),
@@ -437,13 +438,13 @@ class AllMetricsView extends GetView<AllMetricsController> {
               child: Row(
                 spacing: TdSize.sp4,
                 children: [
-                  for (final id in AllMetricsController.rowsOf(group))
+                  for (final id in rows)
                     _dot(context, controller.bandFor(id)),
                 ],
               ),
             ),
             Text(
-              '${AllMetricsController.rowsOf(group).length}',
+              '${rows.length}',
               style: _sans(TdSize.fsLabel, TdWeight.fwRegular, td.mut),
             ),
             Icon(TdIcons.chevronRight, size: 16, color: td.dim),
