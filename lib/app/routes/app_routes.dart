@@ -202,6 +202,18 @@ abstract final class Routes {
   static String workoutSummary(String id) =>
       '/workouts/summary/${ApiPath.segment(id)}';
 
+  /// The client id of the phone's copy of a workout the server has not saved
+  /// yet, e.g. /workouts/summary/local/w_1734.
+  static const clientIdParam = 'clientId';
+
+  /// Workouts › Workout summary of a finished workout that is still on the
+  /// phone under its client id, drawn as the not-saved state.
+  static const workoutSummaryLocalPattern =
+      '/workouts/summary/local/:$clientIdParam';
+
+  static String workoutSummaryLocal(String clientId) =>
+      '/workouts/summary/local/${ApiPath.segment(clientId)}';
+
   /// The live screen a workout of [family] opens: distance sports open the
   /// distance screen, every other family opens the modes screen.
   static String liveFor(SportFamily family) =>

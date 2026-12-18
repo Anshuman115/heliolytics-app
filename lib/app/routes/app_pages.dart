@@ -363,6 +363,11 @@ abstract final class AppPages {
       binding: ActivityBinding(),
     ),
     _page(
+      Routes.workoutSummaryLocalPattern,
+      () => const WorkoutSummaryView(),
+      binding: WorkoutSummaryBinding(),
+    ),
+    _page(
       Routes.workoutSummaryPattern,
       () => const WorkoutSummaryView(),
       binding: WorkoutSummaryBinding(),

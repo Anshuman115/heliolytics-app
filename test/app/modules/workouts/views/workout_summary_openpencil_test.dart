@@ -24,5 +24,6 @@ void main() {
     '07-failed': () => _screen(WorkoutSummaryScene.failed()),
     '08-offline': () => _screen(WorkoutSummaryScene.offline()),
     '09-load-info': () => _screen(WorkoutSummaryScene.loadInfo()),
+    '10-not-saved-yet': () => _screen(WorkoutSummaryScene.notSaved()),
   });
 }

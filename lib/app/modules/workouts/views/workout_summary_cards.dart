@@ -45,10 +45,14 @@ class WorkoutSummaryContent extends StatelessWidget {
     super.key,
     required this.controller,
     required this.state,
+    this.note,
   });
 
   final WorkoutSummaryController controller;
   final WorkoutSummaryState state;
+
+  /// The day's handwritten note for this state, when the server sent one.
+  final String? note;
 
   @override
   Widget build(BuildContext context) {
@@ -56,7 +60,15 @@ class WorkoutSummaryContent extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp8,
       children: [
-        if (state == WorkoutSummaryState.offline) ...[
+        if (state == WorkoutSummaryState.notSaved) ...[
+          WorkoutNotSavedBanner(onRetry: controller.retryUpload),
+          WorkoutSummaryHeader(
+            title: controller.sportName,
+            span: _span(controller),
+            sportType: controller.sportType,
+          ),
+          _RunCards(controller: controller, serverCards: false),
+        ] else if (state == WorkoutSummaryState.offline) ...[
           WorkoutOfflineBanner(onRetry: controller.load),
           WorkoutSummaryHeader(
             title: controller.sportName,
@@ -99,10 +111,11 @@ class WorkoutSummaryContent extends StatelessWidget {
             WorkoutSummaryState.loading ||
             WorkoutSummaryState.failed ||
             WorkoutSummaryState.offline ||
+            WorkoutSummaryState.notSaved ||
             WorkoutSummaryState.noHrReadings => const SizedBox.shrink(),
           },
         ],
-        if (controller.note != null) TdHandNote(controller.note!),
+        if (note != null) TdHandNote(note!),
       ],
     );
   }
@@ -134,10 +147,15 @@ class _NoHeartRateBanner extends StatelessWidget {
 }
 
 /// The distance and duration cards of a run, shared by the offline frame.
+/// The not-saved frame keeps only the cards the phone copy can fill, so the
+/// server-only Drop, Load and Vs cards are left out.
 class _RunCards extends StatelessWidget {
-  const _RunCards({required this.controller});
+  const _RunCards({required this.controller, this.serverCards = true});
 
   final WorkoutSummaryController controller;
+
+  /// False on the not-saved frame, which drops the server-only cards.
+  final bool serverCards;
 
   @override
   Widget build(BuildContext context) {
@@ -158,11 +176,11 @@ class _RunCards extends StatelessWidget {
               ? WorkoutSummaryCopy.dash
               : WorkoutSummaryCopy.durationText(duration),
         ),
-        WorkoutDropCard(controller: controller),
+        if (serverCards) WorkoutDropCard(controller: controller),
         WorkoutSplitsCard(controller: controller),
-        WorkoutLoadCard(controller: controller),
+        if (serverCards) WorkoutLoadCard(controller: controller),
         WorkoutZonesCard(controller: controller),
-        WorkoutVsCard(controller: controller),
+        if (serverCards) WorkoutVsCard(controller: controller),
         WorkoutKeyStats(
           stats: [
             _kcalStat(controller),

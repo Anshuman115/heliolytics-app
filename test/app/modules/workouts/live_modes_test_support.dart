@@ -63,7 +63,7 @@ class LiveModesFixture {
     bool notesFail = false,
     bool batteryFails = false,
     TestClock? clock,
-    void Function(String id)? openSummary,
+    void Function(String id, {bool local})? openSummary,
   }) {
     final liveHr = MockLiveHrService();
     final uploader = MockWorkoutSessionService();

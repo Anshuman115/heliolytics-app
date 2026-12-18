@@ -80,8 +80,11 @@ void main() {
       info.openTimeToRecover();
       seen.add(info.state);
 
+      final local = await _loaded(WorkoutSummaryHarness.local());
+      seen.add(local.state);
+
       expect(seen, WorkoutSummaryState.values.toSet());
-      expect(WorkoutSummaryState.values, hasLength(10));
+      expect(WorkoutSummaryState.values, hasLength(11));
     });
 
     test('loading while the first read runs', () {
@@ -431,6 +434,88 @@ void main() {
       verify(
         () => harness.readRecovery.fetchDay(workoutSummaryDayKey),
       ).called(1);
+    });
+  });
+
+  group('phone copy', () {
+    test('loads the not-saved state from the recorder', () async {
+      final harness = WorkoutSummaryHarness.local(
+        notes: const {'workouts.summary.notSaved': 'negative split'},
+      );
+      final controller = await _loaded(harness);
+
+      expect(controller.state, WorkoutSummaryState.notSaved);
+      expect(controller.sportName, 'Outdoor Running');
+      expect(controller.sportType, 1);
+      expect(controller.distanceM, 6000);
+      expect(controller.durationSec, 2538);
+      expect(controller.startedAt, DateTime.utc(2026, 12, 11, 1, 40));
+      expect(controller.steps, 6120);
+      expect(controller.calories, 412);
+      expect(controller.avgHr, 148);
+      expect(controller.maxHr, 176);
+      expect(
+        controller.splits?.map((split) => split.sec),
+        [440, 432, 425, 418, 412, 406],
+      );
+      expect(
+        controller.splits?.map((split) => split.zone),
+        [3, 3, 3, 4, 4, 5],
+      );
+      expect(
+        controller.zones.map((zone) => (zone.zone, zone.sec)),
+        [(1, 180), (2, 540), (3, 960), (4, 600), (5, 180)],
+      );
+      expect(controller.trainingLoad, isNull);
+      expect(controller.hrDropBpm, isNull);
+      expect(controller.compareToLast, isNull);
+      expect(controller.intensityLabel, isNull);
+      expect(controller.elevationGainM, isNull);
+      expect(controller.noteSlot, 'workouts.summary.notSaved');
+      expect(controller.note, 'negative split');
+      verifyNever(() => harness.readActivities.fetchDetail(any()));
+      verify(() => harness.readNotes.fetchDay('2026-12-11')).called(1);
+    });
+
+    test('a retry that succeeds reloads the served summary', () async {
+      final harness = WorkoutSummaryHarness.local(
+        servedId: 'act_saved',
+        detail: workoutSummaryDetail(id: 'act_saved'),
+      );
+      final controller = await _loaded(harness);
+      expect(controller.state, WorkoutSummaryState.notSaved);
+
+      await controller.retryUpload();
+
+      expect(controller.state, WorkoutSummaryState.run);
+      expect(controller.detail.value?.id, 'act_saved');
+      expect(controller.localClientId, isNotNull);
+      expect(harness.recorder!.notSaved.value, isFalse);
+      expect(harness.recorder!.current?.session.id, 'act_saved');
+      verify(() => harness.readActivities.fetchDetail('act_saved')).called(1);
+    });
+
+    test('a retry that fails stays in the not-saved state', () async {
+      final harness = WorkoutSummaryHarness.local(uploadFails: true);
+      final controller = await _loaded(harness);
+      final local = controller.detail.value;
+
+      await controller.retryUpload();
+
+      expect(controller.state, WorkoutSummaryState.notSaved);
+      expect(controller.detail.value, same(local));
+      expect(harness.recorder!.notSaved.value, isTrue);
+      verifyNever(() => harness.readActivities.fetchDetail(any()));
+    });
+
+    test('a local copy with no recorder data shows the failed frame', () async {
+      final harness = WorkoutSummaryHarness(
+        localClientId: 'w_missing',
+        detailFail: true,
+      );
+      final controller = await _loaded(harness);
+
+      expect(controller.state, WorkoutSummaryState.failed);
     });
   });
 }

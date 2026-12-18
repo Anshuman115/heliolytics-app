@@ -299,6 +299,15 @@ class WorkoutRecorderService extends GetxService {
   /// The current recording, or null before [start].
   WorkoutRecording? get current => recording.value;
 
+  /// The phone's copy of the workout stored under [clientId]: the current
+  /// recording while it is that workout, else the copy kept in storage. Null
+  /// when the phone holds neither.
+  WorkoutRecording? localRecording(String clientId) {
+    final value = recording.value;
+    if (value != null && value.clientId == clientId) return value;
+    return _readStored(clientId);
+  }
+
   WorkoutSession? get session => recording.value?.session;
 
   /// The id the current workout is stored under, or null without a recording.

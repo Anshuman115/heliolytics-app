@@ -262,4 +262,79 @@ void main() {
     expect(find.text('6.0'), findsOneWidget);
     expect(find.text('negative split'), findsOneWidget);
   });
+
+  for (final mode in [TdMode.light, TdMode.dark]) {
+    testWidgets('the not-saved state draws the phone copy in ${mode.name}', (
+      tester,
+    ) async {
+      await _pump(tester, WorkoutSummaryScene.notSaved(), mode: mode);
+
+      expect(find.text('Workout done'), findsOneWidget);
+      expect(find.text('Not saved yet'), findsOneWidget);
+      expect(
+        find.text(
+          "This workout is on your phone. It uploads when you're online.",
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Retry'), findsOneWidget);
+      expect(find.text('Outdoor Running'), findsOneWidget);
+      expect(find.text('Just now \u00b7 7:10\u20137:52'), findsOneWidget);
+      expect(find.text('DISTANCE'), findsOneWidget);
+      expect(find.text('6.0'), findsOneWidget);
+      expect(find.text('42:18'), findsOneWidget);
+      expect(find.text('SPLITS \u00b7 PER KM'), findsOneWidget);
+      expect(find.text('7:20'), findsOneWidget);
+      expect(find.text('TIME IN ZONES'), findsOneWidget);
+      expect(find.text('16m'), findsOneWidget);
+      expect(find.text('KCAL'), findsOneWidget);
+      expect(find.text('412'), findsOneWidget);
+      expect(find.text('PEAK'), findsOneWidget);
+      expect(find.text('176'), findsOneWidget);
+      expect(find.text('STEPS'), findsOneWidget);
+      expect(find.text('6,120'), findsOneWidget);
+      expect(find.text('CLIMB'), findsOneWidget);
+      expect(find.text('negative split'), findsOneWidget);
+      expect(find.text('Done'), findsOneWidget);
+      expect(find.text('Delete workout'), findsOneWidget);
+      expect(find.text('Steady'), findsNothing);
+      expect(find.text('HEART RATE DROP'), findsNothing);
+      expect(find.text('LOAD'), findsNothing);
+      expect(find.text('TRAINING EFFECT'), findsNothing);
+      expect(find.text('VS'), findsNothing);
+    });
+  }
+
+  testWidgets('Retry switches the not-saved summary to the served one', (
+    tester,
+  ) async {
+    final scene = WorkoutSummaryScene.notSaved();
+    await _pump(tester, scene);
+
+    expect(find.text('Not saved yet'), findsOneWidget);
+
+    scene.harness.uploadFails = false;
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Not saved yet'), findsNothing);
+    expect(find.text('Outdoor Running'), findsOneWidget);
+    expect(find.text('HEART RATE DROP'), findsOneWidget);
+    verify(
+      () => scene.harness.readActivities.fetchDetail(workoutSummaryId),
+    ).called(1);
+  });
+
+  testWidgets('a failed Retry keeps the not-saved summary', (tester) async {
+    final scene = WorkoutSummaryScene.notSaved();
+    scene.harness.uploadFails = true;
+    await _pump(tester, scene);
+
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Not saved yet'), findsOneWidget);
+    expect(find.text('6.0'), findsOneWidget);
+    verifyNever(() => scene.harness.readActivities.fetchDetail(any()));
+  });
 }

@@ -357,4 +357,10 @@ class WorkoutSummaryScene {
     WorkoutSummaryHarness(detail: openPencilRun()),
     sheetOpen: true,
   );
+
+  static WorkoutSummaryScene notSaved() => WorkoutSummaryScene(
+    WorkoutSummaryHarness.local(
+      notes: const {'workouts.summary.notSaved': _runNote},
+    ),
+  );
 }
