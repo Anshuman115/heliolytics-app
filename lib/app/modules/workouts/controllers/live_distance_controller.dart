@@ -242,7 +242,7 @@ class LiveDistanceController extends GetxController {
   /// The id the workout is stored under; empty until the recording starts.
   String get clientId => _recorder.clientId ?? '';
 
-  int get elapsedSec => session?.elapsedSec ?? 0;
+  int get elapsedSec => session == null ? 0 : _recorder.elapsedSecAt(_now());
 
   int? get steps => session?.steps;
 

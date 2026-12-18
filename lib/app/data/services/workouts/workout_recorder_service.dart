@@ -740,11 +740,16 @@ class WorkoutRecorderService extends GetxService {
     return emitted;
   }
 
-  /// The seconds the workout has run at [now], pauses excluded.
+  /// The seconds the workout has run at [now], pauses excluded. A finished
+  /// workout keeps the time it ended with.
   int elapsedSecAt(DateTime now) {
     final value = current;
     if (value == null) return 0;
-    return _elapsed(now, value.session);
+    final session = value.session;
+    if (session.state == WorkoutSessionState.finished) {
+      return session.elapsedSec ?? 0;
+    }
+    return _elapsed(now, session);
   }
 
   /// True when the phone should ask whether the workout is still going: the

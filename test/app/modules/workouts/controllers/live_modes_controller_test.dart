@@ -94,6 +94,18 @@ void main() {
 
   group('load', () {
     test(
+      'the workout time runs with the clock, with no sensor update',
+      () async {
+        final harness = await _loaded();
+        final controller = harness.controller;
+
+        harness.clock.advance(const Duration(seconds: 5));
+
+        expect(controller.elapsedSec, 1481);
+      },
+    );
+
+    test(
       'starts the workout on the fixture values and the setup plan',
       () async {
         final harness = await _loaded();
@@ -623,8 +635,7 @@ void main() {
       when(() => harness.uploader.upsert(any(), any())).thenAnswer((
         invocation,
       ) async {
-        final session =
-            invocation.positionalArguments[1] as WorkoutSession;
+        final session = invocation.positionalArguments[1] as WorkoutSession;
         return session.copyWith(id: 'act_saved');
       });
 

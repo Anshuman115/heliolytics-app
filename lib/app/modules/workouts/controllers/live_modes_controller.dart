@@ -306,7 +306,16 @@ class LiveModesController extends GetxController {
 
   int? get gpsAccuracyM => recording?.gpsAccuracyM;
 
-  int? get elapsedSec => session?.elapsedSec;
+  /// Seconds the workout has run, pauses excluded. Reads [tick] so the page
+  /// redraws it every second even with no sensor update.
+  int? get elapsedSec =>
+      session == null ? null : _recorder.elapsedSecAt(_clockNow);
+
+  /// Now, read through [tick] so time-based values redraw once a second.
+  DateTime get _clockNow {
+    tick.value;
+    return _now();
+  }
 
   int? get distanceM => session?.distanceM;
 
@@ -457,7 +466,7 @@ class LiveModesController extends GetxController {
   int get restLeftSec => _restSkippedAt != null
       ? 0
       : restLeftSecAt(
-          _now(),
+          _clockNow,
           restStart: restStart,
           restSec: setRestSec,
           addedSec: restAddedSec.value,
@@ -475,7 +484,7 @@ class LiveModesController extends GetxController {
   /// Seconds the current set has run, from the rest that follows the last set
   /// or from the workout start.
   int get setElapsedSec => setElapsedSecAt(
-    _now(),
+    _clockNow,
     startedAt: session?.startedAt,
     lastSetAt: restStart,
     restSec: setRestSec,
@@ -630,7 +639,7 @@ class LiveModesController extends GetxController {
 
   /// Seconds left of the period in progress.
   int get periodLeftSec => periodLeftSecAt(
-    _now(),
+    _clockNow,
     periodStart: periodStart ?? session?.startedAt,
     periodSec: (periodMinutes ?? 0) * 60,
   );

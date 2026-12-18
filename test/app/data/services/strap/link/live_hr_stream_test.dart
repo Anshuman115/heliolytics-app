@@ -33,9 +33,9 @@ void main() {
       notifyValues.add(false);
       return true;
     });
-    when(() => characteristic.onValueReceived).thenAnswer(
-      (_) => notifications.stream,
-    );
+    when(
+      () => characteristic.onValueReceived,
+    ).thenAnswer((_) => notifications.stream);
   });
 
   tearDown(() async {
@@ -49,11 +49,7 @@ void main() {
   );
 
   LiveHrStream streamFor(EncryptedEndpoint endpoint, List<String> logs) =>
-      LiveHrStream(
-        comms: endpoint,
-        hrChar: characteristic,
-        log: logs.add,
-      );
+      LiveHrStream(comms: endpoint, hrChar: characteristic, log: logs.add);
 
   List<List<int>> commands() => [for (final chunk in writes) _payload(chunk)];
 
@@ -193,47 +189,58 @@ void main() {
     });
   });
 
-  test('leaving mid-start leaves no subscription, keepalive or second stop', () {
-    fakeAsync((async) {
-      final gate = Completer<void>();
-      onWrite = (chunk) {
-        writes.add(Uint8List.fromList(chunk));
-        if (_payload(chunk).first == 0x04 && _payload(chunk).last == 0x01) {
-          return gate.future;
-        }
-        return Future<void>.value();
-      };
-      final stream = streamFor(endpoint(), []);
-      final seen = <int>[];
-      stream.bpmStream.listen(seen.add);
-      unawaited(stream.start().catchError((Object _) {}));
-      async.flushMicrotasks();
-      expect(stream.isRunning, isTrue);
-      expect(writes, hasLength(1));
+  test(
+    'leaving mid-start leaves no subscription, keepalive or second stop',
+    () {
+      fakeAsync((async) {
+        final gate = Completer<void>();
+        onWrite = (chunk) {
+          writes.add(Uint8List.fromList(chunk));
+          if (_payload(chunk).first == 0x04 && _payload(chunk).last == 0x01) {
+            return gate.future;
+          }
+          return Future<void>.value();
+        };
+        final stream = streamFor(endpoint(), []);
+        final seen = <int>[];
+        stream.bpmStream.listen(seen.add);
+        unawaited(stream.start().catchError((Object _) {}));
+        async.flushMicrotasks();
+        expect(stream.isRunning, isTrue);
+        expect(writes, hasLength(1));
 
-      var stopped = false;
-      unawaited(stream.stop().then((_) => stopped = true));
-      async.flushMicrotasks();
-      expect(stopped, isFalse, reason: 'the start command is still in flight');
+        var stopped = false;
+        unawaited(stream.stop().then((_) => stopped = true));
+        async.flushMicrotasks();
+        expect(
+          stopped,
+          isFalse,
+          reason: 'the start command is still in flight',
+        );
 
-      gate.complete();
-      async.flushMicrotasks();
-      expect(stopped, isTrue);
-      expect(stream.isRunning, isFalse);
-      expect(commands(), [
-        [0x04, 0x01],
-        [0x04, 0x00],
-      ]);
-      expect(notifyValues, isEmpty, reason: 'never subscribed after the stop');
+        gate.complete();
+        async.flushMicrotasks();
+        expect(stopped, isTrue);
+        expect(stream.isRunning, isFalse);
+        expect(commands(), [
+          [0x04, 0x01],
+          [0x04, 0x00],
+        ]);
+        expect(
+          notifyValues,
+          isEmpty,
+          reason: 'never subscribed after the stop',
+        );
 
-      async.elapse(const Duration(seconds: 30));
-      async.flushMicrotasks();
-      expect(commands(), hasLength(2));
-      notifications.add([0x00, 80]);
-      async.flushMicrotasks();
-      expect(seen, isEmpty);
-    });
-  });
+        async.elapse(const Duration(seconds: 30));
+        async.flushMicrotasks();
+        expect(commands(), hasLength(2));
+        notifications.add([0x00, 80]);
+        async.flushMicrotasks();
+        expect(seen, isEmpty);
+      });
+    },
+  );
 
   test('leaving while the notify subscription opens turns it back off', () {
     fakeAsync((async) {
@@ -308,6 +315,78 @@ void main() {
       async.elapse(const Duration(seconds: 30));
       async.flushMicrotasks();
       expect(commands(), hasLength(2));
+    });
+  });
+
+  group('modern HR module (endpoint 0x0048 listed)', () {
+    LiveHrStream modernStream(EncryptedEndpoint endpoint) => LiveHrStream(
+      comms: endpoint,
+      hrChar: null,
+      log: (_) {},
+      usesSampleEndpoint: () => true,
+    );
+
+    test('subscribes after the 05 00 open ack and emits 05 bpm samples', () {
+      fakeAsync((async) {
+        final stream = modernStream(endpoint());
+        final seen = <int>[];
+        stream.bpmStream.listen(seen.add);
+        unawaited(stream.start());
+        async.flushMicrotasks();
+        expect(
+          commands(),
+          [
+            [0x04, 0x01],
+          ],
+          reason: 'no subscribe before the strap acknowledges the open',
+        );
+
+        stream.onEndpointPayload(
+          liveHrControlEndpoint,
+          Uint8List.fromList([0x05, 0x00]),
+        );
+        async.flushMicrotasks();
+        expect(commands(), [
+          [0x04, 0x01],
+          [0x03, 0x01],
+        ]);
+
+        stream.onEndpointPayload(
+          liveHrSampleEndpoint,
+          Uint8List.fromList([0x05, 0x48, 0x00]),
+        );
+        stream.onEndpointPayload(
+          liveHrSampleEndpoint,
+          Uint8List.fromList([0x05, 0x00, 0x00]),
+        );
+        async.flushMicrotasks();
+        expect(seen, [72], reason: 'a zero frame is not a reading');
+        expect(notifyValues, isEmpty, reason: 'the 2A37 path stays closed');
+
+        unawaited(stream.stop());
+        async.flushMicrotasks();
+        expect(commands().skip(2), [
+          [0x03, 0x00],
+          [0x04, 0x00],
+        ]);
+      });
+    });
+
+    test('an open the strap never acknowledges fails and closes', () {
+      fakeAsync((async) {
+        final stream = modernStream(endpoint());
+        Object? error;
+        unawaited(stream.start().catchError((Object e) => error = e));
+        async.elapse(liveHrOpenAckTimeout + const Duration(seconds: 1));
+        async.flushMicrotasks();
+
+        expect(error, isA<TimeoutException>());
+        expect(stream.isRunning, isFalse);
+        expect(commands(), [
+          [0x04, 0x01],
+          [0x04, 0x00],
+        ]);
+      });
     });
   });
 }
