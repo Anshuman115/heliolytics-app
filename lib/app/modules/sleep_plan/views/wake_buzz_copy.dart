@@ -8,20 +8,28 @@ abstract final class WakeBuzzCopy {
   static const String strapLostPill = 'not on strap';
 
   static const String switchTitle = 'Wake buzz';
-  static const String switchSub = 'On the strap';
+
+  static const String smartWake = 'Smart wake';
+  static const String smartWakeSub = 'For this alarm';
+  static const String smartUnsupported = 'Not supported on this strap';
+
+  static const String alarmCaption = 'ALARM';
 
   static const String repeatCaption = 'REPEAT';
   static const String noDays = 'No days';
   static const String weekdays = 'Weekdays';
   static const String everyDay = 'Every day';
 
-  static const String timeLabel = 'Time';
-  static const String patternLabel = 'Pattern';
-  static const String followPlan = 'Follow plan';
-
   static const String strapLostTitle = 'Strap not found';
   static const String strapLostLine = "Alarm isn't on the strap.";
   static const String find = 'Find';
+
+  static const String reading = 'Reading\u2026';
+  static const String notRead = 'Not read yet';
+  static const String notReadLine = "The strap didn't answer.";
+  static const String noAlarmsPill = 'no alarms';
+  static const String noAlarmsLine = 'No alarms on the strap.';
+  static const String addAlarm = 'Add alarm';
 
   static const String retry = 'Retry';
   static const String retryOnStrap = 'Retry on strap';
@@ -30,8 +38,6 @@ abstract final class WakeBuzzCopy {
 
   /// The day circles, Monday first.
   static const List<String> dayLetters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-
-  static String turnOn(String time) => 'Turn on \u00b7 $time';
 
   /// The repeat label for [days], Monday first: no days, every day, the five
   /// weekdays or a count.

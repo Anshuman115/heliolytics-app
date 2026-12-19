@@ -33,6 +33,7 @@ import 'package:heliolytics/app/routes/middlewares/setup_gate_middleware.dart';
 import '../../support/getx_test_helpers.dart';
 import '../../support/memory_settings.dart';
 import '../../support/memory_store.dart';
+import '../../support/strap_state_cleaner_support.dart';
 import '../modules/strap/strap_test_support.dart';
 import '../modules/today/today_test_support.dart';
 
@@ -159,6 +160,7 @@ void main() {
     ).thenAnswer((_) => const Stream<BandRadioState>.empty());
     when(() => bandService.turnBluetoothOn()).thenAnswer((_) async {});
     when(() => bandService.forget()).thenAnswer((_) async {});
+    when(() => bandService.disconnect()).thenAnswer((_) async {});
     when(() => syncService.scheduleAutoConnect()).thenAnswer((_) async {});
     when(
       () => zeppService.availability(),
@@ -175,6 +177,7 @@ void main() {
       profiles: UserProfileStorage(testSettings),
       auth: auth,
       band: bandService,
+      strapState: cleanerFor(auth, testSettings),
       onboardingDone: onboardingDone,
       hasKey: hasKey,
       coldStartResume: await strapSetupResume(auth),

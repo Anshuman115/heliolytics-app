@@ -6,6 +6,7 @@ import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:heliolytics/app/data/models/strap_auth_info.dart';
 import 'package:heliolytics/app/data/models/strap_battery_status.dart';
 import 'package:heliolytics/app/data/models/strap_live_activity.dart';
+import 'package:heliolytics/app/data/services/strap/alarms/strap_alarm_protocol.dart';
 import 'package:heliolytics/app/data/services/strap/capabilities/strap_advertised_types.dart';
 import 'package:heliolytics/app/data/services/strap/capabilities/strap_feature_bits.dart';
 import 'package:heliolytics/app/data/services/strap/clock/strap_clock_write.dart';
@@ -266,6 +267,11 @@ class BandLink implements BandLinkPort {
 
   void Function(StrapBatteryStatus)? onBatteryUpdate;
   void Function(StrapLiveActivity)? onLiveActivityUpdate;
+
+  /// Runs when the strap pushes `0F` on the alarm endpoint: its alarm list
+  /// changed, so a reader must read it again. The push never answers a
+  /// waiting alarm command.
+  void Function()? onAlarmsChanged;
 
   /// An unsolicited `04` settings message on endpoint 0x000A.
   void Function(Uint8List)? onSettingsPush;
@@ -1081,6 +1087,15 @@ class BandLink implements BandLinkPort {
   }
 
   void _handlePayload(int endpoint, Uint8List payload) {
+    if (endpoint == strapAlarmEndpoint &&
+        payload.isNotEmpty &&
+        payload[0] == strapAlarmChangedPush) {
+      log(
+        '← endpoint 0x000f (${payload.length}B): ${_hex(payload)} (alarms changed)',
+      );
+      onAlarmsChanged?.call();
+      return;
+    }
     final waiter = _endpointWaiters.remove(endpoint);
     if (waiter != null && !waiter.isCompleted) waiter.complete(payload);
 

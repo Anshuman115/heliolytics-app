@@ -1,6 +1,5 @@
 import 'dart:async';
 
-
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -13,11 +12,14 @@ import 'package:heliolytics/app/data/services/notifications/notification_permiss
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/data/services/strap/vibration/vibration_pattern_service.dart';
+import 'package:heliolytics/app/data/services/notifications/wind_down_delivery_service.dart';
 import 'package:heliolytics/app/data/services/storage/settings_store.dart';
 import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage.dart';
 import 'package:heliolytics/app/modules/sleep_plan/controllers/wind_down_reminder_controller.dart';
 
 import '../../../../support/memory_settings.dart';
+import '../sleep_plan_test_support.dart'
+    show MockWindDownDeliveryService, windDownDeliveryMock;
 
 /// The day every wind down frame runs on: a Friday, so today's wake is the
 /// weekday 06:30 the OpenPencil frames draw.
@@ -90,6 +92,7 @@ class WindDownFixture {
 
   final MockSleepService sleep = MockSleepService();
   final MockNotesService notes = MockNotesService();
+  final MockWindDownDeliveryService delivery = windDownDeliveryMock();
   final MockNotificationPermission notifications = MockNotificationPermission();
   final MockBandSessionService band = MockBandSessionService();
   final Rx<BandSessionSnapshot> snapshot = const BandSessionSnapshot(
@@ -126,6 +129,7 @@ class WindDownFixture {
     Get.put<NotificationPermission>(notifications);
     Get.put<BandSessionService>(band);
     Get.put<WindDownReminderStorage>(settings);
+    Get.put<WindDownDeliveryService>(delivery);
     return settings;
   }
 
@@ -139,6 +143,7 @@ class WindDownFixture {
       notifications: notifications,
       band: band,
       patterns: MockVibrationPatternService(),
+      delivery: delivery,
       today: () => windDownToday,
     );
     Get.put(controller);

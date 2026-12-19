@@ -13,7 +13,6 @@ import 'package:heliolytics/app/modules/sleep_plan/controllers/sleep_plan_contro
 import 'package:heliolytics/app/modules/sleep_plan/views/sleep_plan_copy.dart';
 import 'package:heliolytics/app/modules/sleep_plan/views/sleep_plan_sheets.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
-import 'package:heliolytics/app/routes/release_hidden.dart';
 
 /// Sleep › Sleep plan: the lights out time, the wake times, the need, the
 /// learning progress and the last seven nights.
@@ -377,18 +376,18 @@ class _PlanCard extends StatelessWidget {
               await Get.toNamed<void>(Routes.windDown);
               await controller.refreshPlan();
             },
-            last: releaseHiddenControls,
           ),
-          if (!releaseHiddenControls)
-            _PlanRow(
-              icon: TdIcons.vibrate,
-              label: SleepPlanCopy.wakeBuzz,
-              value: controller.wakeAlarmOn.value
-                  ? SleepPlanCopy.on
-                  : SleepPlanCopy.off,
-              onTap: () => Get.toNamed<void>(Routes.sleepWakeBuzz),
-              last: true,
-            ),
+          _PlanRow(
+            icon: TdIcons.vibrate,
+            label: SleepPlanCopy.wakeBuzz,
+            value: switch (controller.wakeAlarmOn) {
+              null => SleepPlanCopy.missing,
+              true => SleepPlanCopy.on,
+              false => SleepPlanCopy.off,
+            },
+            onTap: () => Get.toNamed<void>(Routes.sleepWakeBuzz),
+            last: true,
+          ),
         ],
       ),
     );

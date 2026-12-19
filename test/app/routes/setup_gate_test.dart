@@ -303,6 +303,7 @@ void main() {
     ) async {
       final band = _MockBand();
       when(() => band.forget()).thenAnswer((_) async {});
+      when(() => band.disconnect()).thenAnswer((_) async {});
       final setup = setupStateFor(band: band);
       Get.put(setup, permanent: true);
       await tester.pumpWidget(

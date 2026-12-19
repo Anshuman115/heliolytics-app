@@ -23,8 +23,6 @@ import 'package:heliolytics/app/data/models/rewards.dart';
 import 'package:heliolytics/app/data/models/steps.dart';
 import 'package:heliolytics/app/data/models/strap_firmware.dart';
 import 'package:heliolytics/app/data/models/strap_actions_background.dart';
-import 'package:heliolytics/app/data/models/strap_alarm_slots.dart';
-import 'package:heliolytics/app/data/models/strap_wake_alarm.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/models/zepp_sign_in.dart';
 
@@ -43,17 +41,9 @@ final Map<String, FixtureModel> fixtureModels = {
     fromJson: StrapActionsBackground.fromJson,
     toJson: (model) => (model as StrapActionsBackground).toJson(),
   ),
-  'capabilities/strap-alarms': (
-    fromJson: StrapAlarmSlots.fromJson,
-    toJson: (slots) => (slots as StrapAlarmSlots).toJson(),
-  ),
   'capabilities/strap-hr-alerts': (
     fromJson: StrapHrAlerts.fromJson,
     toJson: (alerts) => (alerts as StrapHrAlerts).toJson(),
-  ),
-  'capabilities/strap-wake-alarm': (
-    fromJson: StrapWakeAlarm.fromJson,
-    toJson: (alarm) => (alarm as StrapWakeAlarm).toJson(),
   ),
   'live/wear-segments': (
     fromJson: WearSegmentsDay.fromJson,

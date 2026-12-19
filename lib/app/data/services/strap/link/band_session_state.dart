@@ -54,6 +54,7 @@ enum BandSessionOp {
   motorProof,
   bandAlerts,
   strapConfig,
+  alarms,
   dump,
   restart;
 

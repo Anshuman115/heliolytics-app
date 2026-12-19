@@ -51,6 +51,8 @@ class SyncKindsStorage {
         : _store.set(storageKey, jsonEncode(kept));
   }
 
+  Future<void> clear() => _store.remove(storageKey);
+
   /// True when the entry holds no clock at all.
   static bool _blank(SyncKindEntry e) =>
       e.lastGoodAt == null &&

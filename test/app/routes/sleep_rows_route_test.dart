@@ -14,7 +14,6 @@ import 'package:heliolytics/app/modules/sleep_plan/views/wake_buzz_view.dart';
 import 'package:heliolytics/app/modules/sleep_plan/views/wind_down_reminder_view.dart';
 import 'package:heliolytics/app/routes/app_pages.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
-import 'package:heliolytics/app/routes/release_hidden.dart';
 
 import '../core/support/component_harness.dart';
 import '../../support/getx_test_helpers.dart';
@@ -31,10 +30,7 @@ void main() {
   });
 
   setUpAll(loadOpenPencilFonts);
-  tearDown(() {
-    debugSetRelease(false);
-    resetGetx();
-  });
+  tearDown(resetGetx);
 
   GetPage<void> page(String name) =>
       AppPages.pages.firstWhere((page) => page.name == name);
@@ -62,7 +58,8 @@ void main() {
     await openRoute(tester, Routes.sleepWakeBuzz);
 
     expect(find.byType(WakeBuzzView), findsOneWidget);
-    expect(find.text('06:30'), findsNWidgets(2));
+    expect(find.text('06:30'), findsWidgets);
+    expect(find.text('Smart wake'), findsOneWidget);
   });
 
   testWidgets('the morning route reads the day from the query', (tester) async {
@@ -134,23 +131,5 @@ void main() {
 
     expect(Get.currentRoute, Routes.windDown);
     expect(find.byType(WindDownReminderView), findsOneWidget);
-  });
-
-  testWidgets('a build outside debug draws no wake buzz row on the plan', (
-    tester,
-  ) async {
-    debugSetRelease(true);
-    SleepPlanFixture.set().put();
-    await tester.pumpWidget(
-      GetMaterialApp(
-        theme: tdTheme(TdMode.light, TdDayState.on),
-        home: const SleepPlanView(),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.text(SleepPlanCopy.wake), findsOneWidget);
-    expect(find.text(SleepPlanCopy.windDown), findsOneWidget);
-    expect(find.text(SleepPlanCopy.wakeBuzz), findsNothing);
   });
 }

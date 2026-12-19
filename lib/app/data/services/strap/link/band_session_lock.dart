@@ -31,6 +31,7 @@ String _label(BandSessionOp op) => switch (op) {
   BandSessionOp.motorProof => 'test vibration',
   BandSessionOp.bandAlerts => 'band alerts',
   BandSessionOp.strapConfig => 'strap health settings',
+  BandSessionOp.alarms => 'alarms',
   BandSessionOp.dump => 'raw dump',
   BandSessionOp.restart => 'strap restart',
   BandSessionOp.none => 'idle',

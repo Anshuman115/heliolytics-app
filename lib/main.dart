@@ -37,6 +37,7 @@ import 'package:heliolytics/app/data/services/notifications/off_body_notifier.da
 import 'package:heliolytics/app/data/services/strap/wear/wear_transition_log.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
+import 'package:heliolytics/app/data/services/strap/strap_state_cleaner.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_scanner.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session.dart';
@@ -105,6 +106,7 @@ import 'package:heliolytics/app/data/services/app/release_service.dart';
 import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
 import 'package:heliolytics/app/data/services/setup/setup_permissions.dart';
 import 'package:heliolytics/app/data/services/notifications/notification_permission.dart';
+import 'package:heliolytics/app/data/services/notifications/wind_down_delivery_service.dart';
 import 'package:heliolytics/app/data/services/workouts/sport_history_storage.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_live_glance.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_plans_service.dart';
@@ -164,6 +166,13 @@ Future<void> main() async {
       profiles: userProfile,
       auth: auth,
       band: band,
+      strapState: StrapStateCleaner(
+        auth: auth,
+        kinds: SyncKindsStorage(settings),
+        clocks: SyncClocksStorage(settings),
+        battery: Get.find<StrapBatteryReminderService>,
+        offBody: Get.find<StrapOffBodyService>,
+      ),
       onboardingDone: await userProfile.isOnboardingComplete(),
       hasKey: await readHasKeyAtBoot(auth),
       coldStartResume: await strapSetupResume(auth),
@@ -233,7 +242,7 @@ Future<void> main() async {
 
   Get.put(TodayDayKeyService(), permanent: true);
   Get.put(ApiService(apiConfig), permanent: true);
-  Get.put(StrapAlarmService(apiConfig), permanent: true);
+  Get.put(StrapAlarmService(band: band), permanent: true);
   Get.put(StrapActionsBackgroundService(apiConfig), permanent: true);
   Get.put(
     StrapRestartService(
@@ -386,6 +395,18 @@ Future<void> main() async {
     const PlatformNotificationPermission(),
     permanent: true,
   );
+  // The wind-down reminder's phone notification and strap alarm are set from
+  // the plan at every start and on every plan or switch change.
+  final windDown = Get.put(
+    WindDownDeliveryService(
+      sleep: Get.find<SleepService>(),
+      settings: Get.find<WindDownReminderStorage>(),
+      notifications: Get.find<NotificationPermission>(),
+      alarms: Get.find<StrapAlarmService>(),
+    ),
+    permanent: true,
+  );
+  unawaited(windDown.start());
 
   runApp(const HeliolyticsApp());
 }

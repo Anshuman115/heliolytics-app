@@ -1,94 +1,108 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:heliolytics/app/data/models/strap_alarm_slots.dart';
-import 'package:heliolytics/app/data/models/strap_wake_alarm.dart';
+
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/modules/strap_alarms/controllers/strap_alarms_controller.dart';
-import 'package:mocktail/mocktail.dart';
 
-import '../../../../support/memory_settings.dart';
+import '../../../../support/fake_alarm_strap.dart';
 import '../strap_alarms_test_support.dart';
 
 void main() {
-  setUpAll(() {
-    registerFallbackValue(alarmSlots.slots.first);
-  });
-
-  late AlarmsFixture f;
-
-  setUp(() async {
-    f = AlarmsFixture();
-    when(() => f.sleep.fetchWakeAlarm()).thenAnswer(
-      (_) async => const StrapWakeAlarm(enabled: true, onStrap: true),
-    );
-  });
-
-  test('at least one alarm enabled is the list state', () async {
+  test('at least one alarm on is the list state', () async {
+    final f = AlarmsFixture();
     await f.controller.load();
+
     expect(f.controller.state, StrapAlarmsPageState.list);
-    expect(f.controller.strapEnabled, isTrue);
-    expect(f.controller.onStrap, isTrue);
+    expect(f.controller.alarms, hasLength(3));
   });
 
   test('every alarm off is the all off state', () async {
-    when(() => f.alarms.fetch()).thenAnswer(
-      (_) async => StrapAlarmSlots(
-        slots: [
-          for (final slot in alarmSlots.slots) slot.copyWith(enabled: false),
-        ],
-      ),
-    );
+    final f = AlarmsFixture(seeds: allOffSeeds);
     await f.controller.load();
+
     expect(f.controller.state, StrapAlarmsPageState.allOff);
   });
 
+  test('no alarm on the strap is the empty state, not a failure', () async {
+    final f = AlarmsFixture(seeds: const []);
+    await f.controller.load();
+
+    expect(f.controller.state, StrapAlarmsPageState.empty);
+  });
+
   test('the first read is the reading state', () async {
-    final pending = Completer<StrapWakeAlarm>();
-    when(() => f.sleep.fetchWakeAlarm()).thenAnswer((_) => pending.future);
+    final f = AlarmsFixture();
+    f.strap.gate = Completer<void>();
     final load = f.controller.load();
+    await Future<void>.delayed(Duration.zero);
+
     expect(f.controller.state, StrapAlarmsPageState.reading);
-    pending.complete(const StrapWakeAlarm(enabled: true));
+    f.strap.gate!.complete();
     await load;
+    expect(f.controller.state, StrapAlarmsPageState.list);
   });
 
   test(
-    'a failed read is the read failed state and retry reads again',
+    'a first read that times out is the read failed state, never empty',
     () async {
-      when(() => f.sleep.fetchWakeAlarm()).thenThrow(StateError('read'));
+      final f = AlarmsFixture(seeds: const [], unreadable: true);
       await f.controller.load();
-      expect(f.controller.state, StrapAlarmsPageState.readFailed);
 
-      when(
-        () => f.sleep.fetchWakeAlarm(),
-      ).thenAnswer((_) async => const StrapWakeAlarm(enabled: true));
+      expect(f.controller.state, StrapAlarmsPageState.readFailed);
+      expect(f.controller.alarms, isEmpty);
+      expect(f.controller.readAgo, isNull);
+
+      f.strap.silentLists = 0;
       await f.controller.load();
-      expect(f.controller.state, StrapAlarmsPageState.list);
+      expect(f.controller.state, StrapAlarmsPageState.empty);
     },
   );
 
-  test('a disconnected strap with a last read is the offline state', () async {
-    f = AlarmsFixture(bandState: unlinked);
-    when(
-      () => f.sleep.fetchWakeAlarm(),
-    ).thenAnswer((_) async => const StrapWakeAlarm(enabled: true));
+  test('a failed refresh keeps the last read as the offline state', () async {
+    final f = AlarmsFixture();
     await f.controller.load();
+    f.strap.silentLists = 1;
+
+    await f.controller.load();
+
     expect(f.controller.state, StrapAlarmsPageState.strapOffline);
+    expect(f.controller.alarms, hasLength(3));
+  });
+
+  test('a disconnected strap with a last read is the offline state', () async {
+    final f = AlarmsFixture();
+    await f.controller.load();
+    f.bandRx.value = unlinked;
+
+    expect(f.controller.state, StrapAlarmsPageState.strapOffline);
+  });
+
+  test('a link state change does not read again', () async {
+    final f = AlarmsFixture();
+    await f.controller.load();
+    final lists = f.strap.opcodeCount(0x09);
+    f.bandRx.value = const BandSessionSnapshot(
+      linkState: BandLinkState.error,
+      failure: BandFailure.linkLost,
+    );
+
+    expect(f.strap.opcodeCount(0x09), lists);
   });
 
   test('connect asks the strap then reads again', () async {
-    f = AlarmsFixture(bandState: unlinked);
-    when(
-      () => f.sleep.fetchWakeAlarm(),
-    ).thenAnswer((_) async => const StrapWakeAlarm(enabled: true));
+    final f = AlarmsFixture(bandState: unlinked);
     await f.controller.load();
+    final lists = f.strap.opcodeCount(0x09);
+
     await f.controller.connect();
-    verify(() => f.sync.manualSync()).called(1);
-    verify(() => f.sleep.fetchWakeAlarm()).called(2);
-    expect(f.controller.state, StrapAlarmsPageState.strapOffline);
+
+    expect(f.connectCalls, 1);
+    expect(f.strap.opcodeCount(0x09), greaterThan(lists));
   });
 
   test('the edit sheet is the add or edit state', () async {
+    final f = AlarmsFixture();
     await f.controller.load();
     f.controller.openAlarm();
     expect(f.controller.state, StrapAlarmsPageState.addOrEdit);
@@ -97,6 +111,7 @@ void main() {
   });
 
   test('the delete all confirmation is its own state', () async {
+    final f = AlarmsFixture();
     await f.controller.load();
     f.controller.askDeleteAll();
     expect(f.controller.state, StrapAlarmsPageState.deleteAllConfirm);
@@ -104,252 +119,132 @@ void main() {
     expect(f.controller.state, StrapAlarmsPageState.list);
   });
 
-  test('a landed write shows saved, then the list again', () async {
+  test('a toggle writes the enabled bit and shows saved', () async {
+    final f = AlarmsFixture();
     await f.controller.load();
-    final ok = await f.controller.setAlarmEnabled(true);
+
+    final ok = await f.controller.toggleAlarm(f.controller.alarms[1]);
+
     expect(ok, isTrue);
     expect(f.controller.state, StrapAlarmsPageState.saved);
-    expect(f.settings.enabled.value, isTrue);
+    expect(f.controller.alarms[1].enabled, isFalse);
+    expect(hexOf(f.strap.writes.single), '07 01 00 01 08 00 60 00 00 00 01 00');
     f.controller.dismissSaved();
     expect(f.controller.state, StrapAlarmsPageState.list);
   });
 
-  test('a running write is the saving state', () async {
-    await f.controller.load();
-    final write = f.controller.setAlarmEnabled(true);
-    expect(f.controller.state, StrapAlarmsPageState.saving);
-    await write;
-  });
-
-  test('a second tap while writing is refused', () async {
-    await f.controller.load();
-    final first = f.controller.setAlarmEnabled(true);
-    final second = await f.controller.setAlarmEnabled(false);
-    expect(second, isFalse);
-    await first;
-    expect(f.settings.enabled.value, isTrue);
-  });
-
   test(
-    'a failed write keeps the value and retry sends the same write',
+    'a running write is the saving state and a second tap is refused',
     () async {
-      final failing = RecordingSettingsPlatform()..failWrites = true;
-      f = AlarmsFixture(store: await openRecordingSettings(failing));
+      final f = AlarmsFixture();
       await f.controller.load();
-      final ok = await f.controller.setAlarmEnabled(true);
-      expect(ok, isFalse);
-      expect(f.controller.state, StrapAlarmsPageState.saveFailed);
-      expect(f.settings.enabled.value, isFalse);
+      f.strap.gate = Completer<void>();
 
-      failing.failWrites = false;
-      final retried = await f.controller.retrySave();
-      expect(retried, isTrue);
-      expect(f.settings.enabled.value, isTrue);
+      final first = f.controller.toggleAlarm(f.controller.alarms[1]);
+      expect(f.controller.state, StrapAlarmsPageState.saving);
+      final second = await f.controller.toggleAlarm(f.controller.alarms[2]);
+      expect(second, isFalse);
+      f.strap.gate!.complete();
+      await first;
+
+      expect(f.strap.writes, hasLength(1));
     },
   );
 
-  test('an older read never replaces a newer one', () async {
-    final first = Completer<StrapWakeAlarm>();
-    final second = Completer<StrapWakeAlarm>();
-    var calls = 0;
-    when(() => f.sleep.fetchWakeAlarm()).thenAnswer((_) {
-      calls++;
-      return calls == 1 ? first.future : second.future;
-    });
-    final slow = f.controller.load();
-    final fast = f.controller.load();
-    second.complete(const StrapWakeAlarm(enabled: false));
-    await fast;
-    first.complete(const StrapWakeAlarm(enabled: true));
-    await slow;
-    expect(f.controller.strapEnabled, isFalse);
+  test(
+    'a refused write is the save failed state and retry sends it again',
+    () async {
+      final f = AlarmsFixture();
+      await f.controller.load();
+      f.strap.writeStatus = 2;
+
+      final ok = await f.controller.toggleAlarm(f.controller.alarms[1]);
+      expect(ok, isFalse);
+      expect(f.controller.state, StrapAlarmsPageState.saveFailed);
+      expect(f.controller.alarms[1].enabled, isTrue);
+
+      f.strap.writeStatus = 1;
+      final retried = await f.controller.retrySave();
+      expect(retried, isTrue);
+      expect(f.controller.alarms[1].enabled, isFalse);
+    },
+  );
+
+  test('a new alarm is added in the first free slot', () async {
+    final f = AlarmsFixture();
+    await f.controller.load();
+
+    final ok = await f.controller.saveAlarm(time: '06:45', daysMask: '1010101');
+
+    expect(ok, isTrue);
+    expect(f.controller.lastSavedIndex.value, 3);
+    expect(f.controller.alarms.map((alarm) => alarm.time), contains('06:45'));
+  });
+
+  test('a retry after a lost add reply does not add a second alarm', () async {
+    final f = AlarmsFixture(seeds: const []);
+    await f.controller.load();
+    f.strap
+      ..loseReplyTo.add(0x03)
+      ..silentListsAfterNextWrite = 1;
+
+    final first = await f.controller.saveAlarm(
+      time: '07:30',
+      daysMask: '1111100',
+    );
+    expect(first, isFalse);
+    expect(f.controller.state, StrapAlarmsPageState.saveFailed);
+
+    final retried = await f.controller.retrySave();
+
+    expect(retried, isTrue);
+    expect(f.strap.opcodeCount(0x03), 1);
+    expect(f.controller.alarms, hasLength(1));
+  });
+
+  test(
+    'an edit keeps the strap\'s own repeat mask when the days are unchanged',
+    () async {
+      final f = AlarmsFixture(seeds: const []);
+      f.strap.put(0, mask: 0x80, hour: 7, minute: 0);
+      await f.controller.load();
+
+      final ok = await f.controller.saveAlarm(
+        index: 0,
+        time: '07:15',
+        daysMask: f.controller.alarms.first.daysMask,
+      );
+
+      expect(ok, isTrue);
+      expect(f.controller.alarms.first.repeatMask, 0x80);
+      expect(f.controller.alarms.first.time, '07:15');
+    },
+  );
+
+  test('an edit of the days rewrites the repeat mask', () async {
+    final f = AlarmsFixture();
+    await f.controller.load();
+
+    await f.controller.saveAlarm(index: 0, time: '06:30', daysMask: '1000001');
+
+    expect(f.controller.alarms.first.repeatMask, 0x41);
+  });
+
+  test('delete removes one alarm and delete all removes every alarm', () async {
+    final f = AlarmsFixture();
+    await f.controller.load();
+
+    await f.controller.deleteAlarm(f.controller.alarms.first);
+    expect(f.controller.alarms, hasLength(2));
+
+    await f.controller.confirmDeleteAll();
+    expect(f.controller.alarms, isEmpty);
+    expect(f.controller.state, StrapAlarmsPageState.saved);
   });
 
   test('the read age is the shared relative form', () async {
+    final f = AlarmsFixture();
     await f.controller.load();
     expect(f.controller.readAgo, 'just now');
-
-    var clock = alarmsNow;
-    final page = StrapAlarmsController(
-      sleep: f.sleep,
-      settings: f.settings,
-      alarms: f.alarms,
-      band: f.band,
-      sync: f.sync,
-      now: () => clock,
-    );
-    await page.load();
-    clock = DateTime.utc(2026, 12, 11, 11);
-    expect(page.readAgo, '2h ago');
-  });
-
-  test('the phone choice is drawn from storage', () async {
-    await f.settings.setTime('07:15');
-    await f.settings.setDaysMask('1111100');
-    await f.controller.load();
-    expect(f.controller.time, '07:15');
-    expect(f.controller.days, [true, true, true, true, true, false, false]);
-  });
-
-  test('delete all turns the alarm off and clears the days', () async {
-    await f.settings.setEnabled(true);
-    await f.settings.setDaysMask('1111100');
-    await f.controller.load();
-    await f.controller.confirmDeleteAll();
-    expect(f.settings.enabled.value, isFalse);
-    expect(f.settings.daysMask.value, '0000000');
-  });
-
-  test('a save stores the time and the days', () async {
-    await f.controller.load();
-    final ok = await f.controller.saveAlarm(time: '06:45', daysMask: '1010101');
-    expect(ok, isTrue);
-    expect(f.settings.time.value, '06:45');
-    expect(f.settings.daysMask.value, '1010101');
-  });
-
-  test('a read over a failed link settles into the failed state', () async {
-    when(() => f.sleep.fetchWakeAlarm()).thenThrow(StateError('read'));
-    await f.controller.load();
-    expect(f.controller.state, StrapAlarmsPageState.readFailed);
-    expect(f.controller.strapEnabled, isNull);
-    expect(f.controller.onStrap, isTrue);
-    expect(f.controller.readAgo, isNull);
-  });
-
-  test('a link state change does not rerun the read', () async {
-    await f.controller.load();
-    f.bandRx.value = const BandSessionSnapshot(
-      linkState: BandLinkState.error,
-      failure: BandFailure.linkLost,
-    );
-    expect(f.controller.state, StrapAlarmsPageState.strapOffline);
-    verify(() => f.sleep.fetchWakeAlarm()).called(1);
-  });
-
-  test('no alarm slot is the empty state', () async {
-    when(
-      () => f.alarms.fetch(),
-    ).thenAnswer((_) async => const StrapAlarmSlots(slots: []));
-    await f.controller.load();
-    expect(f.controller.state, StrapAlarmsPageState.empty);
-    expect(f.controller.slotRows, isEmpty);
-  });
-
-  test('the wake slot draws the phone choice, not the fixture', () async {
-    await f.settings.setTime('07:15');
-    await f.settings.setDaysMask('1111100');
-    await f.controller.load();
-    final rows = f.controller.slotRows;
-    expect(rows, hasLength(3));
-    expect(rows.first.time, '07:15');
-    expect(rows.first.daysMask, '1111100');
-    expect(rows[1].time, '08:00');
-  });
-
-  test('toggling a wake slot writes the phone choice', () async {
-    when(
-      () => f.alarms.setSlotEnabled('slot-2', any()),
-    ).thenAnswer((_) async => alarmSlots);
-    await f.controller.load();
-    final ok = await f.controller.toggleSlot(f.controller.slotRows[1]);
-    expect(ok, isTrue);
-    verify(() => f.alarms.setSlotEnabled('slot-2', false)).called(1);
-  });
-
-  test('toggling the wake slot writes the phone switch', () async {
-    await f.controller.load();
-    final ok = await f.controller.toggleSlot(f.controller.slotRows.first);
-    expect(ok, isTrue);
-    expect(f.settings.enabled.value, isTrue);
-    verifyNever(() => f.alarms.setSlotEnabled(any(), any()));
-  });
-
-  test('saving a slot writes it, a missing id writes nothing', () async {
-    when(() => f.alarms.saveSlot(any())).thenAnswer((_) async => alarmSlots);
-    await f.controller.load();
-    final ok = await f.controller.saveSlot(
-      id: 'slot-3',
-      time: '07:00',
-      daysMask: '1010101',
-    );
-    expect(ok, isTrue);
-    final saved =
-        verify(() => f.alarms.saveSlot(captureAny())).captured.single
-            as StrapAlarmSlot;
-    expect(saved.id, 'slot-3');
-    expect(saved.time, '07:00');
-    expect(saved.daysMask, '1010101');
-
-    final missing = await f.controller.saveSlot(
-      id: 'x',
-      time: '07:00',
-      daysMask: '1010101',
-    );
-    expect(missing, isFalse);
-  });
-
-  test(
-    'deleting a slot leaves the alarm service, the wake slot turns off',
-    () async {
-      when(
-        () => f.alarms.deleteSlot(any()),
-      ).thenAnswer((_) async => alarmSlots);
-      await f.controller.load();
-      await f.controller.deleteSlot(f.controller.slotRows[2]);
-      verify(() => f.alarms.deleteSlot('slot-3')).called(1);
-      await f.controller.deleteSlot(f.controller.slotRows.first);
-      expect(f.settings.enabled.value, isFalse);
-      verifyNever(() => f.alarms.deleteSlot('slot-1'));
-    },
-  );
-
-  test('delete all clears the phone choice and every slot', () async {
-    when(
-      () => f.alarms.deleteAll(),
-    ).thenAnswer((_) async => const StrapAlarmSlots(slots: []));
-    await f.settings.setEnabled(true);
-    await f.controller.load();
-    await f.controller.confirmDeleteAll();
-    expect(f.settings.enabled.value, isFalse);
-    expect(f.settings.daysMask.value, '0000000');
-    verify(() => f.alarms.deleteAll()).called(1);
-  });
-
-  test(
-    'a failed slot write keeps the slots and retries the same write',
-    () async {
-      var fail = true;
-      when(() => f.alarms.setSlotEnabled('slot-2', any())).thenAnswer((
-        _,
-      ) async {
-        if (fail) throw StateError('write');
-        return alarmSlots;
-      });
-      await f.controller.load();
-      final ok = await f.controller.toggleSlot(f.controller.slotRows[1]);
-      expect(ok, isFalse);
-      expect(f.controller.state, StrapAlarmsPageState.saveFailed);
-      expect(f.controller.slotRows[1].enabled, isTrue);
-
-      fail = false;
-      final retried = await f.controller.retrySave();
-      expect(retried, isTrue);
-      verify(() => f.alarms.setSlotEnabled('slot-2', false)).called(2);
-    },
-  );
-
-  test('a second slot write while one runs is refused', () async {
-    final pending = Completer<StrapAlarmSlots>();
-    when(
-      () => f.alarms.setSlotEnabled('slot-2', any()),
-    ).thenAnswer((_) => pending.future);
-    await f.controller.load();
-    final first = f.controller.toggleSlot(f.controller.slotRows[1]);
-    final second = await f.controller.toggleSlot(f.controller.slotRows[2]);
-    expect(second, isFalse);
-    pending.complete(alarmSlots);
-    await first;
-    verifyNever(() => f.alarms.setSlotEnabled('slot-3', any()));
   });
 }

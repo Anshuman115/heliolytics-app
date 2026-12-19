@@ -3,7 +3,7 @@
 import 'package:intl/intl.dart';
 
 import 'package:heliolytics/app/core/ist_time.dart';
-import 'package:heliolytics/app/data/models/strap_alarm_slots.dart';
+import 'package:heliolytics/app/data/models/strap_alarm.dart';
 
 /// The words the Alarms page puts around its numbers.
 abstract final class StrapAlarmsCopy {
@@ -38,6 +38,7 @@ abstract final class StrapAlarmsCopy {
   static const String connecting = 'Connecting\u2026';
   static const String lastRead = 'last read';
   static const String newBadge = 'new';
+  static const String once = 'Once';
 
   static const String couldNotRead = "Couldn't read strap";
   static const String didNotAnswer = "It didn't answer.";
@@ -90,7 +91,7 @@ abstract final class StrapAlarmsCopy {
       for (var index = 0; index < 7; index++)
         if (flag(index).isNotEmpty) flag(index),
     ];
-    if (picked.isEmpty) return '';
+    if (picked.isEmpty) return once;
     if (picked.length == 5 && mask == '1111100') return 'Weekdays';
     if (picked.length == 2 && mask == '0000011') return 'Weekends';
     if (picked.length == 7) return 'Every day';
@@ -103,7 +104,7 @@ abstract final class StrapAlarmsCopy {
 
   /// `next \u00b7 Tue` for the next enabled alarm after [now], or just
   /// `next` when its repeat days are empty.
-  static String nextChip(List<StrapAlarmSlot> slots, DateTime now) {
+  static String nextChip(List<StrapAlarm> slots, DateTime now) {
     final next = nextAlarm(slots, now);
     if (next == null) return 'next';
     final (slot, days) = next;
@@ -128,21 +129,24 @@ abstract final class StrapAlarmsCopy {
   }
 
   /// The next enabled alarm and its days ahead of [now] in IST.
-  static (StrapAlarmSlot, List<bool>)? nextAlarm(
-    List<StrapAlarmSlot> slots,
+  static (StrapAlarm, List<bool>)? nextAlarm(
+    List<StrapAlarm> slots,
     DateTime now,
   ) {
     final at = istWallClock(now);
-    (StrapAlarmSlot, List<bool>, Duration)? best;
+    (StrapAlarm, List<bool>, Duration)? best;
     for (final slot in slots) {
       if (!slot.enabled) continue;
       final days = daysOf(slot.daysMask);
+      // An alarm with no repeat day rings once, the next time its clock
+      // time comes.
+      final oneShot = !days.contains(true);
       final parts = slot.time.split(':');
       final hour = int.tryParse(parts.first) ?? 0;
       final minute = parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0;
       for (var ahead = 0; ahead <= 7; ahead++) {
         final day = at.add(Duration(days: ahead));
-        if (!days[day.weekday - 1]) continue;
+        if (!oneShot && !days[day.weekday - 1]) continue;
         final due = DateTime.utc(day.year, day.month, day.day, hour, minute);
         if (ahead == 0 && !due.isAfter(at)) continue;
         final wait = due.difference(at);

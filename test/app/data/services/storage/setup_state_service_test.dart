@@ -10,6 +10,7 @@ import '../../../../support/fake_band_radio.dart';
 import '../../../../support/fake_band_scanner.dart';
 import '../../../../support/memory_store.dart';
 import '../../../../support/memory_settings.dart';
+import '../../../../support/strap_state_cleaner_support.dart';
 
 const _key = '4a9f22b1c0d38e7f5a162c9b44de10f2';
 
@@ -29,6 +30,10 @@ void main() {
         auth: AuthKeyStorage(store: store, settings: testSettings),
         radio: FakeBandRadio(),
         scanner: FakeBandScanner(),
+      ),
+      strapState: cleanerFor(
+        AuthKeyStorage(store: store, settings: testSettings),
+        testSettings,
       ),
       onboardingDone: false,
       hasKey: false,

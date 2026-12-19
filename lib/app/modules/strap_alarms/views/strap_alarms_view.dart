@@ -10,7 +10,7 @@ import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
-import 'package:heliolytics/app/data/models/strap_alarm_slots.dart';
+import 'package:heliolytics/app/data/models/strap_alarm.dart';
 import 'package:heliolytics/app/modules/strap/views/strap_header.dart';
 import 'package:heliolytics/app/modules/strap_alarms/controllers/strap_alarms_controller.dart';
 import 'package:heliolytics/app/modules/strap_alarms/views/strap_alarms_copy.dart';
@@ -93,7 +93,7 @@ class StrapAlarmsView extends GetView<StrapAlarmsController> {
               if (sheet)
                 _EditSheet(
                   key: ValueKey<String>(
-                    'sheet-${controller.editingSlotId.value ?? 'new'}',
+                    'sheet-${controller.editingIndex.value ?? 'new'}',
                   ),
                   controller: controller,
                   state: state,
@@ -233,7 +233,7 @@ class _Hero extends StatelessWidget {
     final (String hero, String chip) = switch (state) {
       StrapAlarmsPageState.allOff => (
         StrapAlarmsCopy.offHero,
-        StrapAlarmsCopy.silent(controller.slotRows.length),
+        StrapAlarmsCopy.silent(controller.alarms.length),
       ),
       StrapAlarmsPageState.empty => (
         StrapAlarmsCopy.noneHero,
@@ -247,7 +247,7 @@ class _Hero extends StatelessWidget {
         _heroTime(),
         StrapAlarmsCopy.lastRead,
       ),
-      _ => (_heroTime(), StrapAlarmsCopy.nextChip(controller.slotRows, _now())),
+      _ => (_heroTime(), StrapAlarmsCopy.nextChip(controller.alarms, _now())),
     };
     final chipDays = _chipDays();
     return Column(
@@ -343,12 +343,12 @@ class _Hero extends StatelessWidget {
   bool get chipIconOffline => state == StrapAlarmsPageState.strapOffline;
 
   String _heroTime() {
-    final next = StrapAlarmsCopy.nextAlarm(controller.slotRows, _now());
+    final next = StrapAlarmsCopy.nextAlarm(controller.alarms, _now());
     if (next != null) return next.$1.time;
-    final enabled = controller.slotRows.where((slot) => slot.enabled);
+    final enabled = controller.alarms.where((slot) => slot.enabled);
     if (enabled.isNotEmpty) return enabled.first.time;
-    final rows = controller.slotRows;
-    return rows.isEmpty ? controller.time : rows.first.time;
+    final rows = controller.alarms;
+    return rows.isEmpty ? StrapAlarmsCopy.noneHero : rows.first.time;
   }
 
   String _sub() => switch (state) {
@@ -364,7 +364,7 @@ class _Hero extends StatelessWidget {
         state == StrapAlarmsPageState.reading) {
       return '';
     }
-    final next = StrapAlarmsCopy.nextAlarm(controller.slotRows, _now());
+    final next = StrapAlarmsCopy.nextAlarm(controller.alarms, _now());
     if (next == null) return '';
     return StrapAlarmsCopy.daysLabel(next.$1.daysMask);
   }
@@ -449,18 +449,20 @@ class _Card extends StatelessWidget {
               ),
             ),
           ] else
-            for (final slot in controller.slotRows)
+            for (final slot in controller.alarms)
               _AlarmRow(
                 slot: slot,
                 fresh:
                     state == StrapAlarmsPageState.saved &&
-                    slot.id == controller.slotRows.first.id,
+                    slot.index == controller.lastSavedIndex.value,
                 dimmed: offline,
                 enabled: !offline,
                 onToggle: offline
                     ? null
-                    : () => unawaited(controller.toggleSlot(slot)),
-                onTap: offline ? null : () => controller.openAlarm(id: slot.id),
+                    : () => unawaited(controller.toggleAlarm(slot)),
+                onTap: offline
+                    ? null
+                    : () => controller.openAlarm(index: slot.index),
               ),
         ],
       ),
@@ -489,7 +491,7 @@ class _AlarmRow extends StatelessWidget {
     required this.onTap,
   });
 
-  final StrapAlarmSlot slot;
+  final StrapAlarm slot;
   final bool fresh;
   final bool dimmed;
   final bool enabled;
@@ -712,16 +714,16 @@ class _EditSheetState extends State<_EditSheet> {
   void initState() {
     super.initState();
     final controller = widget.controller;
-    final id = controller.editingSlotId.value;
-    final slot = id == null
+    final index = controller.editingIndex.value;
+    final slot = index == null
         ? null
-        : controller.slotRows.where((row) => row.id == id).firstOrNull;
-    final time = slot?.time ?? controller.time;
+        : controller.alarms.where((row) => row.index == index).firstOrNull;
+    final time = slot?.time ?? StrapAlarmsController.draftTime;
     final parts = time.split(':');
     _hour = int.tryParse(parts.first) ?? 6;
     _minute = parts.length > 1 ? int.tryParse(parts[1]) ?? 30 : 30;
     _days = slot == null
-        ? List<bool>.from(controller.days)
+        ? StrapAlarmsCopy.daysOf(StrapAlarmsController.draftDaysMask)
         : StrapAlarmsCopy.daysOf(slot.daysMask);
   }
 
@@ -736,10 +738,12 @@ class _EditSheetState extends State<_EditSheet> {
     final colors = context.td;
     final saving = widget.state == StrapAlarmsPageState.saving;
     final failed = widget.state == StrapAlarmsPageState.saveFailed;
-    final editingId = controller.editingSlotId.value;
-    final slot = editingId == null
+    final editingIndex = controller.editingIndex.value;
+    final slot = editingIndex == null
         ? null
-        : controller.slotRows.where((row) => row.id == editingId).firstOrNull;
+        : controller.alarms
+              .where((row) => row.index == editingIndex)
+              .firstOrNull;
     return PopScope(
       canPop: false,
       child: Stack(
@@ -973,16 +977,17 @@ class _EditSheetState extends State<_EditSheet> {
 
   Future<void> _save() async {
     final controller = widget.controller;
-    final id = controller.editingSlotId.value;
-    final ok = id == null
-        ? await controller.saveAlarm(time: _time, daysMask: _mask)
-        : await controller.saveSlot(id: id, time: _time, daysMask: _mask);
+    final ok = await controller.saveAlarm(
+      index: controller.editingIndex.value,
+      time: _time,
+      daysMask: _mask,
+    );
     if (ok && mounted) controller.closeAlarm();
   }
 
-  Future<void> _delete(StrapAlarmSlot slot) async {
+  Future<void> _delete(StrapAlarm slot) async {
     final controller = widget.controller;
-    final ok = await controller.deleteSlot(slot);
+    final ok = await controller.deleteAlarm(slot);
     if (ok && mounted) controller.closeAlarm();
   }
 }

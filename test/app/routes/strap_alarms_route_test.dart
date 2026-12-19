@@ -6,8 +6,6 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/td_theme.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
-import 'package:heliolytics/app/data/services/health/sleep_service.dart';
-import 'package:heliolytics/app/data/services/storage/wake_buzz_storage.dart';
 import 'package:heliolytics/app/data/services/strap/alarms/strap_alarm_service.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
@@ -28,12 +26,9 @@ void main() {
     tester,
   ) async {
     final fixture = AlarmsFixture();
-    Get.put<SleepService>(fixture.sleep, permanent: true);
-    Get.put<WakeBuzzStorage>(fixture.settings, permanent: true);
     Get.put<StrapAlarmService>(fixture.alarms, permanent: true);
     Get.put<BandSessionService>(fixture.band, permanent: true);
     Get.put<SyncOrchestratorService>(fixture.sync, permanent: true);
-    await fixture.seedWake();
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(800, 1600);
     addTearDown(tester.view.reset);

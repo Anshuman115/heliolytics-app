@@ -26,6 +26,7 @@ void main() {
   late MockNotificationPermission notifications;
   late MockBandSessionService band;
   late MockVibrationPatternService patterns;
+  late MockWindDownDeliveryService delivery;
   late Rx<BandSessionSnapshot> snapshot;
   late WindDownReminderStorage settings;
 
@@ -52,6 +53,7 @@ void main() {
     notifications = MockNotificationPermission();
     band = MockBandSessionService();
     patterns = MockVibrationPatternService();
+    delivery = windDownDeliveryMock();
     snapshot = bandSnapshot();
     settings = reminderStorage();
     when(() => sleep.fetchPlan()).thenAnswer((_) async => planFixture());
@@ -78,6 +80,7 @@ void main() {
       notifications: notifications,
       band: band,
       patterns: patterns,
+      delivery: delivery,
       today: () => sleepToday,
     );
     await controller.load();
@@ -234,6 +237,7 @@ void main() {
       notifications: notifications,
       band: band,
       patterns: patterns,
+      delivery: delivery,
       today: () => day,
     );
     final saturday = await loaded();
@@ -262,6 +266,7 @@ void main() {
       notifications: notifications,
       band: band,
       patterns: patterns,
+      delivery: delivery,
       today: () => '2026-12-06',
     );
     await controller.load();
@@ -417,5 +422,25 @@ void main() {
   test('a trailing on step appends a 0 ms off', () {
     expect(VibrationPattern.forBuzz(const [1200])!.onOffMs, [1200, 0]);
     expect(VibrationPattern.forBuzz(const []), isNull);
+  });
+
+  test(
+    'a load asks the delivery service to bring both reminders up to date',
+    () async {
+      await loaded();
+
+      verify(() => delivery.sync()).called(1);
+    },
+  );
+
+  test('allowing notifications asks the delivery service again', () async {
+    final controller = await loaded(granted: false);
+    clearInteractions(delivery);
+    when(() => notifications.request()).thenAnswer((_) async => true);
+    when(() => notifications.isGranted()).thenAnswer((_) async => true);
+
+    await controller.requestNotifications();
+
+    verify(() => delivery.sync()).called(greaterThanOrEqualTo(1));
   });
 }

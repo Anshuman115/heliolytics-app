@@ -212,6 +212,7 @@ String syncTraceLeaseFor(BandSessionOp op) => switch (op) {
   BandSessionOp.motorProof => 'motor_proof',
   BandSessionOp.bandAlerts => 'band_alerts',
   BandSessionOp.strapConfig => 'strap_config',
+  BandSessionOp.alarms => 'alarms',
   BandSessionOp.dump => 'dump',
   BandSessionOp.restart => 'restart',
 };

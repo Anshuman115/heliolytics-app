@@ -4,7 +4,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/td_toggle.dart';
@@ -13,6 +12,7 @@ import 'package:heliolytics/app/modules/strap_alarms/views/strap_alarms_view.dar
 
 import '../../../../app/core/support/component_harness.dart';
 import '../../../../support/getx_test_helpers.dart';
+import '../../../../support/fake_alarm_strap.dart';
 import '../strap_alarms_test_support.dart';
 
 Future<AlarmsFixture> _pump(
@@ -20,7 +20,6 @@ Future<AlarmsFixture> _pump(
   AlarmsFixture fixture, {
   TdMode mode = TdMode.light,
 }) async {
-  await fixture.seedWake();
   fixture.put();
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(360, 760);
@@ -67,11 +66,7 @@ void main() {
   testWidgets('all off shows Off, the silent chip and sleeping in', (
     tester,
   ) async {
-    final fixture = AlarmsFixture(slotsValue: allOffSlots());
-    await _pump(tester, fixture);
-    // The wake slot's switch comes from the phone choice, seeded on.
-    await fixture.settings.setEnabled(false);
-    await tester.pumpAndSettle();
+    await _pump(tester, AlarmsFixture(seeds: allOffSeeds));
     expect(find.text('Off'), findsOneWidget);
     expect(find.text('3 silent'), findsOneWidget);
     expect(find.text('Nothing will buzz.'), findsOneWidget);
@@ -81,7 +76,7 @@ void main() {
   testWidgets('empty shows None, the empty card and nothing set', (
     tester,
   ) async {
-    await _pump(tester, AlarmsFixture(slotsValue: noSlots));
+    await _pump(tester, AlarmsFixture(seeds: const []));
     expect(find.text('None'), findsOneWidget);
     expect(find.text('no alarms'), findsOneWidget);
     expect(find.text('Add one to wake softly.'), findsOneWidget);
@@ -92,8 +87,7 @@ void main() {
   testWidgets('reading shows skeletons and the reading strap line', (
     tester,
   ) async {
-    final fixture = AlarmsFixture(readGate: true)..wakeCompleter = Completer();
-    await fixture.seedWake();
+    final fixture = AlarmsFixture()..strap.gate = Completer<void>();
     fixture.put();
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(360, 760);
@@ -114,14 +108,14 @@ void main() {
     expect(find.text('ON THE STRAP'), findsOneWidget);
     expect(find.text('Reading\u2026'), findsOneWidget);
     expect(find.text('Reading strap\u2026'), findsOneWidget);
-    fixture.wakeCompleter!.complete(wakeOn);
+    fixture.strap.gate!.complete();
     await tester.pumpAndSettle();
   });
 
   testWidgets('read failed shows the banner, missing rows and no answer', (
     tester,
   ) async {
-    await _pump(tester, AlarmsFixture(readError: StateError('read')));
+    await _pump(tester, AlarmsFixture(unreadable: true));
     expect(find.text("Couldn't read strap"), findsOneWidget);
     expect(find.text("It didn't answer."), findsOneWidget);
     expect(find.text('Try again'), findsWidgets);
@@ -182,7 +176,7 @@ void main() {
     expect(find.text('quiet wake-up'), findsOneWidget);
   });
 
-  testWidgets('Save on a new alarm stores the wake choice once', (
+  testWidgets('Save on a new alarm adds one alarm to the strap', (
     tester,
   ) async {
     final fixture = await _pump(tester, AlarmsFixture());
@@ -191,8 +185,11 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(find.text('EDIT ALARM'), findsNothing);
-    expect(fixture.settings.time.value, '06:30');
-    expect(fixture.settings.daysMask.value, '1111100');
+    expect(fixture.strap.opcodeCount(0x03), 1);
+    expect(
+      hexOf(fixture.strap.writes.single),
+      '03 01 04 03 07 00 1f 00 00 00 01 00',
+    );
   });
 
   testWidgets('Delete all asks, then clears every alarm', (tester) async {
@@ -203,8 +200,8 @@ void main() {
     expect(find.text('Removes every alarm from the strap.'), findsOneWidget);
     await tester.tap(find.text('Delete all').last);
     await tester.pumpAndSettle();
-    expect(fixture.deleteAllCalls, 1);
-    expect(fixture.settings.enabled.value, isFalse);
+    expect(fixture.strap.opcodeCount(0x0b), 1);
+    expect(fixture.strap.records, isEmpty);
     expect(find.text('Delete all alarms?'), findsNothing);
   });
 
@@ -214,7 +211,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
-    expect(fixture.deleteAllCalls, 0);
+    expect(fixture.strap.opcodeCount(0x0b), 0);
     expect(find.text('Delete all alarms?'), findsNothing);
   });
 
@@ -222,28 +219,30 @@ void main() {
     final fixture = await _pump(tester, AlarmsFixture());
     await tester.tap(find.byType(TdToggle).at(1));
     await tester.pumpAndSettle();
-    expect(fixture.slotWrites, [(id: 'slot-2', enabled: false)]);
+    expect(fixture.strap.writes.single[1], 1);
+    expect(fixture.strap.writes.single[2], 0x00);
     expect(find.text('Alarm saved'), findsOneWidget);
   });
 
   testWidgets('a second toggle tap while saving sends once', (tester) async {
     final gate = Completer<void>();
-    final fixture = AlarmsFixture()..slotGate = gate;
+    final fixture = AlarmsFixture();
     await _pump(tester, fixture);
+    fixture.strap.gate = gate;
     await tester.tap(find.byType(TdToggle).at(1));
     await tester.pump();
     await tester.tap(find.byType(TdToggle).at(2));
     await tester.pump();
-    expect(fixture.slotWrites, hasLength(1));
     gate.complete();
     await tester.pumpAndSettle();
+    expect(fixture.strap.writes, hasLength(1));
     expect(find.text('Alarm saved'), findsOneWidget);
   });
 
   testWidgets('a failed save shows the error line and Retry resends', (
     tester,
   ) async {
-    final fixture = AlarmsFixture()..slotError = StateError('write');
+    final fixture = AlarmsFixture()..strap.writeStatus = 2;
     await _pump(tester, fixture);
     await tester.tap(find.text('08:00').last);
     await tester.pumpAndSettle();
@@ -251,19 +250,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text("Strap didn't answer."), findsOneWidget);
     expect(find.text('Retry'), findsOneWidget);
-    final before = fixture.slotSaves.length;
-    fixture.slotError = null;
+    final before = fixture.strap.writes.length;
+    fixture.strap.writeStatus = 1;
     await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
-    expect(fixture.slotSaves, hasLength(before + 1));
+    expect(fixture.strap.writes, hasLength(before + 1));
     expect(find.text("Strap didn't answer."), findsNothing);
   });
 
   testWidgets('Try again after a failed read reads again', (tester) async {
-    final fixture = AlarmsFixture(readError: StateError('read'));
+    final fixture = AlarmsFixture(unreadable: true);
     await _pump(tester, fixture);
-    fixture.readError = null;
-    // readError is captured in the stub below via the fixture field read.
+    fixture.strap.silentLists = 0;
     await tester.tap(find.text('Try again').last);
     await tester.pumpAndSettle();
     expect(find.text('quiet wake-up'), findsOneWidget);
@@ -287,13 +285,5 @@ void main() {
     await _pump(tester, AlarmsFixture(), mode: TdMode.dark);
     expect(find.text('quiet wake-up'), findsOneWidget);
     expect(find.text('Add alarm'), findsOneWidget);
-  });
-
-  testWidgets('toggling the wake slot writes the phone choice', (tester) async {
-    final fixture = await _pump(tester, AlarmsFixture());
-    await tester.tap(find.byType(TdToggle).first);
-    await tester.pumpAndSettle();
-    expect(fixture.settings.enabled.value, isFalse);
-    verifyNever(() => fixture.alarms.setSlotEnabled(any(), any()));
   });
 }

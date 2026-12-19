@@ -395,6 +395,31 @@ void main() {
       await controller.stopPair();
     });
 
+    test('a rescan keeps each strap\'s proximity readings', () async {
+      final harness = ManageStrapHarness();
+      final controller = harness.controller();
+      await controller.loaded;
+      await controller.startPair();
+      // Three readings at -90 and two at -60 put the median at -90 (far);
+      // a rescan that forgot them would read the next -60 alone as near.
+      for (final rssi in [-90, -90, -90, -60]) {
+        harness.scanHits.add([
+          BandScanHit(id: 'AA', name: 'Helio strap ..B71C', rssi: rssi),
+        ]);
+      }
+      await Future<void>.delayed(Duration.zero);
+      await controller.stopPair();
+
+      await controller.startPair();
+      harness.scanHits.add(const [
+        BandScanHit(id: 'AA', name: 'Helio strap ..B71C', rssi: -60),
+      ]);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(controller.candidates.single.near, isFalse);
+      await controller.stopPair();
+    });
+
     test('pairing saves the candidate and closes the sheet', () async {
       final harness = ManageStrapHarness();
       final controller = harness.controller();

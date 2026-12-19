@@ -1,7 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
-
-import '../../../../support/memory_asset_bundle.dart';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,7 +10,6 @@ import 'package:heliolytics/app/data/models/sleep_score.dart';
 import 'package:heliolytics/app/data/models/sleep_times.dart';
 import 'package:heliolytics/app/data/models/api_config.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
-import 'package:heliolytics/app/data/services/api/fixture_store.dart';
 import 'package:heliolytics/app/data/services/api/request_signer.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 
@@ -888,13 +884,6 @@ void main() {
       );
     });
 
-    test('reads the wake alarm from its capability fixture', () async {
-      final alarm = await _service(_mockDio().dio).fetchWakeAlarm();
-
-      expect(alarm.enabled, isTrue);
-      expect(alarm.onStrap, isTrue);
-    });
-
     test('parses a night\'s vitals and UTC series times', () async {
       final mocked = _mockDio();
       mocked.adapter.onGet(_vitalsRoute, (server) {
@@ -994,13 +983,4 @@ _MockedDio _mockDio() {
 }
 
 SleepService _service(Dio dio) =>
-    SleepService(_config(), dio: dio, signer: _fixedSigner())
-      ..fixtures = _fixtures();
-
-FixtureStore _fixtures() => FixtureStore(
-  bundle: MemoryAssetBundle({
-    for (final path in _assets) path: File(path).readAsStringSync(),
-  }),
-);
-
-const _assets = ['assets/fixtures/capabilities/strap-wake-alarm.json'];
+    SleepService(_config(), dio: dio, signer: _fixedSigner());

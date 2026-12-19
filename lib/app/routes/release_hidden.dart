@@ -3,11 +3,10 @@ import 'package:flutter/foundation.dart';
 import 'package:heliolytics/app/core/build_config.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
-/// Screens that only a fixture can fill: Alarms, HR alerts, Off-body reminder
-/// and Actions have no strap protocol yet, and Phone alert options reads its
+/// Screens that only a fixture can fill: HR alerts, Off-body reminder and
+/// Actions have no strap protocol yet, and Phone alert options reads its
 /// defaults from a capability fixture.
 const Set<String> _fixtureOnly = {
-  Routes.strapAlarms,
   Routes.strapHrAlerts,
   Routes.strapOffBody,
   Routes.strapActions,

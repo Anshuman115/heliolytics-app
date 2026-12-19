@@ -6,71 +6,67 @@ import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
-import 'package:heliolytics/app/data/models/sleep_plan.dart';
-import 'package:heliolytics/app/data/models/strap_wake_alarm.dart';
-import 'package:heliolytics/app/data/models/wake_buzz_pattern.dart';
-import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/models/strap_alarm.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
-import 'package:heliolytics/app/data/services/health/sleep_service.dart';
-import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
-import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/data/services/storage/wake_buzz_storage.dart';
+import 'package:heliolytics/app/data/services/strap/alarms/strap_alarm_service.dart';
+import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 
 /// The wake buzz states OpenPencil draws, in priority order.
 enum WakeBuzzPageState {
-  /// The plan read has not answered yet.
-  loading,
+  /// The strap's alarms are being read and none has been read yet.
+  reading,
 
-  /// The plan read failed and the alarm follows the plan.
-  failed,
+  /// No read has succeeded: the strap did not answer or cannot be reached.
+  notRead,
 
-  /// The alarm is off.
-  off,
-
-  /// The alarm is on, but the strap is not reachable, so it is not on the
-  /// strap.
+  /// The strap does not answer now; the last read stays on screen.
   strapLost,
 
-  /// The alarm is on and the strap holds it.
+  /// The strap answered and holds no alarm.
+  noAlarms,
+
+  /// The named alarm is off.
+  off,
+
+  /// The named alarm is on.
   on,
 }
 
-/// Sleep › Wake buzz: the alarm choice kept on the phone, the plan it follows
-/// and whether the strap holds it.
+/// Sleep › Wake buzz: one of the strap's alarms, named on the page. Buzz at
+/// the time is that alarm's enabled bit and smart wake is that alarm's own
+/// flag, both read from the strap. There is no global wake switch and the
+/// phone keeps only which alarm the page is about.
 ///
-/// The page state priority is: loading, failed (only while the alarm follows
-/// the plan, because the time then comes from it), off, strap lost (the alarm
-/// is on but the strap is not connected or does not hold it), on.
+/// The page state priority is: reading, not read, strap lost (the last read
+/// stays), no alarms, off, on.
 class WakeBuzzController extends GetxController {
   WakeBuzzController({
-    required SleepService sleep,
     required NotesService notes,
     required WakeBuzzStorage settings,
+    required StrapAlarmService alarms,
     required BandSessionService band,
     String Function()? today,
-  }) : _sleep = sleep,
-       _notes = notes,
+  }) : _notes = notes,
        _settings = settings,
+       _alarms = alarms,
        _band = band,
        _today = today ?? todayDayKey;
 
   /// The row's hand note slot.
   static const String noteSlot = 'sleep.wake-buzz';
 
-  final SleepService _sleep;
   final NotesService _notes;
   final WakeBuzzStorage _settings;
+  final StrapAlarmService _alarms;
   final BandSessionService _band;
   final String Function() _today;
 
-  /// The plan whose wake times the alarm follows.
-  final Rxn<SleepPlan> plan = Rxn<SleepPlan>();
-
-  /// The strap alarm capability; null until it reads.
-  final Rxn<StrapWakeAlarm> alarm = Rxn<StrapWakeAlarm>();
-
-  /// The plan read's own state; the page draws no frame for it.
+  /// The alarm read's own state.
   final Rx<LoadStatus> status = LoadStatus.loading.obs;
+
+  /// True while a write runs; other edits wait.
+  final RxBool writing = false.obs;
 
   final Rxn<DayNotes> dayNotes = Rxn<DayNotes>();
 
@@ -78,165 +74,119 @@ class WakeBuzzController extends GetxController {
   /// publishes nothing.
   final RxString dayKey = ''.obs;
 
+  int _generation = 0;
+
   @override
   void onInit() {
     super.onInit();
     unawaited(load());
   }
 
-  /// Reads the plan, the strap alarm and the hand note in parallel. Only the
-  /// plan read decides the page state while the alarm follows it; the other
-  /// two log a failure and leave their values null.
+  /// Reads the strap's alarms and the hand note in parallel. A failed alarm
+  /// read leaves the last list, if any, and shows as not read or strap lost.
   Future<void> load() async {
     final day = _today();
     dayKey.value = day;
+    final generation = ++_generation;
     status.value = LoadStatus.loading;
     final notesFuture = _readNotes(day);
-    final alarmFuture = _readAlarm();
     try {
-      final read = await _sleep.fetchPlan();
-      if (day != dayKey.value) return;
-      plan.value = read;
-      status.value = LoadStatus.ready;
-    } on ApiException {
-      if (day != dayKey.value) return;
-      status.value = LoadStatus.failed;
-    } catch (error) {
-      if (day != dayKey.value) return;
-      AppLogger.instance.log(
-        'Wake buzz plan failed',
-        tag: 'wake_buzz',
-        error: error,
-      );
-      status.value = LoadStatus.failed;
-    }
-    if (day != dayKey.value) return;
-    await Future.wait([notesFuture, alarmFuture]);
-  }
-
-  void retry() => unawaited(load());
-
-  /// The page state OpenPencil names.
-  WakeBuzzPageState get pageState {
-    if (followPlan.value) {
-      switch (status.value) {
-        case LoadStatus.loading:
-          return WakeBuzzPageState.loading;
-        case LoadStatus.failed:
-          return WakeBuzzPageState.failed;
-        case LoadStatus.ready:
-          break;
-      }
-    }
-    if (!enabled.value) return WakeBuzzPageState.off;
-    if (strapLost) return WakeBuzzPageState.strapLost;
-    return WakeBuzzPageState.on;
-  }
-
-  RxBool get enabled => _settings.enabled;
-
-  RxBool get followPlan => _settings.followPlan;
-
-  Rx<WakeBuzzPattern> get pattern => _settings.pattern;
-
-  /// The pattern's on and off steps in milliseconds, as the row draws them.
-  List<int> get patternBars => _settings.pattern.value.barMs;
-
-  /// The buzz time: the plan's wake for today's day type while following the
-  /// plan, else the stored time.
-  String? get time => followPlan.value ? planWake : _settings.time.value;
-
-  /// The stored time, shown while the alarm does not follow the plan.
-  String get storedTime => _settings.time.value;
-
-  /// Editing the time waits while the alarm follows the plan.
-  bool get canEditTime => !followPlan.value;
-
-  /// The plan's wake time for today's day type.
-  String? get planWake {
-    final value = plan.value;
-    if (value == null) return null;
-    final weekday = dayKeyToDate(
-      dayKey.value.isEmpty ? _today() : dayKey.value,
-    ).weekday;
-    final weekend = weekday == DateTime.saturday || weekday == DateTime.sunday;
-    return weekend ? value.wakeWeekend : value.wakeWeekday;
-  }
-
-  /// The days the alarm repeats, Monday first, seven entries.
-  List<bool> get days {
-    final mask = followPlan.value
-        ? plan.value?.daysMask
-        : _settings.daysMask.value;
-    return [
-      for (var index = 0; index < WakeBuzzStorage.dayCount; index++)
-        mask != null && mask.length == WakeBuzzStorage.dayCount
-            ? mask[index] == '1'
-            : false,
-    ];
-  }
-
-  /// How many days of the week the alarm repeats.
-  int get repeatDays => days.where((day) => day).length;
-
-  /// True when the alarm repeats on every day.
-  bool get everyDay => repeatDays == WakeBuzzStorage.dayCount;
-
-  /// True when the strap has a live link.
-  bool get strapConnected => _band.snapshot.value.isConnected;
-
-  /// Whether the strap holds the alarm; true until the capability says else.
-  bool get onStrap => alarm.value?.onStrap ?? true;
-
-  /// The alarm is on but the strap does not hold it.
-  bool get strapLost => !strapConnected || !onStrap;
-
-  /// The server's hand note for this row, or null.
-  String? get note => dayNotes.value?.text(noteSlot);
-
-  Future<void> setEnabled(bool value) => _settings.setEnabled(value);
-
-  Future<void> setFollowPlan(bool value) => _settings.setFollowPlan(value);
-
-  /// Stores the buzz time; it waits while the alarm follows the plan.
-  Future<void> setTime(String value) async {
-    if (!canEditTime) return;
-    await _settings.setTime(value);
-  }
-
-  Future<void> setDaysMask(String value) async {
-    if (followPlan.value) return;
-    await _settings.setDaysMask(value);
-  }
-
-  /// Drops the alarm: the strap write waits for ticket 142, so the phone
-  /// choice is what changes.
-  Future<void> removeAlarm() => _settings.setEnabled(false);
-
-  /// Asks the strap to connect again, for the retry button on the strap lost
-  /// state. A failure is logged and leaves the state as it was.
-  Future<void> retryStrap() async {
-    try {
-      final lease = await _band.open(BandSessionOp.strapConfig);
-      lease.release();
-    } catch (error) {
-      AppLogger.instance.log(
-        'Wake buzz strap retry failed',
-        tag: 'wake_buzz',
-        error: error,
-      );
-    }
-  }
-
-  Future<void> _readAlarm() async {
-    try {
-      alarm.value = await _sleep.fetchWakeAlarm();
+      await _alarms.read();
+      if (generation == _generation) status.value = LoadStatus.ready;
     } catch (error) {
       AppLogger.instance.log(
         'Wake buzz alarm read failed',
         tag: 'wake_buzz',
         error: error,
       );
+      if (generation == _generation) status.value = LoadStatus.failed;
+    }
+    await notesFuture;
+  }
+
+  void retry() => unawaited(load());
+
+  /// The page state OpenPencil names.
+  WakeBuzzPageState get pageState {
+    final read = _alarms.list.value;
+    if (read == null) {
+      return status.value == LoadStatus.loading
+          ? WakeBuzzPageState.reading
+          : WakeBuzzPageState.notRead;
+    }
+    if (strapLost) return WakeBuzzPageState.strapLost;
+    final alarm = selected;
+    if (alarm == null) return WakeBuzzPageState.noAlarms;
+    return alarm.enabled ? WakeBuzzPageState.on : WakeBuzzPageState.off;
+  }
+
+  /// The alarms of the last read, sorted by time; empty before a read.
+  List<StrapAlarm> get alarms =>
+      _alarms.list.value?.alarms ?? const <StrapAlarm>[];
+
+  /// The alarm the page is about; see [WakeBuzzStorage.pick].
+  StrapAlarm? get selected => _settings.pick(_alarms.list.value);
+
+  /// Whether the page offers a choice: the strap holds more than one alarm.
+  bool get canChoose => alarms.length > 1;
+
+  /// Whether the strap can set smart wake on an alarm.
+  bool get smartWakeSupported =>
+      _alarms.list.value?.capabilities.smartWake ?? false;
+
+  /// The selected alarm's repeat days, Monday first, seven entries.
+  List<bool> get days {
+    final mask = selected?.daysMask;
+    return [
+      for (var index = 0; index < 7; index++)
+        mask != null && mask[index] == '1',
+    ];
+  }
+
+  /// True when the strap has a live link.
+  bool get strapConnected => _band.snapshot.value.isConnected;
+
+  /// The strap cannot be reached now, or the last refresh failed, while an
+  /// earlier read is on screen.
+  bool get strapLost => !strapConnected || status.value == LoadStatus.failed;
+
+  /// The server's hand note for this row, or null.
+  String? get note => dayNotes.value?.text(noteSlot);
+
+  /// Names [alarm] as the one the page is about.
+  Future<void> select(StrapAlarm alarm) => _settings.setAlarmIndex(alarm.index);
+
+  /// Buzz at the time: the selected alarm's enabled bit.
+  Future<void> setEnabled(bool value) {
+    final alarm = selected;
+    if (alarm == null) return Future<void>.value();
+    return _write(() => _alarms.setEnabled(alarm.index, value));
+  }
+
+  /// Smart wake for the selected alarm only.
+  Future<void> setSmartWake(bool value) {
+    final alarm = selected;
+    if (alarm == null || !smartWakeSupported) return Future<void>.value();
+    return _write(() => _alarms.setSmartWake(alarm.index, value));
+  }
+
+  /// Runs one write. A second call while one runs does nothing. A failure
+  /// reads the strap again, so the page shows what the strap holds.
+  Future<void> _write(Future<Object?> Function() write) async {
+    if (writing.value) return;
+    writing.value = true;
+    try {
+      await write();
+      status.value = LoadStatus.ready;
+    } catch (error) {
+      AppLogger.instance.log(
+        'Wake buzz write failed',
+        tag: 'wake_buzz',
+        error: error,
+      );
+      await load();
+    } finally {
+      writing.value = false;
     }
   }
 
