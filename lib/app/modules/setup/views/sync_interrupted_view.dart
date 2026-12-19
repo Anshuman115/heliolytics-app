@@ -24,8 +24,8 @@ class SyncInterruptedView extends GetView<SyncInterruptedController> {
       state: TdDayState.off,
       child: Obx(
         () => SetupWizardLayout(
-          stepLabel: 'STEP 5 OF 5',
-          activeSegment: 5,
+          stepLabel: setupStepLabel(Routes.setupFirstSync),
+          activeSegment: SetupWizard.stepNumber(Routes.setupFirstSync),
           titleLines: const ['Sync', 'interrupted'],
           body: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

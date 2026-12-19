@@ -264,10 +264,16 @@ class SyncKindsSnapshot {
     final passed = {..._passed, typeKey};
     // 0x06 travels with 0x05 at one cursor, so one START reads both.
     passed.addAll(_pairedKeys(typeKey));
-    return SyncKindsSnapshot([
-      for (final e in entries)
-        e.copyWith(status: _statusAfter(e, kind, passed)),
-    ], hasRun: true, passed: passed, active: kind, position: position);
+    return SyncKindsSnapshot(
+      [
+        for (final e in entries)
+          e.copyWith(status: _statusAfter(e, kind, passed)),
+      ],
+      hasRun: true,
+      passed: passed,
+      active: kind,
+      position: position,
+    );
   }
 
   static SyncKindStatus _statusAfter(
@@ -423,5 +429,4 @@ class SyncKindsSnapshot {
             : e,
     ], hasRun: true);
   }
-
 }

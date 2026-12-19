@@ -179,8 +179,8 @@ class DataDumpView extends GetView<DataDumpController> {
       final action = SetupCta(action: primary, footer: footer);
       return fromSetup
           ? SetupWizardLayout(
-              stepLabel: 'STEP 5 OF 5',
-              activeSegment: 5,
+              stepLabel: setupStepLabel(Routes.setupFirstSync),
+              activeSegment: SetupWizard.stepNumber(Routes.setupFirstSync),
               titleLines: title,
               body: body,
               action: action,

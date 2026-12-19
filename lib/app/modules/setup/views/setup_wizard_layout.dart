@@ -165,12 +165,7 @@ class _WizardHeader extends StatelessWidget {
     );
     return Padding(
       padding: onBack == null
-          ? const EdgeInsets.fromLTRB(
-              TdSize.sp6,
-              TdSize.sp4,
-              TdSize.sp6,
-              0,
-            )
+          ? const EdgeInsets.fromLTRB(TdSize.sp6, TdSize.sp4, TdSize.sp6, 0)
           : const EdgeInsets.fromLTRB(0, 0, TdSize.sp6, 0),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,

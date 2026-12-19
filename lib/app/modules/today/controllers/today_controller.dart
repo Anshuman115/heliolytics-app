@@ -48,6 +48,8 @@ import 'package:heliolytics/app/data/services/storage/today_layout_storage.dart'
 import 'package:heliolytics/app/data/models/workout_session.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage.dart';
+import 'package:heliolytics/app/data/services/sync/sync_kinds.dart'
+    as sync_kinds;
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/modules/recovery/controllers/recovery_controller.dart';

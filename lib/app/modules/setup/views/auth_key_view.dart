@@ -44,8 +44,8 @@ class AuthKeyView extends GetView<AuthKeyController> {
           ? AuthKeyController.keyLength
           : controller.keyChars;
       return SetupWizardLayout(
-        stepLabel: 'STEP 1 OF 5',
-        activeSegment: 1,
+        stepLabel: setupStepLabel(Routes.auth),
+        activeSegment: SetupWizard.stepNumber(Routes.auth),
         onBack: () => setupBack(Routes.auth),
         titleLines: const ['Enter your', 'strap key'],
         body: Column(

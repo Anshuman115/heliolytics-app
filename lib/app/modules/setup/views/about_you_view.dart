@@ -29,8 +29,8 @@ class AboutYouView extends GetView<SetupController> {
       final nameError = error && controller.nameProblem != null;
       final weightError = error && controller.weightProblem != null;
       return SetupWizardLayout(
-        stepLabel: 'STEP 1 OF 5',
-        activeSegment: 1,
+        stepLabel: setupStepLabel(Routes.setupAboutYou),
+        activeSegment: SetupWizard.stepNumber(Routes.setupAboutYou),
         onBack: () => setupBack(Routes.setupAboutYou),
         titleLines: const ['Tell us', 'about you'],
         body: Column(
