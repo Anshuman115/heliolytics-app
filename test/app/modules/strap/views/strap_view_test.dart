@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_banner.dart';
 import 'package:heliolytics/app/core/widgets/components/td_button.dart';
 import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/app/core/widgets/components/td_toast.dart';
@@ -12,6 +13,7 @@ import 'package:heliolytics/app/core/widgets/components/td_toggle.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/strap/health_config/strap_health_config.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/modules/strap/controllers/strap_controller.dart';
@@ -166,6 +168,47 @@ void main() {
         expect(find.text('84'), findsNothing);
       },
     );
+
+    testWidgets('Bluetooth off explains the radio and offers Turn on', (
+      tester,
+    ) async {
+      final fixture = StrapFixture(
+        bandState: unlinked,
+        initialBattery: 84,
+        initialLastSyncAt: strapNow.subtract(const Duration(days: 2)),
+        healthState: healthReady(reported: 85, choice: 85),
+      )..bluetooth = BandRadioState.off;
+      final controller = await _pump(
+        tester,
+        fixture,
+        mode: mode,
+        size: const Size(360, 800),
+      );
+
+      expect(controller.state, StrapPageState.bluetoothOff);
+      expect(find.text('Bluetooth is off'), findsOneWidget);
+      expect(find.text('Turn on Bluetooth to sync.'), findsOneWidget);
+      expect(find.text('Bluetooth off'), findsOneWidget);
+      expect(find.text('Synced 2d ago'), findsOneWidget);
+      expect(find.text('Turn on'), findsOneWidget);
+      expect(find.text('Retry'), findsNothing);
+      expect(find.text('Sync progress'), findsOneWidget);
+      expect(find.text('bluetooth off'), findsOneWidget);
+      expect(find.text(StrapCopy.reReads), findsNothing);
+      expect(tester.widget<TdBanner>(find.byType(TdBanner)).actionLabel, isNull);
+      final turnOn = tester.widget<TdButton>(
+        find.widgetWithText(TdButton, 'Turn on'),
+      );
+      expect(turnOn.icon, TdIcons.bluetooth);
+
+      clearInteractions(fixture.band);
+      clearInteractions(fixture.sync);
+      await tester.tap(find.text('Turn on'));
+      await tester.pump();
+
+      verify(() => fixture.band.turnBluetoothOn()).called(1);
+      verify(() => fixture.sync.manualSync()).called(1);
+    });
 
     testWidgets('disconnected before any attempt is not out of range', (
       tester,

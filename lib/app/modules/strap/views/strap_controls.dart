@@ -44,8 +44,8 @@ class StrapPrimaryControl extends StatelessWidget {
     return TdButton(
       label: StrapCopy.primary(state),
       icon: switch (state) {
-        StrapPageState.disconnected => TdIcons.bluetooth,
-        StrapPageState.bluetoothOff => TdIcons.bluetoothOff,
+        StrapPageState.disconnected ||
+        StrapPageState.bluetoothOff => TdIcons.bluetooth,
         StrapPageState.keyRequired => TdIcons.keyRound,
         _ => TdIcons.refreshCw,
       },
@@ -231,6 +231,11 @@ class StrapNotice {
       subtitle: StrapCopy.outOfRange,
       actionLabel: StrapCopy.retry,
       onAction: controller.syncNow,
+    ),
+    StrapPageState.bluetoothOff => const TdBanner(
+      icon: TdIcons.bluetooth,
+      title: StrapCopy.bluetoothOffTitle,
+      subtitle: StrapCopy.bluetoothOffSubline,
     ),
     StrapPageState.syncError => TdBanner(
       icon: TdIcons.refreshCw,

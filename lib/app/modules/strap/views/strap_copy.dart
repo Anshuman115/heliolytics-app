@@ -1,3 +1,4 @@
+import 'package:heliolytics/app/core/widgets/bluetooth_off_copy.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/sync/sync_kinds.dart';
 import 'package:heliolytics/app/modules/strap/controllers/strap_controller.dart';
@@ -41,6 +42,10 @@ abstract final class StrapCopy {
   static const String strapReportsNothing = 'Strap reports nothing';
 
   static const String strapDisconnected = 'Strap disconnected';
+  static const String bluetoothOffTitle = BluetoothOffCopy.title;
+  static const String bluetoothOffSubline = BluetoothOffCopy.body;
+  static const String turnOn = BluetoothOffCopy.turnOn;
+  static const String bluetoothOffNote = 'bluetooth off';
   static const String outOfRange = 'Out of range';
   static const String bluetoothOff = 'Bluetooth off';
   static const String syncStopped = 'Sync stopped';
@@ -165,7 +170,7 @@ abstract final class StrapCopy {
     StrapPageState.statusUnavailable => 'no status',
     StrapPageState.spo2Error => 'read failed',
     StrapPageState.disconnected => outOfRange ? 'out of range' : null,
-    StrapPageState.bluetoothOff => null,
+    StrapPageState.bluetoothOff => bluetoothOffNote,
     StrapPageState.connecting => 'finding strap',
     StrapPageState.syncing when kinds =>
       kind == null ? null : 'pulling ${kind.label.toLowerCase()}',
@@ -214,7 +219,7 @@ abstract final class StrapCopy {
   static String primary(StrapPageState state) => switch (state) {
     StrapPageState.readyNeverSynced => connect,
     StrapPageState.disconnected => reconnect,
-    StrapPageState.bluetoothOff => connect,
+    StrapPageState.bluetoothOff => turnOn,
     StrapPageState.connecting => 'Connecting',
     StrapPageState.syncing => 'Syncing',
     StrapPageState.syncError || StrapPageState.linkDropped => retrySync,
@@ -255,6 +260,7 @@ abstract final class StrapCopy {
   static String syncEntry(StrapPageState state) => switch (state) {
     StrapPageState.connecting ||
     StrapPageState.disconnected ||
+    StrapPageState.bluetoothOff ||
     StrapPageState.readyNeverSynced ||
     StrapPageState.keyRequired => syncProgressEntry,
     _ => syncDetailsEntry,
