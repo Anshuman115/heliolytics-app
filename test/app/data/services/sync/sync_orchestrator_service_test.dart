@@ -3766,24 +3766,14 @@ void main() {
     });
 
     test(
-      'tagged pages the server leaves unmatched keep the flag unset',
+      'pages the server leaves unmatched still set it; a re-read cannot '
+      'link them',
       () async {
+        // Phone E2E: two stub pages matched zero-length summaries, which the
+        // server drops; it reports those pages unmatched on every re-read.
         final h = await relinkHarness();
         strapWith(h, workout);
-        h.repository.respond = (request) => answer(request, unmatched: 1);
-
-        await h.service.connect();
-
-        expect(testSettings.getString(key), isNull);
-      },
-    );
-
-    test(
-      'unmatched pages no higher than those sent without an id set it',
-      () async {
-        final h = await relinkHarness();
-        strapWith(h, workout.add(const Duration(hours: 3)));
-        h.repository.respond = (request) => answer(request, unmatched: 1);
+        h.repository.respond = (request) => answer(request, unmatched: 2);
 
         await h.service.connect();
 

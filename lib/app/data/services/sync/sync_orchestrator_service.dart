@@ -1165,20 +1165,11 @@ class SyncOrchestratorService extends GetxService {
     final uploads = <PendingUpload>[];
     for (final part in parts) {
       final encoded = await _encoder.encode(part);
-      final pair = part.catalog.chunked
-          .where((e) => workoutPairCodes.contains(e.code))
-          .toList();
       uploads.add(
         PendingUpload(
-          untaggedDetailPages: pair.isEmpty
-              ? null
-              : [
-                  for (final e in pair)
-                    if (e.code == '0x06')
-                      for (final s in e.roundSegments)
-                        if (s.workoutTrackId == null) s,
-                ].length,
-          pairMarked: pair.any((e) => e.cursor != null),
+          pairMarked: part.catalog.chunked.any(
+            (e) => workoutPairCodes.contains(e.code) && e.cursor != null,
+          ),
           sessionId: encoded.sessionId,
           body: encoded.body,
           contentType: encoded.contentType,
@@ -1238,10 +1229,12 @@ class SyncOrchestratorService extends GetxService {
   /// workout relink.
   _RelinkTally _relink = _RelinkTally();
 
-  /// Marks the relink done once the whole send was accepted for the workout
-  /// pair and the server linked every detail page the app sent with an id.
-  /// Anything less leaves it unset; the next sync reads the pair again, which
-  /// the server takes idempotently.
+  /// Marks the relink done once the whole send carried the marked workout
+  /// pair and the server accepted it whole. Anything less leaves it unset;
+  /// the next sync reads the pair again, which the server takes idempotently.
+  /// An `unmatched_workout_detail` warning does not hold it back: the server
+  /// drops zero-length summaries, so their detail pages stay unmatched on
+  /// every re-read.
   Future<void> _finishRelink() async {
     final tally = _relink;
     if (!tally.done) return;
@@ -1698,25 +1691,18 @@ class SyncOrchestratorService extends GetxService {
 class _RelinkTally {
   bool marked = false;
   bool clean = true;
-  int untaggedSent = 0;
-  int unmatchedByServer = 0;
 
   void add(PendingUpload part, IngestResult result) {
-    final untagged = part.untaggedDetailPages;
-    if (untagged == null) return;
     marked = marked || part.pairMarked;
-    untaggedSent += untagged;
     for (final code in workoutPairCodes) {
       final type = result.types[code];
       if (type == null) continue;
       if (type.status != IngestStatus.accepted || type.typeRejected) {
         clean = false;
       }
-      if (code == '0x06') unmatchedByServer += type.unmatchedWorkoutDetail;
     }
   }
 
-  /// A marked pair, accepted whole, with no more unmatched pages than the app
-  /// sent without an id.
-  bool get done => marked && clean && unmatchedByServer <= untaggedSent;
+  /// A marked pair, accepted whole.
+  bool get done => marked && clean;
 }

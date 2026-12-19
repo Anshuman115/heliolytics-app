@@ -16,7 +16,6 @@ class PendingUpload {
     this.missingTypes = const {},
     this.blockedCode,
     this.savedAt,
-    this.untaggedDetailPages,
     this.pairMarked = false,
   });
 
@@ -36,10 +35,6 @@ class PendingUpload {
   /// When this part was frozen on the phone; null when the saved record did
   /// not carry one.
   final DateTime? savedAt;
-
-  /// Detail pages (0x06) in this part sent without a workout id; null when
-  /// the part holds no workout pair entry, or was saved before this was kept.
-  final int? untaggedDetailPages;
 
   /// This part carries the shared 0x05/0x06 mark.
   final bool pairMarked;
@@ -61,7 +56,6 @@ class PendingUpload {
     missingTypes: missingTypes,
     savedAt: savedAt,
     blockedCode: code,
-    untaggedDetailPages: untaggedDetailPages,
     pairMarked: pairMarked,
   );
 }

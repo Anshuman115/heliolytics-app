@@ -24,9 +24,6 @@ enum IngestStatus {
 /// server stored nothing for the type and moved no mark for it.
 const String typeRejectedWarning = 'type_rejected';
 
-/// A 0x06 warning for detail pages the server linked to no workout.
-const String unmatchedWorkoutDetailWarning = 'unmatched_workout_detail';
-
 /// The workout summary and detail types share one mark; they are kept or
 /// withheld together.
 const Set<String> workoutPairCodes = {'0x05', '0x06'};
@@ -56,19 +53,6 @@ class IngestTypeResult {
 
   /// Newest record time the server holds for this type, when it reports one.
   final DateTime? dataThrough;
-
-  /// Detail pages the server could not link to a workout: the sum of `count=`
-  /// on every `unmatched_workout_detail offset=0 count=41` warning (a warning
-  /// without a count is one page).
-  int get unmatchedWorkoutDetail {
-    var total = 0;
-    for (final warning in warnings) {
-      if (!warning.startsWith(unmatchedWorkoutDetailWarning)) continue;
-      final count = RegExp(r'count=(\d+)').firstMatch(warning)?.group(1);
-      total += count == null ? 1 : int.parse(count);
-    }
-    return total;
-  }
 
   /// A structural rejection, distinct from every other partial: the bytes
   /// cannot be repaired by sending them again.
