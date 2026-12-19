@@ -135,7 +135,13 @@ class LiveDistanceController extends GetxController {
   void onInit() {
     super.onInit();
     _liveWorker = ever(_liveHr.state, (value) => live.value = value);
-    unawaited(startLive());
+    // Built lazily inside a build: wait for it to finish before the strap
+    // state writes that notify other widgets.
+    unawaited(
+      Future<void>.microtask(() {
+        if (!isClosed) return startLive();
+      }),
+    );
     unawaited(load());
   }
 

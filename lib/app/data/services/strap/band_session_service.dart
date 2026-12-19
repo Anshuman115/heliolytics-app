@@ -209,15 +209,28 @@ class BandSessionService extends GetxService {
   Future<BandLease> open(BandSessionOp op) async {
     final holder = _state.activeOp;
     final shared = op.canShareLinkHeldBy(holder);
+    void releaseLock() {
+      if (shared || isClosed || _state.activeOp != op) return;
+      try {
+        _state = _state.copyWith(activeOp: BandSessionOp.none);
+      } finally {
+        _releaseOpWaiters();
+      }
+    }
+
     if (!shared) {
       final blocked = blockedReason(op, holder);
       if (blocked != null) throw BandUnavailable(blocked);
-      _state = _state.copyWith(activeOp: op);
-    }
-    void releaseLock() {
-      if (shared || isClosed || _state.activeOp != op) return;
-      _state = _state.copyWith(activeOp: BandSessionOp.none);
-      _releaseOpWaiters();
+      try {
+        _state = _state.copyWith(activeOp: op);
+      } catch (_) {
+        // A throwing snapshot observer must not leave the lock held by a
+        // lease nobody owns. The value is stored before observers run.
+        try {
+          releaseLock();
+        } catch (_) {}
+        rethrow;
+      }
     }
 
     try {

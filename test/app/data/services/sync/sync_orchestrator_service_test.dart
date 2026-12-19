@@ -3000,6 +3000,19 @@ void main() {
       expect(h.traceLines.last, contains('reason=band_busy'));
     });
 
+    test('a sync refused by another strap operation is a busy strap', () async {
+      final h = await _harness();
+      final live = await h.band.open(BandSessionOp.liveHr);
+
+      final outcome = await h.service.connect() as SyncFailed;
+
+      expect(outcome.cause, SyncFailureCause.bandBusy);
+      expect(outcome.message, 'Stop live HR before syncing');
+      expect(h.traceLines.last, contains('reason=busy'));
+      live.release();
+      expect(_op(h), BandSessionOp.none);
+    });
+
     test('a health settings failure says so', () async {
       final h = await _harness();
       h.reconcile = (_) async =>

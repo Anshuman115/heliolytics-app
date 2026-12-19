@@ -958,7 +958,8 @@ class SyncOrchestratorService extends GetxService {
           SyncFailed(
             e.message,
             cause: switch (e.failure) {
-              BandFailure.workoutRunning => SyncFailureCause.bandBusy,
+              // No failure means another strap operation holds the lease.
+              null || BandFailure.workoutRunning => SyncFailureCause.bandBusy,
               BandFailure.interrupted => SyncFailureCause.cancelled,
               BandFailure.linkLost => SyncFailureCause.linkDropped,
               BandFailure.bluetoothOff => SyncFailureCause.bluetoothOff,
