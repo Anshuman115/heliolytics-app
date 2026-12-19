@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
+import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/utils/formatters.dart';
 import 'package:heliolytics/app/core/utils/stress_zones.dart';
@@ -321,8 +322,8 @@ class TodayEveningDayCard extends StatelessWidget {
   /// The shell's way into the activity tab from the empty day card.
   final VoidCallback? onAdd;
 
-  /// Opens the day's activity page from any row.
-  final VoidCallback? onActivityTap;
+  /// Opens the activity page on the tapped row's activity.
+  final void Function(ActivityMetric activity)? onActivityTap;
 
   @override
   Widget build(BuildContext context) =>
@@ -391,7 +392,12 @@ class TodayEveningDayCard extends StatelessWidget {
           TodayEmptyActivities(onAdd: onAdd)
         else
           for (final activity in controller.activities)
-            TodayActivityRow(activity: activity, onTap: onActivityTap),
+            TodayActivityRow(
+              activity: activity,
+              onTap: onActivityTap == null
+                  ? null
+                  : () => onActivityTap!(activity),
+            ),
       ],
     );
   }

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
+import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
@@ -103,9 +104,11 @@ class TodayView extends GetView<TodayController> {
   void _openSteps() =>
       Get.toNamed<void>(Routes.steps(controller.displayedDayKey));
 
-  /// The activity page for the day on screen.
-  void _openActivityDay() =>
-      Get.toNamed<void>(Routes.activityDay(controller.displayedDayKey));
+  /// The activity page for the day on screen, on the tapped [activity].
+  void _openActivityDay(ActivityMetric activity) => Get.toNamed<void>(
+    Routes.activityDay(controller.displayedDayKey),
+    arguments: activity,
+  );
 
   /// Wraps [child] so a tap opens its page.
   Widget _opens(Widget child, VoidCallback onTap) => GestureDetector(
