@@ -552,12 +552,14 @@ class TodayView extends GetView<TodayController> {
         statusColor: td.acx,
       );
     }
+    final btOff =
+        controller.strapChipState == TodayStrapChipState.bluetoothOff;
     if (state == TodayPageState.syncFailed) {
       return TdTopBar(
         onStatus: _openStrap,
         kind: TopBarKind.todayBell,
         title: controller.title,
-        status: TodayCopy.notSyncedChip,
+        status: btOff ? TodayCopy.bluetoothOffChip : TodayCopy.notSyncedChip,
         statusDotColor: _warningDotColor(context),
       );
     }
@@ -618,8 +620,10 @@ class TodayView extends GetView<TodayController> {
         title: controller.title,
         onPreviousDay: controller.showPreviousDay,
         onNextDay: controller.isTodaySelected ? null : controller.showNextDay,
-        status: TodayCopy.daysAgo(controller.notSyncedDays ?? 0),
-        statusDotColor: td.df,
+        status: btOff
+            ? TodayCopy.bluetoothOffChip
+            : TodayCopy.daysAgo(controller.notSyncedDays ?? 0),
+        statusDotColor: btOff ? _warningDotColor(context) : td.df,
       ),
       // The Evening plan pill sits where the morning edit entry does.
       TodayPageState.eveningWindDownSoon ||
@@ -629,8 +633,11 @@ class TodayView extends GetView<TodayController> {
         title: controller.title,
         onPreviousDay: controller.showPreviousDay,
         onNextDay: controller.isTodaySelected ? null : controller.showNextDay,
-        status: TodayCopy.percent(controller.batteryPercent.value),
-        statusColor: edgeColor,
+        status: btOff
+            ? TodayCopy.bluetoothOffChip
+            : TodayCopy.percent(controller.batteryPercent.value),
+        statusDotColor: btOff ? _warningDotColor(context) : null,
+        statusColor: btOff ? null : edgeColor,
         onPlan: _openSleepPlan,
       ),
       // A saved copy on screen says so where the battery would sit.
@@ -640,11 +647,17 @@ class TodayView extends GetView<TodayController> {
         title: controller.title,
         onPreviousDay: controller.showPreviousDay,
         onNextDay: controller.isTodaySelected ? null : controller.showNextDay,
-        status: controller.offline
+        status: btOff
+            ? TodayCopy.bluetoothOffChip
+            : controller.offline
             ? TodayCopy.offline
             : TodayCopy.percent(controller.batteryPercent.value),
-        statusDotColor: controller.offline ? td.df : null,
-        statusColor: edgeColor,
+        statusDotColor: btOff
+            ? _warningDotColor(context)
+            : controller.offline
+            ? td.df
+            : null,
+        statusColor: btOff ? null : edgeColor,
       ),
     };
   }

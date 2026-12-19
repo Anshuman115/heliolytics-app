@@ -343,6 +343,7 @@ abstract final class TodayCopy {
   static const String waiting = 'Waiting';
   static const String notSyncedChip = 'Not synced';
   static const String syncingChip = 'Syncing';
+  static const String bluetoothOffChip = 'Bluetooth off';
   static const String connectingChip = 'Connecting';
   static const String noStrapChip = 'No strap';
   static const String notConnectedChip = 'Not connected';

@@ -81,7 +81,8 @@ enum TodayPageState {
   syncFailed,
 }
 
-/// The ten strap chip states OpenPencil draws (`today/stuck-sync` 04).
+/// The strap chip states OpenPencil draws (`today/stuck-sync` 04,
+/// `today/today` 26).
 enum TodayStrapChipState {
   connected,
   lowBattery,
@@ -89,6 +90,7 @@ enum TodayStrapChipState {
   batteryUnknown,
   syncFailing,
   syncing,
+  bluetoothOff,
   awaySeen,
   awayNeverSeen,
   connecting,
@@ -1444,9 +1446,7 @@ class TodayController extends GetxController {
     // A link already gone is never drawn as connected just because the last
     // snapshot has not caught up with the radio.
     if (bluetoothState.value == BandRadioState.off) {
-      return sinceLastSync == null
-          ? TodayStrapChipState.awayNeverSeen
-          : TodayStrapChipState.awaySeen;
+      return TodayStrapChipState.bluetoothOff;
     }
     final failed = syncFailed;
     if (failed == TodaySyncFailure.other) {

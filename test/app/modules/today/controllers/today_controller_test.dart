@@ -1898,6 +1898,44 @@ void main() {
       expect(syncing.controller.strapChipState, TodayStrapChipState.syncing);
     });
 
+    test('strap chip: Bluetooth off wins over away, clears when on', () async {
+      final fixture = TodayFixture()
+        ..lastSyncedAt = fixedNow().subtract(const Duration(minutes: 5))
+        ..bluetooth = BandRadioState.off
+        ..radio = StreamController<BandRadioState>.broadcast();
+      addTearDown(fixture.radio!.close);
+      await fixture.put().load();
+      expect(
+        fixture.controller.strapChipState,
+        TodayStrapChipState.bluetoothOff,
+      );
+
+      fixture.radio!.add(BandRadioState.ready);
+      await pumpEventQueue();
+      expect(fixture.controller.strapChipState, TodayStrapChipState.awaySeen);
+    });
+
+    test('strap chip: Bluetooth off yields to syncing and no strap', () async {
+      final syncing = TodayFixture()
+        ..bluetooth = BandRadioState.off
+        ..syncRun = Rx(
+          const SyncRunSnapshot(phase: SyncPhase.fetching, progressPct: 40),
+        );
+      await syncing.put().load();
+      expect(syncing.controller.strapChipState, TodayStrapChipState.syncing);
+
+      final unpaired = TodayFixture()
+        ..bluetooth = BandRadioState.off
+        ..bandState = Rx(
+          const BandSessionSnapshot(failure: BandFailure.notPaired),
+        );
+      await unpaired.put().load();
+      expect(
+        unpaired.controller.strapChipState,
+        TodayStrapChipState.noStrapPaired,
+      );
+    });
+
     test('strap chip: away seen and away never seen', () async {
       final seen = TodayFixture()
         ..lastSyncedAt = fixedNow().subtract(const Duration(minutes: 5));

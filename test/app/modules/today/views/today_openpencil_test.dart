@@ -18,6 +18,7 @@ import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/check_ins_service.dart';
 import 'package:heliolytics/app/data/services/health/nudges_service.dart';
 import 'package:heliolytics/app/data/services/storage/check_in_pending_storage.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/modules/today/controllers/check_in_controller.dart';
@@ -190,6 +191,9 @@ void main() {
     '24-sync-failed-kept-day': () => _screen(openPencilSyncFailedKeptDay()),
     // The approved roomier supporting cards (Sleep, Load, Body, Stress, Day).
     '25-roomier-cards': () => _screen(openPencilGoodMorning()),
+    // The phone's radio is off: the header chip reads Bluetooth off.
+    '26-bluetooth-off-chip': () =>
+        _screen(openPencilGoodMorning()..bluetooth = BandRadioState.off),
   });
   screenCaptureTests('today/check-in', {
     '00-how-do-you-feel': () =>

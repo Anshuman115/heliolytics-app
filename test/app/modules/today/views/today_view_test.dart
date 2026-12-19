@@ -21,6 +21,7 @@ import 'package:heliolytics/app/data/models/nudges.dart';
 import 'package:heliolytics/app/data/models/today_layout.dart';
 import 'package:heliolytics/app/data/services/health/check_ins_service.dart';
 import 'package:heliolytics/app/data/services/health/nudges_service.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
 import 'package:heliolytics/app/data/services/storage/check_in_pending_storage.dart';
 import 'package:heliolytics/app/modules/live_glance/controllers/live_glance_controller.dart';
 import 'package:heliolytics/app/modules/live_glance/views/live_glance_hero.dart';
@@ -382,6 +383,32 @@ void main() {
       ),
     );
     expect(status.style?.color, td.acx);
+  });
+
+  testWidgets('Bluetooth off replaces the battery chip with a warning dot', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      openPencilGoodMorning()..bluetooth = BandRadioState.off,
+    );
+
+    expect(find.text('Bluetooth off'), findsOneWidget);
+    expect(find.text('84%'), findsNothing);
+    final dot = tester
+        .widgetList<Container>(
+          find.descendant(
+            of: find.byType(TdTopBar),
+            matching: find.byType(Container),
+          ),
+        )
+        .firstWhere(
+          (widget) =>
+              widget.decoration is BoxDecoration &&
+              (widget.decoration! as BoxDecoration).shape == BoxShape.circle,
+        );
+    final warning = TdColors.of(TdMode.light, TdDayState.off).ac;
+    expect((dot.decoration! as BoxDecoration).color, warning);
   });
 
   testWidgets('the wind down counts down to lights out', (tester) async {

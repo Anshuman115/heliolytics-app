@@ -114,6 +114,10 @@ _ChipVisual _stuckChipVisual(
   final td = context.td;
   switch (state) {
     case TodayPageState.waitingForSync:
+      final chip = controller.strapChipState;
+      if (chip == TodayStrapChipState.bluetoothOff) {
+        return _chipVisualFor(context, controller, chip);
+      }
       return _ChipVisual(TodayCopy.notSyncedChip, td.ac);
     case TodayPageState.retrying:
       return _ChipVisual(TodayCopy.syncingChip, td.ac);
@@ -152,6 +156,10 @@ _ChipVisual _chipVisualFor(
       td.ac,
     ),
     TodayStrapChipState.syncing => _ChipVisual(TodayCopy.syncingChip, td.ac),
+    TodayStrapChipState.bluetoothOff => _ChipVisual(
+      TodayCopy.bluetoothOffChip,
+      td.ac,
+    ),
     TodayStrapChipState.awaySeen => _ChipVisual(
       TodayCopy.ago(controller.sinceLastSync),
       td.df,

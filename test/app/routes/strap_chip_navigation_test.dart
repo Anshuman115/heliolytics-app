@@ -270,7 +270,7 @@ void main() {
             () => TodayFixture()
               ..bluetooth = BandRadioState.off
               ..lastSyncedAt = istAt(9, 40),
-            TodayStrapChipState.awaySeen,
+            TodayStrapChipState.bluetoothOff,
             false,
           ),
           'sync failed': (
