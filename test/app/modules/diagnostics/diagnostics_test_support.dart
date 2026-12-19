@@ -104,13 +104,21 @@ class DiagnosticsFixture {
           invocation.positionalArguments[1] as Future<void> Function(BandLink);
       await body(link);
     });
-    when(() => find.buzz(any(), onBuzzing: any(named: 'onBuzzing'))).thenAnswer(
-      (invocation) async {
-        final onBuzzing =
-            invocation.namedArguments[#onBuzzing] as void Function();
-        onBuzzing();
-      },
-    );
+    when(() => find.finding).thenReturn(findingRx);
+    when(() => find.failure).thenReturn(findFailureRx);
+    when(() => find.start()).thenAnswer((_) async {
+      findStarts++;
+      findFailureRx.value = null;
+      findingRx.value = true;
+      await findGate?.future;
+      if (findFails) {
+        findingRx.value = false;
+        findFailureRx.value = FindDeviceFailure.startFailed;
+      }
+    });
+    when(() => find.stop()).thenAnswer((_) async {
+      findingRx.value = false;
+    });
     when(
       () => patterns.buzz(
         any(),
@@ -122,6 +130,13 @@ class DiagnosticsFixture {
 
   final MockBand band = MockBand();
   final MockFind find = MockFind();
+
+  /// The Find service's live values; the stubs move them like the service.
+  final RxBool findingRx = false.obs;
+  final Rxn<FindDeviceFailure> findFailureRx = Rxn<FindDeviceFailure>();
+  bool findFails = false;
+  Completer<void>? findGate;
+  int findStarts = 0;
   final MockPatterns patterns = MockPatterns();
   final MockDump dump = MockDump();
   final MockAuth auth = MockAuth();

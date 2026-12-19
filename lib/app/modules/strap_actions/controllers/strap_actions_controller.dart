@@ -32,6 +32,7 @@ enum StrapActionsPageState {
 enum StrapActionsNotice {
   disconnectFailed,
   restartFailed,
+  restartOutcomeUnknown,
   forgetFailed,
   linkFailed,
   connectFailed,
@@ -43,8 +44,8 @@ enum StrapActionsNotice {
 /// The link and the saved strap details come from the services in main.dart.
 /// The background link and the reconnect count come from the
 /// `strap-actions-background` capability until the phone has a real source.
-/// The app has no strap restart command, so [restart] sends nothing to the
-/// strap: it reads the `strap-restart` capability, then reconnects.
+/// [restart] writes General key `0x2D` once, through the restart service,
+/// then waits for a new session.
 class StrapActionsController extends GetxController {
   StrapActionsController({
     required BandSessionService band,
@@ -54,13 +55,19 @@ class StrapActionsController extends GetxController {
     required PhoneSettingsService phone,
     required SetupStateService setupState,
     DateTime Function()? now,
+    Future<void> Function(Duration)? delay,
+    int reconnectAttempts = 6,
+    Duration reconnectDelay = const Duration(seconds: 10),
   }) : _band = band,
        _auth = auth,
        _background = background,
        _restartService = restartService,
        _phone = phone,
        _setupState = setupState,
-       _now = now ?? DateTime.now;
+       _now = now ?? DateTime.now,
+       _delay = delay ?? Future<void>.delayed,
+       _reconnectAttempts = reconnectAttempts,
+       _reconnectDelay = reconnectDelay;
 
   final BandSessionService _band;
   final AuthKeyStorage _auth;
@@ -69,12 +76,16 @@ class StrapActionsController extends GetxController {
   final PhoneSettingsService _phone;
   final SetupStateService _setupState;
   final DateTime Function() _now;
+  final Future<void> Function(Duration) _delay;
+  final int _reconnectAttempts;
+  final Duration _reconnectDelay;
 
   static const String _logTag = 'strap-actions';
 
   final List<StreamSubscription<Object?>> _subscriptions = [];
   Future<void>? _loading;
   int _generation = 0;
+  bool _dropSeen = false;
 
   Future<void>? _disconnectInFlight;
   Future<void>? _restartInFlight;
@@ -102,12 +113,19 @@ class StrapActionsController extends GetxController {
   /// True from the tap on Restart until the strap is reconnected.
   final RxBool restarting = false.obs;
 
-  /// How long the last restart takes, in seconds; null until the restart
-  /// capability has answered.
-  final RxnInt restartBackInSeconds = RxnInt();
+  /// True from a restart that may have happened until a new session is open.
+  final RxBool restartReconnecting = false.obs;
+
+  /// True when the strap reports General key `0x2D`, false when it does not;
+  /// null until read.
+  final RxnBool restartSupported = RxnBool();
 
   /// True when the last restart failed; the page shows the failed toast.
   final RxBool restartFailed = false.obs;
+
+  /// True when the restart write went out and nothing answered; the page says
+  /// the outcome is unknown and offers a refresh.
+  final RxBool restartOutcomeUnknown = false.obs;
 
   /// True when the last disconnect failed.
   final RxBool disconnectFailed = false.obs;
@@ -161,6 +179,7 @@ class StrapActionsController extends GetxController {
   /// the normal page. A dialog opens by a call, not by data.
   StrapActionsPageState get state {
     if (restarting.value) return StrapActionsPageState.restarting;
+    if (restartReconnecting.value) return StrapActionsPageState.reconnecting;
     if (restartFailed.value) return StrapActionsPageState.restartFailed;
     if (connecting || retrying) return StrapActionsPageState.reconnecting;
     if (backgroundUnsupported) {
@@ -178,7 +197,15 @@ class StrapActionsController extends GetxController {
     super.onInit();
     unawaited(load());
     _subscriptions.addAll([
-      _band.snapshot.listen((_) => update()),
+      _band.snapshot.listen((snapshot) {
+        if (!snapshot.isConnected) {
+          _dropSeen = true;
+          restartSupported.value = null;
+        } else if (restartSupported.value == null) {
+          unawaited(_probeRestart());
+        }
+        update();
+      }),
       _band.batteryStatus.listen((_) => update()),
       _band.connectPhase.listen((_) => update()),
     ]);
@@ -199,10 +226,10 @@ class StrapActionsController extends GetxController {
 
   Future<void> _load(int generation) async {
     try {
-      final (identity, backgroundValue, backIn) = await (
+      final (identity, backgroundValue, _) = await (
         _readIdentity(),
         _background.fetch(),
-        _readRestartTime(),
+        _probeRestart(),
       ).wait;
       // A reply from an older load never replaces a newer one.
       if (generation != _generation) return;
@@ -210,7 +237,6 @@ class StrapActionsController extends GetxController {
       battery.value = identity.battery;
       lastSyncAt.value = identity.lastSyncAt;
       background.value = backgroundValue;
-      if (backIn != null) restartBackInSeconds.value = backIn;
       status.value = LoadStatus.ready;
     } catch (error) {
       if (generation != _generation) return;
@@ -225,18 +251,18 @@ class StrapActionsController extends GetxController {
     update();
   }
 
-  /// How long a restart takes, from the restart capability; null when the
-  /// read fails, so the page leaves the time out and still loads.
-  Future<int?> _readRestartTime() async {
+  /// Asks a connected strap whether it reports General key `0x2D`. A failed
+  /// read leaves the answer unknown, which keeps Restart off.
+  Future<void> _probeRestart() async {
+    if (!strapConnected) return;
     try {
-      return (await _restartService.read()).backInSeconds;
+      restartSupported.value = await _restartService.reportsKey();
     } catch (error) {
       AppLogger.instance.log(
-        'Strap restart time read failed',
+        'Strap restart support read failed',
         tag: _logTag,
         error: error,
       );
-      return null;
     }
   }
 
@@ -302,10 +328,10 @@ class StrapActionsController extends GetxController {
 
   /// Restarts the strap. A second tap while one runs returns the open call.
   ///
-  /// The app has no strap restart command, so nothing is sent to the strap:
-  /// the restart capability answers, then the link is opened again the way
-  /// [connect] opens it. A failure of either step keeps the page on the failed
-  /// frame and sets [restartFailed]. Retry is this call again.
+  /// Only a connected strap that reports General key `0x2D` is written to, and
+  /// only once: a lost answer is never followed by a second write. A drop
+  /// before the answer is a possible restart, so the page shows Reconnecting
+  /// until a new session opens. A silent strap leaves the outcome unknown.
   Future<void> restart() {
     final open = _restartInFlight;
     if (open != null) return open;
@@ -318,24 +344,83 @@ class StrapActionsController extends GetxController {
   }
 
   Future<void> _restart() async {
-    restarting.value = true;
     restartFailed.value = false;
+    restartOutcomeUnknown.value = false;
     notice.value = null;
+    if (!strapConnected) {
+      _restartFailed();
+      return;
+    }
+    restarting.value = true;
+    StrapRestartOutcome outcome;
     try {
-      final found = await _restartService.restart();
-      restartBackInSeconds.value = found.backInSeconds;
-      await _openLink();
+      outcome = await _restartService.restart();
     } catch (error) {
       AppLogger.instance.log(
         'Strap restart failed',
         tag: _logTag,
         error: error,
       );
-      restartFailed.value = true;
-      notice.value = StrapActionsNotice.restartFailed;
+      outcome = StrapRestartOutcome.failed;
     } finally {
       restarting.value = false;
     }
+    switch (outcome) {
+      case StrapRestartOutcome.accepted:
+      case StrapRestartOutcome.disconnected:
+        await _awaitNewSession();
+      case StrapRestartOutcome.noReply:
+        restartFailed.value = true;
+        restartOutcomeUnknown.value = true;
+        notice.value = StrapActionsNotice.restartOutcomeUnknown;
+      case StrapRestartOutcome.unsupported:
+        restartSupported.value = false;
+        _restartFailed();
+      case StrapRestartOutcome.failed:
+        _restartFailed();
+    }
+  }
+
+  void _restartFailed() {
+    restartFailed.value = true;
+    notice.value = StrapActionsNotice.restartFailed;
+  }
+
+  /// Shows Reconnecting until the link has dropped and come back, opening it
+  /// again while the strap boots. Never sends another restart.
+  Future<void> _awaitNewSession() async {
+    restartReconnecting.value = true;
+    _dropSeen = !strapConnected;
+    try {
+      for (var attempt = 0; attempt < _reconnectAttempts; attempt++) {
+        await _delay(_reconnectDelay);
+        if (_dropSeen && strapConnected) return;
+        if (!_dropSeen) continue;
+        try {
+          await _openLink();
+        } catch (error) {
+          AppLogger.instance.log(
+            'Strap reconnect after restart failed',
+            tag: _logTag,
+            error: error,
+          );
+        }
+        if (strapConnected) return;
+      }
+      connectFailed.value = true;
+      notice.value = StrapActionsNotice.connectFailed;
+    } finally {
+      restartReconnecting.value = false;
+    }
+  }
+
+  /// Clears the restart messages and reads the strap again; the page then
+  /// shows what the link actually is.
+  Future<void> refreshAfterRestart() {
+    restartFailed.value = false;
+    restartOutcomeUnknown.value = false;
+    notice.value = null;
+    return load();
   }
 
   /// Removes the strap's key, address and name from this phone. A second tap

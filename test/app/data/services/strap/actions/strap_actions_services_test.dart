@@ -7,7 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:heliolytics/app/data/models/api_config.dart';
 import 'package:heliolytics/app/data/services/api/fixture_store.dart';
 import 'package:heliolytics/app/data/services/strap/actions/strap_actions_background_service.dart';
-import 'package:heliolytics/app/data/services/strap/actions/strap_restart_service.dart';
 
 const _apiKey =
     'phone.000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
@@ -77,41 +76,6 @@ void main() {
       },
     );
   });
-
-  group('StrapRestartService', () {
-    test('read returns the time the OpenPencil draws', () async {
-      final found = await _restart().read();
-
-      expect(found.backInSeconds, 30);
-    });
-
-    test('restart answers like read and sends nothing', () async {
-      final found = await _restart().restart();
-
-      expect(found.backInSeconds, 30);
-    });
-
-    test('read refuses the fixture when fixtures are not allowed', () async {
-      final service = _restart()..fixturesAllowed = false;
-
-      await expectLater(service.read(), throwsA(isA<CapabilityUnavailable>()));
-    });
-
-    test('refuses the fixture when fixtures are not allowed', () async {
-      final service = _restart()..fixturesAllowed = false;
-
-      await expectLater(
-        service.restart(),
-        throwsA(
-          isA<CapabilityUnavailable>().having(
-            (e) => e.name,
-            'name',
-            StrapRestartService.capability,
-          ),
-        ),
-      );
-    });
-  });
 }
 
 ApiConfig _config() => ApiConfig.parse('https://example.test', _apiKey);
@@ -122,10 +86,6 @@ StrapActionsBackgroundService _background() =>
         'assets/fixtures/capabilities/strap-actions-background.json',
       );
 
-StrapRestartService _restart() =>
-    StrapRestartService(_config())
-      ..fixtures = _fixtures('assets/fixtures/capabilities/strap-restart.json');
-
-FixtureStore _fixtures(String path) =>
-    FixtureStore(bundle: MemoryAssetBundle({path: File(path).readAsStringSync()}));
-
+FixtureStore _fixtures(String path) => FixtureStore(
+  bundle: MemoryAssetBundle({path: File(path).readAsStringSync()}),
+);

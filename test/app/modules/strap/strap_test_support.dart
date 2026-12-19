@@ -136,6 +136,14 @@ class StrapFixture {
        notesFail = initialNotesFail,
        healthLoadFails = initialHealthLoadFails {
     when(() => band.snapshot).thenReturn(bandRx);
+    when(() => find.finding).thenReturn(findingRx);
+    when(() => find.failure).thenReturn(findFailureRx);
+    when(() => find.start()).thenAnswer((_) async {
+      findingRx.value = true;
+    });
+    when(() => find.stop()).thenAnswer((_) async {
+      findingRx.value = false;
+    });
     when(
       () => band.automaticConnectBlocked,
     ).thenReturn(automaticConnectBlocked);
@@ -199,6 +207,8 @@ class StrapFixture {
   final MockAuth auth = MockAuth();
   final MockNotes notes = MockNotes();
   final MockFind find = MockFind();
+  final RxBool findingRx = false.obs;
+  final Rxn<FindDeviceFailure> findFailureRx = Rxn<FindDeviceFailure>();
 
   /// The phone's Bluetooth state and its change stream.
   BandRadioState? bluetooth = BandRadioState.ready;

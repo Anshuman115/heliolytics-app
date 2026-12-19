@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
-import 'package:heliolytics/app/data/models/strap_restart.dart';
+import 'package:heliolytics/app/data/services/strap/actions/strap_restart_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/modules/strap_actions/controllers/strap_actions_controller.dart';
 
@@ -72,18 +72,15 @@ void main() {
     test('restarting while a restart runs, then manage again', () async {
       final fixture = StrapActionsFixture();
       final controller = await fixture.putAndLoad();
-      final gate = Completer<void>();
-      when(() => fixture.band.open(any())).thenAnswer((_) async {
-        await gate.future;
-        return fixture.lease;
-      });
+      final gate = Completer<StrapRestartOutcome>();
+      when(() => fixture.restart.restart()).thenAnswer((_) => gate.future);
 
       final call = controller.restart();
       await Future<void>.delayed(Duration.zero);
       expect(controller.state, StrapActionsPageState.restarting);
-      expect(controller.restartBackInSeconds.value, 30);
 
-      gate.complete();
+      fixture.bandRx.value = unlinked;
+      gate.complete(StrapRestartOutcome.accepted);
       await call;
       expect(controller.state, StrapActionsPageState.manage);
     });
@@ -150,24 +147,41 @@ void main() {
     });
   });
 
-  group('load', () {
-    test('load reads the restart time and never restarts', () async {
-      final fixture = StrapActionsFixture();
+  group('restart support', () {
+    test(
+      'load asks a connected strap for key 0x2D and never restarts',
+      () async {
+        final fixture = StrapActionsFixture();
+        final controller = await fixture.putAndLoad();
+
+        verify(() => fixture.restart.reportsKey()).called(1);
+        verifyNever(() => fixture.restart.restart());
+        expect(controller.restartSupported.value, isTrue);
+      },
+    );
+
+    test('a strap without the key turns support off', () async {
+      final fixture = StrapActionsFixture()..restartReportsKey = false;
       final controller = await fixture.putAndLoad();
 
-      verify(() => fixture.restart.read()).called(1);
-      verifyNever(() => fixture.restart.restart());
-
-      expect(controller.restartBackInSeconds.value, 30);
+      expect(controller.restartSupported.value, isFalse);
     });
 
-    test('a failed restart time read leaves it out, not the page', () async {
-      final fixture = StrapActionsFixture(restartFails: true);
+    test('a failed read leaves support unknown, not the page', () async {
+      final fixture = StrapActionsFixture();
+      when(() => fixture.restart.reportsKey()).thenThrow(StateError('read'));
       final controller = await fixture.putAndLoad();
 
       expect(controller.status.value, LoadStatus.ready);
-      expect(controller.restartBackInSeconds.value, isNull);
+      expect(controller.restartSupported.value, isNull);
       expect(controller.state, StrapActionsPageState.manage);
+    });
+
+    test('a strap that is not connected is not asked', () async {
+      final fixture = StrapActionsFixture(bandState: unlinked);
+      await fixture.putAndLoad();
+
+      verifyNever(() => fixture.restart.reportsKey());
     });
   });
 
@@ -200,54 +214,129 @@ void main() {
   });
 
   group('restart', () {
-    test('sends nothing to the strap, then reconnects once', () async {
-      final fixture = StrapActionsFixture();
-      final controller = await fixture.putAndLoad();
-
-      await controller.restart();
-
-      verifyInOrder([
-        () => fixture.restart.restart(),
-        () => fixture.band.open(BandSessionOp.sync),
-        () => fixture.lease.release(),
-      ]);
-      verifyNever(() => fixture.band.disconnect());
-      expect(controller.restarting.value, isFalse);
-      expect(controller.restartFailed.value, isFalse);
-      expect(controller.notice.value, isNull);
-    });
-
     test(
-      'a failed capability read opens no link and sets the notice',
+      'writes once, then waits for a new session and ends Connected',
       () async {
-        final fixture = StrapActionsFixture(restartFails: true);
+        final fixture = StrapActionsFixture();
         final controller = await fixture.putAndLoad();
 
         await controller.restart();
 
-        verifyNever(() => fixture.band.open(any()));
-        expect(controller.restarting.value, isFalse);
-        expect(controller.restartFailed.value, isTrue);
-        expect(controller.notice.value, StrapActionsNotice.restartFailed);
+        verify(() => fixture.restart.restart()).called(1);
+        verify(() => fixture.band.open(BandSessionOp.sync)).called(1);
+        expect(controller.restartReconnecting.value, isFalse);
+        expect(controller.restartFailed.value, isFalse);
+        expect(controller.state, StrapActionsPageState.manage);
       },
     );
 
-    test('a failed reconnect after the restart is a failed restart', () async {
-      final fixture = StrapActionsFixture(openFails: true);
+    test(
+      'a drop before the answer shows Reconnecting until a new session',
+      () async {
+        final fixture = StrapActionsFixture(
+          restartOutcome: StrapRestartOutcome.disconnected,
+        );
+        final controller = await fixture.putAndLoad();
+        final states = <StrapActionsPageState>[];
+        var opens = 0;
+        when(() => fixture.band.open(any())).thenAnswer((_) async {
+          opens++;
+          states.add(controller.state);
+          fixture.bandRx.value = linked;
+          return fixture.lease;
+        });
+
+        await controller.restart();
+
+        expect(states, [StrapActionsPageState.reconnecting]);
+        expect(opens, 1);
+        expect(controller.state, StrapActionsPageState.manage);
+        verify(() => fixture.restart.restart()).called(1);
+      },
+    );
+
+    test(
+      'a strap that never returns ends with a connect failure, not a resend',
+      () async {
+        final fixture = StrapActionsFixture(openFails: true);
+        final controller = await fixture.putAndLoad();
+
+        await controller.restart();
+
+        verify(() => fixture.restart.restart()).called(1);
+        expect(controller.restartReconnecting.value, isFalse);
+        expect(controller.notice.value, StrapActionsNotice.connectFailed);
+      },
+    );
+
+    test(
+      'a lost answer says the outcome is unknown and never resends',
+      () async {
+        final fixture = StrapActionsFixture(
+          restartOutcome: StrapRestartOutcome.noReply,
+        );
+        final controller = await fixture.putAndLoad();
+
+        await controller.restart();
+
+        expect(controller.state, StrapActionsPageState.restartFailed);
+        expect(controller.restartOutcomeUnknown.value, isTrue);
+        expect(
+          controller.notice.value,
+          StrapActionsNotice.restartOutcomeUnknown,
+        );
+        verify(() => fixture.restart.restart()).called(1);
+        verifyNever(() => fixture.band.open(any()));
+      },
+    );
+
+    test(
+      'refresh clears the unknown outcome and reads the strap again',
+      () async {
+        final fixture = StrapActionsFixture(
+          restartOutcome: StrapRestartOutcome.noReply,
+        );
+        final controller = await fixture.putAndLoad();
+        await controller.restart();
+
+        await controller.refreshAfterRestart();
+
+        expect(controller.restartOutcomeUnknown.value, isFalse);
+        expect(controller.restartFailed.value, isFalse);
+        expect(controller.notice.value, isNull);
+        verify(() => fixture.restart.reportsKey()).called(greaterThan(1));
+      },
+    );
+
+    test('a strap without the key is not restarted', () async {
+      final fixture = StrapActionsFixture(
+        restartOutcome: StrapRestartOutcome.unsupported,
+      );
       final controller = await fixture.putAndLoad();
 
       await controller.restart();
 
-      expect(controller.restartFailed.value, isTrue);
-      expect(controller.connectFailed.value, isFalse);
+      expect(controller.restartSupported.value, isFalse);
+      expect(controller.state, StrapActionsPageState.restartFailed);
+      verifyNever(() => fixture.band.open(any()));
+    });
+
+    test('a restart tapped while not connected sends nothing', () async {
+      final fixture = StrapActionsFixture(bandState: unlinked);
+      final controller = await fixture.putAndLoad();
+
+      await controller.restart();
+
+      verifyNever(() => fixture.restart.restart());
       expect(controller.notice.value, StrapActionsNotice.restartFailed);
     });
 
-    test('retry sends the restart again and clears the failure', () async {
+    test('a failed restart sets the notice and a retry clears it', () async {
       final fixture = StrapActionsFixture(restartFails: true);
       final controller = await fixture.putAndLoad();
       await controller.restart();
       expect(controller.restartFailed.value, isTrue);
+      expect(controller.notice.value, StrapActionsNotice.restartFailed);
 
       fixture.restartFails = false;
       await controller.restart();
@@ -255,12 +344,10 @@ void main() {
       expect(controller.restartFailed.value, isFalse);
       expect(controller.notice.value, isNull);
       expect(controller.state, StrapActionsPageState.manage);
-      verify(() => fixture.restart.restart()).called(2);
-      verify(() => fixture.band.open(BandSessionOp.sync)).called(1);
     });
 
     test('a second tap joins the open restart', () async {
-      final gate = Completer<StrapRestart>();
+      final gate = Completer<StrapRestartOutcome>();
       final fixture = StrapActionsFixture();
       final controller = await fixture.putAndLoad();
       when(() => fixture.restart.restart()).thenAnswer((_) => gate.future);
@@ -269,10 +356,10 @@ void main() {
       final second = controller.restart();
       expect(identical(first, second), isTrue);
 
-      gate.complete(const StrapRestart(backInSeconds: 30));
+      fixture.bandRx.value = unlinked;
+      gate.complete(StrapRestartOutcome.accepted);
       await first;
       verify(() => fixture.restart.restart()).called(1);
-      verify(() => fixture.band.open(BandSessionOp.sync)).called(1);
     });
   });
 

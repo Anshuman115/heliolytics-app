@@ -484,16 +484,14 @@ class StrapController extends GetxController {
     update();
   }
 
-  /// Buzzes the strap so it can be found.
-  Future<void> findDevice() async {
-    await _guard(
-      'Find device failed',
-      () => _band.withLink(
-        BandSessionOp.motorProof,
-        (link) => _find.buzz(link, onBuzzing: () {}),
-      ),
-    );
-  }
+  /// True while the strap buzzes so it can be found.
+  RxBool get finding => _find.finding;
+
+  /// Why the last Find command failed; null when it did not.
+  Rxn<FindDeviceFailure> get findFailure => _find.failure;
+
+  /// Starts the Find buzz, or stops it while it runs.
+  Future<void> findDevice() => finding.value ? _find.stop() : _find.start();
 
   /// Retries the stored status read.
   Future<void> retryStatus() => load();

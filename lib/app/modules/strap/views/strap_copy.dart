@@ -32,6 +32,10 @@ abstract final class StrapCopy {
   static const String scan = 'Scan';
   static const String readAgain = 'Read again';
   static const String findDevice = 'Find device';
+  static const String stopFinding = 'Stop';
+  static const String findStartFailed = "Couldn't start Find";
+  static const String findStopFailed = "Couldn't stop Find";
+  static const String findNotSupported = "This strap can't be found this way";
   static const String retry = 'Retry';
 
   static const String allDaySpo2 = 'All-day SpO2';

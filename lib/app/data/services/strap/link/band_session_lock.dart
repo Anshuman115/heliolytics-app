@@ -32,5 +32,6 @@ String _label(BandSessionOp op) => switch (op) {
   BandSessionOp.bandAlerts => 'band alerts',
   BandSessionOp.strapConfig => 'strap health settings',
   BandSessionOp.dump => 'raw dump',
+  BandSessionOp.restart => 'strap restart',
   BandSessionOp.none => 'idle',
 };

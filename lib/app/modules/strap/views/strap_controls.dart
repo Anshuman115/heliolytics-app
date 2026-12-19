@@ -14,6 +14,7 @@ import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/app/core/widgets/components/td_pill.dart';
 import 'package:heliolytics/app/core/widgets/components/td_toast.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/data/services/strap/vibration/find_device_service.dart';
 import 'package:heliolytics/app/modules/strap/controllers/strap_controller.dart';
 import 'package:heliolytics/app/modules/strap/views/strap_copy.dart';
 
@@ -109,29 +110,49 @@ class StrapSecondaryRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      spacing: TdSize.sp8,
-      children: [
-        Expanded(
-          child: TdButton(
-            label: StrapCopy.readAgain,
-            icon: TdIcons.rotateCw,
-            kind: ButtonKind.secondary,
-            height: 46,
-            onPressed: controller.readAgain,
+    return Obx(() {
+      final finding = controller.finding.value;
+      final failure = switch (controller.findFailure.value) {
+        FindDeviceFailure.startFailed => StrapCopy.findStartFailed,
+        FindDeviceFailure.stopFailed => StrapCopy.findStopFailed,
+        FindDeviceFailure.notSupported => StrapCopy.findNotSupported,
+        null => null,
+      };
+      return Column(
+        spacing: TdSize.sp8,
+        children: [
+          Row(
+            spacing: TdSize.sp8,
+            children: [
+              Expanded(
+                child: TdButton(
+                  label: StrapCopy.readAgain,
+                  icon: TdIcons.rotateCw,
+                  kind: ButtonKind.secondary,
+                  height: 46,
+                  onPressed: controller.readAgain,
+                ),
+              ),
+              Expanded(
+                child: TdButton(
+                  label: finding ? StrapCopy.stopFinding : StrapCopy.findDevice,
+                  icon: TdIcons.zap,
+                  kind: ButtonKind.secondary,
+                  height: 46,
+                  onPressed: controller.findDevice,
+                ),
+              ),
+            ],
           ),
-        ),
-        Expanded(
-          child: TdButton(
-            label: StrapCopy.findDevice,
-            icon: TdIcons.zap,
-            kind: ButtonKind.secondary,
-            height: 46,
-            onPressed: controller.findDevice,
-          ),
-        ),
-      ],
-    );
+          if (failure != null)
+            Text(
+              failure,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: context.td.mut, fontSize: TdSize.fsXs),
+            ),
+        ],
+      );
+    });
   }
 }
 

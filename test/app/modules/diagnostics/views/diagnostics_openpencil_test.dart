@@ -44,12 +44,8 @@ Widget _idle() => _page((f) {
 });
 
 Widget _findConnecting() => _page((f) {
-  final gate = Completer<void>();
-  when(
-    () => f.find.buzz(any(), onBuzzing: any(named: 'onBuzzing')),
-  ).thenAnswer((_) => gate.future);
   final controller = _ready(f);
-  unawaited(controller.buzzFind());
+  controller.findState.value = DiagnosticsPageState.findConnecting;
 });
 
 Widget _findBuzzing() => _page((f) {
@@ -63,9 +59,7 @@ Widget _findDone() => _page((f) {
 });
 
 Widget _findError() => _page((f) {
-  when(
-    () => f.find.buzz(any(), onBuzzing: any(named: 'onBuzzing')),
-  ).thenThrow(Exception('no reply'));
+  f.findFails = true;
   final controller = _ready(f);
   unawaited(controller.buzzFind());
 });

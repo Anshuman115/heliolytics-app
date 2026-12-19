@@ -9,6 +9,7 @@ abstract final class StrapOffBodyCopy {
   static const String stepPhone = 'Phone says \u201cStrap is off\u201d';
   static const String buzzTitle = 'Off-body buzz';
   static const String buzzSub = 'Strap buzzes once';
+  static const String buzzUnsupported = "This strap doesn't report this switch.";
   static const String noteTitle = 'Phone note';
   static const String noteSub = 'Shows \u201cStrap is off\u201d';
   static const String notWhileCharging = 'Not while charging.';

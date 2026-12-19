@@ -667,6 +667,19 @@ void main() {
   });
 
   group('actions', () {
+    test('Find starts the buzz and the next tap stops it', () async {
+      final fixture = StrapFixture();
+      final controller = await fixture.putAndLoad();
+
+      await controller.findDevice();
+      expect(controller.finding.value, isTrue);
+
+      await controller.findDevice();
+      expect(controller.finding.value, isFalse);
+      verify(() => fixture.find.start()).called(1);
+      verify(() => fixture.find.stop()).called(1);
+    });
+
     test('sync now connects and refreshes the saved status', () async {
       final fixture = StrapFixture(bandState: unlinked);
       final controller = await fixture.putAndLoad();

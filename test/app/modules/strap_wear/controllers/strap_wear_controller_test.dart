@@ -3,6 +3,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/data/models/strap_battery_status.dart';
@@ -221,7 +222,7 @@ void main() {
     expect(controller.reminderEnabled, isFalse);
   });
 
-  test('a second find buzz while busy does nothing', () async {
+  test('a second find tap stops the buzz and starts nothing new', () async {
     final fixture = StrapWearFixture()..findGate = Completer();
     final controller = fixture.put();
     await controller.loaded;
@@ -231,6 +232,8 @@ void main() {
     fixture.findGate!.complete();
     await Future.wait([first, second]);
     expect(fixture.findCalls, 1);
+    verify(() => fixture.findService.stop()).called(1);
+    expect(fixture.findingRx.value, isFalse);
   });
 
   test('allow asks once while busy', () async {

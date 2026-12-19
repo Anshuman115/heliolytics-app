@@ -319,7 +319,7 @@ void main() {
     expect(find.text('Off-body reminder'), findsNothing);
   });
 
-  testWidgets('find calls once and a second tap does nothing', (tester) async {
+  testWidgets('find starts once and a second tap stops it', (tester) async {
     final fixture = StrapWearFixture(
       today: openPencilToday(wornMin: 800, segments: _offSegments),
     )..findGate = Completer<void>();
