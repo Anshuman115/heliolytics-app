@@ -1177,8 +1177,11 @@ void main() {
       if (checkInRegistered) {
         final service = MockCheckIns();
         final pending = MockPending();
-        when(() => pending.read()).thenAnswer((_) async => null);
-        when(() => pending.clear()).thenAnswer((_) async {});
+        when(
+          () => pending.read(),
+        ).thenAnswer((_) async => const <String, int>{});
+        when(() => pending.save(any(), any())).thenAnswer((_) async {});
+        when(() => pending.clear(any())).thenAnswer((_) async {});
         when(
           () => service.fetchDay(any()),
         ).thenAnswer((_) async => checkIn ?? const CheckIn(dayKey: todayKey));

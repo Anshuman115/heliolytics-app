@@ -439,6 +439,45 @@ void main() {
     verifyNever(() => fixture.activities.deleteActivity(any()));
   });
 
+  test('a failed local discard names the discard, not the cloud', () async {
+    when(
+      () => fixture.recorder.discard('w_1734'),
+    ).thenThrow(_serverError);
+    final controller = fixture.controller(
+      EditWorkoutRequest.delete(
+        localClientId: 'w_1734',
+        dayKey: editWorkoutDayKey,
+      ),
+    );
+
+    expect(await controller.deleteWorkout(), isFalse);
+
+    expect(controller.deleted.value, isFalse);
+    expect(controller.failureTitle, "Couldn't discard");
+    expect(controller.failureLine, "Couldn't discard this copy.");
+    verifyNever(() => fixture.activities.deleteActivity(any()));
+  });
+
+  test('a failed dismissal offers Retry, not Save again', () async {
+    when(
+      () => fixture.activities.dismissSuggestion(any()),
+    ).thenThrow(_serverError);
+    final controller = fixture.controller(suggestedRequest());
+
+    expect(await controller.dismissSuggestion(), isFalse);
+
+    expect(controller.failureTitle, "Couldn't dismiss");
+    expect(controller.retryingDismiss, isTrue);
+    expect(controller.pageState, EditWorkoutPageState.saveFailed);
+
+    when(
+      () => fixture.activities.dismissSuggestion(any()),
+    ).thenAnswer((_) async {});
+    expect(await controller.retry(), isTrue);
+    expect(controller.retryingDismiss, isFalse);
+    expect(controller.pageState, EditWorkoutPageState.suggested);
+  });
+
   test('a served delete has no edit-page Undo', () async {
     final controller = fixture.controller(deleteRequest());
     expect(await controller.deleteWorkout(), isTrue);

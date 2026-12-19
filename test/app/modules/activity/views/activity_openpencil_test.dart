@@ -21,6 +21,9 @@ void main() {
     'no-zones': () => _page(ActivityViewFixture()..noZones()),
     'no-key-stats': () => _page(ActivityViewFixture()..noKeyStats()),
     'no-detail': () => _page(ActivityViewFixture()..noDetail()),
+    '10-manual-summary': () => _page(ActivityViewFixture()..manualSummary()),
+    '11-phone-without-heart-rate': () =>
+        _page(ActivityViewFixture()..phoneNoHeartRate()),
     'unavailable': () => _page(ActivityViewFixture()..unavailable()),
     'error': () => _page(ActivityViewFixture()..error()),
     'loading': () => _page(ActivityViewFixture()..loading()),

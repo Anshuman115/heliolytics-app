@@ -10,8 +10,8 @@ import 'package:heliolytics/app/modules/today/controllers/check_in_controller.da
 import 'package:heliolytics/app/modules/today/views/today_check_in_copy.dart';
 import 'package:heliolytics/app/modules/today/views/today_parts.dart';
 
-/// The check-in card: the Feel scale with its five states and the compact
-/// dimmed row an old answer turns into.
+/// The check-in card: the Feel scale with its five states. A tap changes the
+/// answer directly; there is no separate edit or save mode.
 class TodayCheckInCard extends StatelessWidget {
   const TodayCheckInCard({super.key, required this.controller});
 
@@ -21,12 +21,6 @@ class TodayCheckInCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Obx(() {
       final phase = controller.phase;
-      if (phase == CheckInPhase.doneAndDimmed) {
-        return TodayCheckInDone(
-          score: controller.score,
-          answeredAt: controller.answeredAt,
-        );
-      }
       if (phase == CheckInPhase.loadFailed) return _loadFailedCard(context);
       return _scaleCard(context, phase);
     });
@@ -81,9 +75,7 @@ class TodayCheckInCard extends StatelessWidget {
       gap: TdSize.sp6,
       children: [
         SizedBox(
-          height:
-              phase == CheckInPhase.editAnswer ||
-                  phase == CheckInPhase.saveFailed
+          height: phase == CheckInPhase.saveFailed
               ? (TdSize.sp16 + TdSize.sp1)
               : TdSize.sp13,
           child: Row(
@@ -104,29 +96,14 @@ class TodayCheckInCard extends StatelessWidget {
                   score: choice.$1,
                   label: choice.$2,
                   selected: score == choice.$1,
-                  stored: controller.checkIn.value?.score == choice.$1,
-                  phase: phase,
-                  onTap: () => _tap(choice.$1, phase),
+                  saving: phase == CheckInPhase.saving,
+                  onTap: () => controller.answer(choice.$1),
                 ),
             ],
           ),
         ),
       ],
     );
-  }
-
-  void _tap(int value, CheckInPhase phase) {
-    if (phase == CheckInPhase.editAnswer) {
-      controller.selected.value = value;
-      return;
-    }
-    if (phase == CheckInPhase.saving) return;
-    if (phase == CheckInPhase.saveFailed) {
-      controller.selected.value = value;
-      controller.retry();
-      return;
-    }
-    controller.answer(value);
   }
 }
 
@@ -145,46 +122,11 @@ class _HeadAction extends StatelessWidget {
         TodayCheckInCopy.notScored,
         style: todaySans(size: TdSize.fsXs, color: td.mut),
       ),
-      CheckInPhase.answered => Row(
-        spacing: TdSize.sp8,
-        children: [
-          Text(
-            answeredAt == null
-                ? ''
-                : '${TodayCheckInCopy.savedPrefix} ${TodayCheckInCopy.clock(answeredAt)}',
-            style: todaySans(size: TdSize.fsXs, color: td.mut),
-          ),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: controller.beginEdit,
-            child: Text(
-              TodayCheckInCopy.edit,
-              style: todaySans(
-                size: TdSize.fsXs,
-                weight: TdWeight.fwBold,
-                color: td.acx,
-              ),
-            ),
-          ),
-        ],
-      ),
-      CheckInPhase.editAnswer => Row(
-        spacing: TdSize.sp8,
-        children: [
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: controller.cancelEdit,
-            child: Text(
-              TodayCheckInCopy.cancel,
-              style: todaySans(size: TdSize.fsXs, color: td.mut),
-            ),
-          ),
-          _CheckInChip(
-            label: TodayCheckInCopy.save,
-            height: (TdSize.sp16 + TdSize.sp1),
-            onTap: controller.save,
-          ),
-        ],
+      CheckInPhase.answered => Text(
+        answeredAt == null
+            ? ''
+            : '${TodayCheckInCopy.savedPrefix} ${TodayCheckInCopy.clock(answeredAt)}',
+        style: todaySans(size: TdSize.fsXs, color: td.mut),
       ),
       CheckInPhase.saveFailed => Row(
         spacing: TdSize.sp8,
@@ -220,7 +162,6 @@ class _HeadAction extends StatelessWidget {
           ),
         ],
       ),
-      CheckInPhase.doneAndDimmed => const SizedBox.shrink(),
       CheckInPhase.loadFailed => const SizedBox.shrink(),
     };
   }
@@ -231,32 +172,25 @@ class _Choice extends StatelessWidget {
     required this.score,
     required this.label,
     required this.selected,
-    required this.stored,
-    required this.phase,
+    required this.saving,
     required this.onTap,
   });
 
   final int score;
   final String label;
   final bool selected;
-  final bool stored;
-  final CheckInPhase phase;
+  final bool saving;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    final saving = phase == CheckInPhase.saving;
-    final editing = phase == CheckInPhase.editAnswer;
-    final filled = selected && phase != CheckInPhase.saving;
+    final filled = selected && !saving;
     final waiting = selected && saving;
-    final previous = editing && stored && !selected;
     final border = filled
         ? td.ac
         : waiting
         ? td.acx
-        : previous
-        ? td.ink
         : td.dl;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -299,60 +233,6 @@ class _Choice extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// The compact check-in row an answer older than 90 minutes turns into.
-class TodayCheckInDone extends StatelessWidget {
-  /// The answered row's opacity in OpenPencil.
-  static const double dimmedOpacity = 0.55;
-
-  const TodayCheckInDone({
-    super.key,
-    required this.score,
-    required this.answeredAt,
-  });
-
-  final int? score;
-  final DateTime? answeredAt;
-
-  @override
-  Widget build(BuildContext context) {
-    final td = context.td;
-    final value = score == null
-        ? ''
-        : '${TodayCheckInCopy.scaleLabel(score!)}'
-              '${answeredAt == null ? '' : ' · ${TodayCheckInCopy.clock(answeredAt!)}'}';
-    // OpenPencil dims the answered row to 55 %.
-    return Opacity(
-      opacity: dimmedOpacity,
-      child: TodayCard(
-        height: TdSize.sp18 + TdSize.sp20 + TdSize.sp1,
-        padding: const EdgeInsets.symmetric(
-          vertical: TdSize.sp12,
-          horizontal: TdSize.sp14,
-        ),
-        stretch: false,
-        children: [
-          Row(
-            spacing: TdSize.sp8,
-            children: [
-              Icon(TdIcons.smile, size: TdSize.sp14, color: td.acx),
-              const TodayCaption(TodayCheckInCopy.youFeltCaption),
-              const Spacer(),
-              Text(
-                value,
-                style: todaySans(
-                  size: TdSize.fsSm,
-                  weight: TdWeight.fwBold,
-                  color: td.ink,
-                ),
-              ),
-            ],
-          ),
-        ],
       ),
     );
   }

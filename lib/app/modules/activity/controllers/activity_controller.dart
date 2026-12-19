@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
+import 'package:heliolytics/app/core/utils/activity_origin.dart';
 import 'package:heliolytics/app/core/utils/display_format.dart';
 import 'package:heliolytics/app/core/utils/formatters.dart';
 import 'package:heliolytics/app/core/utils/hr_zones.dart';
@@ -215,6 +216,11 @@ class ActivityController extends GetxController {
 
   /// The phone catalog sport id, when the row or detail carries one.
   String? get sportId => detail.value?.sportId ?? selected.value?.sportId;
+
+  /// Where this workout came from, from its server id. The Activity page
+  /// labels manual, phone, strap and auto sessions with this one rule.
+  ActivityOrigin get origin =>
+      activityOrigin(id: detail.value?.id ?? selected.value?.id);
 
   /// The strap sport type; 0 for phone and manual rows.
   int? get sportType => detail.value?.sportType ?? selected.value?.sportType;

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/utils/activity_origin.dart';
 import 'package:heliolytics/app/core/utils/display_format.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
@@ -19,7 +20,7 @@ import 'package:heliolytics/app/modules/workouts/views/workout_summary_parts.dar
 WorkoutStat _kcalStat(WorkoutSummaryController controller) => WorkoutStat(
   label: WorkoutSummaryCopy.kcal,
   value: controller.calories == null
-      ? WorkoutSummaryCopy.dash
+      ? WorkoutSummaryCopy.noValue
       : WorkoutSummaryCopy.caloriesText(
           controller.calories!,
           estimated: controller.caloriesEstimated,
@@ -81,13 +82,17 @@ class WorkoutSummaryContent extends StatelessWidget {
           ),
           _RunCards(controller: controller),
         ] else if (state == WorkoutSummaryState.noHrReadings) ...[
-          const _NoHeartRateBanner(),
+          _NoHeartRateBanner(subtitle: controller.origin.noHrBanner),
           WorkoutSummaryHeader(
             title: controller.sportName,
             span: _span(controller),
             sportType: controller.sportType,
             sportId: controller.sportId,
-            chip: const WorkoutPaceOnlyChip(),
+            chip:
+                controller.origin.isStrap &&
+                    controller.sportFamily == SportFamily.distance
+                ? const WorkoutPaceOnlyChip()
+                : null,
           ),
           _RunCards(controller: controller),
         ] else ...[
@@ -129,6 +134,11 @@ class WorkoutSummaryContent extends StatelessWidget {
     final start = controller.startedAt;
     final end = controller.endedAt;
     if (start == null || end == null) return '';
+    final word = controller.origin.summaryWord;
+    if (word != null) {
+      return '$word${WorkoutSummaryCopy.separator}'
+          '${WorkoutSummaryCopy.timeRange(start, end)}';
+    }
     return WorkoutSummaryCopy.spanText(
       startedAt: start,
       endedAt: end,
@@ -139,14 +149,16 @@ class WorkoutSummaryContent extends StatelessWidget {
 
 /// The banner that stands in for a heart rate the strap did not record.
 class _NoHeartRateBanner extends StatelessWidget {
-  const _NoHeartRateBanner();
+  const _NoHeartRateBanner({required this.subtitle});
+
+  final String subtitle;
 
   @override
   Widget build(BuildContext context) {
-    return const TdBanner(
+    return TdBanner(
       icon: TdIcons.heartOff,
       title: WorkoutSummaryCopy.noHeartRate,
-      subtitle: WorkoutSummaryCopy.strapOff,
+      subtitle: subtitle,
     );
   }
 }
@@ -187,7 +199,7 @@ class _RunCards extends StatelessWidget {
         else
           WorkoutHero(
             caption: WorkoutSummaryCopy.avgHr,
-            value: avgHr == null ? WorkoutSummaryCopy.dash : '$avgHr',
+            value: avgHr == null ? WorkoutSummaryCopy.noValue : '$avgHr',
             unit: WorkoutSummaryCopy.bpm,
             sideCaption: WorkoutSummaryCopy.duration,
             sideValue: duration == null
@@ -213,7 +225,7 @@ class _RunCards extends StatelessWidget {
             WorkoutStat(
               label: WorkoutSummaryCopy.steps,
               value: controller.steps == null
-                  ? WorkoutSummaryCopy.dash
+                  ? WorkoutSummaryCopy.noValue
                   : WorkoutSummaryCopy.count(controller.steps!),
               unit: WorkoutSummaryCopy.stepsUnit,
               missing: controller.steps == null,
@@ -221,7 +233,7 @@ class _RunCards extends StatelessWidget {
             WorkoutStat(
               label: WorkoutSummaryCopy.statClimb,
               value: controller.elevationGainM == null
-                  ? WorkoutSummaryCopy.dash
+                  ? WorkoutSummaryCopy.noValue
                   : '${controller.elevationGainM}',
               unit: WorkoutSummaryCopy.climbUnit,
               missing: controller.elevationGainM == null,
@@ -845,7 +857,7 @@ class _StrengthCards extends StatelessWidget {
             WorkoutStat(
               label: WorkoutSummaryCopy.steps,
               value: controller.steps == null
-                  ? WorkoutSummaryCopy.dash
+                  ? WorkoutSummaryCopy.noValue
                   : WorkoutSummaryCopy.count(controller.steps!),
               unit: WorkoutSummaryCopy.stepsUnit,
               missing: controller.steps == null,
@@ -1317,7 +1329,7 @@ class _RecoveryCards extends StatelessWidget {
             WorkoutStat(
               label: WorkoutSummaryCopy.steps,
               value: controller.steps == null
-                  ? WorkoutSummaryCopy.dash
+                  ? WorkoutSummaryCopy.noValue
                   : WorkoutSummaryCopy.compactCount(controller.steps!),
               unit: WorkoutSummaryCopy.stepsUnit,
               missing: controller.steps == null,

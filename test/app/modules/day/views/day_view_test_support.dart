@@ -10,6 +10,7 @@ import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/hr_sample.dart';
 import 'package:heliolytics/app/data/models/user_profile.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
+import 'package:heliolytics/app/data/models/workout_suggestion.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
@@ -37,6 +38,9 @@ class _MockDailyMetrics extends Mock implements DailyMetricsService {}
 class _MockActivities extends Mock implements ActivitiesService {
   _MockActivities() {
     when(() => changes).thenAnswer((_) => const Stream<String>.empty());
+    when(
+      () => fetchSuggestions(),
+    ).thenAnswer((_) async => const <WorkoutSuggestion>[]);
   }
 }
 
@@ -128,6 +132,19 @@ class DayViewFixture {
     _stub(days: _days(dayToday), heartRate: _zoneHeartRate());
   }
 
+  /// The auto walk of frame 09, with the served suggestion whose id is that
+  /// row's id.
+  void workoutSuggestion() {
+    _dayKey = dayToday;
+    _stub(
+      days: _days(dayToday),
+      heartRate: _zoneHeartRate(),
+      activities: _todayActivities(),
+      note: dayNoteFor(DayPageState.loaded),
+      suggestions: [_walkSuggestion()],
+    );
+  }
+
   void hrMissing() {
     _dayKey = dayToday;
     _stub(days: _days(dayToday), activities: _todayActivities());
@@ -213,6 +230,7 @@ class DayViewFixture {
     required List<DayMetric> days,
     List<HeartRateSample> heartRate = const <HeartRateSample>[],
     List<ActivityMetric> activities = const <ActivityMetric>[],
+    List<WorkoutSuggestion> suggestions = const <WorkoutSuggestion>[],
     bool noProfile = false,
     String? note,
   }) {
@@ -233,6 +251,9 @@ class DayViewFixture {
     when(
       () => _activities.fetchDay(_dayKey),
     ).thenAnswer((_) async => activities);
+    when(
+      () => _activities.fetchSuggestions(),
+    ).thenAnswer((_) async => suggestions);
     when(() => _profile.showingPhoneCopy).thenReturn(false.obs);
     when(() => _profile.fetchProfile()).thenAnswer(
       (_) async => _profileDetails(noProfile ? null : dayCompleteProfile),
@@ -356,13 +377,25 @@ List<HeartRateSample> _zoneHeartRate({int moderate = 84, int high = 18}) {
   ];
 }
 
+const String walkAutoId = 'u1733015100';
+
+WorkoutSuggestion _walkSuggestion() => WorkoutSuggestion(
+  id: walkAutoId,
+  start: DateTime.utc(2026, 11, 30, 12, 35),
+  end: DateTime.utc(2026, 11, 30, 13, 10),
+  sportId: 'walk',
+  sportName: 'Walking',
+);
+
 ActivityMetric _activity({
+  String? id,
   required ActivityKind kind,
   required DateTime startedAt,
   required int durationSec,
   required String sportName,
   required int sportType,
 }) => ActivityMetric(
+  id: id,
   kind: kind,
   dayKey: dayToday,
   startedAt: startedAt,
@@ -382,6 +415,7 @@ List<ActivityMetric> _todayActivities() => [
     sportType: 1,
   ),
   _activity(
+    id: walkAutoId,
     kind: ActivityKind.auto,
     startedAt: DateTime.utc(2026, 11, 30, 12, 35),
     durationSec: 2112,

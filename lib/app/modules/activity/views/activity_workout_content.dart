@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/utils/activity_origin.dart';
 import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/activity/controllers/activity_controller.dart';
@@ -44,7 +45,7 @@ class ActivityWorkoutContent extends StatelessWidget {
             missingHr: noHr,
           ),
           if (noHr)
-            const _HrEmptyCard()
+            _HrEmptyCard(body: controller.origin.noHrBody)
           else ...[
             ActivityHrChartCard(
               samples: controller.samples,
@@ -85,17 +86,19 @@ class ActivityWorkoutContent extends StatelessWidget {
 }
 
 class _HrEmptyCard extends StatelessWidget {
-  const _HrEmptyCard();
+  const _HrEmptyCard({required this.body});
+
+  final String body;
 
   @override
   Widget build(BuildContext context) {
-    return const ActivityCard(
+    return ActivityCard(
       children: [
-        _EmptyCardHead(),
+        const _EmptyCardHead(),
         ActivityEmptyBlock(
           icon: TdIcons.heartPulse,
           title: 'No heart-rate readings',
-          body: 'The strap skipped this one.',
+          body: body,
         ),
       ],
     );

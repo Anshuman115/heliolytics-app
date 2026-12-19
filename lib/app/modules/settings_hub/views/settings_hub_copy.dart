@@ -17,7 +17,7 @@ abstract final class SettingsHubCopy {
 
   static String fixes(int count) => count == 1 ? fixOne : '$count to fix';
 
-  static const String subAllSet = 'Five areas, all in sync';
+  static const String subAllSet = 'Six areas, all in sync';
   static const String subBackup = 'Your backup needs a folder';
   static const String subReading = 'Reading your settings';
   static const String subStale = 'Labels may be out of date';

@@ -112,16 +112,14 @@ class _Hero extends StatelessWidget {
         children: [
           SizedBox(
             height: line,
-            child: Transform.translate(
-              offset: const Offset(0, 7),
-              child: Text(
-                word,
-                style: _sans(
-                  size: line,
-                  weight: TdWeight.fwBold,
-                  height: 1,
-                  letterSpacing: -3.5,
-                ),
+            child: TdBigNumber(
+              value: word,
+              fit: true,
+              style: _sans(
+                size: line,
+                weight: TdWeight.fwBold,
+                height: 1,
+                letterSpacing: -3.5,
               ),
             ),
           ),

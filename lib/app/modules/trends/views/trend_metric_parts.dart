@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/td_big_number.dart';
 import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/components/td_dot.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
@@ -91,9 +92,8 @@ class TrendHero extends StatelessWidget {
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.bottomLeft,
-                child: Text(
-                  value,
-                  maxLines: 1,
+                child: TdBigNumber(
+                  value: value,
                   style: TextStyle(
                     fontFamily: TdFont.fontSans,
                     fontSize: TdSize.fsDisplay,
@@ -101,7 +101,6 @@ class TrendHero extends StatelessWidget {
                     color: td.ink,
                     letterSpacing: -4,
                     height: 0.95,
-                    leadingDistribution: TextLeadingDistribution.even,
                   ),
                 ),
               ),
@@ -169,9 +168,8 @@ class TrendCardHero extends StatelessWidget {
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.bottomLeft,
-                        child: Text(
-                          value,
-                          maxLines: 1,
+                        child: TdBigNumber(
+                          value: value,
                           style: TextStyle(
                             fontFamily: TdFont.fontSans,
                             fontSize: TdSize.fsDisplaySm,
@@ -179,7 +177,6 @@ class TrendCardHero extends StatelessWidget {
                             color: td.ink,
                             letterSpacing: -2.5,
                             height: 1,
-                            leadingDistribution: TextLeadingDistribution.even,
                           ),
                         ),
                       ),

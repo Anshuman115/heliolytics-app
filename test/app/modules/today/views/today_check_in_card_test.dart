@@ -40,19 +40,27 @@ void main() {
     CheckIn? answer,
     bool offline = false,
     Future<CheckIn> Function()? fetch,
-    Future<void> Function()? save,
+    Future<void> Function(int score)? save,
   }) {
     final service = MockCheckIns();
     final pending = MockPending();
-    when(() => pending.read()).thenAnswer((_) async => null);
-    when(() => pending.save(any(), any())).thenAnswer((_) async {});
-    when(() => pending.clear()).thenAnswer((_) async {});
+    final stored = <String, int>{};
+    when(() => pending.read()).thenAnswer((_) async => Map.of(stored));
+    when(() => pending.save(any(), any())).thenAnswer((invocation) async {
+      stored[invocation.positionalArguments[0] as String] =
+          invocation.positionalArguments[1] as int;
+    });
+    when(() => pending.clear(any())).thenAnswer((invocation) async {
+      stored.remove(invocation.positionalArguments[0] as String);
+    });
     when(() => service.fetchDay(any())).thenAnswer(
       (_) async =>
           fetch == null ? answer ?? const CheckIn(dayKey: todayKey) : fetch(),
     );
-    when(() => service.save(any(), any())).thenAnswer((_) async {
-      if (save != null) await save();
+    when(() => service.save(any(), any())).thenAnswer((invocation) async {
+      if (save != null) {
+        await save(invocation.positionalArguments[1] as int);
+      }
     });
     final connectivity = ConnectivityState(
       check: () async => [
@@ -107,7 +115,9 @@ void main() {
     }
   });
 
-  testWidgets('an answer draws the saved time and Edit', (tester) async {
+  testWidgets('an answer draws the saved time and the full scale', (
+    tester,
+  ) async {
     await pumpCard(
       tester,
       build(
@@ -118,62 +128,127 @@ void main() {
     );
 
     expect(find.text('${TodayCheckInCopy.savedPrefix} 06:55'), findsOneWidget);
-    expect(find.text(TodayCheckInCopy.edit), findsOneWidget);
+    expect(find.text(TodayCheckInCopy.checkInCaption), findsOneWidget);
+    for (final choice in TodayCheckInCopy.scale) {
+      expect(find.text(choice.$2), findsOneWidget);
+    }
+    expect(find.text('Edit'), findsNothing);
+    expect(find.text('Save'), findsNothing);
   });
 
-  testWidgets('Edit opens the scale with Cancel and Save', (tester) async {
+  testWidgets('a tap changes the answer with no Edit or Save', (tester) async {
+    final writes = <int>[];
     final controller = await pumpCard(
       tester,
       build(
         tester,
         now: istAt(7, 10),
         answer: CheckIn(dayKey: todayKey, score: 4, answeredAt: istAt(6, 55)),
+        save: (score) async => writes.add(score),
       ),
     );
-    controller.beginEdit();
+
+    await tester.tap(find.text('2'));
     await tester.pumpAndSettle();
 
-    expect(find.text(TodayCheckInCopy.cancel), findsOneWidget);
-    expect(find.text(TodayCheckInCopy.save), findsOneWidget);
+    expect(controller.score, 2);
+    expect(writes, [2]);
+    expect(find.text('${TodayCheckInCopy.savedPrefix} 07:10'), findsOneWidget);
   });
 
-  testWidgets('an old answer draws the dimmed YOU FELT row', (tester) async {
+  testWidgets('rapid taps keep the last choice while a write is pending', (
+    tester,
+  ) async {
+    final first = Completer<void>();
+    final writes = <int>[];
+    final controller = await pumpCard(
+      tester,
+      build(
+        tester,
+        now: istAt(6, 52),
+        save: (score) {
+          writes.add(score);
+          return writes.length == 1 ? first.future : Future.value();
+        },
+      ),
+    );
+
+    await tester.tap(find.text('4'));
+    await tester.pump();
+    expect(writes, [4]);
+
+    await tester.tap(find.text('3'));
+    await tester.tap(find.text('2'));
+    await tester.pump();
+    expect(controller.score, 2);
+
+    first.complete();
+    await tester.pumpAndSettle();
+
+    expect(writes, [4, 2]);
+    expect(controller.score, 2);
+    expect(controller.checkIn.value?.score, 2);
+    expect(find.text('${TodayCheckInCopy.savedPrefix} 06:52'), findsOneWidget);
+  });
+
+  testWidgets('tapping the saved score again writes nothing', (tester) async {
+    final writes = <int>[];
     await pumpCard(
       tester,
       build(
         tester,
-        now: istAt(8, 30),
+        now: istAt(6, 55),
         answer: CheckIn(dayKey: todayKey, score: 4, answeredAt: istAt(6, 55)),
+        save: (score) async => writes.add(score),
       ),
     );
 
-    expect(find.byType(TodayCheckInDone), findsOneWidget);
-    expect(find.text(TodayCheckInCopy.youFeltCaption), findsOneWidget);
-    expect(find.text('Good · 06:55'), findsOneWidget);
+    await tester.tap(find.text('4'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('4'));
+    await tester.pumpAndSettle();
+
+    expect(writes, isEmpty);
   });
 
-  testWidgets('a failed save says Not saved and Retry', (tester) async {
-    final controller = await pumpCard(
+  testWidgets('a failed save says Not saved and Retry writes again', (
+    tester,
+  ) async {
+    var fail = true;
+    final writes = <int>[];
+    await pumpCard(
       tester,
       build(
         tester,
         now: istAt(6, 56),
-        save: () => Future<void>.error(StateError('offline save failed')),
+        save: (score) async {
+          writes.add(score);
+          if (fail) throw StateError('save failed');
+        },
       ),
     );
-    controller.answer(4);
+
+    await tester.tap(find.text('4'));
     await tester.pumpAndSettle();
 
     expect(find.text(TodayCheckInCopy.notSaved), findsOneWidget);
     expect(find.text(TodayCheckInCopy.retry), findsOneWidget);
+
+    fail = false;
+    await tester.tap(find.text(TodayCheckInCopy.retry));
+    await tester.pumpAndSettle();
+
+    expect(writes, [4, 4]);
+    expect(find.text(TodayCheckInCopy.notSaved), findsNothing);
   });
 
   testWidgets('a slow save says Saving', (tester) async {
-    final controller = await pumpCard(
+    await pumpCard(
       tester,
-      build(tester, now: istAt(6, 55), save: () => Completer<void>().future),
+      build(tester, now: istAt(6, 55), save: (_) => Completer<void>().future),
     );
-    controller.answer(4);
+
+    await tester.tap(find.text('4'));
     await tester.pump();
 
     expect(find.text(TodayCheckInCopy.saving), findsOneWidget);
@@ -219,9 +294,11 @@ void main() {
       tester,
       build(tester, now: istAt(6, 55), offline: true),
     );
-    controller.answer(4);
+
+    await tester.tap(find.text('4'));
     await tester.pumpAndSettle();
 
     expect(find.text(TodayCheckInCopy.sendsWhenOnline), findsOneWidget);
+    expect(controller.score, 4);
   });
 }

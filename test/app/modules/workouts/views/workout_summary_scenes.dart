@@ -217,6 +217,7 @@ List<HeartRateSample> mindSceneSamples() {
 
 /// The no-heart-rate run of the 04 frame.
 ActivityDetail openPencilNoHeartRate() => workoutSummaryDetail(
+  id: 'w1733000000',
   startedAt: workoutSummaryIst(11, 28, 7, 40),
   durationSec: 2538,
   avgHr: null,
@@ -244,6 +245,34 @@ ActivityDetail openPencilNoHeartRate() => workoutSummaryDetail(
   zones: const [],
   elevationGainM: 42,
   steps: 6120,
+);
+
+/// The manual strength entry of frame 11: a server summary with no trace and
+/// no heart rate.
+ActivityDetail openPencilManualNoHeartRate() => workoutSummaryDetail(
+  id: 'man_0123456789abcdef',
+  startedAt: workoutSummaryIst(11, 29, 17, 30),
+  durationSec: 3124,
+  sportType: 52,
+  sportName: 'Strength',
+  avgHr: null,
+  maxHr: null,
+  minHr: null,
+  distanceM: null,
+  calories: null,
+  trainingLoad: null,
+  loadUsual: null,
+  recoveryHours: null,
+  trainingEffect: null,
+  trainingEffectLabel: null,
+  hrDropBpm: null,
+  hrDropLabel: null,
+  compareToLast: null,
+  vo2Max: null,
+  splits: null,
+  zones: const [],
+  steps: null,
+  elevationGainM: null,
 );
 
 /// The long recovery run of the 05 frame.
@@ -329,6 +358,10 @@ class WorkoutSummaryScene {
 
   static WorkoutSummaryScene noHeartRate() =>
       WorkoutSummaryScene(WorkoutSummaryHarness(detail: openPencilNoHeartRate()));
+
+  static WorkoutSummaryScene manualNoHeartRate() => WorkoutSummaryScene(
+    WorkoutSummaryHarness(detail: openPencilManualNoHeartRate()),
+  );
 
   static WorkoutSummaryScene recover() => WorkoutSummaryScene(
     WorkoutSummaryHarness(

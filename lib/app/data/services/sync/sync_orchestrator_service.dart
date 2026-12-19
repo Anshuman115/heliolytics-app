@@ -29,6 +29,7 @@ import 'package:heliolytics/app/data/services/sync/sync_log.dart';
 import 'package:heliolytics/app/data/services/sync/sync_payload.dart';
 import 'package:heliolytics/app/data/services/sync/sync_payload_split.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
+import 'package:heliolytics/app/data/services/sync/sync_trace.dart';
 import 'package:heliolytics/app/data/services/sync/sync_window.dart';
 import 'package:heliolytics/app/data/services/sync/sync_window_plan.dart';
 import 'package:heliolytics/app/data/services/sync/upload_backoff.dart';
@@ -88,6 +89,7 @@ class SyncOrchestratorService extends GetxService {
     DateTime Function()? now,
     Future<void> Function(Duration)? delay,
     math.Random? random,
+    SyncTraceFactory? traceFactory,
   }) : _band = band,
        _auth = auth,
        _reconcileWithinSession = reconcileWithinSession,
@@ -102,7 +104,8 @@ class SyncOrchestratorService extends GetxService {
        _uploadGate = uploadGate,
        _now = now ?? DateTime.now,
        _delay = delay ?? Future<void>.delayed,
-       _random = random ?? math.Random() {
+       _random = random ?? math.Random(),
+       _newTrace = traceFactory ?? SyncTrace.new {
     lastSyncDone.value = clocksStorage?.lastSyncDone;
     syncFailingSince.value = clocksStorage?.failingSince;
     // A due upload that was held for the connection resumes when the phone
@@ -139,6 +142,13 @@ class SyncOrchestratorService extends GetxService {
   final UploadNetworkGate? _uploadGate;
   final DateTime Function() _now;
   final Future<void> Function(Duration) _delay;
+  final SyncTraceFactory _newTrace;
+
+  /// The run being traced; null outside a run.
+  SyncTrace? _trace;
+
+  /// A category the failing path knows better than the outcome alone.
+  String? _traceReasonHint;
 
   /// At most one upload is held for a manual retry.
   PendingUpload? _held;
@@ -327,7 +337,7 @@ class SyncOrchestratorService extends GetxService {
       _publishPending();
       _restoreRetry(live.first.sessionId);
       _armRetryTimer();
-      syncLog('• restored saved upload ${live.first.sessionId}');
+      syncLog('• restored saved upload');
     } catch (e) {
       syncLog('• saved upload not restored', error: e);
     }
@@ -549,7 +559,7 @@ class SyncOrchestratorService extends GetxService {
   /// holds.
   Future<SyncRunOutcome> startSetupSync() async {
     await _auth.markSetupPending();
-    return _sync();
+    return _sync(trigger: 'setup');
   }
 
   /// Syncs on app start when a strap is paired and nothing synced recently.
@@ -602,10 +612,12 @@ class SyncOrchestratorService extends GetxService {
   Future<void> _resendSaved() async {
     if (_running || _pending == null) return;
     _running = true;
+    _beginTrace('resend', phase: 'uploading');
     try {
       _finish(await _uploadAll());
     } catch (e) {
       syncLog('✗ unexpected resend failure', error: e);
+      _traceReasonHint = 'unexpected';
       _finish(
         SyncFailed(
           'Sync failed: ${friendlyError(e).message}',
@@ -639,11 +651,13 @@ class SyncOrchestratorService extends GetxService {
       return const SyncFailed('No upload is waiting. Sync first.');
     }
     _running = true;
+    _beginTrace('retry_upload', phase: 'uploading');
     try {
       final outcome = await _uploadAll();
       return _finish(outcome);
     } catch (e) {
       syncLog('✗ unexpected retry failure', error: e);
+      _traceReasonHint = 'unexpected';
       return _finish(
         SyncFailed(
           'Sync failed: ${friendlyError(e).message}',
@@ -711,10 +725,17 @@ class SyncOrchestratorService extends GetxService {
     return outcome;
   }
 
-  Future<SyncRunOutcome> _sync({bool automatic = false}) async {
+  Future<SyncRunOutcome> _sync({
+    bool automatic = false,
+    String? trigger,
+  }) async {
     await restorePending();
     if (_running) return _refuse(_busyMessage);
     _running = true;
+    _beginTrace(
+      trigger ?? (automatic ? 'automatic' : 'manual'),
+      phase: 'connecting',
+    );
     _enter(SyncPhase.connecting);
     kinds.value = kinds.value.begin();
     try {
@@ -732,6 +753,7 @@ class SyncOrchestratorService extends GetxService {
         // reconciles the health settings itself.
         await _band.waitWhileHeldBy(BandSessionOp.strapConfig);
         payload = await _band.withLink(BandSessionOp.sync, (link) async {
+          _trace?.lease('sync');
           final strapConfig = await _reconcileHealthConfig(link);
           final endpointList = await link.readEndpointList();
           syncLog(
@@ -753,12 +775,15 @@ class SyncOrchestratorService extends GetxService {
               _setProgress(math.max(run.value.progressPct, fetched));
             },
             onType: (key) => kinds.value = kinds.value.reached(key),
+            trace: _trace,
           );
           await link.writeClock();
           // The clock replies of this write belong to this upload too.
           return session.withProbe(link.probeEntries);
         });
+        _trace?.lease(_leaseToken);
       } on BandUnavailable catch (e) {
+        _traceReasonHint = _bandFailureToken(e.failure);
         await _keepKinds(kinds.value.interrupted(_disconnected, _now()));
         return _finish(
           SyncFailed(
@@ -783,6 +808,7 @@ class SyncOrchestratorService extends GetxService {
         );
       } catch (e) {
         syncLog('✗ unexpected failure', error: e);
+        _traceReasonHint = 'unexpected';
         await _keepKinds(
           kinds.value.interrupted(TypeFetchOutcome.failed, _now()),
         );
@@ -795,6 +821,7 @@ class SyncOrchestratorService extends GetxService {
       final missing = _measuredMissing(payload);
       SyncRunOutcome outcome;
       if (payload.rawByCode.isEmpty) {
+        if (missing.isNotEmpty) _traceReasonHint = 'no_data';
         outcome = missing.isEmpty
             ? const SyncNothingNew()
             : SyncFailed(_noDataMessage, missingTypes: missing);
@@ -809,6 +836,7 @@ class SyncOrchestratorService extends GetxService {
       return _finish(outcome);
     } catch (e) {
       syncLog('✗ unexpected failure', error: e);
+      _traceReasonHint = 'unexpected';
       return _finish(SyncFailed('Sync failed: ${friendlyError(e).message}'));
     } finally {
       _running = false;
@@ -884,9 +912,11 @@ class SyncOrchestratorService extends GetxService {
     try {
       parts = await _prepare(payload, missing);
     } on IngestEncodingException catch (e) {
+      _traceReasonHint = 'encoding';
       return SyncFailed(e.message, missingTypes: missing);
     } catch (e) {
       syncLog('✗ upload preparation failed', error: e);
+      _traceReasonHint = 'unexpected';
       return SyncFailed(
         'Sync failed: ${friendlyError(e).message}',
         missingTypes: missing,
@@ -896,6 +926,7 @@ class SyncOrchestratorService extends GetxService {
       await _storeOp(() => _store.save([...parts, ..._blocked]));
     } catch (e) {
       syncLog('✗ upload could not be saved', error: e);
+      _traceReasonHint = 'local_save';
       return SyncFailed(_notSavedMessage, missingTypes: missing);
     }
     _pending = parts.first;
@@ -913,6 +944,7 @@ class SyncOrchestratorService extends GetxService {
       return await _uploadAll();
     } catch (e) {
       syncLog('✗ upload failed unexpectedly', error: e);
+      _traceReasonHint = 'unexpected';
       return SyncFailed(
         'Sync failed: ${friendlyError(e).message}',
         missingTypes: missing,
@@ -959,7 +991,7 @@ class SyncOrchestratorService extends GetxService {
     _enter(SyncPhase.uploading);
     while (true) {
       final sending = _pending!;
-      final outcome = await _upload(sending);
+      final outcome = await _upload(sending, part: acceptedParts + 1);
       if (outcome is! SyncAccepted) return outcome;
       _sendSentBytes += sending.body.length;
       partial = partial || outcome.partial;
@@ -986,18 +1018,39 @@ class SyncOrchestratorService extends GetxService {
 
   /// Sends [pending] once. The strap is not used and the pending bytes are
   /// never rewritten; only the signature is rebuilt by the repository.
-  Future<SyncRunOutcome> _upload(PendingUpload pending) async {
+  Future<SyncRunOutcome> _upload(
+    PendingUpload pending, {
+    required int part,
+  }) async {
     _enter(SyncPhase.uploading);
+    final startedAt = _now();
+    final bytes = pending.body.length;
     final repository = _repository();
     // The account guard: bytes prepared for another origin or key are never
     // sent to this one. They stay saved, blocked.
     if (pending.destination != repository.destination) {
+      _traceReasonHint = destinationChangedCode;
+      _trace?.receipt(
+        part: part,
+        bytes: bytes,
+        elapsed: _now().difference(startedAt),
+        receipt: 'blocked',
+        reason: 'destination_changed',
+      );
       return _blockDestination(pending);
     }
     final attempt = await SyncCommitter(repository: repository).commit(pending);
     switch (attempt) {
       case UploadAccepted(:final result):
         if (result.sessionId != pending.sessionId) {
+          _traceReasonHint = 'session_mismatch';
+          _trace?.receipt(
+            part: part,
+            bytes: bytes,
+            elapsed: _now().difference(startedAt),
+            receipt: 'refused',
+            reason: 'session_mismatch',
+          );
           await _scheduleRetry(pending, null);
           return SyncFailed(
             _otherSessionMessage,
@@ -1018,6 +1071,17 @@ class SyncOrchestratorService extends GetxService {
         }
         final refreshFailed = lastPart ? await _refresh() : false;
         final rejected = result.rejectedCodes.toList()..sort();
+        final acceptedPartial =
+            !result.complete ||
+            rejected.isNotEmpty ||
+            pending.missingTypes.isNotEmpty;
+        _trace?.receipt(
+          part: part,
+          bytes: bytes,
+          elapsed: _now().difference(startedAt),
+          receipt: acceptedPartial ? 'partial' : 'accepted',
+          storedRows: result.storedRows,
+        );
         return SyncAccepted(
           // A readable partial is committed and is never resent to repair it.
           partial:
@@ -1034,6 +1098,15 @@ class SyncOrchestratorService extends GetxService {
         // Nothing in the request counts as stored, and the same bytes would
         // be refused again, so the upload is dropped. Its types are fetched
         // again from the server's unmoved marks.
+        _traceReasonHint = 'request_rejected';
+        _trace?.receipt(
+          part: part,
+          bytes: bytes,
+          elapsed: _now().difference(startedAt),
+          receipt: 'request_rejected',
+          reason: 'request_rejected',
+          status: error.statusCode,
+        );
         _pending = null;
         _queue.clear();
         await _clearRetry();
@@ -1047,8 +1120,30 @@ class SyncOrchestratorService extends GetxService {
         );
       case UploadRefused(:final error, :final retryable):
         if (error is ApiException && error.type == ApiFailureType.conflict) {
-          return _blockConflict(pending, error);
+          _traceReasonHint = 'conflict';
+          final blocked = await _blockConflict(pending, error);
+          _trace?.receipt(
+            part: part,
+            bytes: bytes,
+            elapsed: _now().difference(startedAt),
+            receipt: 'blocked',
+            reason: 'conflict',
+          );
+          return blocked;
         }
+        final reason = error is TimeoutException
+            ? 'timeout'
+            : error is ApiException
+            ? _apiToken(error.type)
+            : 'network';
+        _traceReasonHint = reason;
+        _trace?.receipt(
+          part: part,
+          bytes: bytes,
+          elapsed: _now().difference(startedAt),
+          receipt: 'refused',
+          reason: reason,
+        );
         if (!retryable) {
           _pending = null;
           _queue.clear();
@@ -1082,7 +1177,7 @@ class SyncOrchestratorService extends GetxService {
     ApiException error,
   ) async {
     final code = error.code ?? sessionConflictCode;
-    syncLog('✗ upload ${pending.sessionId} blocked: $code');
+    syncLog('✗ upload blocked: $code');
     _blocked.add(pending.blocked(code));
     _pending = _queue.isEmpty ? null : _queue.removeAt(0);
     await _clearRetry();
@@ -1102,7 +1197,7 @@ class SyncOrchestratorService extends GetxService {
   /// The saved bytes were prepared for another origin or key. Every waiting
   /// part is kept, blocked, and none is sent.
   Future<SyncRunOutcome> _blockDestination(PendingUpload pending) async {
-    syncLog('✗ upload ${pending.sessionId} blocked: $destinationChangedCode');
+    syncLog('✗ upload blocked: $destinationChangedCode');
     _blocked.add(pending.blocked(destinationChangedCode));
     for (final part in _queue) {
       _blocked.add(part.blocked(destinationChangedCode));
@@ -1176,6 +1271,95 @@ class SyncOrchestratorService extends GetxService {
     return last != null && _now().difference(last) < autoSyncCooldown;
   }
 
+  String get _linkToken => _band.snapshot.value.linkState.name;
+
+  String get _leaseToken => switch (_band.snapshot.value.activeOp) {
+    BandSessionOp.none => 'none',
+    BandSessionOp.sync => 'sync',
+    BandSessionOp.liveHr => 'live_hr',
+    BandSessionOp.motorProof => 'motor_proof',
+    BandSessionOp.bandAlerts => 'band_alerts',
+    BandSessionOp.strapConfig => 'strap_config',
+    BandSessionOp.dump => 'dump',
+  };
+
+  String _apiToken(ApiFailureType type) => switch (type) {
+    ApiFailureType.unauthorized => 'unauthorized',
+    ApiFailureType.forbidden => 'forbidden',
+    ApiFailureType.notFound => 'not_found',
+    ApiFailureType.conflict => 'conflict',
+    ApiFailureType.clientError => 'client_error',
+    ApiFailureType.rateLimited => 'rate_limited',
+    ApiFailureType.serverBusy => 'server_busy',
+    ApiFailureType.serverError => 'server_error',
+    ApiFailureType.redirect => 'redirect',
+    ApiFailureType.unexpectedStatus => 'unexpected_status',
+    ApiFailureType.malformedResponse => 'malformed_response',
+  };
+
+  /// Opens a fixed trace for [trigger]; the fields are bounded tokens only.
+  SyncTrace _beginTrace(String trigger, {required String phase}) {
+    _traceReasonHint = null;
+    final trace = _newTrace(trigger: trigger, link: _linkToken);
+    _trace = trace;
+    trace.start(phase: phase, lease: _leaseToken);
+    return trace;
+  }
+
+  void _traceEnd(SyncRunOutcome outcome) {
+    final trace = _trace;
+    if (trace == null) return;
+    final link = _linkToken;
+    final lease = _leaseToken;
+    switch (outcome) {
+      case SyncAccepted(:final partial, :final storedRows, :final missingTypes):
+        trace.end(
+          'accepted',
+          partial: partial,
+          storedRows: storedRows,
+          missing: missingTypes.keys,
+          link: link,
+          lease: lease,
+        );
+      case SyncNothingNew():
+        trace.end('nothing_new', link: link, lease: lease);
+      case SyncFailed(:final missingTypes):
+        trace.end(
+          'failed',
+          reason: _traceReasonHint ?? _failedReason(outcome),
+          missing: missingTypes.keys,
+          link: link,
+          lease: lease,
+        );
+    }
+    _trace = null;
+    _traceReasonHint = null;
+  }
+
+  String _failedReason(SyncFailed failed) {
+    if (failed.held) return 'held';
+    return switch (failed.cause) {
+      SyncFailureCause.linkDropped => 'link_dropped',
+      SyncFailureCause.bandBusy => 'band_busy',
+      SyncFailureCause.strapSettings => 'settings',
+      SyncFailureCause.other => 'other',
+    };
+  }
+
+  String _bandFailureToken(BandFailure? failure) => switch (failure) {
+    null => 'busy',
+    BandFailure.notPaired => 'not_paired',
+    BandFailure.invalidAddress => 'invalid_address',
+    BandFailure.bluetoothOff => 'radio_off',
+    BandFailure.permissionMissing => 'permission_missing',
+    BandFailure.keyRejected => 'key_rejected',
+    BandFailure.workoutRunning => 'band_busy',
+    BandFailure.unreachable => 'unreachable',
+    BandFailure.protocol => 'protocol',
+    BandFailure.linkLost => 'link_dropped',
+    BandFailure.interrupted => 'interrupted',
+  };
+
   /// Moves the run to [phase], keeping its start time and, within one phase,
   /// its progress. Fetching starts at 0 and uploading at 80.
   void _enter(SyncPhase phase) {
@@ -1192,6 +1376,7 @@ class SyncOrchestratorService extends GetxService {
       progressPct: progress,
       startedAt: current.startedAt ?? _now(),
     );
+    _trace?.enterPhase(phase.name, lease: _leaseToken);
   }
 
   void _setProgress(int pct) {
@@ -1204,6 +1389,7 @@ class SyncOrchestratorService extends GetxService {
   }
 
   SyncRunOutcome _finish(SyncRunOutcome outcome) {
+    _traceEnd(outcome);
     if (outcome is SyncFailed) {
       _state = outcome.message;
       syncLog('✗ ${outcome.message}');

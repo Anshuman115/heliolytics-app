@@ -7,6 +7,7 @@ import 'package:get/get.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
+import 'package:heliolytics/app/data/models/edit_workout_request.dart';
 import 'package:heliolytics/app/modules/day/views/day_activities_card.dart';
 import 'package:heliolytics/app/modules/day/views/day_view.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
@@ -67,6 +68,16 @@ Future<void> _pumpRouted(WidgetTester tester, DayViewFixture fixture) async {
           page: () => const Text('all workouts stub'),
         ),
         GetPage<void>(
+          name: Routes.editWorkout,
+          page: () {
+            final request = Get.arguments as EditWorkoutRequest;
+            return Text(
+              'edit ${request.suggestion?.id} ${request.dayKey} '
+              '${request.samples.length}',
+            );
+          },
+        ),
+        GetPage<void>(
           name: Routes.activityDayPattern,
           page: () => Text(
             'activity ${Get.parameters[Routes.dayKeyParam]} '
@@ -82,6 +93,36 @@ Future<void> _pumpRouted(WidgetTester tester, DayViewFixture fixture) async {
 void main() {
   setUpAll(loadOpenPencilFonts);
   tearDown(resetGetx);
+
+  testWidgets('a served suggestion puts Review on its own auto row', (
+    tester,
+  ) async {
+    await _pump(tester, DayViewFixture()..workoutSuggestion());
+
+    expect(find.text('Review'), findsOneWidget);
+    expect(find.text('Auto \u00b7 18:05'), findsOneWidget);
+    expect(find.text('Walking'), findsOneWidget);
+  });
+
+  testWidgets('a day without a suggestion shows no Review', (tester) async {
+    await _pump(tester, DayViewFixture()..loaded());
+
+    expect(find.text('Review'), findsNothing);
+  });
+
+  testWidgets('Review opens the suggested editor, not the activity', (
+    tester,
+  ) async {
+    await _pumpRouted(tester, DayViewFixture()..workoutSuggestion());
+
+    await tester.tap(find.text('Review'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.textContaining('edit $walkAutoId $dayToday'),
+      findsOneWidget,
+    );
+  });
 
   testWidgets('loaded shows the hero, signals, activities and weekly load', (
     tester,

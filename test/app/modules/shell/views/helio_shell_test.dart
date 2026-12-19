@@ -88,9 +88,9 @@ TodayFixture _putServices() {
     (_) async => const CheckIn(dayKey: '2026-11-30'),
   );
   when(() => checkIns.save(any(), any())).thenAnswer((_) async {});
-  when(() => pending.read()).thenAnswer((_) async => null);
+  when(() => pending.read()).thenAnswer((_) async => const <String, int>{});
   when(() => pending.save(any(), any())).thenAnswer((_) async {});
-  when(() => pending.clear()).thenAnswer((_) async {});
+  when(() => pending.clear(any())).thenAnswer((_) async {});
 
   final nudges = _MockNudges();
   when(() => nudges.fetchHealthDay(any(), allowFixture: false)).thenAnswer(

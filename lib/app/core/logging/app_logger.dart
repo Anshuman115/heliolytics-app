@@ -1,11 +1,18 @@
-import 'dart:convert';
+import 'dart:async';
 import 'dart:developer' as dev;
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:talker/talker.dart';
 import 'package:talker_dio_logger/talker_dio_logger.dart';
+
+import 'package:heliolytics/app/core/logging/log_exporter.dart';
 import 'package:heliolytics/app/core/logging/log_file_store.dart';
+import 'package:heliolytics/app/core/logging/log_record.dart';
+
+/// Live Talker history depth. The durable store keeps the full retained
+/// window; the Logs viewer reads that store through [openLogFeed].
+const int liveLogHistoryLimit = 2000;
 
 const _hiddenHeaders = {
   'X-Heliolytics-Auth',
@@ -16,16 +23,21 @@ const _hiddenHeaders = {
 };
 
 /// Process-wide logging: logcat via [log], HTTP via Talker on
-/// [httpLogInterceptor], persisted to disk (see [LogFileStore]) and replayed
-/// into [talker]'s history on startup so the log viewer shows history across
-/// app restarts.
+/// [httpLogInterceptor], and one durable store (see [LogFileStore]) that
+/// survives restarts. The store is the only historical source; Talker's
+/// in-memory history holds this session only.
 class AppLogger {
-  AppLogger._() {
+  AppLogger._({LogFileStore? store, bool installErrorHandlers = true})
+    : _store = store ?? LogFileStore() {
     _talker = Talker(
-      settings: TalkerSettings(enabled: true, useConsoleLogs: !kReleaseMode),
-      observer: _PersistingObserver(_store, () => _replaying),
+      settings: TalkerSettings(
+        enabled: true,
+        useConsoleLogs: !kReleaseMode,
+        maxHistoryItems: liveLogHistoryLimit,
+      ),
+      observer: _PersistingObserver(_store),
     );
-    _replayPersistedLogs();
+    if (!installErrorHandlers) return;
     FlutterError.onError = (details) {
       _talker.handle(
         details.exception,
@@ -42,39 +54,89 @@ class AppLogger {
     };
   }
 
+  /// A logger over [store] without installing the process-wide Flutter error
+  /// handlers. Used by storage and viewer tests.
+  @visibleForTesting
+  AppLogger.forTest({required LogFileStore store})
+    : this._(store: store, installErrorHandlers: false);
+
   static final AppLogger instance = AppLogger._();
 
-  final LogFileStore _store = LogFileStore();
+  final LogFileStore _store;
   late final Talker _talker;
 
-  /// Set while replaying persisted logs at startup so [_PersistingObserver]
-  /// doesn't write them straight back to disk — otherwise every launch
-  /// would re-persist its entire history, multiplying on-disk log volume.
-  bool _replaying = false;
-
-  /// Exposed for the App Logs settings screen (TalkerScreen needs it).
+  /// Exposed for the App Logs settings screen and existing callers.
   Talker get talker => _talker;
 
-  Future<void> _replayPersistedLogs() async {
-    final lines = await _store.readAllLines();
-    _replaying = true;
-    try {
-      for (final line in lines) {
-        try {
-          final j = jsonDecode(line) as Map<String, dynamic>;
-          final ts = DateTime.tryParse(j['ts'] as String? ?? '');
-          _talker.logCustom(TalkerLog(j['message'] as String? ?? '', time: ts));
-        } catch (_) {
-          // Skip malformed lines — best-effort replay.
-        }
+  /// Opens the Logs viewer over the single durable store.
+  ///
+  /// [LogFeed.page] is one newest-first scan of all retained entries (the
+  /// store is bounded) and carries the live cursor. [LogFeed.updates] then
+  /// carries only durable events after that cursor, in sequence order. The
+  /// same event is never in both, identical valid events are both delivered,
+  /// and no later durable event is dropped.
+  Future<LogFeed> openLogFeed() async {
+    final buffered = <LogRecord>[];
+    var ready = false;
+    var cancelled = false;
+    var lastSequence = 0;
+    late final StreamController<LogRecord> controller;
+    late final StreamSubscription<LogRecord> subscription;
+
+    controller = StreamController<LogRecord>(
+      onCancel: () {
+        cancelled = true;
+        subscription.cancel();
+      },
+    );
+    subscription = _store.records.listen((record) {
+      if (cancelled) return;
+      final sequence = record.sequence;
+      if (sequence == null) return;
+      if (!ready) {
+        buffered.add(record);
+        return;
       }
-    } finally {
-      _replaying = false;
+      if (sequence <= lastSequence) return;
+      lastSequence = sequence;
+      controller.add(record);
+    });
+
+    final LogPage page;
+    try {
+      page = await _store.page(offset: 0, limit: null);
+    } catch (error, stack) {
+      unawaited(subscription.cancel());
+      Error.throwWithStackTrace(error, stack);
     }
+    lastSequence = page.newestSequence ?? 0;
+    ready = true;
+    buffered.sort((a, b) => (a.sequence ?? 0).compareTo(b.sequence ?? 0));
+    for (final record in buffered) {
+      if (cancelled) break;
+      final sequence = record.sequence;
+      if (sequence == null || sequence <= lastSequence) continue;
+      lastSequence = sequence;
+      controller.add(record);
+    }
+    return LogFeed(page: page, updates: controller.stream);
   }
 
-  /// The persisted log lines, already privacy-filtered by the logger.
+  /// The raw persisted log lines, oldest first. Kept for callers that parse
+  /// themselves; the viewer uses [openLogFeed].
   Future<List<String>> readAllLines() => _store.readAllLines();
+
+  /// Deletes the stored history first, then the live history. Throws when a
+  /// file could not be removed so the viewer keeps its rows and can retry.
+  Future<void> clearLogs() async {
+    final cleared = await _store.clear();
+    if (!cleared) throw const LogClearException();
+    _talker.cleanHistory();
+  }
+
+  /// Writes every retained entry to a sanitized file and opens the share
+  /// sheet. A failed store read fails closed and never opens the sheet.
+  Future<LogExportResult> exportLogs() => LogExporter(store: _store).export();
 
   /// Visible in Android Studio / `adb logcat -s Heliolytics` and Talker console.
   void log(String message, {String tag = 'Heliolytics', Object? error}) {
@@ -82,7 +144,7 @@ class AppLogger {
     if (error != null) {
       _talker.error('[$tag] $message', error);
     } else {
-      _talker.log('[$tag] $message');
+      _talker.info('[$tag] $message');
     }
   }
 
@@ -108,35 +170,37 @@ class AppLogger {
       TalkerDioLogger(talker: _talker, settings: httpLogSettings);
 }
 
-/// The longest message [LogFileStore] receives. Longer events keep their first
+/// Thrown when [AppLogger.clearLogs] could not remove every stored file.
+class LogClearException implements Exception {
+  const LogClearException();
+
+  @override
+  String toString() => 'The stored logs could not be cleared';
+}
+
+/// The longest message the store receives. Longer events keep their first
 /// [persistedLogMessageMaxChars] characters and a marker.
 const int persistedLogMessageMaxChars = 2000;
 
 /// [message] as it is persisted: uncut when short, otherwise its first
 /// [persistedLogMessageMaxChars] characters plus ` [truncated]`.
 @visibleForTesting
-String persistedLogMessage(String message) => message.length <=
-        persistedLogMessageMaxChars
+String persistedLogMessage(String message) =>
+    message.length <= persistedLogMessageMaxChars
     ? message
     : '${message.substring(0, persistedLogMessageMaxChars)} [truncated]';
 
-/// Writes every Talker event to disk as one JSON-line, best-effort.
-/// Skips writes while [isReplaying] is true, so replaying persisted
-/// history at startup doesn't re-persist that same history right back.
+/// Writes every Talker event to the durable store, best-effort. The store
+/// emits it to the viewer stream only after a successful write.
 class _PersistingObserver extends TalkerObserver {
+  _PersistingObserver(this.store);
+
   final LogFileStore store;
-  final bool Function() isReplaying;
-  _PersistingObserver(this.store, this.isReplaying);
 
   @override
   void onLog(TalkerData log) {
-    if (isReplaying()) return;
-    store.append(
-      jsonEncode({
-        'ts': log.time.toIso8601String(),
-        'level': log.logLevel?.name ?? 'info',
-        'message': persistedLogMessage(log.generateTextMessage()),
-      }),
-    );
+    final message = persistedLogMessage(log.message ?? '');
+    if (message.isEmpty) return;
+    store.write(at: log.time, level: log.logLevel, message: message);
   }
 }

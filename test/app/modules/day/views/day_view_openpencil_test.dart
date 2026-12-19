@@ -23,5 +23,7 @@ void main() {
     'loading': () => _screen(DayViewFixture()..loading()),
     'error': () => _screen(DayViewFixture()..error()),
     'strain-sheet': () => _screen(DayViewFixture()..loaded(strainSheet: true)),
+    '09-workout-suggestion': () =>
+        _screen(DayViewFixture()..workoutSuggestion()),
   });
 }

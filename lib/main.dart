@@ -400,6 +400,12 @@ GetMaterialApp buildApp({required ThemeMode themeMode, Widget? home}) {
   return GetMaterialApp(
     title: 'Heliolytics',
     debugShowCheckedModeBanner: false,
+    builder: (context, child) => DefaultTextHeightBehavior(
+      textHeightBehavior: const TextHeightBehavior(
+        leadingDistribution: TextLeadingDistribution.even,
+      ),
+      child: child!,
+    ),
     theme: themes.light,
     darkTheme: themes.dark,
     themeMode: themeMode,

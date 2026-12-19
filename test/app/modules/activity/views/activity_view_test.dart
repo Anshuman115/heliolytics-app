@@ -113,6 +113,27 @@ void main() {
     expect(find.text('breathe, hold, fold'), findsOneWidget);
   });
 
+  testWidgets('a manual entry says Manual and names no trace', (tester) async {
+    await _pump(tester, ActivityViewFixture()..manualSummary());
+
+    expect(find.text('Outdoor Running'), findsOneWidget);
+    expect(find.text('Manual \u00b7 7:10\u20137:52'), findsOneWidget);
+    expect(find.text('No trace for a manual entry.'), findsOneWidget);
+    expect(find.text('The strap logged a session, not a trace.'), findsNothing);
+    expect(find.byIcon(TdIcons.pencil), findsNothing);
+  });
+
+  testWidgets('a phone workout without readings says so', (tester) async {
+    await _pump(tester, ActivityViewFixture()..phoneNoHeartRate());
+
+    expect(find.text('Outdoor Running'), findsOneWidget);
+    expect(find.text('Phone \u00b7 7:10\u20137:52'), findsOneWidget);
+    expect(find.text('No readings for this workout.'), findsOneWidget);
+    expect(find.text('The strap skipped this one.'), findsNothing);
+    expect(find.text('no pulse, no zones'), findsOneWidget);
+    expect(find.byIcon(TdIcons.pencil), findsOneWidget);
+  });
+
   testWidgets('a workout without heart rate shows the placeholder and card', (
     tester,
   ) async {

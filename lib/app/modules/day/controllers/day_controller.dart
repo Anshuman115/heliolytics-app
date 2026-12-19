@@ -13,10 +13,12 @@ import 'package:heliolytics/app/core/utils/hr_zones.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
+import 'package:heliolytics/app/data/models/edit_workout_request.dart';
 import 'package:heliolytics/app/data/models/hr_sample.dart';
 import 'package:heliolytics/app/data/models/trend_metric_summaries.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/models/user_profile.dart';
+import 'package:heliolytics/app/data/models/workout_suggestion.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
@@ -55,7 +57,9 @@ class DayActivityRow {
     required this.timeText,
     required this.durationText,
     required this.sportType,
+    this.id,
     this.sportId,
+    this.suggestion,
   });
 
   final String title;
@@ -63,7 +67,11 @@ class DayActivityRow {
   final String timeText;
   final String durationText;
   final int sportType;
+  final String? id;
   final String? sportId;
+
+  /// The served suggestion whose opaque id is exactly this auto row's id.
+  final WorkoutSuggestion? suggestion;
 }
 
 /// Day details › Day: training load, the day's signals, its activities and
@@ -117,6 +125,9 @@ class DayController extends GetxController {
   StreamSubscription<String>? _sleepChanges;
   StreamSubscription<String>? _activityChanges;
   int _periodRequest = 0;
+  int _loadRequest = 0;
+  int _refreshRequest = 0;
+  List<HeartRateSample> _daySamples = const <HeartRateSample>[];
 
   /// The slot this row draws its handwritten line from.
   static const String noteSlot = 'day-details.day';
@@ -135,6 +146,11 @@ class DayController extends GetxController {
 
   /// The day's activities, oldest first.
   final RxList<ActivityMetric> activities = <ActivityMetric>[].obs;
+
+  /// The served suggestions on this day, keyed by their opaque id. The id is
+  /// also the auto activity's id, so no time matching is inferred.
+  final RxMap<String, WorkoutSuggestion> suggestionsById =
+      <String, WorkoutSuggestion>{}.obs;
 
   final Rxn<UserProfile> profile = Rxn<UserProfile>();
   final RxnInt batteryPercent = RxnInt();
@@ -158,7 +174,7 @@ class DayController extends GetxController {
     });
     _activityChanges = _activities.changes.listen((dayKey) {
       if (dayKey != this.dayKey) return;
-      unawaited(load());
+      unawaited(refreshActivities());
     });
     unawaited(load());
   }
@@ -170,8 +186,12 @@ class DayController extends GetxController {
     super.onClose();
   }
 
-  /// Loads the day, its history, heart rate, activities and phone state.
+  /// Loads the day, its history, heart rate, activities, suggestions and
+  /// phone state.
   Future<void> load() async {
+    final request = ++_loadRequest;
+    _refreshRequest++;
+    final refreshAtStart = _refreshRequest;
     status.value = LoadStatus.loading;
     _periodRequest++;
     period.value = TrendPeriod.week;
@@ -180,45 +200,144 @@ class DayController extends GetxController {
     day.value = null;
     dayNotes.value = null;
     final notes = _readNotes();
+    final suggestions = _readSuggestions();
+    final suggestionsRequest = refreshAtStart;
     history.clear();
     activities.clear();
+    suggestionsById.clear();
     hrMissing.value = true;
+    _daySamples = const <HeartRateSample>[];
     _zones = computeHrZones(const <HeartRateSample>[]);
     try {
       final responses = await Future.wait<Object?>([
-        _metrics.fetchRange(from: shiftDayKey(dayKey, -30), to: dayKey),
+        _fetchDayHistory(),
         _series.fetchHeartRateForDay(dayKey),
         _activities.fetchDay(dayKey),
         _readProfile(),
         _readBattery(),
       ], eagerError: true);
+      if (request != _loadRequest) return;
       final days = responses[0]! as List<DayMetric>;
       final heartRate = responses[1]! as List<HeartRateSample>;
       final activityList = responses[2]! as List<ActivityMetric>;
       profile.value = responses[3] as UserProfile?;
       batteryPercent.value = responses[4] as int?;
 
-      final byKey = <String, DayMetric>{
-        for (final entry in days) entry.dayKey: entry,
-      };
-      day.value = byKey[dayKey];
-      final previous = <DayMetric>[];
-      for (var i = 1; i <= 30; i++) {
-        final entry = byKey[shiftDayKey(dayKey, -i)];
-        if (entry != null) previous.add(entry);
+      // A refresh that started while this load was in flight owns the
+      // activities, day and history; the older load must not replace them.
+      if (refreshAtStart == _refreshRequest) {
+        _applyDayAndHistory(days);
+        activities.assignAll(
+          [...activityList]..sort((a, b) => a.startedAt.compareTo(b.startedAt)),
+        );
       }
-      history.assignAll(previous);
-      activities.assignAll(
-        [...activityList]..sort((a, b) => a.startedAt.compareTo(b.startedAt)),
-      );
+      _daySamples = heartRate;
       _zones = computeHrZones(heartRate);
       hrMissing.value = heartRate.isEmpty;
       status.value = LoadStatus.ready;
     } catch (_) {
+      if (request != _loadRequest) return;
       status.value = LoadStatus.failed;
     }
-    dayNotes.value = await notes;
+    final notesValue = await notes;
+    if (request != _loadRequest) return;
+    dayNotes.value = notesValue;
+    final served = await suggestions;
+    if (request != _loadRequest || suggestionsRequest != _refreshRequest) {
+      return;
+    }
+    _applySuggestions(served);
   }
+
+  /// Reads the day's activities, suggestions, metric and the history of the
+  /// current load range again without reloading the rest of the page. A keep,
+  /// dismiss, trim, delete or restore changes the day's load and calories, so
+  /// the refresh keeps the selected range and replaces the visible values only
+  /// after each read succeeds.
+  Future<void> refreshActivities() async {
+    final request = ++_refreshRequest;
+    final currentPeriod = period.value;
+    final periodRequest = _periodRequest;
+    Future<List<DayMetric>>? days;
+    Future<List<ActivityMetric>>? activitiesLoad;
+    Future<MetricTrendSummary>? trend;
+    try {
+      days = _fetchDayHistory();
+    } catch (_) {
+      days = null;
+    }
+    try {
+      activitiesLoad = _activities.fetchDay(dayKey);
+    } catch (_) {
+      activitiesLoad = null;
+    }
+    if (currentPeriod != TrendPeriod.week) {
+      try {
+        trend = _readTrend(currentPeriod);
+      } catch (_) {
+        trend = null;
+      }
+    }
+    final suggestions = _tryReadSuggestions();
+    if (days != null) {
+      try {
+        final servedDays = await days;
+        if (request == _refreshRequest) _applyDayAndHistory(servedDays);
+      } catch (_) {
+        // Keep the last good day and history.
+      }
+    }
+    if (activitiesLoad != null) {
+      try {
+        final activityList = await activitiesLoad;
+        if (request == _refreshRequest) {
+          activities.assignAll(
+            [...activityList]
+              ..sort((a, b) => a.startedAt.compareTo(b.startedAt)),
+          );
+        }
+      } catch (_) {
+        // Keep the last good activities.
+      }
+    }
+    final served = await suggestions;
+    if (request == _refreshRequest && served != null) _applySuggestions(served);
+    if (trend != null) {
+      try {
+        final summary = await trend;
+        if (request == _refreshRequest &&
+            _periodRequest == periodRequest &&
+            period.value == currentPeriod) {
+          periodTrend.value = summary;
+          periodStatus.value = LoadStatus.ready;
+        }
+      } catch (_) {
+        // Keep the last good range.
+      }
+    }
+  }
+
+  /// The 31 days the day and its 30-day baseline read, from one request.
+  Future<List<DayMetric>> _fetchDayHistory() =>
+      _metrics.fetchRange(from: shiftDayKey(dayKey, -30), to: dayKey);
+
+  /// Splits the served range into the selected day and the 30 days before it.
+  void _applyDayAndHistory(List<DayMetric> days) {
+    final byKey = <String, DayMetric>{
+      for (final entry in days) entry.dayKey: entry,
+    };
+    day.value = byKey[dayKey];
+    final previous = <DayMetric>[];
+    for (var i = 1; i <= 30; i++) {
+      final entry = byKey[shiftDayKey(dayKey, -i)];
+      if (entry != null) previous.add(entry);
+    }
+    history.assignAll(previous);
+  }
+
+  /// The load trend for [next], the same read the range selector uses.
+  Future<MetricTrendSummary> _readTrend(TrendPeriod next) =>
+      _trends.loadTrend(dayKey: dayKey, period: next);
 
   /// The handwritten line for this row, or null when the server has none.
   String? get note => dayNotes.value?.text(noteSlot);
@@ -333,7 +452,7 @@ class DayController extends GetxController {
     }
     periodStatus.value = LoadStatus.loading;
     try {
-      final summary = await _trends.loadTrend(dayKey: dayKey, period: next);
+      final summary = await _readTrend(next);
       if (request != _periodRequest) return;
       periodTrend.value = summary;
       periodStatus.value = LoadStatus.ready;
@@ -398,7 +517,11 @@ class DayController extends GetxController {
         ),
         durationText: formatClockDuration(activity.durationSec),
         sportType: activity.sportType,
+        id: activity.id,
         sportId: activity.sportId,
+        suggestion: activity.isAuto && activity.id != null
+            ? suggestionsById[activity.id]
+            : null,
       ),
   ];
 
@@ -408,6 +531,21 @@ class DayController extends GetxController {
   void openActivityAt(int index) {
     if (index < 0 || index >= activities.length) return;
     Get.toNamed<void>(Routes.activityDay(dayKey), arguments: activities[index]);
+  }
+
+  /// Opens the suggested editor for [row], carrying the day's already-read
+  /// heart rate so the editor does not read it again.
+  void reviewSuggestion(DayActivityRow row) {
+    final suggestion = row.suggestion;
+    if (suggestion == null) return;
+    Get.toNamed<void>(
+      Routes.editWorkout,
+      arguments: EditWorkoutRequest.suggested(
+        suggestion: suggestion,
+        dayKey: dayKey,
+        samples: _daySamples,
+      ),
+    );
   }
 
   void closeStrainSheet() => strainSheetOpen.value = false;
@@ -432,6 +570,35 @@ class DayController extends GetxController {
     return hours > 0
         ? '${hours}h ${minutes.toString().padLeft(2, '0')}m'
         : '${minutes}m';
+  }
+
+  /// The served suggestions whose start falls on this IST day; a failed read
+  /// shows none rather than inventing one.
+  Future<List<WorkoutSuggestion>> _readSuggestions() async =>
+      await _tryReadSuggestions() ?? const <WorkoutSuggestion>[];
+
+  /// The served suggestions, or null when the read failed; a refresh keeps the
+  /// last good rows instead of clearing them on a failed read.
+  Future<List<WorkoutSuggestion>?> _tryReadSuggestions() async {
+    try {
+      return await _activities.fetchSuggestions();
+    } catch (error) {
+      AppLogger.instance.log(
+        'Day suggestions failed',
+        tag: 'day',
+        error: error,
+      );
+      return null;
+    }
+  }
+
+  void _applySuggestions(List<WorkoutSuggestion> served) {
+    final byId = <String, WorkoutSuggestion>{};
+    for (final suggestion in served) {
+      if (dayKeyFor(istWallClock(suggestion.start)) != dayKey) continue;
+      byId[suggestion.id] = suggestion;
+    }
+    suggestionsById.assignAll(byId);
   }
 
   /// The notes for [dayKey]; a failed request logs and leaves the row blank

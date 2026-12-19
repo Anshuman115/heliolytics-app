@@ -10,6 +10,7 @@ import 'package:heliolytics/app/data/services/strap/probe/probe_entry.dart';
 import 'package:heliolytics/app/data/services/sync/dump_status.dart';
 import 'package:heliolytics/app/data/services/sync/sync_fetcher.dart';
 import 'package:heliolytics/app/data/services/sync/sync_payload.dart';
+import 'package:heliolytics/app/data/services/sync/sync_trace.dart';
 import 'package:heliolytics/app/data/services/sync/sync_window_plan.dart';
 
 class FakeBand implements BandLinkPort {
@@ -342,6 +343,64 @@ void main() {
       payload.catalog.chunked.every((entry) => entry.status == DumpStatus.ok),
       isTrue,
     );
+  });
+
+  test('a kind trace carries its START, range, bytes and elapsed', () async {
+    final lines = <String>[];
+    final trace = SyncTrace(
+      run: 9,
+      trigger: 'manual',
+      log: lines.add,
+      now: () => anchor,
+    )..start(phase: 'fetching', lease: 'sync');
+    var now = anchor;
+    final client = FakeBand(
+      bytes: const [1, 2, 3, 4],
+      onFetch: (code) {
+        if (code == 0x01) now = now.add(const Duration(minutes: 5));
+      },
+    );
+
+    await fetchSession(
+      client: client,
+      deviceMac: null,
+      plan: plan,
+      trace: trace,
+      now: () => now,
+    );
+
+    final heart = lines.firstWhere((line) => line.contains('kind=0x01'));
+    expect(heart, contains('from=${anchor.toIso8601String()}'));
+    expect(heart, contains('to=${anchor.toIso8601String()}'));
+    expect(heart, contains('bytes=4'));
+    expect(heart, contains('outcome=complete'));
+    expect(
+      heart,
+      contains('elapsed_ms=300000'),
+      reason: 'elapsed is measured separately from the request window',
+    );
+    expect(
+      lines.every((line) => line.startsWith('sync run=9 phase=fetching')),
+      isTrue,
+    );
+  });
+
+  test('a timed-out kind traces zero bytes and its category', () async {
+    final lines = <String>[];
+    final trace = SyncTrace(run: 9, trigger: 'manual', log: lines.add)
+      ..start(phase: 'fetching');
+
+    await fetchSession(
+      client: FakeBand(outcome: TypeFetchOutcome.timedOut),
+      deviceMac: null,
+      plan: plan,
+      trace: trace,
+    );
+
+    final heart = lines.firstWhere((line) => line.contains('kind=0x01'));
+    expect(heart, contains('bytes=0'));
+    expect(heart, contains('outcome=timed_out'));
+    expect(heart, contains('elapsed_ms='));
   });
 
   test('a timed-out type never exposes partial bytes for upload', () async {

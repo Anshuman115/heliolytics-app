@@ -10,6 +10,7 @@ import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/modules/day/controllers/day_controller.dart';
+import 'package:heliolytics/app/modules/day/views/day_copy.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
 /// The day's activities card: the caption and count, the All entry, and one
@@ -127,6 +128,9 @@ class DayActivitiesCard extends StatelessWidget {
                 row: rows[i],
                 first: i == 0,
                 onTap: () => controller.openActivityAt(i),
+                onReview: rows[i].suggestion == null
+                    ? null
+                    : () => controller.reviewSuggestion(rows[i]),
               ),
         ],
       ),
@@ -139,11 +143,13 @@ class _ActivityRow extends StatelessWidget {
     required this.row,
     required this.first,
     required this.onTap,
+    this.onReview,
   });
 
   final DayActivityRow row;
   final bool first;
   final VoidCallback onTap;
+  final VoidCallback? onReview;
 
   @override
   Widget build(BuildContext context) {
@@ -221,6 +227,12 @@ class _ActivityRow extends StatelessWidget {
                 color: colors.ink,
               ),
             ),
+            if (onReview != null)
+              TdPill(
+                label: DayCopy.review,
+                tone: PillTone.well,
+                onTap: onReview,
+              ),
             Icon(TdIcons.chevronRight, size: TdSize.sp15, color: colors.dim),
           ],
         ),

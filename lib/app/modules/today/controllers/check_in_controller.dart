@@ -15,8 +15,6 @@ import 'package:heliolytics/app/data/services/storage/check_in_pending_storage.d
 enum CheckInPhase {
   howDoYouFeel,
   answered,
-  editAnswer,
-  doneAndDimmed,
   saveFailed,
   saving,
   offlineQueued,
@@ -25,6 +23,10 @@ enum CheckInPhase {
 
 /// Today's How do you feel card: reads the stored answer, writes a new one and
 /// keeps it on the phone until the network can take it.
+///
+/// A tap writes straight away. Taps made while a write is in flight replace
+/// the score to send, so the newest choice wins and an older reply cannot
+/// restore itself. Tapping the score already on screen writes nothing.
 class CheckInController extends GetxController {
   CheckInController({
     required CheckInsService service,
@@ -42,9 +44,6 @@ class CheckInController extends GetxController {
   /// The hand note slot the check-in frame carries; all its states share it.
   static const String noteSlot = 'today.check-in';
 
-  /// The answer dims to the compact row this long after the server stored it.
-  static const int dimAfterAnsweredMin = 90;
-
   late final String _dayKey;
 
   final CheckInsService _service;
@@ -57,7 +56,7 @@ class CheckInController extends GetxController {
 
   final Rxn<CheckIn> checkIn = Rxn<CheckIn>();
 
-  /// The answer under the finger: picked but not yet stored.
+  /// The answer under the finger: the newest choice.
   final RxnInt selected = RxnInt();
 
   final RxBool loading = true.obs;
@@ -69,11 +68,19 @@ class CheckInController extends GetxController {
 
   /// True while the answer waits on the phone for the network.
   final RxBool queued = false.obs;
-  final RxBool editing = false.obs;
 
   StreamSubscription<bool>? _offline;
   StreamSubscription<void>? _regained;
-  bool _sending = false;
+
+  /// One writer at a time; a tap made meanwhile only replaces the score.
+  bool _writing = false;
+
+  /// A tap landed while the writer was busy.
+  bool _dirty = false;
+
+  /// Counts the answers the wearer picked, so a read that started before one
+  /// cannot draw an older answer over it.
+  int _revision = 0;
 
   @override
   void onInit() {
@@ -99,30 +106,19 @@ class CheckInController extends GetxController {
     super.onClose();
   }
 
-  /// The score the card marks: the picked one, else the stored one.
+  /// The score the card marks: the newest choice, else the stored one.
   int? get score => selected.value ?? checkIn.value?.score;
 
   /// When the server stored the answer.
   DateTime? get answeredAt => checkIn.value?.answeredAt;
 
-  /// True once an answer is old enough for the compact row.
-  bool get isDimmed {
-    final at = answeredAt;
-    if (at == null || editing.value) return false;
-    return _now().difference(at) >=
-        const Duration(minutes: dimAfterAnsweredMin);
-  }
-
   /// The state OpenPencil names, strongest first: saving, save failed, queued,
-  /// editing, an answer, a failed read, no answer.
+  /// an answer, a failed read, no answer.
   CheckInPhase get phase {
     if (saving.value) return CheckInPhase.saving;
     if (saveFailed.value) return CheckInPhase.saveFailed;
     if (queued.value) return CheckInPhase.offlineQueued;
-    if (editing.value) return CheckInPhase.editAnswer;
-    if (checkIn.value?.isScored ?? false) {
-      return isDimmed ? CheckInPhase.doneAndDimmed : CheckInPhase.answered;
-    }
+    if (checkIn.value?.isScored ?? false) return CheckInPhase.answered;
     if (loadFailed.value) return CheckInPhase.loadFailed;
     return CheckInPhase.howDoYouFeel;
   }
@@ -131,18 +127,24 @@ class CheckInController extends GetxController {
   Future<void> load() async {
     loading.value = true;
     loadFailed.value = false;
-    final pending = await _pending.read();
-    final owed = pending != null && pending.dayKey == _dayKey;
-    if (owed) {
+    final revision = _revision;
+    final owed = (await _pending.read())[_dayKey];
+    if (owed != null && selected.value == null) {
+      selected.value = owed;
       queued.value = true;
-      selected.value = pending.score;
     }
     try {
-      checkIn.value = await _service.fetchDay(_dayKey);
-      if (owed && checkIn.value?.score == pending.score) {
-        // The server already has it, so the phone no longer owes it.
-        queued.value = false;
-        await _pending.clear();
+      final fetched = await _service.fetchDay(_dayKey);
+      final local = selected.value;
+      final kept = (await _pending.read())[_dayKey];
+      // A choice picked while this read ran, or an answer the phone still
+      // owes, is newer than the reply: do not draw the older score.
+      if (_revision == revision && (local == null || fetched.score == local)) {
+        checkIn.value = fetched;
+        if (kept != null && fetched.score == kept) {
+          queued.value = false;
+          await _clearIfKept(_dayKey, kept);
+        }
       }
     } on ApiException catch (error) {
       if (!error.isUnservedRoute) {
@@ -162,37 +164,21 @@ class CheckInController extends GetxController {
       );
     }
     loading.value = false;
-    // The read above refreshed the saved-copy flag: a copy served from the
-    // phone means the server is out of reach, so the send waits.
+    // A reply served from the phone means the server is out of reach, so the
+    // send waits for the connection instead of failing the choice.
     if (!_connectivity.offline.value) await sendPending();
   }
 
-  /// Marks [value] on the Feel scale and stores it.
+  /// Marks [value] on the Feel scale and stores it. Tapping the score already
+  /// on screen does nothing.
   void answer(int value) {
+    if (value < 1 || value > 5) return;
+    final current = score;
+    if (value == current && !saveFailed.value && !queued.value) return;
     selected.value = value;
-    editing.value = false;
-    unawaited(_save(value));
-  }
-
-  /// Opens the scale with the stored answer already marked.
-  void beginEdit() {
-    editing.value = true;
     saveFailed.value = false;
-    selected.value = checkIn.value?.score;
-  }
-
-  /// Leaves the scale without writing.
-  void cancelEdit() {
-    editing.value = false;
-    selected.value = checkIn.value?.score;
-  }
-
-  /// Writes the answer marked in the scale.
-  void save() {
-    final value = selected.value;
-    if (value == null) return;
-    editing.value = false;
-    unawaited(_save(value));
+    _revision++;
+    unawaited(sendPending());
   }
 
   /// Reads today's stored answer again after a failed read.
@@ -200,105 +186,146 @@ class CheckInController extends GetxController {
 
   /// Tries the failed answer again.
   void retry() {
-    final value = selected.value ?? checkIn.value?.score;
+    final value = score;
     if (value == null) return;
-    unawaited(_save(value));
+    saveFailed.value = false;
+    _revision++;
+    unawaited(sendPending());
   }
 
-  /// Sends the answer the phone kept. An answer given on an earlier day goes
-  /// to that day, not to the card's. The phone drops it only once the server
-  /// has stored it or refused it.
+  /// Sends the newest answer for today, then any answer an earlier day still
+  /// owes. One writer at a time; a tap made during a send replaces the score
+  /// that the next pass writes.
   Future<void> sendPending() async {
-    if (saving.value || _sending) return;
-    _sending = true;
+    if (_writing) {
+      _dirty = true;
+      return;
+    }
+    _writing = true;
     try {
-      final pending = await _pending.read();
-      if (pending == null) return;
-      if (pending.dayKey == _dayKey) {
-        selected.value = pending.score;
-        await _save(pending.score);
-      } else {
-        await _sendEarlier(pending);
-      }
+      do {
+        _dirty = false;
+        await _sendToday();
+        if (!queued.value) await _sendEarlier();
+      } while (_dirty);
     } finally {
-      _sending = false;
+      _writing = false;
     }
   }
 
-  /// Sends an answer kept from an earlier day, with no card state: that day's
-  /// card is gone.
-  Future<void> _sendEarlier(({String dayKey, int score}) pending) async {
-    try {
-      await _service.save(pending.dayKey, pending.score);
-      await _clearIfKept(pending.dayKey, pending.score);
-    } on ApiException catch (error) {
-      if (_isRefusal(error)) await _clearIfKept(pending.dayKey, pending.score);
-      _logSaveFailed(error);
-    } catch (error) {
-      _logSaveFailed(error);
+  /// Writes the newest choice for this card's day, coalescing taps made while
+  /// a request is in flight.
+  Future<void> _sendToday() async {
+    if (selected.value == null) {
+      final owed = (await _pending.read())[_dayKey];
+      if (owed != null) {
+        selected.value = owed;
+        queued.value = true;
+      }
+    }
+    while (true) {
+      final desired = selected.value;
+      if (desired == null) return;
+      final stored = checkIn.value?.score;
+      if (stored == desired && !queued.value && !saveFailed.value) {
+        // The server already has this answer; drop any copy left by a crash.
+        await _clearIfKept(_dayKey, desired);
+        return;
+      }
+      saving.value = true;
+      try {
+        // Keep the choice before the request, so a restart still owes it.
+        await _pending.save(_dayKey, desired);
+        saveFailed.value = false;
+        try {
+          if (await _connectivity.hasNoConnection()) {
+            queued.value = true;
+            return;
+          }
+          await _service.save(_dayKey, desired);
+          await _clearIfKept(_dayKey, desired);
+          // Record what the server now has, even when a newer tap is waiting:
+          // the next pass compares against this score, not the one it replaced.
+          checkIn.value = CheckIn(
+            dayKey: _dayKey,
+            score: desired,
+            answeredAt: _now(),
+          );
+          queued.value = false;
+          if (selected.value == desired) return;
+          // A newer choice arrived while the request ran; send that one too.
+        } on DioException catch (error) {
+          if (_isConnectionFailure(error)) {
+            // The server may still hold the score from before this write;
+            // queued keeps the next pass from treating it as the new choice.
+            queued.value = true;
+            if (selected.value == desired) return;
+            continue;
+          }
+          await _dropFailed(desired, error);
+          return;
+        } on ApiException catch (error) {
+          await _dropFailed(desired, error);
+          return;
+        } catch (error) {
+          await _dropFailed(desired, error);
+          return;
+        }
+      } finally {
+        saving.value = false;
+      }
+    }
+  }
+
+  /// Sends answers kept for earlier days, each to its own day and with no card
+  /// state. The phone drops one only once the server stored or refused it.
+  Future<void> _sendEarlier() async {
+    final owed = await _pending.read();
+    for (final entry in owed.entries) {
+      if (entry.key == _dayKey) continue;
+      try {
+        await _service.save(entry.key, entry.value);
+        await _clearIfKept(entry.key, entry.value);
+      } on DioException catch (error) {
+        if (_isConnectionFailure(error)) return;
+        AppLogger.instance.log(
+          'Today check-in earlier save failed',
+          tag: 'today',
+          error: error,
+        );
+      } on ApiException catch (error) {
+        if (_isRefusal(error)) await _clearIfKept(entry.key, entry.value);
+        AppLogger.instance.log(
+          'Today check-in earlier save failed',
+          tag: 'today',
+          error: error,
+        );
+      } catch (error) {
+        AppLogger.instance.log(
+          'Today check-in earlier save failed',
+          tag: 'today',
+          error: error,
+        );
+      }
     }
   }
 
   /// Clears the kept answer unless a newer one replaced it meanwhile.
   Future<void> _clearIfKept(String dayKey, int score) async {
-    final kept = await _pending.read();
-    if (kept != null && kept.dayKey == dayKey && kept.score == score) {
-      await _pending.clear();
+    final kept = (await _pending.read())[dayKey];
+    if (kept == score) await _pending.clear(dayKey);
+  }
+
+  /// A save the server would not take. A refusal drops the copy, because it
+  /// can never be stored; any other failure keeps it, so a restart or Retry
+  /// can still send the choice.
+  Future<void> _dropFailed(int desired, Object error) async {
+    if (error is ApiException && _isRefusal(error)) {
+      await _clearIfKept(_dayKey, desired);
     }
-  }
-
-  Future<void> _save(int value) async {
-    if (saving.value) return;
-    selected.value = value;
-    saving.value = true;
-    saveFailed.value = false;
-    try {
-      if (await _connectivity.hasNoConnection()) {
-        await _keep(value);
-        return;
-      }
-      await _service.save(_dayKey, value);
-      checkIn.value = CheckIn(
-        dayKey: _dayKey,
-        score: value,
-        answeredAt: _now(),
-      );
-      queued.value = false;
-      await _clearIfOwn();
-    } on DioException catch (error) {
-      if (_isConnectionFailure(error)) {
-        await _keep(value);
-      } else {
-        _logSaveFailed(error);
-        saveFailed.value = true;
-      }
-    } on ApiException catch (error) {
-      if (_isRefusal(error)) {
-        queued.value = false;
-        await _clearIfOwn();
-      }
-      _logSaveFailed(error);
-      saveFailed.value = true;
-    } catch (error) {
-      _logSaveFailed(error);
-      saveFailed.value = true;
-    } finally {
-      saving.value = false;
-    }
-  }
-
-  /// Keeps [value] on the phone for this card's day and draws the queued card.
-  Future<void> _keep(int value) async {
-    await _pending.save(_dayKey, value);
-    queued.value = true;
-    saveFailed.value = false;
-  }
-
-  /// Clears the kept answer when it is this day's; an earlier day's answer
-  /// still waits for its own send.
-  Future<void> _clearIfOwn() async {
-    final kept = await _pending.read();
-    if (kept != null && kept.dayKey == _dayKey) await _pending.clear();
+    queued.value = false;
+    saveFailed.value = true;
+    _logSaveFailed(error);
   }
 
   /// A failure with no reply from the server: the answer was not refused, so

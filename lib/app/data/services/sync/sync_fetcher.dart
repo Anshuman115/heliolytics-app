@@ -14,6 +14,7 @@ import 'package:heliolytics/app/data/services/sync/session.dart';
 import 'package:heliolytics/app/data/services/sync/session_catalog.dart';
 import 'package:heliolytics/app/data/services/sync/sync_log.dart';
 import 'package:heliolytics/app/data/services/sync/sync_payload.dart';
+import 'package:heliolytics/app/data/services/sync/sync_trace.dart';
 import 'package:heliolytics/app/data/services/sync/sync_window.dart';
 import 'package:heliolytics/app/data/services/sync/sync_window_plan.dart';
 import 'package:heliolytics/app/data/services/sync/workout_pair_fetcher.dart';
@@ -49,6 +50,9 @@ const Duration typeTimeLimit = Duration(hours: 2);
 /// included, just before that exception is thrown. A sync discards it; the
 /// data dump keeps it.
 ///
+/// [trace] receives one fixed line per kind, never one per sample. The data
+/// dump passes null.
+///
 /// [types] is the list to read, in order; null reads [productionRecordTypes],
 /// which is all a sync reads. The data dump passes every table type and every
 /// unknown advertised code. [plan] must hold a START for each of them.
@@ -63,6 +67,7 @@ Future<SyncPayload> fetchSession({
   void Function(int finished, int total, {double typeFraction})? onProgress,
   void Function(String typeKey)? onType,
   void Function(SyncPayload partial)? onInterrupted,
+  SyncTrace? trace,
 }) async {
   final clock = now ?? DateTime.now;
   final overall = timeLimit == null ? null : clock().add(timeLimit);
@@ -198,7 +203,9 @@ Future<SyncPayload> fetchSession({
         rawByCode,
         incompleteTypes,
         timeLeft(),
+        trace,
         syncLog,
+        clock,
       );
     }
     final since = switch (type.code) {
@@ -208,12 +215,24 @@ Future<SyncPayload> fetchSession({
     final skipReason = plan.skipTypes[type.key];
     if (skipReason != null) {
       syncLog('• ${type.key} skipped: $skipReason');
+      trace?.kindSkipped(
+        kind: type.key,
+        reason: 'window_skip',
+        from: since,
+        to: clock(),
+      );
       entries.add(_unfetched(type));
       continue;
     }
     // A gate skips only on a positive answer from the strap.
     if (!isRequested(type)) {
       syncLog('• ${type.key} skipped: strap does not offer it');
+      trace?.kindSkipped(
+        kind: type.key,
+        reason: 'not_offered',
+        from: since,
+        to: clock(),
+      );
       entries.add(_unfetched(type));
       if (type.code == WorkoutPairFetcher.summaryCode) {
         final detailType = strapRecordType(WorkoutPairFetcher.detailCode)!;
@@ -224,12 +243,24 @@ Future<SyncPayload> fetchSession({
     // Type 0x42 runs only when the sleep module is version 2 or later.
     if (type.code == 0x42 && await client.moduleVersion(sleepEndpoint) < 2) {
       syncLog('• 0x42 skipped: sleep module version below 2');
+      trace?.kindSkipped(
+        kind: type.key,
+        reason: 'module_version',
+        from: since,
+        to: clock(),
+      );
       entries.add(_unfetched(type));
       continue;
     }
     final left = timeLeft();
     if (left <= Duration.zero) {
       syncLog('  ✗ ${type.key}: timed out');
+      trace?.kindSkipped(
+        kind: type.key,
+        reason: 'time_limit',
+        from: since,
+        to: clock(),
+      );
       entries.add(_unfetched(type));
       incompleteTypes[type.key] = TypeFetchOutcome.timedOut;
       if (type.code == WorkoutPairFetcher.summaryCode) {
@@ -240,6 +271,7 @@ Future<SyncPayload> fetchSession({
       continue;
     }
     syncLog('Fetching ${type.key} (${type.label}) ...');
+    final requestedAt = clock().toUtc();
     try {
       if (type.code == WorkoutPairFetcher.summaryCode) {
         final detailType = strapRecordType(WorkoutPairFetcher.detailCode)!;
@@ -260,6 +292,25 @@ Future<SyncPayload> fetchSession({
               onCursor: cursorReporter(pairSince, weight: 2),
             );
         entries.addAll(_workoutEntries(job, type, detailType));
+        // Both kinds share one exchange window and one job duration.
+        trace?.kindDone(
+          kind: type.key,
+          from: pairSince,
+          to: requestedAt,
+          bytes: job.summaryRaw.length,
+          elapsed: clock().difference(requestedAt),
+          outcome: _workoutOutcome(job, job.summaryRaw.length),
+          shared: true,
+        );
+        trace?.kindDone(
+          kind: detailType.key,
+          from: pairSince,
+          to: requestedAt,
+          bytes: job.detailRaw.length,
+          elapsed: clock().difference(requestedAt),
+          outcome: _workoutOutcome(job, job.detailRaw.length),
+          shared: true,
+        );
         if (!job.failed && job.incomplete == null) {
           _withCursor(
             entries,
@@ -297,6 +348,7 @@ Future<SyncPayload> fetchSession({
         if (job.outcome == TypeFetchOutcome.fastCharge) {
           for (final rest in order.skip(i + 1)) {
             if (rest.code == WorkoutPairFetcher.detailCode) continue;
+            trace?.kindSkipped(kind: rest.key, reason: 'fast_charge');
             entries.add(_unfetched(rest));
             incompleteTypes[rest.key] = TypeFetchOutcome.fastCharge;
           }
@@ -312,6 +364,14 @@ Future<SyncPayload> fetchSession({
       );
       if (fetched.outcome == TypeFetchOutcome.disconnected) {
         incompleteTypes[type.key] = fetched.outcome;
+        trace?.kindDone(
+          kind: type.key,
+          from: since,
+          to: requestedAt,
+          bytes: fetched.raw.length,
+          elapsed: clock().difference(requestedAt),
+          outcome: 'failed',
+        );
         entries.add(
           fetched.raw.isEmpty ? _unfetched(type) : _okEntry(type, fetched),
         );
@@ -322,6 +382,14 @@ Future<SyncPayload> fetchSession({
       if (fetched.outcome != TypeFetchOutcome.complete) {
         incompleteTypes[type.key] = fetched.outcome;
       }
+      trace?.kindDone(
+        kind: type.key,
+        from: since,
+        to: requestedAt,
+        bytes: entry.bytes,
+        elapsed: clock().difference(requestedAt),
+        outcome: _kindOutcome(entry, fetched.outcome),
+      );
       entries.add(entry);
       if (fetched.outcome == TypeFetchOutcome.complete) {
         if (type.code == 0x2C) {
@@ -341,6 +409,7 @@ Future<SyncPayload> fetchSession({
       if (entry.status == DumpStatus.ok) rawByCode[type.key] = fetched.raw;
       if (fetched.outcome == TypeFetchOutcome.fastCharge) {
         for (final rest in order.skip(i + 1)) {
+          trace?.kindSkipped(kind: rest.key, reason: 'fast_charge');
           entries.add(_unfetched(rest));
           incompleteTypes[rest.key] = TypeFetchOutcome.fastCharge;
         }
@@ -351,6 +420,14 @@ Future<SyncPayload> fetchSession({
       rethrow;
     } catch (e) {
       syncLog('  ✗ ${type.key}: ERROR — $e');
+      trace?.kindDone(
+        kind: type.key,
+        from: since,
+        to: requestedAt,
+        bytes: 0,
+        elapsed: clock().difference(requestedAt),
+        outcome: 'failed',
+      );
       entries.add(_unfetched(type));
       incompleteTypes[type.key] = TypeFetchOutcome.failed;
       if (type.code == WorkoutPairFetcher.summaryCode) {
@@ -462,30 +539,64 @@ Future<void> _paiChannelJob(
   Map<String, Uint8List> rawByCode,
   Map<String, TypeFetchOutcome> incompleteTypes,
   Duration left,
+  SyncTrace? trace,
   void Function(String) log,
+  DateTime Function() now,
 ) async {
   const part = paiChannelJobPart;
+  final since = plan.perJobSince[part] ?? historyStart;
+  final startedAt = now();
   entries.removeWhere((e) => e.code == part);
   rawByCode.remove(part);
   incompleteTypes.remove(part);
   final version = await client.moduleVersion(paiEndpoint);
   if (version < 5) {
     log('• $part skipped: PAI module version $version');
+    trace?.kindSkipped(
+      kind: part,
+      reason: 'module_version',
+      from: since,
+      to: now(),
+    );
     return;
   }
   if (left <= Duration.zero) {
     log('  ✗ $part: timed out');
+    trace?.kindSkipped(
+      kind: part,
+      reason: 'time_limit',
+      from: since,
+      to: now(),
+    );
     incompleteTypes[part] = TypeFetchOutcome.timedOut;
     return;
   }
-  final since = plan.perJobSince[part] ?? historyStart;
   log('Fetching $part (PAI channel job) ...');
+  final requestedAt = now().toUtc();
   final result = await client.runChannelJob(paiEndpoint, paiJobOp, since);
   if (result.outcome == TypeFetchOutcome.disconnected) {
+    trace?.kindDone(
+      kind: part,
+      from: since,
+      to: requestedAt,
+      bytes: 0,
+      elapsed: now().difference(startedAt),
+      outcome: 'failed',
+    );
     throw const BandLinkDisconnectedException();
   }
   if (result.outcome != TypeFetchOutcome.complete) {
     log('  ✗ $part: ${result.outcome.name}');
+    trace?.kindDone(
+      kind: part,
+      from: since,
+      to: requestedAt,
+      bytes: 0,
+      elapsed: now().difference(startedAt),
+      outcome: result.outcome == TypeFetchOutcome.timedOut
+          ? 'timed_out'
+          : 'failed',
+    );
     incompleteTypes[part] = result.outcome;
     entries.add(
       const DumpEntry(
@@ -500,6 +611,14 @@ Future<void> _paiChannelJob(
   final reply = ChannelReply.parse(result.reply, paiJobOp);
   if (reply == null || !reply.hasRecords) {
     log('  — $part: empty (status ${reply?.status})');
+    trace?.kindDone(
+      kind: part,
+      from: since,
+      to: requestedAt,
+      bytes: 0,
+      elapsed: now().difference(startedAt),
+      outcome: 'empty',
+    );
     entries.add(
       const DumpEntry(
         code: part,
@@ -512,6 +631,14 @@ Future<void> _paiChannelJob(
   }
   final last = ActivityParser.lastPaiRecordTime(reply.records);
   log('  ✓ $part: ${reply.raw.length} bytes');
+  trace?.kindDone(
+    kind: part,
+    from: since,
+    to: requestedAt,
+    bytes: reply.raw.length,
+    elapsed: now().difference(startedAt),
+    outcome: 'complete',
+  );
   rawByCode[part] = reply.raw;
   entries.add(
     DumpEntry(
@@ -523,6 +650,23 @@ Future<void> _paiChannelJob(
       cursor: last?.add(const Duration(seconds: 1)),
     ),
   );
+}
+
+String _kindOutcome(DumpEntry entry, TypeFetchOutcome outcome) {
+  if (outcome == TypeFetchOutcome.disconnected) return 'failed';
+  if (outcome == TypeFetchOutcome.timedOut) return 'timed_out';
+  if (entry.status == DumpStatus.rejected) return 'rejected';
+  if (entry.status == DumpStatus.empty) return 'empty';
+  if (entry.status == DumpStatus.unknown) return 'failed';
+  if (outcome != TypeFetchOutcome.complete) return 'incomplete';
+  return 'complete';
+}
+
+String _workoutOutcome(WorkoutPairFetchResult job, int bytes) {
+  if (job.failed) return 'failed';
+  if (job.incomplete == TypeFetchOutcome.timedOut) return 'timed_out';
+  if (job.incomplete != null) return 'incomplete';
+  return bytes == 0 ? 'empty' : 'complete';
 }
 
 DumpEntry _entryFor(StrapRecordType type, TypeFetchResult fetched) {

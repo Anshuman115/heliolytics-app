@@ -37,6 +37,7 @@ import 'package:heliolytics/app/data/services/sync/sync_kinds.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/data/services/sync/sync_service.dart';
+import 'package:heliolytics/app/data/services/sync/sync_trace.dart';
 import 'package:heliolytics/app/data/services/sync/sync_window.dart';
 import 'package:heliolytics/app/data/services/sync/upload_network_gate.dart';
 import 'package:heliolytics/app/modules/sync_kinds/controllers/sync_kinds_controller.dart';
@@ -269,6 +270,8 @@ class _Harness {
   final AuthKeyStorage auth;
   final _FakeRepository repository = _FakeRepository();
   final List<SyncRunSnapshot> snapshots = [];
+  final List<String> traceLines = [];
+  int _traceRuns = 0;
   int afterUploads = 0;
   Object? afterUploadError;
   int coverageFetches = 0;
@@ -306,6 +309,13 @@ class _Harness {
     now: () => now,
     delay: (_) async {},
     random: _MidRandom(),
+    traceFactory: ({required trigger, String? link}) => SyncTrace(
+      run: ++_traceRuns,
+      trigger: trigger,
+      link: link,
+      log: traceLines.add,
+      now: () => now,
+    ),
   );
 
   /// The app stopped and started again: new services over the same storage.
@@ -320,6 +330,18 @@ class _Harness {
         metadata: metadata,
         baseDirectory: () async => folder,
       );
+}
+
+class _ThrowingStore implements PendingUploadStore {
+  @override
+  Future<List<PendingUpload>> load() async => const [];
+
+  @override
+  Future<void> save(List<PendingUpload> parts) async =>
+      throw StateError('disk full');
+
+  @override
+  Future<void> clear() async {}
 }
 
 class _MemoryPendingStore implements PendingUploadStore {
@@ -340,6 +362,7 @@ Future<_Harness> _harness({
   AuthKeyStorage? auth,
   IngestRequestEncoder? encoder,
   bool memoryUploads = false,
+  PendingUploadStore? pendingStore,
 }) async {
   final h = _Harness(
     auth: auth,
@@ -358,7 +381,7 @@ Future<_Harness> _harness({
   );
   h.folder = Directory.systemTemp.createTempSync('sync_orchestrator_test');
   addTearDown(() => h.folder.deleteSync(recursive: true));
-  h.store = h._newStore();
+  h.store = pendingStore ?? h._newStore();
   h.service = h.build();
   return h;
 }
@@ -413,6 +436,57 @@ void main() {
       expect(h.link.ready, isTrue);
     },
   );
+
+  test('a run trace names its trigger, phases, kind and receipt', () async {
+    final h = await _harness();
+
+    await h.service.connect();
+
+    final lines = h.traceLines;
+    expect(lines, isNotEmpty);
+    expect(lines.first, contains('event=run_start'));
+    expect(lines.first, contains('trigger=manual'));
+    expect(lines.first, contains('link=disconnected'));
+    expect(lines.first, contains('lease=none'));
+    expect(lines, contains(contains('event=phase_start')));
+    expect(lines, contains(contains('phase=fetching')));
+    final heart = lines.firstWhere((line) => line.contains('kind=0x01'));
+    expect(heart, contains('bytes=4'));
+    expect(heart, contains('outcome=complete'));
+    expect(heart, matches(RegExp(r'from=\S+ to=\S+')));
+    expect(heart, matches(RegExp(r'elapsed_ms=\d+')));
+    final workout = lines.firstWhere((line) => line.contains('kind=0x05'));
+    expect(
+      workout,
+      contains('shared_elapsed=true'),
+      reason: 'the pair lines carry one shared job duration',
+    );
+    final receipt = lines.firstWhere(
+      (line) => line.contains('event=part_receipt'),
+    );
+    expect(receipt, contains('receipt=accepted'));
+    expect(lines.last, contains('event=run_end'));
+    expect(lines.last, contains('outcome=accepted'));
+    expect(lines.last, contains('partial=false'));
+    expect(lines.last, contains('link=connected'));
+    expect(
+      lines.every((line) => line.startsWith('sync run=1 ')),
+      isTrue,
+      reason: 'one non-identifying run reference for the whole run',
+    );
+    expect(
+      lines.any((line) => line.contains('AA:BB')),
+      isFalse,
+      reason: 'no strap address in the trace',
+    );
+    expect(
+      lines.any(
+        (line) => line.contains(h.repository.requests.single.sessionId),
+      ),
+      isFalse,
+      reason: 'no upload session id in the trace',
+    );
+  });
 
   test(
     'a list without 0x0048 or 0x0049 still asks every record type',
@@ -610,8 +684,57 @@ void main() {
       expect(await h.auth.readLastFetchAt(), isNull);
       expect(h.repository.requests, isEmpty);
       expect(_op(h), BandSessionOp.none);
+      expect(
+        h.traceLines.where((line) => line.contains('event=part_receipt')),
+        isEmpty,
+        reason: 'nothing was sent after the fetch stopped',
+      );
+      expect(h.traceLines.last, contains('reason=link_dropped'));
     },
   );
+
+  test('an empty fetch is nothing new, with no upload receipt', () async {
+    final h = await _harness();
+    h.session.results = _everyType(TypeFetchOutcome.complete);
+
+    final outcome = await h.service.connect();
+
+    expect(outcome, isA<SyncNothingNew>());
+    expect(h.traceLines.last, contains('outcome=nothing_new'));
+    expect(
+      h.traceLines.where((line) => line.contains('part_receipt')),
+      isEmpty,
+    );
+  });
+
+  test('a local save failure traces local_save, with no upload', () async {
+    final h = await _harness(pendingStore: _ThrowingStore());
+
+    final outcome = await h.service.connect();
+
+    expect(outcome, isA<SyncFailed>());
+    expect((outcome as SyncFailed).message, contains('could not be saved'));
+    expect(h.traceLines.last, contains('reason=local_save'));
+    expect(
+      h.traceLines.where((line) => line.contains('part_receipt')),
+      isEmpty,
+    );
+  });
+
+  test('a measured failure before upload traces its category', () async {
+    final h = await _harness();
+    h.session.results = _everyType(TypeFetchOutcome.failed);
+
+    final outcome = await h.service.connect();
+
+    expect(outcome, isA<SyncFailed>());
+    expect(h.traceLines.last, contains('outcome=failed'));
+    expect(h.traceLines.last, contains('reason=no_data'));
+    expect(
+      h.traceLines.where((line) => line.contains('part_receipt')),
+      isEmpty,
+    );
+  });
 
   group('run outcomes', () {
     test(
@@ -630,6 +753,13 @@ void main() {
         expect(accepted.partial, isTrue);
         expect(accepted.missingTypes[_stressKey], TypeFetchOutcome.badPage);
         expect(h.repository.requests, hasLength(1));
+        expect(
+          h.traceLines.firstWhere(
+            (line) => line.contains('event=part_receipt'),
+          ),
+          contains('receipt=partial'),
+        );
+        expect(h.traceLines.last, contains('partial=true'));
         final body = _bodyText(h.repository.requests.single.body);
         expect(
           body,
@@ -1448,6 +1578,7 @@ void main() {
 
       expect(h.repository.requests, hasLength(1));
       expect(h.service.hasPendingUpload, isFalse);
+      expect(h.traceLines, contains(contains('trigger=automatic')));
     });
 
     test('with Wi-Fi only off mobile data uploads', () async {
@@ -2615,6 +2746,7 @@ void main() {
 
         await again.retryLastUpload();
 
+        expect(h.traceLines, contains(contains('trigger=retry_upload')));
         final heart = again.kinds.value.entryOf(SyncKind.heartRate);
         expect(heart.status, SyncKindStatus.done);
         expect(heart.rows, 5);
@@ -2631,6 +2763,11 @@ void main() {
       final outcome = await h.service.connect() as SyncFailed;
 
       expect(outcome.cause, SyncFailureCause.linkDropped);
+      expect(h.traceLines.last, contains('reason=link_dropped'));
+      expect(
+        h.traceLines.firstWhere((line) => line.contains('kind=0x2C')),
+        contains('outcome=failed'),
+      );
       final kinds = h.service.kinds.value;
       expect(entryOf(h, SyncKind.strapStats).status, SyncKindStatus.failed);
       expect(
@@ -2648,6 +2785,7 @@ void main() {
       final outcome = await h.service.connect() as SyncFailed;
 
       expect(outcome.cause, SyncFailureCause.bandBusy);
+      expect(h.traceLines.last, contains('reason=band_busy'));
     });
 
     test('a health settings failure says so', () async {
@@ -2658,6 +2796,7 @@ void main() {
       final outcome = await h.service.connect() as SyncFailed;
 
       expect(outcome.cause, SyncFailureCause.strapSettings);
+      expect(h.traceLines.last, contains('reason=settings'));
     });
   });
 

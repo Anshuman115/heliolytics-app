@@ -1,5 +1,8 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:async';
+
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -10,6 +13,8 @@ import 'package:heliolytics/app/data/models/check_in.dart';
 import 'package:heliolytics/app/data/models/day_bundle.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/nudges.dart';
+import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/check_ins_service.dart';
 import 'package:heliolytics/app/data/services/health/nudges_service.dart';
 import 'package:heliolytics/app/data/services/storage/check_in_pending_storage.dart';
@@ -42,27 +47,40 @@ Widget _conditional(
   TodayFixture fixture, {
   CheckIn? answer,
   List<Nudge> alerts = const [],
+  Future<CheckIn> Function()? fetch,
+  Future<void> Function()? save,
+  ConnectivityState? connectivity,
+  void Function(CheckInController)? prepare,
 }) {
   Get.put(fixture.put());
   addTearDown(() => Get.delete<TodayController>(force: true));
   final now = fixture.now ?? fixedNow();
   final checkIns = MockCheckIns();
   final pending = MockPending();
-  when(() => pending.read()).thenAnswer((_) async => null);
-  when(() => pending.save(any(), any())).thenAnswer((_) async {});
-  when(() => pending.clear()).thenAnswer((_) async {});
+  final stored = <String, int>{};
+  when(() => pending.read()).thenAnswer((_) async => Map.of(stored));
+  when(() => pending.save(any(), any())).thenAnswer((invocation) async {
+    stored[invocation.positionalArguments[0] as String] =
+        invocation.positionalArguments[1] as int;
+  });
+  when(() => pending.clear(any())).thenAnswer((invocation) async {
+    stored.remove(invocation.positionalArguments[0] as String);
+  });
   when(() => checkIns.fetchDay(any())).thenAnswer(
-    (_) async => answer ?? const CheckIn(dayKey: todayKey),
+    (_) async =>
+        fetch == null ? answer ?? const CheckIn(dayKey: todayKey) : fetch(),
   );
-  when(() => checkIns.save(any(), any())).thenAnswer((_) async {});
-  Get.put<CheckInController>(
-    CheckInController(
-      service: checkIns,
-      connectivity: fixture.connectivity,
-      pending: pending,
-      now: () => now,
-    ),
+  when(() => checkIns.save(any(), any())).thenAnswer((_) async {
+    if (save != null) await save();
+  });
+  final controller = CheckInController(
+    service: checkIns,
+    connectivity: connectivity ?? fixture.connectivity,
+    pending: pending,
+    now: () => now,
   );
+  Get.put<CheckInController>(controller);
+  if (prepare != null) prepare(controller);
   addTearDown(() => Get.delete<CheckInController>(force: true));
   if (alerts.isNotEmpty) {
     final nudges = MockNudges();
@@ -124,16 +142,11 @@ void main() {
     '15-bluetooth-off': () => _screen(openPencilBluetoothOff()),
     '16-body-section-loading': () => _screen(openPencilBodyLoading()),
     '17-body-section-error': () => _screen(openPencilBodyError()),
-    '18-morning-check-in': () => _conditional(
-      openPencilGoodMorning()..now = istAt(6, 52),
-    ),
+    '18-morning-check-in': () =>
+        _conditional(openPencilGoodMorning()..now = istAt(6, 52)),
     '19-strap-alert-checked-in': () => _conditional(
       openPencilGoodMorning()..now = istAt(11, 50),
-      answer: CheckIn(
-        dayKey: todayKey,
-        score: 4,
-        answeredAt: istAt(6, 55),
-      ),
+      answer: CheckIn(dayKey: todayKey, score: 4, answeredAt: istAt(6, 55)),
       alerts: [
         Nudge(
           id: 'ndg_hr',
@@ -173,6 +186,41 @@ void main() {
     },
     // The good morning page drawn tall enough to show the row after the cards.
     '22-all-metrics-entry': () => _screen(openPencilGoodMorning()),
+  });
+  screenCaptureTests('today/check-in', {
+    '00-how-do-you-feel': () =>
+        _conditional(openPencilGoodMorning(readiness: 78)..now = istAt(6, 52)),
+    '04-save-failed': () => _conditional(
+      openPencilGoodMorning(readiness: 78)..now = istAt(6, 56),
+      save: () => Future<void>.error(StateError('save failed')),
+      prepare: (checkIn) => checkIn.answer(4),
+    ),
+    '05-saving': () {
+      final gate = Completer<void>();
+      return _conditional(
+        openPencilGoodMorning(readiness: 78)..now = istAt(6, 55),
+        save: () => gate.future,
+        prepare: (checkIn) => checkIn.answer(4),
+      );
+    },
+    '06-offline-queued': () => _conditional(
+      openPencilGoodMorning(readiness: 78)..now = istAt(6, 55),
+      connectivity: ConnectivityState(
+        check: () async => const [ConnectivityResult.none],
+      ),
+      prepare: (checkIn) => checkIn.answer(4),
+    ),
+    '07-load-failed': () => _conditional(
+      openPencilGoodMorning(readiness: 78)..now = istAt(6, 52),
+      fetch: () async => throw const ApiException(
+        type: ApiFailureType.serverError,
+        path: '/api/check-ins',
+      ),
+    ),
+    '08-one-tap': () => _conditional(
+      openPencilGoodMorning(readiness: 78)..now = istAt(6, 55),
+      answer: CheckIn(dayKey: todayKey, score: 4, answeredAt: istAt(6, 55)),
+    ),
   });
   // OpenPencil draws every gesture frame on a good day, though the sync failed
   // export's theme metadata says off: the frame itself uses the on palette.

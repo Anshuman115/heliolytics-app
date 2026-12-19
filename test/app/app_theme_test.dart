@@ -21,6 +21,18 @@ class _ProbePage extends StatelessWidget {
       Text('${context.td.bg}', key: _probeKey);
 }
 
+class _LeadingProbe extends StatelessWidget {
+  const _LeadingProbe();
+
+  static const Key probeKey = ValueKey('td-leading');
+
+  @override
+  Widget build(BuildContext context) => Text(
+    '${DefaultTextHeightBehavior.maybeOf(context)?.leadingDistribution}',
+    key: probeKey,
+  );
+}
+
 class _HomePage extends StatelessWidget {
   const _HomePage();
 
@@ -44,6 +56,14 @@ class _HomePage extends StatelessWidget {
 
 void main() {
   tearDown(resetGetx);
+
+  testWidgets('the app draws text with even leading', (tester) async {
+    await tester.pumpWidget(
+      buildApp(themeMode: ThemeMode.light, home: const _LeadingProbe()),
+    );
+
+    expect(find.text('${TextLeadingDistribution.even}'), findsOneWidget);
+  });
 
   for (final (mode, expected) in [
     (ThemeMode.light, TdColors.lightOn),

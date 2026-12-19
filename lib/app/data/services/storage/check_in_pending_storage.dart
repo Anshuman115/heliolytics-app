@@ -4,11 +4,11 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/app/data/services/storage/settings_store.dart';
 
-/// The check-in answer the phone still owes the server: one score per day.
+/// The check-in answers the phone still owes the server: one score per day.
 ///
-/// The card stores the score here when the phone cannot reach the server and
-/// sends it when the connection returns. A stored answer for a day other than
-/// the one asked for is ignored, so a missed day never shows as today.
+/// The card stores a score here before it tries the network and keeps it until
+/// the server stores it or refuses it. Answers are keyed by day, so a missed
+/// earlier day waits for its own send and is never replaced by today's answer.
 class CheckInPendingStorage extends GetxService {
   CheckInPendingStorage(this._store);
 
@@ -16,27 +16,46 @@ class CheckInPendingStorage extends GetxService {
 
   static const String storageKey = 'check_in_pending';
 
-  /// The stored answer, or null when there is none or it cannot be parsed.
-  Future<({String dayKey, int score})?> read() async {
+  /// Every stored answer by Asia/Kolkata day; empty when none is owed.
+  Future<Map<String, int>> read() async => _readNow();
+
+  /// Keeps [score] as the answer owed for [dayKey], replacing that day's only.
+  Future<void> save(String dayKey, int score) {
+    final owed = _readNow()..[dayKey] = score;
+    return _write(owed);
+  }
+
+  /// Stops owing the answer for [dayKey].
+  Future<void> clear(String dayKey) {
+    final owed = _readNow();
+    if (!owed.containsKey(dayKey)) return Future.value();
+    owed.remove(dayKey);
+    return _write(owed);
+  }
+
+  /// Reads the stored map. A build that kept one answer as
+  /// `{"dayKey": …, "score": …}` stays readable, so upgrading does not drop
+  /// the answer it waited to send.
+  Map<String, int> _readNow() {
     final raw = _store.getString(storageKey);
-    if (raw == null) return null;
+    if (raw == null) return {};
     try {
       final json = jsonDecode(raw);
-      if (json is! Map) return null;
+      if (json is! Map) return {};
       final dayKey = json['dayKey'];
       final score = json['score'];
-      if (dayKey is! String || score is! int) return null;
-      return (dayKey: dayKey, score: score);
+      if (dayKey is String && score is int) return {dayKey: score};
+      final owed = <String, int>{};
+      json.forEach((key, value) {
+        if (key is String && value is int) owed[key] = value;
+      });
+      return owed;
     } on FormatException {
-      return null;
+      return {};
     }
   }
 
-  /// Keeps [score] as the answer owed for [dayKey].
-  Future<void> save(String dayKey, int score) => _store.set(
-    storageKey,
-    jsonEncode({'dayKey': dayKey, 'score': score}),
-  );
-
-  Future<void> clear() => _store.remove(storageKey);
+  Future<void> _write(Map<String, int> owed) => owed.isEmpty
+      ? _store.remove(storageKey)
+      : _store.set(storageKey, jsonEncode(owed));
 }
