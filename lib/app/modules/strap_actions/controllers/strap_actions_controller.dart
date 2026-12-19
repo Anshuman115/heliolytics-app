@@ -229,7 +229,9 @@ class StrapActionsController extends GetxController {
       final (identity, backgroundValue, _) = await (
         _readIdentity(),
         _background.fetch(),
-        _probeRestart(),
+        // The page's first build creates this controller; the probe takes the
+        // strap lease, which rebuilds watchers, so it starts after the build.
+        Future.microtask(_probeRestart),
       ).wait;
       // A reply from an older load never replaces a newer one.
       if (generation != _generation) return;

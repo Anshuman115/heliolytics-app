@@ -543,8 +543,13 @@ class _Dialog extends StatelessWidget {
   final StrapActionsController controller;
   final StrapActionsPageState kind;
 
+  // The dialog sits over the screen's Scaffold, so it brings its own Material
+  // for the text styles; without it Flutter draws the debug underline.
   @override
-  Widget build(BuildContext context) => _content(context);
+  Widget build(BuildContext context) => Material(
+    type: MaterialType.transparency,
+    child: _content(context),
+  );
 
   Widget _content(BuildContext context) {
     final colors = context.td;
