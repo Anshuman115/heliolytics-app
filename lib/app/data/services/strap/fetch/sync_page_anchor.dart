@@ -33,6 +33,11 @@ class SyncPageAnchor {
   /// page).
   final int? wireSize;
 
+  /// Workout (fitness track) start the page's bytes belong to, as u32 Unix
+  /// seconds. Set only on a 0x06 page whose track start matches exactly one
+  /// summary; an ambiguous page carries none.
+  final int? workoutTrackId;
+
   const SyncPageAnchor({
     required this.byteOffset,
     required this.roundStart,
@@ -43,6 +48,7 @@ class SyncPageAnchor {
     this.expansionHex,
     this.compressed,
     this.wireSize,
+    this.workoutTrackId,
   });
 
   /// The same page at another blob offset, as when an upload is cut.
@@ -56,6 +62,21 @@ class SyncPageAnchor {
     expansionHex: expansionHex,
     compressed: compressed,
     wireSize: wireSize,
+    workoutTrackId: workoutTrackId,
+  );
+
+  /// The same page with the workout it belongs to.
+  SyncPageAnchor withWorkoutTrackId(int id) => SyncPageAnchor(
+    byteOffset: byteOffset,
+    roundStart: roundStart,
+    status: status,
+    size: size,
+    headerTime: headerTime,
+    tzQuarterHours: tzQuarterHours,
+    expansionHex: expansionHex,
+    compressed: compressed,
+    wireSize: wireSize,
+    workoutTrackId: id,
   );
 
   Map<String, dynamic> toJson() => {
@@ -68,5 +89,6 @@ class SyncPageAnchor {
     if (expansionHex != null) 'expansionHex': expansionHex,
     if (compressed != null) 'compressed': compressed,
     if (wireSize != null) 'wireSize': wireSize,
+    if (workoutTrackId != null) 'workoutTrackId': workoutTrackId,
   };
 }

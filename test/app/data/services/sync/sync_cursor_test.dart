@@ -78,12 +78,15 @@ void main() {
       },
     );
 
-    test('unreadable coverage backfills jobs with the 20-day window', () {
-      final plan = SyncWindow.plan(jobParts: const ['ch0001_08'], now: now);
-
+    test('unreadable coverage refuses to plan a job window', () {
       expect(
-        SyncWindow.sinceForJob(plan, 'ch0001_08'),
-        now.subtract(const Duration(days: initialSyncBackfillDays)),
+        () =>
+            SyncWindow.plan(
+              coverage: null,
+              jobParts: const ['ch0001_08'],
+              now: now,
+            ),
+        throwsA(isA<CoverageUnavailableException>()),
       );
     });
   });
@@ -208,7 +211,7 @@ void main() {
       expect(SyncWindow.sinceForType(plan, '0x01'), mark.subtract(overlap));
     });
 
-    test('a malformed cursor fails the read, so the plan backfills 20 days', () {
+    test('a malformed cursor fails the read, so no window is planned', () {
       final read = () {
         try {
           return SyncCoverage.fromJson({
@@ -223,12 +226,10 @@ void main() {
         }
       }();
 
-      final plan = SyncWindow.plan(coverage: read, now: now);
-
       expect(read, isNull);
       expect(
-        SyncWindow.sinceForType(plan, '0x26'),
-        now.subtract(const Duration(days: initialSyncBackfillDays)),
+        () => SyncWindow.plan(coverage: read, now: now),
+        throwsA(isA<CoverageUnavailableException>()),
       );
     });
   });

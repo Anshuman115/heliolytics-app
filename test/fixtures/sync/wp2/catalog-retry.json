@@ -1,0 +1,37 @@
+{
+  "sessionId": "1796115600000000",
+  "chunked": [
+    {
+      "code": "0x05",
+      "status": "ok",
+      "samples": 5,
+      "bytes": 21,
+      "file": "0x05_raw.bin",
+      "roundStart": "2026-12-01T12:40:00",
+      "roundSegments": [
+        {
+          "byteOffset": 0,
+          "roundStart": "2026-12-01T12:40:00"
+        }
+      ],
+      "cursor": "2026-12-01T07:10:01.000Z"
+    },
+    {
+      "code": "0x06",
+      "status": "ok",
+      "samples": 3,
+      "bytes": 12,
+      "file": "0x06_raw.bin",
+      "roundStart": "2026-12-01T12:40:00",
+      "roundSegments": [
+        {
+          "byteOffset": 0,
+          "roundStart": "2026-12-01T12:40:00",
+          "workoutTrackId": 1796109000
+        }
+      ],
+      "cursor": "2026-12-01T07:10:01.000Z"
+    }
+  ],
+  "unsolicited": []
+}

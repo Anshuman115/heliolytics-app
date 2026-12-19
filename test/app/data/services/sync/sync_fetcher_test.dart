@@ -21,6 +21,7 @@ class FakeBand implements BandLinkPort {
     this.outcomeByCode = const {},
     this.bytesByCode = const {},
     this.expectedByCode = const {},
+    this.roundStartByCode = const {},
     this.workoutSteps = const [],
     this.onFetch,
     this.roundCursors = const {},
@@ -85,6 +86,9 @@ class FakeBand implements BandLinkPort {
   final Map<int, List<int>> bytesByCode;
   final Map<int, int> expectedByCode;
 
+  /// Header time of the first page [fetchCode] reports, by type code.
+  final Map<int, DateTime> roundStartByCode;
+
   final List<int> bytes;
   final TypeFetchOutcome outcome;
   final List<SyncPageAnchor> segments;
@@ -120,7 +124,7 @@ class FakeBand implements BandLinkPort {
       raw: Uint8List.fromList(bytesByCode[code] ?? bytes),
       expected: expectedByCode[code] ?? 0,
       outcome: outcomeByCode[code] ?? outcome,
-      roundStart: null,
+      roundStart: roundStartByCode[code],
       roundSegments: segments,
     );
   }
@@ -162,7 +166,7 @@ class FakeBand implements BandLinkPort {
       );
     }
     return (
-      raw: _detailPage(since),
+      raw: _detailPage(since.add(const Duration(minutes: 5))),
       expected: 1,
       outcome: TypeFetchOutcome.complete,
       roundStart: since,

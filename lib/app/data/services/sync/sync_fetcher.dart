@@ -290,6 +290,7 @@ Future<SyncPayload> fetchSession({
               pairSince,
               deadline: overall ?? clock().add(typeTimeLimit),
               onCursor: cursorReporter(pairSince, weight: 2),
+              markFloor: plan.workoutMarkFloor,
             );
         entries.addAll(_workoutEntries(job, type, detailType));
         // Both kinds share one exchange window and one job duration.
@@ -311,21 +312,11 @@ Future<SyncPayload> fetchSession({
           outcome: _workoutOutcome(job, job.detailRaw.length),
           shared: true,
         );
-        if (!job.failed && job.incomplete == null) {
-          _withCursor(
-            entries,
-            type,
-            job.summaryRaw,
-            job.summarySegments,
-            clock(),
-          );
-          _withCursor(
-            entries,
-            detailType,
-            job.detailRaw,
-            job.detailSegments,
-            clock(),
-          );
+        // The shared workout mark goes on both entries, and only on a
+        // complete pair (a confirmed-empty detail included). A partial or
+        // failed pair carries neither, so the next sync re-reads it.
+        if (job.pairComplete && job.cursor.isAfter(pairSince)) {
+          _withPairCursor(entries, type, detailType, job.cursor);
         }
         if (!job.failed && job.summaryRaw.isNotEmpty) {
           rawByCode[type.key] = job.summaryRaw;
@@ -467,6 +458,9 @@ DateTime? nextCursorFor(
       segments.isEmpty) {
     return null;
   }
+  // 0x46: each block starts with its u32 track start; the mark is the latest
+  // one plus a second, capped at now.
+  if (type.code == 0x46) return _recoveryCursor(raw, now);
   final last = segments.last;
   if (last.byteOffset < 0 || last.byteOffset > raw.length) return null;
   final time = ActivityParser.lastSampleTime(
@@ -480,6 +474,65 @@ DateTime? nextCursorFor(
     time.add(nextStartAdvance(type.code)),
     now,
   );
+}
+
+/// Latest block track start of a 0x46 stream, plus a second and capped at
+/// [now]. A block that claims more bytes than the page holds ends the scan.
+DateTime? _recoveryCursor(Uint8List raw, DateTime now) {
+  int u32(int offset) =>
+      raw[offset] |
+      (raw[offset + 1] << 8) |
+      (raw[offset + 2] << 16) |
+      (raw[offset + 3] << 24);
+  DateTime? latest;
+  var offset = 0;
+  while (offset + 8 <= raw.length) {
+    final start = u32(offset);
+    final count = u32(offset + 4);
+    final end = offset + 8 + count;
+    if (end > raw.length) break;
+    if (start >= 1577836800) {
+      final at = DateTime.fromMillisecondsSinceEpoch(start * 1000, isUtc: true);
+      if (latest == null || at.isAfter(latest)) latest = at;
+    }
+    offset = end;
+  }
+  if (latest == null) return null;
+  final next = latest.add(const Duration(seconds: 1));
+  return next.isAfter(now) ? now : next;
+}
+
+/// Puts one shared mark on both workout entries, so a 0x05 and 0x06 that
+/// travel together always name the same START. A pair with a missing or
+/// unusable side carries neither mark.
+void _withPairCursor(
+  List<DumpEntry> entries,
+  StrapRecordType summary,
+  StrapRecordType detail,
+  DateTime cursor,
+) {
+  final at = [
+    entries.lastIndexWhere((e) => e.code == summary.key),
+    entries.lastIndexWhere((e) => e.code == detail.key),
+  ];
+  if (at.any((index) => index < 0)) return;
+  for (final index in at) {
+    final status = entries[index].status;
+    if (status == DumpStatus.rejected || status == DumpStatus.unknown) return;
+  }
+  for (final index in at) {
+    final e = entries[index];
+    entries[index] = DumpEntry(
+      code: e.code,
+      status: e.status,
+      samples: e.samples,
+      bytes: e.bytes,
+      file: e.file,
+      roundStart: e.roundStart,
+      roundSegments: e.roundSegments,
+      cursor: cursor,
+    );
+  }
 }
 
 /// Puts the cursor on the entry just added for [type], replacing it.

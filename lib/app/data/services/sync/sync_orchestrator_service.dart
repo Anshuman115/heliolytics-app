@@ -60,6 +60,8 @@ const String _otherAccountMessage =
     'data to the current account.';
 const String _otherSessionMessage =
     'The server answered for another session. Retry the upload.';
+const String _coverageUnavailableMessage =
+    'Sync failed: the server coverage could not be read. Try again.';
 const TypeFetchOutcome _disconnected = TypeFetchOutcome.disconnected;
 
 /// The blocked code for bytes prepared for another origin or key.
@@ -834,6 +836,11 @@ class SyncOrchestratorService extends GetxService {
       }
       await _saveFetchTime();
       return _finish(outcome);
+    } on CoverageUnavailableException {
+      await _keepKinds(
+        kinds.value.interrupted(TypeFetchOutcome.failed, _now()),
+      );
+      return _finish(const SyncFailed(_coverageUnavailableMessage));
     } catch (e) {
       syncLog('✗ unexpected failure', error: e);
       _traceReasonHint = 'unexpected';
@@ -879,15 +886,16 @@ class SyncOrchestratorService extends GetxService {
     }
   }
 
+  /// A coverage response the app cannot read stops the run: a guessed window
+  /// could re-read history or skip data the server already holds.
   Future<SyncWindowPlan> _planWindow() async {
-    SyncCoverage? coverage;
+    final SyncCoverage coverage;
     try {
       coverage = await _fetchCoverage();
     } catch (e) {
-      syncLog(
-        'coverage fetch failed, using $initialSyncBackfillDays-day backfill',
-        error: e,
-      );
+      syncLog('✗ coverage fetch failed', error: e);
+      _traceReasonHint = 'coverage_unavailable';
+      throw const CoverageUnavailableException();
     }
     final plan = SyncWindow.plan(coverage: coverage, now: _now());
     plan.logLines.forEach(syncLog);

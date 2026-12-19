@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:heliolytics/app/data/services/strap/fetch/activity_parser.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/band_link_port.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/record_types.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/sync_page_anchor.dart';
@@ -55,6 +56,10 @@ class WorkoutPairFetchResult {
   final DateTime cursor;
 
   bool get failed => failedStep != null;
+
+  /// Both exchanges of every page finished and no page was skipped. Only a
+  /// complete pair may carry the shared transfer mark.
+  bool get pairComplete => !failed && incomplete == null;
 }
 
 /// Fetches workouts as one summary (0x05) then one detail (0x06) at the same
@@ -75,10 +80,32 @@ class WorkoutPairFetcher {
   static SyncPageAnchor _anchor(
     TypeFetchResult page,
     int offset,
-    DateTime header,
-  ) => page.roundSegments.isEmpty
-      ? SyncPageAnchor(byteOffset: offset, roundStart: header)
-      : page.roundSegments.first.withByteOffset(offset);
+    DateTime header, {
+    int? workoutTrackId,
+  }) {
+    final base = page.roundSegments.isEmpty
+        ? SyncPageAnchor(byteOffset: offset, roundStart: header)
+        : page.roundSegments.first.withByteOffset(offset);
+    return workoutTrackId == null
+        ? base
+        : base.withWorkoutTrackId(workoutTrackId);
+  }
+
+  /// The id to attach to a detail page: its own track start when the page
+  /// holds exactly one and exactly one summary starts at that second. Never
+  /// guessed by position.
+  static int? _trackIdFor(
+    Uint8List detailRaw,
+    List<WorkoutSummary> summaries,
+  ) {
+    final starts = ActivityParser.detailTrackStarts(detailRaw);
+    if (starts.length != 1) return null;
+    final start = starts.single;
+    final matches = summaries.where(
+      (workout) => workout.start.millisecondsSinceEpoch ~/ 1000 == start,
+    );
+    return matches.length == 1 ? start : null;
+  }
 
   WorkoutPairFetcher({
     required Future<TypeFetchResult> Function(
@@ -108,10 +135,14 @@ class WorkoutPairFetcher {
   final DateTime Function() _now;
 
   /// [onCursor] receives the cursor of each pair as it is requested.
+  /// [markFloor] is the higher stored mark, repaired for the future: the
+  /// result never goes below it and never past now, so a forward-only server
+  /// mark converges after a mismatch.
   Future<WorkoutPairFetchResult> fetch(
     DateTime since, {
     required DateTime deadline,
     void Function(DateTime cursor)? onCursor,
+    DateTime? markFloor,
   }) async {
     final now = _now();
     final summaryRaw = BytesBuilder();
@@ -217,7 +248,16 @@ class WorkoutPairFetcher {
       if (detail.raw.isNotEmpty) {
         final detailHeader = detail.roundStart ?? header;
         detailRoundStart ??= detailHeader;
-        detailSegments.add(_anchor(detail, detailRaw.length, detailHeader));
+        // The id comes from the detail page's own track start, matched to
+        // exactly one summary; an ambiguous page stays raw and unmatched.
+        detailSegments.add(
+          _anchor(
+            detail,
+            detailRaw.length,
+            detailHeader,
+            workoutTrackId: _trackIdFor(detail.raw, parsed),
+          ),
+        );
         detailRaw.add(detail.raw);
       }
       for (final workout in parsed) {
@@ -232,7 +272,7 @@ class WorkoutPairFetcher {
       cursor = header.add(_nextStep);
     }
 
-    final next = _cursorAfter(since, latestStart, now);
+    final next = _cursorAfter(since, latestStart, now, markFloor);
     log?.call(
       '  workout job: ${summarySegments.length} pairs, '
       'cursor ${next.toIso8601String()}',
@@ -293,9 +333,14 @@ class WorkoutPairFetcher {
     DateTime since,
     DateTime? latestStart,
     DateTime now,
+    DateTime? markFloor,
   ) {
-    if (latestStart == null) return since;
-    final next = latestStart.add(_nextStep);
+    var next = since;
+    if (latestStart != null) {
+      final computed = latestStart.add(_nextStep);
+      if (computed.isAfter(next)) next = computed;
+    }
+    if (markFloor != null && markFloor.isAfter(next)) next = markFloor;
     return next.isAfter(now) ? now : next;
   }
 }

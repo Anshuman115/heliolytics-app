@@ -531,6 +531,10 @@ void main() {
         job.summaryRaw.length,
         _summaryBlob(a).length + _summaryBlob(b).length,
       );
+      expect(job.detailSegments.map((s) => s.workoutTrackId), [
+        _seconds(a),
+        _seconds(b),
+      ], reason: 'each page carries its own track start, never a position');
     });
 
     test('a strap returning the same page ends after one pair', () async {
@@ -545,6 +549,7 @@ void main() {
       expect(strap.requests.where((r) => r.code == 0x06), hasLength(1));
       expect(job.summaryRaw, _summaryBlob(a));
       expect(job.summarySegments, hasLength(1));
+      expect(job.detailSegments.single.workoutTrackId, _seconds(a));
       expect(job.outcome, TypeFetchOutcome.complete);
       expect(job.failed, isFalse);
     });
@@ -579,6 +584,8 @@ Uint8List _summaryBlob(
     ...exercise,
   ]);
 }
+
+int _seconds(DateTime at) => at.millisecondsSinceEpoch ~/ 1000;
 
 Uint8List _detailPage(DateTime timestamp) {
   final millis = timestamp.millisecondsSinceEpoch;

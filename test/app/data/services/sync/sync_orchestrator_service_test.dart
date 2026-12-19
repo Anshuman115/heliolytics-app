@@ -281,8 +281,10 @@ class _Harness {
   UploadNetworkGate? uploadGate;
   Future<HealthConfigSnapshot> Function(BandLink link) reconcile = (_) async =>
       _snapshot;
+  /// A readable empty backend unless a test scripts another answer. An
+  /// unreadable response now fails the run, so it must be explicit.
   Future<SyncCoverage> Function() coverage = () async =>
-      throw StateError('no coverage');
+      const SyncCoverage(hasData: false, types: {});
 
   _FetchLink get link => session.current!;
 
@@ -1363,24 +1365,22 @@ void main() {
       },
     );
 
-    test('unavailable coverage falls back to the 20-day window', () async {
+    test('unavailable coverage fails the run without fetching history', () async {
       final h = await _harness();
-      await h.auth.markSetupPending();
+      h.coverage = () async => throw StateError('coverage unreachable');
 
-      await h.service.connect();
+      final outcome = await h.service.connect();
 
-      final expected = h.now.subtract(
-        const Duration(days: initialSyncBackfillDays),
+      expect(
+        (outcome as SyncFailed).message,
+        'Sync failed: the server coverage could not be read. Try again.',
       );
-      for (final since
-          in h.link.sinceByCode.entries
-              .where((e) => e.key != 0x2C)
-              .map((e) => e.value)) {
-        expect(
-          since.difference(expected).abs(),
-          lessThan(const Duration(minutes: 1)),
-        );
-      }
+      expect(h.session.connects, 0);
+      expect(h.repository.requests, isEmpty);
+      expect(
+        h.traceLines.singleWhere((l) => l.contains('event=run_end')),
+        contains('reason=coverage_unavailable'),
+      );
     });
 
     group('connectForSetup', () {

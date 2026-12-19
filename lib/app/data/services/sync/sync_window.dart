@@ -10,34 +10,38 @@ const int syncCoverageOverlapMinutes = 60;
 /// strap record we expect (ticket 123).
 final DateTime historyStart = DateTime(2024, 1, 1);
 
-/// Used only when the server's coverage cannot be read, so a failed read
-/// never starts a full backfill.
+/// The days a first-sync screen offers when it has nothing to show. A sync
+/// itself never falls back to a backfill: an unreadable coverage response
+/// fails the run (see [CoverageUnavailableException]).
 const int initialSyncBackfillDays = 20;
+
+/// The server's coverage could not be read or parsed. No window can be
+/// planned, so the run stops instead of guessing a backfill.
+class CoverageUnavailableException implements Exception {
+  const CoverageUnavailableException();
+
+  @override
+  String toString() => 'The server coverage could not be read.';
+}
 
 class SyncWindow {
   SyncWindow._();
 
-  /// Plans how far back each record type is fetched. A null [coverage] means
-  /// the server's coverage could not be read. [typeKeys] widens the types a
+  /// Plans how far back each record type is fetched. [coverage] is required:
+  /// an unreadable response throws [CoverageUnavailableException] so the run
+  /// fails instead of re-reading history. [typeKeys] widens the types a
   /// first-sync plan (empty backend) covers; the data dump uses it to read
   /// types a sync never fetches. Null covers [productionFetchTypeCodes].
   static SyncWindowPlan plan({
-    SyncCoverage? coverage,
+    required SyncCoverage? coverage,
     DateTime? now,
     List<String> jobParts = channelJobParts,
     List<String>? typeKeys,
   }) {
     final clock = now ?? DateTime.now();
-    if (coverage == null) {
-      return _backfillAll(
-        clock,
-        'Fetch: coverage unavailable — backfill $initialSyncBackfillDays days',
-        jobParts,
-      );
-    }
+    if (coverage == null) throw const CoverageUnavailableException();
     if (!coverage.hasData) {
       return _backfillAll(
-        clock,
         'Fetch: backend empty - first sync from 2024-01-01',
         jobParts,
         since: historyStart,
@@ -98,9 +102,13 @@ class SyncWindow {
     final skip = <String, String>{};
     for (final type in productionRecordTypes) {
       // A measured type resumes from its coverage mark, a raw-only type and
-      // 0x46 from the server's `cursors` (ticket 126). No row: the first-sync
-      // floor.
-      final stored = cov.markFor(type.key);
+      // 0x46 from the server's `cursors` (ticket 126). Workouts (0x05/0x06)
+      // read the shared transfer mark from `cursors` too, never the measured
+      // timestamp. No row: the first-sync floor.
+      final stored = switch (type.code) {
+        0x05 || 0x06 => _sharedWorkoutMark(cov),
+        _ => cov.markFor(type.key),
+      };
       final row = stored == null ? null : _repairCursorOnRead(stored, clock);
       perType[type.key] = switch (type.code) {
         // Daily types: the first START is local midnight of the cursor's day
@@ -116,6 +124,8 @@ class SyncWindow {
         // 0x4A: cursor - 1 s; 0x27: cursor + 1 s (ticket 117).
         0x4A => row?.subtract(const Duration(seconds: 1)) ?? historyStart,
         0x27 => row?.add(const Duration(seconds: 1)) ?? historyStart,
+        // 0x06 pairs with 0x05 at one shared mark, so it takes the same START.
+        0x06 => perType[strapRecordKey(0x05)]!,
         _ =>
           row == null
               ? historyStart
@@ -146,6 +156,7 @@ class SyncWindow {
       perTypeSince: perType,
       perJobSince: perJob,
       skipTypes: skip,
+      workoutMarkFloor: _workoutMarkFloor(cov, clock),
       logLines: [
         'Fetch: backend coverage (${cov.types.length} types, '
             '${cov.cursors.length} cursors)',
@@ -153,6 +164,31 @@ class SyncWindow {
       ],
       backendDataThrough: cov.dataThrough,
     );
+  }
+
+  /// The higher stored workout transfer mark after future-mark repair. The
+  /// server only moves a mark forward, so a sent mark below either stored one
+  /// would leave the pair mismatched.
+  static DateTime? _workoutMarkFloor(SyncCoverage cov, DateTime clock) {
+    DateTime? floor;
+    for (final code in const [0x05, 0x06]) {
+      final stored = cov.cursors[strapRecordKey(code)];
+      if (stored == null) continue;
+      final repaired = _repairCursorOnRead(stored, clock);
+      if (floor == null || repaired.isAfter(floor)) floor = repaired;
+    }
+    return floor;
+  }
+
+  /// The shared transfer mark of the workout pair. A mismatched pair (an app
+  /// bug the server warns about) resumes from the earlier mark, so neither
+  /// side skips data; a missing side takes the other's mark.
+  static DateTime? _sharedWorkoutMark(SyncCoverage cov) {
+    final summary = cov.cursors[strapRecordKey(0x05)];
+    final detail = cov.cursors[strapRecordKey(0x06)];
+    if (summary == null) return detail;
+    if (detail == null) return summary;
+    return summary.isBefore(detail) ? summary : detail;
   }
 
   /// 0x3B: the stored cursor; one month back when it lies in the future; never
@@ -189,13 +225,12 @@ class SyncWindow {
       keepCursorTypes.contains(code) ? Duration.zero : overlap;
 
   static SyncWindowPlan _backfillAll(
-    DateTime clock,
     String headline,
     List<String> jobParts, {
-    DateTime? since,
+    required DateTime since,
     List<String>? typeKeys,
   }) {
-    final start = since ?? _backfillSince(clock);
+    final start = since;
     final perType = {
       for (final c in typeKeys ?? productionFetchTypeCodes) c: start,
     };
@@ -209,9 +244,6 @@ class SyncWindow {
       ],
     );
   }
-
-  static DateTime _backfillSince(DateTime clock) =>
-      clock.subtract(const Duration(days: initialSyncBackfillDays));
 
   static List<String> _perTypeLogLines(Map<String, DateTime> perType) {
     return perType.entries
