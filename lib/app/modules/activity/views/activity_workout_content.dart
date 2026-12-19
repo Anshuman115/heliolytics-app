@@ -14,6 +14,7 @@ import 'package:heliolytics/app/modules/activity/views/activity_hr_chart_card.da
 import 'package:heliolytics/app/modules/activity/views/activity_key_stats.dart';
 import 'package:heliolytics/app/modules/activity/views/activity_parts.dart';
 import 'package:heliolytics/app/modules/activity/views/activity_zones_card.dart';
+import 'package:heliolytics/app/modules/workouts/views/workout_summary_cards.dart';
 
 /// The states that show a workout's heart rate: no readings, no zone dwell, no
 /// key stats, or all of them.
@@ -33,6 +34,8 @@ class ActivityWorkoutContent extends StatelessWidget {
     final noZones = state == ActivityState.noZones;
     final noKeyStats = state == ActivityState.noKeyStats;
     final note = controller.note;
+    final recoveryHours = controller.recoveryHours;
+    final hrDrop = controller.hrDropBpm;
     return SingleChildScrollView(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -65,6 +68,10 @@ class ActivityWorkoutContent extends StatelessWidget {
                   : null,
             ),
           ],
+          if (recoveryHours != null && recoveryHours > 0)
+            WorkoutRecoveryCards(hours: recoveryHours),
+          if (hrDrop != null)
+            WorkoutDropCard(drop: hrDrop, label: controller.hrDropLabel),
           if (noKeyStats)
             const ActivityKeysEmptyCard()
           else

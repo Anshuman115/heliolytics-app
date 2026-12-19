@@ -453,7 +453,11 @@ class WorkoutSummaryController extends GetxController {
   /// The server's word for the training effect; null when none was served.
   String? get trainingEffectLabel => detail.value?.trainingEffectLabel;
 
-  int? get recoveryHours => detail.value?.recoveryHours;
+  int? get recoveryHours => recoveryHoursFor(
+    id: detail.value?.id,
+    detailHours: detail.value?.recoveryHours,
+    summary: recoverySummary.value,
+  );
   int? get hrDropBpm => detail.value?.hrDropBpm;
 
   /// The server's word for the heart rate drop; null when none was served.

@@ -206,7 +206,11 @@ class _RunCards extends StatelessWidget {
                 ? WorkoutSummaryCopy.dash
                 : WorkoutSummaryCopy.durationText(duration),
           ),
-        if (serverCards) WorkoutDropCard(controller: controller),
+        if (serverCards)
+          WorkoutDropCard(
+            drop: controller.hrDropBpm,
+            label: controller.hrDropLabel,
+          ),
         if (distanceFamily) WorkoutSplitsCard(controller: controller),
         if (serverCards) WorkoutLoadCard(controller: controller),
         WorkoutZonesCard(controller: controller),
@@ -247,15 +251,20 @@ class _RunCards extends StatelessWidget {
 
 /// The heart rate drop: the number, the server's word and the trace.
 class WorkoutDropCard extends StatelessWidget {
-  const WorkoutDropCard({super.key, required this.controller});
+  const WorkoutDropCard({super.key, required this.drop, this.label});
 
-  final WorkoutSummaryController controller;
+  /// Beats per minute the heart rate fell in the first minute; null draws the
+  /// no-reading placeholder.
+  final int? drop;
+
+  /// The server's word for the drop, shown beside the number.
+  final String? label;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    final drop = controller.hrDropBpm;
-    final label = controller.hrDropLabel;
+    final drop = this.drop;
+    final label = this.label;
     return WorkoutCard(
       gap: TdSize.sp6,
       children: [
@@ -1270,15 +1279,16 @@ class _MindCards extends StatelessWidget {
   }
 }
 
-/// The time to recover view: the hours in the hero and the clock below.
-class _RecoveryCards extends StatelessWidget {
-  const _RecoveryCards({required this.controller});
+/// The hours in the hero and, when any are left, the clock below. [hours] null
+/// draws a dash.
+class WorkoutRecoveryCards extends StatelessWidget {
+  const WorkoutRecoveryCards({super.key, required this.hours});
 
-  final WorkoutSummaryController controller;
+  final int? hours;
 
   @override
   Widget build(BuildContext context) {
-    final hours = controller.recoveryHours;
+    final hours = this.hours;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp8,
@@ -1304,8 +1314,30 @@ class _RecoveryCards extends StatelessWidget {
               WorkoutRecoveryClock(hours: hours),
             ],
           ),
+      ],
+    );
+  }
+}
+
+/// The time to recover view: the hours in the hero and the clock below.
+class _RecoveryCards extends StatelessWidget {
+  const _RecoveryCards({required this.controller});
+
+  final WorkoutSummaryController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final hours = controller.recoveryHours;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: TdSize.sp8,
+      children: [
+        WorkoutRecoveryCards(hours: hours),
         WorkoutLoadCard(controller: controller, showRecovery: false),
-        WorkoutDropCard(controller: controller),
+        WorkoutDropCard(
+          drop: controller.hrDropBpm,
+          label: controller.hrDropLabel,
+        ),
         WorkoutZonesCard(controller: controller),
         WorkoutKeyStats(
           stats: [

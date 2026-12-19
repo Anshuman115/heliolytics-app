@@ -9,10 +9,13 @@ import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/hr_sample.dart';
 import 'package:heliolytics/app/data/models/hr_zones.dart';
+import 'package:heliolytics/app/data/models/recovery_time.dart';
+import 'package:heliolytics/app/data/models/recovery_time_summary.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
+import 'package:heliolytics/app/data/services/health/recovery_time_summary_service.dart';
 import 'package:heliolytics/app/modules/activity/controllers/activity_controller.dart';
 
 import '../../../../support/hr_zones_support.dart';
@@ -48,6 +51,8 @@ class _MockSeries extends Mock implements MetricSeriesService {}
 
 class _MockNotes extends Mock implements NotesService {}
 
+class MockRecoverySummary extends Mock implements RecoveryTimeSummaryService {}
+
 /// The workout slot the fixture notes answer.
 const String activitySlot = 'day-details.activity.act_01J';
 
@@ -63,6 +68,18 @@ class ActivityViewFixture {
   final _MockActivities _activities = _MockActivities();
   final _MockSeries _series = _MockSeries();
   final _MockNotes _notesService = _MockNotes();
+
+  /// The recovery summary read; answers an empty day until a test stubs it.
+  final MockRecoverySummary recovery = MockRecoverySummary();
+
+  ActivityViewFixture() {
+    when(() => recovery.fetchDay(any())).thenAnswer(
+      (_) async => const RecoveryTimeSummary(
+        dayKey: activityDay,
+        recovery: RecoveryTime(dayKey: activityDay),
+      ),
+    );
+  }
 
   DayNotes _dayNotes = notesWith(null);
   Object? _notesError;
@@ -89,6 +106,39 @@ class ActivityViewFixture {
   void verifyNotesFetched() => verify(
     () => _notesService.fetchDay(activityDay),
   ).called(greaterThanOrEqualTo(1));
+
+  /// A strap workout (served id `w...`) whose detail carries a recovery window
+  /// and a heart-rate drop, or null for either.
+  void strapRecovery({int? recoveryHours = 29, int? hrDropBpm = 37}) => _stub(
+    activities: [_row(id: strapActivityId)],
+    detail: _runDetail(
+      id: strapActivityId,
+      recoveryHours: recoveryHours,
+      hrDropBpm: hrDropBpm,
+    ),
+    samples: _samples(),
+  );
+
+  /// A recovery summary that serves [hours] for the strap workout.
+  static RecoveryTimeSummary recoverySummaryFor(int hours) =>
+      RecoveryTimeSummary(
+        dayKey: activityDay,
+        recovery: RecoveryTime(
+          dayKey: activityDay,
+          workoutId: strapActivityId,
+          windowHours: hours,
+          hoursLeft: hours - 1,
+        ),
+        workouts: [
+          RecoveryWorkout(
+            id: strapActivityId,
+            kind: ActivityKind.workout,
+            title: 'Outdoor Running',
+            endedAt: activityEnd,
+            recoveryHours: hours,
+          ),
+        ],
+      );
 
   /// An auto-detected walking session.
   void autoWalking() => _stub(
@@ -346,6 +396,7 @@ class ActivityViewFixture {
       series: _series,
       notes: _notesService,
       zones: resolvedHrZones(profile),
+      recovery: recovery,
     );
     Get.put(controller);
     return controller;
@@ -426,6 +477,8 @@ ActivityDetail _runDetail({
   String? sportId,
   DateTime? originalStart,
   DateTime? originalEnd,
+  int? recoveryHours,
+  int? hrDropBpm,
   List<ActivityZone> zones = const [
     ActivityZone(zone: 0, sec: 60),
     ActivityZone(zone: 1, sec: 200),
@@ -451,6 +504,8 @@ ActivityDetail _runDetail({
   avgHr: avgHr,
   maxHr: maxHr,
   minHr: minHr,
+  recoveryHours: recoveryHours,
+  hrDropBpm: hrDropBpm,
   zones: zones,
 );
 

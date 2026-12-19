@@ -116,6 +116,20 @@ class RecoveryTimeSummary {
     return left == null ? null : window - left;
   }
 
+  /// The window length of workout [id]: the served window when it sets the
+  /// recovery, else its listed row or the source workout's. Null when the
+  /// summary does not know the workout.
+  int? windowHoursFor(String id) {
+    if (recovery.workoutId == id && recovery.windowHours != null) {
+      return recovery.windowHours;
+    }
+    for (final workout in workouts) {
+      if (workout.id == id) return workout.windowHours;
+    }
+    final source = sourceWorkout;
+    return source != null && source.id == id ? source.windowHours : null;
+  }
+
   /// The longest of the listed windows, which sets the day's recovery.
   RecoveryWorkout? get longestWorkout {
     RecoveryWorkout? longest;
@@ -126,4 +140,16 @@ class RecoveryTimeSummary {
     }
     return longest;
   }
+}
+
+/// The recovery hours a workout page shows: the served window from [summary]
+/// when it knows workout [id], else the detail's own [detailHours]. Both the
+/// Activity and Workout summary pages read it, so they never disagree.
+int? recoveryHoursFor({
+  required String? id,
+  required int? detailHours,
+  RecoveryTimeSummary? summary,
+}) {
+  final window = id == null ? null : summary?.windowHoursFor(id);
+  return window ?? detailHours;
 }
