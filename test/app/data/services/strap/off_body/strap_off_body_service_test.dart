@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
@@ -232,5 +233,91 @@ void main() {
 
     expect(notifier.cancelled, greaterThan(0));
     expect(transitions.read('AA').map((t) => t.worn).take(2), [true, null]);
+  });
+
+  test('a strap that never pushes is asked each minute while idle', () {
+    fakeAsync((async) {
+      snapshot.value = const BandSessionSnapshot(
+        linkState: BandLinkState.connected,
+        activeOp: BandSessionOp.sync,
+      );
+      final polled = StrapOffBodyService(
+        band: band,
+        store: testSettings,
+        transitions: transitions,
+        notifier: notifier,
+        now: () => clock,
+        log: (_) {},
+      );
+      async.flushMicrotasks();
+      link.sent.clear();
+      link.replies[_wearQuery] = [_worn, _off];
+
+      // Busy link: no query.
+      async.elapse(const Duration(minutes: 1));
+      expect(link.sent, isEmpty);
+
+      snapshot.value = const BandSessionSnapshot(
+        linkState: BandLinkState.connected,
+      );
+      async.elapse(const Duration(minutes: 1));
+      expect(polled.wear.value.worn, isTrue);
+      expect(notifier.shown, 0);
+
+      async.elapse(const Duration(minutes: 1));
+      expect(polled.wear.value.worn, isFalse);
+      expect(notifier.shown, 1);
+
+      // An unchanged answer posts nothing new.
+      async.elapse(const Duration(minutes: 1));
+      expect(notifier.shown, 1);
+
+      // Link down: polling stops.
+      snapshot.value = const BandSessionSnapshot();
+      async.flushMicrotasks();
+      final sent = link.sent.length;
+      async.elapse(const Duration(minutes: 3));
+      expect(link.sent.length, sent);
+      polled.onClose();
+    });
+  });
+
+  test('no poll with the reminder off; three misses stop it', () {
+    fakeAsync((async) {
+      snapshot.value = const BandSessionSnapshot(
+        linkState: BandLinkState.connected,
+      );
+      final polled = StrapOffBodyService(
+        band: band,
+        store: testSettings,
+        transitions: transitions,
+        notifier: notifier,
+        now: () => clock,
+        log: (_) {},
+      );
+      async.flushMicrotasks();
+      link.sent.clear();
+
+      unawaited(polled.setPhoneNote(false));
+      async.elapse(const Duration(minutes: 2));
+      expect(link.sent, isEmpty);
+
+      unawaited(polled.setPhoneNote(true));
+      // No reply to the wear query: each poll is a miss.
+      async.elapse(const Duration(minutes: 5));
+      expect(link.sent.where((s) => s == _wearQuery), hasLength(3));
+
+      // A reconnect starts polling again.
+      snapshot.value = const BandSessionSnapshot();
+      async.flushMicrotasks();
+      link.replies[_wearQuery] = [_off];
+      link.replies[_switchQuery] = [_switchAbsent];
+      snapshot.value = const BandSessionSnapshot(
+        linkState: BandLinkState.connected,
+      );
+      async.elapse(const Duration(minutes: 1));
+      expect(polled.wear.value.worn, isFalse);
+      polled.onClose();
+    });
   });
 }

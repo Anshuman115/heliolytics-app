@@ -27,10 +27,12 @@ class StrapSwitchUnsupported implements Exception {
 /// The strap's wear status, the strap's wear-alert switch and the phone's
 /// off-body reminder (Reference §7.2).
 ///
-/// Wear comes from settings group `00` key `0x10`, queried at connect and on
-/// each [fetch] and updated by `04` pushes. It is unknown when absent or
-/// while the link is down. The phone note is its own preference, posted once
-/// while the strap reports off body. Every change goes to [WearTransitionLog].
+/// Wear comes from settings group `00` key `0x10`, queried at connect, on
+/// each [fetch], every [pollEvery] while the link is up and idle (the Helio
+/// Strap does not push wear changes), and updated by `04` pushes when a
+/// strap sends them. It is unknown when absent or while the link is down.
+/// The phone note is its own preference, posted once while the strap reports
+/// off body. Every change goes to [WearTransitionLog].
 class StrapOffBodyService extends GetxService {
   StrapOffBodyService({
     required BandSessionService band,
@@ -40,6 +42,7 @@ class StrapOffBodyService extends GetxService {
     DateTime Function()? now,
     void Function(String)? log,
     this.timeout = const Duration(seconds: 4),
+    this.pollEvery = const Duration(minutes: 1),
   }) : _band = band,
        _store = store,
        _transitions = transitions,
@@ -48,6 +51,7 @@ class StrapOffBodyService extends GetxService {
        _log = log ?? _defaultLog,
        _phoneNote = store.getBool(phoneNoteKey) ?? true {
     _connected = band.snapshot.value.isConnected;
+    if (_connected) _startPolling();
     _subs.add(band.snapshot.listen(_onSnapshot));
     _subs.add(band.settingsPushes.listen(_onPush));
     _startup = _clearStale();
@@ -63,7 +67,12 @@ class StrapOffBodyService extends GetxService {
   final DateTime Function() _now;
   final void Function(String) _log;
   final Duration timeout;
+
+  /// How often wear is asked again while the link is up.
+  final Duration pollEvery;
   final List<StreamSubscription<Object?>> _subs = [];
+  Timer? _poll;
+  int _pollMisses = 0;
 
   late final Future<void> _startup;
   late bool _connected;
@@ -149,11 +158,61 @@ class StrapOffBodyService extends GetxService {
     _strapSwitch = switchRead?.bools[wearSwitchKey];
   }
 
+  /// Polls stop after this many misses in a row until the next connect.
+  static const int pollMissLimit = 3;
+
+  void _startPolling() {
+    _poll?.cancel();
+    _pollMisses = 0;
+    _poll = Timer.periodic(pollEvery, (_) => unawaited(_pollWear()));
+  }
+
+  void _stopPolling() {
+    _poll?.cancel();
+    _poll = null;
+  }
+
+  /// Asks wear once while the reminder is on and the link is idle; only a
+  /// changed answer is applied, and a missed answer leaves the last known
+  /// state (Reference off-body-reminder §4.3).
+  Future<void> _pollWear() async {
+    if (!_phoneNote ||
+        !_connected ||
+        _band.snapshot.value.activeOp != BandSessionOp.none) {
+      return;
+    }
+    bool? worn;
+    try {
+      await _band.withLink<void>(BandSessionOp.strapConfig, (link) async {
+        final read = await _query(link, wearGroup, wearKey, quiet: true);
+        worn = read?.bools[wearKey];
+      });
+    } on BandUnavailable {
+      return; // Busy, not a miss.
+    } catch (error) {
+      _log('wear poll failed: $error');
+    }
+    if (worn == null) {
+      if (++_pollMisses >= pollMissLimit) {
+        _log('wear poll stopped after $_pollMisses misses until reconnect');
+        _stopPolling();
+      }
+      return;
+    }
+    _pollMisses = 0;
+    if (worn != wear.value.worn) _applyWear(worn);
+  }
+
   /// One query; a reply for another group does not complete it.
-  Future<SettingsRead?> _query(BandLink link, int group, int key) async {
+  Future<SettingsRead?> _query(
+    BandLink link,
+    int group,
+    int key, {
+    bool quiet = false,
+  }) async {
     final payload = settingsQuery(group, key);
     for (var i = 0; i < 3; i++) {
-      final reply = await _exchange(link, payload);
+      final reply = await _exchange(link, payload, quiet: quiet);
       if (reply == null || reply.isEmpty) return null;
       final read = parseSettingsRead(reply);
       if (read == null || read.group == group) return read;
@@ -161,19 +220,26 @@ class StrapOffBodyService extends GetxService {
     return null;
   }
 
-  Future<Uint8List?> _exchange(BandLink link, List<int> payload) async {
+  /// A [quiet] exchange (the minute poll) logs only a missed answer.
+  Future<Uint8List?> _exchange(
+    BandLink link,
+    List<int> payload, {
+    bool quiet = false,
+  }) async {
     final waiter = link.awaitEndpointPayload(
       strapHealthConfigEndpoint,
       timeout: timeout,
     );
-    _log('→ settings ${_hex(payload)}');
+    if (!quiet) _log('→ settings ${_hex(payload)}');
     await link.sendEndpointPayload(
       strapHealthConfigEndpoint,
       payload,
       encrypt: true,
     );
     final reply = await waiter;
-    _log('← settings ${reply == null ? 'timeout' : _hex(reply)}');
+    if (!quiet || reply == null) {
+      _log('← settings ${reply == null ? 'timeout' : _hex(reply)}');
+    }
     return reply;
   }
 
@@ -192,10 +258,14 @@ class StrapOffBodyService extends GetxService {
     _publish();
   }
 
+  /// Takes a fresh observation. A repeat only refreshes its time: it is not
+  /// a transition, so nothing is stored or logged (Reference §7.1).
   void _applyWear(bool? worn) {
     final at = _now();
+    final changed = worn != wear.value.worn;
     wear.value = WearObservation(worn: worn, at: at);
     if (worn == true) _lastWornAt = at;
+    if (!changed) return;
     _log('wear ${worn == null ? 'unknown' : (worn ? 'worn' : 'off body')}');
     unawaited(_record(at, worn));
     _syncNote();
@@ -214,11 +284,15 @@ class StrapOffBodyService extends GetxService {
     final was = _connected;
     _connected = next.isConnected;
     if (was && !_connected) {
+      _stopPolling();
       _log('link lost; wear unknown');
       _applyWear(null);
       _publish();
     }
-    if (!was && _connected) _queryWhenFree = true;
+    if (!was && _connected) {
+      _queryWhenFree = true;
+      _startPolling();
+    }
     if (_queryWhenFree && _connected && next.activeOp == BandSessionOp.none) {
       _queryWhenFree = false;
       scheduleMicrotask(() => unawaited(fetch()));
@@ -265,6 +339,7 @@ class StrapOffBodyService extends GetxService {
 
   @override
   void onClose() {
+    _poll?.cancel();
     for (final sub in _subs) {
       sub.cancel();
     }
