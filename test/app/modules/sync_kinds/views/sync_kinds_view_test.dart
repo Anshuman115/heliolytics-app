@@ -173,7 +173,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('STEP 5 OF 5'), findsOneWidget);
+    expect(find.text('STEP 6 OF 6'), findsOneWidget);
     expect(find.text('interrupted'), findsOneWidget);
     expect(find.text('Strap disconnected'), findsOneWidget);
     expect(find.text('Reconnect to sync 20 days.'), findsOneWidget);

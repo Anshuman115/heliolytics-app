@@ -365,9 +365,14 @@ enum DataDumpOrigin {
   settings,
 }
 
-/// The first-run strap setup flow, in order. The last entry is where setup ends.
+/// The first-run setup flow, in order: every screen a user steps through, from
+/// About you to First sync. The last entry is where setup ends. A step the
+/// phone can skip (Bluetooth already on, permission already granted) keeps its
+/// number, so the others never renumber.
 abstract final class SetupWizard {
   static const _flow = [
+    Routes.setupAboutYou,
+    Routes.auth,
     Routes.setupBluetooth,
     Routes.setupPermission,
     Routes.setupScan,
@@ -376,21 +381,26 @@ abstract final class SetupWizard {
     Routes.home,
   ];
 
-  static String get first => _flow.first;
+  /// The first strap step, after the profile and the auth key.
+  static const first = Routes.setupBluetooth;
 
-  static int get stepCount => _flow.length - 1;
+  /// Flow entries that share the step number of the entry before them: Connect
+  /// is the second half of Scan's "find your strap" step.
+  static const _sharesPrevious = {Routes.setupConnect};
 
-  /// One-based position of [route] in the flow.
-  static int stepNumber(String route) => _flow.indexOf(route) + 1;
+  /// How many steps the header counts: [_flow] without Home and the shared ones.
+  static int get stepCount => _flow.length - 1 - _sharesPrevious.length;
+
+  /// One-based step [route] shows in the header; differs from its place in
+  /// the flow where steps are shared.
+  static int stepNumber(String route) {
+    final at = _flow.indexOf(route);
+    return at + 1 - _flow.take(at + 1).where(_sharesPrevious.contains).length;
+  }
 
   static String after(String route) => _flow[_flow.indexOf(route) + 1];
 
-  /// The step Back returns to from [route]. Welcome and About you sit before
-  /// the strap steps; Bluetooth returns to the auth key.
-  static String before(String route) => switch (route) {
-    Routes.setupAboutYou => Routes.intro,
-    Routes.auth => Routes.setupAboutYou,
-    Routes.setupBluetooth => Routes.auth,
-    _ => _flow[_flow.indexOf(route) - 1],
-  };
+  /// The step Back returns to from [route]. Welcome sits before About you.
+  static String before(String route) =>
+      route == _flow.first ? Routes.intro : _flow[_flow.indexOf(route) - 1];
 }

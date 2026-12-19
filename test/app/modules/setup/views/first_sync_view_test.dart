@@ -28,7 +28,7 @@ void main() {
     final controller = services.firstSyncController();
     await _pump(tester, controller);
 
-    expect(find.text('STEP 5 OF 5'), findsOneWidget);
+    expect(find.text('STEP 6 OF 6'), findsOneWidget);
     expect(find.text('First sync'), findsOneWidget);
     expect(find.text('takes a while'), findsOneWidget);
     expect(find.text('Everything the strap holds comes over.'), findsOneWidget);

@@ -37,6 +37,10 @@ void setupBack(String route) {
   }
 }
 
+/// The wizard header text for the setup step at [route]: `STEP 3 OF 6`.
+String setupStepLabel(String route) =>
+    'STEP ${SetupWizard.stepNumber(route)} OF ${SetupWizard.stepCount}';
+
 /// The frame every setup step shares: wizard header, progress, title, body
 /// and the CTA slot.
 class SetupWizardLayout extends StatelessWidget {
@@ -62,7 +66,7 @@ class SetupWizardLayout extends StatelessWidget {
        activeSegment = 0,
        onBack = null;
 
-  /// `SETUP` on Welcome, `STEP 1 OF 5` on About you. Null with [backBar].
+  /// `SETUP` on Welcome, `STEP 1 OF 6` on About you. Null with [backBar].
   final String? stepLabel;
 
   /// Back to the previous step, from the wizard header and the system back
@@ -235,7 +239,7 @@ class _Progress extends StatelessWidget {
       child: Row(
         spacing: TdSize.sp6,
         children: [
-          for (var i = 0; i < 5; i++)
+          for (var i = 0; i < SetupWizard.stepCount; i++)
             Expanded(
               child: Container(
                 height: TdSize.sp5,

@@ -12,6 +12,7 @@ import 'package:heliolytics/app/modules/data_dump/controllers/data_dump_controll
 import 'package:heliolytics/app/modules/data_dump/views/data_dump_copy.dart';
 import 'package:heliolytics/app/modules/setup/views/setup_parts.dart';
 import 'package:heliolytics/app/modules/setup/views/setup_wizard_layout.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 
 /// Setup step 5 detour and You & settings › Data dump: a private copy of
 /// everything the strap holds, kept on this phone.
