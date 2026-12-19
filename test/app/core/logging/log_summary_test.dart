@@ -1,5 +1,10 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http_mock_adapter/http_mock_adapter.dart';
 import 'package:talker/talker.dart';
+import 'package:talker_dio_logger/talker_dio_logger.dart';
+
+import 'package:heliolytics/app/core/logging/app_logger.dart';
 
 import 'package:heliolytics/app/core/logging/log_record.dart';
 import 'package:heliolytics/app/core/logging/log_summary.dart';
@@ -10,6 +15,79 @@ import 'package:heliolytics/app/data/services/sync/sync_trace.dart';
 import 'package:heliolytics/app/data/services/sync/sync_trace_vocabulary.dart';
 
 void main() {
+  group('HTTP lines the app logger really persists', () {
+    test('a Today read exports route, sorted query, status and time', () async {
+      final lines = await _httpLines(
+        '/api/daily-metrics?to=2026-12-19&from=2026-12-18',
+      );
+
+      expect(lines, hasLength(2));
+      expect(
+        safeLogSummary(record(lines[0])),
+        'HTTP GET request /api/daily-metrics?from=2026-12-18&to=2026-12-19',
+      );
+      expect(
+        safeLogSummary(record(lines[1])),
+        matches(
+          RegExp(
+            r'^HTTP GET response /api/daily-metrics\?from=2026-12-18'
+            r'&to=2026-12-19 status=200 ms=\d+$',
+          ),
+        ),
+      );
+      for (final line in lines) {
+        expect(safeLogSummary(record(line)), isNot(contains('example.test')));
+        expect(safeLogSummary(record(line)), isNot(contains('https')));
+      }
+    });
+
+    test('a private query is withheld whole, the route stays', () async {
+      for (final query in [
+        '?token=abc',
+        '?from=2026-12-18&apiKey=x',
+        '?lat=1.5',
+        '?from=a%20b',
+        '?Bad=1',
+        '?from=1&from=2',
+      ]) {
+        final lines = await _httpLines('/api/daily-metrics$query');
+        expect(
+          safeLogSummary(record(lines[0])),
+          'HTTP GET request /api/daily-metrics query=withheld',
+          reason: query,
+        );
+      }
+    });
+
+    test('an odd path or foreign prefix exports a bare method', () async {
+      for (final path in [
+        '/api/user@example.com/x',
+        '/api/a%20b',
+        '/api//x',
+        '/other/x',
+        '/api/${'a' * 65}',
+      ]) {
+        final lines = await _httpLines(path);
+        expect(safeLogSummary(record(lines[0])), 'HTTP GET', reason: path);
+        expect(safeLogSummary(record(lines[1])), 'HTTP GET', reason: path);
+      }
+    });
+
+    test('an error line keeps kind and status, never the error text', () async {
+      final lines = await _httpLines('/api/metrics/hr?day=2026-12-19', 503);
+
+      expect(
+        safeLogSummary(record(lines[1])),
+        matches(
+          RegExp(
+            r'^HTTP GET (response|error) /api/metrics/hr\?day=2026-12-19 '
+            r'status=503 ms=\d+$',
+          ),
+        ),
+      );
+    });
+  });
+
   test('a real SyncTrace run survives export validation', () {
     final lines = _run((trace) {
       trace.start(phase: 'connecting', lease: 'none');
@@ -240,6 +318,8 @@ void main() {
       'event recorded',
     );
     expect(safeLogSummary(record('X-Custom: value')), 'event recorded');
+    // A line without Talker's `[http-<kind>]` head is not a persisted Dio
+    // line, so it keeps the old bare summary.
     expect(safeLogSummary(record('GET /path?private=abc')), 'HTTP GET');
     expect(
       safeLogSummary(record('restored saved upload xyz')),
@@ -309,4 +389,33 @@ void _expectExported(List<String> lines) {
     final written = line.substring('sync '.length).split(' ').toSet();
     expect(exported, written, reason: line);
   }
+}
+
+/// The request and response lines a real [TalkerDioLogger] with the app's
+/// settings persists for one GET of [pathAndQuery] answered with [status].
+Future<List<String>> _httpLines(String pathAndQuery, [int status = 200]) async {
+  final lines = <String>[];
+  final talker = Talker(
+    settings: TalkerSettings(enabled: true, useConsoleLogs: false),
+    observer: _CaptureObserver(lines),
+  );
+  final dio = Dio(BaseOptions(validateStatus: (_) => true))
+    ..interceptors.add(
+      TalkerDioLogger(talker: talker, settings: AppLogger.httpLogSettings),
+    );
+  final url = 'https://example.test$pathAndQuery';
+  DioAdapter(dio: dio, matcher: const UrlRequestMatcher(matchMethod: true))
+      .onGet(url, (server) => server.reply(status, {'private': 'SECRET'}));
+  await dio.get(url);
+  return lines;
+}
+
+class _CaptureObserver extends TalkerObserver {
+  _CaptureObserver(this.lines);
+
+  final List<String> lines;
+
+  @override
+  void onLog(TalkerData log) =>
+      lines.add(persistedHttpMessage(log) ?? log.message ?? '');
 }

@@ -32,6 +32,9 @@ String buildLogExportText(
 /// a validated SyncTrace line (`sync run=...`) or an `HTTP <METHOD>` summary
 /// is emitted.
 String safeLogSummary(LogRecord record) {
+  final http = _summarizeHttp(record.message);
+  if (http != null) return _cap(http);
+
   final tag = record.tag;
   final prefix = tag != null && _knownTags.contains(tag) ? '[$tag] ' : '';
   final text = record.text;
@@ -95,6 +98,88 @@ String _ordered(Map<String, String> values) => [
   for (final key in syncTraceKeyOrder)
     if (values.containsKey(key)) '$key=${values[key]}',
 ].join(' ');
+
+/// `HTTP <METHOD> <kind> <path>[ query] [status=NNN] [ms=N]` for a line
+/// Talker's Dio logger wrote (`[http-<kind>] [METHOD] <url>` then optional
+/// `Status:` and `Time:` lines). Null when [message] is not such a line. A
+/// route that fails validation exports only `HTTP <METHOD>`. The URL's scheme,
+/// host and port are never copied.
+String? _summarizeHttp(String message) {
+  final lines = message.split('\n');
+  final head = _httpHead.firstMatch(lines.first);
+  if (head == null) return null;
+  final method = head.group(2)!;
+  final bare = 'HTTP $method';
+  final uri = Uri.tryParse(head.group(3)!);
+  if (uri == null || !uri.hasAuthority || !uri.path.startsWith('/api/')) {
+    return bare;
+  }
+  final segments = uri.path.substring(1).split('/');
+  if (!segments.every(_pathSegment.hasMatch)) return bare;
+
+  final parts = ['HTTP', method, head.group(1)!];
+  final query = _safeQuery(uri.query);
+  parts.add(
+    query == null ? '${uri.path} query=withheld' : '${uri.path}$query',
+  );
+  for (final line in lines.skip(1)) {
+    final status = _statusLine.firstMatch(line);
+    if (status != null) parts.add('status=${status.group(1)}');
+    final time = _timeLine.firstMatch(line);
+    if (time != null) parts.add('ms=${time.group(1)}');
+  }
+  return parts.join(' ');
+}
+
+/// `''` for no query, `?k=v&...` (keys sorted) when every pair is safe, null
+/// when any pair fails.
+String? _safeQuery(String rawQuery) {
+  if (rawQuery.isEmpty) return '';
+  final pairs = <String, String>{};
+  for (final pair in rawQuery.split('&')) {
+    final equals = pair.indexOf('=');
+    if (equals <= 0) return null;
+    final key = pair.substring(0, equals);
+    final value = pair.substring(equals + 1);
+    if (!_queryKey.hasMatch(key) || _sensitiveKey(key)) return null;
+    if (!_queryValue.hasMatch(value)) return null;
+    if (pairs.containsKey(key)) return null;
+    pairs[key] = value;
+  }
+  final keys = pairs.keys.toList()..sort();
+  return '?${keys.map((k) => '$k=${pairs[k]}').join('&')}';
+}
+
+bool _sensitiveKey(String key) {
+  final lower = key.toLowerCase();
+  if (_sensitiveFragments.any(lower.contains)) return true;
+  final tokens = key
+      .replaceAllMapped(RegExp(r'[A-Z]'), (m) => '_${m.group(0)}')
+      .toLowerCase()
+      .split('_');
+  return tokens.any(_sensitiveTokens.contains);
+}
+
+const _sensitiveFragments = [
+  'key',
+  'token',
+  'sig',
+  'secret',
+  'auth',
+  'password',
+  'email',
+];
+const _sensitiveTokens = {'mac', 'lat', 'lon', 'lng'};
+
+final RegExp _httpHead = RegExp(
+  r'^\[http-(request|response|error)\] '
+  r'\[(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\] (\S+)$',
+);
+final RegExp _pathSegment = RegExp(r'^[A-Za-z0-9_.-]{1,64}$');
+final RegExp _queryKey = RegExp(r'^[a-z][a-zA-Z0-9_]{0,31}$');
+final RegExp _queryValue = RegExp(r'^[A-Za-z0-9:._-]{1,40}$');
+final RegExp _statusLine = RegExp(r'^Status: (\d{3})$');
+final RegExp _timeLine = RegExp(r'^Time: (\d{1,9}) ms$');
 
 String? _httpMethod(String text) {
   final match = _method.firstMatch(text);

@@ -162,6 +162,7 @@ class AppLogger {
         printResponseHeaders: false,
         printErrorHeaders: false,
         printResponseMessage: true,
+        printResponseTime: true,
         hiddenHeaders: _hiddenHeaders,
       );
 
@@ -190,6 +191,26 @@ String persistedLogMessage(String message) =>
     ? message
     : '${message.substring(0, persistedLogMessageMaxChars)} [truncated]';
 
+/// The persisted form of an HTTP log: the `[http-<kind>] [METHOD] <url>` line
+/// plus `Status:` and `Time:` when Talker's Dio logger wrote them, and nothing
+/// else (no response message, error text, headers or bodies). Null for any
+/// other event, which persists its own message.
+@visibleForTesting
+String? persistedHttpMessage(TalkerData log) {
+  final key = log.key;
+  if (key != TalkerKey.httpRequest &&
+      key != TalkerKey.httpResponse &&
+      key != TalkerKey.httpError) {
+    return null;
+  }
+  final lines = log.generateTextMessage().split('\n');
+  return [
+    lines.first,
+    for (final line in lines.skip(1))
+      if (line.startsWith('Status: ') || line.startsWith('Time: ')) line,
+  ].join('\n');
+}
+
 /// Writes every Talker event to the durable store, best-effort. The store
 /// emits it to the viewer stream only after a successful write.
 class _PersistingObserver extends TalkerObserver {
@@ -199,7 +220,9 @@ class _PersistingObserver extends TalkerObserver {
 
   @override
   void onLog(TalkerData log) {
-    final message = persistedLogMessage(log.message ?? '');
+    final message = persistedLogMessage(
+      persistedHttpMessage(log) ?? log.message ?? '',
+    );
     if (message.isEmpty) return;
     store.write(at: log.time, level: log.logLevel, message: message);
   }
