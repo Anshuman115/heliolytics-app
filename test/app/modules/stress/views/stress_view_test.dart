@@ -189,8 +189,30 @@ void main() {
       await tester.tap(find.text('Sync now'));
       await tester.pumpAndSettle();
 
-      verify(() => fixture.sync.connect()).called(1);
+      verify(() => fixture.sync.manualSync()).called(1);
       verify(() => fixture.trends.stressDay(stressDayKey)).called(2);
+    });
+  }
+
+  for (final value in [0, 9, 39, 40, 49, 79, 80, 99, 100]) {
+    testWidgets('the hero row fits 360 dp at $value', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(360, 780);
+      addTearDown(tester.view.reset);
+      StressFixture.latest(value).put();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: themeWithoutMaterial(
+            TdMode.light,
+            TdDayState.on,
+            const StressView(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('$value'), findsWidgets);
+      expect(tester.takeException(), isNull);
     });
   }
 

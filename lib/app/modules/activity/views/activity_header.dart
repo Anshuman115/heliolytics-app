@@ -4,9 +4,9 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/utils/activity_origin_copy.dart';
 import 'package:heliolytics/app/core/utils/sport_display.dart';
 import 'package:heliolytics/app/core/widgets/components/td_card.dart';
-import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/modules/activity/controllers/activity_controller.dart';
 
 /// The sport tile, the workout's name and the span it covered.
@@ -22,7 +22,7 @@ class ActivityHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    final kind = controller.kind;
+    final kindWord = controller.origin.activityWord;
     final span = controller.spanText;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
@@ -63,9 +63,7 @@ class ActivityHeader extends StatelessWidget {
                 ),
               ),
               Text(
-                span.isEmpty
-                    ? _kindWord(kind)
-                    : '${_kindWord(kind)} \u00b7 $span',
+                span.isEmpty ? kindWord : '$kindWord \u00b7 $span',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -81,11 +79,6 @@ class ActivityHeader extends StatelessWidget {
       ],
     );
   }
-
-  static String _kindWord(ActivityKind? kind) => switch (kind) {
-    ActivityKind.auto => 'Auto session',
-    _ => 'Workout',
-  };
 
 }
 

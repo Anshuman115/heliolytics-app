@@ -63,7 +63,7 @@ void main() {
     put();
     await pump(tester);
 
-    expect(find.text('STEP 5 OF 5'), findsOneWidget);
+    expect(find.text('STEP 6 OF 6'), findsOneWidget);
     expect(find.text('Save a'), findsOneWidget);
     expect(find.text('data dump'), findsOneWidget);
     expect(
@@ -87,7 +87,7 @@ void main() {
     await pump(tester);
 
     expect(find.text('Data dump'), findsOneWidget);
-    expect(find.text('STEP 5 OF 5'), findsNothing);
+    expect(find.text('STEP 6 OF 6'), findsNothing);
     expect(find.text('Skip'), findsNothing);
     expect(find.text('Start dump'), findsOneWidget);
   });

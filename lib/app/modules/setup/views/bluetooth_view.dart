@@ -67,8 +67,8 @@ class _BluetoothViewState extends State<BluetoothView>
         SetupBluetoothState.refused => null,
       };
       return SetupWizardLayout(
-        stepLabel: 'STEP 2 OF 5',
-        activeSegment: 2,
+        stepLabel: setupStepLabel(Routes.setupBluetooth),
+        activeSegment: SetupWizard.stepNumber(Routes.setupBluetooth),
         onBack: () => setupBack(Routes.setupBluetooth),
         titleLines: title,
         body: Column(

@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/bluetooth_off_dialog.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/today_layout.dart';
@@ -237,7 +238,10 @@ class TodayView extends GetView<TodayController> {
               Padding(
                 padding: const EdgeInsets.only(top: TdSize.sp26 + TdSize.sp1),
                 child: Center(
-                  child: TodayBluetoothDialog(controller: controller),
+                  child: BluetoothOffDialog(
+                    onLater: controller.dismissBluetoothPrompt,
+                    onTurnOn: controller.turnBluetoothOn,
+                  ),
                 ),
               ),
             ],
@@ -250,18 +254,6 @@ class TodayView extends GetView<TodayController> {
                 child: TodayPartialDaySheet(controller: controller),
               ),
             ],
-            if (base == TodayPageState.strapNotConnected)
-              const Positioned(
-                left: TdSize.sp16,
-                right: TdSize.sp16,
-                bottom: TdSize.sp16 + (TdSize.sp40 + TdSize.sp14) + TdSize.sp24,
-                child: IgnorePointer(
-                  child: TdToast(
-                    icon: TdIcons.bluetoothOff,
-                    label: TodayCopy.strapNotConnected,
-                  ),
-                ),
-              ),
             if (!editing)
               if (_strapAlert case final alert?)
                 Positioned.fill(child: StrapAlertSheetLayer(controller: alert)),
@@ -437,7 +429,7 @@ class TodayView extends GetView<TodayController> {
                 child: Icon(TdIcons.refreshCw, size: 15, color: td.onac),
               ),
               Text(
-                TodayCopy.syncingStrap(controller.syncProgressPct),
+                TodayCopy.syncingRun(controller.syncRun),
                 style: TextStyle(
                   fontFamily: TdFont.fontSans,
                   fontSize: TdSize.fsBody,
@@ -468,17 +460,25 @@ class TodayView extends GetView<TodayController> {
     );
   }
 
-  /// The banner over a sync that did not finish.
+  /// The banner over the saved day: the last confirmed sync time and one way
+  /// to try again.
   Widget _syncFailedBanner() => TdBanner(
-    icon: TdIcons.cloudOff,
-    title: TodayCopy.syncFailed,
-    subtitle: controller.syncFailed == TodaySyncFailure.outOfRange
-        ? TodayCopy.strapOutOfRange
-        : TodayCopy.syncDidNotFinish,
+    icon: TdIcons.refreshCw,
+    title: TodayCopy.couldNotSync,
+    subtitle: TodayCopy.lastGoodSync(controller.lastSyncedAt.value),
     actionLabel: TodayCopy.retryAction,
     onAction: controller.retrySync,
-    size: TdBannerSize.problem,
+    size: TdBannerSize.compact,
   );
+
+  /// The warning dot beside `Not synced`: the off day's accent in either
+  /// appearance mode, independent of the shown day's tone.
+  Color _warningDotColor(BuildContext context) {
+    final mode = Theme.of(context).brightness == Brightness.dark
+        ? TdMode.dark
+        : TdMode.light;
+    return TdColors.of(mode, TdDayState.off).ac;
+  }
 
   /// The banner over the saved page: the strap's low level, or the phone with
   /// no network and the way to try again.
@@ -533,6 +533,7 @@ class TodayView extends GetView<TodayController> {
             state == TodayPageState.noDataForDay);
     if (eveningEdge) {
       return TdTopBar(
+        onStatus: _openStrap,
         kind: TopBarKind.todayBell,
         title: controller.title,
         onPreviousDay: controller.showPreviousDay,
@@ -542,6 +543,7 @@ class TodayView extends GetView<TodayController> {
     }
     if (edge == TodayPageState.offline) {
       return TdTopBar(
+        onStatus: _openStrap,
         kind: TopBarKind.todayBell,
         title: controller.title,
         onPreviousDay: controller.showPreviousDay,
@@ -550,10 +552,19 @@ class TodayView extends GetView<TodayController> {
         statusColor: td.acx,
       );
     }
+    final btOff =
+        controller.strapChipState == TodayStrapChipState.bluetoothOff;
+    if (state == TodayPageState.syncFailed) {
+      return TdTopBar(
+        onStatus: _openStrap,
+        kind: TopBarKind.todayBell,
+        title: controller.title,
+        status: btOff ? TodayCopy.bluetoothOffChip : TodayCopy.notSyncedChip,
+        statusDotColor: _warningDotColor(context),
+      );
+    }
     if (state == TodayPageState.waitingForSync ||
-        state == TodayPageState.retrying ||
-        state == TodayPageState.syncFailed ||
-        state == TodayPageState.strapNotConnected) {
+        state == TodayPageState.retrying) {
       return TodayStuckTopBar(
         controller: controller,
         state: state,
@@ -563,6 +574,7 @@ class TodayView extends GetView<TodayController> {
     final edgeColor = edge == TodayPageState.batteryLow ? td.acx : null;
     return switch (state) {
       TodayPageState.loading => TdTopBar(
+        onStatus: _openStrap,
         kind: TopBarKind.todayBellEdit,
         title: controller.title,
         onPreviousDay: controller.showPreviousDay,
@@ -574,6 +586,7 @@ class TodayView extends GetView<TodayController> {
       // No day arrows: the failed bar's status and Edit fill the row, and the
       // header swipe still changes the day.
       TodayPageState.failedToLoad => TdTopBar(
+        onStatus: _openStrap,
         kind: TopBarKind.todayEdit,
         title: controller.title,
         status: controller.keyRefused.value
@@ -583,6 +596,7 @@ class TodayView extends GetView<TodayController> {
         onEdit: onEdit,
       ),
       TodayPageState.noDataForDay => TdTopBar(
+        onStatus: _openStrap,
         kind: TopBarKind.todayBellEdit,
         title: controller.title,
         onPreviousDay: controller.showPreviousDay,
@@ -593,6 +607,7 @@ class TodayView extends GetView<TodayController> {
       ),
       // The sheet and the dialog take the screen: the bell steps aside.
       TodayPageState.calendarSheet || TodayPageState.bluetoothOff => TdTopBar(
+        onStatus: _openStrap,
         kind: TopBarKind.tab,
         title: controller.title,
         onPreviousDay: controller.showPreviousDay,
@@ -600,35 +615,49 @@ class TodayView extends GetView<TodayController> {
         status: TodayCopy.percent(controller.batteryPercent.value),
       ),
       TodayPageState.stale => TdTopBar(
+        onStatus: _openStrap,
         kind: TopBarKind.todayBell,
         title: controller.title,
         onPreviousDay: controller.showPreviousDay,
         onNextDay: controller.isTodaySelected ? null : controller.showNextDay,
-        status: TodayCopy.daysAgo(controller.notSyncedDays ?? 0),
-        statusDotColor: td.df,
+        status: btOff
+            ? TodayCopy.bluetoothOffChip
+            : TodayCopy.daysAgo(controller.notSyncedDays ?? 0),
+        statusDotColor: btOff ? _warningDotColor(context) : td.df,
       ),
       // The Evening plan pill sits where the morning edit entry does.
       TodayPageState.eveningWindDownSoon ||
       TodayPageState.eveningWindDownNow => TdTopBar(
+        onStatus: _openStrap,
         kind: TopBarKind.eveningPlan,
         title: controller.title,
         onPreviousDay: controller.showPreviousDay,
         onNextDay: controller.isTodaySelected ? null : controller.showNextDay,
-        status: TodayCopy.percent(controller.batteryPercent.value),
-        statusColor: edgeColor,
+        status: btOff
+            ? TodayCopy.bluetoothOffChip
+            : TodayCopy.percent(controller.batteryPercent.value),
+        statusDotColor: btOff ? _warningDotColor(context) : null,
+        statusColor: btOff ? null : edgeColor,
         onPlan: _openSleepPlan,
       ),
       // A saved copy on screen says so where the battery would sit.
       _ => TdTopBar(
+        onStatus: _openStrap,
         kind: TopBarKind.todayBell,
         title: controller.title,
         onPreviousDay: controller.showPreviousDay,
         onNextDay: controller.isTodaySelected ? null : controller.showNextDay,
-        status: controller.offline
+        status: btOff
+            ? TodayCopy.bluetoothOffChip
+            : controller.offline
             ? TodayCopy.offline
             : TodayCopy.percent(controller.batteryPercent.value),
-        statusDotColor: controller.offline ? td.df : null,
-        statusColor: edgeColor,
+        statusDotColor: btOff
+            ? _warningDotColor(context)
+            : controller.offline
+            ? td.df
+            : null,
+        statusColor: btOff ? null : edgeColor,
       ),
     };
   }
@@ -640,10 +669,10 @@ class TodayView extends GetView<TodayController> {
   }) {
     final evening = controller.isEvening ? _eveningEdge(state, edge) : null;
     final body = evening ?? _body(state, gap);
-    if (controller.syncFailed == null) return body;
+    if (state != TodayPageState.syncFailed) return body;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: TdSize.sp10,
+      spacing: TdSize.sp6,
       children: [
         _syncFailedBanner(),
         Expanded(child: body),
@@ -675,10 +704,6 @@ class TodayView extends GetView<TodayController> {
       TodayPageState.noReadinessScore => _standard(TodayHeroMode.noScore, gap),
       TodayPageState.waitingForSync => _stuck(TodayStuckSyncVariant.waiting),
       TodayPageState.retrying => _stuck(TodayStuckSyncVariant.retrying),
-      TodayPageState.syncFailed => _stuck(TodayStuckSyncVariant.syncFailed),
-      TodayPageState.strapNotConnected => _stuck(
-        TodayStuckSyncVariant.strapNotConnected,
-      ),
       _ => _standard(TodayHeroMode.score, gap),
     };
   }

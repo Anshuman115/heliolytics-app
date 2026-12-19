@@ -80,6 +80,21 @@ class WorkoutSummaryView extends GetView<WorkoutSummaryController> {
                       : null,
                 ),
               ),
+            if (controller.restoreFailed.value)
+              Positioned(
+                left: TdSize.sp16,
+                right: TdSize.sp16,
+                bottom: TdSize.sp22,
+                child: TdToast(
+                  label: WorkoutSummaryCopy.restoreFailed,
+                  action: TdPill(
+                    label: WorkoutSummaryCopy.close,
+                    fillColor: context.td.bg,
+                    labelColor: context.td.ink,
+                    onTap: controller.closeRestoreFailure,
+                  ),
+                ),
+              ),
           ],
         ),
       );
@@ -102,10 +117,12 @@ class WorkoutSummaryView extends GetView<WorkoutSummaryController> {
   /// Delete on every frame that carries a workout.
   Widget? _bottom(WorkoutSummaryState state) {
     final delete = TdButton(
-      label: WorkoutSummaryCopy.deleteWorkout,
+      label: state == WorkoutSummaryState.notSaved
+          ? WorkoutSummaryCopy.discardCopy
+          : WorkoutSummaryCopy.deleteWorkout,
       icon: TdIcons.trash2,
       kind: ButtonKind.secondary,
-      onPressed: controller.openDelete,
+      onPressed: controller.canDelete ? controller.openDelete : null,
     );
     return switch (state) {
       WorkoutSummaryState.run ||

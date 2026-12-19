@@ -198,8 +198,32 @@ class EditWorkoutController extends GetxController {
   String get failureLine {
     final message = saveError.value?.message;
     if (message != null && message.isNotEmpty) return message;
+    if (isLocalDiscard && _failedAction == _FailedAction.delete) {
+      return EditWorkoutCopy.discardFailed;
+    }
     return EditWorkoutCopy.cloudDidNotAnswer;
   }
+
+  /// The failed banner's title: a failed dismiss or local discard names its
+  /// own action instead of the cloud save.
+  String get failureTitle {
+    if (_failedAction == _FailedAction.dismiss) {
+      return EditWorkoutCopy.couldNotDismiss;
+    }
+    if (_failedAction == _FailedAction.delete && isLocalDiscard) {
+      return EditWorkoutCopy.couldNotDiscard;
+    }
+    return EditWorkoutCopy.couldNotSave;
+  }
+
+  /// True while a failed suggested dismissal should offer Retry rather than
+  /// Save again.
+  bool get retryingDismiss =>
+      saveFailed.value && _failedAction == _FailedAction.dismiss;
+
+  /// True while the confirm discards the phone's copy instead of deleting the
+  /// server's workout.
+  bool get isLocalDiscard => _request.localClientId != null;
 
   /// The sport the add sheet shows.
   Sport? get sport {
@@ -463,10 +487,12 @@ class EditWorkoutController extends GetxController {
     }
   }
 
-  /// Sends the last failed write again.
-  Future<bool> retry() {
-    if (saving.value) return Future<bool>.value(false);
-    return switch (_failedAction) {
+  /// Sends the last failed write again. A suggested dismissal closes once it
+  /// succeeds, so the sheet does not stay over the page it was opened from.
+  Future<bool> retry() async {
+    if (saving.value) return false;
+    final wasDismiss = _failedAction == _FailedAction.dismiss;
+    final ok = await switch (_failedAction) {
       _FailedAction.delete => deleteWorkout(),
       _FailedAction.keep => keepSuggestion(),
       _FailedAction.dismiss => dismissSuggestion(),
@@ -476,6 +502,8 @@ class EditWorkoutController extends GetxController {
         EditWorkoutMode.trim || EditWorkoutMode.add => save(),
       },
     };
+    if (ok && wasDismiss) close();
+    return ok;
   }
 
   /// Undoes a trim: PATCHes the served times back. Runs at most once.

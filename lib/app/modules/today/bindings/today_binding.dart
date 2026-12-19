@@ -13,6 +13,7 @@ import 'package:heliolytics/app/data/services/health/steps_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/data/services/health/week_summary_service.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
+import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/storage/today_layout_storage.dart';
 import 'package:heliolytics/app/data/services/storage/check_in_pending_storage.dart';
 import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage.dart';
@@ -59,6 +60,8 @@ class TodayBinding extends Bindings {
     recorder: Get.find<WorkoutRecorderService>(),
     dayKey: Get.find<TodayDayKeyService>(),
     wear: Get.find<WearSegmentsService>(),
+    profile: Get.find<ProfileService>(),
+    checkIns: Get.find<CheckInsService>(),
   );
 
   /// Today's check-in card over the services main.dart registers.

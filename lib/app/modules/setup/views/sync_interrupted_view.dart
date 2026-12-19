@@ -11,6 +11,7 @@ import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/setup/controllers/sync_interrupted_controller.dart';
 import 'package:heliolytics/app/modules/setup/views/setup_wizard_layout.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 
 /// Setup step 5 when the strap link dropped during the first sync.
 class SyncInterruptedView extends GetView<SyncInterruptedController> {
@@ -23,8 +24,8 @@ class SyncInterruptedView extends GetView<SyncInterruptedController> {
       state: TdDayState.off,
       child: Obx(
         () => SetupWizardLayout(
-          stepLabel: 'STEP 5 OF 5',
-          activeSegment: 5,
+          stepLabel: setupStepLabel(Routes.setupFirstSync),
+          activeSegment: SetupWizard.stepNumber(Routes.setupFirstSync),
           titleLines: const ['Sync', 'interrupted'],
           body: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

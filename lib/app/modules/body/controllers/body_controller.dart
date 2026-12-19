@@ -20,6 +20,7 @@ import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
+import 'package:heliolytics/app/core/sync/manual_sync_prompt.dart';
 
 /// The Body states OpenPencil draws.
 enum BodyPageState {
@@ -216,7 +217,7 @@ class BodyController extends GetxController {
   /// Connects the strap, then reloads the day whatever the run reports.
   Future<void> syncNow() async {
     try {
-      await _sync.connect();
+      await runManualSyncPromptingBluetooth(_sync);
     } catch (error) {
       AppLogger.instance.log('Body sync failed', tag: 'body', error: error);
     }

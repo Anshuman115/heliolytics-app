@@ -163,7 +163,9 @@ void main() {
     raw: raw ?? detailBytes,
     expected: 1,
     outcome: outcome,
-    roundStart: at ?? cursor,
+    // The strap stamps a detail page with its workout's start, not with the
+    // cursor it was asked at.
+    roundStart: at ?? trackId,
     roundSegments: const [],
   ));
 
@@ -195,7 +197,9 @@ void main() {
     expect(job.summarySegments.single.byteOffset, 0);
     expect(job.detailSegments.single.byteOffset, 0);
     expect(job.summaryRoundStart, header);
-    expect(job.detailRoundStart, start);
+    expect(job.detailRoundStart, trackId);
+    expect(job.detailSegments.single.workoutTrackId, _seconds(trackId));
+    expect(job.unmatchedDetailPages, 0);
   });
 
   test('the next START is the summary header plus one second', () async {
@@ -391,7 +395,7 @@ void main() {
     final oddDetail = Uint8List.fromList([0xff, 0x00, 0x7f]);
     final strap = _ScriptedStrap([
       summary(start, at: header),
-      detail(start, raw: oddDetail),
+      detail(start, at: start, raw: oddDetail),
       emptySummary(nextSecond),
     ]);
 
@@ -403,7 +407,100 @@ void main() {
     expect(job.failed, isFalse);
     expect(job.detailRaw, oddDetail);
     expect(job.summaryRaw, summaryBytes);
+    expect(job.detailSegments.single.workoutTrackId, isNull);
+    expect(
+      job.unmatchedDetailPages,
+      1,
+      reason: 'a detail page stamped with no summary start is counted',
+    );
   });
+
+  test(
+    'an unmatched detail page is logged and counted once per page',
+    () async {
+      final otherTrack = DateTime.utc(2026, 6, 22, 14, 40);
+      final strap = _ScriptedStrap([
+        summary(start, at: header),
+        detail(start, at: otherTrack),
+        emptySummary(nextSecond),
+      ]);
+      final logs = <String>[];
+
+      final job = await WorkoutPairFetcher(
+        fetchExchange: strap.exchange,
+        log: logs.add,
+        now: () => farNow,
+      ).fetch(start, deadline: farDeadline);
+
+      expect(job.unmatchedDetailPages, 1);
+      expect(job.detailSegments.single.workoutTrackId, isNull);
+      expect(
+        logs.where((line) => line.contains('no single summary')),
+        hasLength(1),
+      );
+      expect(logs.last, contains('1 unmatched detail pages'));
+    },
+  );
+
+  test('a stub page whose embedded time matches gets no id', () async {
+    // A 32-byte stub embeds the summary's start but is stamped with another
+    // time, so it owns no workout.
+    final stub = Uint8List.fromList([
+      ..._detailPage(trackId),
+      ...List.filled(16, 0),
+    ]);
+    expect(stub, hasLength(32));
+    final strap = _ScriptedStrap([
+      summary(start, at: header),
+      detail(start, at: start.add(const Duration(hours: 2)), raw: stub),
+      emptySummary(nextSecond),
+    ]);
+
+    final job = await WorkoutPairFetcher(
+      fetchExchange: strap.exchange,
+      now: () => farNow,
+    ).fetch(start, deadline: farDeadline);
+
+    expect(job.detailSegments.single.workoutTrackId, isNull);
+    expect(job.unmatchedDetailPages, 1);
+  });
+
+  test('a stub page stamped with the summary start gets the id', () async {
+    final stub = Uint8List.fromList(List.filled(32, 0));
+    final strap = _ScriptedStrap([
+      summary(start, at: header),
+      detail(start, raw: stub),
+      emptySummary(nextSecond),
+    ]);
+
+    final job = await WorkoutPairFetcher(
+      fetchExchange: strap.exchange,
+      now: () => farNow,
+    ).fetch(start, deadline: farDeadline);
+
+    expect(job.detailSegments.single.workoutTrackId, _seconds(trackId));
+    expect(job.unmatchedDetailPages, 0);
+  });
+
+  test(
+    'two summaries with the stamped start leave the page unmatched',
+    () async {
+      final twice = Uint8List.fromList([...summaryBytes, ...summaryBytes]);
+      final strap = _ScriptedStrap([
+        summary(start, at: header, raw: twice),
+        detail(start),
+        emptySummary(nextSecond),
+      ]);
+
+      final job = await WorkoutPairFetcher(
+        fetchExchange: strap.exchange,
+        now: () => farNow,
+      ).fetch(start, deadline: farDeadline);
+
+      expect(job.detailSegments.single.workoutTrackId, isNull);
+      expect(job.unmatchedDetailPages, 1);
+    },
+  );
 
   test('a page with a repeated header but a new track is stored', () async {
     final newTrack = DateTime.utc(2026, 6, 22, 14, 17);
@@ -516,13 +613,17 @@ void main() {
         now: () => now,
       ).fetch(DateTime.utc(2026, 6, 22, 2), deadline: farDeadline);
 
-      expect(strap.requests.map((r) => (r.code, r.since)), [
-        (0x05, DateTime.utc(2026, 6, 22, 2)),
-        (0x06, DateTime.utc(2026, 6, 22, 2)),
-        (0x05, a.add(const Duration(seconds: 1))),
-        (0x06, a.add(const Duration(seconds: 1))),
-        (0x05, b.add(const Duration(seconds: 1))),
-      ], reason: 'each workout is asked for once, never the 100-page cap');
+      expect(
+        strap.requests.map((r) => (r.code, r.since)),
+        [
+          (0x05, DateTime.utc(2026, 6, 22, 2)),
+          (0x06, DateTime.utc(2026, 6, 22, 2)),
+          (0x05, a.add(const Duration(seconds: 1))),
+          (0x06, a.add(const Duration(seconds: 1))),
+          (0x05, b.add(const Duration(seconds: 1))),
+        ],
+        reason: 'each workout is asked for once, never the 100-page cap',
+      );
       expect(job.summarySegments.map((s) => s.byteOffset), [
         0,
         _summaryBlob(a).length,
@@ -530,6 +631,11 @@ void main() {
       expect(
         job.summaryRaw.length,
         _summaryBlob(a).length + _summaryBlob(b).length,
+      );
+      expect(
+        job.detailSegments.map((s) => s.workoutTrackId),
+        [_seconds(a), _seconds(b)],
+        reason: 'each page carries its own track start, never a position',
       );
     });
 
@@ -545,6 +651,7 @@ void main() {
       expect(strap.requests.where((r) => r.code == 0x06), hasLength(1));
       expect(job.summaryRaw, _summaryBlob(a));
       expect(job.summarySegments, hasLength(1));
+      expect(job.detailSegments.single.workoutTrackId, _seconds(a));
       expect(job.outcome, TypeFetchOutcome.complete);
       expect(job.failed, isFalse);
     });
@@ -579,6 +686,8 @@ Uint8List _summaryBlob(
     ...exercise,
   ]);
 }
+
+int _seconds(DateTime at) => at.millisecondsSinceEpoch ~/ 1000;
 
 Uint8List _detailPage(DateTime timestamp) {
   final millis = timestamp.millisecondsSinceEpoch;

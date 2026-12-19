@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/td_big_number.dart';
 import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/components/td_dot.dart';
 import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
@@ -594,21 +595,15 @@ class HealthMetricsHero extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               spacing: TdSize.sp5,
               children: [
-                // OpenPencil hangs the digits just under the box top; the font metrics
-                // here sit a little higher.
-                Transform.translate(
-                  offset: Offset(0, size * _numberDrop),
-                  child: Text(
-                    value ?? '',
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: size,
-                      fontWeight: TdWeight.fwBold,
-                      color: td.ink,
-                      height: 1,
-                      letterSpacing: _numberTracking,
-                    ),
+                TdBigNumber(
+                  value: value ?? '',
+                  style: TextStyle(
+                    fontFamily: TdFont.fontSans,
+                    fontSize: size,
+                    fontWeight: TdWeight.fwBold,
+                    color: td.ink,
+                    height: 1,
+                    letterSpacing: _numberTracking,
                   ),
                 ),
                 if (unit != null)
@@ -640,9 +635,6 @@ class HealthMetricsHero extends StatelessWidget {
 
   /// The page's left and right padding, taken out of the screen width.
   static const double _pagePadding = TdSize.sp32;
-
-  /// How far the digits hang below the box top, as a share of the size.
-  static const double _numberDrop = 0.08;
 
   /// Whether the number, its unit and the pill fit the row at the big size.
   bool _fits(double width, String label, MetricChipSpec? chip, String? unit) {

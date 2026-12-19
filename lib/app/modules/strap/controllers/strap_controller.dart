@@ -11,6 +11,7 @@ import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/health_config/strap_health_config.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/data/services/strap/strap_health_config_service.dart';
 import 'package:heliolytics/app/data/services/strap/vibration/find_device_service.dart';
@@ -53,16 +54,9 @@ enum StrapPageState {
   syncFailed,
   settingsFailed,
   strapBusy,
-}
 
-/// Why Sync now did not start a sync. No OpenPencil export draws either
-/// message, so the strap page only exposes it as data.
-enum SyncNowReason {
-  /// A sync finished less than [StrapController.syncNowGap] ago.
-  recentSync,
-
-  /// A sync or upload is already running.
-  running,
+  /// The phone's Bluetooth is off.
+  bluetoothOff,
 }
 
 /// What the low-alert row draws after the label.
@@ -114,9 +108,6 @@ class StrapController extends GetxController {
   /// The server note drawn at the bottom of this row.
   static const String noteSlot = 'strap.strap';
 
-  /// Sync now does nothing within this long of the last finished sync.
-  static const Duration syncNowGap = Duration(seconds: 120);
-
   /// The threshold picked when the user has saved none. OpenPencil draws it selected.
   static const int defaultLowAlert = 85;
 
@@ -156,8 +147,16 @@ class StrapController extends GetxController {
   final Rxn<DateTime> lastSyncAt = Rxn<DateTime>();
   final Rxn<DayNotes> dayNotes = Rxn<DayNotes>();
 
-  /// Why the last Sync now press did not sync; null when it started one.
-  final Rxn<SyncNowReason> syncNowReason = Rxn<SyncNowReason>();
+  /// The time the relative sync line reads. The view moves it each minute and
+  /// on resume, so the line never keeps the age it had when the app slept.
+  late final Rx<DateTime> clock = _now().obs;
+
+  /// The phone's Bluetooth state; null before the first read.
+  final Rx<BandRadioState?> bluetoothState = Rx<BandRadioState?>(null);
+
+  /// Radio events the stream has reported. A radio read that began before an
+  /// event is older than it, so it never overwrites the state the event set.
+  int _radioEvents = 0;
 
   /// Completes when the first [load] finishes; tests use it.
   Future<void> get loaded => _loading ?? Future<void>.value();
@@ -171,6 +170,7 @@ class StrapController extends GetxController {
       _sync.run.listen(_onRun),
       _sync.kinds.listen((_) => update()),
       _health.state.listen(_onHealth),
+      _band.bluetoothChanges.listen(_onBluetooth),
     ]);
     // The view creates this controller from inside an Obx build. The first
     // read writes the health settings state that Obx watches, and a write
@@ -189,6 +189,7 @@ class StrapController extends GetxController {
       _readBattery(),
       _readLastSync(),
       _readNotes(),
+      _readBluetooth(),
       health,
     ]);
     // A health read may have connected and saved a fresh level.
@@ -222,6 +223,9 @@ class StrapController extends GetxController {
           ? StrapPageState.preparing
           : StrapPageState.syncing;
     }
+    if (bluetoothState.value == BandRadioState.off) {
+      return StrapPageState.bluetoothOff;
+    }
     if (band.isConnected) {
       final phase = healthState.phase;
       if (phase == StrapHealthConfigPhase.loading) {
@@ -242,8 +246,20 @@ class StrapController extends GetxController {
           return kinds.doneCount > 0
               ? StrapPageState.linkDropped
               : StrapPageState.syncInterrupted;
+        case SyncFailureCause.cancelled:
+          return StrapPageState.syncInterrupted;
+        case SyncFailureCause.bluetoothOff:
+        case SyncFailureCause.permissionMissing:
+          return StrapPageState.bluetoothOff;
         case SyncFailureCause.other:
           break;
+      }
+      // A strap that was not reached is out of range, as Today says; the
+      // export did not fail.
+      if (outOfRange &&
+          !outcome.hasPendingUpload &&
+          outcome.failureType == null) {
+        return StrapPageState.disconnected;
       }
       if (outcome.hasPendingUpload) {
         // No server answer means the network is down.
@@ -314,14 +330,32 @@ class StrapController extends GetxController {
         : null;
   }
 
-  /// The app's low-alert choice, always drawn as the selected segment.
-  int get lowAlertChoice => healthState.desired.lowAlert ?? defaultLowAlert;
+  /// The low-alert segment drawn as selected: the user's saved choice, else
+  /// what the strap reports (the user never chose, so there is nothing to
+  /// disagree with), else the default.
+  int get lowAlertChoice =>
+      healthState.desired.lowAlert ?? lowAlertReported ?? defaultLowAlert;
 
   /// How long ago the last sync finished, or null when it never ran.
   Duration? get syncedAgo {
     final at = lastSyncAt.value;
-    return at == null ? null : _now().difference(at);
+    return at == null ? null : clock.value.difference(at);
   }
+
+  /// Reads the clock again, so [syncedAgo] moves on.
+  void tick() => clock.value = _now();
+
+  /// The app came back to the foreground: a sync may have finished while it
+  /// was away, and the clock moved on.
+  Future<void> onResumed() async {
+    tick();
+    await _readLastSync();
+    tick();
+  }
+
+  /// The operation that held the strap when the last run was refused, or null
+  /// when none did.
+  BandSessionOp? get busyHeldBy => lastFailure?.heldBy;
 
   /// What the strap reported, or null when it reported nothing.
   int? get lowAlertReported => healthConfig?.spo2LowAlert;
@@ -404,6 +438,10 @@ class StrapController extends GetxController {
         : null;
   }
 
+  /// The kind the fetch is reading now, from the same run snapshot Today and
+  /// Sync details read; null outside the fetch.
+  SyncKind? get syncKind => _sync.run.value.kind;
+
   /// How far the current run has got, 0 to 100.
   int get syncProgressPct => _sync.run.value.progressPct;
 
@@ -422,23 +460,13 @@ class StrapController extends GetxController {
   /// The server's note for this row, or null when it has none.
   String? get note => dayNotes.value?.text(noteSlot);
 
-  /// Connects and runs a sync now, unless one is running or one finished
-  /// less than [syncNowGap] ago; [syncNowReason] then says which.
-  Future<void> syncNow() async {
-    final reason = _syncNowReason();
-    syncNowReason.value = reason;
-    if (reason != null) return;
-    await _run(_sync.connect);
-  }
+  /// Runs the one manual sync policy: a delta is always checked, a running
+  /// operation is joined, and Bluetooth off is explained.
+  Future<void> syncNow() => _run(_sync.manualSync);
 
-  SyncNowReason? _syncNowReason() {
-    if (_sync.run.value.isRunning) return SyncNowReason.running;
-    final done = _sync.lastSyncDone.value;
-    if (done != null && _now().difference(done) < syncNowGap) {
-      return SyncNowReason.recentSync;
-    }
-    return null;
-  }
+  /// Asks the phone to turn Bluetooth on; the sync runs once the radio
+  /// reports ready.
+  Future<void> turnBluetoothOn() => _run(_sync.turnBluetoothOnAndSync);
 
   /// Sends the held upload again, without the strap.
   Future<void> retryUpload() => _run(_sync.retryLastUpload);
@@ -472,9 +500,22 @@ class StrapController extends GetxController {
 
   Future<void> _run(Future<SyncRunOutcome> Function() action) async {
     await _guard('Strap sync failed', action);
+    await _readBluetooth();
     await _readBattery();
     await _readLastSync();
     update();
+  }
+
+  Future<void> _readBluetooth() async {
+    // An event that lands while the read is in flight is newer than its
+    // answer, so the answer is dropped.
+    final radioEvents = _radioEvents;
+    try {
+      final read = await _band.bluetoothState();
+      if (radioEvents == _radioEvents) bluetoothState.value = read;
+    } catch (error) {
+      _log('Strap Bluetooth state failed', error);
+    }
   }
 
   Future<void> _readHealthIfConnected() async {
@@ -551,11 +592,20 @@ class StrapController extends GetxController {
 
   void _onRun(SyncRunSnapshot next) {
     if (next.isRunning) _lastRunningProgress = next.progressPct;
+    // A run the page did not start (the shell's automatic sync) may have
+    // moved the last sync time.
+    if (next.hasEnded) unawaited(_readLastSync().whenComplete(tick));
     update();
   }
 
   void _onHealth(StrapHealthConfigState next) {
     if (next.config != null) _lastConfig = next.config;
+    update();
+  }
+
+  void _onBluetooth(BandRadioState next) {
+    _radioEvents++;
+    bluetoothState.value = next;
     update();
   }
 

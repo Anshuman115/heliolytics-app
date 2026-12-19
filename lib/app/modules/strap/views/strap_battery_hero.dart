@@ -30,6 +30,7 @@ class StrapBatteryHero extends StatelessWidget {
     final level = controller.batteryPercent.value;
     final drawn = switch (state) {
       StrapPageState.disconnected ||
+      StrapPageState.bluetoothOff ||
       StrapPageState.statusUnavailable => _HeroShape.dense,
       StrapPageState.batteryUnknown => _HeroShape.unknown,
       StrapPageState.syncError ||
@@ -56,7 +57,7 @@ class StrapBatteryHero extends StatelessWidget {
     final kindsHero = controller.kindsHero;
     final kinds = controller.kinds;
     final syncing = state == StrapPageState.syncing && !kindsHero;
-    final heroNote = StrapCopy.heroNote(state);
+    final heroNote = StrapCopy.heroNote(state, heldBy: controller.busyHeldBy);
     final numberSize = switch (shape) {
       _HeroShape.full => TdSize.fsDisplay,
       _HeroShape.compact => TdSize.fsNum76,
@@ -145,7 +146,7 @@ class StrapBatteryHero extends StatelessWidget {
                     StrapCopy.status(
                       state,
                       progress: pct,
-                      kind: kinds.current,
+                      kind: controller.syncKind ?? kinds.current,
                       kinds: kindsHero,
                     ),
                     maxLines: 1,
@@ -159,15 +160,19 @@ class StrapBatteryHero extends StatelessWidget {
                     ),
                   ),
                 ),
-                Text(
-                  _rightText(state, kindsHero, kinds, controller.syncedAgo),
-                  maxLines: 1,
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsCaption,
-                    fontWeight: TdWeight.fwRegular,
-                    color: colors.mut,
-                    height: 14 / TdSize.fsCaption,
+                // Its own Obx: the age reads the clock, which moves each
+                // minute without any other part of the page changing.
+                Obx(
+                  () => Text(
+                    _rightText(state, kindsHero, kinds, controller.syncedAgo),
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontFamily: TdFont.fontSans,
+                      fontSize: TdSize.fsCaption,
+                      fontWeight: TdWeight.fwRegular,
+                      color: colors.mut,
+                      height: 14 / TdSize.fsCaption,
+                    ),
                   ),
                 ),
               ],
@@ -291,8 +296,8 @@ String _rightText(
   _ => StrapCopy.syncLine(state, syncedAgo),
 };
 
-/// One dot per kind: filled once pulled, ringed while pulling, hollow muted
-/// while waiting or failed.
+/// Ten dots, the leading ones filled for the kinds reached so far, the next
+/// one ringed while a kind is being read.
 class _KindDots extends StatelessWidget {
   const _KindDots({required this.kinds});
 
@@ -301,27 +306,25 @@ class _KindDots extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
+    final filled = kinds.dots;
+    final ringed = kinds.pullingDot;
     return SizedBox(
       height: 12,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          for (final entry in kinds.entries)
+          for (var index = 0; index < syncDotCount; index++)
             Container(
               width: 12,
               height: 12,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: entry.status == SyncKindStatus.done ? colors.ac : null,
-                border: entry.status == SyncKindStatus.done
+                color: index < filled ? colors.ac : null,
+                border: index < filled
                     ? null
                     : Border.all(
-                        color: entry.status == SyncKindStatus.pulling
-                            ? colors.bg
-                            : colors.mut,
-                        width: entry.status == SyncKindStatus.pulling
-                            ? TdSize.sp2
-                            : TdSize.rHair,
+                        color: index == ringed ? colors.bg : colors.mut,
+                        width: index == ringed ? TdSize.sp2 : TdSize.rHair,
                       ),
               ),
             ),
@@ -386,6 +389,7 @@ class _StatusDot extends StatelessWidget {
     final (fill, stroke) = switch (state) {
       StrapPageState.connecting => (null, colors.ac),
       StrapPageState.disconnected ||
+      StrapPageState.bluetoothOff ||
       StrapPageState.statusUnavailable => (null, colors.df),
       StrapPageState.readyNeverSynced => (null, colors.bg),
       StrapPageState.syncError ||

@@ -429,12 +429,12 @@ class SleepTrendView extends StatelessWidget {
   ) {
     return TdCard(
       padding: const EdgeInsets.symmetric(
-        vertical: TdSize.sp14,
+        vertical: TdSize.sp18,
         horizontal: TdSize.sp20,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: TdSize.sp10,
+        spacing: TdSize.sp14,
         children: [
           SizedBox(
             height: _chartHeight(period),
@@ -557,9 +557,9 @@ class SleepTrendView extends StatelessWidget {
     final td = context.td;
     return Expanded(
       child: Container(
-        height: TdSize.sp40 + TdSize.sp10,
+        height: TdSize.sp40 + TdSize.sp22,
         padding: const EdgeInsets.symmetric(
-          vertical: TdSize.sp8,
+          vertical: TdSize.sp12,
           horizontal: TdSize.sp10,
         ),
         decoration: BoxDecoration(
@@ -568,7 +568,7 @@ class SleepTrendView extends StatelessWidget {
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: TdSize.sp1,
+          spacing: TdSize.sp5,
           children: [
             Text(
               label,

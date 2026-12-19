@@ -40,7 +40,7 @@ void main() {
     final sync = MockSyncOrchestratorService();
     when(() => sync.kinds).thenReturn(Rx(kinds));
     when(() => sync.run).thenReturn(Rx(const SyncRunSnapshot()));
-    when(() => sync.connect()).thenAnswer((_) async => const SyncNothingNew());
+    when(() => sync.manualSync()).thenAnswer((_) async => const SyncNothingNew());
     Get.put<SyncOrchestratorService>(sync);
     return sync;
   }
@@ -77,7 +77,7 @@ void main() {
 
     await tester.tap(find.text('Retry').first);
     await tester.pump();
-    verify(() => sync.connect()).called(1);
+    verify(() => sync.manualSync()).called(1);
   });
 
   testWidgets('Details on the Strap page opens Sync details', (tester) async {

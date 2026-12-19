@@ -23,8 +23,8 @@ class ConnectView extends GetView<ConnectController> {
     return Obx(() {
       final state = controller.state.value;
       return SetupWizardLayout(
-        stepLabel: 'STEP 4 OF 5',
-        activeSegment: 4,
+        stepLabel: setupStepLabel(Routes.setupConnect),
+        activeSegment: SetupWizard.stepNumber(Routes.setupConnect),
         onBack: () {
           unawaited(controller.cancelAttempt());
           setupBack(Routes.setupConnect);

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/td_big_number.dart';
 import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/components/td_dot.dart';
 import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
@@ -116,16 +117,21 @@ class BreathingHeroCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 spacing: TdSize.sp6,
                 children: [
-                  Text(
-                    BreathingCopy.perHour(perHour),
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsHero,
-                      fontWeight: TdWeight.fwBold,
-                      letterSpacing: -5,
-                      height: 0.95,
-                      color: td.ink,
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.bottomLeft,
+                      child: TdBigNumber(
+                        value: BreathingCopy.perHour(perHour),
+                        style: TextStyle(
+                          fontFamily: TdFont.fontSans,
+                          fontSize: TdSize.fsHero,
+                          fontWeight: TdWeight.fwBold,
+                          letterSpacing: -5,
+                          height: 0.95,
+                          color: td.ink,
+                        ),
+                      ),
                     ),
                   ),
                   Padding(

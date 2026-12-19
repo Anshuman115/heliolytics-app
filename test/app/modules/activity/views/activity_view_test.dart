@@ -8,6 +8,7 @@ import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/edit_workout_request.dart';
 import 'package:heliolytics/app/modules/activity/views/activity_view.dart';
+import 'package:heliolytics/app/modules/workouts/views/workout_summary_copy.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
 import '../../../core/support/component_harness.dart';
@@ -41,6 +42,28 @@ Future<Widget> _pump(
 void main() {
   setUpAll(loadOpenPencilFonts);
   tearDown(resetGetx);
+
+  testWidgets('a strap workout shows its time to recover and heart-rate drop', (
+    tester,
+  ) async {
+    await _pump(tester, ActivityViewFixture()..strapRecovery());
+
+    expect(find.text('TIME TO RECOVER'), findsOneWidget);
+    expect(find.text('29'), findsOneWidget);
+    expect(find.text(WorkoutSummaryCopy.heartRateDrop), findsOneWidget);
+    expect(find.text(WorkoutSummaryCopy.dropValue(37)), findsOneWidget);
+  });
+
+  testWidgets('null recovery and drop values hide both cards', (tester) async {
+    await _pump(
+      tester,
+      ActivityViewFixture()
+        ..strapRecovery(recoveryHours: null, hrDropBpm: null),
+    );
+
+    expect(find.text('TIME TO RECOVER'), findsNothing);
+    expect(find.text(WorkoutSummaryCopy.heartRateDrop), findsNothing);
+  });
 
   testWidgets('a recorded run shows the hero, chart, zones and key stats', (
     tester,
@@ -111,6 +134,27 @@ void main() {
     expect(find.text('MIN 64'), findsOneWidget);
     expect(find.text('0%'), findsWidgets);
     expect(find.text('breathe, hold, fold'), findsOneWidget);
+  });
+
+  testWidgets('a manual entry says Manual and names no trace', (tester) async {
+    await _pump(tester, ActivityViewFixture()..manualSummary());
+
+    expect(find.text('Outdoor Running'), findsOneWidget);
+    expect(find.text('Manual \u00b7 7:10\u20137:52'), findsOneWidget);
+    expect(find.text('No trace for a manual entry.'), findsOneWidget);
+    expect(find.text('The strap logged a session, not a trace.'), findsNothing);
+    expect(find.byIcon(TdIcons.pencil), findsNothing);
+  });
+
+  testWidgets('a phone workout without readings says so', (tester) async {
+    await _pump(tester, ActivityViewFixture()..phoneNoHeartRate());
+
+    expect(find.text('Outdoor Running'), findsOneWidget);
+    expect(find.text('Phone \u00b7 7:10\u20137:52'), findsOneWidget);
+    expect(find.text('No readings for this workout.'), findsOneWidget);
+    expect(find.text('The strap skipped this one.'), findsNothing);
+    expect(find.text('no pulse, no zones'), findsOneWidget);
+    expect(find.byIcon(TdIcons.pencil), findsOneWidget);
   });
 
   testWidgets('a workout without heart rate shows the placeholder and card', (

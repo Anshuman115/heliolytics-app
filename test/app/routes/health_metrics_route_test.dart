@@ -17,6 +17,7 @@ import 'package:heliolytics/app/data/models/heart_points_day.dart';
 import 'package:heliolytics/app/data/models/on_your_feet_day.dart';
 import 'package:heliolytics/app/data/models/night_vitals.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
+import 'package:heliolytics/app/data/models/recovery_time_summary.dart';
 import 'package:heliolytics/app/data/models/regularity_day.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/steps.dart';
@@ -33,6 +34,7 @@ import 'package:heliolytics/app/data/services/health/health_metrics_service.dart
 import 'package:heliolytics/app/data/services/health/hr_zones_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
+import 'package:heliolytics/app/data/services/health/recovery_time_summary_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/data/services/health/steps_service.dart';
@@ -340,6 +342,16 @@ class _StubMetrics extends DailyMetricsService {
   }
 }
 
+/// The day's recovery summary is not part of these routes; a workout page
+/// opened from one falls back to the detail's own hours.
+class _NoRecoverySummary implements RecoveryTimeSummaryService {
+  @override
+  Future<RecoveryTimeSummary> fetchDay(
+    String dayKey, {
+    int workouts = RecoveryTimeSummaryService.workoutCount,
+  }) => Future.error(StateError('recovery summary not served'));
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -371,6 +383,7 @@ void main() {
     );
     Get.put<ActivitiesService>(_StubActivities());
     Get.put<HrZonesService>(resolvedHrZones());
+    Get.put<RecoveryTimeSummaryService>(_NoRecoverySummary());
     Get.put(
       TrendsService(
         dailyMetrics: Get.find<DailyMetricsService>(),

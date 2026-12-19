@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/utils/error_messages.dart';
+import 'package:heliolytics/app/data/models/ingest_result.dart';
 import 'package:heliolytics/app/data/models/sync_coverage.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/storage/sync_clocks_storage.dart';
@@ -17,6 +18,7 @@ import 'package:heliolytics/app/data/services/strap/fetch/record_types.dart';
 import 'package:heliolytics/app/data/services/strap/health_config/health_config_service.dart';
 import 'package:heliolytics/app/data/services/strap/health_config/strap_health_config.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_link.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/data/services/sync/cloud_sync_repository.dart';
 import 'package:heliolytics/app/data/services/sync/ingest_request_encoder.dart';
@@ -29,6 +31,8 @@ import 'package:heliolytics/app/data/services/sync/sync_log.dart';
 import 'package:heliolytics/app/data/services/sync/sync_payload.dart';
 import 'package:heliolytics/app/data/services/sync/sync_payload_split.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
+import 'package:heliolytics/app/data/services/sync/sync_trace.dart';
+import 'package:heliolytics/app/data/services/sync/sync_trace_vocabulary.dart';
 import 'package:heliolytics/app/data/services/sync/sync_window.dart';
 import 'package:heliolytics/app/data/services/sync/sync_window_plan.dart';
 import 'package:heliolytics/app/data/services/sync/upload_backoff.dart';
@@ -59,6 +63,8 @@ const String _otherAccountMessage =
     'data to the current account.';
 const String _otherSessionMessage =
     'The server answered for another session. Retry the upload.';
+const String _coverageUnavailableMessage =
+    'Sync failed: the server coverage could not be read. Try again.';
 const TypeFetchOutcome _disconnected = TypeFetchOutcome.disconnected;
 
 /// The blocked code for bytes prepared for another origin or key.
@@ -88,6 +94,7 @@ class SyncOrchestratorService extends GetxService {
     DateTime Function()? now,
     Future<void> Function(Duration)? delay,
     math.Random? random,
+    SyncTraceFactory? traceFactory,
   }) : _band = band,
        _auth = auth,
        _reconcileWithinSession = reconcileWithinSession,
@@ -102,7 +109,8 @@ class SyncOrchestratorService extends GetxService {
        _uploadGate = uploadGate,
        _now = now ?? DateTime.now,
        _delay = delay ?? Future<void>.delayed,
-       _random = random ?? math.Random() {
+       _random = random ?? math.Random(),
+       _newTrace = traceFactory ?? SyncTrace.new {
     lastSyncDone.value = clocksStorage?.lastSyncDone;
     syncFailingSince.value = clocksStorage?.failingSince;
     // A due upload that was held for the connection resumes when the phone
@@ -139,6 +147,13 @@ class SyncOrchestratorService extends GetxService {
   final UploadNetworkGate? _uploadGate;
   final DateTime Function() _now;
   final Future<void> Function(Duration) _delay;
+  final SyncTraceFactory _newTrace;
+
+  /// The run being traced; null outside a run.
+  SyncTrace? _trace;
+
+  /// A category the failing path knows better than the outcome alone.
+  String? _traceReasonHint;
 
   /// At most one upload is held for a manual retry.
   PendingUpload? _held;
@@ -237,6 +252,18 @@ class SyncOrchestratorService extends GetxService {
   /// The one restore of the saved upload; every entry point awaits it.
   Future<void>? _restoring;
 
+  /// The one in-flight manual request. A concurrent pull, tap or Retry joins
+  /// it instead of starting a second run.
+  Future<SyncRunOutcome>? _manualRequest;
+
+  /// Set while a run is in flight, so a manual request waits for it and then
+  /// checks the delta itself. Never two runs at once.
+  Completer<void>? _activeRun;
+
+  /// Armed while a manual request waits for Bluetooth. One ready signal starts
+  /// the requested run; a dismissal cancels it.
+  StreamSubscription<BandRadioState>? _radioResume;
+
   /// Orders every write to [_store], so a clear never overtakes the save it
   /// follows. It never completes with an error.
   Future<void> _storeChain = Future<void>.value();
@@ -327,7 +354,7 @@ class SyncOrchestratorService extends GetxService {
       _publishPending();
       _restoreRetry(live.first.sessionId);
       _armRetryTimer();
-      syncLog('• restored saved upload ${live.first.sessionId}');
+      syncLog('• restored saved upload');
     } catch (e) {
       syncLog('• saved upload not restored', error: e);
     }
@@ -525,11 +552,146 @@ class SyncOrchestratorService extends GetxService {
   void onClose() {
     _closed = true;
     _cancelRetryTimer();
+    cancelManualResume();
     _connectionWorker?.dispose();
     super.onClose();
   }
 
   Future<SyncRunOutcome> connect() => _sync();
+
+  /// The one manual sync policy behind pull-to-refresh, Sync now, Retry and
+  /// the other manual entries. A request within 120 seconds of a success still
+  /// checks the delta: there is no "already synced" short-circuit.
+  ///
+  /// A request made while a run is in flight joins it first and then checks
+  /// the delta, so a tap, an auto-sync and a reconnect never read at once.
+  /// Bluetooth off arms the run for one ready signal and is explained; a
+  /// dismissal cancels it. A missing permission is explained and stays
+  /// retryable.
+  Future<SyncRunOutcome> manualSync() =>
+      _manualRequest ??= _manualOnce().whenComplete(
+        () => _manualRequest = null,
+      );
+
+  Future<SyncRunOutcome> _manualOnce() async {
+    await restorePending();
+    while (true) {
+      final active = _activeRun;
+      if (active != null) {
+        await active.future;
+        continue;
+      }
+      final radio = await _radioState();
+      // The radio read awaited: a run may have started in that gap, and a
+      // refusal would open a trace over its own.
+      if (_activeRun != null) continue;
+      if (radio == BandRadioState.off) {
+        _armRadioResume();
+        return _radioRefused(
+          BandFailure.bluetoothOff,
+          SyncTraceReason.radioOff,
+        );
+      }
+      if (radio == BandRadioState.permissionMissing) {
+        return _radioRefused(
+          BandFailure.permissionMissing,
+          SyncTraceReason.permissionMissing,
+        );
+      }
+      // No await between the last check and the run taking the guard.
+      return _sync();
+    }
+  }
+
+  /// Asks the phone to turn Bluetooth on and syncs once it is on. The ready
+  /// signal armed here is the one resume that runs the request, so this never
+  /// starts a second run beside it. While the radio is still off the request
+  /// stays armed and the answer says so; once it is on the request joins the
+  /// resumed run or runs it, and the answer is that run's outcome.
+  Future<SyncRunOutcome> turnBluetoothOnAndSync() async {
+    _armRadioResume();
+    try {
+      await _band.turnBluetoothOn();
+    } catch (e) {
+      // The request stays armed; the next manual entry re-reads the radio.
+      syncLog('• Bluetooth turn on failed', error: e);
+      return _bluetoothStillOff();
+    }
+    if (await _radioState() == BandRadioState.off) return _bluetoothStillOff();
+    cancelManualResume();
+    return manualSync();
+  }
+
+  SyncRunOutcome _bluetoothStillOff() => SyncFailed(
+    bandFailureMessage(BandFailure.bluetoothOff),
+    cause: SyncFailureCause.bluetoothOff,
+  );
+
+  /// Stops a requested run from starting when Bluetooth turns on. The page's
+  /// dismiss action uses it; a later manual request may arm it again.
+  void cancelManualResume() {
+    final wait = _radioResume;
+    _radioResume = null;
+    unawaited(wait?.cancel());
+  }
+
+  Future<BandRadioState?> _radioState() async {
+    try {
+      return await _band.bluetoothState();
+    } catch (e) {
+      syncLog('• Bluetooth state not read; the strap report decides', error: e);
+      return null;
+    }
+  }
+
+  /// Explains why no strap was read, in the trace and [lastError], without
+  /// publishing a run: a radio check is not a failed sync.
+  SyncRunOutcome _radioRefused(BandFailure failure, String reason) {
+    final outcome = SyncFailed(
+      bandFailureMessage(failure),
+      cause: failure == BandFailure.bluetoothOff
+          ? SyncFailureCause.bluetoothOff
+          : SyncFailureCause.permissionMissing,
+    );
+    syncLog('✗ ${outcome.message}');
+    _state = outcome.message;
+    _beginTrace('manual', phase: 'connecting');
+    _traceReasonHint = reason;
+    _traceEnd(outcome);
+    return outcome;
+  }
+
+  /// Waits for Bluetooth to come back on, then runs the request once.
+  void _armRadioResume() {
+    if (_closed || _radioResume != null) return;
+    _radioResume = _band.bluetoothChanges.listen(
+      (state) {
+        if (state != BandRadioState.ready) return;
+        cancelManualResume();
+        if (_closed) return;
+        unawaited(
+          manualSync().catchError((Object e) {
+            syncLog('• Bluetooth resume failed', error: e);
+            return const SyncFailed(
+              'Sync failed after Bluetooth turned on. Try again.',
+            );
+          }),
+        );
+      },
+      onError: (Object e) {
+        syncLog('• Bluetooth wait failed', error: e);
+        cancelManualResume();
+      },
+    );
+  }
+
+  void _beginActiveRun() => _activeRun = Completer<void>();
+
+  void _endActiveRun() {
+    final active = _activeRun;
+    _activeRun = null;
+    if (active != null && !active.isCompleted) active.complete();
+  }
 
   /// Setup step: connects to the freshly paired strap and reads its health
   /// settings, so a bad pairing fails before the first sync.
@@ -549,7 +711,7 @@ class SyncOrchestratorService extends GetxService {
   /// holds.
   Future<SyncRunOutcome> startSetupSync() async {
     await _auth.markSetupPending();
-    return _sync();
+    return _sync(trigger: 'setup');
   }
 
   /// Syncs on app start when a strap is paired and nothing synced recently.
@@ -602,10 +764,13 @@ class SyncOrchestratorService extends GetxService {
   Future<void> _resendSaved() async {
     if (_running || _pending == null) return;
     _running = true;
+    _beginActiveRun();
+    _beginTrace('resend', phase: 'uploading');
     try {
       _finish(await _uploadAll());
     } catch (e) {
       syncLog('✗ unexpected resend failure', error: e);
+      _traceReasonHint = SyncTraceReason.unexpected;
       _finish(
         SyncFailed(
           'Sync failed: ${friendlyError(e).message}',
@@ -616,6 +781,7 @@ class SyncOrchestratorService extends GetxService {
     } finally {
       await _saveFetchTime();
       _running = false;
+      _endActiveRun();
     }
   }
 
@@ -639,11 +805,14 @@ class SyncOrchestratorService extends GetxService {
       return const SyncFailed('No upload is waiting. Sync first.');
     }
     _running = true;
+    _beginActiveRun();
+    _beginTrace('retry_upload', phase: 'uploading');
     try {
       final outcome = await _uploadAll();
       return _finish(outcome);
     } catch (e) {
       syncLog('✗ unexpected retry failure', error: e);
+      _traceReasonHint = SyncTraceReason.unexpected;
       return _finish(
         SyncFailed(
           'Sync failed: ${friendlyError(e).message}',
@@ -653,6 +822,7 @@ class SyncOrchestratorService extends GetxService {
       );
     } finally {
       _running = false;
+      _endActiveRun();
     }
   }
 
@@ -711,13 +881,21 @@ class SyncOrchestratorService extends GetxService {
     return outcome;
   }
 
-  Future<SyncRunOutcome> _sync({bool automatic = false}) async {
-    await restorePending();
+  Future<SyncRunOutcome> _sync({
+    bool automatic = false,
+    String? trigger,
+  }) async {
     if (_running) return _refuse(_busyMessage);
     _running = true;
+    _beginActiveRun();
+    _beginTrace(
+      trigger ?? (automatic ? 'automatic' : 'manual'),
+      phase: 'connecting',
+    );
     _enter(SyncPhase.connecting);
     kinds.value = kinds.value.begin();
     try {
+      await restorePending();
       final waiting = _pending;
       if (waiting != null) {
         final retried = await _uploadAll();
@@ -732,40 +910,64 @@ class SyncOrchestratorService extends GetxService {
         // reconciles the health settings itself.
         await _band.waitWhileHeldBy(BandSessionOp.strapConfig);
         payload = await _band.withLink(BandSessionOp.sync, (link) async {
-          final strapConfig = await _reconcileHealthConfig(link);
-          final endpointList = await link.readEndpointList();
-          syncLog(
-            endpointList == null
-                ? '• endpoint list unavailable; every endpoint is asked'
-                : '✓ endpoint list: ${endpointList.entries.length} endpoints',
-          );
-          final session = await fetchSession(
-            client: link,
-            deviceMac: await _auth.readMac(),
-            plan: plan,
-            strapConfig: strapConfig,
-            onProgress: (finished, total, {double typeFraction = 0}) {
-              final fetched = total == 0
-                  ? 80
-                  : ((finished + typeFraction) * 80 / total).round();
-              // A pushed type raises the total mid-fetch; the bar never
-              // steps back for it.
-              _setProgress(math.max(run.value.progressPct, fetched));
-            },
-            onType: (key) => kinds.value = kinds.value.reached(key),
-          );
-          await link.writeClock();
-          // The clock replies of this write belong to this upload too.
-          return session.withProbe(link.probeEntries);
+          _trace?.lease('sync');
+          // Every accepted page is confirmed transfer for the kind being read,
+          // so the pages move while a long read runs. The fetch may leave
+          // through an exception; the callback must not outlive this run.
+          link.onPageAccepted = _recordPage;
+          try {
+            final strapConfig = await _reconcileHealthConfig(link);
+            final endpointList = await link.readEndpointList();
+            syncLog(
+              endpointList == null
+                  ? '• endpoint list unavailable; every endpoint is asked'
+                  : '✓ endpoint list: ${endpointList.entries.length} endpoints',
+            );
+            final session = await fetchSession(
+              client: link,
+              deviceMac: await _auth.readMac(),
+              plan: plan,
+              strapConfig: strapConfig,
+              onProgress: (finished, total, {double typeFraction = 0}) {
+                final fetched = total == 0
+                    ? 80
+                    : ((finished + typeFraction) * 80 / total).round();
+                // A pushed type raises the total mid-fetch; the bar never
+                // steps back for it.
+                _setProgress(math.max(run.value.progressPct, fetched));
+              },
+              onType: (key) {
+                final next = kinds.value.reached(key);
+                kinds.value = next;
+                _publishKind(next);
+              },
+              trace: _trace,
+            );
+            await link.writeClock();
+            // The clock replies of this write belong to this upload too.
+            return session.withProbe(link.probeEntries);
+          } finally {
+            link.onPageAccepted = null;
+          }
         });
+        _trace?.lease(_leaseToken);
       } on BandUnavailable catch (e) {
+        _traceReasonHint = syncTraceReasonForBand(e.failure);
         await _keepKinds(kinds.value.interrupted(_disconnected, _now()));
         return _finish(
           SyncFailed(
             e.message,
-            cause: e.failure == BandFailure.workoutRunning
-                ? SyncFailureCause.bandBusy
-                : SyncFailureCause.other,
+            heldBy: e.heldBy,
+            cause: switch (e.failure) {
+              // No failure means another strap operation holds the lease.
+              null || BandFailure.workoutRunning => SyncFailureCause.bandBusy,
+              BandFailure.interrupted => SyncFailureCause.cancelled,
+              BandFailure.linkLost => SyncFailureCause.linkDropped,
+              BandFailure.bluetoothOff => SyncFailureCause.bluetoothOff,
+              BandFailure.permissionMissing =>
+                SyncFailureCause.permissionMissing,
+              _ => SyncFailureCause.other,
+            },
           ),
         );
       } on HealthConfigError catch (e) {
@@ -783,6 +985,7 @@ class SyncOrchestratorService extends GetxService {
         );
       } catch (e) {
         syncLog('✗ unexpected failure', error: e);
+        _traceReasonHint = SyncTraceReason.unexpected;
         await _keepKinds(
           kinds.value.interrupted(TypeFetchOutcome.failed, _now()),
         );
@@ -790,14 +993,31 @@ class SyncOrchestratorService extends GetxService {
       }
       await _keepKinds(kinds.value.fetched(payload, _now()));
       final battery = payload.session.batteryPercent;
-      if (battery != null) await _auth.saveBattery(battery);
+      if (battery != null) {
+        // The level is a cache for the page; a storage failure must not
+        // strand the bytes the run already fetched.
+        try {
+          await _auth.saveBattery(battery);
+        } catch (e) {
+          syncLog('• battery not saved', error: e);
+        }
+      }
       syncLog('✓ fetch done, strap stays connected');
       final missing = _measuredMissing(payload);
       SyncRunOutcome outcome;
       if (payload.rawByCode.isEmpty) {
-        outcome = missing.isEmpty
-            ? const SyncNothingNew()
-            : SyncFailed(_noDataMessage, missingTypes: missing);
+        // A type the fetch did not complete is not proof of an empty delta.
+        // Reporting one as nothing new hid a refused or failed read.
+        final unread = payload.incompleteTypes;
+        if (missing.isNotEmpty || unread.isNotEmpty) {
+          _traceReasonHint = SyncTraceReason.noData;
+          outcome = SyncFailed(
+            _noDataMessage,
+            missingTypes: Map.unmodifiable({...missing, ...unread}),
+          );
+        } else {
+          outcome = const SyncNothingNew();
+        }
       } else {
         outcome = await _prepareAndUpload(
           payload,
@@ -807,11 +1027,18 @@ class SyncOrchestratorService extends GetxService {
       }
       await _saveFetchTime();
       return _finish(outcome);
+    } on CoverageUnavailableException {
+      await _keepKinds(
+        kinds.value.interrupted(TypeFetchOutcome.failed, _now()),
+      );
+      return _finish(const SyncFailed(_coverageUnavailableMessage));
     } catch (e) {
       syncLog('✗ unexpected failure', error: e);
+      _traceReasonHint = SyncTraceReason.unexpected;
       return _finish(SyncFailed('Sync failed: ${friendlyError(e).message}'));
     } finally {
       _running = false;
+      _endActiveRun();
     }
   }
 
@@ -851,17 +1078,24 @@ class SyncOrchestratorService extends GetxService {
     }
   }
 
+  /// A coverage response the app cannot read stops the run: a guessed window
+  /// could re-read history or skip data the server already holds.
   Future<SyncWindowPlan> _planWindow() async {
-    SyncCoverage? coverage;
+    final SyncCoverage coverage;
     try {
       coverage = await _fetchCoverage();
     } catch (e) {
-      syncLog(
-        'coverage fetch failed, using $initialSyncBackfillDays-day backfill',
-        error: e,
-      );
+      syncLog('✗ coverage fetch failed', error: e);
+      _traceReasonHint = SyncTraceReason.coverageUnavailable;
+      throw const CoverageUnavailableException();
     }
-    final plan = SyncWindow.plan(coverage: coverage, now: _now());
+    final plan = SyncWindow.plan(
+      coverage: coverage,
+      now: _now(),
+      // Without a store there is nowhere to remember the relink, so it never
+      // runs.
+      relinkWorkouts: !(_clocks?.workoutRelinkDone ?? true),
+    );
     plan.logLines.forEach(syncLog);
     final through = plan.backendDataThrough;
     if (through != null) {
@@ -884,9 +1118,11 @@ class SyncOrchestratorService extends GetxService {
     try {
       parts = await _prepare(payload, missing);
     } on IngestEncodingException catch (e) {
+      _traceReasonHint = SyncTraceReason.encoding;
       return SyncFailed(e.message, missingTypes: missing);
     } catch (e) {
       syncLog('✗ upload preparation failed', error: e);
+      _traceReasonHint = SyncTraceReason.unexpected;
       return SyncFailed(
         'Sync failed: ${friendlyError(e).message}',
         missingTypes: missing,
@@ -896,6 +1132,7 @@ class SyncOrchestratorService extends GetxService {
       await _storeOp(() => _store.save([...parts, ..._blocked]));
     } catch (e) {
       syncLog('✗ upload could not be saved', error: e);
+      _traceReasonHint = SyncTraceReason.localSave;
       return SyncFailed(_notSavedMessage, missingTypes: missing);
     }
     _pending = parts.first;
@@ -913,6 +1150,7 @@ class SyncOrchestratorService extends GetxService {
       return await _uploadAll();
     } catch (e) {
       syncLog('✗ upload failed unexpectedly', error: e);
+      _traceReasonHint = SyncTraceReason.unexpected;
       return SyncFailed(
         'Sync failed: ${friendlyError(e).message}',
         missingTypes: missing,
@@ -931,6 +1169,9 @@ class SyncOrchestratorService extends GetxService {
       final encoded = await _encoder.encode(part);
       uploads.add(
         PendingUpload(
+          pairMarked: part.catalog.chunked.any(
+            (e) => workoutPairCodes.contains(e.code) && e.cursor != null,
+          ),
           sessionId: encoded.sessionId,
           body: encoded.body,
           contentType: encoded.contentType,
@@ -955,11 +1196,12 @@ class SyncOrchestratorService extends GetxService {
     var acceptedParts = 0;
     _sendSentBytes = 0;
     _sendTotalBytes = pendingSummary.value.bytes;
+    _relink = _RelinkTally();
     _publishPending();
     _enter(SyncPhase.uploading);
     while (true) {
       final sending = _pending!;
-      final outcome = await _upload(sending);
+      final outcome = await _upload(sending, part: acceptedParts + 1);
       if (outcome is! SyncAccepted) return outcome;
       _sendSentBytes += sending.body.length;
       partial = partial || outcome.partial;
@@ -970,6 +1212,7 @@ class SyncOrchestratorService extends GetxService {
       // Only a confirmed server result moves the bar.
       _setProgress(80 + (acceptedParts * 20 / totalParts).round());
       if (_queue.isEmpty) {
+        await _finishRelink();
         return SyncAccepted(
           partial: partial,
           partialCodes: List.unmodifiable(partialCodes),
@@ -984,20 +1227,61 @@ class SyncOrchestratorService extends GetxService {
     }
   }
 
+  /// What the accepted parts of the current send say about the one-off
+  /// workout relink.
+  _RelinkTally _relink = _RelinkTally();
+
+  /// Marks the relink done once the whole send carried the marked workout
+  /// pair and the server accepted it whole. Anything less leaves it unset;
+  /// the next sync reads the pair again, which the server takes idempotently.
+  /// An `unmatched_workout_detail` warning does not hold it back: the server
+  /// drops zero-length summaries, so their detail pages stay unmatched on
+  /// every re-read.
+  Future<void> _finishRelink() async {
+    final tally = _relink;
+    if (!tally.done) return;
+    try {
+      await _clocks?.saveWorkoutRelinkDone(_now());
+    } catch (e) {
+      syncLog('• workout relink flag not saved', error: e);
+    }
+  }
+
   /// Sends [pending] once. The strap is not used and the pending bytes are
   /// never rewritten; only the signature is rebuilt by the repository.
-  Future<SyncRunOutcome> _upload(PendingUpload pending) async {
+  Future<SyncRunOutcome> _upload(
+    PendingUpload pending, {
+    required int part,
+  }) async {
     _enter(SyncPhase.uploading);
+    final startedAt = _now();
+    final bytes = pending.body.length;
     final repository = _repository();
     // The account guard: bytes prepared for another origin or key are never
     // sent to this one. They stay saved, blocked.
     if (pending.destination != repository.destination) {
+      _traceReasonHint = SyncTraceReason.destinationChanged;
+      _trace?.receipt(
+        part: part,
+        bytes: bytes,
+        elapsed: _now().difference(startedAt),
+        receipt: 'blocked',
+        reason: SyncTraceReason.destinationChanged,
+      );
       return _blockDestination(pending);
     }
     final attempt = await SyncCommitter(repository: repository).commit(pending);
     switch (attempt) {
       case UploadAccepted(:final result):
         if (result.sessionId != pending.sessionId) {
+          _traceReasonHint = SyncTraceReason.sessionMismatch;
+          _trace?.receipt(
+            part: part,
+            bytes: bytes,
+            elapsed: _now().difference(startedAt),
+            receipt: 'refused',
+            reason: SyncTraceReason.sessionMismatch,
+          );
           await _scheduleRetry(pending, null);
           return SyncFailed(
             _otherSessionMessage,
@@ -1008,6 +1292,7 @@ class SyncOrchestratorService extends GetxService {
           );
         }
         await _keepKinds(kinds.value.uploaded(result, _now()));
+        _relink.add(pending, result);
         final lastPart = _queue.isEmpty;
         await _clearRetry();
         if (lastPart) {
@@ -1018,6 +1303,17 @@ class SyncOrchestratorService extends GetxService {
         }
         final refreshFailed = lastPart ? await _refresh() : false;
         final rejected = result.rejectedCodes.toList()..sort();
+        final acceptedPartial =
+            !result.complete ||
+            rejected.isNotEmpty ||
+            pending.missingTypes.isNotEmpty;
+        _trace?.receipt(
+          part: part,
+          bytes: bytes,
+          elapsed: _now().difference(startedAt),
+          receipt: acceptedPartial ? 'partial' : 'accepted',
+          storedRows: result.storedRows,
+        );
         return SyncAccepted(
           // A readable partial is committed and is never resent to repair it.
           partial:
@@ -1034,6 +1330,15 @@ class SyncOrchestratorService extends GetxService {
         // Nothing in the request counts as stored, and the same bytes would
         // be refused again, so the upload is dropped. Its types are fetched
         // again from the server's unmoved marks.
+        _traceReasonHint = SyncTraceReason.requestRejected;
+        _trace?.receipt(
+          part: part,
+          bytes: bytes,
+          elapsed: _now().difference(startedAt),
+          receipt: 'request_rejected',
+          reason: SyncTraceReason.requestRejected,
+          status: error.statusCode,
+        );
         _pending = null;
         _queue.clear();
         await _clearRetry();
@@ -1047,8 +1352,30 @@ class SyncOrchestratorService extends GetxService {
         );
       case UploadRefused(:final error, :final retryable):
         if (error is ApiException && error.type == ApiFailureType.conflict) {
-          return _blockConflict(pending, error);
+          _traceReasonHint = SyncTraceReason.conflict;
+          final blocked = await _blockConflict(pending, error);
+          _trace?.receipt(
+            part: part,
+            bytes: bytes,
+            elapsed: _now().difference(startedAt),
+            receipt: 'blocked',
+            reason: SyncTraceReason.conflict,
+          );
+          return blocked;
         }
+        final reason = error is TimeoutException
+            ? SyncTraceReason.timeout
+            : error is ApiException
+            ? syncTraceReasonForApi(error.type)
+            : SyncTraceReason.network;
+        _traceReasonHint = reason;
+        _trace?.receipt(
+          part: part,
+          bytes: bytes,
+          elapsed: _now().difference(startedAt),
+          receipt: 'refused',
+          reason: reason,
+        );
         if (!retryable) {
           _pending = null;
           _queue.clear();
@@ -1082,7 +1409,7 @@ class SyncOrchestratorService extends GetxService {
     ApiException error,
   ) async {
     final code = error.code ?? sessionConflictCode;
-    syncLog('✗ upload ${pending.sessionId} blocked: $code');
+    syncLog('✗ upload blocked: $code');
     _blocked.add(pending.blocked(code));
     _pending = _queue.isEmpty ? null : _queue.removeAt(0);
     await _clearRetry();
@@ -1102,7 +1429,7 @@ class SyncOrchestratorService extends GetxService {
   /// The saved bytes were prepared for another origin or key. Every waiting
   /// part is kept, blocked, and none is sent.
   Future<SyncRunOutcome> _blockDestination(PendingUpload pending) async {
-    syncLog('✗ upload ${pending.sessionId} blocked: $destinationChangedCode');
+    syncLog('✗ upload blocked: $destinationChangedCode');
     _blocked.add(pending.blocked(destinationChangedCode));
     for (final part in _queue) {
       _blocked.add(part.blocked(destinationChangedCode));
@@ -1176,8 +1503,56 @@ class SyncOrchestratorService extends GetxService {
     return last != null && _now().difference(last) < autoSyncCooldown;
   }
 
+  String get _linkToken => _band.snapshot.value.linkState.name;
+
+  String get _leaseToken => syncTraceLeaseFor(_band.snapshot.value.activeOp);
+
+  /// Opens a fixed trace for [trigger]; the fields are bounded tokens only.
+  SyncTrace _beginTrace(String trigger, {required String phase}) {
+    _traceReasonHint = null;
+    final trace = _newTrace(trigger: trigger, link: _linkToken);
+    _trace = trace;
+    trace.start(phase: phase, lease: _leaseToken);
+    return trace;
+  }
+
+  void _traceEnd(SyncRunOutcome outcome) {
+    final trace = _trace;
+    if (trace == null) return;
+    final link = _linkToken;
+    final lease = _leaseToken;
+    switch (outcome) {
+      case SyncAccepted(:final partial, :final storedRows, :final missingTypes):
+        trace.end(
+          'accepted',
+          partial: partial,
+          storedRows: storedRows,
+          missing: missingTypes.keys,
+          link: link,
+          lease: lease,
+        );
+      case SyncNothingNew():
+        trace.end('nothing_new', link: link, lease: lease);
+      case SyncFailed(:final missingTypes):
+        trace.end(
+          'failed',
+          reason: _traceReasonHint ?? _failedReason(outcome),
+          missing: missingTypes.keys,
+          link: link,
+          lease: lease,
+        );
+    }
+    _trace = null;
+    _traceReasonHint = null;
+  }
+
+  String _failedReason(SyncFailed failed) => failed.held
+      ? SyncTraceReason.held
+      : syncTraceReasonForCause(failed.cause);
+
   /// Moves the run to [phase], keeping its start time and, within one phase,
-  /// its progress. Fetching starts at 0 and uploading at 80.
+  /// its progress. Fetching starts at 0 and uploading at 80; a new phase
+  /// clears the kind and its units, so an upload never shows the last read.
   void _enter(SyncPhase phase) {
     final current = run.value;
     final progress = switch (phase) {
@@ -1187,11 +1562,18 @@ class SyncOrchestratorService extends GetxService {
         current.phase == SyncPhase.uploading ? current.progressPct : 80,
       _ => current.progressPct,
     };
+    final samePhase = current.phase == phase;
     run.value = SyncRunSnapshot(
       phase: phase,
       progressPct: progress,
       startedAt: current.startedAt ?? _now(),
+      kind: samePhase ? current.kind : null,
+      kindPosition: samePhase ? current.kindPosition : 0,
+      kindTotal: samePhase ? current.kindTotal : 0,
+      pages: samePhase ? current.pages : 0,
+      bytes: samePhase ? current.bytes : 0,
     );
+    _trace?.enterPhase(phase.name, lease: _leaseToken);
   }
 
   void _setProgress(int pct) {
@@ -1200,10 +1582,51 @@ class SyncOrchestratorService extends GetxService {
       phase: current.phase,
       progressPct: pct.clamp(0, 100).toInt(),
       startedAt: current.startedAt,
+      kind: current.kind,
+      kindPosition: current.kindPosition,
+      kindTotal: current.kindTotal,
+      pages: current.pages,
+      bytes: current.bytes,
+    );
+  }
+
+  /// Publishes the kind the fetch reached: its place in the list, and the
+  /// confirmed units for it. A kind change starts the units at zero; the run
+  /// clock and the fetch percentage carry over.
+  void _publishKind(SyncKindsSnapshot snapshot) {
+    final current = run.value;
+    final kind = snapshot.current;
+    if (kind == null) return;
+    final same = current.kind == kind;
+    run.value = current.withKind(
+      kind: kind,
+      kindPosition: snapshot.position,
+      kindTotal: snapshot.total,
+      pages: same ? current.pages : 0,
+      bytes: same ? current.bytes : 0,
+    );
+  }
+
+  /// One page the strap accepted: the active kind gains a page and its bytes.
+  /// A page for a kind the fetch has not announced yet still names that kind.
+  void _recordPage(int code, int round, int pageBytes) {
+    final current = run.value;
+    if (!current.isRunning || current.isUploading) return;
+    final kind = syncKindForTypeKey(strapRecordKey(code));
+    if (kind == null) return;
+    final same = current.kind == kind;
+    final snapshot = kinds.value;
+    run.value = current.withKind(
+      kind: kind,
+      kindPosition: same ? current.kindPosition : snapshot.position,
+      kindTotal: same ? current.kindTotal : snapshot.total,
+      pages: (same ? current.pages : 0) + 1,
+      bytes: (same ? current.bytes : 0) + pageBytes,
     );
   }
 
   SyncRunOutcome _finish(SyncRunOutcome outcome) {
+    _traceEnd(outcome);
     if (outcome is SyncFailed) {
       _state = outcome.message;
       syncLog('✗ ${outcome.message}');
@@ -1229,6 +1652,16 @@ class SyncOrchestratorService extends GetxService {
         lastSyncDone.value = at;
         syncFailingSince.value = null;
         write = _clocks?.saveSyncDone(at) ?? Future<void>.value();
+      case SyncFailed(
+        held: false,
+        cause: SyncFailureCause.bluetoothOff,
+      ):
+      case SyncFailed(
+        held: false,
+        cause: SyncFailureCause.permissionMissing,
+      ):
+        // No strap was attempted: the radio state is not a sync clock.
+        return;
       case SyncFailed(held: false) when syncFailingSince.value == null:
         syncFailingSince.value = at;
         write = _clocks?.saveFailingSince(at) ?? Future<void>.value();
@@ -1254,4 +1687,24 @@ class SyncOrchestratorService extends GetxService {
     _state = message;
     return false;
   }
+}
+
+/// Tallies the workout pair across the accepted parts of one send.
+class _RelinkTally {
+  bool marked = false;
+  bool clean = true;
+
+  void add(PendingUpload part, IngestResult result) {
+    marked = marked || part.pairMarked;
+    for (final code in workoutPairCodes) {
+      final type = result.types[code];
+      if (type == null) continue;
+      if (type.status != IngestStatus.accepted || type.typeRejected) {
+        clean = false;
+      }
+    }
+  }
+
+  /// A marked pair, accepted whole.
+  bool get done => marked && clean;
 }

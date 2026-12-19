@@ -14,12 +14,14 @@ import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/models/check_in.dart';
 import 'package:heliolytics/app/data/models/day_bundle.dart';
+import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/deleted_sleep.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/nudges.dart';
 import 'package:heliolytics/app/data/models/today_layout.dart';
 import 'package:heliolytics/app/data/services/health/check_ins_service.dart';
 import 'package:heliolytics/app/data/services/health/nudges_service.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
 import 'package:heliolytics/app/data/services/storage/check_in_pending_storage.dart';
 import 'package:heliolytics/app/modules/live_glance/controllers/live_glance_controller.dart';
 import 'package:heliolytics/app/modules/live_glance/views/live_glance_hero.dart';
@@ -39,6 +41,7 @@ import 'package:heliolytics/app/modules/today/views/today_stress_card.dart';
 import 'package:heliolytics/app/modules/today/views/today_copy.dart';
 import 'package:heliolytics/app/modules/today/views/today_overlays.dart';
 import 'package:heliolytics/app/modules/today/views/today_view.dart';
+import 'package:heliolytics/app/data/services/sync/sync_kinds.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/modules/today/views/your_week_card.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
@@ -141,6 +144,35 @@ void main() {
   });
   setUpAll(loadOpenPencilFonts);
   tearDown(resetGetx);
+
+  testWidgets('the roomier supporting cards fit 360 px at 1.3x text', (
+    tester,
+  ) async {
+    const size = Size(360, 760);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = size;
+    addTearDown(tester.view.reset);
+    Get.put(openPencilGoodMorning().put());
+    addTearDown(() => Get.delete<TodayController>(force: true));
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: const TextScaler.linear(1.3)),
+          child: child!,
+        ),
+        home: SizedBox.fromSize(
+          size: size,
+          child: themed(TdMode.light, TdDayState.on, const TodayView()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('SLEEP'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('a Push day draws the good morning page', (tester) async {
     await _pump(tester, openPencilGoodMorning());
@@ -247,6 +279,31 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a long read names the kind, its place and the pages', (
+    tester,
+  ) async {
+    final fixture = TodayFixture()
+      ..pending = true
+      ..syncRun = Rx(
+        const SyncRunSnapshot(
+          phase: SyncPhase.fetching,
+          progressPct: 14,
+          kind: SyncKind.workouts,
+          kindPosition: 3,
+          kindTotal: 16,
+          pages: 12,
+          bytes: 1153433,
+        ),
+      );
+    await _pump(tester, fixture, size: const Size(360, 700));
+
+    expect(
+      find.text('Reading workouts \u00b7 3 of 16 \u00b7 12 pages'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('14%'), findsNothing);
+  });
+
   testWidgets('a failed load draws the error and last good day cards', (
     tester,
   ) async {
@@ -289,6 +346,7 @@ void main() {
       tester,
       openPencilNoActivities(),
       onOpenActivity: () => opened = true,
+      size: const Size(360, 900),
     );
 
     await tester.tap(find.text('Add'));
@@ -325,6 +383,32 @@ void main() {
       ),
     );
     expect(status.style?.color, td.acx);
+  });
+
+  testWidgets('Bluetooth off replaces the battery chip with a warning dot', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      openPencilGoodMorning()..bluetooth = BandRadioState.off,
+    );
+
+    expect(find.text('Bluetooth off'), findsOneWidget);
+    expect(find.text('84%'), findsNothing);
+    final dot = tester
+        .widgetList<Container>(
+          find.descendant(
+            of: find.byType(TdTopBar),
+            matching: find.byType(Container),
+          ),
+        )
+        .firstWhere(
+          (widget) =>
+              widget.decoration is BoxDecoration &&
+              (widget.decoration! as BoxDecoration).shape == BoxShape.circle,
+        );
+    final warning = TdColors.of(TdMode.light, TdDayState.off).ac;
+    expect((dot.decoration! as BoxDecoration).color, warning);
   });
 
   testWidgets('the wind down counts down to lights out', (tester) async {
@@ -1092,13 +1176,13 @@ void main() {
     // A short window makes the day long enough to scroll, which the pull
     // needs so the page reports its overscroll.
     await _pump(tester, fixture, size: const Size(360, 420));
-    when(() => fixture.sync.connect()).thenAnswer((_) => pending.future);
+    when(() => fixture.sync.manualSync()).thenAnswer((_) => pending.future);
 
     await pull(tester, fixture);
     await pull(tester, fixture);
     await tester.pump();
 
-    verify(() => fixture.sync.connect()).called(1);
+    verify(() => fixture.sync.manualSync()).called(1);
   });
 
   testWidgets('a pull starts a sync when the day fits on the screen', (
@@ -1108,37 +1192,110 @@ void main() {
     final pending = Completer<SyncRunOutcome>();
     // A tall window: the day does not scroll, the pull must still work.
     await _pump(tester, fixture, size: const Size(360, 2000));
-    when(() => fixture.sync.connect()).thenAnswer((_) => pending.future);
+    when(() => fixture.sync.manualSync()).thenAnswer((_) => pending.future);
 
     await pull(tester, fixture);
     await tester.pump();
 
-    verify(() => fixture.sync.connect()).called(1);
+    verify(() => fixture.sync.manualSync()).called(1);
   });
 
   testWidgets('a pull release and a button tap start one sync', (tester) async {
     final fixture = openPencilStale();
     final pending = Completer<SyncRunOutcome>();
     await _pump(tester, fixture, size: const Size(360, 420));
-    when(() => fixture.sync.connect()).thenAnswer((_) => pending.future);
+    when(() => fixture.sync.manualSync()).thenAnswer((_) => pending.future);
 
     await pull(tester, fixture);
     await tester.tap(find.text(TodayCopy.sync));
     await tester.pump();
 
-    verify(() => fixture.sync.connect()).called(1);
+    verify(() => fixture.sync.manualSync()).called(1);
   });
 
   testWidgets('a sync that throws draws the failed banner', (tester) async {
     final fixture = TodayFixture();
     await _pump(tester, fixture);
-    when(() => fixture.sync.connect()).thenThrow(StateError('strap gone'));
+    when(() => fixture.sync.manualSync()).thenThrow(StateError('strap gone'));
 
     await fixture.controller.syncNow();
     await tester.pump();
 
     expect(fixture.controller.syncFailed, TodaySyncFailure.other);
-    expect(find.text(TodayCopy.syncFailed), findsOneWidget);
+    expect(find.text(TodayCopy.couldNotSync), findsOneWidget);
+  });
+
+  group('kept day on failure', () {
+    testWidgets('night-gated vitals keep their waiting cell', (tester) async {
+      final fixture = TodayFixture()
+        ..metric = (
+          (key) => dayMetric(
+            key,
+            hrv: null,
+            restingHr: null,
+            temp: null,
+            breath: null,
+          )
+        );
+      await _pump(tester, fixture);
+
+      expect(find.text('\u2014'), findsNWidgets(4));
+      expect(find.text('97%'), findsOneWidget);
+      expect(find.text('4 missing'), findsOneWidget);
+      expect(find.text("Couldn't sync"), findsNothing);
+      expect(find.text('RECOVERY'), findsOneWidget);
+    });
+
+    testWidgets('a cold offline restart draws the saved day', (tester) async {
+      final fixture = TodayFixture()
+        ..offline = true
+        ..failing = true
+        ..newestSaved = todayKey
+        ..cachedBundles = {
+          todayKey: DayBundle(
+            day: dayMetric(todayKey),
+            sleep: defaultSleep(),
+            activities: defaultActivities(),
+          ),
+        };
+      await _pump(tester, fixture);
+
+      expect(find.text(TodayCopy.showingSavedDay), findsOneWidget);
+      expect(find.text('52'), findsOneWidget);
+      expect(find.text('54'), findsOneWidget);
+      expect(find.text('7h 46m'), findsOneWidget);
+      expect(find.text("Couldn't sync"), findsNothing);
+    });
+
+    testWidgets('a never-synced account draws the waiting body', (
+      tester,
+    ) async {
+      final fixture = TodayFixture()
+        ..noLastFetch = true
+        ..metric = ((key) => DayMetric(dayKey: key))
+        ..sleep = null
+        ..activities = [];
+      await _pump(tester, fixture);
+
+      expect(find.text('On strap'), findsOneWidget);
+      expect(find.text('Waiting'), findsOneWidget);
+      expect(find.text('\u2014'), findsNWidgets(5));
+      expect(find.text("Couldn't sync"), findsNothing);
+    });
+
+    testWidgets('the banner Retry runs the manual sync once', (tester) async {
+      final fixture = openPencilSyncFailedKeptDay();
+      await _pump(tester, fixture);
+      clearInteractions(fixture.sync);
+      expect(find.text(TodayCopy.retryAction), findsOneWidget);
+
+      await tester.tap(find.text(TodayCopy.retryAction));
+      await tester.pumpAndSettle();
+
+      verify(() => fixture.sync.manualSync()).called(1);
+      expect(find.text("Couldn't sync"), findsOneWidget);
+      expect(find.text('52'), findsOneWidget);
+    });
   });
 
   group('conditional cards', () {
@@ -1177,8 +1334,11 @@ void main() {
       if (checkInRegistered) {
         final service = MockCheckIns();
         final pending = MockPending();
-        when(() => pending.read()).thenAnswer((_) async => null);
-        when(() => pending.clear()).thenAnswer((_) async {});
+        when(
+          () => pending.read(),
+        ).thenAnswer((_) async => const <String, int>{});
+        when(() => pending.save(any(), any())).thenAnswer((_) async {});
+        when(() => pending.clear(any())).thenAnswer((_) async {});
         when(
           () => service.fetchDay(any()),
         ).thenAnswer((_) async => checkIn ?? const CheckIn(dayKey: todayKey));
@@ -1383,11 +1543,17 @@ void main() {
   });
 
   group('your week on the evening', () {
-    Future<void> pumpEvening(WidgetTester tester, TodayFixture fixture) async {
+    Future<void> pumpEvening(
+      WidgetTester tester,
+      TodayFixture fixture, {
+      void Function()? beforeLoad,
+    }) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(360, 760);
       addTearDown(tester.view.reset);
-      Get.put(fixture.put());
+      final controller = fixture.put();
+      beforeLoad?.call();
+      Get.put(controller);
       addTearDown(() => Get.delete<TodayController>(force: true));
       await tester.pumpWidget(
         MaterialApp(
@@ -1430,15 +1596,13 @@ void main() {
       tester,
     ) async {
       final fixture = sundayEvening();
-      await pumpEvening(tester, fixture);
-      expect(find.byType(YourWeekCard), findsOneWidget);
-
-      final controller = fixture.weekService;
-      when(
-        () => controller.fetchWeek(any()),
-      ).thenThrow(StateError('week failed'));
-      await fixture.controller.load();
-      await tester.pumpAndSettle();
+      await pumpEvening(
+        tester,
+        fixture,
+        beforeLoad: () => when(
+          () => fixture.weekService.fetchWeek(any()),
+        ).thenThrow(StateError('week failed')),
+      );
       expect(find.byType(YourWeekCard), findsNothing);
     });
   });

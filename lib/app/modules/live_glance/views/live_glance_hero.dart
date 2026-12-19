@@ -6,8 +6,8 @@ import 'package:get/get.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
+import 'package:heliolytics/app/core/utils/sport_display.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
-import 'package:heliolytics/app/data/models/sport.dart';
 import 'package:heliolytics/app/modules/live_glance/controllers/live_glance_controller.dart';
 import 'package:heliolytics/app/modules/live_glance/views/live_glance_copy.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
@@ -78,8 +78,6 @@ class LiveGlanceHero extends StatelessWidget {
   Widget _head(BuildContext context, LiveGlanceController controller) {
     final td = context.td;
     final sportId = controller.sportId ?? '';
-    final family =
-        controller.family ?? sportById(sportId)?.family ?? SportFamily.other;
     final startedAt = controller.startedAt;
     final bpm = controller.bpm;
     return Row(
@@ -92,7 +90,11 @@ class LiveGlanceHero extends StatelessWidget {
             color: td.ac,
             borderRadius: BorderRadius.circular(TdSize.rTile),
           ),
-          child: Icon(_sportIcon(family), size: 15, color: td.onac),
+          child: Icon(
+            sportIconFor(title: '', sportId: sportId),
+            size: 15,
+            color: td.onac,
+          ),
         ),
         Expanded(
           child: Column(
@@ -301,10 +303,7 @@ class LiveGlanceHero extends StatelessWidget {
   ///
   /// The retry keeps the workout's client id, so the server receives the one
   /// session the phone recorded.
-  Widget _notSavedRow(
-    BuildContext context,
-    LiveGlanceController controller,
-  ) {
+  Widget _notSavedRow(BuildContext context, LiveGlanceController controller) {
     final td = context.td;
     return TdCard(
       padding: const EdgeInsets.fromLTRB(
@@ -357,15 +356,6 @@ class LiveGlanceHero extends StatelessWidget {
     if (route == null || sport == null) return;
     Get.toNamed<void>(route, parameters: {Routes.sportParam: sport});
   }
-
-  static IconData _sportIcon(SportFamily family) => switch (family) {
-    SportFamily.distance => TdIcons.footprints,
-    SportFamily.indoorCardio => TdIcons.heartPulse,
-    SportFamily.strengthIntervals => TdIcons.dumbbell,
-    SportFamily.mindBody => TdIcons.flower2,
-    SportFamily.games => TdIcons.trophy,
-    SportFamily.other => TdIcons.shapes,
-  };
 }
 
 /// One well tile: a muted label over a bold value.

@@ -4,11 +4,11 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/utils/sport_display.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/sport.dart';
 import 'package:heliolytics/app/modules/workouts/controllers/sport_chooser_controller.dart';
 import 'package:heliolytics/app/modules/workouts/views/sport_chooser_copy.dart';
-import 'package:heliolytics/app/modules/workouts/views/sport_family_grid.dart';
 
 /// The sport the change screen offers first: the chosen one, else the newest
 /// recent sport, else the sport being replaced.
@@ -100,7 +100,11 @@ class _RecentChip extends StatelessWidget {
         child: Row(
           spacing: TdSize.sp6,
           children: [
-            Icon(_recentIcon(item.sport), size: 14, color: iconColor),
+            Icon(
+              sportIconFor(title: item.sport.name, sportId: item.sport.id),
+              size: 14,
+              color: iconColor,
+            ),
             Text(
               item.title,
               style: TextStyle(
@@ -117,8 +121,4 @@ class _RecentChip extends StatelessWidget {
       ),
     );
   }
-
-  /// OpenPencil draws a repeat glyph on the named HIIT chip.
-  static IconData _recentIcon(Sport sport) =>
-      sport.id == 'hiit' ? TdIcons.repeat : sportIcon(sport);
 }

@@ -147,6 +147,14 @@ class SportChooserFixture {
   factory SportChooserFixture.usual({bool strapReady = true}) =>
       SportChooserFixture._(rows: _usualRows(), strapReady: strapReady);
 
+  /// Three recent workouts of [sportId], so it is the usual sport.
+  factory SportChooserFixture.usualOf(String sportId) => SportChooserFixture._(
+    rows: [
+      for (final day in [7, 5, 3])
+        _workout(sportId: sportId, startedAt: DateTime.utc(2026, 12, day, 5)),
+    ],
+  );
+
   /// OpenPencil 01: the usual data with `cl` typed into the search field.
   factory SportChooserFixture.search() =>
       SportChooserFixture._(rows: _usualRows(), query: 'cl');

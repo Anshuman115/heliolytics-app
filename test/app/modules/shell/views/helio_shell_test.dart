@@ -27,6 +27,7 @@ import 'package:heliolytics/app/data/services/health/metric_series_service.dart'
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/nudges_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
+import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/app/data/services/storage/today_layout_storage.dart';
@@ -88,9 +89,10 @@ TodayFixture _putServices() {
     (_) async => const CheckIn(dayKey: '2026-11-30'),
   );
   when(() => checkIns.save(any(), any())).thenAnswer((_) async {});
-  when(() => pending.read()).thenAnswer((_) async => null);
+  when(() => checkIns.changes).thenAnswer((_) => const Stream<String>.empty());
+  when(() => pending.read()).thenAnswer((_) async => const <String, int>{});
   when(() => pending.save(any(), any())).thenAnswer((_) async {});
-  when(() => pending.clear()).thenAnswer((_) async {});
+  when(() => pending.clear(any())).thenAnswer((_) async {});
 
   final nudges = _MockNudges();
   when(() => nudges.fetchHealthDay(any(), allowFixture: false)).thenAnswer(
@@ -111,6 +113,7 @@ TodayFixture _putServices() {
     fixture.weekService,
     fixture.wearService,
     fixture.recorder,
+    fixture.profile,
     checkIns,
     pending,
     nudges,
@@ -122,6 +125,7 @@ TodayFixture _putServices() {
   Get.put<MetricSeriesService>(series);
   Get.put<SleepService>(fixture.sleepService);
   Get.put<ActivitiesService>(fixture.activitiesService);
+  Get.put<ProfileService>(fixture.profile);
   Get.put(
     TrendsService(
       dailyMetrics: Get.find<DailyMetricsService>(),

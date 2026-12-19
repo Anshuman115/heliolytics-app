@@ -66,6 +66,34 @@ void main() {
       expect(controller.state, SyncKindsPageState.progress);
     });
 
+    test('the same active run shows after leaving and returning', () {
+      final fixture = SyncKindsFixture(
+        kindsState: kindsWith(done: firstKinds(2), pulling: SyncKind.workouts),
+        runState: const SyncRunSnapshot(
+          phase: SyncPhase.fetching,
+          progressPct: 14,
+          kind: SyncKind.workouts,
+          kindPosition: 3,
+          kindTotal: 16,
+          pages: 12,
+          bytes: 1153433,
+        ),
+      );
+      final first = SyncKindsController(sync: fixture.sync);
+      expect(first.state, SyncKindsPageState.progress);
+      expect(first.run.pages, 12);
+
+      first.onClose();
+
+      final again = SyncKindsController(sync: fixture.sync);
+      addTearDown(again.onClose);
+      expect(again.state, SyncKindsPageState.progress);
+      expect(again.run.kind, SyncKind.workouts);
+      expect(again.run.pages, 12);
+      expect(again.run.bytes, 1153433);
+      expect(again.kinds.position, 3);
+    });
+
     test('the page follows the orchestrator as the run moves', () async {
       final fixture = SyncKindsFixture(
         kindsState: kindsWith(pulling: SyncKind.restingHr),
@@ -138,7 +166,7 @@ void main() {
       final fixture = SyncKindsFixture(
         kindsState: kindsWith(failed: [SyncKind.stress]),
       );
-      when(() => fixture.sync.connect()).thenThrow(StateError('boom'));
+      when(() => fixture.sync.manualSync()).thenThrow(StateError('boom'));
       final controller = fixture.put();
 
       await controller.retry();

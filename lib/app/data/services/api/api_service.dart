@@ -15,6 +15,7 @@ import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/data/services/api/fixture_store.dart';
+import 'package:heliolytics/app/data/services/api/read_requests.dart';
 
 /// Base class for every service that calls the Heliolytics API: one place for
 /// the base URL, request signing, timeouts, error mapping and logging.
@@ -24,7 +25,7 @@ class ApiService extends GetxService {
     Dio? dio,
     ApiEndpointPolicy? policy,
     RequestSigner? signer,
-  }) : _dio = _withSavedCopies(dio ?? _defaultDio()),
+  }) : _dio = _withSavedCopies(dio ?? _defaultDio(), config.destination),
        _policy = policy ?? ApiEndpointPolicy.current,
        _signer = signer ?? RequestSigner();
 
@@ -46,21 +47,40 @@ class ApiService extends GetxService {
   /// which main.dart registers with the Hive store. They run inside Dio, after
   /// the request was signed and sent, so a saved copy is only ever returned
   /// for a request that could not reach the server.
-  static Dio _withSavedCopies(Dio dio) {
+  static Dio _withSavedCopies(Dio dio, String account) {
     if (Get.isRegistered<ConnectivityState>()) {
-      dio.interceptors.addAll(Get.find<ConnectivityState>().interceptors());
+      dio.interceptors.addAll(
+        Get.find<ConnectivityState>().interceptors(account),
+      );
     }
     return dio;
   }
 
+  /// Whether two callers asking for the same route at the same time share one
+  /// request. A service whose reads race by design, where a newer reply must
+  /// supersede an older one, turns this off.
+  bool get shareReads => true;
+
+  /// Reads [path] once per equivalent request. Two callers asking for the same
+  /// account, route and parameters while the first is still in flight share
+  /// its reply; the reply is never kept, so the next read asks again.
   Future<Map<String, dynamic>> getJsonObject(
     String path, {
     Map<String, String>? query,
-  }) async {
+  }) {
     if (demo) return _demoGet(path, query);
-    final request = _buildGet(path, query: query);
-    final response = await send(request);
-    return decodeJsonObject(path, response);
+    Future<Map<String, dynamic>> read() async {
+      final response = await send(_buildGet(path, query: query));
+      return decodeJsonObject(path, response);
+    }
+
+    if (!shareReads) return read();
+    return ReadRequests.instance.share(
+      account: config.destination,
+      path: path,
+      query: query,
+      read: read,
+    );
   }
 
   SignedRequest _buildGet(String path, {Map<String, String>? query}) {
@@ -108,7 +128,23 @@ class ApiService extends GetxService {
 
   /// Sends [request] with fresh authorization for its frozen bytes. In demo
   /// mode nothing leaves the phone and every write answers an empty 200.
+  ///
+  /// A write the server accepted (any non-GET with a 2xx reply) ends the read
+  /// epoch here, the one place every write passes, so a read that started
+  /// before it never answers a read that starts after it.
   Future<Response<dynamic>> send(SignedRequest request) async {
+    final response = await _dispatch(request);
+    final status = response.statusCode;
+    if (request.method != 'GET' &&
+        status != null &&
+        status >= 200 &&
+        status < 300) {
+      ReadRequests.instance.invalidate();
+    }
+    return response;
+  }
+
+  Future<Response<dynamic>> _dispatch(SignedRequest request) async {
     if (demo) {
       AppLogger.instance.log('demo: ${request.method} ${request.uri.path}');
       return Response<dynamic>(

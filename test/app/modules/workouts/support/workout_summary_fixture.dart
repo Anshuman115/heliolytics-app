@@ -206,17 +206,20 @@ List<HeartRateSample> mindSamples() {
   ];
 }
 
-RecoveryTimeSummary recoverySummaryFor(String dayKey, {int hoursLeft = 18}) =>
-    RecoveryTimeSummary(
-      dayKey: dayKey,
-      recovery: RecoveryTime(
-        dayKey: dayKey,
-        hoursLeft: hoursLeft,
-        readyAt: DateTime.utc(2026, 12, 7, 0, 22),
-        workoutId: workoutSummaryId,
-        windowHours: 22,
-      ),
-    );
+RecoveryTimeSummary recoverySummaryFor(
+  String dayKey, {
+  int hoursLeft = 18,
+  int? windowHours = 22,
+}) => RecoveryTimeSummary(
+  dayKey: dayKey,
+  recovery: RecoveryTime(
+    dayKey: dayKey,
+    hoursLeft: hoursLeft,
+    readyAt: DateTime.utc(2026, 12, 7, 0, 22),
+    workoutId: workoutSummaryId,
+    windowHours: windowHours,
+  ),
+);
 
 /// The finished run the 10 not-saved frame draws, as the phone holds it.
 WorkoutRecording workoutSummaryLocalRecording() {
@@ -294,6 +297,7 @@ class WorkoutSummaryHarness {
     this.notesFail = false,
     this.seriesFail = false,
     this.recoveryFail = false,
+    this.servedWindow,
     ConnectivityState? connectivity,
     this.detailGate,
     this.localClientId,
@@ -359,7 +363,10 @@ class WorkoutSummaryHarness {
           path: '/api/recovery-time',
         );
       }
-      return recoverySummaryFor(workoutSummaryDayKey);
+      return recoverySummaryFor(
+        workoutSummaryDayKey,
+        windowHours: servedWindow ?? this.detail.recoveryHours,
+      );
     });
   }
 
@@ -370,6 +377,9 @@ class WorkoutSummaryHarness {
   bool notesFail;
   bool seriesFail;
   bool recoveryFail;
+
+  /// The window the recovery route serves; defaults to the detail's hours.
+  final int? servedWindow;
   final ConnectivityState connectivity;
   Completer<ActivityDetail>? detailGate;
 

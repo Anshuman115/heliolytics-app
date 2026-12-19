@@ -49,18 +49,26 @@ class StressHero extends StatelessWidget {
                   height: 14 / TdSize.fsCaption,
                 ),
               ),
-              Text(
-                latestAt == null
-                    ? StressCopy.latest
-                    : '${StressCopy.latest}${StressCopy.separator}'
-                          '${formatChartTime(latestAt)}',
-                style: TextStyle(
-                  fontFamily: TdFont.fontSans,
-                  fontSize: TdSize.fsCaption,
-                  fontWeight: TdWeight.fwBold,
-                  color: colors.mut,
-                  letterSpacing: 1,
-                  height: 14 / TdSize.fsCaption,
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    latestAt == null
+                        ? StressCopy.latest
+                        : '${StressCopy.latest}${StressCopy.separator}'
+                              '${formatChartTime(latestAt)}',
+                    maxLines: 1,
+                    softWrap: false,
+                    style: TextStyle(
+                      fontFamily: TdFont.fontSans,
+                      fontSize: TdSize.fsCaption,
+                      fontWeight: TdWeight.fwBold,
+                      color: colors.mut,
+                      letterSpacing: 1,
+                      height: 14 / TdSize.fsCaption,
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -71,18 +79,26 @@ class StressHero extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Text(
-                  latest?.toString() ?? StressCopy.empty,
-                  maxLines: 1,
-                  softWrap: false,
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsNum92,
-                    fontWeight: TdWeight.fwBold,
-                    color: latest == null ? colors.dim : colors.ink,
-                    letterSpacing: -5,
-                    height: _numberBoxHeight / TdSize.fsNum92,
-                    leadingDistribution: TextLeadingDistribution.even,
+                // The number gives way first: the pill stays full size and the
+                // number scales down only when the row is too narrow for both.
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      latest?.toString() ?? StressCopy.empty,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: TextStyle(
+                        fontFamily: TdFont.fontSans,
+                        fontSize: TdSize.fsNum92,
+                        fontWeight: TdWeight.fwBold,
+                        color: latest == null ? colors.dim : colors.ink,
+                        letterSpacing: -5,
+                        height: _numberBoxHeight / TdSize.fsNum92,
+                        leadingDistribution: TextLeadingDistribution.even,
+                      ),
+                    ),
                   ),
                 ),
                 if (zone != null) _Verdict(zone: zone),

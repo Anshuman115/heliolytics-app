@@ -4,11 +4,11 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/utils/sport_display.dart';
 import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/workouts/controllers/sport_chooser_controller.dart';
 import 'package:heliolytics/app/modules/workouts/views/sport_chooser_copy.dart';
-import 'package:heliolytics/app/modules/workouts/views/sport_family_grid.dart';
 
 /// The sport the change screen replaces, with the goal the flow passed in.
 class SportNowCard extends StatelessWidget {
@@ -55,7 +55,11 @@ class SportNowCard extends StatelessWidget {
                   color: colors.ac,
                   borderRadius: BorderRadius.circular(TdSize.rTile),
                 ),
-                child: Icon(sportIcon(sport), size: 20, color: colors.onac),
+                child: Icon(
+                  sportIconFor(title: sport.name, sportId: sport.id),
+                  size: 20,
+                  color: colors.onac,
+                ),
               ),
               Expanded(
                 child: Column(

@@ -191,6 +191,18 @@ class ActivityParser {
 
   static DateTime? _lastWorkoutDetailTime(Uint8List raw) {
     DateTime? last;
+    for (final millis in _detailTimestamps(raw)) {
+      final timestamp = DateTime.fromMillisecondsSinceEpoch(
+        millis,
+        isUtc: true,
+      );
+      if (last == null || timestamp.isAfter(last)) last = timestamp;
+    }
+    return last;
+  }
+
+  /// Validated millisecond timestamps of every detail blob in [raw].
+  static Iterable<int> _detailTimestamps(Uint8List raw) sync* {
     for (
       var offset = 0;
       offset + _detailHeader.length + _detailTimestampBytes <= raw.length;
@@ -203,13 +215,8 @@ class ActivityParser {
         millis |= raw[timestampOffset + index] << (8 * index);
       }
       if (millis < _minEpochMillis || millis > _maxEpochMillis) continue;
-      final timestamp = DateTime.fromMillisecondsSinceEpoch(
-        millis,
-        isUtc: true,
-      );
-      if (last == null || timestamp.isAfter(last)) last = timestamp;
+      yield millis;
     }
-    return last;
   }
 
   static bool _matches(Uint8List raw, int offset, List<int> marker) {

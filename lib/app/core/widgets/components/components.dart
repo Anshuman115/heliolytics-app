@@ -1,3 +1,4 @@
+export '../td_big_number.dart';
 export '../td_dot_digits.dart';
 export '../td_screen.dart';
 export 'td_area_row.dart';

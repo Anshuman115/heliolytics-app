@@ -9,10 +9,13 @@ import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/hr_sample.dart';
 import 'package:heliolytics/app/data/models/hr_zones.dart';
+import 'package:heliolytics/app/data/models/recovery_time.dart';
+import 'package:heliolytics/app/data/models/recovery_time_summary.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
+import 'package:heliolytics/app/data/services/health/recovery_time_summary_service.dart';
 import 'package:heliolytics/app/modules/activity/controllers/activity_controller.dart';
 
 import '../../../../support/hr_zones_support.dart';
@@ -48,13 +51,15 @@ class _MockSeries extends Mock implements MetricSeriesService {}
 
 class _MockNotes extends Mock implements NotesService {}
 
+class MockRecoverySummary extends Mock implements RecoveryTimeSummaryService {}
+
 /// The workout slot the fixture notes answer.
 const String activitySlot = 'day-details.activity.act_01J';
 
 /// A [DayNotes] answer with [text] at the workout's slot, or no line.
-DayNotes notesWith(String? text) => DayNotes(
+DayNotes notesWith(String? text, {String id = 'act_01J'}) => DayNotes(
   dayKey: activityDay,
-  notes: {if (text != null) activitySlot: text},
+  notes: {if (text != null) 'day-details.activity.$id': text},
 );
 
 /// Puts an [ActivityController] over mock services for one Activity OpenPencil
@@ -63,6 +68,18 @@ class ActivityViewFixture {
   final _MockActivities _activities = _MockActivities();
   final _MockSeries _series = _MockSeries();
   final _MockNotes _notesService = _MockNotes();
+
+  /// The recovery summary read; answers an empty day until a test stubs it.
+  final MockRecoverySummary recovery = MockRecoverySummary();
+
+  ActivityViewFixture() {
+    when(() => recovery.fetchDay(any())).thenAnswer(
+      (_) async => const RecoveryTimeSummary(
+        dayKey: activityDay,
+        recovery: RecoveryTime(dayKey: activityDay),
+      ),
+    );
+  }
 
   DayNotes _dayNotes = notesWith(null);
   Object? _notesError;
@@ -79,7 +96,8 @@ class ActivityViewFixture {
   );
 
   /// Sets the server's line for the workout, or clears it with null.
-  void withNote(String? text) => _dayNotes = notesWith(text);
+  void withNote(String? text, {String id = 'act_01J'}) =>
+      _dayNotes = notesWith(text, id: id);
 
   /// Makes the notes request fail; the screen still loads.
   void failNotes(Object error) => _notesError = error;
@@ -89,10 +107,44 @@ class ActivityViewFixture {
     () => _notesService.fetchDay(activityDay),
   ).called(greaterThanOrEqualTo(1));
 
+  /// A strap workout (served id `w...`) whose detail carries a recovery window
+  /// and a heart-rate drop, or null for either.
+  void strapRecovery({int? recoveryHours = 29, int? hrDropBpm = 37}) => _stub(
+    activities: [_row(id: strapActivityId)],
+    detail: _runDetail(
+      id: strapActivityId,
+      recoveryHours: recoveryHours,
+      hrDropBpm: hrDropBpm,
+    ),
+    samples: _samples(),
+  );
+
+  /// A recovery summary that serves [hours] for the strap workout.
+  static RecoveryTimeSummary recoverySummaryFor(int hours) =>
+      RecoveryTimeSummary(
+        dayKey: activityDay,
+        recovery: RecoveryTime(
+          dayKey: activityDay,
+          workoutId: strapActivityId,
+          windowHours: hours,
+          hoursLeft: hours - 1,
+        ),
+        workouts: [
+          RecoveryWorkout(
+            id: strapActivityId,
+            kind: ActivityKind.workout,
+            title: 'Outdoor Running',
+            endedAt: activityEnd,
+            recoveryHours: hours,
+          ),
+        ],
+      );
+
   /// An auto-detected walking session.
   void autoWalking() => _stub(
     activities: [
       _row(
+        id: autoActivityId,
         kind: ActivityKind.auto,
         sportName: 'Walking',
         start: activityWalkStart,
@@ -106,6 +158,7 @@ class ActivityViewFixture {
       ),
     ],
     detail: _runDetail(
+      id: autoActivityId,
       kind: ActivityKind.auto,
       sportName: 'Walking',
       start: activityWalkStart,
@@ -126,6 +179,43 @@ class ActivityViewFixture {
     ),
     samples: _samples(),
     note: 'the long way home',
+    noteId: autoActivityId,
+  );
+
+  /// A manual entry: the summary is all the server has.
+  void manualSummary() => _stub(
+    activities: [
+      _row(
+        id: manualActivityId,
+        avgHr: null,
+        maxHr: null,
+        minHr: null,
+        hasDetail: false,
+      ),
+    ],
+  );
+
+  /// A phone-recorded workout whose heart rate never arrived.
+  void phoneNoHeartRate() => _stub(
+    activities: [
+      _row(
+        id: phoneActivityId,
+        avgHr: null,
+        maxHr: null,
+        minHr: null,
+        sportType: 0,
+      ),
+    ],
+    detail: _runDetail(
+      id: phoneActivityId,
+      avgHr: null,
+      maxHr: null,
+      minHr: null,
+      sportType: 0,
+      zones: const [],
+    ),
+    note: 'no pulse, no zones',
+    noteId: phoneActivityId,
   );
 
   /// A yoga session that barely left the low zones.
@@ -219,8 +309,16 @@ class ActivityViewFixture {
 
   /// The strap saved the session but no heart-rate trace.
   void noHr() => _stub(
-    activities: [_row(avgHr: null, maxHr: null, minHr: null)],
-    detail: _runDetail(avgHr: null, maxHr: null, minHr: null, zones: const []),
+    activities: [
+      _row(id: strapActivityId, avgHr: null, maxHr: null, minHr: null),
+    ],
+    detail: _runDetail(
+      id: strapActivityId,
+      avgHr: null,
+      maxHr: null,
+      minHr: null,
+      zones: const [],
+    ),
   );
 
   /// Heart rate came without zone dwell.
@@ -239,14 +337,18 @@ class ActivityViewFixture {
 
   /// The strap logged a session without a trace at all: the list row names no
   /// detail, so the route is never asked.
-  void noDetail() => _stub(activities: [_row(hasDetail: false, id: null)]);
+  void noDetail() =>
+      _stub(activities: [_row(hasDetail: false, id: strapActivityId)]);
 
   /// The day holds no activity to open.
   void unavailable() => _stub(activities: const []);
 
   /// A day whose only session was auto-detected, so the page opens it.
-  void autoOnly() =>
-      _stub(activities: [_row(kind: ActivityKind.auto, hasDetail: false)]);
+  void autoOnly() => _stub(
+    activities: [
+      _row(id: autoActivityId, kind: ActivityKind.auto, hasDetail: false),
+    ],
+  );
 
   void error() {
     when(() => _activities.fetchDay(activityDay)).thenThrow(
@@ -294,6 +396,7 @@ class ActivityViewFixture {
       series: _series,
       notes: _notesService,
       zones: resolvedHrZones(profile),
+      recovery: recovery,
     );
     Get.put(controller);
     return controller;
@@ -304,8 +407,9 @@ class ActivityViewFixture {
     ActivityDetail? detail,
     List<HeartRateSample> samples = const <HeartRateSample>[],
     String? note,
+    String noteId = 'act_01J',
   }) {
-    withNote(note);
+    withNote(note, id: noteId);
     when(
       () => _activities.fetchDay(activityDay),
     ).thenAnswer((_) async => activities);
@@ -319,6 +423,11 @@ class ActivityViewFixture {
     ).thenAnswer((_) async => samples);
   }
 }
+
+const String manualActivityId = 'man_0123456789abcdef';
+const String phoneActivityId = 'act_0123456789abcdef';
+const String strapActivityId = 'w1733000000';
+const String autoActivityId = 'u1733000000';
 
 ActivityMetric _row({
   String? id = 'act_01J',
@@ -354,6 +463,7 @@ ActivityMetric _row({
 );
 
 ActivityDetail _runDetail({
+  String id = 'act_01J',
   ActivityKind kind = ActivityKind.workout,
   String sportName = 'Outdoor Running',
   DateTime? start,
@@ -367,6 +477,8 @@ ActivityDetail _runDetail({
   String? sportId,
   DateTime? originalStart,
   DateTime? originalEnd,
+  int? recoveryHours,
+  int? hrDropBpm,
   List<ActivityZone> zones = const [
     ActivityZone(zone: 0, sec: 60),
     ActivityZone(zone: 1, sec: 200),
@@ -376,7 +488,7 @@ ActivityDetail _runDetail({
     ActivityZone(zone: 5, sec: 180),
   ],
 }) => ActivityDetail(
-  id: 'act_01J',
+  id: id,
   kind: kind,
   dayKey: activityDay,
   startedAt: start ?? activityStart,
@@ -392,6 +504,8 @@ ActivityDetail _runDetail({
   avgHr: avgHr,
   maxHr: maxHr,
   minHr: minHr,
+  recoveryHours: recoveryHours,
+  hrDropBpm: hrDropBpm,
   zones: zones,
 );
 

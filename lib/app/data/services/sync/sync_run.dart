@@ -1,5 +1,7 @@
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/band_link_port.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
+import 'package:heliolytics/app/data/services/sync/sync_kinds.dart';
 
 /// What the user can do after a run stops.
 enum SyncRecovery { none, retryUpload, syncAgain }
@@ -15,6 +17,15 @@ enum SyncFailureCause {
 
   /// The strap health settings could not be read or applied.
   strapSettings,
+
+  /// The phone's Bluetooth is off; no strap read was attempted.
+  bluetoothOff,
+
+  /// The Nearby devices permission is missing; no strap read was attempted.
+  permissionMissing,
+
+  /// An explicit disconnect or a replaced attempt stopped the run.
+  cancelled,
   other,
 }
 
@@ -29,6 +40,11 @@ class SyncRunSnapshot {
     this.outcome,
     this.progressPct = 0,
     this.startedAt,
+    this.kind,
+    this.kindPosition = 0,
+    this.kindTotal = 0,
+    this.pages = 0,
+    this.bytes = 0,
   });
 
   final SyncPhase phase;
@@ -41,6 +57,18 @@ class SyncRunSnapshot {
   /// When the current run started; null before one starts.
   final DateTime? startedAt;
 
+  /// The kind the strap fetch is reading now; null outside the fetch.
+  final SyncKind? kind;
+
+  /// Where [kind] stands in the list, 1 based, and how many kinds the list has.
+  final int kindPosition;
+  final int kindTotal;
+
+  /// Confirmed pages and their bytes for [kind] in this run. A page counts
+  /// only once the strap accepted it; both never go back within a kind.
+  final int pages;
+  final int bytes;
+
   bool get isRunning => phase != SyncPhase.idle;
   bool get isUploading => phase == SyncPhase.uploading;
 
@@ -48,6 +76,26 @@ class SyncRunSnapshot {
   /// that fetched has saved the battery and the last fetch time by then, so a
   /// page that reloads on this reads the new values.
   bool get hasEnded => !isRunning && outcome != null;
+
+  /// A copy with the same run facts and another kind's confirmed units. The
+  /// run clock and its percentage are kept.
+  SyncRunSnapshot withKind({
+    required SyncKind kind,
+    required int kindPosition,
+    required int kindTotal,
+    required int pages,
+    required int bytes,
+  }) => SyncRunSnapshot(
+    phase: phase,
+    outcome: outcome,
+    progressPct: progressPct,
+    startedAt: startedAt,
+    kind: kind,
+    kindPosition: kindPosition,
+    kindTotal: kindTotal,
+    pages: pages,
+    bytes: bytes,
+  );
 }
 
 /// How long the run still needs, rounded up to whole minutes, or null before
@@ -135,6 +183,7 @@ class SyncFailed extends SyncRunOutcome {
     this.failureType,
     this.requestRejected = false,
     this.cause = SyncFailureCause.other,
+    this.heldBy,
     this.blockedCode,
     this.held = false,
     SyncRecovery? recovery,
@@ -159,6 +208,10 @@ class SyncFailed extends SyncRunOutcome {
 
   /// Why the run stopped, for the failure that has its own screen row.
   final SyncFailureCause cause;
+
+  /// The strap operation that held the link, when [cause] is
+  /// [SyncFailureCause.bandBusy] because another operation held it.
+  final BandSessionOp? heldBy;
 
   /// Set when the upload is blocked: the server's error code (for example
   /// `session_conflict`) or `destination_changed`. The bytes stay saved and

@@ -13,6 +13,7 @@ import 'package:heliolytics/app/data/services/storage/wake_buzz_storage.dart';
 import 'package:heliolytics/app/data/services/strap/alarms/strap_alarm_service.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
+import 'package:heliolytics/app/core/sync/manual_sync_prompt.dart';
 
 /// The Alarms states OpenPencil draws, in manifest order.
 enum StrapAlarmsPageState {
@@ -322,7 +323,7 @@ class StrapAlarmsController extends GetxController {
 
   Future<void> _connect() async {
     try {
-      await _sync.connect();
+      await runManualSyncPromptingBluetooth(_sync);
     } catch (error) {
       AppLogger.instance.log(
         'Alarms connect failed',

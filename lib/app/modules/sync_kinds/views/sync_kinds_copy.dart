@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 
 import 'package:heliolytics/app/data/services/sync/sync_kinds.dart';
+import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 
 /// The words Sync details puts around its rows.
 abstract final class SyncKindsCopy {
@@ -8,7 +9,7 @@ abstract final class SyncKindsCopy {
   static const String retry = 'Retry';
   static const String failed = 'Failed';
   static const String dash = '\u2014';
-  static const String percent = '%';
+  static const String separator = ' \u00b7 ';
 
   static final NumberFormat _grouped = NumberFormat.decimalPattern('en_US');
 
@@ -47,6 +48,14 @@ abstract final class SyncKindsCopy {
     if (rows != null) return _grouped.format(rows);
     return size(entry.bytes);
   }
+
+  /// Confirmed transfer for the kind being read: `12 pages \u00b7 1.1 MB`.
+  /// The page count is real, so there is no made-up percentage.
+  static String active(SyncRunSnapshot run) =>
+      '${pages(run.pages)}$separator${size(run.bytes)}';
+
+  /// `1 page` or `12 pages`.
+  static String pages(int count) => count == 1 ? '1 page' : '$count pages';
 
   /// `812 B`, `42 KB` or `3.1 MB`.
   static String size(int bytes) {

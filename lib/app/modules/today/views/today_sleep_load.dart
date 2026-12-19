@@ -49,38 +49,40 @@ class TodaySleepLoad extends StatelessWidget {
       TodayObx(controller: controller, builder: _build);
 
   Widget _build(BuildContext context) {
-    return Row(
-      spacing: TdSize.sp8,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (showSleep)
-          Expanded(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: onOpenSleep,
-              child: _SleepCard(
-                session: controller.mainSleep,
-                score: controller.sleepScore,
-                dimmed: dimmed,
-                tonight: controller.nightAhead,
-                deleted: controller.sleepDeleted,
+    return IntrinsicHeight(
+      child: Row(
+        spacing: TdSize.sp8,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (showSleep)
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onOpenSleep,
+                child: _SleepCard(
+                  session: controller.mainSleep,
+                  score: controller.sleepScore,
+                  dimmed: dimmed,
+                  tonight: controller.nightAhead,
+                  deleted: controller.sleepDeleted,
+                ),
               ),
             ),
-          ),
-        if (showLoad)
-          Expanded(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: onOpenLoad,
-              child: _LoadCard(
-                bars: controller.loadBars,
-                value: controller.trainingLoad,
-                steps: controller.steps,
-                dimmed: dimmed,
+          if (showLoad)
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onOpenLoad,
+                child: _LoadCard(
+                  bars: controller.loadBars,
+                  value: controller.trainingLoad,
+                  steps: controller.steps,
+                  dimmed: dimmed,
+                ),
               ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -94,7 +96,8 @@ class _SleepCard extends StatelessWidget {
     required this.deleted,
   });
 
-  static const double _height = TdSize.sp64 + TdSize.sp40 + TdSize.sp6;
+  static const double _height =
+      TdSize.sp64 + TdSize.sp40 + TdSize.sp15 + TdSize.sp6;
 
   final SleepSession? session;
   final int? score;
@@ -112,12 +115,12 @@ class _SleepCard extends StatelessWidget {
     final td = context.td;
     final night = session;
     return TodayCard(
-      height: _height,
+      minHeight: _height,
       padding: const EdgeInsets.symmetric(
-        vertical: TdSize.sp11,
+        vertical: TdSize.sp15,
         horizontal: TdSize.sp12,
       ),
-      spaceBetween: true,
+      gap: TodayCard.supportingGap,
       children: [
         SizedBox(
           height: TdSize.sp18 + TdSize.sp1,
@@ -213,7 +216,8 @@ class _LoadCard extends StatelessWidget {
     required this.dimmed,
   });
 
-  static const double _height = TdSize.sp64 + TdSize.sp40 + TdSize.sp6;
+  static const double _height =
+      TdSize.sp64 + TdSize.sp40 + TdSize.sp15 + TdSize.sp6;
 
   final List<double?> bars;
   final double? value;
@@ -240,12 +244,12 @@ class _LoadCard extends StatelessWidget {
         : heights.reduce((a, b) => a > b ? a : b);
     final highlighted = heights.indexOf(tallest);
     return TodayCard(
-      height: _height,
+      minHeight: _height,
       padding: const EdgeInsets.symmetric(
-        vertical: TdSize.sp11,
+        vertical: TdSize.sp15,
         horizontal: TdSize.sp12,
       ),
-      spaceBetween: true,
+      gap: TodayCard.supportingGap,
       children: [
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,

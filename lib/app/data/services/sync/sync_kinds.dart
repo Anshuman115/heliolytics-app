@@ -36,6 +36,21 @@ enum SyncKind {
 /// Where one kind is in the current or last run.
 enum SyncKindStatus { waiting, pulling, done, failed }
 
+/// The kind a wire type feeds, or null for a key the list does not carry.
+/// A type that feeds two kinds belongs to the first one listed there; the
+/// other kind still names it in [SyncKind.typeKeys].
+SyncKind? syncKindForTypeKey(String typeKey) => _kindByTypeKey[typeKey];
+
+final Map<String, SyncKind> _kindByTypeKey = () {
+  final map = <String, SyncKind>{};
+  for (final kind in SyncKind.values) {
+    for (final key in kind.typeKeys) {
+      map.putIfAbsent(key, () => kind);
+    }
+  }
+  return Map<String, SyncKind>.unmodifiable(map);
+}();
+
 /// The last sync of one kind.
 class SyncKindEntry {
   const SyncKindEntry({
@@ -119,11 +134,30 @@ class SyncKindEntry {
   );
 }
 
+/// Dots every sync progress row draws.
+const int syncDotCount = 10;
+
+/// Filled dots, always the leading ones, for step [position] of [total]:
+/// rounded down, so it never falls as [position] rises. Strap and Today both
+/// draw their dots from this.
+int syncDotsFor(int position, int total, {int dots = syncDotCount}) {
+  if (total <= 0 || position <= 0) return 0;
+  return (position * dots ~/ total).clamp(0, dots);
+}
+
 /// The last sync per kind, kept on the phone. A new run keeps each kind's
 /// clocks (last good, last checked, newest sample, last error) and clears the
 /// rest.
 class SyncKindsSnapshot {
-  const SyncKindsSnapshot(this.entries, {required this.hasRun});
+  const SyncKindsSnapshot(
+    this.entries, {
+    required this.hasRun,
+    Set<String> passed = const {},
+    SyncKind? active,
+    int position = 0,
+  }) : _passed = passed,
+       _active = active,
+       _position = position;
 
   /// Every kind waiting and no run seen.
   factory SyncKindsSnapshot.initial() => SyncKindsSnapshot([
@@ -137,21 +171,59 @@ class SyncKindsSnapshot {
   /// A run has started since the app opened.
   final bool hasRun;
 
+  /// Wire keys whose read started in this run. A kind is done only when
+  /// every one of its keys is here, so a pushed type cannot mark kinds it
+  /// jumped over as done.
+  final Set<String> _passed;
+
+  /// The kind the fetch is reading now, kept while its row is already done
+  /// because a pushed type is read again.
+  final SyncKind? _active;
+
+  /// The highest place the run has reached; a pushed re-read cannot move it
+  /// back.
+  final int _position;
+
   int get total => entries.length;
+
+  /// Filled leading dots of [syncDotCount] for [position] of [total].
+  int get dots => syncDotsFor(position, total);
+
+  /// The first unfilled dot while a kind is being read, so a long read shows
+  /// activity; null when nothing is pulling or every dot is filled.
+  int? get pullingDot {
+    final active = current;
+    if (active == null || entryOf(active).status != SyncKindStatus.pulling) {
+      return null;
+    }
+    final index = dots;
+    return index < syncDotCount ? index : null;
+  }
 
   int get doneCount =>
       entries.where((e) => e.status == SyncKindStatus.done).length;
 
   int get failedCount => entries.where((e) => e.failed).length;
 
-  /// Kinds the run has passed, drawn done or failed.
-  int get reachedCount => doneCount + failedCount;
+  /// Where the run is in the list: the done kinds, and the one being read.
+  /// A pushed re-read never moves the count back, while a stopped run counts
+  /// only the kinds it finished.
+  int get position {
+    final active = current;
+    final derived =
+        active == null ||
+            entryOf(active).status == SyncKindStatus.done ||
+            entryOf(active).status == SyncKindStatus.failed
+        ? doneCount
+        : doneCount + 1;
+    return derived > _position ? derived : _position;
+  }
 
-  /// Where the run is in the list: the done kinds, and the one being pulled.
-  int get position => doneCount + (current == null ? 0 : 1);
-
-  /// The kind being pulled now, or null.
+  /// The kind being read now, or null. A snapshot built from stored entries
+  /// without a live run falls back to the row that is pulling.
   SyncKind? get current {
+    final active = _active;
+    if (active != null) return active;
     for (final entry in entries) {
       if (entry.status == SyncKindStatus.pulling) return entry.kind;
     }
@@ -182,30 +254,48 @@ class SyncKindsSnapshot {
       ),
   ], hasRun: true);
 
-  /// The fetch reached [typeKey]: kinds whose types all come earlier in the
-  /// fetch order are done, the kind holding it is pulling, the rest wait.
+  /// The fetch started [typeKey]. Its kind is pulling; a kind whose every key
+  /// has started is done; the rest wait. A pushed type that jumps ahead leaves
+  /// the kinds it jumped over waiting, so nothing is counted before it is
+  /// read, and a row that is already done never goes back.
   SyncKindsSnapshot reached(String typeKey) {
-    final at = _rank[typeKey];
-    if (at == null) return this;
-    return SyncKindsSnapshot([
-      for (final e in entries) e.copyWith(status: _statusAt(e.kind, at)),
-    ], hasRun: true);
+    final kind = syncKindForTypeKey(typeKey);
+    if (kind == null) return this;
+    final passed = {..._passed, typeKey};
+    // 0x06 travels with 0x05 at one cursor, so one START reads both.
+    passed.addAll(_pairedKeys(typeKey));
+    return SyncKindsSnapshot(
+      [
+        for (final e in entries)
+          e.copyWith(status: _statusAfter(e, kind, passed)),
+      ],
+      hasRun: true,
+      passed: passed,
+      active: kind,
+      position: position,
+    );
   }
 
-  static SyncKindStatus _statusAt(SyncKind kind, int rank) {
-    var first = _rank.length;
-    var last = -1;
-    for (final key in kind.typeKeys) {
-      final r = _rank[key];
-      if (r == null) continue;
-      if (r < first) first = r;
-      if (r > last) last = r;
-    }
-    if (last < 0) return SyncKindStatus.waiting;
-    if (last < rank) return SyncKindStatus.done;
-    if (first <= rank) return SyncKindStatus.pulling;
-    return SyncKindStatus.waiting;
+  static SyncKindStatus _statusAfter(
+    SyncKindEntry entry,
+    SyncKind active,
+    Set<String> passed,
+  ) {
+    // A pushed type may be read again after its row is done; the row stays.
+    if (entry.status == SyncKindStatus.done) return SyncKindStatus.done;
+    if (entry.kind == active) return SyncKindStatus.pulling;
+    return entry.kind.typeKeys.every(passed.contains)
+        ? SyncKindStatus.done
+        : SyncKindStatus.waiting;
   }
+
+  /// The keys read with [typeKey]: the workout summary takes its detail page
+  /// along, though only the summary starts the pair.
+  static Set<String> _pairedKeys(String typeKey) =>
+      typeKey == _workoutSummaryKey ? {_workoutDetailKey} : const {};
+
+  static const String _workoutSummaryKey = '0x05';
+  static const String _workoutDetailKey = '0x06';
 
   /// The fetch finished: each kind is done, or failed with the outcome its
   /// first unfinished type ended on, and was checked at [at]. With nothing to
@@ -339,12 +429,4 @@ class SyncKindsSnapshot {
             : e,
     ], hasRun: true);
   }
-
-  /// Position of each type key in the fetch order. The PAI channel job runs
-  /// just before type 0x0D, so it takes its place.
-  static final Map<String, int> _rank = {
-    for (var i = 0; i < productionRecordTypes.length; i++)
-      productionRecordTypes[i].key: i,
-    paiChannelJobPart: productionRecordTypes.indexWhere((t) => t.code == 0x0D),
-  };
 }

@@ -33,13 +33,21 @@ abstract final class EditWorkoutCopy {
   static const String saveIt = 'Save it';
 
   static const String deleteTitle = 'Delete this workout?';
-  static const String deleteBody = 'It leaves the cloud too.';
+  static const String deleteBody =
+      'Also deletes the cloud copy.\nUndo within 5 seconds.';
+  static const String discardTitle = 'Discard this copy?';
+  static const String discardBody =
+      'Only on this phone.\nThis can\u2019t be undone.';
   static const String delete = 'Delete';
+  static const String discard = 'Discard';
   static const String keepIt = 'Keep it';
   static const String undo = 'Undo';
 
   static const String couldNotSave = "Couldn't save";
+  static const String couldNotDismiss = "Couldn't dismiss";
+  static const String couldNotDiscard = "Couldn't discard";
   static const String cloudDidNotAnswer = "Cloud didn't answer";
+  static const String discardFailed = "Couldn't discard this copy.";
   static const String workoutWord = 'Workout';
 
   static const String trimmedPrefix = 'Trimmed to ';

@@ -9,9 +9,12 @@ import 'package:dio/dio.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
+import 'package:talker/talker.dart' show LogLevel;
 import 'package:heliolytics/app/data/models/ingest_result.dart';
 import 'package:heliolytics/app/data/models/sync_coverage.dart';
 import 'package:heliolytics/app/data/models/api_config.dart';
+import 'package:heliolytics/app/core/logging/log_record.dart';
+import 'package:heliolytics/app/core/logging/log_summary.dart';
 import 'package:heliolytics/app/core/utils/error_messages.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/request_signer.dart';
@@ -27,6 +30,7 @@ import 'package:heliolytics/app/data/services/strap/fetch/sync_page_anchor.dart'
 import 'package:heliolytics/app/data/services/strap/health_config/health_config_service.dart';
 import 'package:heliolytics/app/data/services/strap/health_config/strap_health_config.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_link.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/data/services/sync/cloud_sync_repository.dart';
@@ -37,6 +41,7 @@ import 'package:heliolytics/app/data/services/sync/sync_kinds.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/data/services/sync/sync_service.dart';
+import 'package:heliolytics/app/data/services/sync/sync_trace.dart';
 import 'package:heliolytics/app/data/services/sync/sync_window.dart';
 import 'package:heliolytics/app/data/services/sync/upload_network_gate.dart';
 import 'package:heliolytics/app/modules/sync_kinds/controllers/sync_kinds_controller.dart';
@@ -87,12 +92,26 @@ class _FetchLink extends BandLink {
   void Function()? onClockWrite;
   void Function(int code)? onFetch;
 
+  /// Holds the fetch at its first type until completed, so a test can cancel
+  /// the run from under it.
+  Future<void>? fetchGate;
+
   /// Where each round of a type starts, as a share of its window up to
   /// [roundClock]; [onRound] runs after each one is reported.
   final Map<int, List<double>> roundShares = {};
   DateTime Function()? roundClock;
   void Function()? onRound;
   bool ready = true;
+
+  /// Bytes of each accepted page, reported through the link's page callback
+  /// before the type returns.
+  final Map<int, List<int>> pagesByCode = {};
+
+  /// Types whose read drops after its scripted pages.
+  final Set<int> disconnectAfterPages = {};
+
+  /// A scripted single exchange for the workout pair, by code and cursor.
+  Future<TypeFetchResult> Function(int code, DateTime since)? exchange;
 
   @override
   bool get isCommsReady => ready;
@@ -142,9 +161,21 @@ class _FetchLink extends BandLink {
   }) async {
     sinceByCode[code] = since;
     onFetch?.call(code);
+    final gate = fetchGate;
+    if (gate != null) await gate;
+    if (!ready) throw const BandLinkDisconnectedException();
     for (final share in roundShares[code] ?? const <double>[]) {
       onCursor?.call(since.add(roundClock!().difference(since) * share));
       onRound?.call();
+    }
+    final pages = pagesByCode[code];
+    if (pages != null) {
+      for (var index = 0; index < pages.length; index++) {
+        onPageAccepted?.call(code, index + 1, pages[index]);
+      }
+    }
+    if (disconnectAfterPages.contains(code)) {
+      throw const BandLinkDisconnectedException();
     }
     if (throwOn.contains(code)) throw StateError('code $code failed');
     fetched = true;
@@ -156,12 +187,23 @@ class _FetchLink extends BandLink {
     int code,
     DateTime since, {
     required Duration timeLeft,
-  }) => fetchCode(code, since, timeLeft: timeLeft);
+  }) async {
+    final scripted = exchange;
+    if (scripted == null) return fetchCode(code, since, timeLeft: timeLeft);
+    final result = await scripted(code, since);
+    // A scripted exchange reports its page the way the engine does.
+    if (result.raw.isNotEmpty) {
+      onPageAccepted?.call(code, 1, result.raw.length);
+    }
+    return result;
+  }
 }
 
 class _FakeSession extends BandSession {
   int connects = 0;
   BandFailure? failure;
+  Completer<void>? connectStarted;
+  Completer<void>? connectGate;
   Map<int, TypeFetchResult> results = _oneSession();
   Set<int> throwOn = {};
   Uint8List? endpointListReply;
@@ -180,6 +222,11 @@ class _FakeSession extends BandSession {
     required Uint8List authKey,
   }) async {
     connects++;
+    if (connectStarted != null && !connectStarted!.isCompleted) {
+      connectStarted!.complete();
+    }
+    final gate = connectGate;
+    if (gate != null) await gate.future;
     final f = failure;
     if (f != null) return BandConnectFailed(f);
     final link = current = _FetchLink(results)
@@ -209,6 +256,34 @@ class _MidRandom implements math.Random {
 
   @override
   int nextInt(int max) => 0;
+}
+
+/// A radio whose adapter read waits for [gate] while one is set, so a test
+/// can start another run in the gap a manual request leaves open.
+class _GatedRadio extends FakeBandRadio {
+  _GatedRadio(super.state);
+
+  Completer<void>? gate;
+  Completer<void>? reading;
+
+  /// The state turning the radio on leaves behind; null leaves it as it is.
+  BandRadioState? afterTurnOn;
+
+  @override
+  Future<BandRadioState> adapterState() async {
+    final waiting = gate;
+    if (waiting == null) return super.adapterState();
+    reading?.complete();
+    await waiting.future;
+    return super.adapterState();
+  }
+
+  @override
+  Future<void> turnOn() async {
+    await super.turnOn();
+    final next = afterTurnOn;
+    if (next != null) state = next;
+  }
 }
 
 class _FakeRepository implements CloudSyncRepository {
@@ -269,6 +344,8 @@ class _Harness {
   final AuthKeyStorage auth;
   final _FakeRepository repository = _FakeRepository();
   final List<SyncRunSnapshot> snapshots = [];
+  final List<String> traceLines = [];
+  int _traceRuns = 0;
   int afterUploads = 0;
   Object? afterUploadError;
   int coverageFetches = 0;
@@ -278,8 +355,10 @@ class _Harness {
   UploadNetworkGate? uploadGate;
   Future<HealthConfigSnapshot> Function(BandLink link) reconcile = (_) async =>
       _snapshot;
+  /// A readable empty backend unless a test scripts another answer. An
+  /// unreadable response now fails the run, so it must be explicit.
   Future<SyncCoverage> Function() coverage = () async =>
-      throw StateError('no coverage');
+      const SyncCoverage(hasData: false, types: {});
 
   _FetchLink get link => session.current!;
 
@@ -306,6 +385,13 @@ class _Harness {
     now: () => now,
     delay: (_) async {},
     random: _MidRandom(),
+    traceFactory: ({required trigger, String? link}) => SyncTrace(
+      run: ++_traceRuns,
+      trigger: trigger,
+      link: link,
+      log: traceLines.add,
+      now: () => now,
+    ),
   );
 
   /// The app stopped and started again: new services over the same storage.
@@ -320,6 +406,18 @@ class _Harness {
         metadata: metadata,
         baseDirectory: () async => folder,
       );
+}
+
+class _ThrowingStore implements PendingUploadStore {
+  @override
+  Future<List<PendingUpload>> load() async => const [];
+
+  @override
+  Future<void> save(List<PendingUpload> parts) async =>
+      throw StateError('disk full');
+
+  @override
+  Future<void> clear() async {}
 }
 
 class _MemoryPendingStore implements PendingUploadStore {
@@ -340,6 +438,8 @@ Future<_Harness> _harness({
   AuthKeyStorage? auth,
   IngestRequestEncoder? encoder,
   bool memoryUploads = false,
+  PendingUploadStore? pendingStore,
+  BandRadio? radio,
 }) async {
   final h = _Harness(
     auth: auth,
@@ -353,12 +453,12 @@ Future<_Harness> _harness({
   h.band = BandSessionService(
     session: h.session,
     auth: h.auth,
-    radio: FakeBandRadio(),
+    radio: radio ?? FakeBandRadio(),
     scanner: FakeBandScanner(),
   );
   h.folder = Directory.systemTemp.createTempSync('sync_orchestrator_test');
   addTearDown(() => h.folder.deleteSync(recursive: true));
-  h.store = h._newStore();
+  h.store = pendingStore ?? h._newStore();
   h.service = h.build();
   return h;
 }
@@ -414,6 +514,57 @@ void main() {
     },
   );
 
+  test('a run trace names its trigger, phases, kind and receipt', () async {
+    final h = await _harness();
+
+    await h.service.connect();
+
+    final lines = h.traceLines;
+    expect(lines, isNotEmpty);
+    expect(lines.first, contains('event=run_start'));
+    expect(lines.first, contains('trigger=manual'));
+    expect(lines.first, contains('link=disconnected'));
+    expect(lines.first, contains('lease=none'));
+    expect(lines, contains(contains('event=phase_start')));
+    expect(lines, contains(contains('phase=fetching')));
+    final heart = lines.firstWhere((line) => line.contains('kind=0x01'));
+    expect(heart, contains('bytes=4'));
+    expect(heart, contains('outcome=complete'));
+    expect(heart, matches(RegExp(r'from=\S+ to=\S+')));
+    expect(heart, matches(RegExp(r'elapsed_ms=\d+')));
+    final workout = lines.firstWhere((line) => line.contains('kind=0x05'));
+    expect(
+      workout,
+      contains('shared_elapsed=true'),
+      reason: 'the pair lines carry one shared job duration',
+    );
+    final receipt = lines.firstWhere(
+      (line) => line.contains('event=part_receipt'),
+    );
+    expect(receipt, contains('receipt=accepted'));
+    expect(lines.last, contains('event=run_end'));
+    expect(lines.last, contains('outcome=accepted'));
+    expect(lines.last, contains('partial=false'));
+    expect(lines.last, contains('link=connected'));
+    expect(
+      lines.every((line) => line.startsWith('sync run=1 ')),
+      isTrue,
+      reason: 'one non-identifying run reference for the whole run',
+    );
+    expect(
+      lines.any((line) => line.contains('AA:BB')),
+      isFalse,
+      reason: 'no strap address in the trace',
+    );
+    expect(
+      lines.any(
+        (line) => line.contains(h.repository.requests.single.sessionId),
+      ),
+      isFalse,
+      reason: 'no upload session id in the trace',
+    );
+  });
+
   test(
     'a list without 0x0048 or 0x0049 still asks every record type',
     () async {
@@ -450,8 +601,14 @@ void main() {
       startedAtFetch ??= h.service.run.value.startedAt;
     };
     int? uploadProgress;
-    h.repository.onSend = () =>
-        uploadProgress = h.service.run.value.progressPct;
+    var uploadPhase = false;
+    var uploadShowedRead = true;
+    h.repository.onSend = () {
+      final run = h.service.run.value;
+      uploadProgress = run.progressPct;
+      uploadPhase = run.isUploading;
+      uploadShowedRead = run.kind != null || run.pages != 0;
+    };
 
     await h.service.connect();
 
@@ -459,6 +616,8 @@ void main() {
     expect(fetchProgress.every((pct) => pct >= 0 && pct < 80), isTrue);
     expect(startedAtFetch, h.now);
     expect(uploadProgress, 80);
+    expect(uploadPhase, isTrue, reason: 'the upload is its own phase');
+    expect(uploadShowedRead, isFalse, reason: 'the read is not drawn as upload');
   });
 
   test(
@@ -478,6 +637,135 @@ void main() {
       expect(seen[1], greaterThan(seen[0]), reason: 'a round moves the bar');
       expect(seen[2], seen[1], reason: 'a cursor that goes back keeps the bar');
       expect(seen.every((pct) => pct < 80), isTrue);
+    },
+  );
+
+  test(
+    'a long workout pair reports each confirmed page of both codes',
+    () async {
+      final h = await _harness();
+      var summaries = 0;
+      final pageBytes = <int>[];
+      h.session.onLink = (link) {
+        link.exchange = (code, since) async {
+          if (code == 0x05) {
+            summaries++;
+            if (summaries > 2) return _result(const []);
+            final raw = _workoutSummary(
+              since.add(const Duration(minutes: 6)),
+            );
+            pageBytes.add(raw.length);
+            return (
+              raw: raw,
+              expected: 1,
+              outcome: TypeFetchOutcome.complete,
+              roundStart: since,
+              roundSegments: const <SyncPageAnchor>[],
+            );
+          }
+          final raw = _workoutDetail(since.add(const Duration(minutes: 6)));
+          pageBytes.add(raw.length);
+          return (
+            raw: raw,
+            expected: 1,
+            outcome: TypeFetchOutcome.complete,
+            roundStart: since,
+            roundSegments: const <SyncPageAnchor>[],
+          );
+        };
+      };
+      final seen = <SyncRunSnapshot>[];
+      h.service.run.listen(seen.add);
+
+      final outcome = await h.service.connect();
+
+      expect(outcome, isA<SyncAccepted>());
+      final workouts = <SyncRunSnapshot>[];
+      for (final run in seen) {
+        if (run.kind != SyncKind.workouts || run.pages == 0) continue;
+        // A percentage update repeats the same confirmed units; keep one.
+        if (workouts.isEmpty || workouts.last.pages != run.pages) {
+          workouts.add(run);
+        }
+      }
+      expect(
+        workouts.map((run) => run.pages),
+        [1, 2, 3, 4],
+        reason: 'summary and detail pages both count for workouts',
+      );
+      expect(workouts.every((run) => run.kindTotal == 16), isTrue);
+      expect(workouts.every((run) => run.kindPosition > 0), isTrue);
+      var confirmed = 0;
+      final expectedBytes = [
+        for (final bytes in pageBytes) confirmed += bytes,
+      ];
+      expect(workouts.map((run) => run.bytes).toList(), expectedBytes);
+      expect(
+        seen
+            .where((run) => run.phase == SyncPhase.fetching)
+            .every((run) => run.progressPct < 100),
+        isTrue,
+        reason: 'the fetch never claims a finished run',
+      );
+      expect(seen.last.kind, isNull);
+      expect(seen.last.pages, 0);
+    },
+  );
+
+  test('an empty delta finishes every kind without invented pages', () async {
+    final h = await _harness();
+    h.session.results = {};
+    final seen = <SyncRunSnapshot>[];
+    h.service.run.listen(seen.add);
+
+    final outcome = await h.service.connect();
+
+    expect(outcome, isA<SyncNothingNew>());
+    expect(seen.every((run) => run.pages == 0 && run.bytes == 0), isTrue);
+    expect(seen.any((run) => run.progressPct >= 100), isFalse);
+    expect(h.service.kinds.value.doneCount, SyncKind.values.length);
+    expect(h.service.kinds.value.position, SyncKind.values.length);
+  });
+
+  test(
+    'a dropped paged read ends actionable and Retry starts a new clock',
+    () async {
+      final h = await _harness();
+      h.session.onLink = (link) {
+        link.pagesByCode[0x01] = [512, 512];
+        link.disconnectAfterPages.add(0x01);
+      };
+      final seen = <SyncRunSnapshot>[];
+      h.service.run.listen(seen.add);
+
+      final dropped = await h.service.manualSync();
+
+      expect((dropped as SyncFailed).cause, SyncFailureCause.linkDropped);
+      expect(h.service.run.value.kind, isNull);
+      expect(h.service.run.value.pages, 0);
+      expect(
+        h.service.kinds.value.entryOf(SyncKind.activity).status,
+        SyncKindStatus.failed,
+      );
+      expect(seen.any((run) => run.pages == 2), isTrue);
+
+      h.now = h.now.add(const Duration(minutes: 1));
+      h.link.disconnectAfterPages.clear();
+      h.link.pagesByCode.clear();
+      seen.clear();
+
+      final retried = await h.service.manualSync();
+
+      expect(retried, isNot(isA<SyncFailed>()));
+      final start = seen.firstWhere((run) => run.isRunning);
+      expect(start.phase, SyncPhase.connecting);
+      expect(start.startedAt, h.now, reason: 'a retry starts a new clock');
+      expect(start.kind, isNull, reason: 'stale kind is cleared');
+      expect(start.pages, 0, reason: 'stale pages are cleared');
+      expect(
+        h.service.kinds.value.entryOf(SyncKind.activity).status,
+        SyncKindStatus.done,
+      );
     },
   );
 
@@ -610,8 +898,57 @@ void main() {
       expect(await h.auth.readLastFetchAt(), isNull);
       expect(h.repository.requests, isEmpty);
       expect(_op(h), BandSessionOp.none);
+      expect(
+        h.traceLines.where((line) => line.contains('event=part_receipt')),
+        isEmpty,
+        reason: 'nothing was sent after the fetch stopped',
+      );
+      expect(h.traceLines.last, contains('reason=link_dropped'));
     },
   );
+
+  test('an empty fetch is nothing new, with no upload receipt', () async {
+    final h = await _harness();
+    h.session.results = _everyType(TypeFetchOutcome.complete);
+
+    final outcome = await h.service.connect();
+
+    expect(outcome, isA<SyncNothingNew>());
+    expect(h.traceLines.last, contains('outcome=nothing_new'));
+    expect(
+      h.traceLines.where((line) => line.contains('part_receipt')),
+      isEmpty,
+    );
+  });
+
+  test('a local save failure traces local_save, with no upload', () async {
+    final h = await _harness(pendingStore: _ThrowingStore());
+
+    final outcome = await h.service.connect();
+
+    expect(outcome, isA<SyncFailed>());
+    expect((outcome as SyncFailed).message, contains('could not be saved'));
+    expect(h.traceLines.last, contains('reason=local_save'));
+    expect(
+      h.traceLines.where((line) => line.contains('part_receipt')),
+      isEmpty,
+    );
+  });
+
+  test('a measured failure before upload traces its category', () async {
+    final h = await _harness();
+    h.session.results = _everyType(TypeFetchOutcome.failed);
+
+    final outcome = await h.service.connect();
+
+    expect(outcome, isA<SyncFailed>());
+    expect(h.traceLines.last, contains('outcome=failed'));
+    expect(h.traceLines.last, contains('reason=no_data'));
+    expect(
+      h.traceLines.where((line) => line.contains('part_receipt')),
+      isEmpty,
+    );
+  });
 
   group('run outcomes', () {
     test(
@@ -630,6 +967,13 @@ void main() {
         expect(accepted.partial, isTrue);
         expect(accepted.missingTypes[_stressKey], TypeFetchOutcome.badPage);
         expect(h.repository.requests, hasLength(1));
+        expect(
+          h.traceLines.firstWhere(
+            (line) => line.contains('event=part_receipt'),
+          ),
+          contains('receipt=partial'),
+        );
+        expect(h.traceLines.last, contains('partial=true'));
         final body = _bodyText(h.repository.requests.single.body);
         expect(
           body,
@@ -1233,24 +1577,22 @@ void main() {
       },
     );
 
-    test('unavailable coverage falls back to the 20-day window', () async {
+    test('unavailable coverage fails the run without fetching history', () async {
       final h = await _harness();
-      await h.auth.markSetupPending();
+      h.coverage = () async => throw StateError('coverage unreachable');
 
-      await h.service.connect();
+      final outcome = await h.service.connect();
 
-      final expected = h.now.subtract(
-        const Duration(days: initialSyncBackfillDays),
+      expect(
+        (outcome as SyncFailed).message,
+        'Sync failed: the server coverage could not be read. Try again.',
       );
-      for (final since
-          in h.link.sinceByCode.entries
-              .where((e) => e.key != 0x2C)
-              .map((e) => e.value)) {
-        expect(
-          since.difference(expected).abs(),
-          lessThan(const Duration(minutes: 1)),
-        );
-      }
+      expect(h.session.connects, 0);
+      expect(h.repository.requests, isEmpty);
+      expect(
+        h.traceLines.singleWhere((l) => l.contains('event=run_end')),
+        contains('reason=coverage_unavailable'),
+      );
     });
 
     group('connectForSetup', () {
@@ -1448,6 +1790,7 @@ void main() {
 
       expect(h.repository.requests, hasLength(1));
       expect(h.service.hasPendingUpload, isFalse);
+      expect(h.traceLines, contains(contains('trigger=automatic')));
     });
 
     test('with Wi-Fi only off mobile data uploads', () async {
@@ -2615,6 +2958,7 @@ void main() {
 
         await again.retryLastUpload();
 
+        expect(h.traceLines, contains(contains('trigger=retry_upload')));
         final heart = again.kinds.value.entryOf(SyncKind.heartRate);
         expect(heart.status, SyncKindStatus.done);
         expect(heart.rows, 5);
@@ -2631,6 +2975,11 @@ void main() {
       final outcome = await h.service.connect() as SyncFailed;
 
       expect(outcome.cause, SyncFailureCause.linkDropped);
+      expect(h.traceLines.last, contains('reason=link_dropped'));
+      expect(
+        h.traceLines.firstWhere((line) => line.contains('kind=0x2C')),
+        contains('outcome=failed'),
+      );
       final kinds = h.service.kinds.value;
       expect(entryOf(h, SyncKind.strapStats).status, SyncKindStatus.failed);
       expect(
@@ -2648,6 +2997,22 @@ void main() {
       final outcome = await h.service.connect() as SyncFailed;
 
       expect(outcome.cause, SyncFailureCause.bandBusy);
+      expect(outcome.heldBy, isNull);
+      expect(h.traceLines.last, contains('reason=band_busy'));
+    });
+
+    test('a sync refused by another strap operation is a busy strap', () async {
+      final h = await _harness();
+      final live = await h.band.open(BandSessionOp.liveHr);
+
+      final outcome = await h.service.connect() as SyncFailed;
+
+      expect(outcome.cause, SyncFailureCause.bandBusy);
+      expect(outcome.message, 'Stop live HR before syncing');
+      expect(outcome.heldBy, BandSessionOp.liveHr);
+      expect(h.traceLines.last, contains('reason=busy'));
+      live.release();
+      expect(_op(h), BandSessionOp.none);
     });
 
     test('a health settings failure says so', () async {
@@ -2658,6 +3023,7 @@ void main() {
       final outcome = await h.service.connect() as SyncFailed;
 
       expect(outcome.cause, SyncFailureCause.strapSettings);
+      expect(h.traceLines.last, contains('reason=settings'));
     });
   });
 
@@ -3309,6 +3675,149 @@ void main() {
     );
   });
 
+  group('one-off workout relink', () {
+    final stored = DateTime.utc(2026, 12, 15, 15, 32, 47);
+    final workout = DateTime.utc(2026, 12, 8, 15, 28, 54);
+    final key = SyncClocksStorage.workoutRelinkDoneKey;
+
+    /// The server holds equal 05/06 marks, as after the phone E2E.
+    Future<_Harness> relinkHarness({DateTime? stampDetail}) async {
+      final h = await _harness();
+      h.now = DateTime.utc(2026, 12, 19, 10);
+      h.coverage = () async => SyncCoverage(
+        hasData: true,
+        types: {for (final c in SyncCoverage.measuredTypeCodes) c: null},
+        cursors: {'0x05': stored, '0x06': stored},
+      );
+      return h;
+    }
+
+    /// A strap holding one workout; records each 0x05 START it is asked for.
+    List<DateTime> strapWith(_Harness h, DateTime stamp) {
+      final asked = <DateTime>[];
+      var served = false;
+      h.session.results = {};
+      h.session.onLink = (link) {
+        link.exchange = (code, since) async {
+          if (code == 0x05) {
+            asked.add(since);
+            if (served || since.isAfter(workout)) return _result(const []);
+            served = true;
+            return (
+              raw: _workoutSummary(workout),
+              expected: 1,
+              outcome: TypeFetchOutcome.complete,
+              roundStart: workout,
+              roundSegments: const <SyncPageAnchor>[],
+            );
+          }
+          return (
+            raw: _workoutDetail(stamp),
+            expected: 1,
+            outcome: TypeFetchOutcome.complete,
+            roundStart: stamp,
+            roundSegments: const <SyncPageAnchor>[],
+          );
+        };
+      };
+      return asked;
+    }
+
+    IngestResult answer(
+      SyncUploadRequest request, {
+      int unmatched = 0,
+      IngestStatus detail = IngestStatus.accepted,
+    }) => IngestResult(
+      sessionId: request.sessionId,
+      complete: true,
+      types: {
+        '0x05': const IngestTypeResult(
+          code: '0x05',
+          status: IngestStatus.accepted,
+          dropped: 0,
+        ),
+        '0x06': IngestTypeResult(
+          code: '0x06',
+          status: detail,
+          dropped: 0,
+          warnings: [
+            if (unmatched > 0)
+              'unmatched_workout_detail offset=0 count=$unmatched',
+          ],
+        ),
+      },
+    );
+
+    test('reads from history START once and keeps the marks equal', () async {
+      final h = await relinkHarness();
+      final asked = strapWith(h, workout);
+      h.repository.respond = (request) => answer(request);
+
+      await h.service.connect();
+
+      expect(asked.first, historyStart);
+      final body = _bodyText(h.repository.requests.single.body);
+      final mark = stored.toIso8601String();
+      expect(
+        RegExp('"cursor":"$mark"').allMatches(body),
+        hasLength(2),
+        reason: 'both entries carry the stored mark, never below it',
+      );
+      expect(
+        body,
+        contains('"workoutTrackId":${workout.millisecondsSinceEpoch ~/ 1000}'),
+      );
+      expect(testSettings.getString(key), isNotNull);
+    });
+
+    test('a set flag resumes from the shared mark less the overlap', () async {
+      final h = await relinkHarness();
+      await SyncClocksStorage(testSettings).saveWorkoutRelinkDone(h.now);
+      final asked = strapWith(h, workout);
+
+      await h.service.connect();
+
+      expect(asked.first, stored.subtract(const Duration(minutes: 60)));
+    });
+
+    test(
+      'pages the server leaves unmatched still set it; a re-read cannot '
+      'link them',
+      () async {
+        // Phone E2E: two stub pages matched zero-length summaries, which the
+        // server drops; it reports those pages unmatched on every re-read.
+        final h = await relinkHarness();
+        strapWith(h, workout);
+        h.repository.respond = (request) => answer(request, unmatched: 2);
+
+        await h.service.connect();
+
+        expect(testSettings.getString(key), isNotNull);
+      },
+    );
+
+    test('a partial 0x06 receipt leaves the flag unset', () async {
+      final h = await relinkHarness();
+      strapWith(h, workout);
+      h.repository.respond = (request) =>
+          answer(request, detail: IngestStatus.partial);
+
+      await h.service.connect();
+
+      expect(testSettings.getString(key), isNull);
+    });
+
+    test('a refused upload leaves the flag unset', () async {
+      final h = await relinkHarness();
+      strapWith(h, workout);
+      h.repository.error = Exception('offline');
+
+      await h.service.connect();
+
+      expect(testSettings.getString(key), isNull);
+    });
+  });
+
   group('whole-sync clocks', () {
     test(
       'a full success sets the last sync, keeps it across a restart',
@@ -3470,23 +3979,461 @@ void main() {
       },
     );
 
+    test('a battery cache write failure does not stop the upload', () async {
+      final h = await _harness(
+        auth: _BatteryFails(store: MemoryStore(), settings: testSettings),
+      );
+
+      final outcome = await h.service.connect();
+
+      expect(outcome, isA<SyncAccepted>());
+      expect(h.repository.requests, hasLength(1));
+      expect(h.service.run.value.phase, SyncPhase.idle);
+      expect(pulling(h), isFalse);
+      expect(h.service.lastError.value, isNull);
+    });
+  });
+
+  group('manual sync policy', () {
+    test('a manual request 30 s after a success still checks the delta', () async {
+      final h = await _harness();
+      h.session.results = _everyType(TypeFetchOutcome.complete);
+      expect(await h.service.manualSync(), isA<SyncNothingNew>());
+      final coverageReads = h.coverageFetches;
+      expect(h.repository.requests, isEmpty);
+
+      h.now = h.now.add(const Duration(seconds: 30));
+      // The link stays open after the first run; change its results in place.
+      h.session.results[_hr] = _result(const [5, 6, 7]);
+      final outcome = await h.service.manualSync();
+
+      expect(outcome, isA<SyncAccepted>());
+      expect(h.repository.requests, hasLength(1));
+      expect(h.coverageFetches, coverageReads + 1);
+      expect(
+        h.traceLines.where((line) => line.contains('trigger=manual')),
+        hasLength(2),
+      );
+    });
+
+    test('concurrent manual requests share one run', () async {
+      final h = await _harness();
+      h.repository.gate = Completer<void>();
+      final first = h.service.manualSync();
+      await h.repository.started.future;
+      final second = h.service.manualSync();
+      h.repository.gate!.complete();
+
+      expect(await first, isA<SyncAccepted>());
+      expect(await second, same(await first));
+      expect(
+        h.traceLines.where((line) => line.contains('event=run_start')),
+        hasLength(1),
+      );
+      expect(h.repository.requests, hasLength(1));
+    });
+
     test(
-      'an unexpected error after the fetch leaves the run idle and frees the guard',
+      'a manual request during an automatic run waits, then checks the delta',
       () async {
-        final h = await _harness(
-          auth: _BatteryFails(store: MemoryStore(), settings: testSettings),
+        final h = await _harness();
+        await h.auth.saveLastFetchAt(
+          h.now.subtract(const Duration(minutes: 16)),
         );
+        h.repository.gate = Completer<void>();
+        final automatic = h.service.scheduleAutoConnect();
+        await h.repository.started.future;
+        final manual = h.service.manualSync();
+        h.repository.gate!.complete();
+        await automatic;
 
-        final outcome = await h.service.connect();
-
-        expect(outcome, isA<SyncFailed>());
-        expect(h.service.run.value.phase, SyncPhase.idle);
-        expect(pulling(h), isFalse);
-        final again = await h.service.connect() as SyncFailed;
-        expect(again.message, isNot(contains('Wait for the current sync')));
+        expect(await manual, isA<SyncAccepted>());
+        final starts = h.traceLines
+            .where((line) => line.contains('event=run_start'))
+            .toList();
+        expect(starts, hasLength(2));
+        expect(starts[0], contains('trigger=automatic'));
+        expect(starts[1], contains('trigger=manual'));
+        expect(h.repository.requests, hasLength(2));
+        expect(_op(h), BandSessionOp.none);
       },
     );
+
+    test('Bluetooth off arms one run and resumes when it is on', () async {
+      final radio = FakeBandRadio(BandRadioState.off);
+      final h = await _harness(radio: radio);
+
+      final refused = await h.service.manualSync();
+
+      expect(refused, isA<SyncFailed>());
+      expect((refused as SyncFailed).cause, SyncFailureCause.bluetoothOff);
+      expect(h.service.run.value.outcome, isNull);
+      expect(h.traceLines.last, contains('reason=radio_off'));
+      expect(h.coverageFetches, 0);
+      expect(h.session.connects, 0);
+
+      final ended = Completer<void>();
+      final listening = h.service.run.listen((run) {
+        if (run.hasEnded && !ended.isCompleted) ended.complete();
+      });
+      addTearDown(listening.cancel);
+      radio.emit(BandRadioState.ready);
+      await ended.future;
+
+      expect(h.service.run.value.outcome, isA<SyncAccepted>());
+      expect(h.coverageFetches, 1);
+      expect(h.repository.requests, hasLength(1));
+    });
+
+    test('a missing permission is explained and stays retryable', () async {
+      final radio = FakeBandRadio(BandRadioState.permissionMissing);
+      final h = await _harness(radio: radio);
+
+      final refused = await h.service.manualSync();
+
+      expect(refused, isA<SyncFailed>());
+      expect(
+        (refused as SyncFailed).cause,
+        SyncFailureCause.permissionMissing,
+      );
+      expect(refused.message, contains('Allow Nearby'));
+      expect(h.traceLines.last, contains('reason=permission_missing'));
+      expect(h.repository.requests, isEmpty);
+
+      radio.state = BandRadioState.ready;
+      expect(await h.service.manualSync(), isA<SyncAccepted>());
+    });
+
+    test('a cancelled connect releases the lease and keeps pairing', () async {
+      final h = await _harness();
+      h.session.connectStarted = Completer<void>();
+      h.session.connectGate = Completer<void>();
+
+      final running = h.service.manualSync();
+      await h.session.connectStarted!.future;
+      expect(_op(h), BandSessionOp.sync);
+      await h.band.disconnect();
+      h.session.connectGate!.complete();
+      final outcome = await running;
+
+      expect(outcome, isA<SyncFailed>());
+      final failed = outcome as SyncFailed;
+      expect(failed.cause, SyncFailureCause.cancelled);
+      expect(failed.message, contains('interrupted'));
+      expect(_op(h), BandSessionOp.none);
+      expect(await h.auth.hasKey(), isTrue);
+      expect(await h.auth.readMac(), 'AA:BB:CC:DD:EE:FF');
+    });
+
+    test('a dismissed Bluetooth request never runs', () async {
+      final radio = FakeBandRadio(BandRadioState.off);
+      final h = await _harness(radio: radio);
+      await h.service.manualSync();
+
+      h.service.cancelManualResume();
+      radio.emit(BandRadioState.ready);
+      await pumpEventQueue();
+
+      expect(h.coverageFetches, 0);
+      expect(h.repository.requests, isEmpty);
+      expect(h.session.connects, 0);
+    });
+
+    test(
+      'an explicit disconnect during a fetch releases the lease, keeps pairing',
+      () async {
+        final h = await _harness();
+        final gate = Completer<void>();
+        final fetchStarted = Completer<void>();
+        h.session.onLink = (link) {
+          link.fetchGate = gate.future;
+          link.onFetch = (_) {
+            if (!fetchStarted.isCompleted) fetchStarted.complete();
+          };
+        };
+
+        final running = h.service.manualSync();
+        await fetchStarted.future;
+        expect(_op(h), BandSessionOp.sync);
+        await h.band.disconnect();
+        gate.complete();
+        final outcome = await running;
+
+        expect(outcome, isA<SyncFailed>());
+        expect((outcome as SyncFailed).cause, SyncFailureCause.linkDropped);
+        expect(_op(h), BandSessionOp.none);
+        expect(await h.auth.hasKey(), isTrue);
+        expect(await h.auth.readMac(), 'AA:BB:CC:DD:EE:FF');
+        expect(h.service.hasPendingUpload, isFalse);
+        expect(h.repository.requests, isEmpty);
+      },
+    );
+
+    test('a refused manual request keeps the saved upload for Retry', () async {
+      final radio = FakeBandRadio(BandRadioState.ready);
+      final h = await _harness(radio: radio);
+      h.repository.error = TimeoutException('no answer');
+      await h.service.connect();
+      expect(h.service.hasPendingUpload, isTrue);
+
+      radio.state = BandRadioState.off;
+      final refused = await h.service.manualSync();
+      expect((refused as SyncFailed).cause, SyncFailureCause.bluetoothOff);
+      expect(h.service.hasPendingUpload, isTrue);
+      final saved = await h.store.load();
+      expect(saved, isNotEmpty);
+
+      h.repository.error = null;
+      radio.state = BandRadioState.ready;
+      expect(await h.service.manualSync(), isA<SyncAccepted>());
+      expect(h.service.hasPendingUpload, isFalse);
+    });
+
+    test(
+      'an automatic run that starts during the radio read is joined, not refused',
+      () async {
+        final radio = _GatedRadio(BandRadioState.ready);
+        final h = await _harness(radio: radio);
+        await h.auth.saveLastFetchAt(
+          h.now.subtract(const Duration(minutes: 16)),
+        );
+        radio.gate = Completer<void>();
+        radio.reading = Completer<void>();
+        final manual = h.service.manualSync();
+        await radio.reading!.future;
+
+        h.repository.gate = Completer<void>();
+        final automatic = h.service.scheduleAutoConnect();
+        await h.repository.started.future;
+        radio.gate!.complete();
+        await pumpEventQueue();
+        radio.gate = null;
+        h.repository.gate!.complete();
+        await automatic;
+        final outcome = await manual;
+
+        expect(outcome, isA<SyncAccepted>());
+        expect(h.service.lastError.value, isNull);
+        final starts = h.traceLines
+            .where((line) => line.contains('event=run_start'))
+            .toList();
+        expect(starts, hasLength(2));
+        expect(starts[0], contains('trigger=automatic'));
+        expect(starts[1], contains('trigger=manual'));
+        expect(h.repository.requests, hasLength(2));
+      },
+    );
+
+    test(
+      'a Bluetooth refusal never opens a trace over a run that started in the gap',
+      () async {
+        final radio = _GatedRadio(BandRadioState.ready);
+        final h = await _harness(radio: radio);
+        await h.auth.saveLastFetchAt(
+          h.now.subtract(const Duration(minutes: 16)),
+        );
+        radio.gate = Completer<void>();
+        radio.reading = Completer<void>();
+        final manual = h.service.manualSync();
+        await radio.reading!.future;
+
+        h.repository.gate = Completer<void>();
+        final automatic = h.service.scheduleAutoConnect();
+        await h.repository.started.future;
+        radio.gate!.complete();
+        await pumpEventQueue();
+        radio.gate = null;
+        // The phone's radio goes off while the run is in flight: the manual
+        // request rereads it once the run ends.
+        radio.state = BandRadioState.off;
+        h.repository.gate!.complete();
+        await automatic;
+        final refused = await manual;
+
+        expect((refused as SyncFailed).cause, SyncFailureCause.bluetoothOff);
+        final firstRun = h.traceLines
+            .where((line) => line.startsWith('sync run=1 '))
+            .toList();
+        expect(
+          firstRun.last,
+          contains('event=run_end outcome=accepted'),
+          reason: 'the in-flight run closes its own trace',
+        );
+        expect(
+          h.traceLines.where((line) => line.contains('reason=radio_off')),
+          hasLength(1),
+        );
+        expect(
+          h.traceLines.indexWhere((line) => line.contains('radio_off')),
+          greaterThan(h.traceLines.indexOf(firstRun.last)),
+          reason: 'the refusal is traced after the run it waited for',
+        );
+        expect(h.service.lastError.value, contains('Bluetooth'));
+      },
+    );
+
+    test(
+      'turning Bluetooth on with the radio still off arms one run',
+      () async {
+        final radio = _GatedRadio(BandRadioState.off);
+        final h = await _harness(radio: radio);
+
+        final answer = await h.service.turnBluetoothOnAndSync();
+
+        expect((answer as SyncFailed).cause, SyncFailureCause.bluetoothOff);
+        expect(radio.turnOns, 1);
+        expect(h.repository.requests, isEmpty);
+        expect(h.coverageFetches, 0);
+
+        final ended = Completer<void>();
+        final listening = h.service.run.listen((run) {
+          if (run.hasEnded && !ended.isCompleted) ended.complete();
+        });
+        addTearDown(listening.cancel);
+        radio.emit(BandRadioState.ready);
+        await ended.future;
+        await pumpEventQueue();
+
+        expect(
+          h.traceLines.where((line) => line.contains('event=run_start')),
+          hasLength(1),
+          reason: 'the armed resume is the only run',
+        );
+        expect(h.repository.requests, hasLength(1));
+        expect(radio.listeners, 0);
+      },
+    );
+
+    test('turning Bluetooth on with the radio already on runs once', () async {
+      final radio = _GatedRadio(BandRadioState.off)
+        ..afterTurnOn = BandRadioState.ready;
+      final h = await _harness(radio: radio);
+
+      final outcome = await h.service.turnBluetoothOnAndSync();
+      radio.emit(BandRadioState.ready);
+      await pumpEventQueue();
+
+      expect(outcome, isA<SyncAccepted>());
+      expect(
+        h.traceLines.where((line) => line.contains('event=run_start')),
+        hasLength(1),
+        reason: 'the ready signal after the request starts no second run',
+      );
+      expect(h.repository.requests, hasLength(1));
+      expect(radio.listeners, 0);
+    });
+
+    test('a real run exports every trace line unwithheld', () async {
+      final h = await _harness();
+      h.coverage = () async => throw StateError('offline');
+      await h.service.manualSync();
+      h.coverage = () async => const SyncCoverage(hasData: false, types: {});
+      h.session.results = _everyType(TypeFetchOutcome.complete);
+      h.session.results[_hr] = _result(const [5, 6, 7]);
+      h.repository.error = const ApiException(
+        type: ApiFailureType.redirect,
+        path: '/ingest',
+        statusCode: 302,
+      );
+      await h.service.manualSync();
+
+      expect(h.traceLines, isNotEmpty);
+      for (final line in h.traceLines) {
+        final summary = safeLogSummary(
+          LogRecord(
+            at: DateTime.utc(2026, 12, 19),
+            message: '[sync] $line',
+            level: LogLevel.info,
+          ),
+        );
+        expect(summary, startsWith('[sync] run='), reason: line);
+        expect(summary, isNot(contains('withheld')), reason: line);
+      }
+      expect(
+        h.traceLines.any((line) => line.contains('reason=redirect')),
+        isTrue,
+      );
+      expect(
+        h.traceLines.any(
+          (line) => line.contains('reason=coverage_unavailable'),
+        ),
+        isTrue,
+      );
+    });
+
+    test('a failed raw-only read is not an empty delta', () async {
+      final h = await _harness();
+      h.session.results = {
+        _rawOnly: _result(const [], outcome: TypeFetchOutcome.refused),
+      };
+
+      final outcome = await h.service.manualSync();
+
+      expect(outcome, isA<SyncFailed>());
+      final failed = outcome as SyncFailed;
+      expect(failed.message, contains('No data'));
+      expect(failed.missingTypes, contains('0x26'));
+      expect(h.traceLines.last, contains('reason=no_data'));
+      expect(h.traceLines.last, contains('missing=0x26'));
+      expect(h.traceLines.last, isNot(contains('nothing_new')));
+      expect(h.repository.requests, isEmpty);
+    });
   });
+}
+
+/// A workout summary page the pair parser reads: one exercise at [trackId].
+Uint8List _workoutSummary(DateTime trackId) {
+  final meta = <int>[
+    0x08,
+    ..._workoutVarint(trackId.millisecondsSinceEpoch ~/ 1000),
+    0x18,
+    92,
+  ];
+  final exercise = <int>[0x08, ..._workoutVarint(1800)];
+  return Uint8List.fromList([
+    0x00,
+    0x80,
+    0x0a,
+    0x03,
+    0x32,
+    0x2e,
+    0x31,
+    0x12,
+    meta.length,
+    ...meta,
+    0x3a,
+    exercise.length,
+    ...exercise,
+  ]);
+}
+
+/// The detail page for the workout at [timestamp].
+Uint8List _workoutDetail(DateTime timestamp) {
+  final millis = timestamp.millisecondsSinceEpoch;
+  return Uint8List.fromList([
+    0x01,
+    0x0c,
+    0x70,
+    0x73,
+    0x6d,
+    0x68,
+    for (var index = 0; index < 6; index++) (millis >> (8 * index)) & 0xff,
+    0x00,
+    0x00,
+    0x08,
+    0x03,
+  ]);
+}
+
+List<int> _workoutVarint(int value) {
+  final out = <int>[];
+  var remaining = value;
+  while (remaining >= 0x80) {
+    out.add((remaining & 0x7f) | 0x80);
+    remaining >>= 7;
+  }
+  out.add(remaining);
+  return out;
 }
 
 class _BatteryFails extends AuthKeyStorage {

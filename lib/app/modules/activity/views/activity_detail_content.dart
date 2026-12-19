@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/utils/activity_origin_copy.dart';
 import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/activity/controllers/activity_controller.dart';
@@ -67,7 +68,7 @@ class ActivityDetailContent extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          'Only the session summary was saved.',
+                          ActivityCopy.summaryOnlySaved,
                           style: TextStyle(
                             fontFamily: TdFont.fontSans,
                             fontSize: TdSize.fsCaption,
@@ -92,10 +93,10 @@ class ActivityDetailContent extends StatelessWidget {
               ),
             ],
           ),
-          const ActivityEmptyBlock(
+          ActivityEmptyBlock(
             icon: TdIcons.activity,
             title: 'Detail missing',
-            body: 'The strap logged a session, not a trace.',
+            body: controller.origin.noDetailBody,
           ),
           const TdHandNote(ActivityCopy.summaryOnly),
         ],

@@ -143,4 +143,3 @@ ApiService _demoService(Map<String, String> assets) {
     ..demo = true
     ..fixtures = FixtureStore(bundle: MemoryAssetBundle(assets));
 }
-

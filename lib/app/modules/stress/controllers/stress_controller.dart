@@ -15,6 +15,7 @@ import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
+import 'package:heliolytics/app/core/sync/manual_sync_prompt.dart';
 import 'package:heliolytics/app/modules/shell/controllers/shell_nav_controller.dart';
 
 /// The Stress page states OpenPencil draws.
@@ -140,7 +141,7 @@ class StressController extends GetxController {
   /// Connects the strap, then reloads the day whatever the run reports.
   Future<void> syncNow() async {
     try {
-      await _sync.connect();
+      await runManualSyncPromptingBluetooth(_sync);
     } catch (error) {
       AppLogger.instance.log('Stress sync failed', tag: 'stress', error: error);
     }

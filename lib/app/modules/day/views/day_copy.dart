@@ -5,4 +5,5 @@ abstract final class DayCopy {
   static const String needsProfileNote = 'load waits on you';
   static const String noActivitiesNote = 'rest is data too';
   static const String noTrendNote = 'trend warming up';
+  static const String review = 'Review';
 }

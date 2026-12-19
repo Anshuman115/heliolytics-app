@@ -23,8 +23,8 @@ class FindStrapView extends GetView<FindStrapController> {
     return Obx(() {
       final state = controller.state.value;
       return SetupWizardLayout(
-        stepLabel: 'STEP 4 OF 5',
-        activeSegment: 4,
+        stepLabel: setupStepLabel(Routes.setupScan),
+        activeSegment: SetupWizard.stepNumber(Routes.setupScan),
         onBack: () => setupBack(Routes.setupScan),
         titleLines: switch (state) {
           FindStrapState.scanning => const ['Finding', 'your strap'],

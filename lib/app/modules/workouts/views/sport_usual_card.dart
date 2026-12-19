@@ -4,12 +4,12 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/utils/sport_display.dart';
 import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/sport.dart';
 import 'package:heliolytics/app/modules/workouts/controllers/sport_chooser_controller.dart';
 import 'package:heliolytics/app/modules/workouts/views/sport_chooser_copy.dart';
-import 'package:heliolytics/app/modules/workouts/views/sport_family_grid.dart';
 
 /// The usual sports: the big one with its last workout and two one-tap tiles.
 class SportUsualCard extends StatelessWidget {
@@ -88,7 +88,11 @@ class _MainUsual extends StatelessWidget {
               color: colors.ac,
               borderRadius: BorderRadius.circular(TdSize.r17),
             ),
-            child: Icon(sportIcon(item.sport), size: 24, color: colors.onac),
+            child: Icon(
+              sportIconFor(title: item.sport.name, sportId: item.sport.id),
+              size: 24,
+              color: colors.onac,
+            ),
           ),
           Expanded(
             child: Column(
@@ -157,7 +161,11 @@ class _MiniUsual extends StatelessWidget {
         child: Row(
           spacing: TdSize.sp6,
           children: [
-            Icon(sportIcon(item.sport), size: 14, color: colors.acx),
+            Icon(
+              sportIconFor(title: item.sport.name, sportId: item.sport.id),
+              size: 14,
+              color: colors.acx,
+            ),
             Expanded(
               child: Column(
                 mainAxisSize: MainAxisSize.min,

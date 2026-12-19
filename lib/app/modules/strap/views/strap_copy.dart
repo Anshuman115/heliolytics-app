@@ -1,4 +1,7 @@
+import 'package:heliolytics/app/core/widgets/bluetooth_off_copy.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_session_lock.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/data/services/sync/sync_kinds.dart';
 import 'package:heliolytics/app/modules/strap/controllers/strap_controller.dart';
 
@@ -41,7 +44,12 @@ abstract final class StrapCopy {
   static const String strapReportsNothing = 'Strap reports nothing';
 
   static const String strapDisconnected = 'Strap disconnected';
+  static const String bluetoothOffTitle = BluetoothOffCopy.title;
+  static const String bluetoothOffSubline = BluetoothOffCopy.body;
+  static const String turnOn = BluetoothOffCopy.turnOn;
+  static const String bluetoothOffNote = 'bluetooth off';
   static const String outOfRange = 'Out of range';
+  static const String bluetoothOff = 'Bluetooth off';
   static const String syncStopped = 'Sync stopped';
   static const String cloudRejected = 'Cloud rejected';
   static const String cloudRejectedLine = 'Cloud rejected the sync.';
@@ -123,6 +131,7 @@ abstract final class StrapCopy {
     StrapPageState.strapBusy => busy,
     StrapPageState.readyNeverSynced => 'Ready to connect',
     StrapPageState.disconnected => 'Disconnected',
+    StrapPageState.bluetoothOff => bluetoothOff,
     StrapPageState.connecting => 'Connecting',
     StrapPageState.syncing => 'Syncing $progress$percent',
     StrapPageState.syncError => 'Sync error',
@@ -163,6 +172,7 @@ abstract final class StrapCopy {
     StrapPageState.statusUnavailable => 'no status',
     StrapPageState.spo2Error => 'read failed',
     StrapPageState.disconnected => outOfRange ? 'out of range' : null,
+    StrapPageState.bluetoothOff => bluetoothOffNote,
     StrapPageState.connecting => 'finding strap',
     StrapPageState.syncing when kinds =>
       kind == null ? null : 'pulling ${kind.label.toLowerCase()}',
@@ -179,15 +189,26 @@ abstract final class StrapCopy {
   };
 
   /// The warning line under the hero's status row, when OpenPencil draws one.
-  static String? heroNote(StrapPageState state) => switch (state) {
-    StrapPageState.syncError => syncFailedNote,
-    StrapPageState.linkDropped => triesAgain,
-    StrapPageState.syncInterrupted => lastBatteryReading,
-    StrapPageState.syncFailed => noNewExport,
-    StrapPageState.settingsFailed => showingLastSettings,
-    StrapPageState.strapBusy => waitForCollection,
-    _ => null,
-  };
+  /// [heldBy] is the operation that refused the sync; live HR says its own
+  /// line in the notice, so the hero repeats nothing.
+  static String? heroNote(StrapPageState state, {BandSessionOp? heldBy}) =>
+      switch (state) {
+        StrapPageState.syncError => syncFailedNote,
+        StrapPageState.linkDropped => triesAgain,
+        StrapPageState.syncInterrupted => lastBatteryReading,
+        StrapPageState.syncFailed => noNewExport,
+        StrapPageState.settingsFailed => showingLastSettings,
+        StrapPageState.strapBusy when heldBy == BandSessionOp.liveHr => null,
+        StrapPageState.strapBusy => waitForCollection,
+        _ => null,
+      };
+
+  /// The line under `Strap unavailable`: the lock's own reason when live HR
+  /// holds the strap, else a collection already running.
+  static String busyLine(BandSessionOp? heldBy) =>
+      heldBy == BandSessionOp.liveHr
+      ? blockedReason(BandSessionOp.sync, BandSessionOp.liveHr)!
+      : collectionRunning;
 
   /// The one-line error under the hero's status row.
   static const String syncFailedNote = cloudRejectedLine;
@@ -211,6 +232,7 @@ abstract final class StrapCopy {
   static String primary(StrapPageState state) => switch (state) {
     StrapPageState.readyNeverSynced => connect,
     StrapPageState.disconnected => reconnect,
+    StrapPageState.bluetoothOff => turnOn,
     StrapPageState.connecting => 'Connecting',
     StrapPageState.syncing => 'Syncing',
     StrapPageState.syncError || StrapPageState.linkDropped => retrySync,
@@ -251,6 +273,7 @@ abstract final class StrapCopy {
   static String syncEntry(StrapPageState state) => switch (state) {
     StrapPageState.connecting ||
     StrapPageState.disconnected ||
+    StrapPageState.bluetoothOff ||
     StrapPageState.readyNeverSynced ||
     StrapPageState.keyRequired => syncProgressEntry,
     _ => syncDetailsEntry,

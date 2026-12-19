@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/td_card.dart';
+import 'package:heliolytics/app/core/utils/sport_display.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/week_summary.dart';
 import 'package:heliolytics/app/modules/today/controllers/your_week_controller.dart';
@@ -153,7 +154,7 @@ class _DayRow extends StatelessWidget {
                         ),
                         if (recorded && sport != null)
                           Icon(
-                            _sportIcon(sport!),
+                            sportIconFor(title: sport!),
                             size: TdSize.sp12,
                             color: td.acx,
                           ),
@@ -199,16 +200,5 @@ class _DayRow extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  /// OpenPencil draws footprints for runs and walks, a bike for rides and a dumbbell
-  /// for strength work.
-  static IconData _sportIcon(String name) {
-    final lower = name.toLowerCase();
-    const rides = ['ride', 'bike', 'cycl', 'spin'];
-    if (rides.any(lower.contains)) return TdIcons.bike;
-    const strength = ['weight', 'strength', 'gym', 'lift'];
-    if (strength.any(lower.contains)) return TdIcons.dumbbell;
-    return TdIcons.footprints;
   }
 }

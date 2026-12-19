@@ -98,16 +98,13 @@ class TodayWindDownCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.end,
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Transform.translate(
-          offset: const Offset(0, TdSize.sp12 + TdSize.sp1),
-          child: Text(
-            '${minutes ?? 0}',
-            style: todaySans(
-              size: TdSize.fsNum84,
-              weight: TdWeight.fwBold,
-              color: td.ink,
-              height: 1,
-            ),
+        Text(
+          '${minutes ?? 0}',
+          style: todaySans(
+            size: TdSize.fsNum84,
+            weight: TdWeight.fwBold,
+            color: td.ink,
+            height: 1,
           ),
         ),
         Column(

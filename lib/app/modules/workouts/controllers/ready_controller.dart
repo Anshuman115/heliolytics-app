@@ -223,7 +223,14 @@ class ReadyController extends GetxController {
     _liveWorker = ever(_liveHr.state, (value) => live.value = value);
     _batteryWorker = ever(_band.batteryStatus, _applyBatteryStatus);
     _applyBatteryStatus(_band.batteryStatus.value);
-    unawaited(startLive());
+    // The page builds this controller lazily, inside a build. Strap state
+    // writes from here would mark other widgets dirty mid-build and throw, so
+    // the first start waits for the build to finish.
+    unawaited(
+      Future<void>.microtask(() {
+        if (!isClosed) return startLive();
+      }),
+    );
     unawaited(load());
   }
 

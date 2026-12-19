@@ -17,15 +17,29 @@ import 'package:heliolytics/app/routes/app_routes.dart';
 /// Pops when that step is the route below; otherwise (a cold start resumed
 /// here, or the gate replaced the stack) it replaces [route] with it. The
 /// setup gate keeps the step open instead of sending the user forward again.
+///
+/// A deliberate re-pair opened from Strap leaves the wizard there instead of
+/// walking its steps backwards: Back keeps the one Home below Strap and never
+/// sends a paired phone into key entry.
 void setupBack(String route) {
   final previous = SetupWizard.before(route);
+  final below = Get.previousRoute;
+  final canPop = Get.key.currentState?.canPop() ?? false;
+  if (canPop && below == Routes.strap && route == SetupWizard.first) {
+    Get.back<void>();
+    return;
+  }
   Get.find<SetupStateService>().backTo = previous;
-  if (Get.previousRoute == previous && Get.key.currentState!.canPop()) {
+  if (below == previous && canPop) {
     Get.back<void>();
   } else {
     unawaited(Get.offNamed<void>(previous));
   }
 }
+
+/// The wizard header text for the setup step at [route]: `STEP 3 OF 6`.
+String setupStepLabel(String route) =>
+    'STEP ${SetupWizard.stepNumber(route)} OF ${SetupWizard.stepCount}';
 
 /// The frame every setup step shares: wizard header, progress, title, body
 /// and the CTA slot.
@@ -52,7 +66,7 @@ class SetupWizardLayout extends StatelessWidget {
        activeSegment = 0,
        onBack = null;
 
-  /// `SETUP` on Welcome, `STEP 1 OF 5` on About you. Null with [backBar].
+  /// `SETUP` on Welcome, `STEP 1 OF 6` on About you. Null with [backBar].
   final String? stepLabel;
 
   /// Back to the previous step, from the wizard header and the system back
@@ -151,12 +165,7 @@ class _WizardHeader extends StatelessWidget {
     );
     return Padding(
       padding: onBack == null
-          ? const EdgeInsets.fromLTRB(
-              TdSize.sp6,
-              TdSize.sp4,
-              TdSize.sp6,
-              0,
-            )
+          ? const EdgeInsets.fromLTRB(TdSize.sp6, TdSize.sp4, TdSize.sp6, 0)
           : const EdgeInsets.fromLTRB(0, 0, TdSize.sp6, 0),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -225,7 +234,7 @@ class _Progress extends StatelessWidget {
       child: Row(
         spacing: TdSize.sp6,
         children: [
-          for (var i = 0; i < 5; i++)
+          for (var i = 0; i < SetupWizard.stepCount; i++)
             Expanded(
               child: Container(
                 height: TdSize.sp5,

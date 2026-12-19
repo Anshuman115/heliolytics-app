@@ -30,6 +30,24 @@ class ProfileService extends ApiService {
 
   static const String profilePath = '/api/profile';
 
+  final StreamController<void> _changes = StreamController<void>.broadcast();
+
+  /// Fires after the server accepted a profile the owner edited. The startup
+  /// upload of the phone copy is not an edit and does not fire it.
+  Stream<void> get changes => _changes.stream;
+
+  @override
+  void onClose() {
+    unawaited(_changes.close());
+    super.onClose();
+  }
+
+  /// A profile read lets every caller reach the server: the newer of two
+  /// replies decides whether the copy on screen is live or the phone's, so
+  /// reads must not be merged.
+  @override
+  bool get shareReads => false;
+
   /// True while the profile on screen is the phone copy, because the last
   /// read could not reach the server. Any later live reply clears it.
   final RxBool showingPhoneCopy = false.obs;
@@ -101,7 +119,7 @@ class ProfileService extends ApiService {
     try {
       final profile = await _phone.readProfile();
       if (profile == null) return;
-      await submitProfile(profile);
+      await submitProfile(profile, notify: false);
     } catch (error) {
       AppLogger.instance.log(
         'Phone profile upload failed',
@@ -111,11 +129,18 @@ class ProfileService extends ApiService {
     }
   }
 
-  Future<void> submitProfile(UserProfile profile) async {
+  Future<void> submitProfile(UserProfile profile, {bool notify = true}) async {
     final request = await buildJsonPut(profilePath, profile.toWireJson());
     final response = await send(request);
-    if (response.statusCode == 204) return;
+    if (response.statusCode == 204) {
+      if (notify) _announceChange();
+      return;
+    }
     throw ApiException.forResponse(path: profilePath, response: response);
+  }
+
+  void _announceChange() {
+    if (!_changes.isClosed) _changes.add(null);
   }
 
   /// Stores the three preference fields the Preferences screen edits, alone,
@@ -133,7 +158,10 @@ class ProfileService extends ApiService {
       'weekStart': weekStart,
     });
     final response = await send(request);
-    if (response.statusCode == 204) return;
+    if (response.statusCode == 204) {
+      _announceChange();
+      return;
+    }
     throw ApiException.forResponse(path: profilePath, response: response);
   }
 
@@ -145,7 +173,10 @@ class ProfileService extends ApiService {
       'sleepNeedMin': sleepNeedMin,
     });
     final response = await send(request);
-    if (response.statusCode == 204) return;
+    if (response.statusCode == 204) {
+      _announceChange();
+      return;
+    }
     throw ApiException.forResponse(path: profilePath, response: response);
   }
 
@@ -167,7 +198,10 @@ class ProfileService extends ApiService {
       'sleepNeedMin': sleepNeedMin,
     });
     final response = await send(request);
-    if (response.statusCode == 204) return;
+    if (response.statusCode == 204) {
+      _announceChange();
+      return;
+    }
     throw ApiException.forResponse(path: profilePath, response: response);
   }
 }

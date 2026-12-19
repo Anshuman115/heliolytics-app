@@ -161,7 +161,7 @@ Future<void> main() async {
       auth: auth,
       band: band,
       onboardingDone: await userProfile.isOnboardingComplete(),
-      hasKey: await auth.hasKey(),
+      hasKey: await readHasKeyAtBoot(auth),
       coldStartResume: await strapSetupResume(auth),
     ),
     permanent: true,
@@ -208,7 +208,7 @@ Future<void> main() async {
       reconcileWithinSession: strapHealthConfig.reconcileWithinSession,
       fetchCoverage: syncService.fetchCoverage,
       repository: () => syncService,
-      afterUpload: dailyBundleCache.clear,
+      afterUpload: dailyBundleCache.markAllStale,
       pendingStore: FilePendingUploadStore(
         metadata: store,
         baseDirectory: getApplicationSupportDirectory,
@@ -400,6 +400,12 @@ GetMaterialApp buildApp({required ThemeMode themeMode, Widget? home}) {
   return GetMaterialApp(
     title: 'Heliolytics',
     debugShowCheckedModeBanner: false,
+    builder: (context, child) => DefaultTextHeightBehavior(
+      textHeightBehavior: const TextHeightBehavior(
+        leadingDistribution: TextLeadingDistribution.even,
+      ),
+      child: child!,
+    ),
     theme: themes.light,
     darkTheme: themes.dark,
     themeMode: themeMode,

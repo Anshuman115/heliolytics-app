@@ -9,18 +9,18 @@ import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 /// in-screen notice the live workout draws above its controls.
 enum TdToastSize { regular, compact, card }
 
-/// A dark pill above the nav with an icon and a label. Visual only.
+/// A dark pill above the nav with an optional icon and a label. Visual only.
 class TdToast extends StatelessWidget {
   const TdToast({
     super.key,
-    required this.icon,
+    this.icon,
     required this.label,
     this.size = TdToastSize.regular,
     this.iconColor,
     this.action,
   });
 
-  final IconData icon;
+  final IconData? icon;
   final String label;
   final TdToastSize size;
 
@@ -55,12 +55,14 @@ class TdToast extends StatelessWidget {
       child: Row(
         mainAxisSize: compact ? MainAxisSize.min : MainAxisSize.max,
         children: [
-          Icon(
-            icon,
-            size: compact ? 15 : (card ? 18 : 16),
-            color: iconColor ?? colors.ac,
-          ),
-          const SizedBox(width: TdSize.sp8),
+          if (icon != null) ...[
+            Icon(
+              icon,
+              size: compact ? 15 : (card ? 18 : 16),
+              color: iconColor ?? colors.ac,
+            ),
+            const SizedBox(width: TdSize.sp8),
+          ],
           if (action == null)
             Text(
             label,

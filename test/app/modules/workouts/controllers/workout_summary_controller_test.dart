@@ -179,21 +179,24 @@ void main() {
   });
 
   group('getters', () {
-    test('sport 223 and an unknown id use the shared sport naming rule', () async {
-      final strap = await _loaded(
-        WorkoutSummaryHarness(
-          detail: workoutSummaryDetail(sportType: 223, sportName: ''),
-        ),
-      );
-      final unknown = await _loaded(
-        WorkoutSummaryHarness(
-          detail: workoutSummaryDetail(sportType: 9999, sportName: ''),
-        ),
-      );
+    test(
+      'sport 223 and an unknown id use the shared sport naming rule',
+      () async {
+        final strap = await _loaded(
+          WorkoutSummaryHarness(
+            detail: workoutSummaryDetail(sportType: 223, sportName: ''),
+          ),
+        );
+        final unknown = await _loaded(
+          WorkoutSummaryHarness(
+            detail: workoutSummaryDetail(sportType: 9999, sportName: ''),
+          ),
+        );
 
-      expect(strap.sportName, 'Activity');
-      expect(unknown.sportName, 'Activity 9999');
-    });
+        expect(strap.sportName, 'Activity');
+        expect(unknown.sportName, 'Activity 9999');
+      },
+    );
 
     test('served values pass through with their labels', () async {
       final harness = WorkoutSummaryHarness();
@@ -226,6 +229,16 @@ void main() {
       verify(
         () => harness.readRecovery.fetchDay(workoutSummaryDayKey),
       ).called(1);
+    });
+
+    test('the served recovery window wins over the detail hours', () async {
+      final controller = await _loaded(
+        WorkoutSummaryHarness(
+          detail: workoutSummaryDetail(recoveryHours: 12),
+          servedWindow: 22,
+        ),
+      );
+      expect(controller.recoveryHours, 22);
     });
 
     test('absent labels stay null', () async {
@@ -455,18 +468,22 @@ void main() {
       expect(controller.calories, 412);
       expect(controller.avgHr, 148);
       expect(controller.maxHr, 176);
-      expect(
-        controller.splits?.map((split) => split.sec),
-        [440, 432, 425, 418, 412, 406],
-      );
-      expect(
-        controller.splits?.map((split) => split.zone),
-        [3, 3, 3, 4, 4, 5],
-      );
-      expect(
-        controller.zones.map((zone) => (zone.zone, zone.sec)),
-        [(1, 185), (2, 545), (3, 965), (4, 605), (5, 185)],
-      );
+      expect(controller.splits?.map((split) => split.sec), [
+        440,
+        432,
+        425,
+        418,
+        412,
+        406,
+      ]);
+      expect(controller.splits?.map((split) => split.zone), [3, 3, 3, 4, 4, 5]);
+      expect(controller.zones.map((zone) => (zone.zone, zone.sec)), [
+        (1, 185),
+        (2, 545),
+        (3, 965),
+        (4, 605),
+        (5, 185),
+      ]);
       expect(controller.trainingLoad, isNull);
       expect(controller.hrDropBpm, isNull);
       expect(controller.compareToLast, isNull);
@@ -521,37 +538,43 @@ void main() {
   });
 
   group('phone sport id', () {
-    test('title and mind family come from the catalog sport with sportType 0', () async {
-      final controller = await _loaded(
-        WorkoutSummaryHarness(
-          detail: workoutSummaryDetail(
-            sportType: 0,
-            sportName: '',
-            sportId: 'yoga',
-            distanceM: null,
+    test(
+      'title and mind family come from the catalog sport with sportType 0',
+      () async {
+        final controller = await _loaded(
+          WorkoutSummaryHarness(
+            detail: workoutSummaryDetail(
+              sportType: 0,
+              sportName: '',
+              sportId: 'yoga',
+              distanceM: null,
+            ),
           ),
-        ),
-      );
+        );
 
-      expect(controller.sportName, 'Yoga');
-      expect(controller.state, WorkoutSummaryState.mind);
-    });
+        expect(controller.sportName, 'Yoga');
+        expect(controller.state, WorkoutSummaryState.mind);
+      },
+    );
 
-    test('an elliptical reports its catalog title and indoor cardio family', () async {
-      final controller = await _loaded(
-        WorkoutSummaryHarness(
-          detail: workoutSummaryDetail(
-            sportType: 0,
-            sportName: '',
-            sportId: 'elliptical',
-            distanceM: 0,
+    test(
+      'an elliptical reports its catalog title and indoor cardio family',
+      () async {
+        final controller = await _loaded(
+          WorkoutSummaryHarness(
+            detail: workoutSummaryDetail(
+              sportType: 0,
+              sportName: '',
+              sportId: 'elliptical',
+              distanceM: 0,
+            ),
           ),
-        ),
-      );
+        );
 
-      expect(controller.sportName, 'Elliptical');
-      expect(controller.state, WorkoutSummaryState.run);
-      expect(controller.sportFamily?.name, 'indoorCardio');
-    });
+        expect(controller.sportName, 'Elliptical');
+        expect(controller.state, WorkoutSummaryState.run);
+        expect(controller.sportFamily?.name, 'indoorCardio');
+      },
+    );
   });
 }

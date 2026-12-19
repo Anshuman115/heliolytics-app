@@ -6,6 +6,7 @@ import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
+import 'package:heliolytics/app/core/utils/activity_origin.dart';
 import 'package:heliolytics/app/core/utils/sport_display.dart';
 import 'package:heliolytics/app/data/models/activity_detail.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
@@ -112,16 +113,30 @@ class WorkoutSummaryController extends GetxController {
   /// True while the toast under the page offers Undo for the deleted workout.
   final deletedToast = false.obs;
 
+  /// True while the deleted workout could not be put back; the toast offers
+  /// Close and the page does not claim the workout was restored.
+  final restoreFailed = false.obs;
+
   String? _deletedId;
   String? _deletedDayKey;
   bool _deleteUndoUsed = false;
-  bool _deleteUndoing = false;
-  bool _deleteRouteOpen = false;
+  final RxBool _deleteUndoing = false.obs;
+  final RxBool _deleteRouteOpen = false.obs;
+  final RxBool _deletedCommitted = false.obs;
   Timer? _deleteToastTimer;
+
+  /// True while the page may open the delete confirm. A committed delete, its
+  /// toast, a pending Undo and a failed restore all keep it closed.
+  bool get canDelete =>
+      !_deleteRouteOpen.value &&
+      !deletedToast.value &&
+      !_deleteUndoing.value &&
+      !_deletedCommitted.value &&
+      !restoreFailed.value;
 
   /// True while the deleted toast still offers its one Undo.
   bool get canUndoDelete =>
-      deletedToast.value && !_deleteUndoUsed && !_deleteUndoing;
+      deletedToast.value && !_deleteUndoUsed && !_deleteUndoing.value;
 
   ActivityDetail? _lastGood;
   List<HeartRateSample> _mindSamples = const [];
@@ -137,7 +152,7 @@ class WorkoutSummaryController extends GetxController {
       if (key == null || changed != key) return;
       // The delete flow owns its own refresh: keep the last good workout
       // under the Undo toast until the toast ends or Undo restores it.
-      if (_deleteRouteOpen || deletedToast.value) return;
+      if (_deleteRouteOpen.value || deletedToast.value) return;
       unawaited(load());
     });
     unawaited(load());
@@ -250,11 +265,11 @@ class WorkoutSummaryController extends GetxController {
   /// closes.
   Future<void> openDelete() async {
     final loaded = detail.value;
-    if (loaded == null) return;
+    if (loaded == null || !canDelete) return;
     final local = _localCopy;
     final clientId = local ? localClientId : null;
     if (local && clientId == null) return;
-    _deleteRouteOpen = true;
+    _deleteRouteOpen.value = true;
     final result = await Get.toNamed<Object?>(
       Routes.editWorkout,
       arguments: EditWorkoutRequest.delete(
@@ -263,7 +278,7 @@ class WorkoutSummaryController extends GetxController {
         dayKey: loaded.dayKey,
       ),
     );
-    _deleteRouteOpen = false;
+    _deleteRouteOpen.value = false;
     if (result is EditWorkoutDeleted) {
       _showDeletedToast(result);
       return;
@@ -271,7 +286,7 @@ class WorkoutSummaryController extends GetxController {
     if (!local || clientId == null) return;
     final recorder = _recorder;
     if (recorder == null || recorder.localRecording(clientId) != null) return;
-    Get.back();
+    _leaveIfCurrent(Routes.workoutSummaryLocal(clientId));
   }
 
   void _showDeletedToast(EditWorkoutDeleted deleted) {
@@ -279,31 +294,40 @@ class WorkoutSummaryController extends GetxController {
     _deletedId = deleted.id;
     _deletedDayKey = deleted.dayKey;
     _deleteUndoUsed = false;
+    _deletedCommitted.value = true;
+    restoreFailed.value = false;
     deletedToast.value = true;
-    // The workout is gone once the toast ends: leave its page rather than
-    // reload an id the server no longer serves.
     _deleteToastTimer = Timer(const Duration(seconds: 5), () {
       deletedToast.value = false;
-      Get.back<void>();
+      _deleteUndoUsed = true;
+      // The workout is gone once the toast ends: leave its page if it is
+      // still the current route, never whatever route is on top now.
+      _leaveIfCurrent(_summaryRoute);
     });
   }
 
-  /// Puts the deleted workout back once and refreshes the page.
+  /// Puts the deleted workout back once, cancels the exit timer first, and
+  /// refreshes the page. A failed restore never claims success.
   Future<bool> undoDelete() async {
     if (!canUndoDelete) return false;
     final deletedId = _deletedId;
     final deletedDay = _deletedDayKey;
     if (deletedId == null || deletedDay == null) return false;
+    _deleteToastTimer?.cancel();
+    _deleteToastTimer = null;
     _deleteUndoUsed = true;
-    _deleteUndoing = true;
+    _deleteUndoing.value = true;
     try {
       await _activities.restoreActivity(deletedId);
-      _deleteToastTimer?.cancel();
+      _deletedCommitted.value = false;
+      _activities.markChanged(deletedDay);
+      // Keep the deleted toast while the refresh runs so its listener stays
+      // suppressed; there is exactly one load.
+      await load();
       deletedToast.value = false;
+      restoreFailed.value = false;
       _deletedId = null;
       _deletedDayKey = null;
-      _activities.markChanged(deletedDay);
-      await load();
       return true;
     } catch (error) {
       AppLogger.instance.log(
@@ -311,10 +335,34 @@ class WorkoutSummaryController extends GetxController {
         tag: 'workouts',
         error: error,
       );
+      deletedToast.value = false;
+      restoreFailed.value = true;
+      _deletedId = null;
+      _deletedDayKey = null;
       return false;
     } finally {
-      _deleteUndoing = false;
+      _deleteUndoing.value = false;
     }
+  }
+
+  /// Closes the restore failure toast, then leaves this summary; the workout
+  /// stays deleted.
+  void closeRestoreFailure() {
+    restoreFailed.value = false;
+    _leaveIfCurrent(_summaryRoute);
+  }
+
+  /// The route this page was opened under, used to leave only this page. It
+  /// stays the same when a phone copy uploads and the page starts reading the
+  /// server's copy.
+  String get _summaryRoute => localClientId != null
+      ? Routes.workoutSummaryLocal(localClientId!)
+      : Routes.workoutSummary(id);
+
+  void _leaveIfCurrent(String route) {
+    if (Get.currentRoute != route) return;
+    final navigator = Get.key.currentState;
+    if (navigator != null && navigator.canPop()) navigator.pop();
   }
 
   /// Sends the phone's copy again. When the upload returns the server's id the
@@ -355,6 +403,14 @@ class WorkoutSummaryController extends GetxController {
 
   /// The phone catalog sport id, when the row or detail carries one.
   String? get sportId => detail.value?.sportId;
+
+  /// Where this workout came from, from its server id. A phone copy that has
+  /// not reached the server is a phone workout by construction.
+  ActivityOrigin get origin =>
+      activityOrigin(id: detail.value?.id, localPhoneCopy: _localCopy);
+
+  /// True while the page shows the phone's own copy of an unsaved workout.
+  bool get isLocalCopy => _localCopy;
 
   /// The strap sport type; 223 is the strap's own logged movement.
   int? get sportType => detail.value?.sportType;
@@ -397,7 +453,11 @@ class WorkoutSummaryController extends GetxController {
   /// The server's word for the training effect; null when none was served.
   String? get trainingEffectLabel => detail.value?.trainingEffectLabel;
 
-  int? get recoveryHours => detail.value?.recoveryHours;
+  int? get recoveryHours => recoveryHoursFor(
+    id: detail.value?.id,
+    detailHours: detail.value?.recoveryHours,
+    summary: recoverySummary.value,
+  );
   int? get hrDropBpm => detail.value?.hrDropBpm;
 
   /// The server's word for the heart rate drop; null when none was served.

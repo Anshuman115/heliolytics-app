@@ -145,14 +145,14 @@ void main() {
     when(
       () => trends.stressDay(_dayKey),
     ).thenAnswer((_) async => _summary(whole: 2, sleep: 1));
-    when(() => sync.connect()).thenAnswer((_) async => const SyncNothingNew());
+    when(() => sync.manualSync()).thenAnswer((_) async => const SyncNothingNew());
     final controller = newController();
     await controller.load();
     clearInteractions(trends);
 
     await controller.syncNow();
 
-    verifyInOrder([() => sync.connect(), () => trends.stressDay(_dayKey)]);
+    verifyInOrder([() => sync.manualSync(), () => trends.stressDay(_dayKey)]);
     expect(controller.pageState, StressPageState.loaded);
   });
 

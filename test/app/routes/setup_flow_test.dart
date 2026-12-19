@@ -255,7 +255,7 @@ void main() {
       () => services.band.saveAuthKey('4a9f22b1c0d38e7f5a162c9b44de10f2'),
     ).called(1);
     expect(Get.currentRoute, Routes.setupBluetooth);
-    expect(find.text('STEP 2 OF 5'), findsOneWidget);
+    expect(find.text('STEP 3 OF 6'), findsOneWidget);
   });
 
   testWidgets('the Bluetooth step sees the radio turn on after the key is saved', (

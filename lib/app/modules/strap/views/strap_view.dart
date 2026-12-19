@@ -1,5 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -13,12 +15,21 @@ import 'package:heliolytics/app/modules/strap/views/strap_header.dart';
 import 'package:heliolytics/app/modules/strap/views/strap_spo2_card.dart';
 
 /// Strap: the link, the battery, sync and the SpO2 settings.
-class StrapView extends GetView<StrapController> {
+class StrapView extends StatefulWidget {
   const StrapView({super.key});
+
+  @override
+  State<StrapView> createState() => _StrapViewState();
+}
+
+class _StrapViewState extends State<StrapView> with WidgetsBindingObserver {
+  /// How often the relative sync time is read again while the page is open.
+  static const Duration _tick = Duration(minutes: 1);
 
   /// The states OpenPencil draws in the off-day tone.
   static const Set<StrapPageState> _offTone = {
     StrapPageState.disconnected,
+    StrapPageState.bluetoothOff,
     StrapPageState.syncError,
     StrapPageState.keyRequired,
     StrapPageState.linkDropped,
@@ -29,9 +40,35 @@ class StrapView extends GetView<StrapController> {
     StrapPageState.strapBusy,
   };
 
+  Timer? _timer;
+
+  StrapController get controller => Get.find<StrapController>();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _timer = Timer.periodic(_tick, (_) => controller.tick());
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// A timer can stall while the app sleeps, so coming back reads the clock
+  /// and the last sync again.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(controller.onResumed());
+  }
+
   @override
   Widget build(BuildContext context) {
     return Obx(() {
+      final controller = this.controller;
       final state = controller.state;
       final notice = StrapNotice.of(controller);
       final toast = StrapUploadToast.of(controller);

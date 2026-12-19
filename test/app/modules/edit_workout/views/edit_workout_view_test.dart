@@ -234,7 +234,10 @@ void main() {
 
         expect(controller.pageState, EditWorkoutPageState.deleteConfirm);
         expect(find.text('Delete this workout?'), findsOneWidget);
-        expect(find.text('It leaves the cloud too.'), findsOneWidget);
+        expect(
+          find.text('Also deletes the cloud copy.\nUndo within 5 seconds.'),
+          findsOneWidget,
+        );
         expect(find.text('Delete'), findsOneWidget);
         expect(find.text('Keep it'), findsOneWidget);
         expect(find.text('Trim workout'), findsNothing);
@@ -328,6 +331,69 @@ void main() {
       },
     );
   }
+
+  testWidgets('a local copy asks to discard, not to delete the cloud', (
+    tester,
+  ) async {
+    final fixture = EditWorkoutFixture()..setUp();
+    final controller = await _pump(
+      tester,
+      EditWorkoutRequest.delete(
+        localClientId: 'local_1',
+        dayKey: editWorkoutDayKey,
+      ),
+      fixture: fixture,
+    );
+
+    expect(find.text('Discard this copy?'), findsOneWidget);
+    expect(
+      find.text('Only on this phone.\nThis can\u2019t be undone.'),
+      findsOneWidget,
+    );
+    expect(find.text('Discard'), findsOneWidget);
+    expect(find.text('Delete this workout?'), findsNothing);
+    expect(find.text('Delete'), findsNothing);
+
+    await tester.tap(find.text('Discard'));
+    await tester.pumpAndSettle();
+
+    expect(controller.deleted.value, isTrue);
+    verify(() => fixture.recorder.discard('local_1')).called(1);
+    verifyNever(() => fixture.activities.deleteActivity(any()));
+  });
+
+  testWidgets('a failed dismissal offers Retry and closes when it succeeds', (
+    tester,
+  ) async {
+    final fixture = EditWorkoutFixture()..setUp();
+    var calls = 0;
+    when(() => fixture.activities.dismissSuggestion(any())).thenAnswer((
+      _,
+    ) async {
+      calls++;
+      if (calls == 1) throw _serverError;
+    });
+    final controller = await _pump(
+      tester,
+      suggestedRequest(),
+      fixture: fixture,
+      prepare: (controller) async => controller.dismissSuggestion(),
+    );
+
+    expect(controller.pageState, EditWorkoutPageState.saveFailed);
+    expect(find.text("Couldn't dismiss"), findsOneWidget);
+    expect(find.text("Cloud didn't answer"), findsOneWidget);
+    expect(find.text('Retry'), findsNWidgets(2));
+    expect(find.text('Save again'), findsNothing);
+    expect(find.text('Not a workout'), findsOneWidget);
+
+    await tester.tap(find.text('Retry').last);
+    await tester.pumpAndSettle();
+
+    expect(calls, 2);
+    expect(controller.pageState, isNot(EditWorkoutPageState.saveFailed));
+    expect(find.text("Couldn't dismiss"), findsNothing);
+  });
 
   testWidgets(
     'dragging the start handle moves the kept range and shows the scrub',

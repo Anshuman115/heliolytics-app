@@ -132,9 +132,14 @@ void screenCaptureTests(
             debugShowCheckedModeBanner: false,
             // Open design frames are stills: a loader holds its first frame
             // so the capture settles.
-            builder: (context, child) => MediaQuery(
-              data: MediaQuery.of(context).copyWith(disableAnimations: true),
-              child: child!,
+            builder: (context, child) => DefaultTextHeightBehavior(
+              textHeightBehavior: const TextHeightBehavior(
+                leadingDistribution: TextLeadingDistribution.even,
+              ),
+              child: MediaQuery(
+                data: MediaQuery.of(context).copyWith(disableAnimations: true),
+                child: child!,
+              ),
             ),
             home: RepaintBoundary(
               key: boundaryKey,

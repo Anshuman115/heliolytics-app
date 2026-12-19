@@ -5,12 +5,12 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/utils/sport_display.dart';
 import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/sport.dart';
 import 'package:heliolytics/app/modules/workouts/controllers/sport_chooser_controller.dart';
 import 'package:heliolytics/app/modules/workouts/views/sport_chooser_copy.dart';
-import 'package:heliolytics/app/modules/workouts/views/sport_family_grid.dart';
 
 /// The row the button acts on: the selected match, else the first one.
 Sport? sportSearchChoice(SportChooserController controller) {
@@ -138,7 +138,7 @@ class _ResultRow extends StatelessWidget {
                         borderRadius: BorderRadius.circular(TdSize.rLg),
                       ),
                       child: Icon(
-                        sportIcon(sport),
+                        sportIconFor(title: sport.name, sportId: sport.id),
                         size: 17,
                         color: chosen ? colors.onac : colors.acx,
                       ),

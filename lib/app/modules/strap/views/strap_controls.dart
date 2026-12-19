@@ -44,12 +44,14 @@ class StrapPrimaryControl extends StatelessWidget {
     return TdButton(
       label: StrapCopy.primary(state),
       icon: switch (state) {
-        StrapPageState.disconnected => TdIcons.bluetooth,
+        StrapPageState.disconnected ||
+        StrapPageState.bluetoothOff => TdIcons.bluetooth,
         StrapPageState.keyRequired => TdIcons.keyRound,
         _ => TdIcons.refreshCw,
       },
       height: 56,
       onPressed: switch (state) {
+        StrapPageState.bluetoothOff => controller.turnBluetoothOn,
         StrapPageState.keyRequired => () => Get.toNamed<void>(Routes.authKey),
         StrapPageState.settingsFailed => controller.readAgain,
         StrapPageState.strapBusy => controller.retryStatus,
@@ -230,6 +232,11 @@ class StrapNotice {
       actionLabel: StrapCopy.retry,
       onAction: controller.syncNow,
     ),
+    StrapPageState.bluetoothOff => const TdBanner(
+      icon: TdIcons.bluetooth,
+      title: StrapCopy.bluetoothOffTitle,
+      subtitle: StrapCopy.bluetoothOffSubline,
+    ),
     StrapPageState.syncError => TdBanner(
       icon: TdIcons.refreshCw,
       title: StrapCopy.syncStopped,
@@ -278,10 +285,10 @@ class StrapNotice {
       title: StrapCopy.strapSettingsError,
       subtitle: StrapCopy.couldNotReadSettingsLine,
     ),
-    StrapPageState.strapBusy => const _FailureNotice(
+    StrapPageState.strapBusy => _FailureNotice(
       icon: TdIcons.bluetooth,
       title: StrapCopy.strapUnavailable,
-      subtitle: StrapCopy.collectionRunning,
+      subtitle: StrapCopy.busyLine(controller.busyHeldBy),
     ),
     _ => null,
   };
@@ -338,7 +345,7 @@ class StrapFooterNote extends StatelessWidget {
     final note = StrapCopy.note(
       controller.state,
       progress: controller.syncProgressPct,
-      kind: controller.kinds.current,
+      kind: controller.syncKind ?? controller.kinds.current,
       kinds: controller.kindsHero,
       snapshot: controller.kinds,
       outOfRange: controller.outOfRange,

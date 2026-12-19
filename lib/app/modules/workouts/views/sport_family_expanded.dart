@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/utils/sport_display.dart';
 import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/sport.dart';
@@ -167,7 +168,11 @@ class _SportCell extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Icon(sportIcon(sport), size: 16, color: colors.acx),
+                Icon(
+                  sportIconFor(title: sport.name, sportId: sport.id),
+                  size: 16,
+                  color: colors.acx,
+                ),
                 if (sport.gps)
                   Icon(TdIcons.mapPin, size: 12, color: colors.mut),
               ],

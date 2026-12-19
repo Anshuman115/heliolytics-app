@@ -68,14 +68,21 @@ void main() {
               pulling: SyncKind.sleep,
               rowsByKind: {SyncKind.activity: 2880},
             ),
-            runState: running(progress: 61),
+            runState: running(
+              progress: 61,
+              kind: SyncKind.sleep,
+              kindPosition: 3,
+              kindTotal: 16,
+              pages: 12,
+              bytes: 1153433,
+            ),
           ),
           mode: mode,
         );
 
         expect(find.text('3/16'), findsOneWidget);
         expect(find.text('sleep'), findsOneWidget);
-        expect(find.text('61%'), findsOneWidget);
+        expect(find.text('12 pages \u00b7 1.1 MB'), findsOneWidget);
         expect(find.text('2,880'), findsOneWidget);
         expect(find.text('1,440'), findsOneWidget);
         expect(find.text('\u2014'), findsNWidgets(13));
@@ -109,7 +116,7 @@ void main() {
         await tester.tap(find.text('Retry').first);
         await tester.pump();
 
-        verify(() => fixture.sync.connect()).called(1);
+        verify(() => fixture.sync.manualSync()).called(1);
         fixture.connectGate!.complete();
         await tester.pumpAndSettle();
       });
@@ -166,7 +173,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('STEP 5 OF 5'), findsOneWidget);
+    expect(find.text('STEP 6 OF 6'), findsOneWidget);
     expect(find.text('interrupted'), findsOneWidget);
     expect(find.text('Strap disconnected'), findsOneWidget);
     expect(find.text('Reconnect to sync 20 days.'), findsOneWidget);

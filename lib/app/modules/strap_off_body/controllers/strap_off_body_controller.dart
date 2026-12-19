@@ -11,6 +11,7 @@ import 'package:heliolytics/app/data/services/notifications/notification_permiss
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/off_body/strap_off_body_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
+import 'package:heliolytics/app/core/sync/manual_sync_prompt.dart';
 
 /// The Off-body reminder states OpenPencil draws, in manifest order. A write is
 /// running, a saved toast is showing and the last write failed are reports
@@ -210,7 +211,7 @@ class StrapOffBodyController extends GetxController {
 
   Future<void> _connect() async {
     try {
-      await _sync.connect();
+      await runManualSyncPromptingBluetooth(_sync);
     } catch (error) {
       AppLogger.instance.log(
         'Off-body connect failed',

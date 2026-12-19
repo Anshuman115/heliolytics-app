@@ -197,25 +197,11 @@ class _KindRow extends StatelessWidget {
           ),
         ];
       case SyncKindStatus.pulling:
-        final pct = controller.progressPct.clamp(0, 100);
+        // A total is not known while the kind is read, so the row names the
+        // confirmed pages and bytes instead of a made-up percentage.
         return [
-          SizedBox(
-            width: 56,
-            height: 6,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(TdSize.rBarLg),
-              child: ColoredBox(
-                color: colors.well,
-                child: FractionallySizedBox(
-                  alignment: Alignment.centerLeft,
-                  widthFactor: pct / 100,
-                  child: ColoredBox(color: colors.ac),
-                ),
-              ),
-            ),
-          ),
           Text(
-            '$pct${SyncKindsCopy.percent}',
+            SyncKindsCopy.active(controller.run),
             style: small(colors.ink, TdWeight.fwBold),
           ),
         ];

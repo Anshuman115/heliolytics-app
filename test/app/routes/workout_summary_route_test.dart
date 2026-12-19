@@ -264,11 +264,12 @@ void main() {
 
     Get.toNamed<void>(Routes.workoutSummaryLocal(clientId));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Delete workout'));
+    await tester.tap(find.text('Discard copy'));
     await tester.pumpAndSettle();
-    expect(find.text('Delete this workout?'), findsOneWidget);
+    expect(find.text('Discard this copy?'), findsOneWidget);
+    expect(find.text('Undo'), findsNothing);
 
-    await tester.tap(find.text('Delete'));
+    await tester.tap(find.text('Discard'));
     await tester.pumpAndSettle();
 
     expect(find.byType(WorkoutSummaryView), findsNothing);

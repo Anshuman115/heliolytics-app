@@ -6,6 +6,7 @@ import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/hr_zones_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
+import 'package:heliolytics/app/data/services/health/recovery_time_summary_service.dart';
 import 'package:heliolytics/app/modules/activity/controllers/activity_controller.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
@@ -25,6 +26,7 @@ class ActivityBinding extends Bindings {
         series: Get.find<MetricSeriesService>(),
         notes: Get.find<NotesService>(),
         zones: Get.find<HrZonesService>(),
+        recovery: Get.find<RecoveryTimeSummaryService>(),
       );
     });
   }

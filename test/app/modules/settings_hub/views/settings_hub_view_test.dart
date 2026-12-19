@@ -42,7 +42,7 @@ void main() {
     await _pump(tester, SettingsHubFixture.list());
 
     expect(find.text(SettingsHubCopy.allSet), findsOneWidget);
-    expect(find.text('Five areas, all in sync'), findsOneWidget);
+    expect(find.text('Six areas, all in sync'), findsOneWidget);
     expect(find.text(SettingsHubCopy.heartRateZones), findsOneWidget);
     expect(find.text('Max 185 \u00b7 manual'), findsOneWidget);
     expect(find.text(SettingsHubCopy.dataDump), findsOneWidget);

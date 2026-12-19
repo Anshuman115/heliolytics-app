@@ -98,13 +98,42 @@ List<SyncPayload> splitForUpload(
     }
   }
   if (current.files.isNotEmpty) parts.add(current);
+  // A confirmed-empty 0x06 has a catalog entry and no file. It must travel in
+  // the part that carries its 0x05, not with the first part, so the pair is
+  // stored together with one shared mark.
+  final pairHome = _pairEntryPart(payload, parts);
   return [
     for (var i = 0; i < parts.length; i++)
-      _partPayload(payload, parts[i], i + 1),
+      _partPayload(payload, parts[i], i + 1, pairHome: pairHome),
   ];
 }
 
 const Set<String> _pairKeys = {'0x05', '0x06'};
+
+/// The part that carries a file-less workout entry: the part holding the
+/// other side's bytes, or the first part when neither side has bytes. Null
+/// when both sides have their own file or there is no pair entry to place.
+int? _pairEntryPart(SyncPayload payload, List<_Part> parts) {
+  bool hasBytes(String key) => payload.rawByCode[key]?.isNotEmpty ?? false;
+  final filed = [
+    for (final key in _pairKeys)
+      if (hasBytes(key)) key,
+  ];
+  if (filed.isEmpty) {
+    return payload.catalog.chunked.any((e) => _pairKeys.contains(e.code))
+        ? 0
+        : null;
+  }
+  final fileless = _pairKeys.difference(filed.toSet());
+  if (fileless.isEmpty) return null;
+  final missing = fileless.first;
+  if (!payload.catalog.chunked.any((e) => e.code == missing)) return null;
+  // The last piece carries the sibling's mark, so the pair entry goes there.
+  for (var i = parts.length - 1; i >= 0; i--) {
+    if (parts[i].files.any((file) => file.type.key == filed.first)) return i;
+  }
+  return null;
+}
 
 /// [payload] with the 0x05 and 0x06 marks removed from its catalog.
 SyncPayload _withoutPairMarks(SyncPayload payload) => SyncPayload(
@@ -213,22 +242,36 @@ List<_PartFile> _cut(
   return files;
 }
 
-SyncPayload _partPayload(SyncPayload source, _Part part, int index) {
+SyncPayload _partPayload(
+  SyncPayload source,
+  _Part part,
+  int index, {
+  int? pairHome,
+}) {
   final overrides = <String, DumpEntry>{
     for (final file in part.files)
       if (file.entry != null) file.type.key: file.entry!,
   };
   final codes = {for (final file in part.files) file.type.key};
-  // Each part lists the entries of its own files. Entries with no file at
-  // all (refused or empty types) go with the first part.
+  // Each part lists the entries of its own files. A file-less workout entry
+  // travels with its pair's part; other entries with no file at all (refused
+  // or empty types) go with the first part.
+  bool fileless(String code) => source.rawByCode[code]?.isEmpty ?? true;
   final catalog = SessionCatalog(
     chunked: List.unmodifiable([
       for (final entry in source.catalog.chunked)
         if (codes.contains(entry.code))
           overrides[entry.code] ?? entry
+        else if (pairHome != null &&
+            index - 1 == pairHome &&
+            _pairKeys.contains(entry.code) &&
+            fileless(entry.code))
+          entry
         else if (index == 1 && channelJobParts.contains(entry.code))
           entry
-        else if (index == 1 && (source.rawByCode[entry.code]?.isEmpty ?? true))
+        else if (index == 1 &&
+            !(pairHome != null && _pairKeys.contains(entry.code)) &&
+            fileless(entry.code))
           entry,
     ]),
     // The health settings belong to the session, so the first part carries

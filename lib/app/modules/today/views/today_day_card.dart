@@ -51,6 +51,11 @@ class TodayDayCard extends StatelessWidget {
     final td = context.td;
     final pastDay = !controller.isTodaySelected && !stale;
     return TodayCard(
+      padding: const EdgeInsets.symmetric(
+        vertical: TodayCard.supportingVertical,
+        horizontal: TdSize.sp14,
+      ),
+      gap: TodayCard.supportingGap,
       children: [
         SizedBox(
           height: compact ? TdSize.sp13 : TdSize.sp26 + TdSize.sp1,

@@ -166,7 +166,7 @@ class EditWorkoutFailureBanner extends StatelessWidget {
               spacing: TdSize.sp1,
               children: [
                 Text(
-                  EditWorkoutCopy.couldNotSave,
+                  controller.failureTitle,
                   style: TextStyle(
                     fontFamily: TdFont.fontSans,
                     fontSize: TdSize.fsBody,
@@ -852,6 +852,7 @@ class EditWorkoutSuggestedSheet extends StatelessWidget {
     final state = controller.pageState;
     final saving = state == EditWorkoutPageState.saving;
     final failed = state == EditWorkoutPageState.saveFailed;
+    final retryDismiss = controller.retryingDismiss;
     final served = controller.suggestion.value;
     return EditWorkoutSheet(
       children: [
@@ -871,7 +872,11 @@ class EditWorkoutSuggestedSheet extends StatelessWidget {
           controller: controller,
           primaryLabel: saving
               ? EditWorkoutCopy.saving
-              : (failed ? EditWorkoutCopy.saveAgain : EditWorkoutCopy.saveIt),
+              : (retryDismiss
+                    ? EditWorkoutCopy.retry
+                    : (failed
+                          ? EditWorkoutCopy.saveAgain
+                          : EditWorkoutCopy.saveIt)),
           primaryIcon: saving
               ? TdIcons.loader
               : (failed ? TdIcons.refreshCw : TdIcons.check),
@@ -951,7 +956,9 @@ class EditWorkoutDeleteDialog extends StatelessWidget {
             child: Icon(TdIcons.trash2, size: 22, color: colors.onac),
           ),
           Text(
-            EditWorkoutCopy.deleteTitle,
+            controller.isLocalDiscard
+                ? EditWorkoutCopy.discardTitle
+                : EditWorkoutCopy.deleteTitle,
             style: TextStyle(
               fontFamily: TdFont.fontSans,
               fontSize: TdSize.fsH3,
@@ -962,7 +969,9 @@ class EditWorkoutDeleteDialog extends StatelessWidget {
             ),
           ),
           Text(
-            EditWorkoutCopy.deleteBody,
+            controller.isLocalDiscard
+                ? EditWorkoutCopy.discardBody
+                : EditWorkoutCopy.deleteBody,
             style: TextStyle(
               fontFamily: TdFont.fontSans,
               fontSize: TdSize.fsLabel,
@@ -984,7 +993,9 @@ class EditWorkoutDeleteDialog extends StatelessWidget {
             ),
           _InkActionButton(
             icon: TdIcons.trash2,
-            label: EditWorkoutCopy.delete,
+            label: controller.isLocalDiscard
+                ? EditWorkoutCopy.discard
+                : EditWorkoutCopy.delete,
             disabled: saving,
             onTap: () => unawaited(controller.deleteWorkout()),
           ),

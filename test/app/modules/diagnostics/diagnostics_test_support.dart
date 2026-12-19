@@ -1,11 +1,15 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:talker/talker.dart';
 
 import 'package:heliolytics/app/core/logging/app_logger.dart';
+import 'package:heliolytics/app/core/logging/log_exporter.dart';
+import 'package:heliolytics/app/core/logging/log_file_store.dart';
+import 'package:heliolytics/app/core/logging/log_record.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/dump/strap_dump_service.dart';
@@ -26,8 +30,6 @@ class MockDump extends Mock implements StrapDumpService {}
 class MockAuth extends Mock implements AuthKeyStorage {}
 
 class MockLogger extends Mock implements AppLogger {}
-
-class MockTalker extends Mock implements Talker {}
 
 class MockLink extends Mock implements BandLink {}
 
@@ -164,37 +166,6 @@ class DiagnosticsFixture {
   Future<void> pump() => Future<void>.delayed(Duration.zero);
 }
 
-TalkerData logData(DateTime at, String message, LogLevel level) =>
-    TalkerLog(message, logLevel: level, time: at);
-
-/// One Logs fixture: a mocked logger with a talker history and stored lines.
-class LogsFixture {
-  LogsFixture({
-    List<TalkerData> history = const [],
-    List<String> lines = const [],
-  }) : clock = FakeClock(diagnosticsNow) {
-    when(() => logger.talker).thenReturn(talker);
-    when(() => talker.history).thenReturn(history);
-    when(() => logger.readAllLines()).thenAnswer((_) async => lines);
-    when(() => talker.cleanHistory()).thenReturn(null);
-  }
-
-  final MockLogger logger = MockLogger();
-  final MockTalker talker = MockTalker();
-  final FakeClock clock;
-
-  LogsController build() => LogsController(logger: logger, now: clock.call);
-
-  Future<LogsController> loaded() async {
-    final controller = build();
-    Get.put(controller);
-    await pump();
-    return controller;
-  }
-
-  Future<void> pump() => Future<void>.delayed(Duration.zero);
-}
-
 /// A persisted log line as LogFileStore writes it.
 String storedLine(DateTime at, String message, {String level = 'info'}) =>
     jsonEncode({
@@ -202,3 +173,135 @@ String storedLine(DateTime at, String message, {String level = 'info'}) =>
       'level': level,
       'message': message,
     });
+
+/// One Logs fixture over a mocked logger and feed.
+///
+/// The default feed is one snapshot page plus a broadcast stream, so tests can
+/// replace the feed for overlapping-read and stale-feed cases.
+class LogsFixture {
+  LogsFixture({
+    List<LogRecord> entries = const [],
+    bool pageFailed = false,
+    Object? pageError,
+  }) : pageEntries = List<LogRecord>.of(entries),
+       _pageFailed = pageFailed,
+       _pageError = pageError {
+    when(() => logger.openLogFeed()).thenAnswer((_) => _openFeed());
+    when(() => logger.exportLogs()).thenAnswer((_) {
+      exportCalls++;
+      final handler = exportHandler;
+      return handler != null
+          ? handler()
+          : Future<LogExportResult>.value(
+              LogExportResult(
+                status: LogExportStatus.shared,
+                entries: pageEntries.length,
+              ),
+            );
+    });
+    when(() => logger.clearLogs()).thenAnswer((_) {
+      clearCalls++;
+      final handler = clearHandler;
+      if (handler != null) return handler();
+      pageEntries.clear();
+      return Future<void>.value();
+    });
+  }
+
+  final MockLogger logger = MockLogger();
+  final FakeClock clock = FakeClock(diagnosticsNow);
+  final StreamController<LogRecord> updates =
+      StreamController<LogRecord>.broadcast();
+  final List<LogRecord> pageEntries;
+  final bool _pageFailed;
+  final Object? _pageError;
+
+  int openCalls = 0;
+  int exportCalls = 0;
+  int clearCalls = 0;
+
+  /// Overrides the feed for a test that needs two feeds or a held scan.
+  Future<LogFeed> Function()? feedHandler;
+
+  /// Overrides the export result.
+  Future<LogExportResult> Function()? exportHandler;
+
+  /// Overrides the durable clear.
+  Future<void> Function()? clearHandler;
+
+  LogsController build({DateTime? now}) =>
+      LogsController(logger: logger, now: () => now ?? clock.now);
+
+  Future<LogsController> loaded({DateTime? now}) async {
+    final controller = build(now: now);
+    Get.put(controller);
+    await pump();
+    return controller;
+  }
+
+  /// Adds one live event to the default feed.
+  void emit(LogRecord record) => updates.add(record);
+
+  Future<LogFeed> _openFeed() {
+    openCalls++;
+    final handler = feedHandler;
+    if (handler != null) return handler();
+    final sequences = pageEntries
+        .map((record) => record.sequence)
+        .whereType<int>();
+    final newest = sequences.isEmpty
+        ? null
+        : sequences.reduce((a, b) => a > b ? a : b);
+    return Future<LogFeed>.value(
+      LogFeed(
+        page: LogPage(
+          entries: _pageFailed ? const [] : pageEntries,
+          hasMore: false,
+          newestSequence: newest,
+          error: _pageFailed ? _pageError ?? StateError('read failed') : null,
+        ),
+        updates: updates.stream,
+      ),
+    );
+  }
+
+  Future<void> pump() async {
+    await Future<void>.delayed(Duration.zero);
+    await Future<void>.delayed(Duration.zero);
+  }
+
+  Future<void> dispose() => updates.close();
+}
+
+/// One Logs fixture over the real file store and AppLogger, for storage to
+/// viewer tests.
+class RealLogsFixture {
+  RealLogsFixture._(this.dir, this.store, this.logger);
+
+  static Future<RealLogsFixture> create() async {
+    final dir = await Directory.systemTemp.createTemp('helio_logs_viewer');
+    File('${dir.path}/$logFormatMarkerName').writeAsStringSync('2');
+    final store = LogFileStore(directory: dir);
+    return RealLogsFixture._(dir, store, AppLogger.forTest(store: store));
+  }
+
+  final Directory dir;
+  final LogFileStore store;
+  final AppLogger logger;
+
+  Future<void> append(
+    DateTime at,
+    String message, {
+    LogLevel level = LogLevel.info,
+  }) => store.append(storedLine(at, message, level: level.name));
+
+  LogsController controller({DateTime? now}) =>
+      LogsController(logger: logger, now: () => now ?? diagnosticsNow);
+
+  AppLogger restartLogger() =>
+      AppLogger.forTest(store: LogFileStore(directory: dir));
+
+  Future<void> dispose() async {
+    if (await dir.exists()) await dir.delete(recursive: true);
+  }
+}

@@ -83,7 +83,7 @@ void main() {
     ).thenAnswer((_) async => const StrapWakeAlarm(enabled: true));
     await f.controller.load();
     await f.controller.connect();
-    verify(() => f.sync.connect()).called(1);
+    verify(() => f.sync.manualSync()).called(1);
     verify(() => f.sleep.fetchWakeAlarm()).called(2);
     expect(f.controller.state, StrapAlarmsPageState.strapOffline);
   });

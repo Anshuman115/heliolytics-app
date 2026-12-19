@@ -26,6 +26,7 @@ class WorkoutPairFetchResult {
     required this.cursor,
     this.failedStep,
     this.incomplete,
+    this.unmatchedDetailPages = 0,
   });
 
   /// Accepted summary pages, in fetch order.
@@ -50,11 +51,20 @@ class WorkoutPairFetchResult {
   /// skipped, or the sync deadline passed. Null when every page was stored.
   final TypeFetchOutcome? incomplete;
 
+  /// Detail pages kept raw because no single summary matched their track
+  /// start. They are stored without a track id, so the sync trace reports
+  /// the count.
+  final int unmatchedDetailPages;
+
   /// Cursor for both types after the job: the largest track id plus one
   /// second, capped at now. The start cursor when nothing readable arrived.
   final DateTime cursor;
 
   bool get failed => failedStep != null;
+
+  /// Both exchanges of every page finished and no page was skipped. Only a
+  /// complete pair may carry the shared transfer mark.
+  bool get pairComplete => !failed && incomplete == null;
 }
 
 /// Fetches workouts as one summary (0x05) then one detail (0x06) at the same
@@ -75,10 +85,34 @@ class WorkoutPairFetcher {
   static SyncPageAnchor _anchor(
     TypeFetchResult page,
     int offset,
-    DateTime header,
-  ) => page.roundSegments.isEmpty
-      ? SyncPageAnchor(byteOffset: offset, roundStart: header)
-      : page.roundSegments.first.withByteOffset(offset);
+    DateTime header, {
+    int? workoutTrackId,
+  }) {
+    final base = page.roundSegments.isEmpty
+        ? SyncPageAnchor(byteOffset: offset, roundStart: header)
+        : page.roundSegments.first.withByteOffset(offset);
+    return workoutTrackId == null
+        ? base
+        : base.withWorkoutTrackId(workoutTrackId);
+  }
+
+  /// The id to attach to a detail page: the epoch second of the one summary
+  /// whose start equals the page's START header time. The strap stamps the
+  /// header with the workout's start; the bytes inside the page are not read,
+  /// because a short stub page can embed a time that owns no workout. No
+  /// match, or more than one, leaves the page without an id. Never guessed by
+  /// position.
+  static int? _trackIdFor(
+    DateTime? detailRoundStart,
+    List<WorkoutSummary> summaries,
+  ) {
+    if (detailRoundStart == null) return null;
+    final start = detailRoundStart.millisecondsSinceEpoch ~/ 1000;
+    final matches = summaries.where(
+      (workout) => workout.start.millisecondsSinceEpoch ~/ 1000 == start,
+    );
+    return matches.length == 1 ? start : null;
+  }
 
   WorkoutPairFetcher({
     required Future<TypeFetchResult> Function(
@@ -108,10 +142,14 @@ class WorkoutPairFetcher {
   final DateTime Function() _now;
 
   /// [onCursor] receives the cursor of each pair as it is requested.
+  /// [markFloor] is the higher stored mark, repaired for the future: the
+  /// result never goes below it and never past now, so a forward-only server
+  /// mark converges after a mismatch.
   Future<WorkoutPairFetchResult> fetch(
     DateTime since, {
     required DateTime deadline,
     void Function(DateTime cursor)? onCursor,
+    DateTime? markFloor,
   }) async {
     final now = _now();
     final summaryRaw = BytesBuilder();
@@ -122,6 +160,7 @@ class WorkoutPairFetcher {
     DateTime? detailRoundStart;
     DateTime? latestStart;
     TypeFetchOutcome? incomplete;
+    var unmatched = 0;
     var cursor = since;
 
     while (true) {
@@ -217,7 +256,24 @@ class WorkoutPairFetcher {
       if (detail.raw.isNotEmpty) {
         final detailHeader = detail.roundStart ?? header;
         detailRoundStart ??= detailHeader;
-        detailSegments.add(_anchor(detail, detailRaw.length, detailHeader));
+        // The id is the summary whose start equals the detail page's START
+        // header; an unmatched page stays raw and without an id.
+        final trackId = _trackIdFor(detail.roundStart, parsed);
+        if (trackId == null) {
+          unmatched++;
+          log?.call(
+            '  workout detail at ${detailHeader.toIso8601String()} matches '
+            'no single summary, kept without a track id',
+          );
+        }
+        detailSegments.add(
+          _anchor(
+            detail,
+            detailRaw.length,
+            detailHeader,
+            workoutTrackId: trackId,
+          ),
+        );
         detailRaw.add(detail.raw);
       }
       for (final workout in parsed) {
@@ -232,10 +288,10 @@ class WorkoutPairFetcher {
       cursor = header.add(_nextStep);
     }
 
-    final next = _cursorAfter(since, latestStart, now);
+    final next = _cursorAfter(since, latestStart, now, markFloor);
     log?.call(
       '  workout job: ${summarySegments.length} pairs, '
-      'cursor ${next.toIso8601String()}',
+      '$unmatched unmatched detail pages, cursor ${next.toIso8601String()}',
     );
     return WorkoutPairFetchResult(
       summaryRaw: summaryRaw.toBytes(),
@@ -246,6 +302,7 @@ class WorkoutPairFetcher {
       detailRoundStart: detailRoundStart,
       outcome: TypeFetchOutcome.complete,
       incomplete: incomplete,
+      unmatchedDetailPages: unmatched,
       cursor: next,
     );
   }
@@ -293,9 +350,14 @@ class WorkoutPairFetcher {
     DateTime since,
     DateTime? latestStart,
     DateTime now,
+    DateTime? markFloor,
   ) {
-    if (latestStart == null) return since;
-    final next = latestStart.add(_nextStep);
+    var next = since;
+    if (latestStart != null) {
+      final computed = latestStart.add(_nextStep);
+      if (computed.isAfter(next)) next = computed;
+    }
+    if (markFloor != null && markFloor.isAfter(next)) next = markFloor;
     return next.isAfter(now) ? now : next;
   }
 }

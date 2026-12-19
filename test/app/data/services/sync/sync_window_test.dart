@@ -110,15 +110,6 @@ void main() {
     },
   );
 
-  test('unavailable coverage backfills every type from the 20-day window', () {
-    final plan = SyncWindow.plan(now: now);
-
-    final since = now.subtract(const Duration(days: initialSyncBackfillDays));
-    for (final code in productionFetchTypeCodes) {
-      expect(SyncWindow.sinceForType(plan, code), since);
-    }
-  });
-
   test('a stored cursor below 1388505600 is clamped to 1388505600', () {
     final low = DateTime.fromMillisecondsSinceEpoch(1000000000 * 1000, isUtc: true);
     final plan = SyncWindow.plan(

@@ -34,11 +34,25 @@ class StrapHealthConfigService extends GetxService {
   StreamSubscription<BandSessionSnapshot>? _linkSub;
   late BandLinkState _lastLinkState;
 
+  /// Set when another strap operation refused a read; the read runs again
+  /// once the strap is connected and free.
+  bool _retryWhenFree = false;
+
   void _onSnapshot(BandSessionSnapshot next) {
     final previous = _lastLinkState;
     _lastLinkState = next.linkState;
-    if (previous == next.linkState) return;
-    _onLinkState(previous, next.linkState);
+    if (previous != next.linkState) _onLinkState(previous, next.linkState);
+    if (_retryWhenFree &&
+        next.isConnected &&
+        next.activeOp == BandSessionOp.none) {
+      _retryWhenFree = false;
+      // After the releasing operation returns, so it never finds the lock
+      // taken again inside its own release. A sync that held the strap reads
+      // the settings itself.
+      scheduleMicrotask(() {
+        if (state.value.config == null) unawaited(load());
+      });
+    }
   }
 
   /// What the strap reported is stale once the link drops.
@@ -208,10 +222,21 @@ class StrapHealthConfigService extends GetxService {
         await operation(link);
       });
     } on BandUnavailable catch (e) {
-      state.value = state.value.copyWith(
-        phase: StrapHealthConfigPhase.error,
-        error: e.message,
-      );
+      // No failure means another operation holds the strap. That is not a
+      // read failure: a refused read waits, and a refused choice shows why.
+      final busy = e.failure == null;
+      if (busy) _retryWhenFree = true;
+      state.value = busy && saveChoice == null
+          ? state.value.copyWith(
+              phase: state.value.config == null
+                  ? StrapHealthConfigPhase.idle
+                  : StrapHealthConfigPhase.ready,
+              clearError: true,
+            )
+          : state.value.copyWith(
+              phase: StrapHealthConfigPhase.error,
+              error: e.message,
+            );
     } on HealthConfigError catch (error) {
       _showError(error);
     } catch (error) {

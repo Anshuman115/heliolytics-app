@@ -98,25 +98,46 @@ class LiveHrService extends GetxService {
   @visibleForTesting
   bool get hasFreshnessTimer => _freshness?.isActive ?? false;
 
+  /// Publishes [next]. The value is stored before observers hear of it, so an
+  /// observer that throws (a widget marked dirty mid-build, for example) must
+  /// not abort the run's bookkeeping: the failure is logged and swallowed.
+  void _publish(LiveHrState next) {
+    try {
+      state.value = next;
+    } catch (e) {
+      _log('state observer failed: $e');
+    }
+  }
+
+  /// Releases [lease] without letting a throwing lock observer skip the rest
+  /// of the teardown. The lock is already free when the observer throws.
+  void _release(BandLease? lease) {
+    try {
+      lease?.release();
+    } catch (e) {
+      _log('release observer failed: $e');
+    }
+  }
+
   /// Starts a run. Calling it while a run is starting, waiting, fresh or stale
   /// does nothing.
   Future<void> startMonitoring() async {
     if (state.value.isMonitoring) return;
 
     final run = ++_run;
-    state.value = const LiveHrState(phase: LiveHrPhase.starting);
+    _publish(const LiveHrState(phase: LiveHrPhase.starting));
     BandLease? lease;
     try {
       final opened = await _band.open(BandSessionOp.liveHr);
       lease = opened;
       if (run != _run) {
-        opened.release();
+        _release(opened);
         return;
       }
       final bpm = await opened.link.startLiveHeartRate();
       if (run != _run) {
         await opened.link.stopLiveHeartRate();
-        opened.release();
+        _release(opened);
         return;
       }
       _bpmSub = bpm.listen((value) => _onBpm(run, value));
@@ -126,24 +147,23 @@ class LiveHrService extends GetxService {
         liveHrFreshnessCheckInterval,
         (_) => _checkFreshness(run),
       );
-      state.value = const LiveHrState(phase: LiveHrPhase.waiting);
+      _publish(const LiveHrState(phase: LiveHrPhase.waiting));
       _log('monitoring started');
     } on BandUnavailable catch (e) {
       _log('skipped — ${e.message}');
-      lease?.release();
+      _release(lease);
       if (run == _run) {
-        state.value = LiveHrState(
-          phase: LiveHrPhase.idle,
-          errorMessage: e.message,
-        );
+        _publish(LiveHrState(phase: LiveHrPhase.idle, errorMessage: e.message));
       }
     } catch (e) {
       _log('start failed: $e');
-      lease?.release();
+      _release(lease);
       if (run == _run) {
-        state.value = const LiveHrState(
-          phase: LiveHrPhase.idle,
-          errorMessage: 'Live heart rate could not start.',
+        _publish(
+          const LiveHrState(
+            phase: LiveHrPhase.idle,
+            errorMessage: 'Live heart rate could not start.',
+          ),
         );
       }
     }

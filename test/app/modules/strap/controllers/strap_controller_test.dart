@@ -8,10 +8,12 @@ import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/strap/health_config/strap_health_config.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/data/services/sync/sync_kinds.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/modules/strap/controllers/strap_controller.dart';
+import 'package:heliolytics/app/modules/strap/views/strap_copy.dart';
 
 import '../../sync_kinds/sync_kinds_test_support.dart';
 import '../strap_test_support.dart';
@@ -674,47 +676,22 @@ void main() {
       fixture.lastSyncAt = strapNow;
       await controller.syncNow();
 
-      verify(() => fixture.sync.connect()).called(1);
+      verify(() => fixture.sync.manualSync()).called(1);
       expect(controller.batteryPercent.value, 61);
       expect(controller.lastSyncAt.value, strapNow);
     });
 
-    test(
-      'sync now within 120 s of the last full sync explains instead of syncing',
-      () async {
-        final fixture = StrapFixture(bandState: unlinked);
-        fixture.lastSyncDoneRx.value = strapNow.subtract(
-          const Duration(seconds: 119),
-        );
-        final controller = await fixture.putAndLoad();
+    test('sync now within 120 s of a success still checks the delta', () async {
+      final fixture = StrapFixture(bandState: unlinked);
+      fixture.lastSyncDoneRx.value = strapNow.subtract(
+        const Duration(seconds: 119),
+      );
+      final controller = await fixture.putAndLoad();
 
-        await controller.syncNow();
+      await controller.syncNow();
 
-        verifyNever(() => fixture.sync.connect());
-        expect(controller.syncNowReason.value, SyncNowReason.recentSync);
-      },
-    );
-
-    test(
-      'sync now 120 s after the last full sync syncs and clears the reason',
-      () async {
-        final fixture = StrapFixture(bandState: unlinked);
-        fixture.lastSyncDoneRx.value = strapNow.subtract(
-          const Duration(seconds: 119),
-        );
-        final controller = await fixture.putAndLoad();
-        await controller.syncNow();
-        expect(controller.syncNowReason.value, SyncNowReason.recentSync);
-
-        fixture.lastSyncDoneRx.value = strapNow.subtract(
-          const Duration(seconds: 120),
-        );
-        await controller.syncNow();
-
-        verify(() => fixture.sync.connect()).called(1);
-        expect(controller.syncNowReason.value, isNull);
-      },
-    );
+      verify(() => fixture.sync.manualSync()).called(1);
+    });
 
     test('sync now with no full sync on record syncs', () async {
       final fixture = StrapFixture(bandState: unlinked);
@@ -722,18 +699,54 @@ void main() {
 
       await controller.syncNow();
 
-      verify(() => fixture.sync.connect()).called(1);
-      expect(controller.syncNowReason.value, isNull);
+      verify(() => fixture.sync.manualSync()).called(1);
     });
 
-    test('sync now while a run is active says so and starts nothing', () async {
+    test('sync now while a run is active joins that run', () async {
       final fixture = StrapFixture(runState: running(progress: 30));
       final controller = await fixture.putAndLoad();
 
       await controller.syncNow();
 
-      verifyNever(() => fixture.sync.connect());
-      expect(controller.syncNowReason.value, SyncNowReason.running);
+      verify(() => fixture.sync.manualSync()).called(1);
+    });
+
+    test('Bluetooth off says so and offers the radio action', () async {
+      final fixture = StrapFixture(bandState: unlinked)
+        ..bluetooth = BandRadioState.off;
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.state, StrapPageState.bluetoothOff);
+
+      await controller.syncNow();
+      expect(controller.bluetoothState.value, BandRadioState.off);
+
+      fixture.emitBluetooth(BandRadioState.ready);
+      await pumpEventQueue();
+      expect(controller.bluetoothState.value, BandRadioState.ready);
+    });
+
+    test('a radio read that began before a radio event never wins', () async {
+      final fixture = StrapFixture(bandState: unlinked);
+      final controller = await fixture.putAndLoad();
+
+      final staleReady = Completer<BandRadioState>();
+      when(
+        () => fixture.band.bluetoothState(),
+      ).thenAnswer((_) => staleReady.future);
+      final run = controller.syncNow();
+      await pumpEventQueue();
+      fixture.radioChanges.add(BandRadioState.off);
+      await pumpEventQueue();
+      staleReady.complete(BandRadioState.ready);
+      await run;
+
+      expect(controller.bluetoothState.value, BandRadioState.off);
+
+      when(() => fixture.band.bluetoothState()).thenThrow(Exception('read'));
+      await controller.retryStatus();
+
+      expect(controller.bluetoothState.value, BandRadioState.off);
     });
 
     test('retry upload resends the held bytes', () async {
@@ -878,6 +891,24 @@ void main() {
       },
     );
 
+    test('the kind being read comes from the run snapshot', () async {
+      final controller = await load(
+        run: running(
+          progress: 14,
+          kind: SyncKind.workouts,
+          kindPosition: 3,
+          kindTotal: 16,
+          pages: 12,
+          bytes: 1153433,
+        ),
+        kinds: kindsWith(done: firstKinds(2), pulling: SyncKind.workouts),
+      );
+
+      expect(controller.syncKind, SyncKind.workouts);
+      expect(controller.syncProgressPct, 14);
+      expect(controller.kinds.position, 3);
+    });
+
     test('a run with no per-kind data keeps the progress bar card', () async {
       final controller = await load(run: running(progress: 61));
 
@@ -997,5 +1028,170 @@ void main() {
         expect(controller.state, StrapPageState.syncing);
       },
     );
+  });
+
+  group('a stopped sync names its real cause', () {
+    SyncRunSnapshot stoppedWith({
+      SyncFailureCause cause = SyncFailureCause.other,
+      BandSessionOp? heldBy,
+      ApiFailureType? type,
+    }) => stopped(
+      SyncFailed(
+        'Sync failed',
+        cause: cause,
+        heldBy: heldBy,
+        failureType: type,
+      ),
+    );
+
+    test('a strap that was not reached is out of range', () async {
+      for (final lastSync in [
+        strapNow.subtract(const Duration(minutes: 19)),
+        null,
+      ]) {
+        final fixture = StrapFixture(
+          bandState: unreachableBand,
+          runState: stoppedWith(),
+          initialLastSyncAt: lastSync,
+          healthState: healthPhase(StrapHealthConfigPhase.idle),
+        );
+
+        final controller = await fixture.putAndLoad();
+
+        expect(controller.state, StrapPageState.disconnected);
+        expect(controller.outOfRange, isTrue);
+        expect(StrapCopy.heroNote(controller.state), isNull);
+        Get.reset();
+      }
+    });
+
+    test('a server answer still reads as the cloud error', () async {
+      final fixture = StrapFixture(
+        bandState: unreachableBand,
+        runState: stoppedWith(type: ApiFailureType.clientError),
+        initialLastSyncAt: strapNow.subtract(const Duration(minutes: 19)),
+        healthState: healthPhase(StrapHealthConfigPhase.idle),
+      );
+
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.state, StrapPageState.syncError);
+    });
+
+    test('a strap held by live HR names live HR', () async {
+      final fixture = StrapFixture(
+        runState: stoppedWith(
+          cause: SyncFailureCause.bandBusy,
+          heldBy: BandSessionOp.liveHr,
+        ),
+        initialLastSyncAt: strapNow.subtract(const Duration(minutes: 19)),
+        healthState: healthReady(reported: 85, choice: 85),
+      );
+
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.state, StrapPageState.strapBusy);
+      expect(controller.busyHeldBy, BandSessionOp.liveHr);
+      expect(
+        StrapCopy.busyLine(controller.busyHeldBy),
+        'Stop live HR before syncing',
+      );
+      expect(
+        StrapCopy.heroNote(controller.state, heldBy: controller.busyHeldBy),
+        isNull,
+      );
+    });
+
+    test('a strap busy for another reason keeps the collection copy', () async {
+      final fixture = StrapFixture(
+        runState: stoppedWith(cause: SyncFailureCause.bandBusy),
+        initialLastSyncAt: strapNow.subtract(const Duration(minutes: 19)),
+        healthState: healthReady(reported: 85, choice: 85),
+      );
+
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.state, StrapPageState.strapBusy);
+      expect(
+        StrapCopy.busyLine(controller.busyHeldBy),
+        StrapCopy.collectionRunning,
+      );
+      expect(
+        StrapCopy.heroNote(controller.state, heldBy: controller.busyHeldBy),
+        StrapCopy.waitForCollection,
+      );
+    });
+  });
+
+  group('the low-alert choice before the user picks one', () {
+    test('adopts what the strap reports, with no mismatch', () async {
+      final fixture = StrapFixture(
+        initialLastSyncAt: strapNow.subtract(const Duration(minutes: 19)),
+        healthState: healthReady(reported: 90, choice: null),
+      );
+
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.lowAlertChoice, 90);
+      expect(controller.healthCaption, StrapHealthCaption.agrees);
+      expect(controller.state, StrapPageState.connected);
+    });
+
+    test('a saved choice that differs is still a mismatch', () async {
+      final fixture = StrapFixture(
+        initialLastSyncAt: strapNow.subtract(const Duration(minutes: 19)),
+        healthState: healthReady(reported: 90, choice: 85),
+      );
+
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.lowAlertChoice, 85);
+      expect(controller.state, StrapPageState.mismatch);
+    });
+
+    test('falls back to the default when the strap reports nothing', () async {
+      final fixture = StrapFixture(
+        healthState: healthReady(reported: null, choice: null),
+      );
+
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.lowAlertChoice, StrapController.defaultLowAlert);
+    });
+  });
+
+  group('the relative sync time', () {
+    test('resume reads the clock and the last sync again', () async {
+      var now = strapNow;
+      final fixture = StrapFixture(
+        initialLastSyncAt: strapNow.subtract(const Duration(minutes: 19)),
+        healthState: healthReady(reported: 85, choice: 85),
+      );
+      final controller = await fixture.putAndLoad(now: () => now);
+      expect(controller.syncedAgo, const Duration(minutes: 19));
+
+      now = strapNow.add(const Duration(hours: 2));
+      fixture.lastSyncAt = now.subtract(const Duration(minutes: 3));
+      await controller.onResumed();
+
+      expect(controller.clock.value, now);
+      expect(controller.syncedAgo, const Duration(minutes: 3));
+    });
+
+    test('a run that ends moves the last sync time', () async {
+      var now = strapNow;
+      final fixture = StrapFixture(
+        initialLastSyncAt: strapNow.subtract(const Duration(minutes: 19)),
+        healthState: healthReady(reported: 85, choice: 85),
+      );
+      final controller = await fixture.putAndLoad(now: () => now);
+
+      now = strapNow.add(const Duration(minutes: 5));
+      fixture.lastSyncAt = now;
+      fixture.runRx.value = stopped(const SyncAccepted());
+      await pumpEventQueue();
+
+      expect(controller.syncedAgo, Duration.zero);
+    });
   });
 }

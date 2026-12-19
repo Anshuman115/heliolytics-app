@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
+import 'package:heliolytics/app/core/utils/activity_origin.dart';
 import 'package:heliolytics/app/core/utils/display_format.dart';
 import 'package:heliolytics/app/core/utils/formatters.dart';
 import 'package:heliolytics/app/core/utils/hr_zones.dart';
@@ -15,10 +16,12 @@ import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/edit_workout_request.dart';
 import 'package:heliolytics/app/data/models/hr_sample.dart';
 import 'package:heliolytics/app/data/models/hr_zones.dart';
+import 'package:heliolytics/app/data/models/recovery_time_summary.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/hr_zones_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
+import 'package:heliolytics/app/data/services/health/recovery_time_summary_service.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
 /// The states OpenPencil draws for one workout (`day-details/activity`).
@@ -71,11 +74,13 @@ class ActivityController extends GetxController {
     required MetricSeriesService series,
     required NotesService notes,
     required HrZonesService zones,
+    required RecoveryTimeSummaryService recovery,
     this.activity,
   }) : _activities = activities,
        _series = series,
        _notes = notes,
-       _zones = zones;
+       _zones = zones,
+       _recovery = recovery;
 
   /// The day the workout belongs to.
   final String dayKey;
@@ -88,6 +93,7 @@ class ActivityController extends GetxController {
   final MetricSeriesService _series;
   final NotesService _notes;
   final HrZonesService _zones;
+  final RecoveryTimeSummaryService _recovery;
 
   /// The personal max and zone starts the ZONES card draws.
   final zoneProfile = Rxn<HrZoneProfile>();
@@ -105,9 +111,14 @@ class ActivityController extends GetxController {
   /// only.
   final detail = Rxn<ActivityDetail>();
 
+  /// The day's recovery windows, read once the detail has loaded; null while
+  /// unread or when the read failed.
+  final recoverySummary = Rxn<RecoveryTimeSummary>();
+
   /// The day's heart rate inside the workout's span, for the chart.
   final RxList<HeartRateSample> samples = <HeartRateSample>[].obs;
 
+  int _generation = 0;
   StreamSubscription<String>? _activityChanges;
 
   @override
@@ -136,13 +147,16 @@ class ActivityController extends GetxController {
 
   /// Reads the day's workout, its detail and the heart rate it covers.
   Future<void> load() async {
+    final generation = ++_generation;
     status.value = LoadStatus.loading;
     detail.value = null;
+    recoverySummary.value = null;
     dayNotes.value = null;
     samples.clear();
     final notesLoad = _loadNotes();
     try {
       final row = activity ?? _pick(await _activities.fetchDay(dayKey));
+      if (generation != _generation) return;
       selected.value = row;
       // A row without a server id has no address on the detail route, so the
       // page draws its summary only.
@@ -155,13 +169,49 @@ class ActivityController extends GetxController {
         _activities.fetchDetail(id),
         _series.fetchHeartRateForDay(dayKey),
       ]);
+      if (generation != _generation) return;
       detail.value = responses[0]! as ActivityDetail;
       samples.assignAll(_window(responses[1]! as List<HeartRateSample>));
       status.value = LoadStatus.ready;
+      await _loadRecovery(generation);
     } catch (_) {
+      if (generation != _generation) return;
       status.value = LoadStatus.failed;
     } finally {
       await notesLoad;
+    }
+  }
+
+  /// Hours this workout needs to recover: its window from the recovery
+  /// summary, else the detail's own value. Null when neither is served.
+  int? get recoveryHours => recoveryHoursFor(
+    id: detail.value?.id,
+    detailHours: detail.value?.recoveryHours,
+    summary: recoverySummary.value,
+  );
+
+  /// Beats per minute the heart rate fell in the first minute after the
+  /// workout; null when the server sent none.
+  int? get hrDropBpm => detail.value?.hrDropBpm;
+
+  /// The server's word for [hrDropBpm]; null when none was served.
+  String? get hrDropLabel => detail.value?.hrDropLabel;
+
+  /// Reads the recovery summary. A failure is logged and leaves the summary
+  /// null, so the page falls back to the detail's own hours; a reply from an
+  /// older load is dropped.
+  Future<void> _loadRecovery(int generation) async {
+    try {
+      final summary = await _recovery.fetchDay(dayKey);
+      if (generation != _generation) return;
+      recoverySummary.value = summary;
+    } catch (error) {
+      if (generation != _generation) return;
+      AppLogger.instance.log(
+        'Activity recovery did not load',
+        tag: 'activity',
+        error: error,
+      );
     }
   }
 
@@ -215,6 +265,11 @@ class ActivityController extends GetxController {
 
   /// The phone catalog sport id, when the row or detail carries one.
   String? get sportId => detail.value?.sportId ?? selected.value?.sportId;
+
+  /// Where this workout came from, from its server id. The Activity page
+  /// labels manual, phone, strap and auto sessions with this one rule.
+  ActivityOrigin get origin =>
+      activityOrigin(id: detail.value?.id ?? selected.value?.id);
 
   /// The strap sport type; 0 for phone and manual rows.
   int? get sportType => detail.value?.sportType ?? selected.value?.sportType;

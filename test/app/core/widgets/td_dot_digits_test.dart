@@ -35,18 +35,38 @@ void main() {
   });
 
   test('two digits take two widths and one gap', () {
-    expect(TdDotDigits.gapFor(9), 4);
-    expect(TdDotDigits.digitGapFor(9), 10);
-    expect(TdDotDigits.digitWidthFor(9), 35);
-    expect(TdDotDigits.sizeFor('78', 9), const Size(80, 61));
+    expect(TdDotDigits.gapFor(9), 4.5);
+    expect(TdDotDigits.digitGapFor(9), closeTo(13, 1e-9));
+    expect(TdDotDigits.digitWidthFor(9), closeTo(36, 1e-9));
+    expect(TdDotDigits.sizeFor('78', 9).width, closeTo(85, 1e-9));
+    expect(TdDotDigits.sizeFor('78', 9).height, closeTo(63, 1e-9));
     expect(
       TdDotDigits.sizeFor('78', 9).width,
-      2 * TdDotDigits.digitWidthFor(9) + TdDotDigits.digitGapFor(9),
+      closeTo(
+        2 * TdDotDigits.digitWidthFor(9) + TdDotDigits.digitGapFor(9),
+        1e-9,
+      ),
     );
   });
 
-  test('characters other than digits are skipped', () {
-    expect(TdDotDigits.sizeFor('7.8', 9), TdDotDigits.sizeFor('78', 9));
+  test('separator cells sit tight to their digits', () {
+    // 14.7 is four cells with one gap: the decimal cell abuts both digits.
+    expect(TdDotDigits.sizeFor('14.7', 9).width, closeTo(157, 1e-9));
+    // 22:45 is five cells with a gap between each pair of digits only.
+    expect(TdDotDigits.sizeFor('22:45', 9).width, closeTo(206, 1e-9));
+  });
+
+  test('a thousands comma adds one more gap instead of a dot', () {
+    expect(
+      TdDotDigits.sizeFor('7,480', 9).width -
+          TdDotDigits.sizeFor('7480', 9).width,
+      closeTo(TdDotDigits.digitGapFor(9), 1e-9),
+    );
+    expect(TdDotDigits.sizeFor('7,480', 9).width, closeTo(196, 1e-9));
+  });
+
+  test('characters other than digits and separators are skipped', () {
+    expect(TdDotDigits.sizeFor('7-8', 9), TdDotDigits.sizeFor('78', 9));
     expect(TdDotDigits.sizeFor('', 9), Size.zero);
   });
 
@@ -67,6 +87,7 @@ void main() {
       ),
     );
 
-    expect(tester.getSize(find.byType(TdDotDigits)), const Size(80, 61));
+    expect(tester.getSize(find.byType(TdDotDigits)).width, closeTo(85, 1e-9));
+    expect(tester.getSize(find.byType(TdDotDigits)).height, closeTo(63, 1e-9));
   });
 }

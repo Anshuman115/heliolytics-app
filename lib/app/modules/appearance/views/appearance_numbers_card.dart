@@ -89,6 +89,7 @@ class AppearanceNumbersCard extends StatelessWidget {
                       digits: _sample,
                       dotSize: 9,
                       color: colors.ink,
+                      spacing: TdDotSpacing.preview,
                     ),
                   ),
                 ),

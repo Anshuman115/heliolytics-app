@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -6,6 +8,7 @@ import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/health_config/strap_health_config.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/data/services/strap/strap_health_config_service.dart';
 import 'package:heliolytics/app/data/services/strap/vibration/find_device_service.dart';
@@ -69,10 +72,20 @@ SyncRunSnapshot running({
   int progress = 0,
   DateTime? startedAt,
   SyncPhase phase = SyncPhase.fetching,
+  SyncKind? kind,
+  int kindPosition = 0,
+  int kindTotal = 0,
+  int pages = 0,
+  int bytes = 0,
 }) => SyncRunSnapshot(
   phase: phase,
   progressPct: progress,
   startedAt: startedAt ?? strapNow,
+  kind: kind,
+  kindPosition: kindPosition,
+  kindTotal: kindTotal,
+  pages: pages,
+  bytes: bytes,
 );
 
 SyncRunSnapshot stopped(SyncRunOutcome outcome) =>
@@ -156,9 +169,28 @@ class StrapFixture {
     when(() => health.setAllDay(any())).thenAnswer((_) async {});
     when(() => health.setLowAlert(any())).thenAnswer((_) async {});
     when(() => sync.connect()).thenAnswer((_) async => const SyncNothingNew());
+    when(() => sync.manualSync()).thenAnswer((_) async {
+      if (bluetooth == BandRadioState.off) {
+        return const SyncFailed(
+          'Bluetooth is off. Turn it on to connect to your strap.',
+          cause: SyncFailureCause.bluetoothOff,
+        );
+      }
+      return const SyncNothingNew();
+    });
     when(
       () => sync.retryLastUpload(),
     ).thenAnswer((_) async => const SyncNothingNew());
+    when(
+      () => band.bluetoothState(),
+    ).thenAnswer((_) async => bluetooth ?? BandRadioState.ready);
+    when(() => band.bluetoothChanges).thenAnswer((_) => radioChanges.stream);
+    when(() => sync.turnBluetoothOnAndSync()).thenAnswer(
+      (_) async => const SyncFailed(
+        'Bluetooth is off. Turn it on to connect to your strap.',
+        cause: SyncFailureCause.bluetoothOff,
+      ),
+    );
   }
 
   final MockBand band = MockBand();
@@ -167,6 +199,11 @@ class StrapFixture {
   final MockAuth auth = MockAuth();
   final MockNotes notes = MockNotes();
   final MockFind find = MockFind();
+
+  /// The phone's Bluetooth state and its change stream.
+  BandRadioState? bluetooth = BandRadioState.ready;
+  final StreamController<BandRadioState> radioChanges =
+      StreamController<BandRadioState>.broadcast();
 
   final Rx<BandSessionSnapshot> bandRx;
   final Rx<SyncRunSnapshot> runRx;
@@ -191,7 +228,13 @@ class StrapFixture {
   bool notesFail;
   bool healthLoadFails;
 
-  StrapController put() {
+  void emitBluetooth(BandRadioState next) {
+    bluetooth = next;
+    radioChanges.add(next);
+  }
+
+  /// [now] is the controller's clock; it defaults to [strapNow].
+  StrapController put({DateTime Function()? now}) {
     final controller = StrapController(
       band: band,
       sync: sync,
@@ -199,14 +242,14 @@ class StrapFixture {
       auth: auth,
       notes: notes,
       find: find,
-      now: () => strapNow,
+      now: now ?? () => strapNow,
     );
     Get.put(controller);
     return controller;
   }
 
-  Future<StrapController> putAndLoad() async {
-    final controller = put();
+  Future<StrapController> putAndLoad({DateTime Function()? now}) async {
+    final controller = put(now: now);
     await controller.loaded;
     return controller;
   }

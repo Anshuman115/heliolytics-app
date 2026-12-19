@@ -3,6 +3,7 @@
 abstract final class ActivityCopy {
   static const String nothingToShowYet = 'nothing to show yet';
   static const String summaryOnly = 'summary only';
+  static const String summaryOnlySaved = 'Only the session summary was saved.';
   static const String nothingToOpen = 'nothing to open';
   static const String noPulse = 'no pulse, no zones';
   static const String zonesMissed = 'zones missed this one';

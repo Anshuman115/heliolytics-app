@@ -25,10 +25,8 @@ Sport? activitySport({required int sportType, String? sportId}) =>
     sportId == null ? sportForStrapType(sportType) : sportById(sportId);
 
 /// The sport family of an activity, preferring the phone catalog [sportId].
-SportFamily? activitySportFamily({
-  required int sportType,
-  String? sportId,
-}) => activitySport(sportType: sportType, sportId: sportId)?.family;
+SportFamily? activitySportFamily({required int sportType, String? sportId}) =>
+    activitySport(sportType: sportType, sportId: sportId)?.family;
 
 /// True for a mind and body activity. With a phone [sportId] the catalog
 /// family decides; without one the strap type or the title is used.
@@ -55,8 +53,44 @@ bool activityIsMind({
   return mindWords.any(name.contains);
 }
 
-/// The sport tile icon for an activity, preferring the family of [sportId]
-/// over the strap type; name and id heuristics fill the rest.
+/// The glyph OpenPencil draws for a catalog sport id, or null when the sport
+/// has none and its family decides.
+IconData? _sportGlyph(String id) => switch (id) {
+  'run' || 'walk' || 'treadmill' || 'indoor_walk' => TdIcons.footprints,
+  'trail_run' => TdIcons.trees,
+  'hike' => TdIcons.mountain,
+  'mountain_hike' || 'skiing' || 'rock_climbing' => TdIcons.mountainSnow,
+  'outdoor_cycling' || 'indoor_cycling' || 'spin_bike' => TdIcons.bike,
+  'open_water_swim' || 'pool_swim' || 'battle_rope' => TdIcons.waves,
+  'rucking' => TdIcons.backpack,
+  'dog_walking' => TdIcons.dog,
+  'elliptical' || 'stretching' => TdIcons.activity,
+  'rowing_machine' || 'cross_training' => TdIcons.repeat,
+  'hiit' => TdIcons.flame,
+  'stairs' || 'stepper' => TdIcons.trendingUp,
+  'jump_rope' || 'martial_arts' => TdIcons.zap,
+  'aerobics' => TdIcons.heartPulse,
+  'dance' => TdIcons.music,
+  'strength' || 'free_training' => TdIcons.dumbbell,
+  'core' || 'cricket' => TdIcons.target,
+  'climbing' => TdIcons.mountain,
+  'yoga' => TdIcons.flower2,
+  'pilates' => TdIcons.personStanding,
+  'tai_chi' => TdIcons.leaf,
+  'football' ||
+  'basketball' ||
+  'tennis' ||
+  'table_tennis' ||
+  'volleyball' ||
+  'squash' => TdIcons.circle,
+  'badminton' || 'skating' => TdIcons.wind,
+  'golf' => TdIcons.flag,
+  _ => null,
+};
+
+/// The sport tile icon for an activity: the per-sport glyph of the catalog
+/// sport when it has one, else its family, with name heuristics for the rest.
+/// Every surface uses this one mapping.
 IconData sportIconFor({
   required String title,
   String? sportId,
@@ -69,6 +103,8 @@ IconData sportIconFor({
   final id = sportId ?? sport?.id ?? '';
   final name = title.toLowerCase();
 
+  final glyph = sport == null ? null : _sportGlyph(sport.id);
+  if (glyph != null) return glyph;
   if (family == SportFamily.mindBody) return TdIcons.flower2;
   if (family == SportFamily.strengthIntervals) {
     if (id == 'hiit' ||

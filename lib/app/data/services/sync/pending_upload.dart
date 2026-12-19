@@ -16,6 +16,7 @@ class PendingUpload {
     this.missingTypes = const {},
     this.blockedCode,
     this.savedAt,
+    this.pairMarked = false,
   });
 
   final String sessionId;
@@ -35,6 +36,9 @@ class PendingUpload {
   /// not carry one.
   final DateTime? savedAt;
 
+  /// This part carries the shared 0x05/0x06 mark.
+  final bool pairMarked;
+
   /// Why this upload is blocked (the server's error code, or
   /// `destination_changed`); null while it waits to be sent. A blocked upload
   /// is kept but never sent again.
@@ -52,6 +56,7 @@ class PendingUpload {
     missingTypes: missingTypes,
     savedAt: savedAt,
     blockedCode: code,
+    pairMarked: pairMarked,
   );
 }
 

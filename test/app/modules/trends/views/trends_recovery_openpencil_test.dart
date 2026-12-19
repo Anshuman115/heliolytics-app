@@ -17,6 +17,7 @@ void main() {
     'day-view': () => _view(TrendPeriod.day),
     'w-view': () => _view(TrendPeriod.week),
     'm-view': () => _view(TrendPeriod.month),
+    'roomier-cards': () => _view(TrendPeriod.month),
     '6m-view': () => _view(TrendPeriod.sixMonths),
     '00-y-view': () => _view(TrendPeriod.year),
     '01-sparse-year': () => _view(TrendPeriod.year, sparse: true),

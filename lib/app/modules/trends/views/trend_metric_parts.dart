@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/td_big_number.dart';
 import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/components/td_dot.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
@@ -91,9 +92,8 @@ class TrendHero extends StatelessWidget {
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.bottomLeft,
-                child: Text(
-                  value,
-                  maxLines: 1,
+                child: TdBigNumber(
+                  value: value,
                   style: TextStyle(
                     fontFamily: TdFont.fontSans,
                     fontSize: TdSize.fsDisplay,
@@ -101,7 +101,6 @@ class TrendHero extends StatelessWidget {
                     color: td.ink,
                     letterSpacing: -4,
                     height: 0.95,
-                    leadingDistribution: TextLeadingDistribution.even,
                   ),
                 ),
               ),
@@ -169,9 +168,8 @@ class TrendCardHero extends StatelessWidget {
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.bottomLeft,
-                        child: Text(
-                          value,
-                          maxLines: 1,
+                        child: TdBigNumber(
+                          value: value,
                           style: TextStyle(
                             fontFamily: TdFont.fontSans,
                             fontSize: TdSize.fsDisplaySm,
@@ -179,7 +177,6 @@ class TrendCardHero extends StatelessWidget {
                             color: td.ink,
                             letterSpacing: -2.5,
                             height: 1,
-                            leadingDistribution: TextLeadingDistribution.even,
                           ),
                         ),
                       ),
@@ -227,9 +224,9 @@ class TrendStats extends StatelessWidget {
             child: Container(
               height: large
                   ? TdSize.sp40 + TdSize.sp18
-                  : TdSize.sp40 + TdSize.sp10,
+                  : TdSize.sp40 + TdSize.sp22,
               padding: EdgeInsets.symmetric(
-                vertical: large ? TdSize.sp9 : TdSize.sp8,
+                vertical: large ? TdSize.sp9 : TdSize.sp12,
                 horizontal: TdSize.sp10,
               ),
               decoration: BoxDecoration(
@@ -238,7 +235,7 @@ class TrendStats extends StatelessWidget {
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: large ? TdSize.sp2 : TdSize.sp1,
+                spacing: large ? TdSize.sp2 : TdSize.sp5,
                 children: [
                   Text(
                     label,
@@ -349,7 +346,7 @@ class TrendChartCard extends StatelessWidget {
     final band = bandLabel;
     return TdCard(
       padding: const EdgeInsets.symmetric(
-        vertical: TdSize.sp14,
+        vertical: TdSize.sp18,
         horizontal: TdSize.sp20,
       ),
       child: Column(

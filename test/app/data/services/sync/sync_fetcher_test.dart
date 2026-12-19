@@ -10,6 +10,7 @@ import 'package:heliolytics/app/data/services/strap/probe/probe_entry.dart';
 import 'package:heliolytics/app/data/services/sync/dump_status.dart';
 import 'package:heliolytics/app/data/services/sync/sync_fetcher.dart';
 import 'package:heliolytics/app/data/services/sync/sync_payload.dart';
+import 'package:heliolytics/app/data/services/sync/sync_trace.dart';
 import 'package:heliolytics/app/data/services/sync/sync_window_plan.dart';
 
 class FakeBand implements BandLinkPort {
@@ -20,7 +21,9 @@ class FakeBand implements BandLinkPort {
     this.outcomeByCode = const {},
     this.bytesByCode = const {},
     this.expectedByCode = const {},
+    this.roundStartByCode = const {},
     this.workoutSteps = const [],
+    this.scripted = const {},
     this.onFetch,
     this.roundCursors = const {},
     this.featureBits,
@@ -84,6 +87,9 @@ class FakeBand implements BandLinkPort {
   final Map<int, List<int>> bytesByCode;
   final Map<int, int> expectedByCode;
 
+  /// Header time of the first page [fetchCode] reports, by type code.
+  final Map<int, DateTime> roundStartByCode;
+
   final List<int> bytes;
   final TypeFetchOutcome outcome;
   final List<SyncPageAnchor> segments;
@@ -91,6 +97,11 @@ class FakeBand implements BandLinkPort {
   /// Scripted workout exchanges, served in order. Empty means one valid pair
   /// followed by an empty summary page.
   final List<TypeFetchResult> workoutSteps;
+
+  /// Scripted [fetchCode] answers by type code, served in order; an exhausted
+  /// script answers empty. A type not listed answers from [bytesByCode].
+  final Map<int, List<TypeFetchResult>> scripted;
+  final _servedScripted = <int, int>{};
 
   /// Runs before [fetchCode] answers; the sync limit test moves the clock.
   final void Function(int code)? onFetch;
@@ -115,11 +126,25 @@ class FakeBand implements BandLinkPort {
     windows.add(since);
     onFetch?.call(code);
     roundCursors[code]?.forEach((cursor) => onCursor?.call(cursor));
+    final script = scripted[code];
+    if (script != null) {
+      final at = _servedScripted[code] ?? 0;
+      _servedScripted[code] = at + 1;
+      return at < script.length
+          ? script[at]
+          : (
+              raw: Uint8List(0),
+              expected: 0,
+              outcome: TypeFetchOutcome.complete,
+              roundStart: null,
+              roundSegments: const <SyncPageAnchor>[],
+            );
+    }
     return (
       raw: Uint8List.fromList(bytesByCode[code] ?? bytes),
       expected: expectedByCode[code] ?? 0,
       outcome: outcomeByCode[code] ?? outcome,
-      roundStart: null,
+      roundStart: roundStartByCode[code],
       roundSegments: segments,
     );
   }
@@ -161,7 +186,7 @@ class FakeBand implements BandLinkPort {
       );
     }
     return (
-      raw: _detailPage(since),
+      raw: _detailPage(since.add(const Duration(minutes: 5))),
       expected: 1,
       outcome: TypeFetchOutcome.complete,
       roundStart: since,
@@ -342,6 +367,64 @@ void main() {
       payload.catalog.chunked.every((entry) => entry.status == DumpStatus.ok),
       isTrue,
     );
+  });
+
+  test('a kind trace carries its START, range, bytes and elapsed', () async {
+    final lines = <String>[];
+    final trace = SyncTrace(
+      run: 9,
+      trigger: 'manual',
+      log: lines.add,
+      now: () => anchor,
+    )..start(phase: 'fetching', lease: 'sync');
+    var now = anchor;
+    final client = FakeBand(
+      bytes: const [1, 2, 3, 4],
+      onFetch: (code) {
+        if (code == 0x01) now = now.add(const Duration(minutes: 5));
+      },
+    );
+
+    await fetchSession(
+      client: client,
+      deviceMac: null,
+      plan: plan,
+      trace: trace,
+      now: () => now,
+    );
+
+    final heart = lines.firstWhere((line) => line.contains('kind=0x01'));
+    expect(heart, contains('from=${anchor.toIso8601String()}'));
+    expect(heart, contains('to=${anchor.toIso8601String()}'));
+    expect(heart, contains('bytes=4'));
+    expect(heart, contains('outcome=complete'));
+    expect(
+      heart,
+      contains('elapsed_ms=300000'),
+      reason: 'elapsed is measured separately from the request window',
+    );
+    expect(
+      lines.every((line) => line.startsWith('sync run=9 phase=fetching')),
+      isTrue,
+    );
+  });
+
+  test('a timed-out kind traces zero bytes and its category', () async {
+    final lines = <String>[];
+    final trace = SyncTrace(run: 9, trigger: 'manual', log: lines.add)
+      ..start(phase: 'fetching');
+
+    await fetchSession(
+      client: FakeBand(outcome: TypeFetchOutcome.timedOut),
+      deviceMac: null,
+      plan: plan,
+      trace: trace,
+    );
+
+    final heart = lines.firstWhere((line) => line.contains('kind=0x01'));
+    expect(heart, contains('bytes=0'));
+    expect(heart, contains('outcome=timed_out'));
+    expect(heart, contains('elapsed_ms='));
   });
 
   test('a timed-out type never exposes partial bytes for upload', () async {
@@ -551,6 +634,60 @@ void main() {
       expect(payload.rawByCode['0x05'], isNotEmpty);
       expect(payload.rawByCode['0x06'], isNotEmpty);
       expect(payload.incompleteTypes, isEmpty);
+    });
+
+    test('the trace counts detail pages that match no summary', () async {
+      final track = pairStart.add(const Duration(minutes: 1));
+      Future<String> detailLine(Uint8List detailRaw, DateTime stamp) async {
+        final lines = <String>[];
+        final trace = SyncTrace(run: 4, trigger: 'manual', log: lines.add)
+          ..start(phase: 'fetching');
+        final cursors =
+            {for (final code in productionFetchTypeCodes) code: anchor}
+              ..['0x05'] = pairStart
+              ..['0x06'] = pairStart;
+        await fetchSession(
+          client: FakeBand(
+            workoutSteps: [
+              (
+                raw: _summaryBlob(track),
+                expected: 1,
+                outcome: TypeFetchOutcome.complete,
+                roundStart: pairStart,
+                roundSegments: const <SyncPageAnchor>[],
+              ),
+              (
+                raw: detailRaw,
+                expected: 1,
+                outcome: TypeFetchOutcome.complete,
+                roundStart: stamp,
+                roundSegments: const <SyncPageAnchor>[],
+              ),
+              (
+                raw: Uint8List(0),
+                expected: 0,
+                outcome: TypeFetchOutcome.complete,
+                roundStart: null,
+                roundSegments: const <SyncPageAnchor>[],
+              ),
+            ],
+          ),
+          deviceMac: null,
+          plan: SyncWindowPlan(perTypeSince: cursors, logLines: const []),
+          trace: trace,
+        );
+        return lines.firstWhere((line) => line.contains('kind=0x06'));
+      }
+
+      expect(
+        await detailLine(_detailPage(track), track),
+        contains('unmatched=0'),
+      );
+      expect(
+        await detailLine(_detailPage(track), pairStart),
+        contains('unmatched=1'),
+        reason: 'the page is stamped with a start no summary owns',
+      );
     });
 
     test('a failed detail exchange stores neither workout type', () async {

@@ -169,6 +169,7 @@ void main() {
     expect(find.text('No heart rate'), findsOneWidget);
     expect(find.text('Strap off or out of range'), findsOneWidget);
     expect(find.text('Pace only'), findsOneWidget);
+    expect(find.text('--'), findsOneWidget);
     expect(find.text('No heart rate after the end'), findsOneWidget);
     expect(find.text('Not enough heart rate'), findsOneWidget);
     expect(find.text('No zones'), findsOneWidget);
@@ -176,6 +177,20 @@ void main() {
     expect(find.text('est.'), findsOneWidget);
     expect(find.text('--'), findsOneWidget);
     expect(find.text('6,120'), findsOneWidget);
+  });
+
+  testWidgets('a manual entry says Manual and never claims the strap', (
+    tester,
+  ) async {
+    await _pump(tester, WorkoutSummaryScene.manualNoHeartRate());
+
+    expect(find.text('Strength'), findsOneWidget);
+    expect(find.text('Manual \u00b7 17:30\u201318:22'), findsOneWidget);
+    expect(find.text('No readings for this workout'), findsOneWidget);
+    expect(find.text('Strap off or out of range'), findsNothing);
+    expect(find.text('Pace only'), findsNothing);
+    expect(find.text('\u2014'), findsWidgets);
+    expect(find.text('Delete workout'), findsOneWidget);
   });
 
   testWidgets('the recovery view draws its clock and its hours', (
@@ -314,7 +329,7 @@ void main() {
       );
       expect(find.text('Retry'), findsOneWidget);
       expect(find.text('Run'), findsOneWidget);
-      expect(find.text('Just now \u00b7 7:10\u20137:52'), findsOneWidget);
+      expect(find.text('Phone \u00b7 7:10\u20137:52'), findsOneWidget);
       expect(find.text('DISTANCE'), findsOneWidget);
       expect(find.text('6.0'), findsOneWidget);
       expect(find.text('42:18'), findsOneWidget);
@@ -331,7 +346,8 @@ void main() {
       expect(find.text('CLIMB'), findsOneWidget);
       expect(find.text('negative split'), findsOneWidget);
       expect(find.text('Done'), findsOneWidget);
-      expect(find.text('Delete workout'), findsOneWidget);
+      expect(find.text('Discard copy'), findsOneWidget);
+      expect(find.text('Delete workout'), findsNothing);
       expect(find.text('Steady'), findsNothing);
       expect(find.text('HEART RATE DROP'), findsNothing);
       expect(find.text('LOAD'), findsNothing);

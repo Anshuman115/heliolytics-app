@@ -53,6 +53,49 @@ class ConnectivityState extends GetxService {
       .where((results) => results.any((r) => r != ConnectivityResult.none))
       .map((_) {});
 
+  static const String _accountMarkerKey = '__account__';
+  String? _boundAccount;
+  Future<void> _binding = Future.value();
+
+  /// Waits until [store] belongs to [account], clearing it when the account it
+  /// was last used with, kept in a marker entry beside the copies, differs.
+  Future<void> _bind(String account) {
+    if (_boundAccount == account) return _binding;
+    return _binding = _binding.then((_) async {
+      if (_boundAccount == account) return;
+      try {
+        final marker = await store.get(_accountMarkerKey);
+        if (marker?.url != account) {
+          await store.clean();
+          await store.set(_markerFor(account));
+        }
+        _boundAccount = account;
+      } catch (_) {
+        // A disk failure leaves the store unbound; the next call tries again.
+      }
+    });
+  }
+
+  static CacheResponse _markerFor(String account) {
+    final now = DateTime.now().toUtc();
+    return CacheResponse(
+      cacheControl: CacheControl(),
+      content: null,
+      date: null,
+      eTag: null,
+      expires: null,
+      headers: null,
+      key: _accountMarkerKey,
+      lastModified: null,
+      maxStale: null,
+      priority: CachePriority.high,
+      requestDate: now,
+      statusCode: 200,
+      responseDate: now,
+      url: account,
+    );
+  }
+
   /// Marks that the latest reply is a saved copy written at [savedAt].
   void markSavedCopy(DateTime savedAt) {
     offline.value = true;
@@ -80,14 +123,20 @@ class ConnectivityState extends GetxService {
   /// runs in insertion order, so a reply resolved by the cache interceptor
   /// never reaches the marker, while every reply that did come from the
   /// network reaches it and clears the saved-copy state.
-  List<Interceptor> interceptors() => [
+  ///
+  /// [account] is the API origin plus key fingerprint the requests belong to.
+  /// Saved copies are kept for one account at a time: the first read or write
+  /// under another account clears the store, so a rebuilt app with another key
+  /// or server never reads an earlier account's copy. Nothing about the account
+  /// is sent to the server.
+  List<Interceptor> interceptors(String account) => [
     DioCacheInterceptor(
       options: CacheOptions(
         // Always ask the network and keep each good reply; the store is read
         // only when the request could not reach the server.
         policy: CachePolicy.refreshForceCache,
         hitCacheOnNetworkFailure: true,
-        store: _SavedCopyStore(store, this),
+        store: _SavedCopyStore(store, this, account),
       ),
     ),
     _NetworkReplyInterceptor(this),
@@ -101,13 +150,15 @@ class ConnectivityState extends GetxService {
 /// serves a reply for a 4xx or 5xx, so a read here happens only on the
 /// network-failure path.
 class _SavedCopyStore extends CacheStore {
-  _SavedCopyStore(this._inner, this._state);
+  _SavedCopyStore(this._inner, this._state, this._account);
 
   final CacheStore _inner;
   final ConnectivityState _state;
+  final String _account;
 
   @override
   Future<CacheResponse?> get(String key) async {
+    await _state._bind(_account);
     final saved = await _inner.get(key);
     if (saved != null) _state.markSavedCopy(saved.responseDate);
     return saved;
@@ -116,10 +167,11 @@ class _SavedCopyStore extends CacheStore {
   /// A 4xx or 5xx reply is not a good copy, so it must not replace the last
   /// one. The server answering 404 still falls back to the bundled fixture.
   @override
-  Future<void> set(CacheResponse response) {
+  Future<void> set(CacheResponse response) async {
     final status = response.statusCode;
-    if (status < 200 || status >= 300) return Future.value();
-    return _inner.set(response);
+    if (status < 200 || status >= 300) return;
+    await _state._bind(_account);
+    await _inner.set(response);
   }
 
   @override

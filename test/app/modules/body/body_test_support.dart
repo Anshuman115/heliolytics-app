@@ -255,7 +255,7 @@ class BodyFixture {
       (_) async => bodyNow().subtract(const Duration(minutes: 12)),
     );
     when(() => _auth.readBattery()).thenAnswer((_) async => 84);
-    when(() => _sync.connect()).thenAnswer((_) async => const SyncNothingNew());
+    when(() => _sync.manualSync()).thenAnswer((_) async => const SyncNothingNew());
     when(() => _notes.fetchDay(bodyDay)).thenAnswer((_) async {
       if (_notesFail) {
         throw const ApiException(

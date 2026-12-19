@@ -127,8 +127,8 @@ void main() {
     final noteBottom = tester.getBottomLeft(note).dy;
     final chartTop = tester.getTopLeft(find.byType(BarChart)).dy;
 
-    // The gap to the card plus the card's own 14 px top padding.
-    expect(chartTop - noteBottom, TdSize.sp10 + TdSize.sp14);
+    // The gap to the card plus the card's own 18 px top padding.
+    expect(chartTop - noteBottom, TdSize.sp10 + TdSize.sp18);
   });
 
   testWidgets('Sleep 6M shows the six-month average and stats', (tester) async {

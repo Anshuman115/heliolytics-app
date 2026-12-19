@@ -51,8 +51,8 @@ class _PermissionViewState extends State<PermissionView>
     return Obx(() {
       final state = _controller.state.value;
       return SetupWizardLayout(
-        stepLabel: 'STEP 3 OF 5',
-        activeSegment: 3,
+        stepLabel: setupStepLabel(Routes.setupPermission),
+        activeSegment: SetupWizard.stepNumber(Routes.setupPermission),
         onBack: () => setupBack(Routes.setupPermission),
         titleLines: switch (state) {
           SetupPermissionState.granted => const ['Nearby', 'allowed'],

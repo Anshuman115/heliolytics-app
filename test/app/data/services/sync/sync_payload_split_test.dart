@@ -356,6 +356,50 @@ void main() {
     });
   });
 
+  test('every anchored type carries its page facts in every part', () {
+    final first = SyncPageAnchor(byteOffset: 0, roundStart: _at(0));
+    final second = SyncPageAnchor(byteOffset: 20, roundStart: _at(1));
+    final payload = _payload(
+      sizes: {'0x01': 60, '0x05': 30, '0x06': 30, '0x13': 60},
+      chunked: [
+        _entry('0x01', bytes: 60, segments: [first, second]),
+        _entry('0x05', bytes: 30, segments: [first]),
+        _entry('0x06', bytes: 30, segments: [first]),
+        _entry('0x13', bytes: 60, segments: [first]),
+      ],
+    );
+
+    final parts = splitForUpload(payload, budgetBytes: 100);
+
+    expect(parts.length, greaterThanOrEqualTo(3));
+    const anchored = {'0x01', '0x05', '0x06', '0x13'};
+    for (final part in parts) {
+      for (final entry in part.catalog.chunked) {
+        if (!anchored.contains(entry.code)) continue;
+        final raw = part.rawByCode[entry.code];
+        expect(
+          raw,
+          isNotNull,
+          reason: '${entry.code} bytes travel with their own entry',
+        );
+        expect(
+          entry.roundStart,
+          isNotNull,
+          reason: '${entry.code} keeps its page header in every part',
+        );
+        expect(
+          entry.roundSegments,
+          isNotEmpty,
+          reason: '${entry.code} keeps its page anchors in every part',
+        );
+        expect(entry.roundSegments.first.byteOffset, 0);
+        for (final segment in entry.roundSegments) {
+          expect(segment.byteOffset, lessThan(raw!.length));
+        }
+      }
+    }
+  });
+
   test('the channel job reply and its entry go with the first part', () {
     final payload = _payload(
       sizes: {'0x2E': 20, '0x01': 60, '0x13': 30, paiChannelJobPart: 10},

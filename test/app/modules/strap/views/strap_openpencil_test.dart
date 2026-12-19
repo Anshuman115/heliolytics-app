@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/strap/health_config/strap_health_config.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/modules/strap/views/strap_view.dart';
@@ -60,6 +61,14 @@ void main() {
         initialLastSyncAt: strapNow.subtract(const Duration(days: 2)),
         healthState: healthReady(reported: 85, choice: 85),
       ),
+    ),
+    'bluetooth-off': () => _screen(
+      StrapFixture(
+        bandState: unlinked,
+        initialBattery: 84,
+        initialLastSyncAt: strapNow.subtract(const Duration(days: 2)),
+        healthState: healthReady(reported: 85, choice: 85),
+      )..bluetooth = BandRadioState.off,
     ),
     'key-required': () => _screen(
       StrapFixture(

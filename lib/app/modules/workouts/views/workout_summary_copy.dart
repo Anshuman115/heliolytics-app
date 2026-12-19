@@ -10,6 +10,9 @@ abstract final class WorkoutSummaryCopy {
   static const String title = 'Workout';
   static const String titleDone = 'Workout done';
   static const String dash = '--';
+
+  /// A value the frame draws as an em dash, e.g. a missing average heart rate.
+  static const String noValue = '\u2014';
   static const String minus = '\u2212';
   static const String separator = ' \u00b7 ';
   static const String range = '\u2013';
@@ -89,7 +92,6 @@ abstract final class WorkoutSummaryCopy {
 
   static const String paceOnly = 'Pace only';
   static const String noHeartRate = 'No heart rate';
-  static const String strapOff = 'Strap off or out of range';
   static const String why = 'Why';
   static const String noHeartRateAfter = 'No heart rate after the end';
   static const String notEnoughHeartRate = 'Not enough heart rate';
@@ -109,8 +111,11 @@ abstract final class WorkoutSummaryCopy {
 
   static const String done = 'Done';
   static const String deleteWorkout = 'Delete workout';
+  static const String discardCopy = 'Discard copy';
   static const String deletedToast = 'Workout deleted';
   static const String undo = 'Undo';
+  static const String restoreFailed = 'Couldn\u2019t restore workout';
+  static const String close = 'Close';
 
   static const String sheetCaption = 'LOAD AND EFFECT';
   static const String sheetTitle = 'Effort, then rest.';
@@ -225,6 +230,14 @@ abstract final class WorkoutSummaryCopy {
   /// `0:09` for a pace move of nine seconds.
   static String paceDelta(int seconds) => paceText(seconds.abs());
 
+  /// `7:10\u20137:52`, the workout's span in IST wall-clock time.
+  static String timeRange(DateTime startedAt, DateTime endedAt) {
+    final start = istWallClock(startedAt);
+    final end = istWallClock(endedAt);
+    return '${formatWallClock(start, padHour: false)}$range'
+        '${formatWallClock(end, padHour: false)}';
+  }
+
   /// The header line: `Just now \u00b7 7:10\u20137:52` on the day the page
   /// opens, `Sun 29 Nov \u00b7 17:30\u201318:22` on an earlier day.
   static String spanText({
@@ -233,10 +246,8 @@ abstract final class WorkoutSummaryCopy {
     required DateTime now,
   }) {
     final start = istWallClock(startedAt);
-    final end = istWallClock(endedAt);
     final sameDay = istToday(now: now) == istToday(now: startedAt);
     final prefix = sameDay ? justNow : _dayMonth.format(start);
-    return '$prefix$separator${formatWallClock(start, padHour: false)}$range'
-        '${formatWallClock(end, padHour: false)}';
+    return '$prefix$separator${timeRange(startedAt, endedAt)}';
   }
 }

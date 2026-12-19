@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/utils/activity_origin_copy.dart';
 import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/activity/controllers/activity_controller.dart';
@@ -13,6 +14,7 @@ import 'package:heliolytics/app/modules/activity/views/activity_hr_chart_card.da
 import 'package:heliolytics/app/modules/activity/views/activity_key_stats.dart';
 import 'package:heliolytics/app/modules/activity/views/activity_parts.dart';
 import 'package:heliolytics/app/modules/activity/views/activity_zones_card.dart';
+import 'package:heliolytics/app/modules/workouts/views/workout_summary_cards.dart';
 
 /// The states that show a workout's heart rate: no readings, no zone dwell, no
 /// key stats, or all of them.
@@ -32,6 +34,8 @@ class ActivityWorkoutContent extends StatelessWidget {
     final noZones = state == ActivityState.noZones;
     final noKeyStats = state == ActivityState.noKeyStats;
     final note = controller.note;
+    final recoveryHours = controller.recoveryHours;
+    final hrDrop = controller.hrDropBpm;
     return SingleChildScrollView(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -44,7 +48,7 @@ class ActivityWorkoutContent extends StatelessWidget {
             missingHr: noHr,
           ),
           if (noHr)
-            const _HrEmptyCard()
+            _HrEmptyCard(body: controller.origin.noHrBody)
           else ...[
             ActivityHrChartCard(
               samples: controller.samples,
@@ -64,6 +68,10 @@ class ActivityWorkoutContent extends StatelessWidget {
                   : null,
             ),
           ],
+          if (recoveryHours != null && recoveryHours > 0)
+            WorkoutRecoveryCards(hours: recoveryHours),
+          if (hrDrop != null)
+            WorkoutDropCard(drop: hrDrop, label: controller.hrDropLabel),
           if (noKeyStats)
             const ActivityKeysEmptyCard()
           else
@@ -85,17 +93,19 @@ class ActivityWorkoutContent extends StatelessWidget {
 }
 
 class _HrEmptyCard extends StatelessWidget {
-  const _HrEmptyCard();
+  const _HrEmptyCard({required this.body});
+
+  final String body;
 
   @override
   Widget build(BuildContext context) {
-    return const ActivityCard(
+    return ActivityCard(
       children: [
-        _EmptyCardHead(),
+        const _EmptyCardHead(),
         ActivityEmptyBlock(
           icon: TdIcons.heartPulse,
           title: 'No heart-rate readings',
-          body: 'The strap skipped this one.',
+          body: body,
         ),
       ],
     );

@@ -30,7 +30,7 @@ void main() {
     await _pump(tester, AuthKeyFixture.empty().put());
 
     expect(find.text('HELIO'), findsOneWidget);
-    expect(find.text('STEP 1 OF 5'), findsOneWidget);
+    expect(find.text('STEP 2 OF 6'), findsOneWidget);
     expect(find.text('Enter your'), findsOneWidget);
     expect(find.text('strap key'), findsOneWidget);
     expect(find.text(AuthKeyCopy.hint), findsOneWidget);

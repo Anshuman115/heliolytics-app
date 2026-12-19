@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/utils/hr_zones.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/hr_zones.dart';
+import 'package:heliolytics/app/data/models/recovery_time_summary.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/modules/activity/controllers/activity_controller.dart';
 
@@ -14,6 +18,64 @@ void main() {
   tearDown(resetGetx);
 
   group('ActivityController', () {
+    test(
+      'a strap workout exposes its recovery hours and heart-rate drop',
+      () async {
+        final fixture = ActivityViewFixture()..strapRecovery();
+        final controller = fixture.put();
+
+        await controller.load();
+
+        expect(controller.recoveryHours, 29);
+        expect(controller.hrDropBpm, 37);
+      },
+    );
+
+    test('the served recovery window wins over the detail hours', () async {
+      final fixture = ActivityViewFixture()..strapRecovery(recoveryHours: 22);
+      when(
+        () => fixture.recovery.fetchDay(any()),
+      ).thenAnswer((_) async => ActivityViewFixture.recoverySummaryFor(29));
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.recoveryHours, 29);
+    });
+
+    test('null recovery and drop values stay null', () async {
+      final fixture = ActivityViewFixture()
+        ..strapRecovery(recoveryHours: null, hrDropBpm: null);
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.recoveryHours, isNull);
+      expect(controller.hrDropBpm, isNull);
+    });
+
+    test('a stale recovery reply never overwrites a newer load', () async {
+      final fixture = ActivityViewFixture()..strapRecovery();
+      final stale = Completer<RecoveryTimeSummary>();
+      var calls = 0;
+      when(() => fixture.recovery.fetchDay(any())).thenAnswer((_) {
+        calls++;
+        return calls == 1
+            ? stale.future
+            : Future.value(ActivityViewFixture.recoverySummaryFor(31));
+      });
+      final controller = fixture.put();
+      await Future<void>.delayed(Duration.zero);
+
+      await controller.load();
+      expect(controller.recoveryHours, 31);
+
+      stale.complete(ActivityViewFixture.recoverySummaryFor(12));
+      await Future<void>.delayed(Duration.zero);
+
+      expect(controller.recoveryHours, 31);
+    });
+
     test('a recorded workout with its detail loads every part', () async {
       final fixture = ActivityViewFixture()..daily();
       final controller = fixture.put();

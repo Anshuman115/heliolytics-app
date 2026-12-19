@@ -234,14 +234,20 @@ class TodayHero extends StatelessWidget {
       children: [
         // OpenPencil gives the 64 px number a 0.9 line box, so the glyphs sit on the
         // row's bottom edge without being scaled.
-        Text(
-          score == null ? TodayCopy.dash : '$score',
-          style: todaySans(
-            size: TdSize.fsDisplaySm,
-            weight: TdWeight.fwBold,
-            color: stale ? td.dim : td.ink,
-            letterSpacing: -2.4,
-            height: 0.9,
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.bottomLeft,
+            child: TdBigNumber(
+              value: score == null ? TodayCopy.dash : '$score',
+              style: todaySans(
+                size: TdSize.fsDisplaySm,
+                weight: TdWeight.fwBold,
+                color: stale ? td.dim : td.ink,
+                letterSpacing: -2.4,
+                height: 0.9,
+              ),
+            ),
           ),
         ),
         if (stale)
