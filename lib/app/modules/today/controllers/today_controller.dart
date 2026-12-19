@@ -1481,12 +1481,14 @@ class TodayController extends GetxController {
 
   /// Why the last run failed, or null when it did not. A strap that could not
   /// be reached is outOfRange; every other failure is other. A run that threw
-  /// before the service published an outcome is other too.
+  /// before the service published an outcome is other too. A refusal because
+  /// Bluetooth is off is not a failed sync: the header chip says so alone.
   TodaySyncFailure? get syncFailed {
     final outcome = _sync.run.value.outcome;
     if (outcome is! SyncFailed) {
       return _syncThrew.value ? TodaySyncFailure.other : null;
     }
+    if (outcome.cause == SyncFailureCause.bluetoothOff) return null;
     final failure = _band.snapshot.value.failure;
     if (failure == BandFailure.unreachable || failure == BandFailure.linkLost) {
       return TodaySyncFailure.outOfRange;
@@ -1673,8 +1675,11 @@ class TodayController extends GetxController {
     AppLogger.instance.log('Today $part failed', tag: 'today', error: error);
   }
 
+  /// The history read: the one window every daily-metrics history reader
+  /// shares, so identical requests share one GET. The dots and bars use the
+  /// newest days of it.
   Future<List<DayMetric>> _fetchRange(String dayKey) => _metrics.fetchRange(
-    from: shiftDayKey(dayKey, -(dotCount - 1)),
+    from: DailyMetricsService.historyFrom(dayKey),
     to: dayKey,
   );
 

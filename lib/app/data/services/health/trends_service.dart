@@ -37,7 +37,7 @@ class TrendsService {
        _activities = activities;
 
   /// Baseline and comparison window, today excluded.
-  static const int priorDays = 30;
+  static const int priorDays = DailyMetricsService.historyDays;
 
   /// The six-month chart folds its days into this many bars.
   static const int sixMonthBuckets = 12;

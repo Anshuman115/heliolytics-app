@@ -9,6 +9,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/data/models/api_config.dart';
 import 'package:heliolytics/app/data/models/strap_battery_status.dart';
+import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/app/today_day_key_service.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
@@ -280,7 +281,7 @@ class _HttpTodayFixture {
 
 void main() {
   const today = '2026-11-30';
-  const rangeStart = '2026-11-02';
+  const rangeStart = '2026-11-01';
   const yesterday = '2026-11-29';
 
   test('a cold Today open reads each equivalent route once', () async {
@@ -322,6 +323,31 @@ void main() {
       reason: fixture.describe(),
     );
     expect(fixture.totalGets, 12, reason: fixture.describe());
+  });
+
+  test('Today and a trend read share one history GET', () async {
+    final fixture = _HttpTodayFixture();
+    final controller = fixture.create();
+    addTearDown(controller.onClose);
+
+    // The month trend reads the same history the dots and baseline read; the
+    // two windows must be one request, not 29 and 30 days.
+    await Future.wait([
+      controller.load(),
+      fixture.trends.loadTrend(dayKey: today, period: TrendPeriod.month),
+    ]);
+
+    final history = fixture.reads.where(
+      (read) =>
+          read.path == DailyMetricsService.path &&
+          read.query != 'from=$today&to=$today',
+    );
+    expect(history, hasLength(1), reason: fixture.describe());
+    expect(
+      history.single.query,
+      'from=$rangeStart&to=$today',
+      reason: fixture.describe(),
+    );
   });
 
   test('a warm page and an unchanged sync issue no new reads', () async {

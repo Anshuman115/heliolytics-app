@@ -10,6 +10,15 @@ class DailyMetricsService extends ApiService {
   static const path = '/api/daily-metrics';
   static const int maxSummaryDays = 366;
 
+  /// The days of history a day's baseline, trend and dots read, the day
+  /// included. Every reader uses this one window, so the requests are
+  /// identical and share one GET.
+  static const int historyDays = 30;
+
+  /// The first day of the shared history window that ends on [dayKey].
+  static String historyFrom(String dayKey) =>
+      shiftDayKey(dayKey, 1 - historyDays);
+
   Future<List<DayMetric>> fetchRange({
     required String from,
     required String to,

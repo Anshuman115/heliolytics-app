@@ -1799,6 +1799,49 @@ void main() {
       expect(controller.missingVitalCount, 0);
     });
 
+    test('a Bluetooth off refusal is not a failed sync', () async {
+      final fixture = TodayFixture()
+        ..now = istAt(13, 20)
+        ..lastSyncedAt = istAt(9, 40)
+        ..syncRun = Rx(
+          const SyncRunSnapshot(
+            outcome: SyncFailed(
+              'Bluetooth is off',
+              cause: SyncFailureCause.bluetoothOff,
+            ),
+          ),
+        )
+        ..bandState = Rx(
+          const BandSessionSnapshot(failure: BandFailure.bluetoothOff),
+        );
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.syncFailed, isNull);
+      expect(controller.state, isNot(TodayPageState.syncFailed));
+    });
+
+    test('a link drop still shows the failed sync', () async {
+      final fixture = TodayFixture()
+        ..now = istAt(13, 20)
+        ..lastSyncedAt = istAt(9, 40)
+        ..syncRun = Rx(
+          const SyncRunSnapshot(
+            outcome: SyncFailed(
+              'Link dropped',
+              cause: SyncFailureCause.linkDropped,
+            ),
+          ),
+        );
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.syncFailed, TodaySyncFailure.other);
+      expect(controller.state, TodayPageState.syncFailed);
+    });
+
     test('an unreachable strap keeps the day as syncFailed', () async {
       final fixture = TodayFixture()
         ..now = istAt(13, 21)
