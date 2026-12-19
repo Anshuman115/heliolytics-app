@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:heliolytics/app/core/utils/hr_zones.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
+import 'package:heliolytics/app/data/models/hr_zones.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/modules/activity/controllers/activity_controller.dart';
 
@@ -60,10 +62,27 @@ void main() {
         '10m',
         '3m',
       ]);
-      // The workout's own max heart rate sets the bounds.
-      expect(controller.zoneTiles.first.rangeText, '<88');
-      expect(controller.zoneTiles.last.rangeText, '158+');
-      expect(controller.zoneTiles[1].rangeText, '88\u2013105');
+      // The personal profile sets the bands, not the workout's own maximum.
+      expect(controller.zoneTiles.first.rangeText, '<93');
+      expect(controller.zoneTiles[1].rangeText, '93\u2013111');
+      expect(controller.zoneTiles.last.rangeText, '168+');
+    });
+
+    test('the zone bands follow a custom profile', () async {
+      final fixture = ActivityViewFixture()..daily();
+      final controller = fixture.put(
+        profile: const HrZoneProfile(
+          maxHr: 200,
+          source: MaxHrSource.manual,
+          zoneStartsPct: [40, 55, 65, 75, 85],
+        ),
+      );
+
+      await controller.load();
+
+      expect(controller.zoneTiles.first.rangeText, '<80');
+      expect(controller.zoneTiles[1].rangeText, '80\u2013109');
+      expect(controller.zoneTiles.last.rangeText, '170+');
     });
 
     test('an empty zone stays a tile with the dim share', () async {
@@ -87,6 +106,30 @@ void main() {
       expect(controller.kind, ActivityKind.auto);
       expect(controller.title, 'Walking');
       expect(controller.state, ActivityState.loaded);
+    });
+
+    test('a phone elliptical titles from the catalog sportId', () async {
+      final fixture = ActivityViewFixture()..phoneElliptical();
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.title, 'Elliptical');
+      expect(controller.sportId, 'elliptical');
+      expect(controller.sportType, 0);
+      expect(controller.isYoga, isFalse);
+      expect(controller.state, ActivityState.loaded);
+    });
+
+    test('a phone pilates session is a mind and body layout', () async {
+      final fixture = ActivityViewFixture()..phonePilates();
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.title, 'Pilates');
+      expect(controller.sportId, 'pilates');
+      expect(controller.isYoga, isTrue);
     });
 
     test('a 12 h choice draws the workout times with am and pm', () async {
@@ -266,35 +309,32 @@ void main() {
       },
     );
 
-    test(
-      'a detail that fails is an error',
-      () async {
-        final fixture = ActivityViewFixture();
-        final requested = ActivityMetric(
-          id: 'act_01J',
-          kind: ActivityKind.workout,
-          dayKey: activityDay,
-          startedAt: activityStart,
-          endedAt: activityEnd,
-          durationSec: 2538,
-          sportType: 1,
-          sportName: 'Outdoor Running',
-          hasDetail: true,
-        );
-        fixture.failDetail(
-          const ApiException(
-            type: ApiFailureType.serverError,
-            path: '/api/activities/act_01J',
-          ),
-        );
-        final controller = fixture.put(activity: requested);
+    test('a detail that fails is an error', () async {
+      final fixture = ActivityViewFixture();
+      final requested = ActivityMetric(
+        id: 'act_01J',
+        kind: ActivityKind.workout,
+        dayKey: activityDay,
+        startedAt: activityStart,
+        endedAt: activityEnd,
+        durationSec: 2538,
+        sportType: 1,
+        sportName: 'Outdoor Running',
+        hasDetail: true,
+      );
+      fixture.failDetail(
+        const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/activities/act_01J',
+        ),
+      );
+      final controller = fixture.put(activity: requested);
 
-        await controller.load();
+      await controller.load();
 
-        expect(controller.state, ActivityState.error);
-        expect(controller.detail.value, isNull);
-      },
-    );
+      expect(controller.state, ActivityState.error);
+      expect(controller.detail.value, isNull);
+    });
 
     test('a retry after an error loads the workout', () async {
       final fixture = ActivityViewFixture()..error();

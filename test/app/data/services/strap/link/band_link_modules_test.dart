@@ -6,6 +6,8 @@ import 'package:heliolytics/app/data/services/strap/endpoint_list/strap_endpoint
 import 'package:heliolytics/app/data/services/strap/fetch/band_link_port.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/record_types.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_link.dart';
+import 'package:heliolytics/app/data/services/strap/link/live_hr_stream.dart';
+import 'package:heliolytics/app/data/services/strap/modules/strap_battery_module.dart';
 import 'package:heliolytics/app/data/services/strap/probe/probe_entry.dart';
 
 /// Answers each send on [answers] with the scripted reply (none: silence) and
@@ -222,6 +224,27 @@ void main() {
 
       expect(link.takePushedTypes(), isEmpty);
       expect(logs.any((l) => l.contains('0x07')), isTrue);
+    });
+
+    test('live HR samples skip the per-sample endpoint log', () {
+      final logs = <String>[];
+      final link = _LoggingLink(logs);
+      link.handleEndpointPayload(
+        liveHrSampleEndpoint,
+        _bytes([0x05, 0x70, 0x00]),
+      );
+
+      expect(
+        logs.where((line) => line.contains('← endpoint 0x0048')),
+        isEmpty,
+      );
+
+      link.handleEndpointPayload(strapBatteryEndpoint, _bytes([0x04, 0x50]));
+
+      expect(
+        logs.where((line) => line.contains('← endpoint 0x0029')),
+        hasLength(1),
+      );
     });
   });
 }

@@ -166,7 +166,7 @@ class LiveDistanceController extends GetxController {
     status.value = LoadStatus.loading;
     setup.value = await _readSetup();
     try {
-      await _recorder.startOrAttach(sport.id);
+      await _recorder.startOrAttach(sport.id, outdoor: setup.value.outdoor);
     } catch (error) {
       AppLogger.instance.log(
         'Live workout recording failed',
@@ -269,7 +269,8 @@ class LiveDistanceController extends GetxController {
   bool get gpsWeak => _recorder.weakFix;
 
   /// True when pace and distance come from steps instead of GPS.
-  bool get usesSteps => locationOff || gpsWeak;
+  bool get usesSteps =>
+      locationOff || gpsWeak || (sport.gps && !setup.value.outdoor);
 
   /// The distance the frame draws: steps while GPS is weak or absent.
   int? get distanceM => _recorder.distanceFor(steps: usesSteps);
@@ -460,6 +461,10 @@ class LiveDistanceController extends GetxController {
   /// Requests the location permission the recording needs and starts the GPS
   /// source once it is granted.
   Future<void> requestLocation() async {
+    if (!sport.gps || !setup.value.outdoor) {
+      locationGranted.value = true;
+      return;
+    }
     try {
       final granted = await _requestLocationPermission();
       locationGranted.value = granted;

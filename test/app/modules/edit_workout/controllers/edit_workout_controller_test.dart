@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:heliolytics/app/core/utils/hr_zones.dart';
 import 'package:heliolytics/app/data/models/edit_workout_request.dart';
+import 'package:heliolytics/app/data/models/hr_zones.dart';
 import 'package:heliolytics/app/data/models/hr_sample.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/modules/edit_workout/controllers/edit_workout_controller.dart';
@@ -61,40 +63,58 @@ void main() {
     }
   });
 
-  test('trim without recorded bounds keeps recorded equal to the served span', () {
-    final request = EditWorkoutRequest.trim(
-      id: editWorkoutId,
-      dayKey: editWorkoutDayKey,
-      start: trimRecordedStart,
-      end: trimRecordedEnd,
-      maxHr: editWorkoutMaxHr,
-      samples: trimSamples(),
-    );
-    final controller = fixture.controller(request);
+  test(
+    'trim without recorded bounds keeps recorded equal to the served span',
+    () {
+      final request = EditWorkoutRequest.trim(
+        id: editWorkoutId,
+        dayKey: editWorkoutDayKey,
+        start: trimRecordedStart,
+        end: trimRecordedEnd,
+        samples: trimSamples(),
+      );
+      final controller = fixture.controller(request);
 
-    expect(controller.recordedStart.value, trimRecordedStart);
-    expect(controller.recordedEnd.value, trimRecordedEnd);
-    expect(controller.start.value, trimRecordedStart);
-    expect(controller.end.value, trimRecordedEnd);
-  });
+      expect(controller.recordedStart.value, trimRecordedStart);
+      expect(controller.recordedEnd.value, trimRecordedEnd);
+      expect(controller.start.value, trimRecordedStart);
+      expect(controller.end.value, trimRecordedEnd);
+    },
+  );
 
-  test('dragging a handle moves the kept range and reads the scrub heart rate', () {
-    final controller = trim();
+  test(
+    'dragging a handle moves the kept range and reads the scrub heart rate',
+    () {
+      final controller = trim();
+
+      controller.beginDrag(EditWorkoutHandle.start);
+      expect(controller.pageState, EditWorkoutPageState.trimDragging);
+      expect(controller.dragging.value, EditWorkoutHandle.start);
+      controller.setStart(trimDraggedStart);
+      controller.setEnd(trimDraggedEnd);
+
+      expect(controller.start.value, trimDraggedStart);
+      expect(controller.end.value, trimDraggedEnd);
+      expect(controller.activeBpm, 121);
+      expect(controller.activeZone, 2);
+
+      controller.endDrag();
+      expect(controller.dragging.value, isNull);
+      expect(controller.pageState, EditWorkoutPageState.trim);
+    },
+  );
+
+  test('the scrub zone follows the user profile, not the workout peak', () {
+    final fixture = EditWorkoutFixture(
+      profile: const HrZoneProfile(maxHr: 160, source: MaxHrSource.manual),
+    )..setUp();
+    final controller = fixture.controller(trimRequest());
 
     controller.beginDrag(EditWorkoutHandle.start);
-    expect(controller.pageState, EditWorkoutPageState.trimDragging);
-    expect(controller.dragging.value, EditWorkoutHandle.start);
     controller.setStart(trimDraggedStart);
-    controller.setEnd(trimDraggedEnd);
 
-    expect(controller.start.value, trimDraggedStart);
-    expect(controller.end.value, trimDraggedEnd);
     expect(controller.activeBpm, 121);
-    expect(controller.activeZone, 2);
-
-    controller.endDrag();
-    expect(controller.dragging.value, isNull);
-    expect(controller.pageState, EditWorkoutPageState.trim);
+    expect(controller.activeZone, 3);
   });
 
   test('trim handles clamp inside the recorded span and never cross', () {
@@ -116,72 +136,78 @@ void main() {
     expect(controller.end.value, trimRecordedEnd);
   });
 
-  test('trim save waits in saving, lands the edit and reports the toast', () async {
-    final controller = trim();
-    final pending = Completer<void>();
-    fixture.pendingSave = pending;
+  test(
+    'trim save waits in saving, lands the edit and reports the toast',
+    () async {
+      final controller = trim();
+      final pending = Completer<void>();
+      fixture.pendingSave = pending;
 
-    final result = controller.save();
-    await Future<void>.value();
+      final result = controller.save();
+      await Future<void>.value();
 
-    expect(controller.saving.value, isTrue);
-    expect(controller.pageState, EditWorkoutPageState.saving);
-    expect(controller.editable, isFalse);
+      expect(controller.saving.value, isTrue);
+      expect(controller.pageState, EditWorkoutPageState.saving);
+      expect(controller.editable, isFalse);
 
-    pending.complete();
-    expect(await result, isTrue);
+      pending.complete();
+      expect(await result, isTrue);
 
-    expect(controller.saving.value, isFalse);
-    expect(controller.saved.value, isTrue);
-    expect(controller.pageState, EditWorkoutPageState.saved);
-    expect(controller.savedMessage.value, 'Trimmed to 7:12');
-    expect(controller.canUndo, isTrue);
-    verify(
-      () => fixture.activities.updateActivityTimes(
-        editWorkoutId,
-        start: trimDraftStart,
-        end: trimDraftEnd,
-      ),
-    ).called(1);
-    verify(() => fixture.activities.markChanged(editWorkoutDayKey)).called(1);
-  });
+      expect(controller.saving.value, isFalse);
+      expect(controller.saved.value, isTrue);
+      expect(controller.pageState, EditWorkoutPageState.saved);
+      expect(controller.savedMessage.value, 'Trimmed to 7:12');
+      expect(controller.canUndo, isTrue);
+      verify(
+        () => fixture.activities.updateActivityTimes(
+          editWorkoutId,
+          start: trimDraftStart,
+          end: trimDraftEnd,
+        ),
+      ).called(1);
+      verify(() => fixture.activities.markChanged(editWorkoutDayKey)).called(1);
+    },
+  );
 
-  test('undo after a trim patches the previous times once, then stops', () async {
-    final controller = trim();
-    controller.setStart(trimDraggedStart);
-    controller.setEnd(trimDraggedEnd);
+  test(
+    'undo after a trim patches the previous times once, then stops',
+    () async {
+      final controller = trim();
+      controller.setStart(trimDraggedStart);
+      controller.setEnd(trimDraggedEnd);
 
-    expect(await controller.save(), isTrue);
-    expect(controller.savedMessage.value, 'Trimmed to 7:15');
-    expect(controller.canUndo, isTrue);
+      expect(await controller.save(), isTrue);
+      expect(controller.savedMessage.value, 'Trimmed to 7:15');
+      expect(controller.canUndo, isTrue);
 
-    expect(await controller.undo(), isTrue);
+      expect(await controller.undo(), isTrue);
 
-    expect(controller.saved.value, isFalse);
-    expect(controller.savedMessage.value, isNull);
-    expect(controller.start.value, trimDraftStart);
-    expect(controller.end.value, trimDraftEnd);
-    expect(controller.pageState, EditWorkoutPageState.trim);
-    expect(controller.canUndo, isFalse);
-    verify(
-      () => fixture.activities.updateActivityTimes(
-        editWorkoutId,
-        start: trimDraftStart,
-        end: trimDraftEnd,
-      ),
-    ).called(1);
-    verify(
-      () => fixture.activities.updateActivityTimes(
-        editWorkoutId,
-        start: trimDraggedStart,
-        end: trimDraggedEnd,
-      ),
-    ).called(1);
-    verify(() => fixture.activities.markChanged(editWorkoutDayKey)).called(2);
+      expect(controller.saved.value, isFalse);
+      expect(controller.savedMessage.value, isNull);
+      expect(controller.start.value, trimDraftStart);
+      expect(controller.end.value, trimDraftEnd);
+      expect(controller.pageState, EditWorkoutPageState.trim);
+      expect(controller.canUndo, isFalse);
+      verify(
+        () => fixture.activities.updateActivityTimes(
+          editWorkoutId,
+          start: trimDraftStart,
+          end: trimDraftEnd,
+        ),
+      ).called(1);
+      verify(
+        () => fixture.activities.updateActivityTimes(
+          editWorkoutId,
+          start: trimDraggedStart,
+          end: trimDraggedEnd,
+        ),
+      ).called(1);
+      verify(() => fixture.activities.markChanged(editWorkoutDayKey)).called(2);
 
-    expect(await controller.undo(), isFalse);
-    verifyNoMoreInteractions(fixture.activities);
-  });
+      expect(await controller.undo(), isFalse);
+      verifyNoMoreInteractions(fixture.activities);
+    },
+  );
 
   test('a failed trim undo keeps the save and does not retry', () async {
     final controller = trim();
@@ -291,10 +317,7 @@ void main() {
     expect(controller.sportId.value, 'free_training');
     expect(controller.sportLabel, 'Free training');
     expect(controller.end.value, DateTime.utc(2026, 11, 30, 7, 15));
-    expect(
-      controller.start.value,
-      DateTime.utc(2026, 11, 30, 6, 41),
-    );
+    expect(controller.start.value, DateTime.utc(2026, 11, 30, 6, 41));
     expect(controller.axisStart.value, addAxisStart);
     expect(controller.axisEnd.value, addAxisEnd);
     expect(controller.draftDurationMin, 34);
@@ -326,6 +349,30 @@ void main() {
     verify(() => fixture.activities.markChanged(editWorkoutDayKey)).called(1);
   });
 
+  test('add sheet picks another day and sport for the POST', () async {
+    final controller = fixture.controller(addRequest());
+
+    controller.chooseDay('2026-11-25');
+    controller.chooseSport('elliptical');
+
+    expect(controller.dayKey.value, '2026-11-25');
+    expect(controller.sportId.value, 'elliptical');
+    expect(
+      controller.start.value,
+      addDraftStart.subtract(const Duration(days: 5)),
+    );
+    expect(controller.end.value, addDraftEnd.subtract(const Duration(days: 5)));
+    expect(await controller.save(), isTrue);
+    verify(
+      () => fixture.activities.createActivity(
+        dayKey: '2026-11-25',
+        start: addDraftStart.subtract(const Duration(days: 5)),
+        end: addDraftEnd.subtract(const Duration(days: 5)),
+        sportId: 'elliptical',
+      ),
+    ).called(1);
+  });
+
   test('a failed add keeps the draft and retries the POST', () async {
     final controller = fixture.controller(addRequest());
     var calls = 0;
@@ -348,45 +395,59 @@ void main() {
     expect(controller.pageState, EditWorkoutPageState.saved);
   });
 
-  test('delete waits in saving, lands the delete and offers Undo', () async {
-    final controller = fixture.controller(deleteRequest());
-    final pending = Completer<void>();
-    fixture.pendingSave = pending;
-    expect(controller.pageState, EditWorkoutPageState.deleteConfirm);
-    expect(controller.editable, isFalse);
+  test(
+    'delete waits in saving, lands the delete and leaves no edit toast',
+    () async {
+      final controller = fixture.controller(deleteRequest());
+      final pending = Completer<void>();
+      fixture.pendingSave = pending;
+      expect(controller.pageState, EditWorkoutPageState.deleteConfirm);
+      expect(controller.editable, isFalse);
 
-    final result = controller.deleteWorkout();
-    await Future<void>.value();
-    expect(controller.pageState, EditWorkoutPageState.saving);
-    pending.complete();
+      final result = controller.deleteWorkout();
+      await Future<void>.value();
+      expect(controller.pageState, EditWorkoutPageState.saving);
+      pending.complete();
 
-    expect(await result, isTrue);
+      expect(await result, isTrue);
+
+      expect(controller.deleted.value, isTrue);
+      expect(controller.savedMessage.value, isNull);
+      expect(controller.pageState, EditWorkoutPageState.deleteConfirm);
+      expect(controller.canUndo, isFalse);
+      verify(() => fixture.activities.deleteActivity(editWorkoutId)).called(1);
+      verify(() => fixture.activities.markChanged(editWorkoutDayKey)).called(1);
+    },
+  );
+
+  test('deleting the phone copy discards it without a server delete', () async {
+    final controller = fixture.controller(
+      EditWorkoutRequest.delete(
+        localClientId: 'w_1734',
+        dayKey: editWorkoutDayKey,
+      ),
+    );
+
+    expect(await controller.deleteWorkout(), isTrue);
 
     expect(controller.deleted.value, isTrue);
-    expect(controller.savedMessage.value, 'Workout deleted');
-    expect(controller.pageState, EditWorkoutPageState.saved);
-    expect(controller.canUndo, isTrue);
-    verify(() => fixture.activities.deleteActivity(editWorkoutId)).called(1);
+    expect(controller.savedMessage.value, isNull);
+    expect(controller.canUndo, isFalse);
+    expect(await controller.undo(), isFalse);
+    verify(() => fixture.recorder.discard('w_1734')).called(1);
     verify(() => fixture.activities.markChanged(editWorkoutDayKey)).called(1);
+    verifyNever(() => fixture.activities.deleteActivity(any()));
   });
 
-  test('undo after a delete restores the workout once, then stops', () async {
+  test('a served delete has no edit-page Undo', () async {
     final controller = fixture.controller(deleteRequest());
     expect(await controller.deleteWorkout(), isTrue);
 
-    expect(await controller.undo(), isTrue);
-
-    expect(controller.deleted.value, isFalse);
-    expect(controller.saved.value, isFalse);
-    expect(controller.savedMessage.value, isNull);
-    expect(controller.pageState, EditWorkoutPageState.deleteConfirm);
     expect(controller.canUndo, isFalse);
-    verify(() => fixture.activities.deleteActivity(editWorkoutId)).called(1);
-    verify(() => fixture.activities.restoreActivity(editWorkoutId)).called(1);
-    verify(() => fixture.activities.markChanged(editWorkoutDayKey)).called(2);
-
     expect(await controller.undo(), isFalse);
-    verifyNoMoreInteractions(fixture.activities);
+
+    verify(() => fixture.activities.deleteActivity(editWorkoutId)).called(1);
+    verifyNever(() => fixture.activities.restoreActivity(any()));
   });
 
   test('a failed delete keeps the confirm and retry deletes again', () async {
@@ -409,7 +470,7 @@ void main() {
     expect(await controller.retry(), isTrue);
     expect(calls, 2);
     expect(controller.deleted.value, isTrue);
-    expect(controller.pageState, EditWorkoutPageState.saved);
+    expect(controller.pageState, EditWorkoutPageState.deleteConfirm);
   });
 
   test('suggested shows its facts and keeps the suggestion', () async {
@@ -439,38 +500,44 @@ void main() {
     verify(() => fixture.activities.markChanged(editWorkoutDayKey)).called(1);
   });
 
-  test('suggested dismiss drops the suggestion without a saved toast', () async {
-    final controller = fixture.controller(suggestedRequest());
+  test(
+    'suggested dismiss drops the suggestion without a saved toast',
+    () async {
+      final controller = fixture.controller(suggestedRequest());
 
-    expect(await controller.dismissSuggestion(), isTrue);
+      expect(await controller.dismissSuggestion(), isTrue);
 
-    expect(controller.saved.value, isFalse);
-    expect(controller.pageState, EditWorkoutPageState.suggested);
-    verify(
-      () => fixture.activities.dismissSuggestion(editWorkoutSuggestionId),
-    ).called(1);
-    verify(() => fixture.activities.markChanged(editWorkoutDayKey)).called(1);
-  });
+      expect(controller.saved.value, isFalse);
+      expect(controller.pageState, EditWorkoutPageState.suggested);
+      verify(
+        () => fixture.activities.dismissSuggestion(editWorkoutSuggestionId),
+      ).called(1);
+      verify(() => fixture.activities.markChanged(editWorkoutDayKey)).called(1);
+    },
+  );
 
-  test('a failed suggested keep shows its message and retry keeps it again', () async {
-    final controller = fixture.controller(suggestedRequest());
-    var calls = 0;
-    when(
-      () => fixture.activities.keepActivity(editWorkoutSuggestionId),
-    ).thenAnswer((_) async {
-      calls++;
-      if (calls == 1) throw _rejected;
-    });
+  test(
+    'a failed suggested keep shows its message and retry keeps it again',
+    () async {
+      final controller = fixture.controller(suggestedRequest());
+      var calls = 0;
+      when(
+        () => fixture.activities.keepActivity(editWorkoutSuggestionId),
+      ).thenAnswer((_) async {
+        calls++;
+        if (calls == 1) throw _rejected;
+      });
 
-    expect(await controller.keepSuggestion(), isFalse);
-    expect(controller.pageState, EditWorkoutPageState.saveFailed);
-    expect(controller.failureLine, 'End is too soon');
+      expect(await controller.keepSuggestion(), isFalse);
+      expect(controller.pageState, EditWorkoutPageState.saveFailed);
+      expect(controller.failureLine, 'End is too soon');
 
-    expect(await controller.retry(), isTrue);
-    expect(calls, 2);
-    expect(controller.pageState, EditWorkoutPageState.saved);
-    verifyNever(() => fixture.activities.dismissSuggestion(any()));
-  });
+      expect(await controller.retry(), isTrue);
+      expect(calls, 2);
+      expect(controller.pageState, EditWorkoutPageState.saved);
+      verifyNever(() => fixture.activities.dismissSuggestion(any()));
+    },
+  );
 
   test('a failed dismiss retries the dismiss, not the keep', () async {
     final controller = fixture.controller(suggestedRequest());
@@ -490,18 +557,21 @@ void main() {
     verifyNever(() => fixture.activities.keepActivity(any()));
   });
 
-  test('a trim without samples reads the day heart rate from the series', () async {
-    final controller = trim(const []);
+  test(
+    'a trim without samples reads the day heart rate from the series',
+    () async {
+      final controller = trim(const []);
 
-    expect(controller.bars, isEmpty);
-    await controller.loadSamples();
+      expect(controller.bars, isEmpty);
+      await controller.loadSamples();
 
-    expect(controller.samples, isNotEmpty);
-    verify(
-      () => fixture.series.fetchHeartRateForDay(editWorkoutDayKey),
-    ).called(1);
-    expect(controller.bars, isNotEmpty);
-  });
+      expect(controller.samples, isNotEmpty);
+      verify(
+        () => fixture.series.fetchHeartRateForDay(editWorkoutDayKey),
+      ).called(1);
+      expect(controller.bars, isNotEmpty);
+    },
+  );
 
   test('every OpenPencil Edit workout state is reachable', () async {
     final pending = Completer<void>();

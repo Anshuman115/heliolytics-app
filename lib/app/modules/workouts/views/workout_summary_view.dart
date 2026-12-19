@@ -1,8 +1,11 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
@@ -59,6 +62,24 @@ class WorkoutSummaryView extends GetView<WorkoutSummaryController> {
             ),
             if (state == WorkoutSummaryState.loadInfo)
               WorkoutLoadInfoSheet(onClose: controller.closeLoadInfo),
+            if (controller.deletedToast.value)
+              Positioned(
+                left: TdSize.sp16,
+                right: TdSize.sp16,
+                bottom: TdSize.sp22,
+                child: TdToast(
+                  icon: TdIcons.check,
+                  label: WorkoutSummaryCopy.deletedToast,
+                  action: controller.canUndoDelete
+                      ? TdPill(
+                          label: WorkoutSummaryCopy.undo,
+                          fillColor: context.td.bg,
+                          labelColor: context.td.ink,
+                          onTap: () => unawaited(controller.undoDelete()),
+                        )
+                      : null,
+                ),
+              ),
           ],
         ),
       );

@@ -25,6 +25,7 @@ import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 
 /// The Day states OpenPencil draws.
 enum DayPageState {
@@ -53,12 +54,16 @@ class DayActivityRow {
     required this.kind,
     required this.timeText,
     required this.durationText,
+    required this.sportType,
+    this.sportId,
   });
 
   final String title;
   final ActivityKind kind;
   final String timeText;
   final String durationText;
+  final int sportType;
+  final String? sportId;
 }
 
 /// Day details › Day: training load, the day's signals, its activities and
@@ -392,10 +397,18 @@ class DayController extends GetxController {
           padHour: false,
         ),
         durationText: formatClockDuration(activity.durationSec),
+        sportType: activity.sportType,
+        sportId: activity.sportId,
       ),
   ];
 
   void openStrainSheet() => strainSheetOpen.value = true;
+
+  /// Opens the activity page for the row at [index].
+  void openActivityAt(int index) {
+    if (index < 0 || index >= activities.length) return;
+    Get.toNamed<void>(Routes.activityDay(dayKey), arguments: activities[index]);
+  }
 
   void closeStrainSheet() => strainSheetOpen.value = false;
 

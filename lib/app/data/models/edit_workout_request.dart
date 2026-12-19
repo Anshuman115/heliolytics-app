@@ -26,7 +26,7 @@ class EditWorkoutRequest {
     this.end,
     this.recordedStart,
     this.recordedEnd,
-    this.maxHr,
+    this.localClientId,
     this.sportId,
     this.suggestion,
     this.samples = const <HeartRateSample>[],
@@ -40,7 +40,6 @@ class EditWorkoutRequest {
     required DateTime end,
     DateTime? recordedStart,
     DateTime? recordedEnd,
-    int? maxHr,
     List<HeartRateSample> samples = const <HeartRateSample>[],
   }) => EditWorkoutRequest(
     mode: EditWorkoutMode.trim,
@@ -50,17 +49,19 @@ class EditWorkoutRequest {
     end: end,
     recordedStart: recordedStart,
     recordedEnd: recordedEnd,
-    maxHr: maxHr,
     samples: samples,
   );
 
-  /// Delete confirm over a recorded workout.
+  /// Delete confirm over a recorded workout, or a phone copy when
+  /// [localClientId] is set.
   factory EditWorkoutRequest.delete({
-    required String id,
+    String? id,
+    String? localClientId,
     required String dayKey,
   }) => EditWorkoutRequest(
     mode: EditWorkoutMode.delete,
     activityId: id,
+    localClientId: localClientId,
     dayKey: dayKey,
   );
 
@@ -84,13 +85,11 @@ class EditWorkoutRequest {
   factory EditWorkoutRequest.suggested({
     required WorkoutSuggestion suggestion,
     String? dayKey,
-    int? maxHr,
     List<HeartRateSample> samples = const <HeartRateSample>[],
   }) => EditWorkoutRequest(
     mode: EditWorkoutMode.suggested,
     dayKey: dayKey,
     suggestion: suggestion,
-    maxHr: maxHr,
     samples: samples,
   );
 
@@ -98,6 +97,10 @@ class EditWorkoutRequest {
 
   /// The served activity id for trim and delete.
   final String? activityId;
+
+  /// The phone copy's client id for deleting a workout the server has not
+  /// saved yet.
+  final String? localClientId;
 
   /// The IST calendar day the workout belongs to.
   final String? dayKey;
@@ -113,9 +116,6 @@ class EditWorkoutRequest {
   final DateTime? recordedStart;
   final DateTime? recordedEnd;
 
-  /// The workout's maximum heart rate, for the scrub readout's zone.
-  final int? maxHr;
-
   /// Add: the phone sport id. Suggested: unused (the suggestion carries it).
   final String? sportId;
 
@@ -125,4 +125,13 @@ class EditWorkoutRequest {
   /// Heart rate samples already loaded by the caller; the controller reads
   /// the day's series itself when this is empty.
   final List<HeartRateSample> samples;
+}
+
+/// What the Edit workout route returns after it deletes a served workout, so
+/// the page beneath can offer Undo.
+class EditWorkoutDeleted {
+  const EditWorkoutDeleted({required this.id, required this.dayKey});
+
+  final String id;
+  final String dayKey;
 }

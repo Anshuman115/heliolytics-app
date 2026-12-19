@@ -7,6 +7,7 @@ import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/utils/display_format.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/data/models/sport.dart';
 import 'package:heliolytics/app/modules/workouts/controllers/workout_summary_controller.dart';
 import 'package:heliolytics/app/modules/workouts/views/workout_summary_bar.dart';
 import 'package:heliolytics/app/modules/workouts/views/workout_summary_charts.dart';
@@ -66,6 +67,7 @@ class WorkoutSummaryContent extends StatelessWidget {
             title: controller.sportName,
             span: _span(controller),
             sportType: controller.sportType,
+            sportId: controller.sportId,
           ),
           _RunCards(controller: controller, serverCards: false),
         ] else if (state == WorkoutSummaryState.offline) ...[
@@ -74,6 +76,7 @@ class WorkoutSummaryContent extends StatelessWidget {
             title: controller.sportName,
             span: _span(controller),
             sportType: controller.sportType,
+            sportId: controller.sportId,
             chip: _intensityPill(controller, TdIcons.activity),
           ),
           _RunCards(controller: controller),
@@ -83,6 +86,7 @@ class WorkoutSummaryContent extends StatelessWidget {
             title: controller.sportName,
             span: _span(controller),
             sportType: controller.sportType,
+            sportId: controller.sportId,
             chip: const WorkoutPaceOnlyChip(),
           ),
           _RunCards(controller: controller),
@@ -91,6 +95,7 @@ class WorkoutSummaryContent extends StatelessWidget {
             title: controller.sportName,
             span: _span(controller),
             sportType: controller.sportType,
+            sportId: controller.sportId,
             chip: state == WorkoutSummaryState.run
                 ? _intensityPill(controller, TdIcons.activity)
                 : null,
@@ -159,25 +164,38 @@ class _RunCards extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final distanceFamily = controller.sportFamily == SportFamily.distance;
     final distance = controller.distanceM;
     final duration = controller.durationSec;
+    final avgHr = controller.avgHr;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp8,
       children: [
-        WorkoutHero(
-          caption: WorkoutSummaryCopy.distance,
-          value: distance == null
-              ? WorkoutSummaryCopy.dash
-              : WorkoutSummaryCopy.distanceKm(distance),
-          unit: distanceUnitLabel(),
-          sideCaption: WorkoutSummaryCopy.duration,
-          sideValue: duration == null
-              ? WorkoutSummaryCopy.dash
-              : WorkoutSummaryCopy.durationText(duration),
-        ),
+        if (distanceFamily)
+          WorkoutHero(
+            caption: WorkoutSummaryCopy.distance,
+            value: distance == null
+                ? WorkoutSummaryCopy.dash
+                : WorkoutSummaryCopy.distanceKm(distance),
+            unit: distanceUnitLabel(),
+            sideCaption: WorkoutSummaryCopy.duration,
+            sideValue: duration == null
+                ? WorkoutSummaryCopy.dash
+                : WorkoutSummaryCopy.durationText(duration),
+          )
+        else
+          WorkoutHero(
+            caption: WorkoutSummaryCopy.avgHr,
+            value: avgHr == null ? WorkoutSummaryCopy.dash : '$avgHr',
+            unit: WorkoutSummaryCopy.bpm,
+            sideCaption: WorkoutSummaryCopy.duration,
+            sideValue: duration == null
+                ? WorkoutSummaryCopy.dash
+                : WorkoutSummaryCopy.durationText(duration),
+          ),
         if (serverCards) WorkoutDropCard(controller: controller),
-        WorkoutSplitsCard(controller: controller),
+        if (distanceFamily) WorkoutSplitsCard(controller: controller),
         if (serverCards) WorkoutLoadCard(controller: controller),
         WorkoutZonesCard(controller: controller),
         if (serverCards) WorkoutVsCard(controller: controller),

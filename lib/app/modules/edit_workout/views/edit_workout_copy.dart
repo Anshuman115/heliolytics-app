@@ -1,14 +1,11 @@
 // ignore_for_file: deprecated_member_use
 
-import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/core/utils/display_format.dart';
 import 'package:heliolytics/app/core/utils/formatters.dart';
-import 'package:heliolytics/app/core/widgets/td_icons.dart';
-import 'package:heliolytics/app/data/models/sport.dart';
 
 /// The words, formats and icons of the Edit workout states.
 abstract final class EditWorkoutCopy {
@@ -36,7 +33,7 @@ abstract final class EditWorkoutCopy {
   static const String saveIt = 'Save it';
 
   static const String deleteTitle = 'Delete this workout?';
-  static const String deleteBody = 'It leaves the cloud too. No undo.';
+  static const String deleteBody = 'It leaves the cloud too.';
   static const String delete = 'Delete';
   static const String keepIt = 'Keep it';
   static const String undo = 'Undo';
@@ -47,7 +44,6 @@ abstract final class EditWorkoutCopy {
 
   static const String trimmedPrefix = 'Trimmed to ';
   static const String addedToast = 'Workout added';
-  static const String deletedToast = 'Workout deleted';
 
   static const String dash = '\u2014';
   static const String rangeSeparator = '\u2013';
@@ -85,8 +81,7 @@ abstract final class EditWorkoutCopy {
   }
 
   /// `121 bpm · Zone 2`.
-  static String bpmZone(int bpm, int zone) =>
-      '$bpm bpm $middleDot Zone $zone';
+  static String bpmZone(int bpm, int zone) => '$bpm bpm $middleDot Zone $zone';
 
   /// `At 7:15`.
   static String atText(DateTime instant) => 'At ${clock(instant)}';
@@ -102,34 +97,5 @@ abstract final class EditWorkoutCopy {
     } on FormatException {
       return dayKey;
     }
-  }
-
-  /// The sport icon OpenPencil draws for the add and suggestion sheets.
-  static IconData sportIcon(String? sportId, {String? sportName}) {
-    final id = sportId ?? '';
-    final sport = id.isEmpty ? null : sportById(id);
-    final name = (sportName ?? sport?.name ?? '').toLowerCase();
-    if (id == 'yoga' || name.contains('yoga') || name.contains('pilates')) {
-      return TdIcons.flower2;
-    }
-    if (id.contains('cycling') ||
-        id == 'spin_bike' ||
-        name.contains('cycl') ||
-        name.contains('bike') ||
-        name.contains('ride')) {
-      return TdIcons.bike;
-    }
-    if (id == 'strength' ||
-        id == 'core' ||
-        id == 'free_training' ||
-        name.contains('strength') ||
-        name.contains('weight')) {
-      return TdIcons.dumbbell;
-    }
-    if (id.contains('walk') || name.contains('walk')) {
-      return TdIcons.personStanding;
-    }
-    if (sport?.family == SportFamily.mindBody) return TdIcons.flower2;
-    return TdIcons.footprints;
   }
 }

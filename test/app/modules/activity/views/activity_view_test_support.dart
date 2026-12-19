@@ -8,11 +8,14 @@ import 'package:heliolytics/app/data/models/activity_detail.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/hr_sample.dart';
+import 'package:heliolytics/app/data/models/hr_zones.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/modules/activity/controllers/activity_controller.dart';
+
+import '../../../../support/hr_zones_support.dart';
 
 /// Saturday 6 December 2026, the day the OpenPencil frames draw.
 const String activityDay = '2026-12-06';
@@ -67,7 +70,10 @@ class ActivityViewFixture {
   /// Opens the page for the workout of the day, the way the Activity tab does.
   void daily() => _stub(
     activities: [_row()],
-    detail: _runDetail(),
+    detail: _runDetail(
+      originalStart: activityStart.subtract(const Duration(minutes: 5)),
+      originalEnd: activityEnd.add(const Duration(minutes: 3)),
+    ),
     samples: _samples(),
     note: 'negative split',
   );
@@ -158,6 +164,59 @@ class ActivityViewFixture {
     samples: _samples(),
   );
 
+  /// A phone-recorded elliptical: the catalog id titles it and picks its
+  /// indoor cardio layout, with sportType 0 and no sport name.
+  void phoneElliptical() => _stub(
+    activities: [
+      _row(
+        sportType: 0,
+        sportName: '',
+        sportId: 'elliptical',
+        durationSec: 1800,
+        steps: 0,
+      ),
+    ],
+    detail: _runDetail(
+      sportType: 0,
+      sportName: '',
+      sportId: 'elliptical',
+      durationSec: 1800,
+      zones: const [
+        ActivityZone(zone: 1, sec: 300),
+        ActivityZone(zone: 2, sec: 600),
+        ActivityZone(zone: 3, sec: 600),
+        ActivityZone(zone: 4, sec: 300),
+        ActivityZone(zone: 5, sec: 0),
+      ],
+    ),
+    samples: _samples(),
+  );
+
+  /// A phone-recorded mind-body workout, titled and laid out by its catalog
+  /// sport id despite sportType 0.
+  void phonePilates() => _stub(
+    activities: [
+      _row(
+        sportType: 0,
+        sportName: '',
+        sportId: 'pilates',
+        durationSec: 1800,
+        steps: 0,
+      ),
+    ],
+    detail: _runDetail(
+      sportType: 0,
+      sportName: '',
+      sportId: 'pilates',
+      durationSec: 1800,
+      zones: const [
+        ActivityZone(zone: 1, sec: 1200),
+        ActivityZone(zone: 2, sec: 600),
+      ],
+    ),
+    samples: _samples(),
+  );
+
   /// The strap saved the session but no heart-rate trace.
   void noHr() => _stub(
     activities: [_row(avgHr: null, maxHr: null, minHr: null)],
@@ -216,9 +275,13 @@ class ActivityViewFixture {
   }
 
   /// Fails if the page asked the detail route at all.
-  void verifyNoDetailFetch() => verifyNever(() => _activities.fetchDetail(any()));
+  void verifyNoDetailFetch() =>
+      verifyNever(() => _activities.fetchDetail(any()));
 
-  ActivityController put({ActivityMetric? activity}) {
+  ActivityController put({
+    ActivityMetric? activity,
+    HrZoneProfile profile = testHrZoneProfile,
+  }) {
     when(() => _notesService.fetchDay(activityDay)).thenAnswer((_) async {
       final error = _notesError;
       if (error != null) throw error;
@@ -230,6 +293,7 @@ class ActivityViewFixture {
       activities: _activities,
       series: _series,
       notes: _notesService,
+      zones: resolvedHrZones(profile),
     );
     Get.put(controller);
     return controller;
@@ -269,6 +333,8 @@ ActivityMetric _row({
   int? calories = 412,
   int? steps = 6120,
   bool hasDetail = true,
+  int sportType = 1,
+  String? sportId,
 }) => ActivityMetric(
   id: id,
   kind: kind,
@@ -276,8 +342,9 @@ ActivityMetric _row({
   startedAt: start ?? activityStart,
   endedAt: end ?? activityEnd,
   durationSec: durationSec,
-  sportType: 1,
+  sportType: sportType,
   sportName: sportName,
+  sportId: sportId,
   hasDetail: hasDetail,
   calories: calories,
   avgHr: avgHr,
@@ -296,6 +363,10 @@ ActivityDetail _runDetail({
   int? maxHr = 176,
   int? minHr = 98,
   int? calories = 412,
+  int sportType = 1,
+  String? sportId,
+  DateTime? originalStart,
+  DateTime? originalEnd,
   List<ActivityZone> zones = const [
     ActivityZone(zone: 0, sec: 60),
     ActivityZone(zone: 1, sec: 200),
@@ -311,8 +382,11 @@ ActivityDetail _runDetail({
   startedAt: start ?? activityStart,
   endedAt: end ?? activityEnd,
   durationSec: durationSec,
-  sportType: 1,
+  sportType: sportType,
   sportName: sportName,
+  sportId: sportId,
+  originalStart: originalStart,
+  originalEnd: originalEnd,
   hasDetail: true,
   calories: calories,
   avgHr: avgHr,

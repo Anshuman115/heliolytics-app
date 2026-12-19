@@ -251,7 +251,14 @@ void main() {
 
   group('save', () {
     test('setting a max sends PUT and updates current to manual', () async {
-      final harness = _SaveHarness();
+      final harness = _SaveHarness(
+        reply: _served(
+          max: 185,
+          source: 'manual',
+          revision: 7,
+          starts: [50, 60, 70, 80, 90],
+        ),
+      );
       harness.service.current.value = _profile(max: 186, source: 'age');
 
       final saved = await harness.service.save(maxHrBpm: 185);
@@ -259,14 +266,21 @@ void main() {
       expect(saved.maxHr, 185);
       expect(saved.source, MaxHrSource.manual);
       expect(saved.isEstimate, isFalse);
+      expect(saved.revision, 7);
+      expect(saved.fromServer, isTrue);
       expect(harness.service.current.value?.maxHr, 185);
       expect(harness.service.current.value?.source, MaxHrSource.manual);
       expect(testSettings.getInt(HrZonesService.manualKey), 185);
-      expect(harness.sentBody, {'maxHrBpm': 185, 'zoneStartsPct': null});
+      expect(harness.sentBody, {
+        'maxHrBpm': 185,
+        'zoneStartsPct': [50, 60, 70, 80, 90],
+      });
     });
 
-    test('the usual 50 to 90 zones send zoneStartsPct null', () async {
-      final harness = _SaveHarness();
+    test('the usual 50 to 90 zones send all five whole percentages', () async {
+      final harness = _SaveHarness(
+        reply: _served(max: 186, source: 'manual', revision: 7),
+      );
       harness.service.current.value = _profile(max: 186, source: 'age');
 
       await harness.service.save(
@@ -274,11 +288,21 @@ void main() {
         zoneStartsPct: defaultZoneStartsPct,
       );
 
-      expect(harness.sentBody, {'maxHrBpm': 186, 'zoneStartsPct': null});
+      expect(harness.sentBody, {
+        'maxHrBpm': 186,
+        'zoneStartsPct': [50, 60, 70, 80, 90],
+      });
     });
 
     test('custom zones send five whole percentages', () async {
-      final harness = _SaveHarness();
+      final harness = _SaveHarness(
+        reply: _served(
+          max: 186,
+          source: 'age',
+          revision: 9,
+          starts: [50, 60, 75, 80, 90],
+        ),
+      );
       harness.service.current.value = _profile(max: 186, source: 'age');
 
       final saved = await harness.service.save(
@@ -293,6 +317,41 @@ void main() {
       expect(saved.maxHr, 186);
       expect(saved.source, MaxHrSource.age);
       expect(saved.zoneStartsPct, [50, 60, 75, 80, 90]);
+      expect(saved.revision, 9);
+      expect(saved.fromServer, isTrue);
+    });
+
+    test('stored and cached profile follow the server reply', () async {
+      final harness = _SaveHarness(
+        reply: _served(
+          max: 189,
+          source: 'age',
+          revision: 12,
+          starts: [55, 65, 75, 85, 95],
+        ),
+      );
+      harness.service.current.value = _profile(max: 186, source: 'age');
+
+      final saved = await harness.service.save(
+        maxHrBpm: null,
+        zoneStartsPct: [50, 60, 75, 80, 90],
+      );
+
+      expect(saved.maxHr, 189);
+      expect(saved.source, MaxHrSource.age);
+      expect(saved.zoneStartsPct, [55, 65, 75, 85, 95]);
+      expect(saved.revision, 12);
+      expect(saved.fromServer, isTrue);
+      expect(harness.service.current.value?.maxHr, 189);
+      final cached = HrZoneProfile.fromJson(
+        jsonDecode(testSettings.getString(HrZonesService.cacheKey)!)
+            as Map<String, dynamic>,
+      );
+      expect(cached.maxHr, 189);
+      expect(cached.source, MaxHrSource.age);
+      expect(cached.zoneStartsPct, [55, 65, 75, 85, 95]);
+      expect(cached.revision, 12);
+      expect(cached.fromServer, isTrue);
     });
 
     test('a 4xx throws the server message and keeps current', () async {
@@ -323,15 +382,22 @@ void main() {
     });
 
     test('clearing the max removes the manual value and uses the age', () async {
-      final harness = _SaveHarness();
+      final harness = _SaveHarness(
+        reply: _served(max: 187, source: 'age', revision: 10),
+      );
       harness.service.current.value = _profile(max: 185, source: 'manual');
       await testSettings.set(HrZonesService.manualKey, 185);
 
       final saved = await harness.service.save(maxHrBpm: null);
 
-      expect(harness.sentBody, {'maxHrBpm': null, 'zoneStartsPct': null});
+      expect(harness.sentBody, {
+        'maxHrBpm': null,
+        'zoneStartsPct': [50, 60, 70, 80, 90],
+      });
       expect(saved.source, MaxHrSource.age);
       expect(saved.maxHr, 187);
+      expect(saved.revision, 10);
+      expect(saved.fromServer, isTrue);
       expect(testSettings.getInt(HrZonesService.manualKey), isNull);
     });
 
@@ -365,7 +431,12 @@ HrZoneProfile _profile({required int max, required String source}) =>
     );
 
 class _SaveHarness {
-  _SaveHarness({this.failStatus, this.failCode, this.failMessage}) {
+  _SaveHarness({
+    this.failStatus,
+    this.failCode,
+    this.failMessage,
+    Map<String, dynamic>? reply,
+  }) : reply = reply ?? _served(max: 185, source: 'manual', revision: 7) {
     when(() => profile.fetchProfile()).thenAnswer(
       (_) async => UserProfileDetails(
         birthDate: DateTime.utc(_today.year - 30, 1, 1),
@@ -388,7 +459,7 @@ class _SaveHarness {
     adapter.onPut(
       'https://example.test${HrZonesService.path}',
       (server) {
-        if (failStatus == null) return server.reply(204, null);
+        if (failStatus == null) return server.reply(200, reply);
         return server.reply(failStatus!, {
           'error': {'code': failCode, 'message': failMessage},
         });
@@ -405,6 +476,7 @@ class _SaveHarness {
   final int? failStatus;
   final String? failCode;
   final String? failMessage;
+  final Map<String, dynamic> reply;
 
   late final HrZonesService service = HrZonesService(
     api: api,

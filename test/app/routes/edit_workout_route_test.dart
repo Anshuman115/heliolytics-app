@@ -9,7 +9,9 @@ import 'package:heliolytics/app/core/theme/td_theme.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/data/models/edit_workout_request.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
+import 'package:heliolytics/app/data/services/health/hr_zones_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
+import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/app/modules/edit_workout/bindings/edit_workout_binding.dart';
 import 'package:heliolytics/app/modules/edit_workout/controllers/edit_workout_controller.dart';
 import 'package:heliolytics/app/modules/edit_workout/views/edit_workout_view.dart';
@@ -17,6 +19,7 @@ import 'package:heliolytics/app/routes/app_pages.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
 import '../../support/getx_test_helpers.dart';
+import '../../support/hr_zones_support.dart';
 import '../../support/setup_state_support.dart';
 import '../modules/edit_workout/edit_workout_test_support.dart';
 
@@ -25,6 +28,8 @@ void main() {
 
   setUp(() {
     Get.put(setupStateFor(), permanent: true);
+    Get.put<HrZonesService>(resolvedHrZones());
+    Get.put<WorkoutRecorderService>(MockEditWorkoutRecorder());
   });
 
   tearDown(resetGetx);
@@ -59,9 +64,7 @@ void main() {
         initialRoute: '/start',
         getPages: [
           GetPage<void>(name: '/start', page: () => const Text('home')),
-          AppPages.pages.firstWhere(
-            (page) => page.name == Routes.editWorkout,
-          ),
+          AppPages.pages.firstWhere((page) => page.name == Routes.editWorkout),
         ],
       ),
     );
@@ -99,9 +102,7 @@ void main() {
         initialRoute: '/start',
         getPages: [
           GetPage<void>(name: '/start', page: () => const Text('home')),
-          AppPages.pages.firstWhere(
-            (page) => page.name == Routes.editWorkout,
-          ),
+          AppPages.pages.firstWhere((page) => page.name == Routes.editWorkout),
         ],
       ),
     );

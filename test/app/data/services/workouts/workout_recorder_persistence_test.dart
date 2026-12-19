@@ -9,6 +9,7 @@ import 'package:heliolytics/app/core/utils/hr_zones.dart';
 import 'package:heliolytics/app/data/models/hr_zones.dart';
 import 'package:heliolytics/app/data/models/workout_session.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
+import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_session_storage.dart';
@@ -17,6 +18,8 @@ import '../../../../support/hr_zones_support.dart';
 import '../../../modules/workouts/live_distance_test_support.dart';
 
 const String _strength = 'strength';
+
+class _MockActivities extends Mock implements ActivitiesService {}
 
 /// A recorder over the shared box, a strap stream and a clock the test moves.
 class _Rig {
@@ -28,6 +31,7 @@ class _Rig {
     ConnectivityState? connectivity,
     FakeWorkoutPositionSource? positionSource,
     FakeWorkoutStepSource? stepSource,
+    this.activities,
   }) : uploader = uploader ?? _recordingUploader(),
        live = Rx<LiveHrState>(const LiveHrState()),
        liveHr = MockLiveHrService() {
@@ -42,6 +46,7 @@ class _Rig {
       connectivity: connectivity,
       positionSource: positionSource ?? FakeWorkoutPositionSource(),
       stepSource: stepSource ?? FakeWorkoutStepSource(),
+      activities: activities,
       now: () => clock!.now,
     )..onInit();
   }
@@ -51,6 +56,7 @@ class _Rig {
   final MockWorkoutSessionService uploader;
   final MockLiveHrService liveHr;
   final Rx<LiveHrState> live;
+  final ActivitiesService? activities;
   late final WorkoutRecorderService recorder;
 
   /// The strap reports [bpm] at the clock's time.
@@ -566,6 +572,37 @@ void main() {
       await pumpEventQueue();
 
       expect(rig.recorder.notSaved.value, isFalse);
+    });
+
+    test('a background retry marks the finished workout day changed', () async {
+      final clock = TestClock();
+      final connectivity = ConnectivityState();
+      final activities = _MockActivities();
+      var offline = true;
+      final uploader = MockWorkoutSessionService();
+      when(() => uploader.upsert(any(), any())).thenAnswer((invocation) async {
+        if (offline) throw StateError('offline');
+        return invocation.positionalArguments[1] as WorkoutSession;
+      });
+      final rig = _Rig(
+        box,
+        clock: clock,
+        uploader: uploader,
+        connectivity: connectivity,
+        activities: activities,
+      );
+      await rig.recorder.start(_strength);
+      clock.advance(const Duration(seconds: 10));
+      await rig.recorder.stop();
+      await pumpEventQueue();
+      verifyNever(() => activities.markChanged(any()));
+
+      offline = false;
+      connectivity.markSavedCopy(clock.now);
+      connectivity.markNetworkReply();
+      await pumpEventQueue();
+
+      verify(() => activities.markChanged('2026-12-11')).called(1);
     });
   });
 }

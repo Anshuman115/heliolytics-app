@@ -190,9 +190,9 @@ class SeededRecorder extends WorkoutRecorderService {
   final bool _failStart;
 
   @override
-  Future<WorkoutRecording> start(String sportId) async {
+  Future<WorkoutRecording> start(String sportId, {bool outdoor = true}) async {
     if (_failStart) throw StateError('recording unavailable');
-    final base = await super.start(sportId);
+    final base = await super.start(sportId, outdoor: outdoor);
     final seed = _seed;
     final now = _clock();
     final finding = seed.finding;
@@ -252,6 +252,7 @@ class SeededRecorder extends WorkoutRecorderService {
       startBpm: seed.startBpm,
       peakBpm: seed.peakBpm,
       zoneMinutes: seed.zoneMinutes,
+      outdoor: outdoor,
       exercise: seed.exercise,
     );
     this.recording.value = recording;
@@ -309,14 +310,22 @@ class FakeWorkoutPositionSource implements WorkoutPositionSource {
   FakeWorkoutPositionSource({this.permissionGranted = true});
 
   bool permissionGranted;
+  int permissionRequests = 0;
+  int positionSubscriptions = 0;
   final StreamController<WorkoutPosition> _controller =
       StreamController<WorkoutPosition>.broadcast();
 
   @override
-  Future<bool> ensurePermission() async => permissionGranted;
+  Future<bool> ensurePermission() async {
+    permissionRequests++;
+    return permissionGranted;
+  }
 
   @override
-  Stream<WorkoutPosition> positions() => _controller.stream;
+  Stream<WorkoutPosition> positions() {
+    positionSubscriptions++;
+    return _controller.stream;
+  }
 
   @override
   Future<void> stop() async {}
@@ -403,6 +412,7 @@ class LiveDistanceFixture {
     bool uploadFails = false,
     void Function(String id, {bool local})? openSummary,
     bool requestLocationAllowed = true,
+    Future<bool> Function()? requestLocationPermission,
   }) {
     final liveHr = MockLiveHrService();
     final uploader = MockWorkoutSessionService();
@@ -456,7 +466,8 @@ class LiveDistanceFixture {
       notes: notes,
       now: () => time.now,
       locationAllowed: () async => locationAllowed,
-      requestLocationPermission: () async => requestLocationAllowed,
+      requestLocationPermission:
+          requestLocationPermission ?? () async => requestLocationAllowed,
       openSummary: openSummary,
     );
 

@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/utils/sport_display.dart';
 import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
@@ -76,7 +77,11 @@ class _WorkoutRow extends StatelessWidget {
                 borderRadius: BorderRadius.circular(TdSize.rToggle),
               ),
               child: Icon(
-                AllWorkoutsCopy.iconFor(activity),
+                sportIconFor(
+                  title: activity.title,
+                  sportId: activity.sportId,
+                  sportType: activity.sportType,
+                ),
                 size: 19,
                 color: colors.acx,
               ),

@@ -313,6 +313,7 @@ Future<void> main() async {
       liveHr: Get.find<LiveHrService>(),
       profile: profileService,
       connectivity: Get.find<ConnectivityState>(),
+      activities: Get.find<ActivitiesService>(),
     ),
     permanent: true,
   );

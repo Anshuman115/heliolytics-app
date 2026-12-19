@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/app/data/models/activity_metric.dart';
+import 'package:heliolytics/app/data/models/sport.dart';
 
 Map<String, dynamic> _row() => {
   'kind': 'workout',
@@ -100,6 +101,19 @@ void main() {
       expect(json['distanceM'], 5120);
       expect(json['sets'], 4);
       expect(json['sportId'], 'run');
+    });
+
+    test('a phone sportId titles the row when sportName is empty', () {
+      final activity = ActivityMetric.fromJson({
+        ..._row(),
+        'sportType': 0,
+        'sportName': '',
+        'sportId': 'elliptical',
+        'distanceM': 0,
+      });
+
+      expect(activity.title, 'Elliptical');
+      expect(activity.sport?.family, SportFamily.indoorCardio);
     });
 
     test('sport falls back to the strap type without a sportId', () {

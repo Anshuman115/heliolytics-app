@@ -178,7 +178,6 @@ void main() {
     expect(captured!.dayKey, activityDay);
     expect(captured!.start, activityStart);
     expect(captured!.end, activityEnd);
-    expect(captured!.maxHr, 176);
     expect(captured!.samples, isNotEmpty);
   });
 
@@ -228,7 +227,6 @@ void main() {
     expect(captured!.dayKey, workoutSummaryDayKey);
     expect(captured!.start, scene.harness.detail.startedAt);
     expect(captured!.end, scene.harness.detail.endedAt);
-    expect(captured!.maxHr, scene.harness.detail.maxHr);
   });
 
   testWidgets('Workout summary Delete workout opens the delete confirm', (

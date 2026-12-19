@@ -67,6 +67,7 @@ ActivityDetail workoutSummaryDetail({
   String id = workoutSummaryId,
   int sportType = 1,
   String sportName = 'Outdoor Running',
+  String? sportId,
   int? avgHr = 148,
   int? maxHr = 176,
   int? minHr = 98,
@@ -124,6 +125,7 @@ ActivityDetail workoutSummaryDetail({
     durationSec: durationSec,
     sportType: sportType,
     sportName: sportName,
+    sportId: sportId,
     hasDetail: true,
     distanceM: distanceM,
     calories: calories,
@@ -259,10 +261,7 @@ WorkoutRecording workoutSummaryLocalRecording() {
     steps: 6120,
     gps: points,
     hrSamples: [
-      WorkoutHrSample(
-        at: start.add(const Duration(seconds: 60)),
-        hr: 140,
-      ),
+      WorkoutHrSample(at: start.add(const Duration(seconds: 60)), hr: 140),
     ],
   );
   return WorkoutRecording(
@@ -281,6 +280,7 @@ WorkoutRecording workoutSummaryLocalRecording() {
     startBpm: 140,
     peakBpm: 176,
     zoneMinutes: const [3, 9, 16, 10, 3],
+    zoneSeconds: const [185, 545, 965, 605, 185],
   );
 }
 
@@ -331,6 +331,9 @@ class WorkoutSummaryHarness {
       }
       return this.detail;
     });
+    when(() => readActivities.deleteActivity(any())).thenAnswer((_) async {});
+    when(() => readActivities.restoreActivity(any())).thenAnswer((_) async {});
+    when(() => readActivities.markChanged(any())).thenAnswer((_) {});
     when(() => readNotes.fetchDay(any())).thenAnswer((_) async {
       if (notesFail) {
         throw const ApiException(

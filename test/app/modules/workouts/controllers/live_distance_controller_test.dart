@@ -4,6 +4,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/data/models/sport.dart';
 import 'package:heliolytics/app/data/models/workout_session.dart';
+import 'package:heliolytics/app/data/models/workout_setup.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/app/modules/workouts/controllers/live_distance_controller.dart';
@@ -25,6 +26,8 @@ Future<LiveDistanceFixture> _loaded({
   int bpm = 152,
   bool offline = false,
   bool locationAllowed = true,
+  WorkoutSetup? setup,
+  Future<bool> Function()? requestLocationPermission,
 }) async {
   final harness = LiveDistanceFixture.create(
     fixture: fixture,
@@ -32,6 +35,8 @@ Future<LiveDistanceFixture> _loaded({
     bpm: bpm,
     offline: offline,
     locationAllowed: locationAllowed,
+    setup: setup,
+    requestLocationPermission: requestLocationPermission,
   );
   await harness.controller.load();
   return harness;
@@ -497,6 +502,36 @@ void main() {
       await harness.controller.requestLocation();
       expect(harness.controller.locationGranted.value, isTrue);
       expect(harness.controller.state, LiveDistanceState.recording);
+    });
+
+    test('outdoor off never asks for location and draws step distance', () async {
+      var requests = 0;
+      final harness = await _loaded(
+        setup: const WorkoutSetup(
+          goal: DistanceGoal.distance,
+          distanceM: 8000,
+          outdoor: false,
+        ),
+        requestLocationPermission: () async {
+          requests++;
+          return true;
+        },
+      );
+      final controller = harness.controller;
+
+      expect(controller.locationOff, isFalse);
+      expect(controller.usesSteps, isTrue);
+      expect(controller.distanceM, 4300);
+      expect(controller.paceSecPerKm, 350);
+      expect(controller.locationGranted.value, isTrue);
+      expect(controller.findingGps, isFalse);
+      expect(harness.recorder.current?.outdoor, isFalse);
+      expect(harness.recorder.current?.findingGps, isFalse);
+
+      await controller.requestLocation();
+
+      expect(requests, 0);
+      expect(controller.state, LiveDistanceState.recording);
     });
   });
 

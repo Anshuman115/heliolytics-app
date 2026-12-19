@@ -13,7 +13,9 @@ import 'package:heliolytics/app/data/models/sport.dart';
 import 'package:heliolytics/app/data/models/workout_suggestion.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
+import 'package:heliolytics/app/data/services/health/hr_zones_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
+import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/app/modules/edit_workout/views/edit_workout_copy.dart';
 
 /// The eight Edit workout states OpenPencil draws, in the order the page picks
@@ -58,10 +60,14 @@ class EditWorkoutController extends GetxController {
     required EditWorkoutRequest request,
     required ActivitiesService activities,
     MetricSeriesService? series,
+    HrZonesService? hrZones,
+    WorkoutRecorderService? recorder,
     DateTime Function()? now,
   }) : _request = request,
        _activities = activities,
        _series = series,
+       _hrZones = hrZones,
+       _recorder = recorder,
        _now = now ?? DateTime.now {
     _applyRequest();
   }
@@ -78,6 +84,8 @@ class EditWorkoutController extends GetxController {
   final EditWorkoutRequest _request;
   final ActivitiesService _activities;
   final MetricSeriesService? _series;
+  final HrZonesService? _hrZones;
+  final WorkoutRecorderService? _recorder;
   final DateTime Function() _now;
 
   final Rxn<DateTime> start = Rxn<DateTime>();
@@ -111,10 +119,9 @@ class EditWorkoutController extends GetxController {
 
   String? get currentDayKey => dayKey.value.isEmpty ? null : dayKey.value;
 
-  int get _maxHr {
-    final given = _request.maxHr;
-    return (given != null && given > 0) ? given : defaultMaxHrFallback;
-  }
+  /// Today's IST day key on the controller's clock, the last day the add
+  /// sheet's day picker may choose.
+  String get todayKey => todayDayKey(now: _now());
 
   EditWorkoutPageState get pageState {
     if (saving.value) return EditWorkoutPageState.saving;
@@ -135,17 +142,49 @@ class EditWorkoutController extends GetxController {
   }
 
   /// True while the handles may move.
-  bool get editable => !saving.value && !saved.value && switch (mode) {
-    EditWorkoutMode.trim || EditWorkoutMode.add => true,
-    EditWorkoutMode.suggested || EditWorkoutMode.delete => false,
-  };
-
-  /// True while the saved toast offers Undo for a trim or a delete.
-  bool get canUndo =>
-      saved.value && !_undoUsed && !_undoing && switch (mode) {
-        EditWorkoutMode.trim || EditWorkoutMode.delete => true,
-        EditWorkoutMode.add || EditWorkoutMode.suggested => false,
+  bool get editable =>
+      !saving.value &&
+      !saved.value &&
+      switch (mode) {
+        EditWorkoutMode.trim || EditWorkoutMode.add => true,
+        EditWorkoutMode.suggested || EditWorkoutMode.delete => false,
       };
+
+  /// True while the saved toast offers Undo for a trim.
+  bool get canUndo =>
+      saved.value &&
+      !_undoUsed &&
+      !_undoing &&
+      switch (mode) {
+        EditWorkoutMode.trim => true,
+        EditWorkoutMode.add ||
+        EditWorkoutMode.suggested ||
+        EditWorkoutMode.delete => false,
+      };
+
+  /// The add sheet's day choice; shifts the draft times with the day.
+  void chooseDay(String key) {
+    if (mode != EditWorkoutMode.add || saving.value) return;
+    final current = dayKey.value.isEmpty ? todayKey : dayKey.value;
+    if (key == current) return;
+    final delta = dayKeyToDate(key).difference(dayKeyToDate(current));
+    dayKey.value = key;
+    final from = start.value;
+    if (from != null) start.value = from.add(delta);
+    final to = end.value;
+    if (to != null) end.value = to.add(delta);
+    final fromAxis = axisStart.value;
+    if (fromAxis != null) axisStart.value = fromAxis.add(delta);
+    final toAxis = axisEnd.value;
+    if (toAxis != null) axisEnd.value = toAxis.add(delta);
+  }
+
+  /// The add sheet's sport choice from the phone catalog.
+  void chooseSport(String id) {
+    if (mode != EditWorkoutMode.add || saving.value) return;
+    if (sportById(id) == null) return;
+    sportId.value = id;
+  }
 
   bool get isRejected {
     final status = saveError.value?.statusCode;
@@ -349,15 +388,34 @@ class EditWorkoutController extends GetxController {
   /// Deletes the recorded workout after the confirm dialog.
   Future<bool> deleteWorkout() async {
     if (mode != EditWorkoutMode.delete || saving.value) return false;
+    final localClientId = _request.localClientId;
+    if (localClientId != null) {
+      final recorder = _recorder;
+      if (recorder == null) return false;
+      _begin();
+      try {
+        await recorder.discard(localClientId);
+        deleted.value = true;
+        _reportChanged();
+        close();
+        return true;
+      } catch (error) {
+        _fail(error, _FailedAction.delete);
+        return false;
+      } finally {
+        saving.value = false;
+      }
+    }
     final id = activityId;
     if (id == null) return false;
     _begin();
     try {
       await _activities.deleteActivity(id);
       deleted.value = true;
-      savedMessage.value = EditWorkoutCopy.deletedToast;
-      saved.value = true;
       _reportChanged();
+      close(
+        result: EditWorkoutDeleted(id: id, dayKey: dayKey.value),
+      );
       return true;
     } catch (error) {
       _fail(error, _FailedAction.delete);
@@ -420,26 +478,20 @@ class EditWorkoutController extends GetxController {
     };
   }
 
-  /// Undoes the last save: restore after a delete, or PATCH the served times
-  /// back after a trim. Runs at most once.
+  /// Undoes a trim: PATCHes the served times back. Runs at most once.
   Future<bool> undo() async {
     if (!canUndo) return false;
     final id = activityId;
     if (id == null) return false;
+    final from = _previousStart;
+    final to = _previousEnd;
+    if (from == null || to == null) return false;
     _undoUsed = true;
     _undoing = true;
     try {
-      if (mode == EditWorkoutMode.delete) {
-        await _activities.restoreActivity(id);
-        deleted.value = false;
-      } else {
-        final from = _previousStart;
-        final to = _previousEnd;
-        if (from == null || to == null) return false;
-        await _activities.updateActivityTimes(id, start: from, end: to);
-        start.value = from;
-        end.value = to;
-      }
+      await _activities.updateActivityTimes(id, start: from, end: to);
+      start.value = from;
+      end.value = to;
       saved.value = false;
       savedMessage.value = null;
       saveFailed.value = false;
@@ -458,10 +510,14 @@ class EditWorkoutController extends GetxController {
     }
   }
 
-  /// Closes the route back to the page beneath.
-  void close() {
-    final navigator = Get.key.currentState;
-    if (navigator != null && navigator.canPop()) navigator.pop();
+  /// Closes the route back to the page beneath, returning [result] to it.
+  void close({Object? result}) {
+    try {
+      final navigator = Get.key.currentState;
+      if (navigator != null && navigator.canPop()) navigator.pop(result);
+    } catch (_) {
+      // A controller test runs without a widget binding or a navigator.
+    }
   }
 
   void _applyRequest() {
@@ -495,8 +551,7 @@ class EditWorkoutController extends GetxController {
         sportId.value = _request.sportId ?? 'free_training';
         final now = _now().toUtc();
         final draftEnd =
-            _request.end?.toUtc() ??
-            _floorTo(now, const Duration(minutes: 5));
+            _request.end?.toUtc() ?? _floorTo(now, const Duration(minutes: 5));
         var draftStart =
             _request.start?.toUtc() ?? draftEnd.subtract(_defaultAddSpan);
         var endAt = draftEnd;
@@ -524,8 +579,7 @@ class EditWorkoutController extends GetxController {
           axisEnd.value = to;
           start.value = from;
           end.value = to;
-          dayKey.value =
-              _request.dayKey ?? dayKeyFor(istWallClock(from));
+          dayKey.value = _request.dayKey ?? dayKeyFor(istWallClock(from));
           sportId.value = served.sportId ?? '';
         }
       case EditWorkoutMode.delete:
@@ -635,12 +689,10 @@ class EditWorkoutController extends GetxController {
   }
 
   int _zoneOf(int bpm) {
-    final reference = _maxHr;
-    var zone = 0;
-    for (var i = 0; i < hrZoneLowerFractions.length; i++) {
-      if (bpm >= (reference * hrZoneLowerFractions[i]).round()) zone = i;
-    }
-    return zone < 1 ? 1 : zone;
+    final model =
+        _hrZones?.current.value?.model ??
+        const HrZoneModel(maxHr: defaultMaxHrFallback);
+    return model.zoneOf(bpm) ?? 1;
   }
 
   void _begin() {

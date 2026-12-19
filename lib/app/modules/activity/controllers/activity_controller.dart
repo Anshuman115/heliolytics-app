@@ -8,12 +8,15 @@ import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/core/utils/display_format.dart';
 import 'package:heliolytics/app/core/utils/formatters.dart';
 import 'package:heliolytics/app/core/utils/hr_zones.dart';
+import 'package:heliolytics/app/core/utils/sport_display.dart';
 import 'package:heliolytics/app/data/models/activity_detail.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/edit_workout_request.dart';
 import 'package:heliolytics/app/data/models/hr_sample.dart';
+import 'package:heliolytics/app/data/models/hr_zones.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
+import 'package:heliolytics/app/data/services/health/hr_zones_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
@@ -67,11 +70,12 @@ class ActivityController extends GetxController {
     required ActivitiesService activities,
     required MetricSeriesService series,
     required NotesService notes,
+    required HrZonesService zones,
     this.activity,
   }) : _activities = activities,
        _series = series,
-       _notes = notes;
-
+       _notes = notes,
+       _zones = zones;
 
   /// The day the workout belongs to.
   final String dayKey;
@@ -83,6 +87,10 @@ class ActivityController extends GetxController {
   final ActivitiesService _activities;
   final MetricSeriesService _series;
   final NotesService _notes;
+  final HrZonesService _zones;
+
+  /// The personal max and zone starts the ZONES card draws.
+  final zoneProfile = Rxn<HrZoneProfile>();
 
   final status = LoadStatus.loading.obs;
 
@@ -109,6 +117,14 @@ class ActivityController extends GetxController {
       if (changed != dayKey) return;
       unawaited(load());
     });
+    zoneProfile.value = _zones.current.value;
+    if (zoneProfile.value == null) {
+      unawaited(
+        _zones.resolve().then((profile) {
+          zoneProfile.value = profile;
+        }),
+      );
+    }
     unawaited(load());
   }
 
@@ -162,7 +178,11 @@ class ActivityController extends GetxController {
     try {
       dayNotes.value = await _notes.fetchDay(dayKey);
     } catch (error) {
-      AppLogger.instance.log('Notes did not load', tag: 'activity', error: error);
+      AppLogger.instance.log(
+        'Notes did not load',
+        tag: 'activity',
+        error: error,
+      );
     }
   }
 
@@ -193,8 +213,16 @@ class ActivityController extends GetxController {
 
   ActivityKind? get kind => detail.value?.kind ?? selected.value?.kind;
 
-  /// True for a yoga session, which draws the fixed note whatever its data.
-  bool get isYoga => title.toLowerCase().contains('yoga');
+  /// The phone catalog sport id, when the row or detail carries one.
+  String? get sportId => detail.value?.sportId ?? selected.value?.sportId;
+
+  /// The strap sport type; 0 for phone and manual rows.
+  int? get sportType => detail.value?.sportType ?? selected.value?.sportType;
+
+  /// True for a mind and body session, which draws the fixed note whatever
+  /// its data.
+  bool get isYoga =>
+      activityIsMind(title: title, sportId: sportId, sportType: sportType ?? 0);
 
   DateTime? get startedAt =>
       detail.value?.startedAt ?? selected.value?.startedAt;
@@ -279,13 +307,13 @@ class ActivityController extends GetxController {
     if (total <= 0) return const [];
     final bounds = _zoneBounds();
     return [
-      for (var i = 0; i < zones.length; i++)
+      for (final zone in zones)
         ActivityZoneTile(
-          index: i,
-          percentText: '${(100 * zones[i].sec / total).round()}%',
-          rangeText: _range(bounds, i),
-          timeText: '${zones[i].sec ~/ 60}m',
-          isEmpty: zones[i].sec <= 0,
+          index: zone.zone,
+          percentText: '${(100 * zone.sec / total).round()}%',
+          rangeText: _range(bounds, zone.zone),
+          timeText: '${zone.sec ~/ 60}m',
+          isEmpty: zone.sec <= 0,
         ),
     ];
   }
@@ -304,7 +332,8 @@ class ActivityController extends GetxController {
         dayKey: loaded.dayKey,
         start: loaded.startedAt,
         end: loaded.endedAt,
-        maxHr: loaded.maxHr,
+        recordedStart: loaded.originalStart,
+        recordedEnd: loaded.originalEnd,
         samples: samples.toList(),
       ),
     );
@@ -331,15 +360,13 @@ class ActivityController extends GetxController {
   static String _rowClock(DateTime? instant) =>
       instant == null ? _dash : formatWallClock(istWallClock(instant));
 
-  /// Zone lower bounds for the workout's max heart rate, from the app's
-  /// rest-plus-five zone model. OpenPencil draws six tiles.
+  /// Zone lower bounds from the personal profile: rest below the first zone,
+  /// then the five starts. OpenPencil draws six tiles.
   List<int> _zoneBounds() {
-    final max = maxHr;
-    final reference = (max == null || max <= 0) ? defaultMaxHrFallback : max;
-    return [
-      for (final fraction in hrZoneLowerFractions)
-        (reference * fraction).round(),
-    ];
+    final model =
+        zoneProfile.value?.model ??
+        const HrZoneModel(maxHr: defaultMaxHrFallback);
+    return [0, for (var zone = 1; zone <= 5; zone++) model.startBpm(zone)];
   }
 
   static String _range(List<int> bounds, int index) {

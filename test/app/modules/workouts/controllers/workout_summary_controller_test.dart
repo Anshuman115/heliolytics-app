@@ -445,8 +445,9 @@ void main() {
       final controller = await _loaded(harness);
 
       expect(controller.state, WorkoutSummaryState.notSaved);
-      expect(controller.sportName, 'Outdoor run');
-      expect(controller.sportType, 1);
+      expect(controller.sportName, 'Run');
+      expect(controller.sportType, 0);
+      expect(controller.sportId, 'run');
       expect(controller.distanceM, 6000);
       expect(controller.durationSec, 2538);
       expect(controller.startedAt, DateTime.utc(2026, 12, 11, 1, 40));
@@ -464,7 +465,7 @@ void main() {
       );
       expect(
         controller.zones.map((zone) => (zone.zone, zone.sec)),
-        [(1, 180), (2, 540), (3, 960), (4, 600), (5, 180)],
+        [(1, 185), (2, 545), (3, 965), (4, 605), (5, 185)],
       );
       expect(controller.trainingLoad, isNull);
       expect(controller.hrDropBpm, isNull);
@@ -516,6 +517,41 @@ void main() {
       final controller = await _loaded(harness);
 
       expect(controller.state, WorkoutSummaryState.failed);
+    });
+  });
+
+  group('phone sport id', () {
+    test('title and mind family come from the catalog sport with sportType 0', () async {
+      final controller = await _loaded(
+        WorkoutSummaryHarness(
+          detail: workoutSummaryDetail(
+            sportType: 0,
+            sportName: '',
+            sportId: 'yoga',
+            distanceM: null,
+          ),
+        ),
+      );
+
+      expect(controller.sportName, 'Yoga');
+      expect(controller.state, WorkoutSummaryState.mind);
+    });
+
+    test('an elliptical reports its catalog title and indoor cardio family', () async {
+      final controller = await _loaded(
+        WorkoutSummaryHarness(
+          detail: workoutSummaryDetail(
+            sportType: 0,
+            sportName: '',
+            sportId: 'elliptical',
+            distanceM: 0,
+          ),
+        ),
+      );
+
+      expect(controller.sportName, 'Elliptical');
+      expect(controller.state, WorkoutSummaryState.run);
+      expect(controller.sportFamily?.name, 'indoorCardio');
     });
   });
 }

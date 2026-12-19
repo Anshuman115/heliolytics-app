@@ -78,78 +78,45 @@ class HrZonesService extends GetxService {
         (maxHrBpm < minManualMaxHr || maxHrBpm > maxManualMaxHr)) {
       throw ArgumentError.value(maxHrBpm, 'maxHrBpm', 'must be 120 to 230');
     }
-    final starts = zoneStartsPct;
-    if (starts != null) {
-      final maxHr = maxHrBpm ?? current.value?.maxHr ?? defaultMaxHrFallback;
-      if (!validZoneStartsForMax(starts, maxHr)) {
-        throw ArgumentError.value(
-          starts,
-          'zoneStartsPct',
-          'must be five whole, rising percentages that fit maxHr',
-        );
-      }
+    final starts = zoneStartsPct ?? defaultZoneStartsPct;
+    final maxHr = maxHrBpm ?? current.value?.maxHr ?? defaultMaxHrFallback;
+    if (!validZoneStartsForMax(starts, maxHr)) {
+      throw ArgumentError.value(
+        zoneStartsPct,
+        'zoneStartsPct',
+        'must be five whole, rising percentages that fit maxHr',
+      );
     }
-    final startsPayload =
-        starts == null || isDefaultZoneStarts(starts)
-        ? null
-        : [for (final pct in starts) pct.round()];
     final request = await _api.buildJsonPut(path, {
       'maxHrBpm': maxHrBpm,
-      'zoneStartsPct': startsPayload,
+      'zoneStartsPct': [for (final pct in starts) pct.round()],
     });
     final response = await _api.send(request);
-    final status = response.statusCode;
-    if (status == null || status < 200 || status >= 300) {
-      throw ApiException.forResponse(path: path, response: response);
-    }
-    return _applySaved(
-      maxHrBpm: maxHrBpm,
-      zoneStartsPct: starts == null || startsPayload == null
-          ? defaultZoneStartsPct
-          : [for (final pct in starts) pct.toDouble()],
-    );
-  }
-
-  Future<HrZoneProfile> _applySaved({
-    required int? maxHrBpm,
-    required List<double> zoneStartsPct,
-  }) async {
-    final existing = current.value;
-    final HrZoneProfile next;
-    if (maxHrBpm != null) {
-      await _settings.set(manualKey, maxHrBpm);
-      next = HrZoneProfile(
-        maxHr: maxHrBpm,
-        source: MaxHrSource.manual,
-        zoneStartsPct: zoneStartsPct,
-        revision: existing?.revision,
+    final data = _api.decodeJsonObject(path, response);
+    final reply = _api.parseModel(path, () => HrZones.fromJson(data));
+    final next = _api.parseModel(path, () {
+      final returnedMax = reply.usableMaxHr;
+      if (returnedMax == null) {
+        throw const FormatException('PUT /api/hr-zones sent no maxHrBpm');
+      }
+      return HrZoneProfile(
+        maxHr: returnedMax,
+        source:
+            reply.source ??
+            (maxHrBpm != null
+                ? MaxHrSource.manual
+                : current.value?.source ?? MaxHrSource.fallback),
+        zoneStartsPct: reply.usableZoneStarts,
+        revision: reply.profileRevision ?? current.value?.revision,
         fromServer: true,
       );
+    });
+    if (maxHrBpm != null) {
+      await _settings.set(manualKey, maxHrBpm);
     } else {
       await _settings.remove(manualKey);
-      if (existing != null && existing.source != MaxHrSource.manual) {
-        next = HrZoneProfile(
-          maxHr: existing.maxHr,
-          source: existing.source,
-          zoneStartsPct: zoneStartsPct,
-          revision: existing.revision,
-          fromServer: existing.fromServer,
-        );
-      } else {
-        final local = await _local();
-        next = HrZoneProfile(
-          maxHr: local.maxHr,
-          source: local.source,
-          zoneStartsPct: zoneStartsPct,
-          revision: existing?.revision,
-        );
-      }
     }
-    if (next.fromServer) {
-      await _settings.set(cacheKey, jsonEncode(next.toJson()));
-    } else {
-      await _settings.remove(cacheKey);
-    }
+    await _settings.set(cacheKey, jsonEncode(next.toJson()));
     current.value = next;
     return next;
   }

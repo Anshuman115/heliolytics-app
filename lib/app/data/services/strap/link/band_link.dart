@@ -1123,6 +1123,7 @@ class BandLink implements BandLinkPort {
     }
 
     _liveHr?.onEndpointPayload(endpoint, payload);
+    if (endpoint == liveHrSampleEndpoint) return;
     final hex = payload.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
     log(
       '← endpoint 0x${endpoint.toRadixString(16).padLeft(4, '0')} '

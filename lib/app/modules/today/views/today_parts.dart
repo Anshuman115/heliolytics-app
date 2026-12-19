@@ -6,11 +6,13 @@ import 'package:get/get.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/utils/formatters.dart';
+import 'package:heliolytics/app/core/utils/sport_display.dart';
 import 'package:heliolytics/app/core/utils/stress_zones.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
+import 'package:heliolytics/app/data/models/sport.dart';
 import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
 import 'package:heliolytics/app/modules/today/views/today_copy.dart';
 
@@ -274,20 +276,34 @@ class TodayActivityRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    final distance = activity.distanceM;
+    final family = activitySportFamily(
+      sportType: activity.sportType,
+      sportId: activity.sportId,
+    );
+    final distance = family == SportFamily.distance
+        ? activity.distanceM
+        : null;
     final row = SizedBox(
       height: TdSize.sp24 + TdSize.sp1,
       child: Row(
         spacing: TdSize.sp8,
         children: [
-          Icon(_icon(activity.sportName), size: TdSize.sp14, color: td.acx),
+          Icon(
+            sportIconFor(
+              title: activity.title,
+              sportId: activity.sportId,
+              sportType: activity.sportType,
+            ),
+            size: TdSize.sp14,
+            color: td.acx,
+          ),
           Expanded(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  activity.sportName,
+                  activity.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: todaySans(
@@ -327,13 +343,6 @@ class TodayActivityRow extends StatelessWidget {
     );
   }
 
-  /// OpenPencil draws footprints for runs and walks and a bike for rides.
-  static IconData _icon(String sportName) {
-    final name = sportName.toLowerCase();
-    const rides = ['ride', 'bike', 'cycl', 'spin'];
-    if (rides.any(name.contains)) return TdIcons.bike;
-    return TdIcons.footprints;
-  }
 }
 
 /// The day without a workout: what the strap is doing about it and the entry

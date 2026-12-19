@@ -109,6 +109,8 @@ abstract final class WorkoutSummaryCopy {
 
   static const String done = 'Done';
   static const String deleteWorkout = 'Delete workout';
+  static const String deletedToast = 'Workout deleted';
+  static const String undo = 'Undo';
 
   static const String sheetCaption = 'LOAD AND EFFECT';
   static const String sheetTitle = 'Effort, then rest.';

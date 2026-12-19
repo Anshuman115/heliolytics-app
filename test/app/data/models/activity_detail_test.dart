@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/app/data/models/activity_detail.dart';
+import 'package:heliolytics/app/data/models/sport.dart';
 
 void main() {
   group('ActivityDetail', () {
@@ -32,6 +33,8 @@ void main() {
       expect(detail.mindfulWeek?.total, 4);
       expect(detail.avgRestDropBpm, 14);
       expect(detail.avgRestSec, 72);
+      expect(detail.originalStart, DateTime.utc(2026, 12, 6, 1, 35));
+      expect(detail.originalEnd, DateTime.utc(2026, 12, 6, 2, 25));
       expect(detail.sets!.single.done, isFalse);
 
       final json = detail.toJson();
@@ -50,6 +53,8 @@ void main() {
       expect(json['breathRpm'], 11);
       expect(json['avgRestSec'], 72);
       expect(json['avgRestDropBpm'], 14);
+      expect(json['originalStart'], '2026-12-06T01:35:00.000Z');
+      expect(json['originalEnd'], '2026-12-06T02:25:00.000Z');
       expect(
         (json['compareToLast'] as Map<String, dynamic>)['paceDeltaSec'],
         -8,
@@ -115,6 +120,29 @@ void main() {
       expect(bareJson.containsKey('trainingLoad'), isFalse);
     });
 
+    test('a phone sportId titles the detail and picks its family', () {
+      final detail = ActivityDetail.fromJson({
+        ..._json,
+        'sportType': 0,
+        'sportName': '',
+        'sportId': 'elliptical',
+        'distanceM': 0,
+      });
+
+      expect(detail.title, 'Elliptical');
+      expect(detail.family, SportFamily.indoorCardio);
+      expect(detail.sport?.name, 'Elliptical');
+      expect(detail.toJson()['sportId'], 'elliptical');
+    });
+
+    test('a detail without a sportId omits it from the json', () {
+      final detail = ActivityDetail.fromJson(_json);
+
+      expect(detail.title, 'Outdoor Running');
+      expect(detail.sportId, isNull);
+      expect(detail.toJson().containsKey('sportId'), isFalse);
+    });
+
     test('sport 223 names Activity and an unknown id names Activity <id>', () {
       final strap = ActivityDetail.fromJson({
         ..._json,
@@ -158,6 +186,8 @@ const Map<String, dynamic> _json = {
   'dayKey': '2026-12-06',
   'startedAt': '2026-12-06T01:40:00Z',
   'endedAt': '2026-12-06T02:22:18Z',
+  'originalStart': '2026-12-06T01:35:00Z',
+  'originalEnd': '2026-12-06T02:25:00Z',
   'durationSec': 2538,
   'distanceM': 6000,
   'avgHr': 148,

@@ -4,9 +4,9 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/utils/sport_display.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
-import 'package:heliolytics/app/data/models/sport.dart';
 import 'package:heliolytics/app/modules/workouts/views/workout_summary_copy.dart';
 
 /// The page's top row: back, the workout title and the share and edit entries.
@@ -50,12 +50,14 @@ class WorkoutSummaryHeader extends StatelessWidget {
     required this.title,
     required this.span,
     required this.sportType,
+    this.sportId,
     this.chip,
   });
 
   final String title;
   final String span;
   final int? sportType;
+  final String? sportId;
 
   /// The one chip this state can name, e.g. `Pace only` on the no-HR frame.
   final Widget? chip;
@@ -79,7 +81,11 @@ class WorkoutSummaryHeader extends StatelessWidget {
             borderRadius: BorderRadius.circular(TdSize.r15),
           ),
           child: Icon(
-            sportIcon(title, sportType),
+            sportIconFor(
+              title: title,
+              sportId: sportId,
+              sportType: sportType,
+            ),
             size: _icon,
             color: colors.onac,
           ),
@@ -171,34 +177,4 @@ class WorkoutNotSavedBanner extends StatelessWidget {
       onAction: onRetry,
     );
   }
-}
-
-/// The icon OpenPencil gives the sport: footprints for a run, the dumbbell for a
-/// strength session, the leaf for a mind session, the bolt for rounds.
-IconData sportIcon(String title, int? sportType) {
-  final family = sportType == null
-      ? null
-      : sportForStrapType(sportType)?.family;
-  if (family == SportFamily.mindBody) return TdIcons.leaf;
-  final name = title.toLowerCase();
-  if (name.contains('hiit') ||
-      name.contains('interval') ||
-      name.contains('jump rope')) {
-    return TdIcons.zap;
-  }
-  if (name.contains('strength') || name.contains('weight')) {
-    return TdIcons.dumbbell;
-  }
-  if (name.contains('cycl') || name.contains('bike') || name.contains('ride')) {
-    return TdIcons.bike;
-  }
-  if (name.contains('swim')) return TdIcons.waves;
-  if (name.contains('yoga') ||
-      name.contains('pilates') ||
-      name.contains('stretch') ||
-      name.contains('medit') ||
-      name.contains('breath')) {
-    return TdIcons.leaf;
-  }
-  return TdIcons.footprints;
 }

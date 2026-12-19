@@ -3,11 +3,15 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
+import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/utils/sport_display.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/data/models/sport.dart';
 import 'package:heliolytics/app/modules/edit_workout/controllers/edit_workout_controller.dart';
 import 'package:heliolytics/app/modules/edit_workout/views/edit_workout_copy.dart';
 import 'package:heliolytics/app/modules/edit_workout/views/edit_workout_trim_bar.dart';
@@ -123,10 +127,7 @@ class EditWorkoutSheetTitle extends StatelessWidget {
 /// The 62 px failed banner: the accent cloud-off tile, the title over the
 /// server message or the offline line, and Retry when a retry can help.
 class EditWorkoutFailureBanner extends StatelessWidget {
-  const EditWorkoutFailureBanner({
-    super.key,
-    required this.controller,
-  });
+  const EditWorkoutFailureBanner({super.key, required this.controller});
 
   final EditWorkoutController controller;
 
@@ -331,15 +332,28 @@ class EditWorkoutTimeAxis extends StatelessWidget {
     final from = start;
     final to = end;
     final middle = from != null && to != null && to.isAfter(from)
-        ? from.add(Duration(milliseconds: to.difference(from).inMilliseconds ~/ 2))
+        ? from.add(
+            Duration(milliseconds: to.difference(from).inMilliseconds ~/ 2),
+          )
         : null;
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(from == null ? EditWorkoutCopy.dash : EditWorkoutCopy.clock(from), style: style),
+        Text(
+          from == null ? EditWorkoutCopy.dash : EditWorkoutCopy.clock(from),
+          style: style,
+        ),
         if (showMiddle)
-          Text(middle == null ? EditWorkoutCopy.dash : EditWorkoutCopy.clock(middle), style: style),
-        Text(to == null ? EditWorkoutCopy.dash : EditWorkoutCopy.clock(to), style: style),
+          Text(
+            middle == null
+                ? EditWorkoutCopy.dash
+                : EditWorkoutCopy.clock(middle),
+            style: style,
+          ),
+        Text(
+          to == null ? EditWorkoutCopy.dash : EditWorkoutCopy.clock(to),
+          style: style,
+        ),
       ],
     );
   }
@@ -405,28 +419,30 @@ class EditWorkoutSpanReadout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final avg = controller.draftAvgBpm;
-    return Row(
-      spacing: TdSize.sp8,
-      children: [
-        TdPill(
-          label: EditWorkoutCopy.minutesText(controller.draftDurationMin),
-          icon: TdIcons.timer,
-          size: PillSize.regular,
-        ),
-        if (avg != null)
-          Text(
-            EditWorkoutCopy.avgText(avg),
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsBody,
-              fontWeight: TdWeight.fwBold,
-              height: 18 / TdSize.fsBody,
-              color: context.td.ink,
-            ),
+    return Obx(() {
+      final avg = controller.draftAvgBpm;
+      return Row(
+        spacing: TdSize.sp8,
+        children: [
+          TdPill(
+            label: EditWorkoutCopy.minutesText(controller.draftDurationMin),
+            icon: TdIcons.timer,
+            size: PillSize.regular,
           ),
-      ],
-    );
+          if (avg != null)
+            Text(
+              EditWorkoutCopy.avgText(avg),
+              style: TextStyle(
+                fontFamily: TdFont.fontSans,
+                fontSize: TdSize.fsBody,
+                fontWeight: TdWeight.fwBold,
+                height: 18 / TdSize.fsBody,
+                color: context.td.ink,
+              ),
+            ),
+        ],
+      );
+    });
   }
 }
 
@@ -444,9 +460,9 @@ class EditWorkoutSuggestionFacts extends StatelessWidget {
       children: [
         TdPill(
           label: controller.sportLabel,
-          icon: EditWorkoutCopy.sportIcon(
-            served?.sportId,
-            sportName: served?.sportName,
+          icon: sportIconFor(
+            title: served?.sportName ?? controller.sportLabel,
+            sportId: served?.sportId,
           ),
           tone: PillTone.well,
           size: PillSize.regular,
@@ -479,27 +495,136 @@ class EditWorkoutAddRows extends StatelessWidget {
 
   final EditWorkoutController controller;
 
+  Future<void> _pickSport(BuildContext context) async {
+    final chosen = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      builder: (_) => _SportPickerSheet(current: controller.sportId.value),
+    );
+    if (chosen != null) controller.chooseSport(chosen);
+  }
+
+  Future<void> _pickDay(BuildContext context) async {
+    final today = dayKeyToDate(controller.todayKey);
+    final first = today.subtract(const Duration(days: 6));
+    DateTime initial;
+    try {
+      initial = dayKeyToDate(controller.dayKey.value);
+    } on FormatException {
+      initial = today;
+    }
+    if (initial.isBefore(first)) initial = first;
+    if (initial.isAfter(today)) initial = today;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: first,
+      lastDate: today,
+    );
+    if (picked == null) return;
+    controller.chooseDay(dayKeyFor(picked));
+  }
+
   @override
   Widget build(BuildContext context) {
-    final served = controller.suggestion.value;
-    return Column(
-      children: [
-        _AddRow(
-          icon: EditWorkoutCopy.sportIcon(
-            controller.sportId.value,
-            sportName: controller.mode.name == 'suggested'
-                ? served?.sportName
-                : controller.sport?.name,
+    return Obx(() {
+      final disabled = controller.saving.value;
+      return Column(
+        children: [
+          _AddRow(
+            icon: sportIconFor(
+              title: controller.sportLabel,
+              sportId: controller.sportId.value,
+            ),
+            label: EditWorkoutCopy.sport,
+            value: controller.sportLabel,
+            onTap: disabled ? null : () => unawaited(_pickSport(context)),
           ),
-          label: EditWorkoutCopy.sport,
-          value: controller.sportLabel,
+          _AddRow(
+            icon: TdIcons.calendar,
+            label: EditWorkoutCopy.day,
+            value: EditWorkoutCopy.dayLabel(controller.dayKey.value),
+            onTap: disabled ? null : () => unawaited(_pickDay(context)),
+          ),
+        ],
+      );
+    });
+  }
+}
+
+class _SportPickerSheet extends StatelessWidget {
+  const _SportPickerSheet({required this.current});
+
+  final String current;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.td;
+    return SafeArea(
+      child: SizedBox(
+        height: 480,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                TdSize.sp22,
+                TdSize.sp18,
+                TdSize.sp22,
+                TdSize.sp8,
+              ),
+              child: Text(
+                EditWorkoutCopy.sport,
+                style: TextStyle(
+                  fontFamily: TdFont.fontSans,
+                  fontSize: TdSize.fsH3,
+                  fontWeight: TdWeight.fwBold,
+                  color: colors.ink,
+                ),
+              ),
+            ),
+            Expanded(
+              child: ListView.builder(
+                itemCount: sportCatalog.length,
+                itemBuilder: (context, index) {
+                  final sport = sportCatalog[index];
+                  return GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => Navigator.of(context).pop(sport.id),
+                    child: SizedBox(
+                      height: 48,
+                      child: Row(
+                        spacing: TdSize.sp12,
+                        children: [
+                          Icon(
+                            sportIconFor(title: sport.name, sportId: sport.id),
+                            size: 20,
+                            color: colors.acx,
+                          ),
+                          Expanded(
+                            child: Text(
+                              sport.name,
+                              style: TextStyle(
+                                fontFamily: TdFont.fontSans,
+                                fontSize: TdSize.fsBodyLg,
+                                fontWeight: TdWeight.fwMedium,
+                                color: colors.ink,
+                              ),
+                            ),
+                          ),
+                          if (sport.id == current)
+                            Icon(TdIcons.check, size: 18, color: colors.acx),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
         ),
-        _AddRow(
-          icon: TdIcons.calendar,
-          label: EditWorkoutCopy.day,
-          value: EditWorkoutCopy.dayLabel(controller.dayKey.value),
-        ),
-      ],
+      ),
     );
   }
 }
@@ -509,50 +634,56 @@ class _AddRow extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.value,
+    this.onTap,
   });
 
   final IconData icon;
   final String label;
   final String value;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return Container(
-      height: 44,
-      padding: const EdgeInsets.symmetric(vertical: TdSize.sp12),
-      decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: colors.line)),
-      ),
-      child: Row(
-        spacing: TdSize.sp12,
-        children: [
-          Icon(icon, size: 20, color: colors.acx),
-          Text(
-            label,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsBodyLg,
-              fontWeight: TdWeight.fwMedium,
-              height: 19 / TdSize.fsBodyLg,
-              color: colors.ink,
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        height: 44,
+        padding: const EdgeInsets.symmetric(vertical: TdSize.sp12),
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: colors.line)),
+        ),
+        child: Row(
+          spacing: TdSize.sp12,
+          children: [
+            Icon(icon, size: 20, color: colors.acx),
+            Text(
+              label,
+              style: TextStyle(
+                fontFamily: TdFont.fontSans,
+                fontSize: TdSize.fsBodyLg,
+                fontWeight: TdWeight.fwMedium,
+                height: 19 / TdSize.fsBodyLg,
+                color: colors.ink,
+              ),
             ),
-          ),
-          const Spacer(),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsBody,
-              fontWeight: TdWeight.fwBold,
-              height: 18 / TdSize.fsBody,
-              color: colors.ink,
+            const Spacer(),
+            Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontFamily: TdFont.fontSans,
+                fontSize: TdSize.fsBody,
+                fontWeight: TdWeight.fwBold,
+                height: 18 / TdSize.fsBody,
+                color: colors.ink,
+              ),
             ),
-          ),
-          Icon(TdIcons.chevronRight, size: 16, color: colors.mut),
-        ],
+            Icon(TdIcons.chevronRight, size: 16, color: colors.mut),
+          ],
+        ),
       ),
     );
   }
@@ -652,15 +783,12 @@ class EditWorkoutTrimSheet extends StatelessWidget {
           controller: controller,
           primaryLabel: saving
               ? EditWorkoutCopy.saving
-              : (failed
-                    ? EditWorkoutCopy.saveAgain
-                    : EditWorkoutCopy.save),
+              : (failed ? EditWorkoutCopy.saveAgain : EditWorkoutCopy.save),
           primaryIcon: saving
               ? TdIcons.loader
               : (failed ? TdIcons.refreshCw : null),
-          onPrimary: () => unawaited(
-            failed ? controller.retry() : controller.save(),
-          ),
+          onPrimary: () =>
+              unawaited(failed ? controller.retry() : controller.save()),
           onCancel: controller.close,
         ),
       ],
@@ -700,15 +828,12 @@ class EditWorkoutAddSheet extends StatelessWidget {
           controller: controller,
           primaryLabel: saving
               ? EditWorkoutCopy.saving
-              : (failed
-                    ? EditWorkoutCopy.saveAgain
-                    : EditWorkoutCopy.save),
+              : (failed ? EditWorkoutCopy.saveAgain : EditWorkoutCopy.save),
           primaryIcon: saving
               ? TdIcons.loader
               : (failed ? TdIcons.refreshCw : null),
-          onPrimary: () => unawaited(
-            failed ? controller.retry() : controller.save(),
-          ),
+          onPrimary: () =>
+              unawaited(failed ? controller.retry() : controller.save()),
           onCancel: controller.close,
         ),
       ],
@@ -746,16 +871,12 @@ class EditWorkoutSuggestedSheet extends StatelessWidget {
           controller: controller,
           primaryLabel: saving
               ? EditWorkoutCopy.saving
-              : (failed
-                    ? EditWorkoutCopy.saveAgain
-                    : EditWorkoutCopy.saveIt),
+              : (failed ? EditWorkoutCopy.saveAgain : EditWorkoutCopy.saveIt),
           primaryIcon: saving
               ? TdIcons.loader
               : (failed ? TdIcons.refreshCw : TdIcons.check),
           onPrimary: () => unawaited(
-            failed
-                ? controller.retry()
-                : controller.keepSuggestion(),
+            failed ? controller.retry() : controller.keepSuggestion(),
           ),
           cancelLabel: EditWorkoutCopy.notAWorkout,
           cancelIcon: TdIcons.x,

@@ -1,6 +1,6 @@
 import 'package:json_annotation/json_annotation.dart';
 
-import 'package:heliolytics/app/core/utils/sport_labels.dart';
+import 'package:heliolytics/app/core/utils/sport_display.dart';
 import 'package:heliolytics/app/data/models/json_converters.dart';
 import 'package:heliolytics/app/data/models/sport.dart';
 
@@ -104,7 +104,11 @@ class ActivityMetric {
   @JsonKey(includeIfNull: false)
   final bool? auto;
 
-  String get title => sportName.isEmpty ? sportLabel(sportType) : sportName;
+  String get title => activityTitle(
+    sportType: sportType,
+    sportName: sportName,
+    sportId: sportId,
+  );
 
   /// True for an auto-detected session: the row flag when served, otherwise
   /// the existing kind.

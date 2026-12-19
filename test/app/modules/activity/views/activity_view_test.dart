@@ -1,12 +1,14 @@
 // ignore_for_file: deprecated_member_use
 
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/data/models/edit_workout_request.dart';
 import 'package:heliolytics/app/modules/activity/views/activity_view.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 
 import '../../../core/support/component_harness.dart';
 import '../../../../support/getx_test_helpers.dart';
@@ -64,8 +66,8 @@ void main() {
     expect(find.text('Z5'), findsOneWidget);
     expect(find.text('2%'), findsOneWidget);
     expect(find.text('38%'), findsOneWidget);
-    expect(find.text('<88'), findsOneWidget);
-    expect(find.text('158+'), findsOneWidget);
+    expect(find.text('<93'), findsOneWidget);
+    expect(find.text('168+'), findsOneWidget);
     expect(find.text('1m'), findsOneWidget);
     expect(find.text('16m'), findsOneWidget);
     expect(find.text('MAX HR'), findsOneWidget);
@@ -87,6 +89,16 @@ void main() {
     expect(find.text('104'), findsOneWidget);
     expect(find.text('35:12'), findsOneWidget);
     expect(find.text('the long way home'), findsOneWidget);
+  });
+
+  testWidgets('a phone elliptical is titled by its catalog sport', (
+    tester,
+  ) async {
+    await _pump(tester, ActivityViewFixture()..phoneElliptical());
+
+    expect(find.text('Elliptical'), findsOneWidget);
+    expect(find.text('Workout \u00b7 7:10\u20137:52'), findsOneWidget);
+    expect(find.text('Outdoor Running'), findsNothing);
   });
 
   testWidgets('a yoga session keeps its own numbers', (tester) async {
@@ -202,6 +214,40 @@ void main() {
     expect(find.text('AVG HR'), findsNothing);
     expect(find.text('ZONES'), findsNothing);
     expect(find.byIcon(TdIcons.share2), findsOneWidget);
+  });
+
+  testWidgets('the pencil opens trim with the original recorded span', (
+    tester,
+  ) async {
+    final fixture = ActivityViewFixture()..daily();
+    final controller = fixture.put();
+    await tester.pumpWidget(
+      GetMaterialApp(
+        initialRoute: '/start',
+        getPages: [
+          GetPage<void>(name: '/start', page: () => const Text('start')),
+          GetPage<void>(
+            name: Routes.editWorkout,
+            page: () => const Text('trim'),
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await controller.load();
+
+    controller.openEdit();
+    await tester.pumpAndSettle();
+
+    final request = Get.arguments as EditWorkoutRequest;
+    expect(Get.currentRoute, Routes.editWorkout);
+    expect(request.start, activityStart);
+    expect(request.end, activityEnd);
+    expect(
+      request.recordedStart,
+      activityStart.subtract(const Duration(minutes: 5)),
+    );
+    expect(request.recordedEnd, activityEnd.add(const Duration(minutes: 3)));
   });
 
   testWidgets('the dark theme keeps the same parts', (tester) async {

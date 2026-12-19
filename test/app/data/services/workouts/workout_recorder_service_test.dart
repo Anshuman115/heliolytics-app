@@ -7,11 +7,14 @@ import 'package:mocktail/mocktail.dart';
 import 'package:heliolytics/app/core/utils/hr_zones.dart';
 import 'package:heliolytics/app/data/models/hr_zones.dart';
 import 'package:heliolytics/app/data/models/workout_session.dart';
+import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
 
 import '../../../modules/workouts/live_distance_test_support.dart';
 import '../../../../support/hr_zones_support.dart';
+
+class _MockActivities extends Mock implements ActivitiesService {}
 
 /// A recorder that starts every workout part way through, with the values a
 /// test gives.
@@ -71,6 +74,39 @@ void main() {
       await service.start('strength');
 
       verify(() => liveHr.startMonitoring()).called(1);
+    });
+
+    test('a GPS sport with outdoor off never asks for or records GPS', () async {
+      final clock = TestClock();
+      final positions = FakeWorkoutPositionSource();
+      final steps = FakeWorkoutStepSource();
+      final service = WorkoutRecorderService(
+        uploader: acceptingUploader(),
+        hrZones: resolvedHrZones(),
+        positionSource: positions,
+        stepSource: steps,
+        now: () => clock.now,
+      );
+
+      final started = await service.start('run', outdoor: false);
+      await pumpEventQueue();
+
+      expect(started.outdoor, isFalse);
+      expect(started.findingGps, isFalse);
+      expect(positions.permissionRequests, 0);
+      expect(positions.positionSubscriptions, 0);
+
+      steps.add(0);
+      await pumpEventQueue();
+      clock.advance(const Duration(seconds: 30));
+      steps.add(1000);
+      await pumpEventQueue();
+
+      expect(service.current?.session.steps, 1000);
+      expect(service.current?.session.distanceM, 780);
+      expect(service.current?.estimateDistanceM, 780);
+      expect(service.current?.session.paceSecPerKm, isNotNull);
+      expect(service.current?.findingGps, isFalse);
     });
   });
 
@@ -563,6 +599,51 @@ void main() {
 
       second.complete(service.session!);
       await Future.wait<void>([one, two]);
+    });
+
+    test('a successful end upload marks the workout day changed', () async {
+      final clock = TestClock();
+      final activities = _MockActivities();
+      final service = WorkoutRecorderService(
+        uploader: acceptingUploader(),
+        hrZones: resolvedHrZones(),
+        positionSource: FakeWorkoutPositionSource(),
+        stepSource: FakeWorkoutStepSource(),
+        activities: activities,
+        now: () => clock.now,
+      );
+      await service.start('run');
+
+      await service.stop();
+
+      verify(() => activities.markChanged('2026-12-11')).called(1);
+    });
+
+    test('a retry upload marks the day changed only once it lands', () async {
+      final clock = TestClock();
+      final activities = _MockActivities();
+      var failures = 1;
+      final uploader = MockWorkoutSessionService();
+      when(() => uploader.upsert(any(), any())).thenAnswer((invocation) async {
+        if (failures-- > 0) throw StateError('upload unavailable');
+        return invocation.positionalArguments[1] as WorkoutSession;
+      });
+      final service = WorkoutRecorderService(
+        uploader: uploader,
+        hrZones: resolvedHrZones(),
+        positionSource: FakeWorkoutPositionSource(),
+        stepSource: FakeWorkoutStepSource(),
+        activities: activities,
+        now: () => clock.now,
+      );
+      await service.start('run');
+
+      await service.stop();
+      verifyNever(() => activities.markChanged(any()));
+
+      await service.retryUpload();
+
+      verify(() => activities.markChanged('2026-12-11')).called(1);
     });
   });
 }

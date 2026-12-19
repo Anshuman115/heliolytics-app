@@ -69,6 +69,41 @@ void main() {
     expect(find.text('Delete workout'), findsOneWidget);
   });
 
+  testWidgets('an elliptical phone detail draws avg HR and no distance card', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      WorkoutSummaryScene(
+        WorkoutSummaryHarness(
+          detail: workoutSummaryDetail(
+            sportType: 0,
+            sportName: '',
+            sportId: 'elliptical',
+            distanceM: 0,
+            splits: null,
+            hrDropBpm: null,
+            hrDropLabel: null,
+            elevationGainM: null,
+            trainingLoad: null,
+            loadUsual: null,
+            trainingEffect: null,
+            trainingEffectLabel: null,
+            recoveryHours: null,
+            compareToLast: null,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Elliptical'), findsOneWidget);
+    expect(find.text('AVG HR'), findsOneWidget);
+    expect(find.text('148'), findsOneWidget);
+    expect(find.text('DISTANCE'), findsNothing);
+    expect(find.text('0.0'), findsNothing);
+    expect(find.text('SPLITS \u00b7 PER KM'), findsNothing);
+  });
+
   testWidgets('strength draws the sets, the skips and the lifted total', (
     tester,
   ) async {
@@ -278,7 +313,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Retry'), findsOneWidget);
-      expect(find.text('Outdoor run'), findsOneWidget);
+      expect(find.text('Run'), findsOneWidget);
       expect(find.text('Just now \u00b7 7:10\u20137:52'), findsOneWidget);
       expect(find.text('DISTANCE'), findsOneWidget);
       expect(find.text('6.0'), findsOneWidget);

@@ -1,15 +1,12 @@
 // ignore_for_file: deprecated_member_use
 
-import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/core/utils/display_format.dart';
 import 'package:heliolytics/app/core/utils/formatters.dart';
-import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
-import 'package:heliolytics/app/data/models/sport.dart';
 import 'package:heliolytics/app/modules/all_workouts/controllers/all_workouts_controller.dart';
 
 /// The words, icons and number formats of the All workouts frames.
@@ -87,31 +84,4 @@ abstract final class AllWorkoutsCopy {
   /// arrow.
   static bool aboveUsual(double? loadVsUsual) =>
       loadVsUsual != null && loadVsUsual > 1;
-
-  /// The sport tile icon OpenPencil draws for a served row.
-  static IconData iconFor(ActivityMetric activity) {
-    final sport = activity.sport;
-    final name = activity.title.toLowerCase();
-    if (sport?.id == 'yoga' ||
-        name.contains('yoga') ||
-        name.contains('pilates')) {
-      return TdIcons.flower2;
-    }
-    if (name.contains('medit') ||
-        name.contains('breath') ||
-        sport?.family == SportFamily.mindBody) {
-      return TdIcons.leaf;
-    }
-    if (name.contains('walk') ||
-        sport?.id == 'walk' ||
-        sport?.id == 'indoor_walk') {
-      return TdIcons.personStanding;
-    }
-    if (name.contains('strength') ||
-        name.contains('weight') ||
-        sport?.id == 'strength') {
-      return TdIcons.dumbbell;
-    }
-    return TdIcons.footprints;
-  }
 }

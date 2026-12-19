@@ -1,6 +1,7 @@
 import 'package:json_annotation/json_annotation.dart';
 
-import 'package:heliolytics/app/core/utils/sport_labels.dart';
+import 'package:heliolytics/app/core/utils/sport_display.dart';
+import 'package:heliolytics/app/data/models/sport.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/json_converters.dart';
 
@@ -177,6 +178,9 @@ class ActivityDetail {
     required this.sportName,
     required this.hasDetail,
     this.id,
+    this.sportId,
+    this.originalStart,
+    this.originalEnd,
     this.distanceM,
     this.calories,
     this.avgHr,
@@ -226,6 +230,21 @@ class ActivityDetail {
   final String sportName;
   @JsonKey(defaultValue: false)
   final bool hasDetail;
+
+  /// The phone catalog sport id for phone-recorded and manual rows; null for
+  /// strap and auto rows.
+  @JsonKey(includeIfNull: false)
+  final String? sportId;
+
+  /// The raw recorded span, when the workout was trimmed before. Null on a
+  /// workout whose served span is its recorded span.
+  @JsonKey(includeIfNull: false)
+  @UtcDateTimeConverter()
+  final DateTime? originalStart;
+  @JsonKey(includeIfNull: false)
+  @UtcDateTimeConverter()
+  final DateTime? originalEnd;
+
   final int? distanceM;
   final int? calories;
   final int? avgHr;
@@ -347,7 +366,17 @@ class ActivityDetail {
   @JsonKey(includeIfNull: false)
   final String? avgRestLabel;
 
-  String get title => sportName.isEmpty ? sportLabel(sportType) : sportName;
+  String get title => activityTitle(
+    sportType: sportType,
+    sportName: sportName,
+    sportId: sportId,
+  );
+
+  /// The catalog sport behind this detail, preferring [sportId].
+  Sport? get sport => activitySport(sportType: sportType, sportId: sportId);
+
+  /// The sport family behind this detail, preferring [sportId].
+  SportFamily? get family => sport?.family;
 
   factory ActivityDetail.fromJson(Map<String, dynamic> json) =>
       _$ActivityDetailFromJson(json);

@@ -6,6 +6,7 @@ import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
+import 'package:heliolytics/app/core/utils/sport_display.dart';
 import 'package:heliolytics/app/data/models/activity_detail.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
@@ -108,6 +109,20 @@ class WorkoutSummaryController extends GetxController {
   final loadInfoOpen = false.obs;
   final timeToRecoverOpen = false.obs;
 
+  /// True while the toast under the page offers Undo for the deleted workout.
+  final deletedToast = false.obs;
+
+  String? _deletedId;
+  String? _deletedDayKey;
+  bool _deleteUndoUsed = false;
+  bool _deleteUndoing = false;
+  bool _deleteRouteOpen = false;
+  Timer? _deleteToastTimer;
+
+  /// True while the deleted toast still offers its one Undo.
+  bool get canUndoDelete =>
+      deletedToast.value && !_deleteUndoUsed && !_deleteUndoing;
+
   ActivityDetail? _lastGood;
   List<HeartRateSample> _mindSamples = const [];
   bool _mindSamplesFailed = false;
@@ -120,6 +135,9 @@ class WorkoutSummaryController extends GetxController {
     _activityChanges = _activities.changes.listen((changed) {
       final key = detail.value?.dayKey ?? _lastGood?.dayKey;
       if (key == null || changed != key) return;
+      // The delete flow owns its own refresh: keep the last good workout
+      // under the Undo toast until the toast ends or Undo restores it.
+      if (_deleteRouteOpen || deletedToast.value) return;
       unawaited(load());
     });
     unawaited(load());
@@ -128,6 +146,7 @@ class WorkoutSummaryController extends GetxController {
   @override
   void onClose() {
     unawaited(_activityChanges?.cancel());
+    _deleteToastTimer?.cancel();
     super.onClose();
   }
 
@@ -219,23 +238,83 @@ class WorkoutSummaryController extends GetxController {
         dayKey: loaded.dayKey,
         start: loaded.startedAt,
         end: loaded.endedAt,
-        maxHr: loaded.maxHr,
+        recordedStart: loaded.originalStart,
+        recordedEnd: loaded.originalEnd,
         samples: _mindSamples,
       ),
     );
   }
 
-  /// Opens the delete confirm over the workout summary.
-  void openDelete() {
+  /// Opens the delete confirm over the workout summary. A served workout
+  /// deletes on the server; the phone's copy is discarded and the summary
+  /// closes.
+  Future<void> openDelete() async {
     final loaded = detail.value;
-    if (loaded == null || _localCopy) return;
-    Get.toNamed<void>(
+    if (loaded == null) return;
+    final local = _localCopy;
+    final clientId = local ? localClientId : null;
+    if (local && clientId == null) return;
+    _deleteRouteOpen = true;
+    final result = await Get.toNamed<Object?>(
       Routes.editWorkout,
       arguments: EditWorkoutRequest.delete(
-        id: loaded.id ?? id,
+        id: local ? null : (loaded.id ?? id),
+        localClientId: clientId,
         dayKey: loaded.dayKey,
       ),
     );
+    _deleteRouteOpen = false;
+    if (result is EditWorkoutDeleted) {
+      _showDeletedToast(result);
+      return;
+    }
+    if (!local || clientId == null) return;
+    final recorder = _recorder;
+    if (recorder == null || recorder.localRecording(clientId) != null) return;
+    Get.back();
+  }
+
+  void _showDeletedToast(EditWorkoutDeleted deleted) {
+    _deleteToastTimer?.cancel();
+    _deletedId = deleted.id;
+    _deletedDayKey = deleted.dayKey;
+    _deleteUndoUsed = false;
+    deletedToast.value = true;
+    // The workout is gone once the toast ends: leave its page rather than
+    // reload an id the server no longer serves.
+    _deleteToastTimer = Timer(const Duration(seconds: 5), () {
+      deletedToast.value = false;
+      Get.back<void>();
+    });
+  }
+
+  /// Puts the deleted workout back once and refreshes the page.
+  Future<bool> undoDelete() async {
+    if (!canUndoDelete) return false;
+    final deletedId = _deletedId;
+    final deletedDay = _deletedDayKey;
+    if (deletedId == null || deletedDay == null) return false;
+    _deleteUndoUsed = true;
+    _deleteUndoing = true;
+    try {
+      await _activities.restoreActivity(deletedId);
+      _deleteToastTimer?.cancel();
+      deletedToast.value = false;
+      _deletedId = null;
+      _deletedDayKey = null;
+      _activities.markChanged(deletedDay);
+      await load();
+      return true;
+    } catch (error) {
+      AppLogger.instance.log(
+        'Workout delete undo failed',
+        tag: 'workouts',
+        error: error,
+      );
+      return false;
+    } finally {
+      _deleteUndoing = false;
+    }
   }
 
   /// Sends the phone's copy again. When the upload returns the server's id the
@@ -274,8 +353,14 @@ class WorkoutSummaryController extends GetxController {
   /// The workout name: the served sport name, else the strap sport label.
   String get sportName => detail.value?.title ?? '';
 
+  /// The phone catalog sport id, when the row or detail carries one.
+  String? get sportId => detail.value?.sportId;
+
   /// The strap sport type; 223 is the strap's own logged movement.
   int? get sportType => detail.value?.sportType;
+
+  /// The sport family behind the workout, preferring [sportId].
+  SportFamily? get sportFamily => detail.value?.family;
 
   /// The screen's slot for the hand note: `workouts.summary.<state>`. The
   /// server writes the line; the phone only reads it.
@@ -500,12 +585,13 @@ class WorkoutSummaryController extends GetxController {
     }
   }
 
-  /// True for a mind and body sport: the catalog sport behind the strap type
-  /// is in the mindBody family.
-  bool _isMind(ActivityDetail loaded) {
-    final sport = sportForStrapType(loaded.sportType);
-    return sport?.family == SportFamily.mindBody;
-  }
+  /// True for a mind and body sport: the catalog sport behind [sportId] or
+  /// the strap type is in the mindBody family.
+  bool _isMind(ActivityDetail loaded) => activityIsMind(
+    title: loaded.title,
+    sportType: loaded.sportType,
+    sportId: loaded.sportId,
+  );
 
   /// True when the mind heart rate read failed.
   bool get mindSeriesFailed => _mindSamplesFailed;
@@ -541,8 +627,6 @@ class WorkoutSummaryController extends GetxController {
     final session = recording.session;
     final startedAt = session.startedAt;
     final endedAt = session.endedAt ?? startedAt;
-    final sport = sportById(session.sportId);
-    final strapType = sport?.strapType;
     return ActivityDetail(
       kind: ActivityKind.workout,
       dayKey: dayKeyFor(istWallClock(startedAt)),
@@ -550,8 +634,9 @@ class WorkoutSummaryController extends GetxController {
       endedAt: endedAt,
       durationSec:
           session.elapsedSec ?? endedAt.difference(startedAt).inSeconds,
-      sportType: strapType ?? 0,
-      sportName: strapType == null ? (sport?.name ?? '') : '',
+      sportType: 0,
+      sportName: '',
+      sportId: session.sportId,
       hasDetail: true,
       distanceM: session.distanceM,
       calories: recording.kcal,
@@ -564,13 +649,15 @@ class WorkoutSummaryController extends GetxController {
   }
 
   List<ActivityZone> _localZones(WorkoutRecording recording) {
-    final minutes = recording.zoneMinutes;
-    if (minutes.isEmpty || minutes.every((value) => value <= 0)) {
+    final seconds = recording.zoneSeconds.isNotEmpty
+        ? recording.zoneSeconds
+        : [for (final minutes in recording.zoneMinutes) minutes * 60];
+    if (seconds.isEmpty || seconds.every((value) => value <= 0)) {
       return const <ActivityZone>[];
     }
     return [
-      for (var index = 0; index < minutes.length; index++)
-        ActivityZone(zone: index + 1, sec: minutes[index] * 60),
+      for (var index = 0; index < seconds.length; index++)
+        ActivityZone(zone: index + 1, sec: seconds[index]),
     ];
   }
 
@@ -612,12 +699,14 @@ class WorkoutSummaryController extends GetxController {
       while (km <= fullKm && km * 1000.0 <= to.distanceM) {
         final target = km * 1000.0;
         final fraction =
-            ((target - from.distanceM) / (to.distanceM - from.distanceM))
-                .clamp(0.0, 1.0);
+            ((target - from.distanceM) / (to.distanceM - from.distanceM)).clamp(
+              0.0,
+              1.0,
+            );
         final crossing = from.at.add(
           Duration(
-            milliseconds:
-                (to.at.difference(from.at).inMilliseconds * fraction).round(),
+            milliseconds: (to.at.difference(from.at).inMilliseconds * fraction)
+                .round(),
           ),
         );
         final elapsed = crossing.difference(lastAt).inSeconds;

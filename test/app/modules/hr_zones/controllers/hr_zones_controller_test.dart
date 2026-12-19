@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/utils/hr_zones.dart';
 import 'package:heliolytics/app/data/models/hr_zones.dart';
@@ -324,5 +325,39 @@ void main() {
     expect(screen.saves.single.zoneStartsPct, [50, 60, 75, 80, 90]);
     expect(screen.controller.profile.value?.source, MaxHrSource.age);
     expect(screen.controller.profile.value?.maxHr, 187);
+  });
+
+  test('Learn it again shows the max, source and zones the server returned', () async {
+    final screen = HrZonesScreen(
+      profile: const HrZoneProfile(
+        maxHr: 185,
+        source: MaxHrSource.manual,
+        fromServer: true,
+      ),
+    );
+    await screen.controller.load();
+    const served = HrZoneProfile(
+      maxHr: 201,
+      source: MaxHrSource.learned,
+      zoneStartsPct: [55, 65, 75, 85, 95],
+      revision: 33,
+      fromServer: true,
+    );
+    when(
+      () => screen.service.save(
+        maxHrBpm: any(named: 'maxHrBpm'),
+        zoneStartsPct: any(named: 'zoneStartsPct'),
+      ),
+    ).thenAnswer((_) async => served);
+
+    final ok = await screen.controller.learnAgain();
+
+    expect(ok, isTrue);
+    final shown = screen.controller.profile.value;
+    expect(shown?.maxHr, 201);
+    expect(shown?.source, MaxHrSource.learned);
+    expect(shown?.zoneStartsPct, [55, 65, 75, 85, 95]);
+    expect(shown?.revision, 33);
+    expect(screen.controller.pageState, HrZonesPageState.saved);
   });
 }

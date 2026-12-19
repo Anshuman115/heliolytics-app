@@ -4,11 +4,15 @@ import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/data/models/edit_workout_request.dart';
+import 'package:heliolytics/app/data/models/hr_zones.dart';
 import 'package:heliolytics/app/data/models/hr_sample.dart';
 import 'package:heliolytics/app/data/models/workout_suggestion.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
+import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/app/modules/edit_workout/controllers/edit_workout_controller.dart';
+
+import '../../../support/hr_zones_support.dart';
 
 mixin EditWorkoutServiceLifecycle {
   final onStart = InternalFinalCallback<void>(callback: () {});
@@ -23,10 +27,13 @@ class MockEditWorkoutSeries extends Mock
     with EditWorkoutServiceLifecycle
     implements MetricSeriesService {}
 
+class MockEditWorkoutRecorder extends Mock
+    with EditWorkoutServiceLifecycle
+    implements WorkoutRecorderService {}
+
 const String editWorkoutDayKey = '2026-11-30';
 const String editWorkoutId = 'act_01J';
 const String editWorkoutSuggestionId = 'sug_01K';
-const int editWorkoutMaxHr = 176;
 
 /// 12:47 IST on Monday 30 November 2026, the clock a default add reads.
 final DateTime editWorkoutNow = DateTime.utc(2026, 11, 30, 7, 17);
@@ -105,7 +112,6 @@ EditWorkoutRequest trimRequest({List<HeartRateSample>? samples}) =>
       end: trimDraftEnd,
       recordedStart: trimRecordedStart,
       recordedEnd: trimRecordedEnd,
-      maxHr: editWorkoutMaxHr,
       samples: samples ?? trimSamples(),
     );
 
@@ -128,7 +134,6 @@ EditWorkoutRequest addRequest({
 EditWorkoutRequest suggestedRequest() => EditWorkoutRequest.suggested(
   suggestion: runningSuggestion(),
   dayKey: editWorkoutDayKey,
-  maxHr: editWorkoutMaxHr,
   samples: suggestedSamples(),
 );
 
@@ -143,10 +148,13 @@ void registerEditWorkoutFallbacks() {
 
 /// The services behind one Edit workout controller.
 class EditWorkoutFixture {
-  EditWorkoutFixture();
+  EditWorkoutFixture({HrZoneProfile? profile})
+    : hrZones = resolvedHrZones(profile ?? testHrZoneProfile);
 
   final MockEditWorkoutActivities activities = MockEditWorkoutActivities();
   final MockEditWorkoutSeries series = MockEditWorkoutSeries();
+  final MockEditWorkoutRecorder recorder = MockEditWorkoutRecorder();
+  final MockHrZonesService hrZones;
 
   /// When set, an edit call waits on it so a test can read the saving state.
   Completer<void>? pendingSave;
@@ -185,6 +193,7 @@ class EditWorkoutFixture {
     when(
       () => series.fetchHeartRateForDay(any()),
     ).thenAnswer((_) async => trimSamples());
+    when(() => recorder.discard(any())).thenAnswer((_) async {});
   }
 
   EditWorkoutController controller(EditWorkoutRequest request) =>
@@ -192,6 +201,8 @@ class EditWorkoutFixture {
         request: request,
         activities: activities,
         series: series,
+        hrZones: hrZones,
+        recorder: recorder,
         now: () => editWorkoutNow,
       );
 
