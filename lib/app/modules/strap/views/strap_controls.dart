@@ -285,10 +285,10 @@ class StrapNotice {
       title: StrapCopy.strapSettingsError,
       subtitle: StrapCopy.couldNotReadSettingsLine,
     ),
-    StrapPageState.strapBusy => const _FailureNotice(
+    StrapPageState.strapBusy => _FailureNotice(
       icon: TdIcons.bluetooth,
       title: StrapCopy.strapUnavailable,
-      subtitle: StrapCopy.collectionRunning,
+      subtitle: StrapCopy.busyLine(controller.busyHeldBy),
     ),
     _ => null,
   };

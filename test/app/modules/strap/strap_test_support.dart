@@ -178,9 +178,9 @@ class StrapFixture {
       }
       return const SyncNothingNew();
     });
-    when(() => sync.retryLastUpload()).thenAnswer(
-      (_) async => const SyncNothingNew(),
-    );
+    when(
+      () => sync.retryLastUpload(),
+    ).thenAnswer((_) async => const SyncNothingNew());
     when(
       () => band.bluetoothState(),
     ).thenAnswer((_) async => bluetooth ?? BandRadioState.ready);
@@ -233,7 +233,8 @@ class StrapFixture {
     radioChanges.add(next);
   }
 
-  StrapController put() {
+  /// [now] is the controller's clock; it defaults to [strapNow].
+  StrapController put({DateTime Function()? now}) {
     final controller = StrapController(
       band: band,
       sync: sync,
@@ -241,14 +242,14 @@ class StrapFixture {
       auth: auth,
       notes: notes,
       find: find,
-      now: () => strapNow,
+      now: now ?? () => strapNow,
     );
     Get.put(controller);
     return controller;
   }
 
-  Future<StrapController> putAndLoad() async {
-    final controller = put();
+  Future<StrapController> putAndLoad({DateTime Function()? now}) async {
+    final controller = put(now: now);
     await controller.loaded;
     return controller;
   }

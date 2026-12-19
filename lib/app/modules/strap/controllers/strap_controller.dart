@@ -147,6 +147,10 @@ class StrapController extends GetxController {
   final Rxn<DateTime> lastSyncAt = Rxn<DateTime>();
   final Rxn<DayNotes> dayNotes = Rxn<DayNotes>();
 
+  /// The time the relative sync line reads. The view moves it each minute and
+  /// on resume, so the line never keeps the age it had when the app slept.
+  late final Rx<DateTime> clock = _now().obs;
+
   /// The phone's Bluetooth state; null before the first read.
   final Rx<BandRadioState?> bluetoothState = Rx<BandRadioState?>(null);
 
@@ -250,6 +254,13 @@ class StrapController extends GetxController {
         case SyncFailureCause.other:
           break;
       }
+      // A strap that was not reached is out of range, as Today says; the
+      // export did not fail.
+      if (outOfRange &&
+          !outcome.hasPendingUpload &&
+          outcome.failureType == null) {
+        return StrapPageState.disconnected;
+      }
       if (outcome.hasPendingUpload) {
         // No server answer means the network is down.
         return outcome.failureType == null && kinds.hasRun
@@ -319,14 +330,32 @@ class StrapController extends GetxController {
         : null;
   }
 
-  /// The app's low-alert choice, always drawn as the selected segment.
-  int get lowAlertChoice => healthState.desired.lowAlert ?? defaultLowAlert;
+  /// The low-alert segment drawn as selected: the user's saved choice, else
+  /// what the strap reports (the user never chose, so there is nothing to
+  /// disagree with), else the default.
+  int get lowAlertChoice =>
+      healthState.desired.lowAlert ?? lowAlertReported ?? defaultLowAlert;
 
   /// How long ago the last sync finished, or null when it never ran.
   Duration? get syncedAgo {
     final at = lastSyncAt.value;
-    return at == null ? null : _now().difference(at);
+    return at == null ? null : clock.value.difference(at);
   }
+
+  /// Reads the clock again, so [syncedAgo] moves on.
+  void tick() => clock.value = _now();
+
+  /// The app came back to the foreground: a sync may have finished while it
+  /// was away, and the clock moved on.
+  Future<void> onResumed() async {
+    tick();
+    await _readLastSync();
+    tick();
+  }
+
+  /// The operation that held the strap when the last run was refused, or null
+  /// when none did.
+  BandSessionOp? get busyHeldBy => lastFailure?.heldBy;
 
   /// What the strap reported, or null when it reported nothing.
   int? get lowAlertReported => healthConfig?.spo2LowAlert;
@@ -563,6 +592,9 @@ class StrapController extends GetxController {
 
   void _onRun(SyncRunSnapshot next) {
     if (next.isRunning) _lastRunningProgress = next.progressPct;
+    // A run the page did not start (the shell's automatic sync) may have
+    // moved the last sync time.
+    if (next.hasEnded) unawaited(_readLastSync().whenComplete(tick));
     update();
   }
 

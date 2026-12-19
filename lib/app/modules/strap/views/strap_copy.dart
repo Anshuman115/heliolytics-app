@@ -1,5 +1,7 @@
 import 'package:heliolytics/app/core/widgets/bluetooth_off_copy.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_session_lock.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/data/services/sync/sync_kinds.dart';
 import 'package:heliolytics/app/modules/strap/controllers/strap_controller.dart';
 
@@ -187,15 +189,26 @@ abstract final class StrapCopy {
   };
 
   /// The warning line under the hero's status row, when OpenPencil draws one.
-  static String? heroNote(StrapPageState state) => switch (state) {
-    StrapPageState.syncError => syncFailedNote,
-    StrapPageState.linkDropped => triesAgain,
-    StrapPageState.syncInterrupted => lastBatteryReading,
-    StrapPageState.syncFailed => noNewExport,
-    StrapPageState.settingsFailed => showingLastSettings,
-    StrapPageState.strapBusy => waitForCollection,
-    _ => null,
-  };
+  /// [heldBy] is the operation that refused the sync; live HR says its own
+  /// line in the notice, so the hero repeats nothing.
+  static String? heroNote(StrapPageState state, {BandSessionOp? heldBy}) =>
+      switch (state) {
+        StrapPageState.syncError => syncFailedNote,
+        StrapPageState.linkDropped => triesAgain,
+        StrapPageState.syncInterrupted => lastBatteryReading,
+        StrapPageState.syncFailed => noNewExport,
+        StrapPageState.settingsFailed => showingLastSettings,
+        StrapPageState.strapBusy when heldBy == BandSessionOp.liveHr => null,
+        StrapPageState.strapBusy => waitForCollection,
+        _ => null,
+      };
+
+  /// The line under `Strap unavailable`: the lock's own reason when live HR
+  /// holds the strap, else a collection already running.
+  static String busyLine(BandSessionOp? heldBy) =>
+      heldBy == BandSessionOp.liveHr
+      ? blockedReason(BandSessionOp.sync, BandSessionOp.liveHr)!
+      : collectionRunning;
 
   /// The one-line error under the hero's status row.
   static const String syncFailedNote = cloudRejectedLine;

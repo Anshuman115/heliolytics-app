@@ -1479,11 +1479,15 @@ class TodayController extends GetxController {
   /// How far the current run has got, 0 to 100.
   int get syncProgressPct => _sync.run.value.progressPct;
 
-  /// Dots OpenPencil fills of the ten under the syncing card, one per ten per cent.
-  static const int syncDotCount = 10;
+  /// Dots under the syncing card.
+  static const int syncDotCount = sync_kinds.syncDotCount;
 
-  /// Filled dots of [syncDotCount] for the current progress.
-  int get syncDots => (syncProgressPct ~/ 10).clamp(0, syncDotCount);
+  /// Filled leading dots of [syncDotCount]: the run's kind position of its
+  /// total, the same rule the Strap card uses.
+  int get syncDots {
+    final run = _sync.run.value;
+    return sync_kinds.syncDotsFor(run.kindPosition, run.kindTotal);
+  }
 
   /// Why the last run failed, or null when it did not. A strap that could not
   /// be reached is outOfRange; every other failure is other. A run that threw

@@ -957,6 +957,7 @@ class SyncOrchestratorService extends GetxService {
         return _finish(
           SyncFailed(
             e.message,
+            heldBy: e.heldBy,
             cause: switch (e.failure) {
               // No failure means another strap operation holds the lease.
               null || BandFailure.workoutRunning => SyncFailureCause.bandBusy,

@@ -134,6 +134,17 @@ class SyncKindEntry {
   );
 }
 
+/// Dots every sync progress row draws.
+const int syncDotCount = 10;
+
+/// Filled dots, always the leading ones, for step [position] of [total]:
+/// rounded down, so it never falls as [position] rises. Strap and Today both
+/// draw their dots from this.
+int syncDotsFor(int position, int total, {int dots = syncDotCount}) {
+  if (total <= 0 || position <= 0) return 0;
+  return (position * dots ~/ total).clamp(0, dots);
+}
+
 /// The last sync per kind, kept on the phone. A new run keeps each kind's
 /// clocks (last good, last checked, newest sample, last error) and clears the
 /// rest.
@@ -174,6 +185,20 @@ class SyncKindsSnapshot {
   final int _position;
 
   int get total => entries.length;
+
+  /// Filled leading dots of [syncDotCount] for [position] of [total].
+  int get dots => syncDotsFor(position, total);
+
+  /// The first unfilled dot while a kind is being read, so a long read shows
+  /// activity; null when nothing is pulling or every dot is filled.
+  int? get pullingDot {
+    final active = current;
+    if (active == null || entryOf(active).status != SyncKindStatus.pulling) {
+      return null;
+    }
+    final index = dots;
+    return index < syncDotCount ? index : null;
+  }
 
   int get doneCount =>
       entries.where((e) => e.status == SyncKindStatus.done).length;

@@ -1453,26 +1453,26 @@ void main() {
       expect(controller.syncRun.bytes, 1153433);
     });
 
-    test('progress fills one dot per ten per cent', () async {
+    test('dots are the kind position of the total, leading and rounded down',
+        () async {
       final fixture = TodayFixture();
       final controller = fixture.put();
       await controller.load();
 
+      void at(int position) => when(() => fixture.sync.run).thenReturn(
+        Rx(SyncRunSnapshot(kindPosition: position, kindTotal: 16)),
+      );
+
+      at(2);
+      expect(controller.syncDots, 1);
+      at(4);
+      expect(controller.syncDots, 2);
+      at(16);
+      expect(controller.syncDots, 10);
       when(
         () => fixture.sync.run,
       ).thenReturn(Rx(const SyncRunSnapshot(progressPct: 61)));
-      expect(controller.syncProgressPct, 61);
-      expect(controller.syncDots, 6);
-
-      when(
-        () => fixture.sync.run,
-      ).thenReturn(Rx(const SyncRunSnapshot(progressPct: 0)));
       expect(controller.syncDots, 0);
-
-      when(
-        () => fixture.sync.run,
-      ).thenReturn(Rx(const SyncRunSnapshot(progressPct: 100)));
-      expect(controller.syncDots, 10);
     });
 
     test('an unreachable or lost strap is out of range', () async {

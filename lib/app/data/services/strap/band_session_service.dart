@@ -15,12 +15,13 @@ import 'package:heliolytics/app/data/services/strap/link/band_session_lock.dart'
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 
 /// The strap link cannot be used now; [message] is user-facing. [failure] is
-/// null when another operation holds the strap.
+/// null when another operation holds the strap; [heldBy] then names it.
 class BandUnavailable implements Exception {
-  const BandUnavailable(this.message, {this.failure});
+  const BandUnavailable(this.message, {this.failure, this.heldBy});
 
   final String message;
   final BandFailure? failure;
+  final BandSessionOp? heldBy;
 
   @override
   String toString() => message;
@@ -220,7 +221,7 @@ class BandSessionService extends GetxService {
 
     if (!shared) {
       final blocked = blockedReason(op, holder);
-      if (blocked != null) throw BandUnavailable(blocked);
+      if (blocked != null) throw BandUnavailable(blocked, heldBy: holder);
       try {
         _state = _state.copyWith(activeOp: op);
       } catch (_) {

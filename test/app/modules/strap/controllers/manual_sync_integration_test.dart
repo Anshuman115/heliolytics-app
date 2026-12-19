@@ -102,7 +102,6 @@ class _Link extends BandLink {
 }
 
 class _Session extends BandSession {
-
   _Link? current;
   BandFailure? failure;
 
@@ -165,8 +164,7 @@ class _Repository implements CloudSyncRepository {
 }
 
 class _Gate extends UploadNetworkGate {
-  _Gate(this.hold)
-    : super(preferences: UploadPreferencesStorage(testSettings));
+  _Gate(this.hold) : super(preferences: UploadPreferencesStorage(testSettings));
 
   final UploadHold? hold;
 
@@ -204,6 +202,7 @@ class _Rig {
 
   Future<HealthConfigSnapshot> Function(BandLink link) reconcile = (_) async =>
       _snapshot;
+
   /// A readable empty backend unless a test scripts another answer; an
   /// unreadable coverage response fails the run (WP-2).
   Future<SyncCoverage> Function() coverage = () async =>
@@ -254,9 +253,9 @@ Future<SyncRunSnapshot> _nextEnded(SyncOrchestratorService sync) {
 
 Future<StrapController> _controller(_Rig rig) async {
   final health = MockHealth();
-  when(() => health.state).thenReturn(
-    Rx(healthPhase(StrapHealthConfigPhase.idle)),
-  );
+  when(
+    () => health.state,
+  ).thenReturn(Rx(healthPhase(StrapHealthConfigPhase.idle)));
   when(() => health.load()).thenAnswer((_) async {});
   when(() => health.setAllDay(any())).thenAnswer((_) async {});
   when(() => health.setLowAlert(any())).thenAnswer((_) async {});
@@ -306,26 +305,29 @@ void main() {
     );
   });
 
-  test('a cold start with Bluetooth off says so and runs once when on', () async {
-    final radio = FakeBandRadio(BandRadioState.off);
-    final rig = _Rig(radio: radio);
-    await rig.start();
-    final controller = await _controller(rig);
+  test(
+    'a cold start with Bluetooth off says so and runs once when on',
+    () async {
+      final radio = FakeBandRadio(BandRadioState.off);
+      final rig = _Rig(radio: radio);
+      await rig.start();
+      final controller = await _controller(rig);
 
-    expect(controller.state, StrapPageState.bluetoothOff);
-    expect(rig.repository.requests, isEmpty);
+      expect(controller.state, StrapPageState.bluetoothOff);
+      expect(rig.repository.requests, isEmpty);
 
-    final ended = _nextEnded(rig.sync);
-    await controller.turnBluetoothOn();
-    expect(rig.repository.requests, isEmpty);
-    radio.emit(BandRadioState.ready);
-    final run = await ended;
+      final ended = _nextEnded(rig.sync);
+      await controller.turnBluetoothOn();
+      expect(rig.repository.requests, isEmpty);
+      radio.emit(BandRadioState.ready);
+      final run = await ended;
 
-    expect(run.outcome, isA<SyncAccepted>());
-    expect(rig.repository.requests, hasLength(1));
-    expect(controller.bluetoothState.value, BandRadioState.ready);
-    expect(controller.state, StrapPageState.uploadComplete);
-  });
+      expect(run.outcome, isA<SyncAccepted>());
+      expect(rig.repository.requests, hasLength(1));
+      expect(controller.bluetoothState.value, BandRadioState.ready);
+      expect(controller.state, StrapPageState.uploadComplete);
+    },
+  );
 
   test('dismissing the Bluetooth request never starts the run', () async {
     final radio = FakeBandRadio(BandRadioState.off);
@@ -380,7 +382,8 @@ void main() {
 
     final failed = controller.lastFailure!;
     expect(failed.message, contains('Could not connect'));
-    expect(controller.state, StrapPageState.syncFailed);
+    expect(controller.state, StrapPageState.disconnected);
+    expect(controller.outOfRange, isTrue);
 
     rig.session.failure = null;
     final ended = _nextEnded(rig.sync);
@@ -470,33 +473,36 @@ void main() {
     expect(controller.bluetoothPromptOpen.value, isFalse);
   });
 
-  test('Sync details retry joins the automatic run instead of competing', () async {
-    final rig = _Rig();
-    await rig.start();
-    await rig.auth.saveLastFetchAt(
-      rig.now.subtract(const Duration(minutes: 16)),
-    );
-    final kinds = SyncKindsController(sync: rig.sync);
-    kinds.onInit();
-    addTearDown(kinds.onClose);
+  test(
+    'Sync details retry joins the automatic run instead of competing',
+    () async {
+      final rig = _Rig();
+      await rig.start();
+      await rig.auth.saveLastFetchAt(
+        rig.now.subtract(const Duration(minutes: 16)),
+      );
+      final kinds = SyncKindsController(sync: rig.sync);
+      kinds.onInit();
+      addTearDown(kinds.onClose);
 
-    rig.repository.gate = Completer<void>();
-    final automatic = rig.sync.scheduleAutoConnect();
-    await rig.repository.started.future;
-    final manual = kinds.retry();
-    rig.repository.gate!.complete();
-    await automatic;
-    await manual;
+      rig.repository.gate = Completer<void>();
+      final automatic = rig.sync.scheduleAutoConnect();
+      await rig.repository.started.future;
+      final manual = kinds.retry();
+      rig.repository.gate!.complete();
+      await automatic;
+      await manual;
 
-    final starts = rig.traces
-        .where((line) => line.contains('event=run_start'))
-        .toList();
-    expect(starts, hasLength(2));
-    expect(starts[0], contains('trigger=automatic'));
-    expect(starts[1], contains('trigger=manual'));
-    expect(rig.repository.requests, hasLength(2));
-    expect(rig.sync.lastError.value, isNull);
-  });
+      final starts = rig.traces
+          .where((line) => line.contains('event=run_start'))
+          .toList();
+      expect(starts, hasLength(2));
+      expect(starts[0], contains('trigger=automatic'));
+      expect(starts[1], contains('trigger=manual'));
+      expect(rig.repository.requests, hasLength(2));
+      expect(rig.sync.lastError.value, isNull);
+    },
+  );
 
   test('concurrent taps share one run', () async {
     final rig = _Rig();

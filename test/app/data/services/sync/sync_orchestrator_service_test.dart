@@ -2997,6 +2997,7 @@ void main() {
       final outcome = await h.service.connect() as SyncFailed;
 
       expect(outcome.cause, SyncFailureCause.bandBusy);
+      expect(outcome.heldBy, isNull);
       expect(h.traceLines.last, contains('reason=band_busy'));
     });
 
@@ -3008,6 +3009,7 @@ void main() {
 
       expect(outcome.cause, SyncFailureCause.bandBusy);
       expect(outcome.message, 'Stop live HR before syncing');
+      expect(outcome.heldBy, BandSessionOp.liveHr);
       expect(h.traceLines.last, contains('reason=busy'));
       live.release();
       expect(_op(h), BandSessionOp.none);

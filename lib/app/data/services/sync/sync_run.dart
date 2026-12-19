@@ -1,5 +1,6 @@
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/band_link_port.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/data/services/sync/sync_kinds.dart';
 
 /// What the user can do after a run stops.
@@ -182,6 +183,7 @@ class SyncFailed extends SyncRunOutcome {
     this.failureType,
     this.requestRejected = false,
     this.cause = SyncFailureCause.other,
+    this.heldBy,
     this.blockedCode,
     this.held = false,
     SyncRecovery? recovery,
@@ -206,6 +208,10 @@ class SyncFailed extends SyncRunOutcome {
 
   /// Why the run stopped, for the failure that has its own screen row.
   final SyncFailureCause cause;
+
+  /// The strap operation that held the link, when [cause] is
+  /// [SyncFailureCause.bandBusy] because another operation held it.
+  final BandSessionOp? heldBy;
 
   /// Set when the upload is blocked: the server's error code (for example
   /// `session_conflict`) or `destination_changed`. The bytes stay saved and

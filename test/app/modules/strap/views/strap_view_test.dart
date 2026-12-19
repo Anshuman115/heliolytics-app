@@ -195,7 +195,10 @@ void main() {
       expect(find.text('Sync progress'), findsOneWidget);
       expect(find.text('bluetooth off'), findsOneWidget);
       expect(find.text(StrapCopy.reReads), findsNothing);
-      expect(tester.widget<TdBanner>(find.byType(TdBanner)).actionLabel, isNull);
+      expect(
+        tester.widget<TdBanner>(find.byType(TdBanner)).actionLabel,
+        isNull,
+      );
       final turnOn = tester.widget<TdButton>(
         find.widgetWithText(TdButton, 'Turn on'),
       );
@@ -664,6 +667,108 @@ void main() {
     await tester.pump();
 
     verify(() => fixture.health.load()).called(1);
+  });
+
+  Future<void> pumpClockPage(
+    WidgetTester tester,
+    StrapFixture fixture,
+    DateTime Function() now,
+  ) async {
+    final controller = await fixture.putAndLoad(now: now);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 810);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SizedBox.fromSize(
+          size: const Size(360, 810),
+          child: themed(TdMode.light, TdDayState.on, const StrapView()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(controller.syncedAgo, const Duration(minutes: 19));
+  }
+
+  testWidgets('the sync age moves on while the page stays open', (
+    tester,
+  ) async {
+    var now = strapNow;
+    final fixture = StrapFixture(
+      initialLastSyncAt: strapNow.subtract(const Duration(minutes: 19)),
+      healthState: healthReady(reported: 85, choice: 85),
+    );
+    await pumpClockPage(tester, fixture, () => now);
+    expect(find.text('Synced 19m ago'), findsOneWidget);
+
+    now = strapNow.add(const Duration(hours: 2));
+    await tester.pump(const Duration(minutes: 1));
+
+    expect(find.text('Synced 2h ago'), findsOneWidget);
+    expect(find.text('Synced 19m ago'), findsNothing);
+  });
+
+  testWidgets('coming back to the app reads the sync time again', (
+    tester,
+  ) async {
+    var now = strapNow;
+    final fixture = StrapFixture(
+      initialLastSyncAt: strapNow.subtract(const Duration(minutes: 19)),
+      healthState: healthReady(reported: 85, choice: 85),
+    );
+    await pumpClockPage(tester, fixture, () => now);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    now = strapNow.add(const Duration(hours: 2));
+    fixture.lastSyncAt = now.subtract(const Duration(minutes: 7));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Synced 7m ago'), findsOneWidget);
+  });
+
+  testWidgets('a strap that was not reached says out of range', (tester) async {
+    await _pump(
+      tester,
+      StrapFixture(
+        bandState: unreachableBand,
+        runState: stopped(const SyncFailed('Could not connect.')),
+        initialLastSyncAt: strapNow.subtract(const Duration(minutes: 19)),
+        healthState: healthPhase(StrapHealthConfigPhase.idle),
+      ),
+      size: const Size(360, 800),
+    );
+
+    expect(find.text('Strap disconnected'), findsOneWidget);
+    expect(find.text('Out of range'), findsOneWidget);
+    expect(find.text('out of range'), findsOneWidget);
+    expect(find.text('Sync failed'), findsNothing);
+    expect(find.text('Export did not finish.'), findsNothing);
+    expect(find.text('No new export yet.'), findsNothing);
+    expect(find.text('Sync error'), findsNothing);
+  });
+
+  testWidgets('live HR holding the strap says to stop live HR', (tester) async {
+    await _pump(
+      tester,
+      StrapFixture(
+        runState: stopped(
+          const SyncFailed(
+            'Stop live HR before syncing',
+            cause: SyncFailureCause.bandBusy,
+            heldBy: BandSessionOp.liveHr,
+          ),
+        ),
+        initialLastSyncAt: strapNow.subtract(const Duration(minutes: 19)),
+        healthState: healthReady(reported: 85, choice: 85),
+      ),
+      size: const Size(360, 800),
+    );
+
+    expect(find.text('Strap unavailable'), findsOneWidget);
+    expect(find.text('Stop live HR before syncing'), findsOneWidget);
+    expect(find.text('Collection already running.'), findsNothing);
+    expect(find.text('Wait for collection to finish.'), findsNothing);
   });
 
   testWidgets('the reconnect action starts a sync', (tester) async {
