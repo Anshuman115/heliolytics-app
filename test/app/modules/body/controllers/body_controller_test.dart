@@ -270,7 +270,7 @@ void main() {
     final controller = fixture.put();
     await pumpEventQueue();
     var connects = 0;
-    when(() => fixture.sync.connect()).thenAnswer((_) async {
+    when(() => fixture.sync.manualSync()).thenAnswer((_) async {
       connects++;
       return const SyncNothingNew();
     });
@@ -279,7 +279,7 @@ void main() {
     await controller.syncNow();
 
     verifyInOrder([
-      () => fixture.sync.connect(),
+      () => fixture.sync.manualSync(),
       () => fixture.metricsService.fetchRange(
         from: shiftDayKey(bodyDay, -29),
         to: bodyDay,
@@ -293,7 +293,7 @@ void main() {
     final fixture = BodyFixture()..latest();
     final controller = fixture.put();
     await pumpEventQueue();
-    when(() => fixture.sync.connect()).thenThrow(StateError('strap offline'));
+    when(() => fixture.sync.manualSync()).thenThrow(StateError('strap offline'));
     clearInteractions(fixture.metricsService);
 
     await controller.syncNow();

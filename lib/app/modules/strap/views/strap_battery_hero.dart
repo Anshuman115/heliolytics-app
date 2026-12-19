@@ -30,6 +30,7 @@ class StrapBatteryHero extends StatelessWidget {
     final level = controller.batteryPercent.value;
     final drawn = switch (state) {
       StrapPageState.disconnected ||
+      StrapPageState.bluetoothOff ||
       StrapPageState.statusUnavailable => _HeroShape.dense,
       StrapPageState.batteryUnknown => _HeroShape.unknown,
       StrapPageState.syncError ||
@@ -386,6 +387,7 @@ class _StatusDot extends StatelessWidget {
     final (fill, stroke) = switch (state) {
       StrapPageState.connecting => (null, colors.ac),
       StrapPageState.disconnected ||
+      StrapPageState.bluetoothOff ||
       StrapPageState.statusUnavailable => (null, colors.df),
       StrapPageState.readyNeverSynced => (null, colors.bg),
       StrapPageState.syncError ||

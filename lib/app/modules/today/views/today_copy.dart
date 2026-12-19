@@ -43,10 +43,6 @@ abstract final class TodayCopy {
   static const String staleNote = 'stale';
   static const String couldNotLoadBody = "Couldn't load body";
   static const String futureDaysDisabled = 'Future days disabled';
-  static const String bluetoothOff = 'Bluetooth is off';
-  static const String turnOnBluetooth = 'Turn on Bluetooth to sync.';
-  static const String later = 'Later';
-  static const String turnOn = 'Turn on';
 
   // The pull, swipe and sync lines.
   static const String releaseToSync = 'Release to sync';

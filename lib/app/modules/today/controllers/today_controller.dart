@@ -372,7 +372,9 @@ class TodayController extends GetxController {
 
   StreamSubscription<BandRadioState>? _radio;
   Timer? _clockTimer;
-  bool _syncOnRadioReady = false;
+  /// The Bluetooth notice is opened once per app run, so a reload does not
+  /// nag after the owner dismissed it.
+  bool _bluetoothNoticeShown = false;
   int _generation = 0;
 
   /// True from the moment a sync entry claims it until its run ends. A pull,
@@ -478,6 +480,7 @@ class TodayController extends GetxController {
     lastSyncedAt.value = device[1] as DateTime?;
     newestSavedDayKey.value = device[2] as String?;
     bluetoothState.value = device[3] as BandRadioState?;
+    await _showBluetoothNoticeIfOff();
 
     final target = dataDayKey;
     final notes = _fetchNotes(target);
@@ -1156,28 +1159,34 @@ class TodayController extends GetxController {
     await selectDay(shiftDayKey(selectedDayKey.value, 1));
   }
 
-  /// Syncs when Bluetooth is on; otherwise opens the Bluetooth dialog. The
-  /// entry is claimed before the radio is asked, so a second pull, a button
-  /// tap or Retry while it is in flight does nothing.
+  /// Runs the one manual sync policy: pull-to-refresh, Sync now and Retry.
+  /// Bluetooth off opens the existing dialog; the request then resumes once
+  /// when Bluetooth is on. The entry is claimed before the run is asked for,
+  /// so a second pull or tap while it is in flight does nothing.
   Future<void> syncNow() async {
     if (!_claimSyncEntry()) return;
+    _syncThrew = false;
     try {
-      BandRadioState? radio;
-      try {
-        radio = await _band.bluetoothState();
-      } catch (error) {
-        AppLogger.instance.log(
-          'Today Bluetooth read failed',
-          tag: 'today',
-          error: error,
-        );
-      }
-      bluetoothState.value = radio;
-      if (radio == BandRadioState.off) {
+      final outcome = await _sync.manualSync();
+      if (outcome is SyncFailed &&
+          outcome.cause == SyncFailureCause.bluetoothOff) {
+        bluetoothState.value = BandRadioState.off;
         bluetoothPromptOpen.value = true;
         return;
       }
-      await _runSync();
+      if (outcome is SyncFailed &&
+          outcome.cause == SyncFailureCause.permissionMissing) {
+        bluetoothState.value = BandRadioState.permissionMissing;
+        await load();
+        return;
+      }
+      await load();
+    } catch (error) {
+      // The service logs its own failures; this catch covers one thrown before
+      // it published an outcome, so the page still draws its failed state.
+      _syncThrew = true;
+      AppLogger.instance.log('Today sync failed', tag: 'today', error: error);
+      await load();
     } finally {
       _releaseSyncEntry();
     }
@@ -1220,7 +1229,7 @@ class TodayController extends GetxController {
   Future<void> releaseSyncPull() async {
     final pulled = syncPull.value;
     syncPull.value = 0;
-    if (pulled < pullSyncThreshold || syncRunning) return;
+    if (pulled < pullSyncThreshold) return;
     await pullToSync();
   }
 
@@ -1321,6 +1330,13 @@ class TodayController extends GetxController {
       return TodayStrapChipState.connecting;
     }
     if (syncRunning) return TodayStrapChipState.syncing;
+    // A link already gone is never drawn as connected just because the last
+    // snapshot has not caught up with the radio.
+    if (bluetoothState.value == BandRadioState.off) {
+      return sinceLastSync == null
+          ? TodayStrapChipState.awayNeverSeen
+          : TodayStrapChipState.awaySeen;
+    }
     final failed = syncFailed;
     if (failed == TodaySyncFailure.other) {
       return TodayStrapChipState.syncFailing;
@@ -1363,47 +1379,46 @@ class TodayController extends GetxController {
     return TodaySyncFailure.other;
   }
 
-  void dismissBluetoothPrompt() => bluetoothPromptOpen.value = false;
+  void dismissBluetoothPrompt() {
+    bluetoothPromptOpen.value = false;
+    _sync.cancelManualResume();
+  }
 
-  /// Asks the phone to turn Bluetooth on. The change arrives on
-  /// [BandSessionService.bluetoothChanges], and the sync starts then.
+  /// Asks the phone to turn Bluetooth on, then runs the requested sync once
+  /// the radio reports ready.
   Future<void> turnBluetoothOn() async {
     bluetoothPromptOpen.value = false;
-    _syncOnRadioReady = true;
     try {
       await _band.turnBluetoothOn();
     } catch (error) {
-      _syncOnRadioReady = false;
       AppLogger.instance.log(
         'Today Bluetooth turn on failed',
         tag: 'today',
         error: error,
       );
+      return;
     }
+    await _sync.manualSync();
   }
 
-  Future<void> _runSync() async {
-    _syncThrew = false;
+  /// Opens the existing Bluetooth dialog on a cold start when the phone's
+  /// radio is off, so the page never reads as connected or offers only a pull.
+  Future<void> _showBluetoothNoticeIfOff() async {
+    if (bluetoothState.value != BandRadioState.off || _bluetoothNoticeShown) {
+      return;
+    }
     try {
-      await _sync.connect();
+      if (!await _auth.hasKey() || !await _auth.hasMac()) return;
     } catch (error) {
-      // The service logs its own failures; this catch covers one thrown before
-      // it published an outcome, so the page still draws its failed state.
-      _syncThrew = true;
-      AppLogger.instance.log('Today sync failed', tag: 'today', error: error);
+      AppLogger.instance.log(
+        'Today strap identity read failed',
+        tag: 'today',
+        error: error,
+      );
+      return;
     }
-    await load();
-  }
-
-  /// Starts the sync the radio's ready signal asked for, through the same
-  /// single entry as a pull and the button.
-  Future<void> _runSyncWhenReady() async {
-    if (!_claimSyncEntry()) return;
-    try {
-      await _runSync();
-    } finally {
-      _releaseSyncEntry();
-    }
+    _bluetoothNoticeShown = true;
+    bluetoothPromptOpen.value = true;
   }
 
   void _listenToBluetooth() {
@@ -1412,9 +1427,9 @@ class TodayController extends GetxController {
       _radio = _band.bluetoothChanges.listen(
         (state) {
           bluetoothState.value = state;
-          if (state == BandRadioState.ready && _syncOnRadioReady) {
-            _syncOnRadioReady = false;
-            unawaited(_runSyncWhenReady());
+          // The sync policy arms the requested run; the dialog steps aside.
+          if (state == BandRadioState.ready && bluetoothPromptOpen.value) {
+            bluetoothPromptOpen.value = false;
           }
         },
         onError: (Object error) {

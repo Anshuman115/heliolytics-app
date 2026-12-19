@@ -125,7 +125,7 @@ void main() {
     await tester.tap(find.text('Sync now'));
     await tester.pump();
 
-    verify(() => strap.sync.connect()).called(1);
+    verify(() => strap.sync.manualSync()).called(1);
   });
 
   testWidgets('upload retries the held bytes', (tester) async {

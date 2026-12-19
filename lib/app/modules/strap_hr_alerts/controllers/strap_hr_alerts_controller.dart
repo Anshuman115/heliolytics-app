@@ -11,6 +11,7 @@ import 'package:heliolytics/app/data/services/strap/af_monitoring/af_monitoring_
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/hr_alerts/strap_hr_alerts_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
+import 'package:heliolytics/app/core/sync/manual_sync_prompt.dart';
 
 /// The Heart-rate alerts states OpenPencil draws, in manifest order.
 enum StrapHrAlertsPageState {
@@ -321,7 +322,7 @@ class StrapHrAlertsController extends GetxController {
 
   Future<void> _connect() async {
     try {
-      await _sync.connect();
+      await runManualSyncPromptingBluetooth(_sync);
     } catch (error) {
       AppLogger.instance.log(
         'Heart-rate alerts connect failed',

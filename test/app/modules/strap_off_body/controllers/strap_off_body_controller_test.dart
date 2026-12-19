@@ -168,7 +168,7 @@ void main() {
     final before = f.fetchCalls;
     await f.controller.connect();
 
-    verify(() => f.sync.connect()).called(1);
+    verify(() => f.sync.manualSync()).called(1);
     expect(f.fetchCalls, before + 1);
     expect(f.controller.state, StrapOffBodyPageState.strapOffline);
   });

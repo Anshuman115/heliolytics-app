@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -6,6 +8,7 @@ import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/health_config/strap_health_config.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/data/services/strap/strap_health_config_service.dart';
 import 'package:heliolytics/app/data/services/strap/vibration/find_device_service.dart';
@@ -156,9 +159,23 @@ class StrapFixture {
     when(() => health.setAllDay(any())).thenAnswer((_) async {});
     when(() => health.setLowAlert(any())).thenAnswer((_) async {});
     when(() => sync.connect()).thenAnswer((_) async => const SyncNothingNew());
+    when(() => sync.manualSync()).thenAnswer((_) async {
+      if (bluetooth == BandRadioState.off) {
+        return const SyncFailed(
+          'Bluetooth is off. Turn it on to connect to your strap.',
+          cause: SyncFailureCause.bluetoothOff,
+        );
+      }
+      return const SyncNothingNew();
+    });
+    when(() => sync.retryLastUpload()).thenAnswer(
+      (_) async => const SyncNothingNew(),
+    );
     when(
-      () => sync.retryLastUpload(),
-    ).thenAnswer((_) async => const SyncNothingNew());
+      () => band.bluetoothState(),
+    ).thenAnswer((_) async => bluetooth ?? BandRadioState.ready);
+    when(() => band.bluetoothChanges).thenAnswer((_) => radioChanges.stream);
+    when(() => band.turnBluetoothOn()).thenAnswer((_) async {});
   }
 
   final MockBand band = MockBand();
@@ -167,6 +184,11 @@ class StrapFixture {
   final MockAuth auth = MockAuth();
   final MockNotes notes = MockNotes();
   final MockFind find = MockFind();
+
+  /// The phone's Bluetooth state and its change stream.
+  BandRadioState? bluetooth = BandRadioState.ready;
+  final StreamController<BandRadioState> radioChanges =
+      StreamController<BandRadioState>.broadcast();
 
   final Rx<BandSessionSnapshot> bandRx;
   final Rx<SyncRunSnapshot> runRx;
@@ -190,6 +212,11 @@ class StrapFixture {
   bool lastSyncFails;
   bool notesFail;
   bool healthLoadFails;
+
+  void emitBluetooth(BandRadioState next) {
+    bluetooth = next;
+    radioChanges.add(next);
+  }
 
   StrapController put() {
     final controller = StrapController(

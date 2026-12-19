@@ -17,6 +17,7 @@ import 'package:heliolytics/app/data/services/strap/fetch/record_types.dart';
 import 'package:heliolytics/app/data/services/strap/health_config/health_config_service.dart';
 import 'package:heliolytics/app/data/services/strap/health_config/strap_health_config.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_link.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/data/services/sync/cloud_sync_repository.dart';
 import 'package:heliolytics/app/data/services/sync/ingest_request_encoder.dart';
@@ -248,6 +249,18 @@ class SyncOrchestratorService extends GetxService {
 
   /// The one restore of the saved upload; every entry point awaits it.
   Future<void>? _restoring;
+
+  /// The one in-flight manual request. A concurrent pull, tap or Retry joins
+  /// it instead of starting a second run.
+  Future<SyncRunOutcome>? _manualRequest;
+
+  /// Set while a run is in flight, so a manual request waits for it and then
+  /// checks the delta itself. Never two runs at once.
+  Completer<void>? _activeRun;
+
+  /// Armed while a manual request waits for Bluetooth. One ready signal starts
+  /// the requested run; a dismissal cancels it.
+  StreamSubscription<BandRadioState>? _radioResume;
 
   /// Orders every write to [_store], so a clear never overtakes the save it
   /// follows. It never completes with an error.
@@ -537,11 +550,107 @@ class SyncOrchestratorService extends GetxService {
   void onClose() {
     _closed = true;
     _cancelRetryTimer();
+    cancelManualResume();
     _connectionWorker?.dispose();
     super.onClose();
   }
 
   Future<SyncRunOutcome> connect() => _sync();
+
+  /// The one manual sync policy behind pull-to-refresh, Sync now, Retry and
+  /// the other manual entries. A request within 120 seconds of a success still
+  /// checks the delta: there is no "already synced" short-circuit.
+  ///
+  /// A request made while a run is in flight joins it first and then checks
+  /// the delta, so a tap, an auto-sync and a reconnect never read at once.
+  /// Bluetooth off arms the run for one ready signal and is explained; a
+  /// dismissal cancels it. A missing permission is explained and stays
+  /// retryable.
+  Future<SyncRunOutcome> manualSync() =>
+      _manualRequest ??= _manualOnce().whenComplete(
+        () => _manualRequest = null,
+      );
+
+  Future<SyncRunOutcome> _manualOnce() async {
+    await restorePending();
+    final active = _activeRun;
+    if (active != null) await active.future;
+    final radio = await _radioState();
+    if (radio == BandRadioState.off) {
+      _armRadioResume();
+      return _radioRefused(BandFailure.bluetoothOff, 'radio_off');
+    }
+    if (radio == BandRadioState.permissionMissing) {
+      return _radioRefused(BandFailure.permissionMissing, 'permission_missing');
+    }
+    return _sync();
+  }
+
+  /// Stops a requested run from starting when Bluetooth turns on. The page's
+  /// dismiss action uses it; a later manual request may arm it again.
+  void cancelManualResume() {
+    final wait = _radioResume;
+    _radioResume = null;
+    unawaited(wait?.cancel());
+  }
+
+  Future<BandRadioState?> _radioState() async {
+    try {
+      return await _band.bluetoothState();
+    } catch (e) {
+      syncLog('• Bluetooth state not read; the strap report decides', error: e);
+      return null;
+    }
+  }
+
+  /// Explains why no strap was read, in the trace and [lastError], without
+  /// publishing a run: a radio check is not a failed sync.
+  SyncRunOutcome _radioRefused(BandFailure failure, String reason) {
+    final outcome = SyncFailed(
+      bandFailureMessage(failure),
+      cause: failure == BandFailure.bluetoothOff
+          ? SyncFailureCause.bluetoothOff
+          : SyncFailureCause.permissionMissing,
+    );
+    syncLog('✗ ${outcome.message}');
+    _state = outcome.message;
+    _beginTrace('manual', phase: 'connecting');
+    _traceReasonHint = reason;
+    _traceEnd(outcome);
+    return outcome;
+  }
+
+  /// Waits for Bluetooth to come back on, then runs the request once.
+  void _armRadioResume() {
+    if (_closed || _radioResume != null) return;
+    _radioResume = _band.bluetoothChanges.listen(
+      (state) {
+        if (state != BandRadioState.ready) return;
+        cancelManualResume();
+        if (_closed) return;
+        unawaited(
+          manualSync().catchError((Object e) {
+            syncLog('• Bluetooth resume failed', error: e);
+            return const SyncFailed(
+              'Sync failed after Bluetooth turned on. Try again.',
+            );
+          }),
+        );
+      },
+      onError: (Object e) {
+        syncLog('• Bluetooth wait failed', error: e);
+        cancelManualResume();
+      },
+    );
+  }
+
+  void _beginActiveRun() => _activeRun = Completer<void>();
+
+  void _endActiveRun() {
+    final active = _activeRun;
+    _activeRun = null;
+    if (active != null && !active.isCompleted) active.complete();
+  }
 
   /// Setup step: connects to the freshly paired strap and reads its health
   /// settings, so a bad pairing fails before the first sync.
@@ -614,6 +723,7 @@ class SyncOrchestratorService extends GetxService {
   Future<void> _resendSaved() async {
     if (_running || _pending == null) return;
     _running = true;
+    _beginActiveRun();
     _beginTrace('resend', phase: 'uploading');
     try {
       _finish(await _uploadAll());
@@ -630,6 +740,7 @@ class SyncOrchestratorService extends GetxService {
     } finally {
       await _saveFetchTime();
       _running = false;
+      _endActiveRun();
     }
   }
 
@@ -653,6 +764,7 @@ class SyncOrchestratorService extends GetxService {
       return const SyncFailed('No upload is waiting. Sync first.');
     }
     _running = true;
+    _beginActiveRun();
     _beginTrace('retry_upload', phase: 'uploading');
     try {
       final outcome = await _uploadAll();
@@ -669,6 +781,7 @@ class SyncOrchestratorService extends GetxService {
       );
     } finally {
       _running = false;
+      _endActiveRun();
     }
   }
 
@@ -731,9 +844,9 @@ class SyncOrchestratorService extends GetxService {
     bool automatic = false,
     String? trigger,
   }) async {
-    await restorePending();
     if (_running) return _refuse(_busyMessage);
     _running = true;
+    _beginActiveRun();
     _beginTrace(
       trigger ?? (automatic ? 'automatic' : 'manual'),
       phase: 'connecting',
@@ -741,6 +854,7 @@ class SyncOrchestratorService extends GetxService {
     _enter(SyncPhase.connecting);
     kinds.value = kinds.value.begin();
     try {
+      await restorePending();
       final waiting = _pending;
       if (waiting != null) {
         final retried = await _uploadAll();
@@ -790,9 +904,15 @@ class SyncOrchestratorService extends GetxService {
         return _finish(
           SyncFailed(
             e.message,
-            cause: e.failure == BandFailure.workoutRunning
-                ? SyncFailureCause.bandBusy
-                : SyncFailureCause.other,
+            cause: switch (e.failure) {
+              BandFailure.workoutRunning => SyncFailureCause.bandBusy,
+              BandFailure.interrupted => SyncFailureCause.cancelled,
+              BandFailure.linkLost => SyncFailureCause.linkDropped,
+              BandFailure.bluetoothOff => SyncFailureCause.bluetoothOff,
+              BandFailure.permissionMissing =>
+                SyncFailureCause.permissionMissing,
+              _ => SyncFailureCause.other,
+            },
           ),
         );
       } on HealthConfigError catch (e) {
@@ -818,15 +938,31 @@ class SyncOrchestratorService extends GetxService {
       }
       await _keepKinds(kinds.value.fetched(payload, _now()));
       final battery = payload.session.batteryPercent;
-      if (battery != null) await _auth.saveBattery(battery);
+      if (battery != null) {
+        // The level is a cache for the page; a storage failure must not
+        // strand the bytes the run already fetched.
+        try {
+          await _auth.saveBattery(battery);
+        } catch (e) {
+          syncLog('• battery not saved', error: e);
+        }
+      }
       syncLog('✓ fetch done, strap stays connected');
       final missing = _measuredMissing(payload);
       SyncRunOutcome outcome;
       if (payload.rawByCode.isEmpty) {
-        if (missing.isNotEmpty) _traceReasonHint = 'no_data';
-        outcome = missing.isEmpty
-            ? const SyncNothingNew()
-            : SyncFailed(_noDataMessage, missingTypes: missing);
+        // A type the fetch did not complete is not proof of an empty delta.
+        // Reporting one as nothing new hid a refused or failed read.
+        final unread = payload.incompleteTypes;
+        if (missing.isNotEmpty || unread.isNotEmpty) {
+          _traceReasonHint = 'no_data';
+          outcome = SyncFailed(
+            _noDataMessage,
+            missingTypes: Map.unmodifiable({...missing, ...unread}),
+          );
+        } else {
+          outcome = const SyncNothingNew();
+        }
       } else {
         outcome = await _prepareAndUpload(
           payload,
@@ -847,6 +983,7 @@ class SyncOrchestratorService extends GetxService {
       return _finish(SyncFailed('Sync failed: ${friendlyError(e).message}'));
     } finally {
       _running = false;
+      _endActiveRun();
     }
   }
 
@@ -1350,6 +1487,9 @@ class SyncOrchestratorService extends GetxService {
       SyncFailureCause.linkDropped => 'link_dropped',
       SyncFailureCause.bandBusy => 'band_busy',
       SyncFailureCause.strapSettings => 'settings',
+      SyncFailureCause.cancelled => 'cancelled',
+      SyncFailureCause.bluetoothOff => 'radio_off',
+      SyncFailureCause.permissionMissing => 'permission_missing',
       SyncFailureCause.other => 'other',
     };
   }
@@ -1423,6 +1563,16 @@ class SyncOrchestratorService extends GetxService {
         lastSyncDone.value = at;
         syncFailingSince.value = null;
         write = _clocks?.saveSyncDone(at) ?? Future<void>.value();
+      case SyncFailed(
+        held: false,
+        cause: SyncFailureCause.bluetoothOff,
+      ):
+      case SyncFailed(
+        held: false,
+        cause: SyncFailureCause.permissionMissing,
+      ):
+        // No strap was attempted: the radio state is not a sync clock.
+        return;
       case SyncFailed(held: false) when syncFailingSince.value == null:
         syncFailingSince.value = at;
         write = _clocks?.saveFailingSince(at) ?? Future<void>.value();

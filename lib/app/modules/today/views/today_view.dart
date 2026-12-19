@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/bluetooth_off_dialog.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/today_layout.dart';
@@ -237,7 +238,10 @@ class TodayView extends GetView<TodayController> {
               Padding(
                 padding: const EdgeInsets.only(top: TdSize.sp26 + TdSize.sp1),
                 child: Center(
-                  child: TodayBluetoothDialog(controller: controller),
+                  child: BluetoothOffDialog(
+                    onLater: controller.dismissBluetoothPrompt,
+                    onTurnOn: controller.turnBluetoothOn,
+                  ),
                 ),
               ),
             ],

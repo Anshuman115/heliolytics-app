@@ -1092,13 +1092,13 @@ void main() {
     // A short window makes the day long enough to scroll, which the pull
     // needs so the page reports its overscroll.
     await _pump(tester, fixture, size: const Size(360, 420));
-    when(() => fixture.sync.connect()).thenAnswer((_) => pending.future);
+    when(() => fixture.sync.manualSync()).thenAnswer((_) => pending.future);
 
     await pull(tester, fixture);
     await pull(tester, fixture);
     await tester.pump();
 
-    verify(() => fixture.sync.connect()).called(1);
+    verify(() => fixture.sync.manualSync()).called(1);
   });
 
   testWidgets('a pull starts a sync when the day fits on the screen', (
@@ -1108,31 +1108,31 @@ void main() {
     final pending = Completer<SyncRunOutcome>();
     // A tall window: the day does not scroll, the pull must still work.
     await _pump(tester, fixture, size: const Size(360, 2000));
-    when(() => fixture.sync.connect()).thenAnswer((_) => pending.future);
+    when(() => fixture.sync.manualSync()).thenAnswer((_) => pending.future);
 
     await pull(tester, fixture);
     await tester.pump();
 
-    verify(() => fixture.sync.connect()).called(1);
+    verify(() => fixture.sync.manualSync()).called(1);
   });
 
   testWidgets('a pull release and a button tap start one sync', (tester) async {
     final fixture = openPencilStale();
     final pending = Completer<SyncRunOutcome>();
     await _pump(tester, fixture, size: const Size(360, 420));
-    when(() => fixture.sync.connect()).thenAnswer((_) => pending.future);
+    when(() => fixture.sync.manualSync()).thenAnswer((_) => pending.future);
 
     await pull(tester, fixture);
     await tester.tap(find.text(TodayCopy.sync));
     await tester.pump();
 
-    verify(() => fixture.sync.connect()).called(1);
+    verify(() => fixture.sync.manualSync()).called(1);
   });
 
   testWidgets('a sync that throws draws the failed banner', (tester) async {
     final fixture = TodayFixture();
     await _pump(tester, fixture);
-    when(() => fixture.sync.connect()).thenThrow(StateError('strap gone'));
+    when(() => fixture.sync.manualSync()).thenThrow(StateError('strap gone'));
 
     await fixture.controller.syncNow();
     await tester.pump();

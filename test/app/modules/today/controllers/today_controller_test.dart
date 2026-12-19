@@ -327,10 +327,28 @@ void main() {
 
       expect(controller.state, TodayPageState.bluetoothOff);
       expect(controller.bluetoothPromptOpen.value, isTrue);
+      verify(() => fixture.sync.manualSync()).called(1);
       verifyNever(() => fixture.sync.connect());
 
       controller.dismissBluetoothPrompt();
+      verify(() => fixture.sync.cancelManualResume()).called(1);
       expect(controller.state, TodayPageState.goodMorning);
+    });
+
+    test('a cold start with Bluetooth off says so once', () async {
+      final fixture = TodayFixture()..bluetooth = BandRadioState.off;
+      when(() => fixture.auth.hasKey()).thenAnswer((_) async => true);
+      when(() => fixture.auth.hasMac()).thenAnswer((_) async => true);
+      final controller = fixture.put();
+
+      await controller.load();
+      expect(controller.state, TodayPageState.bluetoothOff);
+      expect(controller.bluetoothPromptOpen.value, isTrue);
+
+      controller.dismissBluetoothPrompt();
+      await controller.load();
+      expect(controller.state, TodayPageState.goodMorning);
+      expect(controller.bluetoothPromptOpen.value, isFalse);
     });
 
     test('the body card loading is bodySectionLoading', () async {
@@ -688,7 +706,7 @@ void main() {
 
       await controller.syncNow();
 
-      verify(() => fixture.sync.connect()).called(1);
+      verify(() => fixture.sync.manualSync()).called(1);
       verify(
         () => fixture.metrics.fetchRange(
           from: any(named: 'from'),
@@ -697,7 +715,7 @@ void main() {
       ).called(1);
     });
 
-    test('Turn on Bluetooth syncs when the radio reports ready', () async {
+    test('Turn on Bluetooth asks for the requested sync', () async {
       final fixture = TodayFixture()
         ..radio = StreamController<BandRadioState>();
       final controller = fixture.put();
@@ -709,7 +727,8 @@ void main() {
       await pumpEventQueue();
 
       expect(controller.bluetoothPromptOpen.value, isFalse);
-      verify(() => fixture.sync.connect()).called(1);
+      expect(controller.bluetoothState.value, BandRadioState.ready);
+      verify(() => fixture.sync.manualSync()).called(1);
 
       await fixture.radio!.close();
     });
@@ -1214,7 +1233,7 @@ void main() {
       await controller.pullToSync();
 
       expect(controller.bluetoothState.value, BandRadioState.ready);
-      verify(() => fixture.sync.connect()).called(1);
+      verify(() => fixture.sync.manualSync()).called(1);
       verify(() => fixture.metrics.fetchDay(todayKey)).called(2);
     });
 
@@ -1296,10 +1315,10 @@ void main() {
       await controller.load();
 
       await controller.pullToSync();
-      verify(() => fixture.sync.connect()).called(1);
+      verify(() => fixture.sync.manualSync()).called(1);
 
       await controller.retrySync();
-      verify(() => fixture.sync.connect()).called(1);
+      verify(() => fixture.sync.manualSync()).called(1);
     });
   });
 

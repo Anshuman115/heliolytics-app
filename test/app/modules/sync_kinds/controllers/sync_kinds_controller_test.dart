@@ -138,7 +138,7 @@ void main() {
       final fixture = SyncKindsFixture(
         kindsState: kindsWith(failed: [SyncKind.stress]),
       );
-      when(() => fixture.sync.connect()).thenThrow(StateError('boom'));
+      when(() => fixture.sync.manualSync()).thenThrow(StateError('boom'));
       final controller = fixture.put();
 
       await controller.retry();

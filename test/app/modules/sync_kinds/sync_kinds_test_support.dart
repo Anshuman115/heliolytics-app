@@ -67,7 +67,7 @@ class SyncKindsFixture {
        runRx = Rx<SyncRunSnapshot>(runState) {
     when(() => sync.kinds).thenReturn(kindsRx);
     when(() => sync.run).thenReturn(runRx);
-    when(() => sync.connect()).thenAnswer((_) async {
+    when(() => sync.manualSync()).thenAnswer((_) async {
       connects++;
       final gate = connectGate;
       if (gate != null) await gate.future;

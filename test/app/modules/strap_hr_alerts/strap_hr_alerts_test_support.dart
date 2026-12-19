@@ -88,7 +88,7 @@ class HrAlertsFixture {
        readAt = readAt ?? hrAlertsNow {
     _registerFallbacks();
     when(() => band.snapshot).thenReturn(bandRx);
-    when(() => sync.connect()).thenAnswer((call) async {
+    when(() => sync.manualSync()).thenAnswer((call) async {
       connectCalls++;
       final gate = connectCompleter;
       if (gate != null) return gate.future;

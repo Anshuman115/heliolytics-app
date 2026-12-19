@@ -19,6 +19,7 @@ class StrapView extends GetView<StrapController> {
   /// The states OpenPencil draws in the off-day tone.
   static const Set<StrapPageState> _offTone = {
     StrapPageState.disconnected,
+    StrapPageState.bluetoothOff,
     StrapPageState.syncError,
     StrapPageState.keyRequired,
     StrapPageState.linkDropped,

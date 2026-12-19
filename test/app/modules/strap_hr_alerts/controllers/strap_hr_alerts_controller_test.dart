@@ -111,7 +111,7 @@ void main() {
     f.put();
     await f.controller.load();
     await f.controller.connect();
-    verify(() => f.sync.connect()).called(1);
+    verify(() => f.sync.manualSync()).called(1);
     verify(() => f.hrAlerts.fetch()).called(2);
     expect(f.controller.state, StrapHrAlertsPageState.strapOffline);
   });

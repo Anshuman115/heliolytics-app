@@ -45,11 +45,13 @@ class StrapPrimaryControl extends StatelessWidget {
       label: StrapCopy.primary(state),
       icon: switch (state) {
         StrapPageState.disconnected => TdIcons.bluetooth,
+        StrapPageState.bluetoothOff => TdIcons.bluetoothOff,
         StrapPageState.keyRequired => TdIcons.keyRound,
         _ => TdIcons.refreshCw,
       },
       height: 56,
       onPressed: switch (state) {
+        StrapPageState.bluetoothOff => controller.turnBluetoothOn,
         StrapPageState.keyRequired => () => Get.toNamed<void>(Routes.authKey),
         StrapPageState.settingsFailed => controller.readAgain,
         StrapPageState.strapBusy => controller.retryStatus,

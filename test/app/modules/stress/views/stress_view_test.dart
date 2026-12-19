@@ -189,7 +189,7 @@ void main() {
       await tester.tap(find.text('Sync now'));
       await tester.pumpAndSettle();
 
-      verify(() => fixture.sync.connect()).called(1);
+      verify(() => fixture.sync.manualSync()).called(1);
       verify(() => fixture.trends.stressDay(stressDayKey)).called(2);
     });
   }

@@ -358,7 +358,7 @@ class StressFixture {
       (_) async => stressNotes(note),
     );
     when(() => _auth.readBattery()).thenAnswer((_) async => 84);
-    when(() => _sync.connect()).thenAnswer((_) async => const SyncNothingNew());
+    when(() => _sync.manualSync()).thenAnswer((_) async => const SyncNothingNew());
     if (pending) {
       when(
         () => _trends.stressDay(stressDayKey),

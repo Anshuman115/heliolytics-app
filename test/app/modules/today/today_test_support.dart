@@ -346,6 +346,12 @@ class TodayFixture {
   final MockSync sync = MockSync();
   final MockWear wearService = MockWear();
 
+  /// Real services for a route test that drives the actual sync stack; the
+  /// mocks above stay for tests that only need the page's wiring.
+  AuthKeyStorage? authOverride;
+  BandSessionService? bandOverride;
+  SyncOrchestratorService? syncOverride;
+
   /// The sync run the page reads; idle when null.
   Rx<SyncRunSnapshot>? syncRun;
 
@@ -461,7 +467,17 @@ class TodayFixture {
     ).thenAnswer((_) => radio?.stream ?? const Stream<BandRadioState>.empty());
     when(() => band.turnBluetoothOn()).thenAnswer((_) async {});
     when(() => sync.connect()).thenAnswer((_) async => const SyncNothingNew());
+    when(() => sync.manualSync()).thenAnswer((_) async {
+      if (bluetooth == BandRadioState.off) {
+        return const SyncFailed(
+          'Bluetooth is off. Turn it on to connect to your strap.',
+          cause: SyncFailureCause.bluetoothOff,
+        );
+      }
+      return const SyncNothingNew();
+    });
     when(() => sync.run).thenReturn(syncRun ?? Rx(const SyncRunSnapshot()));
+    when(() => sync.cancelManualResume()).thenAnswer((_) {});
     when(
       () => band.snapshot,
     ).thenReturn(bandState ?? Rx(const BandSessionSnapshot()));
@@ -491,9 +507,9 @@ class TodayFixture {
       normal: normalService,
       notes: notesService,
       trends: trendsService,
-      auth: auth,
-      band: band,
-      sync: sync,
+      auth: authOverride ?? auth,
+      band: bandOverride ?? band,
+      sync: syncOverride ?? sync,
       cache: cache,
       connectivity: connectivity,
       reminder: reminder,

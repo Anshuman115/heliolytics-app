@@ -107,7 +107,7 @@ class AlarmsFixture {
        readAt = readAt ?? alarmsNow {
     _registerAlarmsFallbacks();
     when(() => band.snapshot).thenReturn(bandRx);
-    when(() => sync.connect()).thenAnswer((call) async {
+    when(() => sync.manualSync()).thenAnswer((call) async {
       connectCalls++;
       final gate = connectCompleter;
       if (gate != null) return gate.future;

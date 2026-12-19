@@ -27,6 +27,7 @@ import 'package:heliolytics/app/data/services/strap/fetch/sync_page_anchor.dart'
 import 'package:heliolytics/app/data/services/strap/health_config/health_config_service.dart';
 import 'package:heliolytics/app/data/services/strap/health_config/strap_health_config.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_link.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/data/services/sync/cloud_sync_repository.dart';
@@ -88,6 +89,10 @@ class _FetchLink extends BandLink {
   void Function()? onClockWrite;
   void Function(int code)? onFetch;
 
+  /// Holds the fetch at its first type until completed, so a test can cancel
+  /// the run from under it.
+  Future<void>? fetchGate;
+
   /// Where each round of a type starts, as a share of its window up to
   /// [roundClock]; [onRound] runs after each one is reported.
   final Map<int, List<double>> roundShares = {};
@@ -143,6 +148,9 @@ class _FetchLink extends BandLink {
   }) async {
     sinceByCode[code] = since;
     onFetch?.call(code);
+    final gate = fetchGate;
+    if (gate != null) await gate;
+    if (!ready) throw const BandLinkDisconnectedException();
     for (final share in roundShares[code] ?? const <double>[]) {
       onCursor?.call(since.add(roundClock!().difference(since) * share));
       onRound?.call();
@@ -163,6 +171,8 @@ class _FetchLink extends BandLink {
 class _FakeSession extends BandSession {
   int connects = 0;
   BandFailure? failure;
+  Completer<void>? connectStarted;
+  Completer<void>? connectGate;
   Map<int, TypeFetchResult> results = _oneSession();
   Set<int> throwOn = {};
   Uint8List? endpointListReply;
@@ -181,6 +191,11 @@ class _FakeSession extends BandSession {
     required Uint8List authKey,
   }) async {
     connects++;
+    if (connectStarted != null && !connectStarted!.isCompleted) {
+      connectStarted!.complete();
+    }
+    final gate = connectGate;
+    if (gate != null) await gate.future;
     final f = failure;
     if (f != null) return BandConnectFailed(f);
     final link = current = _FetchLink(results)
@@ -365,6 +380,7 @@ Future<_Harness> _harness({
   IngestRequestEncoder? encoder,
   bool memoryUploads = false,
   PendingUploadStore? pendingStore,
+  BandRadio? radio,
 }) async {
   final h = _Harness(
     auth: auth,
@@ -378,7 +394,7 @@ Future<_Harness> _harness({
   h.band = BandSessionService(
     session: h.session,
     auth: h.auth,
-    radio: FakeBandRadio(),
+    radio: radio ?? FakeBandRadio(),
     scanner: FakeBandScanner(),
   );
   h.folder = Directory.systemTemp.createTempSync('sync_orchestrator_test');
@@ -3609,22 +3625,233 @@ void main() {
       },
     );
 
+    test('a battery cache write failure does not stop the upload', () async {
+      final h = await _harness(
+        auth: _BatteryFails(store: MemoryStore(), settings: testSettings),
+      );
+
+      final outcome = await h.service.connect();
+
+      expect(outcome, isA<SyncAccepted>());
+      expect(h.repository.requests, hasLength(1));
+      expect(h.service.run.value.phase, SyncPhase.idle);
+      expect(pulling(h), isFalse);
+      expect(h.service.lastError.value, isNull);
+    });
+  });
+
+  group('manual sync policy', () {
+    test('a manual request 30 s after a success still checks the delta', () async {
+      final h = await _harness();
+      h.session.results = _everyType(TypeFetchOutcome.complete);
+      expect(await h.service.manualSync(), isA<SyncNothingNew>());
+      final coverageReads = h.coverageFetches;
+      expect(h.repository.requests, isEmpty);
+
+      h.now = h.now.add(const Duration(seconds: 30));
+      // The link stays open after the first run; change its results in place.
+      h.session.results[_hr] = _result(const [5, 6, 7]);
+      final outcome = await h.service.manualSync();
+
+      expect(outcome, isA<SyncAccepted>());
+      expect(h.repository.requests, hasLength(1));
+      expect(h.coverageFetches, coverageReads + 1);
+      expect(
+        h.traceLines.where((line) => line.contains('trigger=manual')),
+        hasLength(2),
+      );
+    });
+
+    test('concurrent manual requests share one run', () async {
+      final h = await _harness();
+      h.repository.gate = Completer<void>();
+      final first = h.service.manualSync();
+      await h.repository.started.future;
+      final second = h.service.manualSync();
+      h.repository.gate!.complete();
+
+      expect(await first, isA<SyncAccepted>());
+      expect(await second, same(await first));
+      expect(
+        h.traceLines.where((line) => line.contains('event=run_start')),
+        hasLength(1),
+      );
+      expect(h.repository.requests, hasLength(1));
+    });
+
     test(
-      'an unexpected error after the fetch leaves the run idle and frees the guard',
+      'a manual request during an automatic run waits, then checks the delta',
       () async {
-        final h = await _harness(
-          auth: _BatteryFails(store: MemoryStore(), settings: testSettings),
+        final h = await _harness();
+        await h.auth.saveLastFetchAt(
+          h.now.subtract(const Duration(minutes: 16)),
         );
+        h.repository.gate = Completer<void>();
+        final automatic = h.service.scheduleAutoConnect();
+        await h.repository.started.future;
+        final manual = h.service.manualSync();
+        h.repository.gate!.complete();
+        await automatic;
 
-        final outcome = await h.service.connect();
-
-        expect(outcome, isA<SyncFailed>());
-        expect(h.service.run.value.phase, SyncPhase.idle);
-        expect(pulling(h), isFalse);
-        final again = await h.service.connect() as SyncFailed;
-        expect(again.message, isNot(contains('Wait for the current sync')));
+        expect(await manual, isA<SyncAccepted>());
+        final starts = h.traceLines
+            .where((line) => line.contains('event=run_start'))
+            .toList();
+        expect(starts, hasLength(2));
+        expect(starts[0], contains('trigger=automatic'));
+        expect(starts[1], contains('trigger=manual'));
+        expect(h.repository.requests, hasLength(2));
+        expect(_op(h), BandSessionOp.none);
       },
     );
+
+    test('Bluetooth off arms one run and resumes when it is on', () async {
+      final radio = FakeBandRadio(BandRadioState.off);
+      final h = await _harness(radio: radio);
+
+      final refused = await h.service.manualSync();
+
+      expect(refused, isA<SyncFailed>());
+      expect((refused as SyncFailed).cause, SyncFailureCause.bluetoothOff);
+      expect(h.service.run.value.outcome, isNull);
+      expect(h.traceLines.last, contains('reason=radio_off'));
+      expect(h.coverageFetches, 0);
+      expect(h.session.connects, 0);
+
+      final ended = Completer<void>();
+      final listening = h.service.run.listen((run) {
+        if (run.hasEnded && !ended.isCompleted) ended.complete();
+      });
+      addTearDown(listening.cancel);
+      radio.emit(BandRadioState.ready);
+      await ended.future;
+
+      expect(h.service.run.value.outcome, isA<SyncAccepted>());
+      expect(h.coverageFetches, 1);
+      expect(h.repository.requests, hasLength(1));
+    });
+
+    test('a missing permission is explained and stays retryable', () async {
+      final radio = FakeBandRadio(BandRadioState.permissionMissing);
+      final h = await _harness(radio: radio);
+
+      final refused = await h.service.manualSync();
+
+      expect(refused, isA<SyncFailed>());
+      expect(
+        (refused as SyncFailed).cause,
+        SyncFailureCause.permissionMissing,
+      );
+      expect(refused.message, contains('Allow Nearby'));
+      expect(h.traceLines.last, contains('reason=permission_missing'));
+      expect(h.repository.requests, isEmpty);
+
+      radio.state = BandRadioState.ready;
+      expect(await h.service.manualSync(), isA<SyncAccepted>());
+    });
+
+    test('a cancelled connect releases the lease and keeps pairing', () async {
+      final h = await _harness();
+      h.session.connectStarted = Completer<void>();
+      h.session.connectGate = Completer<void>();
+
+      final running = h.service.manualSync();
+      await h.session.connectStarted!.future;
+      expect(_op(h), BandSessionOp.sync);
+      await h.band.disconnect();
+      h.session.connectGate!.complete();
+      final outcome = await running;
+
+      expect(outcome, isA<SyncFailed>());
+      final failed = outcome as SyncFailed;
+      expect(failed.cause, SyncFailureCause.cancelled);
+      expect(failed.message, contains('interrupted'));
+      expect(_op(h), BandSessionOp.none);
+      expect(await h.auth.hasKey(), isTrue);
+      expect(await h.auth.readMac(), 'AA:BB:CC:DD:EE:FF');
+    });
+
+    test('a dismissed Bluetooth request never runs', () async {
+      final radio = FakeBandRadio(BandRadioState.off);
+      final h = await _harness(radio: radio);
+      await h.service.manualSync();
+
+      h.service.cancelManualResume();
+      radio.emit(BandRadioState.ready);
+      await pumpEventQueue();
+
+      expect(h.coverageFetches, 0);
+      expect(h.repository.requests, isEmpty);
+      expect(h.session.connects, 0);
+    });
+
+    test(
+      'an explicit disconnect during a fetch releases the lease, keeps pairing',
+      () async {
+        final h = await _harness();
+        final gate = Completer<void>();
+        final fetchStarted = Completer<void>();
+        h.session.onLink = (link) {
+          link.fetchGate = gate.future;
+          link.onFetch = (_) {
+            if (!fetchStarted.isCompleted) fetchStarted.complete();
+          };
+        };
+
+        final running = h.service.manualSync();
+        await fetchStarted.future;
+        expect(_op(h), BandSessionOp.sync);
+        await h.band.disconnect();
+        gate.complete();
+        final outcome = await running;
+
+        expect(outcome, isA<SyncFailed>());
+        expect((outcome as SyncFailed).cause, SyncFailureCause.linkDropped);
+        expect(_op(h), BandSessionOp.none);
+        expect(await h.auth.hasKey(), isTrue);
+        expect(await h.auth.readMac(), 'AA:BB:CC:DD:EE:FF');
+        expect(h.service.hasPendingUpload, isFalse);
+        expect(h.repository.requests, isEmpty);
+      },
+    );
+
+    test('a refused manual request keeps the saved upload for Retry', () async {
+      final radio = FakeBandRadio(BandRadioState.ready);
+      final h = await _harness(radio: radio);
+      h.repository.error = TimeoutException('no answer');
+      await h.service.connect();
+      expect(h.service.hasPendingUpload, isTrue);
+
+      radio.state = BandRadioState.off;
+      final refused = await h.service.manualSync();
+      expect((refused as SyncFailed).cause, SyncFailureCause.bluetoothOff);
+      expect(h.service.hasPendingUpload, isTrue);
+      final saved = await h.store.load();
+      expect(saved, isNotEmpty);
+
+      h.repository.error = null;
+      radio.state = BandRadioState.ready;
+      expect(await h.service.manualSync(), isA<SyncAccepted>());
+      expect(h.service.hasPendingUpload, isFalse);
+    });
+
+    test('a failed raw-only read is not an empty delta', () async {
+      final h = await _harness();
+      h.session.results = {
+        _rawOnly: _result(const [], outcome: TypeFetchOutcome.refused),
+      };
+
+      final outcome = await h.service.manualSync();
+
+      expect(outcome, isA<SyncFailed>());
+      final failed = outcome as SyncFailed;
+      expect(failed.message, contains('No data'));
+      expect(failed.missingTypes, contains('0x26'));
+      expect(h.traceLines.last, contains('reason=no_data'));
+      expect(h.traceLines.last, contains('missing=0x26'));
+      expect(h.traceLines.last, isNot(contains('nothing_new')));
+      expect(h.repository.requests, isEmpty);
+    });
   });
 }
 

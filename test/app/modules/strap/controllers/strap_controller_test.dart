@@ -8,6 +8,7 @@ import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/strap/health_config/strap_health_config.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/data/services/sync/sync_kinds.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
@@ -674,13 +675,13 @@ void main() {
       fixture.lastSyncAt = strapNow;
       await controller.syncNow();
 
-      verify(() => fixture.sync.connect()).called(1);
+      verify(() => fixture.sync.manualSync()).called(1);
       expect(controller.batteryPercent.value, 61);
       expect(controller.lastSyncAt.value, strapNow);
     });
 
     test(
-      'sync now within 120 s of the last full sync explains instead of syncing',
+      'sync now within 120 s of a success still checks the delta',
       () async {
         final fixture = StrapFixture(bandState: unlinked);
         fixture.lastSyncDoneRx.value = strapNow.subtract(
@@ -690,29 +691,7 @@ void main() {
 
         await controller.syncNow();
 
-        verifyNever(() => fixture.sync.connect());
-        expect(controller.syncNowReason.value, SyncNowReason.recentSync);
-      },
-    );
-
-    test(
-      'sync now 120 s after the last full sync syncs and clears the reason',
-      () async {
-        final fixture = StrapFixture(bandState: unlinked);
-        fixture.lastSyncDoneRx.value = strapNow.subtract(
-          const Duration(seconds: 119),
-        );
-        final controller = await fixture.putAndLoad();
-        await controller.syncNow();
-        expect(controller.syncNowReason.value, SyncNowReason.recentSync);
-
-        fixture.lastSyncDoneRx.value = strapNow.subtract(
-          const Duration(seconds: 120),
-        );
-        await controller.syncNow();
-
-        verify(() => fixture.sync.connect()).called(1);
-        expect(controller.syncNowReason.value, isNull);
+        verify(() => fixture.sync.manualSync()).called(1);
       },
     );
 
@@ -722,18 +701,31 @@ void main() {
 
       await controller.syncNow();
 
-      verify(() => fixture.sync.connect()).called(1);
-      expect(controller.syncNowReason.value, isNull);
+      verify(() => fixture.sync.manualSync()).called(1);
     });
 
-    test('sync now while a run is active says so and starts nothing', () async {
+    test('sync now while a run is active joins that run', () async {
       final fixture = StrapFixture(runState: running(progress: 30));
       final controller = await fixture.putAndLoad();
 
       await controller.syncNow();
 
-      verifyNever(() => fixture.sync.connect());
-      expect(controller.syncNowReason.value, SyncNowReason.running);
+      verify(() => fixture.sync.manualSync()).called(1);
+    });
+
+    test('Bluetooth off says so and offers the radio action', () async {
+      final fixture = StrapFixture(bandState: unlinked)
+        ..bluetooth = BandRadioState.off;
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.state, StrapPageState.bluetoothOff);
+
+      await controller.syncNow();
+      expect(controller.bluetoothState.value, BandRadioState.off);
+
+      fixture.emitBluetooth(BandRadioState.ready);
+      await pumpEventQueue();
+      expect(controller.bluetoothState.value, BandRadioState.ready);
     });
 
     test('retry upload resends the held bytes', () async {

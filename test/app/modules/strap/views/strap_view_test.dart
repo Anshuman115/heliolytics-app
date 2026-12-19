@@ -634,7 +634,7 @@ void main() {
     await tester.tap(find.text('Reconnect'));
     await tester.pump();
 
-    verify(() => fixture.sync.connect()).called(1);
+    verify(() => fixture.sync.manualSync()).called(1);
   });
 
   testWidgets('the status banner retry reloads the stored status', (

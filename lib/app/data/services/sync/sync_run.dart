@@ -15,6 +15,15 @@ enum SyncFailureCause {
 
   /// The strap health settings could not be read or applied.
   strapSettings,
+
+  /// The phone's Bluetooth is off; no strap read was attempted.
+  bluetoothOff,
+
+  /// The Nearby devices permission is missing; no strap read was attempted.
+  permissionMissing,
+
+  /// An explicit disconnect or a replaced attempt stopped the run.
+  cancelled,
   other,
 }
 

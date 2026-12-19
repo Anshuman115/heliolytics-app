@@ -42,6 +42,7 @@ abstract final class StrapCopy {
 
   static const String strapDisconnected = 'Strap disconnected';
   static const String outOfRange = 'Out of range';
+  static const String bluetoothOff = 'Bluetooth off';
   static const String syncStopped = 'Sync stopped';
   static const String cloudRejected = 'Cloud rejected';
   static const String cloudRejectedLine = 'Cloud rejected the sync.';
@@ -123,6 +124,7 @@ abstract final class StrapCopy {
     StrapPageState.strapBusy => busy,
     StrapPageState.readyNeverSynced => 'Ready to connect',
     StrapPageState.disconnected => 'Disconnected',
+    StrapPageState.bluetoothOff => bluetoothOff,
     StrapPageState.connecting => 'Connecting',
     StrapPageState.syncing => 'Syncing $progress$percent',
     StrapPageState.syncError => 'Sync error',
@@ -163,6 +165,7 @@ abstract final class StrapCopy {
     StrapPageState.statusUnavailable => 'no status',
     StrapPageState.spo2Error => 'read failed',
     StrapPageState.disconnected => outOfRange ? 'out of range' : null,
+    StrapPageState.bluetoothOff => null,
     StrapPageState.connecting => 'finding strap',
     StrapPageState.syncing when kinds =>
       kind == null ? null : 'pulling ${kind.label.toLowerCase()}',
@@ -211,6 +214,7 @@ abstract final class StrapCopy {
   static String primary(StrapPageState state) => switch (state) {
     StrapPageState.readyNeverSynced => connect,
     StrapPageState.disconnected => reconnect,
+    StrapPageState.bluetoothOff => connect,
     StrapPageState.connecting => 'Connecting',
     StrapPageState.syncing => 'Syncing',
     StrapPageState.syncError || StrapPageState.linkDropped => retrySync,

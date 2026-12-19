@@ -138,7 +138,7 @@ void main() {
         await tester.tap(find.text('Retry'));
         await tester.pump();
 
-        verify(() => fixture.sync.connect()).called(1);
+        verify(() => fixture.sync.manualSync()).called(1);
       });
 
       testWidgets('kinds on the phone and no network: upload waiting', (

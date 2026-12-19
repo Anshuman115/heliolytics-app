@@ -109,7 +109,7 @@ void main() {
         await tester.tap(find.text('Retry').first);
         await tester.pump();
 
-        verify(() => fixture.sync.connect()).called(1);
+        verify(() => fixture.sync.manualSync()).called(1);
         fixture.connectGate!.complete();
         await tester.pumpAndSettle();
       });
