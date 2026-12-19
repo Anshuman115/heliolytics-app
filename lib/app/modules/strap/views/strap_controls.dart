@@ -175,48 +175,34 @@ class StrapEntryChips extends StatelessWidget {
       spacing: TdSize.sp5,
       children: [
         ?_row([
-          StrapCopy.batteryEntry,
-          StrapCopy.wearEntry,
-          StrapCopy.queueEntry,
-          StrapCopy.manageEntry,
+          (StrapCopy.batteryEntry, Routes.strapBattery),
+          (StrapCopy.wearEntry, Routes.strapWear),
+          (StrapCopy.queueEntry, Routes.uploadQueue),
+          (StrapCopy.manageEntry, Routes.manageStrap),
         ]),
         ?_row([
-          StrapCopy.alarmsEntry,
-          StrapCopy.hrAlertsEntry,
-          StrapCopy.offBodyEntry,
-          StrapCopy.actionsEntry,
+          (StrapCopy.alarmsSummary(controller.alarmList), Routes.strapAlarms),
+          (StrapCopy.phoneAlertsEntry, Routes.bandAlerts),
+          (StrapCopy.hrAlertsEntry, Routes.strapHrAlerts),
+          (StrapCopy.offBodyEntry, Routes.strapOffBody),
+          (StrapCopy.actionsEntry, Routes.strapActions),
         ]),
         if (!controlsOnly)
-          ?_row([if (syncEntry != null) syncEntry, StrapCopy.wakeBuzzEntry]),
+          ?_row([
+            if (syncEntry != null) (syncEntry, Routes.syncKinds),
+            (StrapCopy.wakeBuzzEntry, Routes.sleepWakeBuzz),
+          ]),
       ],
     );
   }
 
-  /// The page each built entry opens; an entry not listed is drawn unwired
-  /// until its page exists.
-  static const _routes = {
-    StrapCopy.batteryEntry: Routes.strapBattery,
-    StrapCopy.wearEntry: Routes.strapWear,
-    StrapCopy.queueEntry: Routes.uploadQueue,
-    StrapCopy.alarmsEntry: Routes.strapAlarms,
-    StrapCopy.hrAlertsEntry: Routes.strapHrAlerts,
-    StrapCopy.offBodyEntry: Routes.strapOffBody,
-    StrapCopy.manageEntry: Routes.manageStrap,
-    StrapCopy.actionsEntry: Routes.strapActions,
-    StrapCopy.wakeBuzzEntry: Routes.sleepWakeBuzz,
-  };
-
-  static bool _hidden(String label) => switch (_routes[label]) {
-    final route? => releaseHidden(route),
-    null => false,
-  };
-
-  /// One row of entries, less the ones [releaseHidden] hides; null when none
-  /// is left, so the column draws no empty row.
-  static Widget? _row(List<String> labels) {
+  /// One row of entries, each with the page it opens, less the ones
+  /// [releaseHidden] hides; null when none is left, so the column draws no
+  /// empty row.
+  static Widget? _row(List<(String, String)> entries) {
     final shown = [
-      for (final label in labels)
-        if (!_hidden(label)) label,
+      for (final entry in entries)
+        if (!releaseHidden(entry.$2)) entry,
     ];
     if (shown.isEmpty) {
       return null;
@@ -225,16 +211,11 @@ class StrapEntryChips extends StatelessWidget {
       spacing: TdSize.sp6,
       runSpacing: TdSize.sp5,
       children: [
-        for (final label in shown)
+        for (final (label, route) in shown)
           TdPill(
             label: label,
             tone: PillTone.well,
-            onTap: switch (StrapCopy.isSyncEntry(label)
-                ? Routes.syncKinds
-                : _routes[label]) {
-              final route? => () => Get.toNamed<void>(route),
-              null => null,
-            },
+            onTap: () => Get.toNamed<void>(route),
           ),
       ],
     );

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
@@ -16,7 +17,12 @@ void main() {
     registerFallbackValue(BandSessionOp.none);
   });
 
-  tearDown(resetGetx);
+  // The link frames stay built for WP-24, so these tests show them.
+  setUp(() => StrapActionsController.backgroundLinkShown = true);
+  tearDown(() {
+    StrapActionsController.backgroundLinkShown = false;
+    resetGetx();
+  });
 
   group('state', () {
     test(
@@ -47,6 +53,20 @@ void main() {
       final controller = await fixture.putAndLoad();
 
       expect(controller.state, StrapActionsPageState.backgroundUnsupported);
+    });
+
+    test('the background frames stay off while the link is hidden', () async {
+      StrapActionsController.backgroundLinkShown = false;
+      for (final backgroundState in [
+        backgroundValues(linked: false),
+        backgroundValues(supported: false, linked: false),
+      ]) {
+        final fixture = StrapActionsFixture(backgroundState: backgroundState);
+        final controller = await fixture.putAndLoad();
+
+        expect(controller.state, StrapActionsPageState.manage);
+        Get.reset();
+      }
     });
 
     test('strapNotConnected when the link is down', () async {

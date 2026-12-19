@@ -984,10 +984,15 @@ class _BlockedToast extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const TdToast(
-      icon: TdIcons.lock,
-      label: BandAlertsCopy.finishSetupFirst,
-      size: TdToastSize.card,
+    // The toast sits in a Stack over the page, outside any Material, so it
+    // brings its own (as the strap actions dialog does).
+    return const Material(
+      type: MaterialType.transparency,
+      child: TdToast(
+        icon: TdIcons.lock,
+        label: BandAlertsCopy.finishSetupFirst,
+        size: TdToastSize.card,
+      ),
     );
   }
 }

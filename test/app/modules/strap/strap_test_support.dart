@@ -4,7 +4,9 @@ import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/data/models/day_notes.dart';
+import 'package:heliolytics/app/data/models/strap_alarm.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
+import 'package:heliolytics/app/data/services/strap/alarms/strap_alarm_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/health_config/strap_health_config.dart';
@@ -28,6 +30,15 @@ class MockAuth extends Mock implements AuthKeyStorage {}
 class MockNotes extends Mock implements NotesService {}
 
 class MockFind extends Mock implements FindDeviceService {}
+
+class MockAlarms extends Mock implements StrapAlarmService {}
+
+/// An alarm service double holding [list] as its last read.
+MockAlarms mockAlarms([StrapAlarmList? list]) {
+  final alarms = MockAlarms();
+  when(() => alarms.list).thenReturn(Rxn<StrapAlarmList>(list));
+  return alarms;
+}
 
 /// 14:30 IST on 11 December 2026, so the notes day is 2026-12-11.
 final DateTime strapNow = DateTime.utc(2026, 12, 11, 9);
@@ -207,6 +218,7 @@ class StrapFixture {
   final MockAuth auth = MockAuth();
   final MockNotes notes = MockNotes();
   final MockFind find = MockFind();
+  final MockAlarms alarms = mockAlarms();
   final RxBool findingRx = false.obs;
   final Rxn<FindDeviceFailure> findFailureRx = Rxn<FindDeviceFailure>();
 
@@ -252,6 +264,7 @@ class StrapFixture {
       auth: auth,
       notes: notes,
       find: find,
+      alarms: alarms,
       now: now ?? () => strapNow,
     );
     Get.put(controller);

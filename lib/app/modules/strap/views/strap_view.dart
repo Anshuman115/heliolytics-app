@@ -49,6 +49,10 @@ class _StrapViewState extends State<StrapView> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _timer = Timer.periodic(_tick, (_) => controller.tick());
+    // A Find failure is shown once; coming back to the page starts clean.
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => controller.clearFindFailure(),
+    );
   }
 
   @override

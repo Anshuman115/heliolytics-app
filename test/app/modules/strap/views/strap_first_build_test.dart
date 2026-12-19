@@ -48,6 +48,7 @@ void main() {
           auth: fixture.auth,
           notes: fixture.notes,
           find: fixture.find,
+          alarms: fixture.alarms,
           now: () => strapNow,
         ),
       );

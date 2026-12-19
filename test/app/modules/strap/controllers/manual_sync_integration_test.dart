@@ -270,6 +270,7 @@ Future<StrapController> _controller(_Rig rig) async {
     auth: rig.auth,
     notes: notes,
     find: MockFind(),
+    alarms: mockAlarms(),
     now: () => rig.now,
   );
   controller.onInit();

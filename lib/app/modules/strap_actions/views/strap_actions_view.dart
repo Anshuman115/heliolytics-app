@@ -401,7 +401,7 @@ class _ActionsCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (!linkOffered)
+          if (StrapActionsController.backgroundLinkShown && !linkOffered)
             _Row(
               icon: TdIcons.bluetooth,
               title: StrapActionsCopy.backgroundLink,
@@ -419,7 +419,7 @@ class _ActionsCard extends StatelessWidget {
             icon: TdIcons.unplug,
             title: StrapActionsCopy.disconnect,
             sub: StrapActionsCopy.disconnectSub,
-            first: linkOffered,
+            first: linkOffered || !StrapActionsController.backgroundLinkShown,
             enabled: canAct,
             onTap: controller.openDisconnectConfirm,
           ),
@@ -546,10 +546,8 @@ class _Dialog extends StatelessWidget {
   // The dialog sits over the screen's Scaffold, so it brings its own Material
   // for the text styles; without it Flutter draws the debug underline.
   @override
-  Widget build(BuildContext context) => Material(
-    type: MaterialType.transparency,
-    child: _content(context),
-  );
+  Widget build(BuildContext context) =>
+      Material(type: MaterialType.transparency, child: _content(context));
 
   Widget _content(BuildContext context) {
     final colors = context.td;

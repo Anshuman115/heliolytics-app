@@ -48,14 +48,18 @@ class StrapSpo2Card extends StatelessWidget {
               children: [
                 Icon(TdIcons.droplet, size: TdSize.sp16, color: colors.acx),
                 const SizedBox(width: TdSize.sp6),
-                Text(
-                  StrapCopy.allDaySpo2,
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsBody,
-                    fontWeight: TdWeight.fwMedium,
-                    color: colors.ink,
-                    height: 18 / TdSize.fsBody,
+                Flexible(
+                  child: Text(
+                    StrapCopy.allDaySpo2,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: TdFont.fontSans,
+                      fontSize: TdSize.fsBody,
+                      fontWeight: TdWeight.fwMedium,
+                      color: colors.ink,
+                      height: 18 / TdSize.fsBody,
+                    ),
                   ),
                 ),
                 const Spacer(),
@@ -67,12 +71,14 @@ class StrapSpo2Card extends StatelessWidget {
                   )
                 else if (controller.allDayUnread)
                   // Nothing was read from the strap yet, so the switch has no
-                  // honest value: dimmed and untappable, as when busy.
-                  Opacity(
-                    opacity: 0.45,
-                    child: TdToggle(
-                      value: controller.allDayChoice,
-                      onChanged: null,
+                  // honest value: the state word stands in for it.
+                  Text(
+                    StrapCopy.notReadYet,
+                    style: TextStyle(
+                      fontFamily: TdFont.fontSans,
+                      fontSize: TdSize.fsCaption,
+                      fontWeight: TdWeight.fwRegular,
+                      color: colors.mut,
                     ),
                   )
                 else
@@ -200,9 +206,9 @@ class _Segment extends StatelessWidget {
             Expanded(
               child: _SegmentChoice(
                 label: StrapCopy.thresholdChoice(value),
-                selected: value == controller.lowAlertChoice,
+                selected: value == controller.lowAlertSelected,
                 dimmed: dimmed,
-                onTap: value == controller.lowAlertChoice
+                onTap: value == controller.lowAlertSelected
                     ? null
                     : () => controller.setLowAlert(value),
               ),

@@ -168,8 +168,14 @@ class StrapActionsController extends GetxController {
   /// True once the link attempt has spent its first try and is retrying.
   bool get retrying => _band.connectPhase.value == BandConnectPhase.retrying;
 
+  /// Whether the page offers the background link. It stays off until the real
+  /// link lands (WP-24); the service and its frames are kept for then. Tests
+  /// turn it on to exercise those frames.
+  static bool backgroundLinkShown = false;
+
   /// True when the phone cannot keep the background link.
-  bool get backgroundUnsupported => background.value?.supported == false;
+  bool get backgroundUnsupported =>
+      backgroundLinkShown && background.value?.supported == false;
 
   /// True when the background link is on.
   bool get backgroundLinked => background.value?.linked ?? false;
@@ -186,7 +192,7 @@ class StrapActionsController extends GetxController {
       return StrapActionsPageState.backgroundUnsupported;
     }
     if (!strapConnected) return StrapActionsPageState.strapNotConnected;
-    if (background.value != null && !backgroundLinked) {
+    if (backgroundLinkShown && background.value != null && !backgroundLinked) {
       return StrapActionsPageState.backgroundConnection;
     }
     return StrapActionsPageState.manage;

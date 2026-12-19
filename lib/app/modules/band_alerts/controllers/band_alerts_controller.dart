@@ -110,7 +110,8 @@ class BandAlertsController extends GetxController {
   /// The apps OpenPencil lists as suggested, in its order.
   Iterable<String> get suggestedPackages => bandAlertsSuggestedApps.keys;
 
-  bool isSelected(String packageId) => config.allowedPackages.contains(packageId);
+  bool isSelected(String packageId) =>
+      config.allowedPackages.contains(packageId);
 
   /// The allowed apps among the suggested ones; other packages are kept but
   /// not counted, because OpenPencil only draws the suggested list.
@@ -184,6 +185,14 @@ class BandAlertsController extends GetxController {
     try {
       await _alerts.refreshReadiness();
       if (generation != _generation) return;
+      // Access granted in Android settings while the page was closed: the
+      // saved runtime still says blocked, so re-evaluate once without a toggle.
+      if (enabled &&
+          missingGates == 0 &&
+          alerts.runtime == BandAlertsRuntime.actionNeeded) {
+        await _alerts.retry();
+        if (generation != _generation) return;
+      }
       status.value = LoadStatus.ready;
     } catch (error) {
       if (generation != _generation) return;

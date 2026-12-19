@@ -47,6 +47,9 @@ Future<void> _beforeCapture(WidgetTester tester, String stem) async {
 
 void main() {
   setUpAll(() => registerFallbackValue(BandSessionOp.none));
+  // The Pen frames still draw the background link (WP-24, M3).
+  setUp(() => StrapActionsController.backgroundLinkShown = true);
+  tearDown(() => StrapActionsController.backgroundLinkShown = false);
   screenCaptureTests('strap/strap-actions', {
     '00-disconnect-confirm': () => _screen('00-disconnect-confirm'),
     '01-restart-confirm': () => _screen('01-restart-confirm'),

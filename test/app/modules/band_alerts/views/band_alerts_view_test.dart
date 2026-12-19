@@ -243,6 +243,30 @@ void main() {
       expect(find.text('Finish setup first'), findsOneWidget);
     });
 
+    testWidgets('the blocked toast text has a Material ancestor', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        BandAlertsFixture(
+          alerts: stateWith(
+            config: const BandAlertsConfig(allowedPackages: {_whatsapp}),
+            readiness: oneGateMissing,
+          ),
+        ),
+      );
+
+      final nearest = find.ancestor(
+        of: find.text('Finish setup first'),
+        matching: find.byType(Material),
+      );
+      expect(nearest, findsWidgets);
+      expect(
+        tester.widget<Material>(nearest.first).type,
+        MaterialType.transparency,
+      );
+    });
+
     testWidgets('calls only names the calls chip', (tester) async {
       await _pump(
         tester,

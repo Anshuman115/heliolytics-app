@@ -75,9 +75,25 @@ void main() {
     await loadOpenPencilFonts();
     registerFallbackValue(BandSessionOp.none);
   });
-  tearDown(resetGetx);
+  // The link row and cards stay built for WP-24, so these tests show them.
+  setUp(() => StrapActionsController.backgroundLinkShown = true);
+  tearDown(() {
+    StrapActionsController.backgroundLinkShown = false;
+    resetGetx();
+  });
 
   group('states', () {
+    testWidgets('the background link row is hidden until WP-24 lands', (
+      tester,
+    ) async {
+      StrapActionsController.backgroundLinkShown = false;
+      await _pump(tester, _fixture());
+      expect(find.text('Background link'), findsNothing);
+      expect(find.byType(TdToggle), findsNothing);
+      expect(find.text('Disconnect'), findsOneWidget);
+      expect(find.text('Restart strap'), findsOneWidget);
+    });
+
     testWidgets('manage shows the strap, the link switch and three rows', (
       tester,
     ) async {

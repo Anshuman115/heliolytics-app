@@ -466,7 +466,9 @@ void main() {
       final controller = await fixture.putAndLoad();
 
       expect(controller.lowAlertChoice, StrapController.defaultLowAlert);
-      expect(controller.thresholdValue, StrapThresholdValue.chosen);
+      // Nothing was read, so the default is not drawn as selected.
+      expect(controller.lowAlertSelected, isNull);
+      expect(controller.thresholdValue, StrapThresholdValue.unread);
       expect(controller.healthCaption, StrapHealthCaption.neverRead);
     });
 

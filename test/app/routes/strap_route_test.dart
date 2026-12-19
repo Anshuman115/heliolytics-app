@@ -24,7 +24,6 @@ Future<dynamic> _noLink(BandLink link) async {}
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-
   setUpAll(() {
     registerFallbackValue(BandSessionOp.none);
     registerFallbackValue(_noLink);
@@ -52,6 +51,7 @@ void main() {
         auth: fixture.auth,
         notes: fixture.notes,
         find: fixture.find,
+        alarms: fixture.alarms,
         now: () => strapNow,
       ),
     );
