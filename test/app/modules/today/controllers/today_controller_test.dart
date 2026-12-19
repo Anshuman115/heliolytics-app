@@ -21,6 +21,7 @@ import 'package:heliolytics/app/data/models/your_normal.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
+import 'package:heliolytics/app/data/services/sync/sync_kinds.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
 
@@ -1235,6 +1236,31 @@ void main() {
       expect(controller.bluetoothState.value, BandRadioState.ready);
       verify(() => fixture.sync.manualSync()).called(1);
       verify(() => fixture.metrics.fetchDay(todayKey)).called(2);
+    });
+
+    test('the run snapshot names the kind and its confirmed pages', () async {
+      final fixture = TodayFixture();
+      final controller = fixture.put();
+      await controller.load();
+      when(() => fixture.sync.run).thenReturn(
+        Rx(
+          const SyncRunSnapshot(
+            phase: SyncPhase.fetching,
+            progressPct: 14,
+            kind: SyncKind.workouts,
+            kindPosition: 3,
+            kindTotal: 16,
+            pages: 12,
+            bytes: 1153433,
+          ),
+        ),
+      );
+
+      expect(controller.syncRun.kind, SyncKind.workouts);
+      expect(controller.syncRun.kindPosition, 3);
+      expect(controller.syncRun.kindTotal, 16);
+      expect(controller.syncRun.pages, 12);
+      expect(controller.syncRun.bytes, 1153433);
     });
 
     test('progress fills one dot per ten per cent', () async {

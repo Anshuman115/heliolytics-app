@@ -146,7 +146,7 @@ class StrapBatteryHero extends StatelessWidget {
                     StrapCopy.status(
                       state,
                       progress: pct,
-                      kind: kinds.current,
+                      kind: controller.syncKind ?? kinds.current,
                       kinds: kindsHero,
                     ),
                     maxLines: 1,

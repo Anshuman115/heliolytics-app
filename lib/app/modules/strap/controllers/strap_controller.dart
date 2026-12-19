@@ -405,6 +405,10 @@ class StrapController extends GetxController {
         : null;
   }
 
+  /// The kind the fetch is reading now, from the same run snapshot Today and
+  /// Sync details read; null outside the fetch.
+  SyncKind? get syncKind => _sync.run.value.kind;
+
   /// How far the current run has got, 0 to 100.
   int get syncProgressPct => _sync.run.value.progressPct;
 

@@ -10,6 +10,7 @@ import 'package:heliolytics/app/data/models/day_bundle.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/strap_battery_status.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
+import 'package:heliolytics/app/data/services/sync/sync_kinds.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
 import 'package:heliolytics/app/modules/today/views/today_stuck_sync.dart';
@@ -139,6 +140,29 @@ void main() {
     expect(find.text('Syncing\u2026'), findsOneWidget);
     expect(find.text('Sync now'), findsNothing);
     expect(find.text('Syncing strap \u00b7 42%'), findsNothing);
+  });
+
+  testWidgets('a long read shows pages in place of the percentage', (
+    tester,
+  ) async {
+    final fixture = _waitingFixture()
+      ..now = istAt(7, 51)
+      ..syncRun = Rx(
+        const SyncRunSnapshot(
+          phase: SyncPhase.fetching,
+          progressPct: 42,
+          kind: SyncKind.workouts,
+          kindPosition: 3,
+          kindTotal: 16,
+          pages: 12,
+          bytes: 1153433,
+        ),
+      );
+    await _pump(tester, fixture);
+
+    expect(find.text('12 pages'), findsOneWidget);
+    expect(find.text('42%'), findsNothing);
+    expect(find.text('hang on'), findsOneWidget);
   });
 
   testWidgets('data since 09:40 draws the not-synced frame', (tester) async {

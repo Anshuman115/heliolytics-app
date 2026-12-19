@@ -8,6 +8,7 @@ import 'package:heliolytics/app/core/utils/formatters.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
+import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
 import 'package:heliolytics/app/modules/today/views/today_copy.dart';
 import 'package:heliolytics/app/modules/today/views/today_parts.dart';
@@ -336,7 +337,7 @@ class _OnStrapHero extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: retrying
                 ? [
-                    _SyncProgress(percent: controller.syncProgressPct, dots: controller.syncDots),
+                    _SyncProgress(run: controller.syncRun, dots: controller.syncDots),
                     const TdHandNote(
                       TodayCopy.hangOn,
                       size: TdHandNoteSize.compact,
@@ -509,9 +510,9 @@ class _SyncNowAction extends StatelessWidget {
 }
 
 class _SyncProgress extends StatelessWidget {
-  const _SyncProgress({required this.percent, required this.dots});
+  const _SyncProgress({required this.run, required this.dots});
 
-  final int percent;
+  final SyncRunSnapshot run;
   final int dots;
 
   @override
@@ -544,7 +545,8 @@ class _SyncProgress extends StatelessWidget {
           ],
         ),
         Text(
-          '$percent$todayPercentSuffix',
+          TodayCopy.syncingUnits(run),
+          maxLines: 1,
           style: todaySans(
             size: TdSize.fsXs,
             weight: TdWeight.fwBold,
@@ -555,8 +557,6 @@ class _SyncProgress extends StatelessWidget {
     );
   }
 }
-
-const String todayPercentSuffix = '%';
 
 class _StuckDots extends StatelessWidget {
   const _StuckDots({required this.controller});

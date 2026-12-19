@@ -870,32 +870,44 @@ class SyncOrchestratorService extends GetxService {
         await _band.waitWhileHeldBy(BandSessionOp.strapConfig);
         payload = await _band.withLink(BandSessionOp.sync, (link) async {
           _trace?.lease('sync');
-          final strapConfig = await _reconcileHealthConfig(link);
-          final endpointList = await link.readEndpointList();
-          syncLog(
-            endpointList == null
-                ? '• endpoint list unavailable; every endpoint is asked'
-                : '✓ endpoint list: ${endpointList.entries.length} endpoints',
-          );
-          final session = await fetchSession(
-            client: link,
-            deviceMac: await _auth.readMac(),
-            plan: plan,
-            strapConfig: strapConfig,
-            onProgress: (finished, total, {double typeFraction = 0}) {
-              final fetched = total == 0
-                  ? 80
-                  : ((finished + typeFraction) * 80 / total).round();
-              // A pushed type raises the total mid-fetch; the bar never
-              // steps back for it.
-              _setProgress(math.max(run.value.progressPct, fetched));
-            },
-            onType: (key) => kinds.value = kinds.value.reached(key),
-            trace: _trace,
-          );
-          await link.writeClock();
-          // The clock replies of this write belong to this upload too.
-          return session.withProbe(link.probeEntries);
+          // Every accepted page is confirmed transfer for the kind being read,
+          // so the pages move while a long read runs. The fetch may leave
+          // through an exception; the callback must not outlive this run.
+          link.onPageAccepted = _recordPage;
+          try {
+            final strapConfig = await _reconcileHealthConfig(link);
+            final endpointList = await link.readEndpointList();
+            syncLog(
+              endpointList == null
+                  ? '• endpoint list unavailable; every endpoint is asked'
+                  : '✓ endpoint list: ${endpointList.entries.length} endpoints',
+            );
+            final session = await fetchSession(
+              client: link,
+              deviceMac: await _auth.readMac(),
+              plan: plan,
+              strapConfig: strapConfig,
+              onProgress: (finished, total, {double typeFraction = 0}) {
+                final fetched = total == 0
+                    ? 80
+                    : ((finished + typeFraction) * 80 / total).round();
+                // A pushed type raises the total mid-fetch; the bar never
+                // steps back for it.
+                _setProgress(math.max(run.value.progressPct, fetched));
+              },
+              onType: (key) {
+                final next = kinds.value.reached(key);
+                kinds.value = next;
+                _publishKind(next);
+              },
+              trace: _trace,
+            );
+            await link.writeClock();
+            // The clock replies of this write belong to this upload too.
+            return session.withProbe(link.probeEntries);
+          } finally {
+            link.onPageAccepted = null;
+          }
         });
         _trace?.lease(_leaseToken);
       } on BandUnavailable catch (e) {
@@ -1509,7 +1521,8 @@ class SyncOrchestratorService extends GetxService {
   };
 
   /// Moves the run to [phase], keeping its start time and, within one phase,
-  /// its progress. Fetching starts at 0 and uploading at 80.
+  /// its progress. Fetching starts at 0 and uploading at 80; a new phase
+  /// clears the kind and its units, so an upload never shows the last read.
   void _enter(SyncPhase phase) {
     final current = run.value;
     final progress = switch (phase) {
@@ -1519,10 +1532,16 @@ class SyncOrchestratorService extends GetxService {
         current.phase == SyncPhase.uploading ? current.progressPct : 80,
       _ => current.progressPct,
     };
+    final samePhase = current.phase == phase;
     run.value = SyncRunSnapshot(
       phase: phase,
       progressPct: progress,
       startedAt: current.startedAt ?? _now(),
+      kind: samePhase ? current.kind : null,
+      kindPosition: samePhase ? current.kindPosition : 0,
+      kindTotal: samePhase ? current.kindTotal : 0,
+      pages: samePhase ? current.pages : 0,
+      bytes: samePhase ? current.bytes : 0,
     );
     _trace?.enterPhase(phase.name, lease: _leaseToken);
   }
@@ -1533,6 +1552,46 @@ class SyncOrchestratorService extends GetxService {
       phase: current.phase,
       progressPct: pct.clamp(0, 100).toInt(),
       startedAt: current.startedAt,
+      kind: current.kind,
+      kindPosition: current.kindPosition,
+      kindTotal: current.kindTotal,
+      pages: current.pages,
+      bytes: current.bytes,
+    );
+  }
+
+  /// Publishes the kind the fetch reached: its place in the list, and the
+  /// confirmed units for it. A kind change starts the units at zero; the run
+  /// clock and the fetch percentage carry over.
+  void _publishKind(SyncKindsSnapshot snapshot) {
+    final current = run.value;
+    final kind = snapshot.current;
+    if (kind == null) return;
+    final same = current.kind == kind;
+    run.value = current.withKind(
+      kind: kind,
+      kindPosition: snapshot.position,
+      kindTotal: snapshot.total,
+      pages: same ? current.pages : 0,
+      bytes: same ? current.bytes : 0,
+    );
+  }
+
+  /// One page the strap accepted: the active kind gains a page and its bytes.
+  /// A page for a kind the fetch has not announced yet still names that kind.
+  void _recordPage(int code, int round, int pageBytes) {
+    final current = run.value;
+    if (!current.isRunning || current.isUploading) return;
+    final kind = syncKindForTypeKey(strapRecordKey(code));
+    if (kind == null) return;
+    final same = current.kind == kind;
+    final snapshot = kinds.value;
+    run.value = current.withKind(
+      kind: kind,
+      kindPosition: same ? current.kindPosition : snapshot.position,
+      kindTotal: same ? current.kindTotal : snapshot.total,
+      pages: (same ? current.pages : 0) + 1,
+      bytes: (same ? current.bytes : 0) + pageBytes,
     );
   }
 

@@ -100,6 +100,16 @@ class _FetchLink extends BandLink {
   void Function()? onRound;
   bool ready = true;
 
+  /// Bytes of each accepted page, reported through the link's page callback
+  /// before the type returns.
+  final Map<int, List<int>> pagesByCode = {};
+
+  /// Types whose read drops after its scripted pages.
+  final Set<int> disconnectAfterPages = {};
+
+  /// A scripted single exchange for the workout pair, by code and cursor.
+  Future<TypeFetchResult> Function(int code, DateTime since)? exchange;
+
   @override
   bool get isCommsReady => ready;
 
@@ -155,6 +165,15 @@ class _FetchLink extends BandLink {
       onCursor?.call(since.add(roundClock!().difference(since) * share));
       onRound?.call();
     }
+    final pages = pagesByCode[code];
+    if (pages != null) {
+      for (var index = 0; index < pages.length; index++) {
+        onPageAccepted?.call(code, index + 1, pages[index]);
+      }
+    }
+    if (disconnectAfterPages.contains(code)) {
+      throw const BandLinkDisconnectedException();
+    }
     if (throwOn.contains(code)) throw StateError('code $code failed');
     fetched = true;
     return results[code] ?? _result(const []);
@@ -165,7 +184,16 @@ class _FetchLink extends BandLink {
     int code,
     DateTime since, {
     required Duration timeLeft,
-  }) => fetchCode(code, since, timeLeft: timeLeft);
+  }) async {
+    final scripted = exchange;
+    if (scripted == null) return fetchCode(code, since, timeLeft: timeLeft);
+    final result = await scripted(code, since);
+    // A scripted exchange reports its page the way the engine does.
+    if (result.raw.isNotEmpty) {
+      onPageAccepted?.call(code, 1, result.raw.length);
+    }
+    return result;
+  }
 }
 
 class _FakeSession extends BandSession {
@@ -542,8 +570,14 @@ void main() {
       startedAtFetch ??= h.service.run.value.startedAt;
     };
     int? uploadProgress;
-    h.repository.onSend = () =>
-        uploadProgress = h.service.run.value.progressPct;
+    var uploadPhase = false;
+    var uploadShowedRead = true;
+    h.repository.onSend = () {
+      final run = h.service.run.value;
+      uploadProgress = run.progressPct;
+      uploadPhase = run.isUploading;
+      uploadShowedRead = run.kind != null || run.pages != 0;
+    };
 
     await h.service.connect();
 
@@ -551,6 +585,8 @@ void main() {
     expect(fetchProgress.every((pct) => pct >= 0 && pct < 80), isTrue);
     expect(startedAtFetch, h.now);
     expect(uploadProgress, 80);
+    expect(uploadPhase, isTrue, reason: 'the upload is its own phase');
+    expect(uploadShowedRead, isFalse, reason: 'the read is not drawn as upload');
   });
 
   test(
@@ -570,6 +606,135 @@ void main() {
       expect(seen[1], greaterThan(seen[0]), reason: 'a round moves the bar');
       expect(seen[2], seen[1], reason: 'a cursor that goes back keeps the bar');
       expect(seen.every((pct) => pct < 80), isTrue);
+    },
+  );
+
+  test(
+    'a long workout pair reports each confirmed page of both codes',
+    () async {
+      final h = await _harness();
+      var summaries = 0;
+      final pageBytes = <int>[];
+      h.session.onLink = (link) {
+        link.exchange = (code, since) async {
+          if (code == 0x05) {
+            summaries++;
+            if (summaries > 2) return _result(const []);
+            final raw = _workoutSummary(
+              since.add(const Duration(minutes: 6)),
+            );
+            pageBytes.add(raw.length);
+            return (
+              raw: raw,
+              expected: 1,
+              outcome: TypeFetchOutcome.complete,
+              roundStart: since,
+              roundSegments: const <SyncPageAnchor>[],
+            );
+          }
+          final raw = _workoutDetail(since.add(const Duration(minutes: 6)));
+          pageBytes.add(raw.length);
+          return (
+            raw: raw,
+            expected: 1,
+            outcome: TypeFetchOutcome.complete,
+            roundStart: since,
+            roundSegments: const <SyncPageAnchor>[],
+          );
+        };
+      };
+      final seen = <SyncRunSnapshot>[];
+      h.service.run.listen(seen.add);
+
+      final outcome = await h.service.connect();
+
+      expect(outcome, isA<SyncAccepted>());
+      final workouts = <SyncRunSnapshot>[];
+      for (final run in seen) {
+        if (run.kind != SyncKind.workouts || run.pages == 0) continue;
+        // A percentage update repeats the same confirmed units; keep one.
+        if (workouts.isEmpty || workouts.last.pages != run.pages) {
+          workouts.add(run);
+        }
+      }
+      expect(
+        workouts.map((run) => run.pages),
+        [1, 2, 3, 4],
+        reason: 'summary and detail pages both count for workouts',
+      );
+      expect(workouts.every((run) => run.kindTotal == 16), isTrue);
+      expect(workouts.every((run) => run.kindPosition > 0), isTrue);
+      var confirmed = 0;
+      final expectedBytes = [
+        for (final bytes in pageBytes) confirmed += bytes,
+      ];
+      expect(workouts.map((run) => run.bytes).toList(), expectedBytes);
+      expect(
+        seen
+            .where((run) => run.phase == SyncPhase.fetching)
+            .every((run) => run.progressPct < 100),
+        isTrue,
+        reason: 'the fetch never claims a finished run',
+      );
+      expect(seen.last.kind, isNull);
+      expect(seen.last.pages, 0);
+    },
+  );
+
+  test('an empty delta finishes every kind without invented pages', () async {
+    final h = await _harness();
+    h.session.results = {};
+    final seen = <SyncRunSnapshot>[];
+    h.service.run.listen(seen.add);
+
+    final outcome = await h.service.connect();
+
+    expect(outcome, isA<SyncNothingNew>());
+    expect(seen.every((run) => run.pages == 0 && run.bytes == 0), isTrue);
+    expect(seen.any((run) => run.progressPct >= 100), isFalse);
+    expect(h.service.kinds.value.doneCount, SyncKind.values.length);
+    expect(h.service.kinds.value.position, SyncKind.values.length);
+  });
+
+  test(
+    'a dropped paged read ends actionable and Retry starts a new clock',
+    () async {
+      final h = await _harness();
+      h.session.onLink = (link) {
+        link.pagesByCode[0x01] = [512, 512];
+        link.disconnectAfterPages.add(0x01);
+      };
+      final seen = <SyncRunSnapshot>[];
+      h.service.run.listen(seen.add);
+
+      final dropped = await h.service.manualSync();
+
+      expect((dropped as SyncFailed).cause, SyncFailureCause.linkDropped);
+      expect(h.service.run.value.kind, isNull);
+      expect(h.service.run.value.pages, 0);
+      expect(
+        h.service.kinds.value.entryOf(SyncKind.activity).status,
+        SyncKindStatus.failed,
+      );
+      expect(seen.any((run) => run.pages == 2), isTrue);
+
+      h.now = h.now.add(const Duration(minutes: 1));
+      h.link.disconnectAfterPages.clear();
+      h.link.pagesByCode.clear();
+      seen.clear();
+
+      final retried = await h.service.manualSync();
+
+      expect(retried, isNot(isA<SyncFailed>()));
+      final start = seen.firstWhere((run) => run.isRunning);
+      expect(start.phase, SyncPhase.connecting);
+      expect(start.startedAt, h.now, reason: 'a retry starts a new clock');
+      expect(start.kind, isNull, reason: 'stale kind is cleared');
+      expect(start.pages, 0, reason: 'stale pages are cleared');
+      expect(
+        h.service.kinds.value.entryOf(SyncKind.activity).status,
+        SyncKindStatus.done,
+      );
     },
   );
 
@@ -3853,6 +4018,61 @@ void main() {
       expect(h.repository.requests, isEmpty);
     });
   });
+}
+
+/// A workout summary page the pair parser reads: one exercise at [trackId].
+Uint8List _workoutSummary(DateTime trackId) {
+  final meta = <int>[
+    0x08,
+    ..._workoutVarint(trackId.millisecondsSinceEpoch ~/ 1000),
+    0x18,
+    92,
+  ];
+  final exercise = <int>[0x08, ..._workoutVarint(1800)];
+  return Uint8List.fromList([
+    0x00,
+    0x80,
+    0x0a,
+    0x03,
+    0x32,
+    0x2e,
+    0x31,
+    0x12,
+    meta.length,
+    ...meta,
+    0x3a,
+    exercise.length,
+    ...exercise,
+  ]);
+}
+
+/// The detail page for the workout at [timestamp].
+Uint8List _workoutDetail(DateTime timestamp) {
+  final millis = timestamp.millisecondsSinceEpoch;
+  return Uint8List.fromList([
+    0x01,
+    0x0c,
+    0x70,
+    0x73,
+    0x6d,
+    0x68,
+    for (var index = 0; index < 6; index++) (millis >> (8 * index)) & 0xff,
+    0x00,
+    0x00,
+    0x08,
+    0x03,
+  ]);
+}
+
+List<int> _workoutVarint(int value) {
+  final out = <int>[];
+  var remaining = value;
+  while (remaining >= 0x80) {
+    out.add((remaining & 0x7f) | 0x80);
+    remaining >>= 7;
+  }
+  out.add(remaining);
+  return out;
 }
 
 class _BatteryFails extends AuthKeyStorage {

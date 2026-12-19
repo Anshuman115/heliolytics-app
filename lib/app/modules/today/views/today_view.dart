@@ -441,7 +441,7 @@ class TodayView extends GetView<TodayController> {
                 child: Icon(TdIcons.refreshCw, size: 15, color: td.onac),
               ),
               Text(
-                TodayCopy.syncingStrap(controller.syncProgressPct),
+                TodayCopy.syncingRun(controller.syncRun),
                 style: TextStyle(
                   fontFamily: TdFont.fontSans,
                   fontSize: TdSize.fsBody,

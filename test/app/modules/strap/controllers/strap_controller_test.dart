@@ -870,6 +870,24 @@ void main() {
       },
     );
 
+    test('the kind being read comes from the run snapshot', () async {
+      final controller = await load(
+        run: running(
+          progress: 14,
+          kind: SyncKind.workouts,
+          kindPosition: 3,
+          kindTotal: 16,
+          pages: 12,
+          bytes: 1153433,
+        ),
+        kinds: kindsWith(done: firstKinds(2), pulling: SyncKind.workouts),
+      );
+
+      expect(controller.syncKind, SyncKind.workouts);
+      expect(controller.syncProgressPct, 14);
+      expect(controller.kinds.position, 3);
+    });
+
     test('a run with no per-kind data keeps the progress bar card', () async {
       final controller = await load(run: running(progress: 61));
 

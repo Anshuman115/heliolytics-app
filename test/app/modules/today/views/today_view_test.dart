@@ -39,6 +39,7 @@ import 'package:heliolytics/app/modules/today/views/today_stress_card.dart';
 import 'package:heliolytics/app/modules/today/views/today_copy.dart';
 import 'package:heliolytics/app/modules/today/views/today_overlays.dart';
 import 'package:heliolytics/app/modules/today/views/today_view.dart';
+import 'package:heliolytics/app/data/services/sync/sync_kinds.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/modules/today/views/your_week_card.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
@@ -245,6 +246,31 @@ void main() {
     expect(find.text('Syncing strap \u00b7 0%'), findsOneWidget);
     expect(find.text('RECOVERY'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a long read names the kind, its place and the pages', (
+    tester,
+  ) async {
+    final fixture = TodayFixture()
+      ..pending = true
+      ..syncRun = Rx(
+        const SyncRunSnapshot(
+          phase: SyncPhase.fetching,
+          progressPct: 14,
+          kind: SyncKind.workouts,
+          kindPosition: 3,
+          kindTotal: 16,
+          pages: 12,
+          bytes: 1153433,
+        ),
+      );
+    await _pump(tester, fixture, size: const Size(360, 700));
+
+    expect(
+      find.text('Reading workouts \u00b7 3 of 16 \u00b7 12 pages'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('14%'), findsNothing);
   });
 
   testWidgets('a failed load draws the error and last good day cards', (

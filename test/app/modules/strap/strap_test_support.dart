@@ -72,10 +72,20 @@ SyncRunSnapshot running({
   int progress = 0,
   DateTime? startedAt,
   SyncPhase phase = SyncPhase.fetching,
+  SyncKind? kind,
+  int kindPosition = 0,
+  int kindTotal = 0,
+  int pages = 0,
+  int bytes = 0,
 }) => SyncRunSnapshot(
   phase: phase,
   progressPct: progress,
   startedAt: startedAt ?? strapNow,
+  kind: kind,
+  kindPosition: kindPosition,
+  kindTotal: kindTotal,
+  pages: pages,
+  bytes: bytes,
 );
 
 SyncRunSnapshot stopped(SyncRunOutcome outcome) =>

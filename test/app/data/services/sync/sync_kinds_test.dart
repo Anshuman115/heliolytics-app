@@ -65,23 +65,27 @@ void main() {
   });
 
   group('fetch progress', () {
-    test('reaching a type finishes the kinds before it and starts its own', () {
+    test('reaching a type starts its kind and leaves the rest waiting', () {
       final kinds = SyncKindsSnapshot.initial().begin().reached('0x48');
 
-      expect(kinds.entryOf(SyncKind.restingHr).status, SyncKindStatus.done);
+      expect(kinds.entryOf(SyncKind.restingHr).status, SyncKindStatus.waiting);
       expect(kinds.entryOf(SyncKind.sleep).status, SyncKindStatus.pulling);
       expect(kinds.entryOf(SyncKind.stress).status, SyncKindStatus.waiting);
       expect(kinds.current, SyncKind.sleep);
+      expect(kinds.position, 1);
       expect(kinds.started, isTrue);
     });
 
-    test('a kind with two types is pulling until its last type passes', () {
+    test('a kind with two types is pulling until its last type starts', () {
       final kinds = SyncKindsSnapshot.initial().begin().reached('0x48');
 
-      // 0x42 comes before 0x48 and 0x48 is its last type, so it is pulling.
+      // 0x42 is sleep's other type; the kind stays pulling while it reads.
       expect(kinds.entryOf(SyncKind.sleep).status, SyncKindStatus.pulling);
+      final bothSleep = kinds.reached('0x42');
+      expect(bothSleep.entryOf(SyncKind.sleep).status, SyncKindStatus.pulling);
+      // Another type starting means sleep has finished.
       expect(
-        kinds.reached('0x01').entryOf(SyncKind.sleep).status,
+        bothSleep.reached('0x01').entryOf(SyncKind.sleep).status,
         SyncKindStatus.done,
       );
     });
@@ -92,9 +96,73 @@ void main() {
       expect(identical(kinds.reached('0x99'), kinds), isTrue);
     });
 
+    test('a pushed type never counts the kinds it jumped over', () {
+      // A push reads sleep before the earlier kinds.
+      final pushed = SyncKindsSnapshot.initial().begin().reached('0x48');
+
+      expect(pushed.entryOf(SyncKind.restingHr).status, SyncKindStatus.waiting);
+      expect(pushed.entryOf(SyncKind.activity).status, SyncKindStatus.waiting);
+      expect(pushed.entryOf(SyncKind.sleep).status, SyncKindStatus.pulling);
+      expect(pushed.doneCount, 0);
+      expect(pushed.position, 1);
+
+      // The fetch resumes at the first type; the count never steps back.
+      final resumed = pushed.reached('0x3A');
+      expect(resumed.position, 1);
+      expect(resumed.entryOf(SyncKind.restingHr).status, SyncKindStatus.pulling);
+    });
+
+    test('a pushed type read again keeps its done row and count', () {
+      final kinds = SyncKindsSnapshot.initial()
+          .begin()
+          .reached('0x05')
+          .reached('0x3B')
+          .reached('0x01');
+      final done = kinds.entryOf(SyncKind.workouts).status;
+      final position = kinds.position;
+
+      final again = kinds.reached('0x05');
+
+      expect(done, SyncKindStatus.done);
+      expect(again.entryOf(SyncKind.workouts).status, SyncKindStatus.done);
+      expect(again.current, SyncKind.workouts);
+      expect(again.position, position);
+    });
+
+    test('a long read counts each kind once, never ahead or back', () {
+      var kinds = SyncKindsSnapshot.initial().begin();
+      var last = kinds.position;
+      for (final type in productionRecordTypes) {
+        if (type.code == 0x06) continue;
+        // The PAI channel job runs before 0x0D and shares its kind.
+        if (type.code == 0x0D) kinds = kinds.reached(paiChannelJobPart);
+        kinds = kinds.reached(type.key);
+        expect(kinds.position, greaterThanOrEqualTo(last), reason: type.key);
+        expect(kinds.position, lessThanOrEqualTo(SyncKind.values.length));
+        last = kinds.position;
+      }
+
+      expect(kinds.doneCount, SyncKind.values.length - 1);
+      expect(kinds.position, SyncKind.values.length);
+    });
+
+    test('a skipped kind is done without counting before its types', () {
+      final kinds = SyncKindsSnapshot.initial().begin();
+      expect(kinds.entryOf(SyncKind.hrv).status, SyncKindStatus.waiting);
+
+      // A skip still reports the type; only then does the kind leave waiting.
+      final skipped = kinds.reached('0x49').reached('0x4E');
+      expect(skipped.entryOf(SyncKind.hrv).status, SyncKindStatus.pulling);
+
+      final past = skipped.reached('0x25');
+      expect(past.entryOf(SyncKind.hrv).status, SyncKindStatus.done);
+      expect(past.entryOf(SyncKind.hrv).bytes, 0);
+    });
+
     test('a drop fails only the kind being pulled', () {
       final kinds = SyncKindsSnapshot.initial()
           .begin()
+          .reached('0x3A')
           .reached('0x48')
           .interrupted();
 
@@ -270,6 +338,28 @@ void main() {
       expect(kinds.entryOf(SyncKind.stress).rows, 1440);
       expect(kinds.entryOf(SyncKind.stress).lastGoodAt, later);
       expect(kinds.entryOf(SyncKind.sleep).uploadStatus, IngestStatus.accepted);
+    });
+
+    test('a partial answer keeps its kind done and counts it once', () {
+      final kinds = fetched().uploaded(
+        IngestResult(
+          sessionId: '1',
+          complete: false,
+          types: {
+            '0x13': _row('0x13', 10, warnings: ['dropped=2']),
+            '0x48': _row('0x48', 2),
+          },
+        ),
+        _at,
+      );
+
+      expect(kinds.entryOf(SyncKind.stress).status, SyncKindStatus.done);
+      expect(
+        kinds.entryOf(SyncKind.stress).uploadStatus,
+        IngestStatus.partial,
+      );
+      expect(kinds.doneCount, SyncKind.values.length);
+      expect(kinds.position, SyncKind.values.length);
     });
 
     test('rows add up over upload parts', () {

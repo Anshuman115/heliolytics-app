@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/data/services/sync/sync_kinds.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
+import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/core/sync/manual_sync_prompt.dart';
 
 /// The Sync details states OpenPencil draws, plus the two a run leaves behind that
@@ -50,6 +51,9 @@ class SyncKindsController extends GetxController {
   SyncKindsSnapshot get kinds => _sync.kinds.value;
 
   bool get running => _sync.run.value.isRunning;
+
+  /// The live run snapshot: its phase, its kind and the confirmed units.
+  SyncRunSnapshot get run => _sync.run.value;
 
   /// How far the run has got, 0 to 100.
   int get progressPct => _sync.run.value.progressPct;

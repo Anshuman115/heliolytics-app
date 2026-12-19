@@ -1355,6 +1355,10 @@ class TodayController extends GetxController {
         : TodayStrapChipState.awaySeen;
   }
 
+  /// The live run snapshot: its phase, the kind being read and the confirmed
+  /// pages and bytes. Today, Strap and Sync details all read this one value.
+  SyncRunSnapshot get syncRun => _sync.run.value;
+
   /// How far the current run has got, 0 to 100.
   int get syncProgressPct => _sync.run.value.progressPct;
 

@@ -340,7 +340,7 @@ class StrapFooterNote extends StatelessWidget {
     final note = StrapCopy.note(
       controller.state,
       progress: controller.syncProgressPct,
-      kind: controller.kinds.current,
+      kind: controller.syncKind ?? controller.kinds.current,
       kinds: controller.kindsHero,
       snapshot: controller.kinds,
       outOfRange: controller.outOfRange,

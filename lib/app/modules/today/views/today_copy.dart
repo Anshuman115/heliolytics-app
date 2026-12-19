@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:heliolytics/app/core/utils/display_format.dart';
 import 'package:heliolytics/app/core/utils/formatters.dart';
 import 'package:heliolytics/app/core/utils/stress_zones.dart';
+import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 
 /// The words the Today screen puts around its numbers.
 abstract final class TodayCopy {
@@ -56,6 +57,26 @@ abstract final class TodayCopy {
   /// `Syncing strap · 61%`.
   static String syncingStrap(int percent) =>
       'Syncing strap$separator$percent$percentSuffix';
+
+  /// `Reading workouts · 3 of 16 · 12 pages`: the kind being read, its place
+  /// in the list and the pages the strap confirmed. Before a kind is reached
+  /// the line falls back to the run's own percentage.
+  static String syncingRun(SyncRunSnapshot run) {
+    final kind = run.kind;
+    if (kind == null) return syncingStrap(run.progressPct);
+    final head =
+        'Reading ${kind.label.toLowerCase()}$separator'
+        '${run.kindPosition} of ${run.kindTotal}';
+    return run.pages == 0 ? head : '$head$separator${pages(run.pages)}';
+  }
+
+  /// `12 pages` in place of a percentage, or the percentage before a kind is
+  /// reached. A total is not known during a read, so pages are the real unit.
+  static String syncingUnits(SyncRunSnapshot run) =>
+      run.kind == null ? '${run.progressPct}$percentSuffix' : pages(run.pages);
+
+  /// `1 page` or `12 pages`.
+  static String pages(int count) => count == 1 ? '1 page' : '$count pages';
 
   static const String trimp = 'TRIMP';
   static const String kcalSuffix = ' kcal';
