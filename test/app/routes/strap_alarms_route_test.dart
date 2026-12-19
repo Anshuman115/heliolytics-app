@@ -77,8 +77,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Alarms'));
-    await tester.tap(find.text('Alarms'));
+    final entry = find.text('Alarms · Not read yet');
+    await tester.ensureVisible(entry);
+    await tester.tap(entry);
     await tester.pumpAndSettle();
     expect(find.text('alarms page'), findsOneWidget);
   });

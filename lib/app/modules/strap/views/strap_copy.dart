@@ -289,7 +289,7 @@ abstract final class StrapCopy {
     final enabled = [
       for (final alarm in list.alarms)
         if (alarm.enabled) alarm,
-    ];
+    ]..sort((a, b) => (a.hour * 60 + a.minute) - (b.hour * 60 + b.minute));
     if (enabled.isEmpty) return '$alarmsEntry$separator$off';
     final others = enabled.length - 1;
     final first = enabled.first.time;

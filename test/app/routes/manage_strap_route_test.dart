@@ -75,6 +75,7 @@ void main() {
     Get.put<AuthKeyStorage>(harness.auth, permanent: true);
     Get.put<ConnectivityState>(harness.connectivity, permanent: true);
     Get.put<StrapFirmwareService>(harness.firmwareSvc, permanent: true);
+    when(() => harness.band.disconnect()).thenAnswer((_) async {});
     when(() => harness.band.forget()).thenAnswer((_) async {});
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(800, 1600);
@@ -105,5 +106,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(moves, [Routes.auth]);
+    verifyInOrder([
+      () => harness.band.disconnect(),
+      () => harness.band.forget(),
+    ]);
   });
 }
