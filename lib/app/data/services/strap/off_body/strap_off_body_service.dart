@@ -176,14 +176,21 @@ class StrapOffBodyService extends GetxService {
   /// changed answer is applied, and a missed answer leaves the last known
   /// state (Reference off-body-reminder §4.3).
   Future<void> _pollWear() async {
+    final holder = _band.snapshot.value.activeOp;
     if (!_phoneNote ||
         !_connected ||
-        _band.snapshot.value.activeOp != BandSessionOp.none) {
+        (holder != BandSessionOp.none &&
+            !BandSessionOp.wearCheck.canShareLinkHeldBy(holder))) {
       return;
     }
+    // Under band alerts the query shares their link; otherwise it is a short
+    // settings read, which a starting sync waits out.
+    final op = holder == BandSessionOp.none
+        ? BandSessionOp.strapConfig
+        : BandSessionOp.wearCheck;
     bool? worn;
     try {
-      await _band.withLink<void>(BandSessionOp.strapConfig, (link) async {
+      await _band.withLink<void>(op, (link) async {
         final read = await _query(link, wearGroup, wearKey, quiet: true);
         worn = read?.bools[wearKey];
       });

@@ -56,13 +56,15 @@ enum BandSessionOp {
   strapConfig,
   alarms,
   dump,
-  restart;
+  restart,
+  wearCheck;
 
   /// Band alerts keep the strap connected for the whole session, so a test
-  /// vibration may use the link while [holder] is band alerts. A restart uses
-  /// the link of a running sync, which the restart ends.
+  /// vibration and the minute wear query (settings endpoint 0x000a, which
+  /// band alerts never use) may use the link while [holder] is band alerts.
+  /// A restart uses the link of a running sync, which the restart ends.
   bool canShareLinkHeldBy(BandSessionOp holder) =>
-      (this == motorProof && holder == bandAlerts) ||
+      (holder == bandAlerts && (this == motorProof || this == wearCheck)) ||
       (this == restart && holder == sync);
 }
 

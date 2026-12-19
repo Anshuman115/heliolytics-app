@@ -34,5 +34,6 @@ String _label(BandSessionOp op) => switch (op) {
   BandSessionOp.alarms => 'alarms',
   BandSessionOp.dump => 'raw dump',
   BandSessionOp.restart => 'strap restart',
+  BandSessionOp.wearCheck => 'wear check',
   BandSessionOp.none => 'idle',
 };

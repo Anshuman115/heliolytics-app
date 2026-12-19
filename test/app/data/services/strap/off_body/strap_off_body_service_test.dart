@@ -257,8 +257,10 @@ void main() {
       async.elapse(const Duration(minutes: 1));
       expect(link.sent, isEmpty);
 
+      // Band alerts hold the link for their whole session; wear still asks.
       snapshot.value = const BandSessionSnapshot(
         linkState: BandLinkState.connected,
+        activeOp: BandSessionOp.bandAlerts,
       );
       async.elapse(const Duration(minutes: 1));
       expect(polled.wear.value.worn, isTrue);
