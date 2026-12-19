@@ -119,6 +119,18 @@ Map<String, dynamic> _$WorkoutTrackPointToJson(WorkoutTrackPoint instance) =>
       'distanceM': ?instance.distanceM,
     };
 
+WorkoutHrSample _$WorkoutHrSampleFromJson(Map<String, dynamic> json) =>
+    WorkoutHrSample(
+      at: const UtcDateTimeConverter().fromJson(json['ts'] as String),
+      hr: (json['hr'] as num).toInt(),
+    );
+
+Map<String, dynamic> _$WorkoutHrSampleToJson(WorkoutHrSample instance) =>
+    <String, dynamic>{
+      'ts': const UtcDateTimeConverter().toJson(instance.at),
+      'hr': instance.hr,
+    };
+
 WorkoutSession _$WorkoutSessionFromJson(
   Map<String, dynamic> json,
 ) => WorkoutSession(
@@ -167,6 +179,11 @@ WorkoutSession _$WorkoutSessionFromJson(
           ?.map((e) => WorkoutTrackPoint.fromJson(e as Map<String, dynamic>))
           .toList() ??
       [],
+  hrSamples:
+      (json['hrSamples'] as List<dynamic>?)
+          ?.map((e) => WorkoutHrSample.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      [],
 );
 
 Map<String, dynamic> _$WorkoutSessionToJson(WorkoutSession instance) =>
@@ -191,6 +208,7 @@ Map<String, dynamic> _$WorkoutSessionToJson(WorkoutSession instance) =>
       'laps': instance.laps.map((e) => e.toJson()).toList(),
       'pauses': instance.pauses.map((e) => e.toJson()).toList(),
       'gps': instance.gps.map((e) => e.toJson()).toList(),
+      'hrSamples': instance.hrSamples.map((e) => e.toJson()).toList(),
     };
 
 const _$WorkoutSportFamilyEnumMap = {

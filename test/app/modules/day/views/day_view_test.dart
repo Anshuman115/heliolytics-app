@@ -6,6 +6,8 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/data/models/activity_metric.dart';
+import 'package:heliolytics/app/modules/day/views/day_activities_card.dart';
 import 'package:heliolytics/app/modules/day/views/day_view.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
@@ -60,6 +62,17 @@ Future<void> _pumpRouted(WidgetTester tester, DayViewFixture fixture) async {
           page: () => Text('steps ${Get.parameters[Routes.dayKeyParam]}'),
         ),
         GetPage<void>(name: Routes.goals, page: () => const Text('goals stub')),
+        GetPage<void>(
+          name: Routes.allWorkouts,
+          page: () => const Text('all workouts stub'),
+        ),
+        GetPage<void>(
+          name: Routes.activityDayPattern,
+          page: () => Text(
+            'activity ${Get.parameters[Routes.dayKeyParam]} '
+            '${(Get.arguments as ActivityMetric).title}',
+          ),
+        ),
       ],
     ),
   );
@@ -94,7 +107,7 @@ void main() {
     expect(find.text('KCAL'), findsOneWidget);
     expect(find.text('2,480'), findsOneWidget);
     expect(find.text('TODAY\'S ACTIVITIES'), findsOneWidget);
-    expect(find.text('All'), findsNothing);
+    expect(find.text('All'), findsOneWidget);
     expect(find.text('Outdoor Running'), findsOneWidget);
     expect(find.text('Workout · 7:10'), findsOneWidget);
     expect(find.text('42:18'), findsOneWidget);
@@ -279,6 +292,39 @@ void main() {
 
     expect(Get.currentRoute, Routes.goals);
     expect(find.text('goals stub'), findsOneWidget);
+  });
+
+  testWidgets('an activity row opens its activity page', (tester) async {
+    await _pumpRouted(tester, DayViewFixture()..loaded());
+
+    await tester.tap(find.text('Outdoor Running'));
+    await tester.pumpAndSettle();
+
+    expect(Get.currentRoute, Routes.activityDay(dayToday));
+    expect(find.text('activity $dayToday Outdoor Running'), findsOneWidget);
+  });
+
+  testWidgets('the count leaves room for All', (tester) async {
+    await _pump(tester, DayViewFixture()..loaded());
+
+    final card = find.byType(DayActivitiesCard);
+    final count = tester.getRect(
+      find.descendant(of: card, matching: find.text('2')),
+    );
+    final all = tester.getRect(
+      find.descendant(of: card, matching: find.text('All')),
+    );
+    expect(count.right, lessThan(all.left));
+  });
+
+  testWidgets('All opens All workouts', (tester) async {
+    await _pumpRouted(tester, DayViewFixture()..loaded());
+
+    await tester.tap(find.text('All'));
+    await tester.pumpAndSettle();
+
+    expect(Get.currentRoute, Routes.allWorkouts);
+    expect(find.text('all workouts stub'), findsOneWidget);
   });
 
   testWidgets('M and 6M redraw the load card from their own range', (

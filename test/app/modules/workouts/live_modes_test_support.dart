@@ -3,7 +3,6 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/sport.dart';
-import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/models/workout_session.dart';
 import 'package:heliolytics/app/data/models/workout_setup.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
@@ -37,7 +36,6 @@ class LiveModesFixture {
     required this.band,
     required this.setupStorage,
     required this.notes,
-    required this.profile,
     required this.recorder,
     required this.controller,
   });
@@ -49,13 +47,13 @@ class LiveModesFixture {
   final MockBandSessionService band;
   final MockWorkoutSetupStorage setupStorage;
   final MockNotesService notes;
-  final MockProfileService profile;
   final WorkoutRecorderService recorder;
   final LiveModesController controller;
 
   static LiveModesFixture create({
     String sportId = 'strength',
-    String? fixture,
+    WorkoutSeed? fixture,
+    bool startFails = false,
     WorkoutSetup? setup,
     int? bpm = 152,
     LiveHrPhase phase = LiveHrPhase.fresh,
@@ -65,13 +63,13 @@ class LiveModesFixture {
     bool notesFail = false,
     bool batteryFails = false,
     TestClock? clock,
+    void Function(String id, {bool local})? openSummary,
   }) {
     final liveHr = MockLiveHrService();
     final uploader = MockWorkoutSessionService();
     final band = MockBandSessionService();
     final setupStorage = MockWorkoutSetupStorage();
     final notes = MockNotesService();
-    final profile = MockProfileService();
     final time = clock ?? TestClock();
     final live = Rx<LiveHrState>(
       LiveHrState(
@@ -103,11 +101,13 @@ class LiveModesFixture {
       if (notesFail) throw StateError('notes unavailable');
       return dayNotes ?? liveModesNotes();
     });
-    when(() => profile.fetchProfile()).thenAnswer(
-      (_) async => UserProfileDetails(birthDate: DateTime.utc(1992, 6, 15)),
-    );
 
-    final recorder = recorderFor(time, uploader: uploader, fixture: fixture);
+    final recorder = recorderFor(
+      time,
+      uploader: uploader,
+      fixture: fixture,
+      failStart: startFails,
+    );
     final controller = LiveModesController(
       sport: sportById(sportId)!,
       recorder: recorder,
@@ -115,8 +115,8 @@ class LiveModesFixture {
       band: band,
       setupStorage: setupStorage,
       notes: notes,
-      profile: profile,
       now: () => time.now,
+      openSummary: openSummary,
     );
 
     return LiveModesFixture._(
@@ -127,7 +127,6 @@ class LiveModesFixture {
       band: band,
       setupStorage: setupStorage,
       notes: notes,
-      profile: profile,
       recorder: recorder,
       controller: controller,
     );

@@ -12,6 +12,7 @@ import 'package:heliolytics/app/data/services/storage/update_check_storage.dart'
 import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/app/modules/updates/controllers/updates_controller.dart';
 
+import '../../../support/hr_zones_support.dart';
 import '../../../support/memory_settings.dart';
 
 class MockReleaseService extends Mock implements ReleaseService {}
@@ -60,12 +61,28 @@ AppUpdateCapability capability({
 );
 
 /// A live workout the recorder reports, so the install waits for it.
-WorkoutRecording runningRecording() => WorkoutRecording(
-  session: WorkoutSession(
+WorkoutRecording runningRecording() => _recording(
+  WorkoutSession(
     sportId: 'run',
     state: WorkoutSessionState.recording,
     startedAt: DateTime.utc(2026, 12, 12, 6),
   ),
+);
+
+/// A workout that has ended: the recorder keeps it in memory, and an install
+/// does not wait for it.
+WorkoutRecording finishedRecording() => _recording(
+  WorkoutSession(
+    sportId: 'run',
+    state: WorkoutSessionState.finished,
+    startedAt: DateTime.utc(2026, 12, 12, 6),
+    endedAt: DateTime.utc(2026, 12, 12, 7),
+  ),
+);
+
+WorkoutRecording _recording(WorkoutSession session) => WorkoutRecording(
+  session: session,
+  zones: testHrZoneProfile,
   gpsAccuracyM: 4,
   findingGps: false,
   autoPauseAfter: const Duration(minutes: 8),

@@ -5,9 +5,12 @@ import 'package:heliolytics/app/data/models/workout_session.dart';
 import 'package:heliolytics/app/data/models/workout_setup.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
+import 'package:heliolytics/app/data/services/workouts/workout_live_glance.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_setup_storage.dart';
 import 'package:heliolytics/app/modules/live_glance/controllers/live_glance_controller.dart';
+
+import '../../../support/hr_zones_support.dart';
 
 class MockWorkoutRecorderService extends Mock
     implements WorkoutRecorderService {}
@@ -81,6 +84,7 @@ WorkoutRecording glanceRecording({
       elapsedSec: elapsedSec,
       pauses: pauses,
     ),
+    zones: testHrZoneProfile,
     gpsAccuracyM: gpsAccuracyM,
     findingGps: findingGps,
     autoPauseAfter: const Duration(seconds: 480),
@@ -123,6 +127,7 @@ class LiveGlanceFixture {
     WorkoutRecording? recording,
     GlanceClock? clock,
     int? bpm = 152,
+    WorkoutLiveGlanceService? glance,
     WorkoutSetup? setup = const WorkoutSetup(
       goal: DistanceGoal.distance,
       distanceM: 8000,
@@ -205,6 +210,7 @@ class LiveGlanceFixture {
       liveHr: liveHr,
       setupStorage: setupStorage,
       band: band,
+      glance: glance,
       now: () => time.now,
     );
 

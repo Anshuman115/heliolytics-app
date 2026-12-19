@@ -39,6 +39,7 @@ class ActivityPageBody extends StatelessWidget {
         children: [
           ActivityBar(
             onBack: controller.close,
+            onEdit: controller.openEdit,
             showEdit: switch (state) {
               ActivityState.noHr ||
               ActivityState.noZones ||

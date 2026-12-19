@@ -8,14 +8,13 @@ import 'package:mocktail/mocktail.dart';
 import 'package:heliolytics/app/core/theme/td_theme.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/data/models/workout_session.dart';
-import 'package:heliolytics/app/data/services/api/fixture_store.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
-import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/app/modules/live_glance/controllers/live_glance_controller.dart';
 import 'package:heliolytics/app/modules/live_glance/views/live_glance_capsule.dart';
 import 'package:heliolytics/app/modules/live_glance/views/live_glance_copy.dart';
 
 import '../../../../support/getx_test_helpers.dart';
+import '../../../../support/hr_zones_support.dart';
 import '../../workouts/live_distance_test_support.dart' as live_support;
 import '../live_glance_test_support.dart';
 
@@ -161,9 +160,9 @@ void main() {
       return invocation.positionalArguments[1] as WorkoutSession;
     });
     final now = DateTime.utc(2026, 12, 11, 9);
-    final recorder = WorkoutRecorderService(
+    final recorder = live_support.SeededRecorder(
       uploader: uploader,
-      fixtures: FixtureStore(bundle: live_support.bundledCapability()),
+      hrZones: resolvedHrZones(),
       now: () => now,
     );
     final liveHr = live_support.MockLiveHrService();

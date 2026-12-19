@@ -24,6 +24,14 @@ void main() {
     expect(allMetricsDayRoute(AllMetricId.distance, day), Routes.distance(day));
   });
 
+  test('the Floors and On your feet rows open their health pages', () {
+    expect(allMetricsDayRoute(AllMetricId.floors, day), Routes.floors(day));
+    expect(
+      allMetricsDayRoute(AllMetricId.onYourFeet, day),
+      Routes.onYourFeet(day),
+    );
+  });
+
   test('recovery opens Recovery and recovery time opens Time to recover', () {
     expect(allMetricsDayRoute(AllMetricId.recovery, day), Routes.recovery(day));
     expect(

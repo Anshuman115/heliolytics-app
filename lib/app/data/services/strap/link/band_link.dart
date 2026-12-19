@@ -432,7 +432,13 @@ class BandLink implements BandLinkPort {
       _fetcher!.onData(Uint8List.fromList(v));
     });
 
-    _liveHr = LiveHrStream(comms: _comms!, hrChar: _hrChar, log: log);
+    _liveHr = LiveHrStream(
+      comms: _comms!,
+      hrChar: _hrChar,
+      log: log,
+      usesSampleEndpoint: () =>
+          endpointList?.isListed(liveHrSampleEndpoint) == true,
+    );
     if (_hrChar != null) {
       log('✓ live HR char found');
     } else {
@@ -1117,6 +1123,7 @@ class BandLink implements BandLinkPort {
     }
 
     _liveHr?.onEndpointPayload(endpoint, payload);
+    if (endpoint == liveHrSampleEndpoint) return;
     final hex = payload.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
     log(
       '← endpoint 0x${endpoint.toRadixString(16).padLeft(4, '0')} '

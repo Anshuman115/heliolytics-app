@@ -1,16 +1,19 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/utils/sport_display.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/modules/day/controllers/day_controller.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 
-/// The day's activities card: the caption and count, and one row per
-/// activity. An empty day shows the outlined empty block instead.
+/// The day's activities card: the caption and count, the All entry, and one
+/// row per activity. An empty day shows the outlined empty block instead.
 class DayActivitiesCard extends StatelessWidget {
   const DayActivitiesCard({super.key, required this.controller});
 
@@ -33,6 +36,7 @@ class DayActivitiesCard extends StatelessWidget {
         spacing: TdSize.sp4,
         children: [
           Row(
+            spacing: TdSize.sp8,
             children: [
               Expanded(
                 child: Text(
@@ -56,6 +60,11 @@ class DayActivitiesCard extends StatelessWidget {
                   fontWeight: TdWeight.fwBold,
                   color: colors.mut,
                 ),
+              ),
+              TdPill(
+                label: 'All',
+                tone: PillTone.well,
+                onTap: () => Get.toNamed<void>(Routes.allWorkouts),
               ),
             ],
           ),
@@ -114,7 +123,11 @@ class DayActivitiesCard extends StatelessWidget {
             )
           else
             for (var i = 0; i < rows.length; i++)
-              _ActivityRow(row: rows[i], first: i == 0),
+              _ActivityRow(
+                row: rows[i],
+                first: i == 0,
+                onTap: () => controller.openActivityAt(i),
+              ),
         ],
       ),
     );
@@ -122,82 +135,95 @@ class DayActivitiesCard extends StatelessWidget {
 }
 
 class _ActivityRow extends StatelessWidget {
-  const _ActivityRow({required this.row, required this.first});
+  const _ActivityRow({
+    required this.row,
+    required this.first,
+    required this.onTap,
+  });
 
   final DayActivityRow row;
   final bool first;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: TdSize.sp6),
-      foregroundDecoration: first
-          ? null
-          : BoxDecoration(
-              border: Border(
-                top: BorderSide(color: colors.line, width: TdSize.sp1),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: TdSize.sp6),
+        foregroundDecoration: first
+            ? null
+            : BoxDecoration(
+                border: Border(
+                  top: BorderSide(color: colors.line, width: TdSize.sp1),
+                ),
+              ),
+        child: Row(
+          spacing: TdSize.sp10,
+          children: [
+            Container(
+              width: TdSize.sp40,
+              height: TdSize.sp40,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: colors.well,
+                borderRadius: BorderRadius.circular(TdSize.rLg),
+              ),
+              child: Icon(
+                sportIconFor(
+                  title: row.title,
+                  sportId: row.sportId,
+                  sportType: row.sportType,
+                ),
+                size: TdSize.sp20,
+                color: colors.acx,
               ),
             ),
-      child: Row(
-        spacing: TdSize.sp10,
-        children: [
-          Container(
-            width: TdSize.sp40,
-            height: TdSize.sp40,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: colors.well,
-              borderRadius: BorderRadius.circular(TdSize.rLg),
-            ),
-            child: Icon(
-              TdIcons.footprints,
-              size: TdSize.sp20,
-              color: colors.acx,
-            ),
-          ),
-          Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: TdSize.sp1,
-              children: [
-                Text(
-                  row.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsBodyLg,
-                    fontWeight: TdWeight.fwBold,
-                    color: colors.ink,
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: TdSize.sp1,
+                children: [
+                  Text(
+                    row.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: TdFont.fontSans,
+                      fontSize: TdSize.fsBodyLg,
+                      fontWeight: TdWeight.fwBold,
+                      color: colors.ink,
+                    ),
                   ),
-                ),
-                Text(
-                  '${_kindWord(row.kind)} · ${row.timeText}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsCaption,
-                    fontWeight: TdWeight.fwRegular,
-                    color: colors.mut,
+                  Text(
+                    '${_kindWord(row.kind)} · ${row.timeText}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: TdFont.fontSans,
+                      fontSize: TdSize.fsCaption,
+                      fontWeight: TdWeight.fwRegular,
+                      color: colors.mut,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          Text(
-            row.durationText,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsBody,
-              fontWeight: TdWeight.fwBold,
-              color: colors.ink,
+            Text(
+              row.durationText,
+              style: TextStyle(
+                fontFamily: TdFont.fontSans,
+                fontSize: TdSize.fsBody,
+                fontWeight: TdWeight.fwBold,
+                color: colors.ink,
+              ),
             ),
-          ),
-          Icon(TdIcons.chevronRight, size: TdSize.sp15, color: colors.dim),
-        ],
+            Icon(TdIcons.chevronRight, size: TdSize.sp15, color: colors.dim),
+          ],
+        ),
       ),
     );
   }

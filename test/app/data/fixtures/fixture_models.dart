@@ -10,22 +10,16 @@ import 'package:heliolytics/app/data/models/wear_segments.dart';
 import 'package:heliolytics/app/data/models/strap_battery_reminder.dart';
 import 'package:heliolytics/app/data/models/strap_off_body_reminder.dart';
 import 'package:heliolytics/app/data/models/strap_hr_alerts.dart';
-import 'package:heliolytics/app/data/models/activity_detail.dart';
 import 'package:heliolytics/app/data/models/nudges.dart';
 import 'package:heliolytics/app/data/models/energy.dart';
 import 'package:heliolytics/app/data/models/export_job.dart';
 import 'package:heliolytics/app/data/models/feedback.dart';
 import 'package:heliolytics/app/data/models/goals.dart';
-import 'package:heliolytics/app/data/models/distance_day.dart';
-import 'package:heliolytics/app/data/models/floors_day.dart';
 import 'package:heliolytics/app/data/models/habit_age_week.dart';
 import 'package:heliolytics/app/data/models/heart_points_day.dart';
-import 'package:heliolytics/app/data/models/on_your_feet_day.dart';
 import 'package:heliolytics/app/data/models/vo2_max_day.dart';
 import 'package:heliolytics/app/data/models/import_result.dart';
-import 'package:heliolytics/app/data/models/interval_plan.dart';
 import 'package:heliolytics/app/data/models/phone_alert_options.dart';
-import 'package:heliolytics/app/data/models/recovery_time.dart';
 import 'package:heliolytics/app/data/models/rewards.dart';
 import 'package:heliolytics/app/data/models/steps.dart';
 import 'package:heliolytics/app/data/models/strap_firmware.dart';
@@ -34,8 +28,6 @@ import 'package:heliolytics/app/data/models/strap_alarm_slots.dart';
 import 'package:heliolytics/app/data/models/strap_restart.dart';
 import 'package:heliolytics/app/data/models/strap_wake_alarm.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
-import 'package:heliolytics/app/data/models/workout_recording_seed.dart';
-import 'package:heliolytics/app/data/models/workout_session.dart';
 import 'package:heliolytics/app/data/models/zepp_sign_in.dart';
 
 /// Model factory for a bundled fixture: parses the fixture JSON into the app
@@ -117,14 +109,6 @@ final Map<String, FixtureModel> fixtureModels = {
     fromJson: BackupSaveStatus.fromJson,
     toJson: (model) => (model as BackupSaveStatus).toJson(),
   ),
-  'routes/activities-id': (
-    fromJson: ActivityDetail.fromJson,
-    toJson: (detail) => (detail as ActivityDetail).toJson(),
-  ),
-  'routes/recovery-time': (
-    fromJson: RecoveryTime.fromJson,
-    toJson: (model) => (model as RecoveryTime).toJson(),
-  ),
   'routes/energy': (
     fromJson: EnergyDay.fromJson,
     toJson: (model) => (model as EnergyDay).toJson(),
@@ -144,23 +128,6 @@ final Map<String, FixtureModel> fixtureModels = {
   'routes/nudges': (
     fromJson: Nudges.fromJson,
     toJson: (model) => (model as Nudges).toJson(),
-  ),
-  'routes/workout-plans': (
-    fromJson: (json) => [
-      for (final row in json['plans'] as List)
-        IntervalPlan.fromJson(Map<String, dynamic>.from(row as Map)),
-    ],
-    toJson: (model) => {
-      'plans': [for (final plan in model as List<IntervalPlan>) plan.toJson()],
-    },
-  ),
-  'capabilities/workout-recording': (
-    fromJson: WorkoutRecordingSeed.fromJson,
-    toJson: (seed) => (seed as WorkoutRecordingSeed).toJson(),
-  ),
-  'routes/workout-session': (
-    fromJson: WorkoutSession.fromJson,
-    toJson: (session) => (session as WorkoutSession).toJson(),
   ),
   'live/profile': (
     fromJson: UserProfileDetails.fromJson,
@@ -190,10 +157,6 @@ final Map<String, FixtureModel> fixtureModels = {
     fromJson: ActiveMinutesDay.fromJson,
     toJson: (model) => (model as ActiveMinutesDay).toJson(),
   ),
-  'routes/distance': (
-    fromJson: DistanceDay.fromJson,
-    toJson: (model) => (model as DistanceDay).toJson(),
-  ),
   'live/goals': (
     fromJson: Goals.fromJson,
     toJson: (model) => (model as Goals).toJson(),
@@ -209,14 +172,6 @@ final Map<String, FixtureModel> fixtureModels = {
   'routes/bests-kind': (
     fromJson: PersonalBest.fromJson,
     toJson: (model) => (model as PersonalBest).toJson(),
-  ),
-  'routes/floors': (
-    fromJson: FloorsDay.fromJson,
-    toJson: (model) => (model as FloorsDay).toJson(),
-  ),
-  'routes/on-your-feet': (
-    fromJson: OnYourFeetDay.fromJson,
-    toJson: (model) => (model as OnYourFeetDay).toJson(),
   ),
   'routes/export-job': (
     fromJson: ExportJob.fromJson,

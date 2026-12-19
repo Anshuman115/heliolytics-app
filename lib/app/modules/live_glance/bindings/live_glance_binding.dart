@@ -2,6 +2,7 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
+import 'package:heliolytics/app/data/services/workouts/workout_live_glance.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_setup_storage.dart';
 import 'package:heliolytics/app/modules/live_glance/controllers/live_glance_controller.dart';
@@ -21,5 +22,8 @@ class LiveGlanceBinding extends Bindings {
     liveHr: Get.find<LiveHrService>(),
     setupStorage: Get.find<WorkoutSetupStorage>(),
     band: Get.find<BandSessionService>(),
+    glance: Get.isRegistered<WorkoutLiveGlanceService>()
+        ? Get.find<WorkoutLiveGlanceService>()
+        : null,
   );
 }

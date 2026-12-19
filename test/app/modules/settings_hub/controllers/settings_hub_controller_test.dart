@@ -5,7 +5,9 @@ import 'package:mocktail/mocktail.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
+import 'package:heliolytics/app/core/utils/hr_zones.dart';
 import 'package:heliolytics/app/data/models/backup_status.dart';
+import 'package:heliolytics/app/data/models/hr_zones.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
@@ -13,6 +15,7 @@ import 'package:heliolytics/app/data/models/export_job.dart';
 import 'package:heliolytics/app/data/services/app/app_version_service.dart';
 import 'package:heliolytics/app/data/services/backup/backup_settings_storage.dart';
 import 'package:heliolytics/app/data/services/backup/export_service.dart';
+import 'package:heliolytics/app/data/services/health/hr_zones_service.dart';
 import 'package:heliolytics/app/data/services/profile/display_prefs_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/modules/settings_hub/controllers/settings_hub_controller.dart';
@@ -23,6 +26,8 @@ import '../../../../support/memory_settings.dart';
 class _MockProfile extends Mock implements ProfileService {}
 
 class _MockExports extends Mock implements ExportService {}
+
+class _MockHrZones extends Mock implements HrZonesService {}
 
 BackupSettingsStorage _goodSettings() {
   final storage = BackupSettingsStorage(testSettings);
@@ -62,6 +67,7 @@ final DateTime _now = DateTime.utc(2026, 12, 11, 9, 30);
 void main() {
   late _MockProfile profile;
   late _MockExports exports;
+  late _MockHrZones hrZones;
   late BackupSettingsStorage settings;
   late ConnectivityState connectivity;
   late DisplayPrefsService display;
@@ -70,9 +76,13 @@ void main() {
     display = DisplayPrefsService(testSettings);
     profile = _MockProfile();
     exports = _MockExports();
+    hrZones = _MockHrZones();
     settings = _goodSettings();
     connectivity = ConnectivityState();
     when(() => exports.status(any())).thenAnswer((_) async => _goodJob());
+    when(() => hrZones.resolve()).thenAnswer(
+      (_) async => const HrZoneProfile(maxHr: 185, source: MaxHrSource.manual),
+    );
   });
 
   Future<SettingsHubController> newController({
@@ -84,6 +94,7 @@ void main() {
     exports: exports,
     settings: settings,
     display: display,
+    hrZones: hrZones,
     additionalFixes: additionalFixes,
     now: () => _now,
   );
@@ -128,6 +139,25 @@ void main() {
     expect(controller.units, 'metric');
     expect(controller.timeFormat, '24h');
     expect(controller.weekStart, 'monday');
+  });
+
+  test('the Heart-rate zones row reads the provider profile', () async {
+    when(() => profile.fetchProfile()).thenAnswer((_) async => _details);
+    final controller = await newController();
+
+    await controller.load();
+
+    expect(controller.hrZones.value?.maxHr, 185);
+    expect(
+      SettingsHubCopy.heartRateZonesValue(controller.hrZones.value),
+      'Max 185 \u00b7 manual',
+    );
+    expect(
+      SettingsHubCopy.heartRateZonesValue(
+        const HrZoneProfile(maxHr: 190, source: MaxHrSource.fallback),
+      ),
+      'Max 190 \u00b7 default',
+    );
   });
 
   test('the About row reads the installed version', () async {

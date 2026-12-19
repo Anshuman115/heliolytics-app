@@ -156,6 +156,8 @@ void main() {
     expect(controller.isServed(AllMetricId.heartPoints), isFalse);
     expect(controller.isServed(AllMetricId.activeMinutes), isFalse);
     expect(controller.isServed(AllMetricId.distance), isFalse);
+    expect(controller.isServed(AllMetricId.floors), isFalse);
+    expect(controller.isServed(AllMetricId.onYourFeet), isFalse);
     expect(controller.valueFor(AllMetricId.energy), isNull);
     expect(controller.bandFor(AllMetricId.vo2Max), isNull);
     expect(controller.valueFor(AllMetricId.steps), '11,240');
@@ -179,6 +181,8 @@ void main() {
       AllMetricId.heartPoints,
       AllMetricId.activeMinutes,
       AllMetricId.distance,
+      AllMetricId.floors,
+      AllMetricId.onYourFeet,
     ]));
     expect(controller.valueFor(AllMetricId.energy), '64');
     expect(controller.valueFor(AllMetricId.recoveryTime), '9');
@@ -186,6 +190,18 @@ void main() {
     expect(controller.valueFor(AllMetricId.heartPoints), '38');
     expect(controller.valueFor(AllMetricId.activeMinutes), '46');
     expect(controller.valueFor(AllMetricId.distance), '8.4');
+    expect(controller.valueFor(AllMetricId.floors), '12');
+    expect(controller.valueFor(AllMetricId.onYourFeet), '9 h 40');
+  });
+
+  test('searching for floor finds the Floors row', () async {
+    final controller = AllMetricsFixture().put();
+    await controller.load();
+
+    controller.setQuery('floor');
+
+    expect(controller.visibleGroups, hasLength(1));
+    expect(controller.visibleGroups.single.rows, [AllMetricId.floors]);
   });
 
   test('the row values and bands match the OpenPencil frame', () async {
@@ -203,6 +219,8 @@ void main() {
     expect(controller.valueFor(AllMetricId.load), '12.4');
     expect(controller.valueFor(AllMetricId.activeMinutes), '46');
     expect(controller.valueFor(AllMetricId.distance), '8.4');
+    expect(controller.valueFor(AllMetricId.floors), '12');
+    expect(controller.valueFor(AllMetricId.onYourFeet), '9 h 40');
     expect(controller.valueFor(AllMetricId.heartRate), '68');
     expect(controller.valueFor(AllMetricId.skinTemp), '+0.1');
 
@@ -212,6 +230,8 @@ void main() {
     expect(controller.bandFor(AllMetricId.heartPoints), AllMetricBand.fair);
     expect(controller.bandFor(AllMetricId.load), AllMetricBand.fair);
     expect(controller.bandFor(AllMetricId.steps), AllMetricBand.good);
+    expect(controller.bandFor(AllMetricId.floors), AllMetricBand.good);
+    expect(controller.bandFor(AllMetricId.onYourFeet), AllMetricBand.good);
   });
 
   test('a missing day leaves values and bands empty', () async {

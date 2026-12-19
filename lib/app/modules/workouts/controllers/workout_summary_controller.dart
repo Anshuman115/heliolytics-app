@@ -3,17 +3,26 @@ import 'dart:async';
 import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
+import 'package:heliolytics/app/core/day_key.dart';
+import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
+import 'package:heliolytics/app/core/utils/sport_display.dart';
 import 'package:heliolytics/app/data/models/activity_detail.dart';
+import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
+import 'package:heliolytics/app/data/models/edit_workout_request.dart';
 import 'package:heliolytics/app/data/models/hr_sample.dart';
 import 'package:heliolytics/app/data/models/recovery_time_summary.dart';
 import 'package:heliolytics/app/data/models/sport.dart';
+import 'package:heliolytics/app/data/models/workout_session.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/recovery_time_summary_service.dart';
+import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
+import 'package:heliolytics/app/data/services/workouts/workout_track_math.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 
 /// The Workout summary states OpenPencil draws.
 enum WorkoutSummaryState {
@@ -27,6 +36,7 @@ enum WorkoutSummaryState {
   hiitRounds,
   mind,
   run,
+  notSaved,
 }
 
 /// The sets of one exercise, in the order the workout recorded them.
@@ -41,38 +51,56 @@ class WorkoutExerciseSets {
 /// Workouts › Workout summary: one workout's recorded detail.
 ///
 /// State priority, strongest first: loading while the first read runs;
-/// failed when the read threw and nothing good is loaded; offline while the
-/// phone is offline and this controller still holds the last good detail of
-/// this id; loadInfo while the Load info sheet is open; timeToRecover while
-/// the time to recover view is open; noHrReadings when the detail carries no
-/// heart rate at all; then the sport kind: strength when sets are present,
-/// HIIT rounds when rounds are present, mind for a mind and body sport, and
-/// run otherwise.
+/// failed when the read threw and nothing good is loaded; notSaved while the
+/// page shows the phone's copy of a workout the server has not saved yet;
+/// offline while the phone is offline and this controller still holds the
+/// last good detail of this id; loadInfo while the Load info sheet is open;
+/// timeToRecover while the time to recover view is open; noHrReadings when the
+/// detail carries no heart rate at all; then the sport kind: strength when
+/// sets are present, HIIT rounds when rounds are present, mind for a mind and
+/// body sport, and run otherwise.
 class WorkoutSummaryController extends GetxController {
   WorkoutSummaryController({
     required this.id,
+    this.localClientId,
+    WorkoutRecorderService? recorder,
     required ActivitiesService activities,
     required NotesService notes,
     required MetricSeriesService series,
     required RecoveryTimeSummaryService recovery,
     required ConnectivityState connectivity,
     DateTime Function()? now,
-  }) : _activities = activities,
+  }) : _recorder = recorder,
+       _serverId = localClientId == null ? id : null,
+       _activities = activities,
        _notes = notes,
        _series = series,
        _recovery = recovery,
        _connectivity = connectivity,
        _now = now ?? DateTime.now;
 
-  /// The activity id the page was opened for.
+  /// The server activity id the page was opened for; empty when the page was
+  /// opened for the phone's copy under [localClientId].
   final String id;
 
+  /// The client id of the phone's copy when the summary was opened for a
+  /// workout the server has not saved yet; null for a served activity.
+  final String? localClientId;
+
+  final WorkoutRecorderService? _recorder;
   final ActivitiesService _activities;
   final NotesService _notes;
   final MetricSeriesService _series;
   final RecoveryTimeSummaryService _recovery;
   final ConnectivityState _connectivity;
   final DateTime Function() _now;
+
+  /// The server id the summary reads. Null while the page shows the phone's
+  /// copy and the upload has not returned an id yet.
+  String? _serverId;
+
+  /// True while [detail] holds the phone's copy of the finished workout.
+  bool _localCopy = false;
 
   final status = LoadStatus.loading.obs;
   final detail = Rxn<ActivityDetail>();
@@ -81,15 +109,45 @@ class WorkoutSummaryController extends GetxController {
   final loadInfoOpen = false.obs;
   final timeToRecoverOpen = false.obs;
 
+  /// True while the toast under the page offers Undo for the deleted workout.
+  final deletedToast = false.obs;
+
+  String? _deletedId;
+  String? _deletedDayKey;
+  bool _deleteUndoUsed = false;
+  bool _deleteUndoing = false;
+  bool _deleteRouteOpen = false;
+  Timer? _deleteToastTimer;
+
+  /// True while the deleted toast still offers its one Undo.
+  bool get canUndoDelete =>
+      deletedToast.value && !_deleteUndoUsed && !_deleteUndoing;
+
   ActivityDetail? _lastGood;
   List<HeartRateSample> _mindSamples = const [];
   bool _mindSamplesFailed = false;
   int _generation = 0;
+  StreamSubscription<String>? _activityChanges;
 
   @override
   void onInit() {
     super.onInit();
+    _activityChanges = _activities.changes.listen((changed) {
+      final key = detail.value?.dayKey ?? _lastGood?.dayKey;
+      if (key == null || changed != key) return;
+      // The delete flow owns its own refresh: keep the last good workout
+      // under the Undo toast until the toast ends or Undo restores it.
+      if (_deleteRouteOpen || deletedToast.value) return;
+      unawaited(load());
+    });
     unawaited(load());
+  }
+
+  @override
+  void onClose() {
+    unawaited(_activityChanges?.cancel());
+    _deleteToastTimer?.cancel();
+    super.onClose();
   }
 
   /// Reads the workout detail and, in parallel, the day's hand notes. A mind
@@ -97,7 +155,8 @@ class WorkoutSummaryController extends GetxController {
   /// note read leaves the notes null; a failed series read leaves the mind
   /// heart rate values null; neither fails the screen. A failed detail read
   /// keeps the last good detail, so Retry and the offline state still have
-  /// something to show.
+  /// something to show. While the page holds the phone's copy the read comes
+  /// from the recorder or its storage instead of the server.
   Future<void> load() async {
     final generation = ++_generation;
     status.value = LoadStatus.loading;
@@ -107,9 +166,16 @@ class WorkoutSummaryController extends GetxController {
     _mindSamples = const [];
     _mindSamplesFailed = false;
 
+    final serverId = _serverId;
+    if (serverId == null) {
+      await _loadLocal(generation);
+      return;
+    }
+    _localCopy = false;
+
     final ActivityDetail loaded;
     try {
-      loaded = await _activities.fetchDetail(id);
+      loaded = await _activities.fetchDetail(serverId);
     } catch (_) {
       if (generation != _generation) return;
       status.value = LoadStatus.failed;
@@ -136,12 +202,13 @@ class WorkoutSummaryController extends GetxController {
     }
     final loaded = detail.value;
     if (loaded == null) return WorkoutSummaryState.failed;
+    if (_localCopy) return WorkoutSummaryState.notSaved;
     if (status.value == LoadStatus.failed) {
       return _connectivity.offline.value
           ? WorkoutSummaryState.offline
           : WorkoutSummaryState.failed;
     }
-    if (_connectivity.offline.value && loaded.id == id) {
+    if (_connectivity.offline.value && loaded.id == _serverId) {
       return WorkoutSummaryState.offline;
     }
     if (loadInfoOpen.value) return WorkoutSummaryState.loadInfo;
@@ -157,6 +224,116 @@ class WorkoutSummaryController extends GetxController {
     }
     if (_isMind(loaded)) return WorkoutSummaryState.mind;
     return WorkoutSummaryState.run;
+  }
+
+  /// Opens Edit workout to trim the recorded workout's times. The phone's
+  /// unsaved copy has no server row to edit.
+  void openEdit() {
+    final loaded = detail.value;
+    if (loaded == null || _localCopy) return;
+    Get.toNamed<void>(
+      Routes.editWorkout,
+      arguments: EditWorkoutRequest.trim(
+        id: loaded.id ?? id,
+        dayKey: loaded.dayKey,
+        start: loaded.startedAt,
+        end: loaded.endedAt,
+        recordedStart: loaded.originalStart,
+        recordedEnd: loaded.originalEnd,
+        samples: _mindSamples,
+      ),
+    );
+  }
+
+  /// Opens the delete confirm over the workout summary. A served workout
+  /// deletes on the server; the phone's copy is discarded and the summary
+  /// closes.
+  Future<void> openDelete() async {
+    final loaded = detail.value;
+    if (loaded == null) return;
+    final local = _localCopy;
+    final clientId = local ? localClientId : null;
+    if (local && clientId == null) return;
+    _deleteRouteOpen = true;
+    final result = await Get.toNamed<Object?>(
+      Routes.editWorkout,
+      arguments: EditWorkoutRequest.delete(
+        id: local ? null : (loaded.id ?? id),
+        localClientId: clientId,
+        dayKey: loaded.dayKey,
+      ),
+    );
+    _deleteRouteOpen = false;
+    if (result is EditWorkoutDeleted) {
+      _showDeletedToast(result);
+      return;
+    }
+    if (!local || clientId == null) return;
+    final recorder = _recorder;
+    if (recorder == null || recorder.localRecording(clientId) != null) return;
+    Get.back();
+  }
+
+  void _showDeletedToast(EditWorkoutDeleted deleted) {
+    _deleteToastTimer?.cancel();
+    _deletedId = deleted.id;
+    _deletedDayKey = deleted.dayKey;
+    _deleteUndoUsed = false;
+    deletedToast.value = true;
+    // The workout is gone once the toast ends: leave its page rather than
+    // reload an id the server no longer serves.
+    _deleteToastTimer = Timer(const Duration(seconds: 5), () {
+      deletedToast.value = false;
+      Get.back<void>();
+    });
+  }
+
+  /// Puts the deleted workout back once and refreshes the page.
+  Future<bool> undoDelete() async {
+    if (!canUndoDelete) return false;
+    final deletedId = _deletedId;
+    final deletedDay = _deletedDayKey;
+    if (deletedId == null || deletedDay == null) return false;
+    _deleteUndoUsed = true;
+    _deleteUndoing = true;
+    try {
+      await _activities.restoreActivity(deletedId);
+      _deleteToastTimer?.cancel();
+      deletedToast.value = false;
+      _deletedId = null;
+      _deletedDayKey = null;
+      _activities.markChanged(deletedDay);
+      await load();
+      return true;
+    } catch (error) {
+      AppLogger.instance.log(
+        'Workout delete undo failed',
+        tag: 'workouts',
+        error: error,
+      );
+      return false;
+    } finally {
+      _deleteUndoing = false;
+    }
+  }
+
+  /// Sends the phone's copy again. When the upload returns the server's id the
+  /// summary reloads from the server; a failed upload stays in the not-saved
+  /// state.
+  Future<void> retryUpload() async {
+    final recorder = _recorder;
+    final clientId = localClientId;
+    if (!_localCopy || recorder == null || clientId == null) return;
+    if (recorder.clientId != clientId) return;
+    final generation = _generation;
+    await recorder.retryUpload();
+    if (generation != _generation) return;
+    if (recorder.notSaved.value) return;
+    final serverId = recorder.current?.session.id;
+    if (serverId == null || serverId.isEmpty) return;
+    _serverId = serverId;
+    _localCopy = false;
+    await load();
   }
 
   /// Opens the Load info sheet.
@@ -176,8 +353,14 @@ class WorkoutSummaryController extends GetxController {
   /// The workout name: the served sport name, else the strap sport label.
   String get sportName => detail.value?.title ?? '';
 
+  /// The phone catalog sport id, when the row or detail carries one.
+  String? get sportId => detail.value?.sportId;
+
   /// The strap sport type; 223 is the strap's own logged movement.
   int? get sportType => detail.value?.sportType;
+
+  /// The sport family behind the workout, preferring [sportId].
+  SportFamily? get sportFamily => detail.value?.family;
 
   /// The screen's slot for the hand note: `workouts.summary.<state>`. The
   /// server writes the line; the phone only reads it.
@@ -402,16 +585,157 @@ class WorkoutSummaryController extends GetxController {
     }
   }
 
-  /// True for a mind and body sport: the catalog sport behind the strap type
-  /// is in the mindBody family.
-  bool _isMind(ActivityDetail loaded) {
-    final sport = sportForStrapType(loaded.sportType);
-    return sport?.family == SportFamily.mindBody;
-  }
+  /// True for a mind and body sport: the catalog sport behind [sportId] or
+  /// the strap type is in the mindBody family.
+  bool _isMind(ActivityDetail loaded) => activityIsMind(
+    title: loaded.title,
+    sportType: loaded.sportType,
+    sportId: loaded.sportId,
+  );
 
   /// True when the mind heart rate read failed.
   bool get mindSeriesFailed => _mindSamplesFailed;
 
   /// The injected clock, for the view's now based values.
   DateTime get now => _now();
+
+  // --- Phone copy ---------------------------------------------------------
+
+  /// Reads the finished workout from the recorder, or from its storage when
+  /// the recording already left memory, into the same detail shape the
+  /// server serves.
+  Future<void> _loadLocal(int generation) async {
+    final clientId = localClientId;
+    final recording = clientId == null
+        ? null
+        : _recorder?.localRecording(clientId);
+    if (generation != _generation) return;
+    if (recording == null) {
+      _localCopy = false;
+      status.value = LoadStatus.failed;
+      detail.value = _lastGood;
+      return;
+    }
+    final local = _localDetail(recording);
+    _localCopy = true;
+    detail.value = local;
+    status.value = LoadStatus.ready;
+    await _loadNotes(local.dayKey, generation);
+  }
+
+  ActivityDetail _localDetail(WorkoutRecording recording) {
+    final session = recording.session;
+    final startedAt = session.startedAt;
+    final endedAt = session.endedAt ?? startedAt;
+    return ActivityDetail(
+      kind: ActivityKind.workout,
+      dayKey: dayKeyFor(istWallClock(startedAt)),
+      startedAt: startedAt,
+      endedAt: endedAt,
+      durationSec:
+          session.elapsedSec ?? endedAt.difference(startedAt).inSeconds,
+      sportType: 0,
+      sportName: '',
+      sportId: session.sportId,
+      hasDetail: true,
+      distanceM: session.distanceM,
+      calories: recording.kcal,
+      avgHr: recording.avgBpm,
+      maxHr: recording.peakBpm,
+      zones: _localZones(recording),
+      splits: _localSplits(recording),
+      steps: session.steps,
+    );
+  }
+
+  List<ActivityZone> _localZones(WorkoutRecording recording) {
+    final seconds = recording.zoneSeconds.isNotEmpty
+        ? recording.zoneSeconds
+        : [for (final minutes in recording.zoneMinutes) minutes * 60];
+    if (seconds.isEmpty || seconds.every((value) => value <= 0)) {
+      return const <ActivityZone>[];
+    }
+    return [
+      for (var index = 0; index < seconds.length; index++)
+        ActivityZone(zone: index + 1, sec: seconds[index]),
+    ];
+  }
+
+  /// Full-kilometre splits from the phone's GPS points, with the zone of the
+  /// heart rate at each kilometre.
+  List<ActivitySplit> _localSplits(WorkoutRecording recording) {
+    final session = recording.session;
+    final points = session.gps;
+    final total = session.distanceM;
+    if (total == null || total < 1000 || points.length < 2) {
+      return const <ActivitySplit>[];
+    }
+    final fullKm = total ~/ 1000;
+    final track = <({DateTime at, double distanceM, int? hr})>[];
+    var cumulative = 0.0;
+    for (var index = 0; index < points.length; index++) {
+      final point = points[index];
+      final stored = point.distanceM;
+      if (stored != null) {
+        cumulative = stored.toDouble();
+      } else if (index > 0) {
+        final previous = points[index - 1];
+        cumulative += WorkoutTrackMath.haversineM(
+          lat1: previous.lat,
+          lng1: previous.lng,
+          lat2: point.lat,
+          lng2: point.lng,
+        );
+      }
+      track.add((at: point.at, distanceM: cumulative, hr: point.hr));
+    }
+    final splits = <ActivitySplit>[];
+    var km = 1;
+    var lastAt = track.first.at;
+    for (var index = 1; index < track.length && km <= fullKm; index++) {
+      final from = track[index - 1];
+      final to = track[index];
+      if (to.distanceM <= from.distanceM) continue;
+      while (km <= fullKm && km * 1000.0 <= to.distanceM) {
+        final target = km * 1000.0;
+        final fraction =
+            ((target - from.distanceM) / (to.distanceM - from.distanceM)).clamp(
+              0.0,
+              1.0,
+            );
+        final crossing = from.at.add(
+          Duration(
+            milliseconds: (to.at.difference(from.at).inMilliseconds * fraction)
+                .round(),
+          ),
+        );
+        final elapsed = crossing.difference(lastAt).inSeconds;
+        final hr = to.hr ?? from.hr ?? _nearestHr(session.hrSamples, crossing);
+        splits.add(
+          ActivitySplit(
+            km: km,
+            sec: elapsed < 0 ? 0 : elapsed,
+            zone: recording.zones.model.liveZoneOf(hr),
+          ),
+        );
+        lastAt = crossing;
+        km++;
+      }
+    }
+    return splits;
+  }
+
+  static int? _nearestHr(List<WorkoutHrSample> samples, DateTime at) {
+    if (samples.isEmpty) return null;
+    var best = samples.first;
+    var bestDiff = best.at.difference(at).inMilliseconds.abs();
+    for (final sample in samples) {
+      final diff = sample.at.difference(at).inMilliseconds.abs();
+      if (diff < bestDiff) {
+        best = sample;
+        bestDiff = diff;
+      }
+    }
+    return best.hr;
+  }
 }

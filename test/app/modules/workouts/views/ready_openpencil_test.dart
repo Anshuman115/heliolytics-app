@@ -38,5 +38,8 @@ void main() {
     '17-save-failed': () => _screen(ReadyScreenFixture.saveFailed()),
     '18-mind-and-body': () => _screen(ReadyScreenFixture.mind()),
     '19-hiit-every-minute': () => _screen(ReadyScreenFixture.hiitEveryMinute()),
+    '20-strap-battery-low': () => _screen(ReadyScreenFixture.strapBatteryLow()),
+    '21-plan-limit': () => _screen(ReadyScreenFixture.planLimit()),
+    '22-zones-edit': () => _screen(ReadyScreenFixture.zone()),
   });
 }

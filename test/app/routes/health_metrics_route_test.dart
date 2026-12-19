@@ -30,6 +30,7 @@ import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/energy_service.dart';
 import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
+import 'package:heliolytics/app/data/services/health/hr_zones_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
@@ -68,6 +69,7 @@ import 'package:heliolytics/app/routes/app_routes.dart';
 
 import '../core/support/component_harness.dart';
 import '../../support/getx_test_helpers.dart';
+import '../../support/hr_zones_support.dart';
 import '../../support/setup_state_support.dart';
 import '../../support/test_api_config.dart';
 import '../../support/memory_settings.dart';
@@ -166,17 +168,13 @@ class _StubHealthMetrics extends HealthMetricsService {
   }
 
   @override
-  Future<DistanceDay> fetchDistance(
-    String dayKey, {
-    bool allowFixture = true,
-  }) async {
+  Future<DistanceDay> fetchDistance(String dayKey) async {
     distanceFetched.add(dayKey);
     return DistanceDay(
       dayKey: dayKey,
-      totalM: 7340,
-      strideM: 0.72,
+      totalM: 8400,
       routeIds: const ['act_01J'],
-      hourly: const [DistanceHour(hour: 7, routeM: 5120, stepM: 340)],
+      hourly: const [DistanceHour(hour: 7, routeM: 5900)],
     );
   }
 
@@ -372,6 +370,7 @@ void main() {
       MetricSeriesService(testApiConfig),
     );
     Get.put<ActivitiesService>(_StubActivities());
+    Get.put<HrZonesService>(resolvedHrZones());
     Get.put(
       TrendsService(
         dailyMetrics: Get.find<DailyMetricsService>(),
@@ -616,7 +615,7 @@ void main() {
     final controller = Get.find<DistanceController>();
     expect(controller.dayKey.value, '2026-11-30');
     expect(controller.pageState, DistancePageState.fromRoute);
-    expect(controller.totalKm, 7.3);
+    expect(controller.totalKm, 8.4);
     expect(controller.routeActivity?.sportName, 'Outdoor Running');
     expect(healthMetrics.distanceFetched, ['2026-11-30']);
     expect(notes.fetched, ['2026-11-30']);

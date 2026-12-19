@@ -13,6 +13,7 @@ import 'package:heliolytics/app/data/services/app/app_update_capabilities_servic
 import 'package:heliolytics/app/data/services/app/app_version_service.dart';
 import 'package:heliolytics/app/data/services/app/release_service.dart';
 import 'package:heliolytics/app/data/services/storage/update_check_storage.dart';
+import 'package:heliolytics/app/data/models/workout_session.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
 
 /// The Updates states OpenPencil draws, strongest first, in the order
@@ -140,7 +141,6 @@ class UpdatesController extends GetxController {
     super.onClose();
   }
 
-
   /// Asks the server for the newest release.
   ///
   /// Single-flight: a call while one runs returns that run. Only the newest
@@ -227,7 +227,7 @@ class UpdatesController extends GetxController {
     _installing.value = false;
     _downloadedBytes.value = 0;
     try {
-      if (_recorder.recording.value != null) {
+      if (_workoutRunning(_recorder.recording.value)) {
         _waitingForWorkout.value = true;
         return;
       }
@@ -341,8 +341,13 @@ class UpdatesController extends GetxController {
   /// Stores the daily check switch.
   Future<void> setDaily(bool value) => _storage.setDaily(value);
 
+  /// The recorder keeps a finished workout in memory, so a recording that is
+  /// not finished is the only one an install has to wait for.
+  static bool _workoutRunning(WorkoutRecording? value) =>
+      value != null && value.session.state != WorkoutSessionState.finished;
+
   void _onRecordingChanged(WorkoutRecording? value) {
-    if (value == null && _waitingForWorkout.value) {
+    if (!_workoutRunning(value) && _waitingForWorkout.value) {
       _waitingForWorkout.value = false;
     }
   }

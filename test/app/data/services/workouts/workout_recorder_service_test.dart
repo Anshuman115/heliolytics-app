@@ -1,26 +1,31 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:heliolytics/app/core/utils/hr_zones.dart';
+import 'package:heliolytics/app/data/models/hr_zones.dart';
 import 'package:heliolytics/app/data/models/workout_session.dart';
-import 'package:heliolytics/app/data/services/api/fixture_store.dart';
+import 'package:heliolytics/app/data/services/health/activities_service.dart';
+import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
 
 import '../../../modules/workouts/live_distance_test_support.dart';
-import '../../../../support/memory_asset_bundle.dart';
+import '../../../../support/hr_zones_support.dart';
 
-WorkoutRecorderService _recorder(
+class _MockActivities extends Mock implements ActivitiesService {}
+
+/// A recorder that starts every workout part way through, with the values a
+/// test gives.
+SeededRecorder _recorder(
   TestClock clock, {
-  String? fixture,
+  WorkoutSeed? fixture,
   MockWorkoutSessionService? uploader,
-}) => WorkoutRecorderService(
+}) => SeededRecorder(
   uploader: uploader ?? acceptingUploader(),
-  fixtures: FixtureStore(
-    bundle: fixture == null
-        ? bundledCapability()
-        : MemoryAssetBundle({liveCapabilityAsset: fixture}),
-  ),
+  hrZones: resolvedHrZones(),
+  seed: fixture ?? recordingFixture(),
   now: () => clock.now,
 );
 
@@ -28,7 +33,7 @@ void main() {
   setUpAll(() => registerFallbackValue(liveFallbackSession()));
 
   group('start', () {
-    test('seeds the workout from the capability fixture', () async {
+    test('a seeded test workout keeps its start time, laps and route', () async {
       final clock = TestClock();
       final service = _recorder(clock);
       final recording = await service.start('run');
@@ -43,136 +48,126 @@ void main() {
       );
       expect(session.elapsedSec, 1476);
       expect(session.distanceM, 4320);
-      expect(session.paceSecPerKm, 342);
-      expect(session.steps, 3020);
-      expect(recording.gpsAccuracyM, 4);
-      expect(recording.findingGps, isFalse);
-      expect(recording.avgPaceSecPerKm, 341);
+      expect(session.laps, hasLength(3));
+      expect(session.gps, hasLength(6));
       expect(recording.avgBpm, 148);
       expect(recording.kcal, 238);
-      expect(recording.estimateDistanceM, 4300);
-      expect(recording.estimatePaceSecPerKm, 350);
-      expect(recording.autoPauseAfter, const Duration(seconds: 480));
       expect(
         recording.stillSince,
         clock.now.subtract(const Duration(seconds: 482)),
       );
     });
 
-    test('seeds the completed laps from their lengths', () async {
-      final clock = TestClock();
-      final service = _recorder(clock);
-      final session = (await service.start('run')).session;
-
-      expect(session.laps.map((lap) => lap.n), [1, 2, 3]);
-      expect(session.laps.map((lap) => lap.at), [
-        clock.now.subtract(const Duration(seconds: 994)),
-        clock.now.subtract(const Duration(seconds: 523)),
-        clock.now.subtract(const Duration(seconds: 60)),
-      ]);
-    });
-
-    test('seeds the route from the track points', () async {
-      final clock = TestClock();
-      final service = _recorder(clock);
-      final session = (await service.start('run')).session;
-
-      expect(session.gps, hasLength(6));
-      expect(session.gps.first.at, session.startedAt);
-      expect(session.gps.first.lat, 12.9710);
-      expect(session.gps.first.lng, 77.5940);
-      expect(session.gps.first.accM, 4);
-      expect(
-        session.gps.last.at,
-        session.startedAt.add(const Duration(seconds: 1470)),
-      );
-    });
-
-    test('finding a fix hides distance, steps and the route', () async {
-      final clock = TestClock();
-      final service = _recorder(
-        clock,
-        fixture: recordingFixture(finding: true),
-      );
-      final recording = await service.start('run');
-      final session = recording.session;
-
-      expect(recording.findingGps, isTrue);
-      expect(recording.gpsAccuracyM, isNull);
-      expect(recording.stillSince, isNull);
-      expect(recording.avgPaceSecPerKm, isNull);
-      expect(recording.avgBpm, 141);
-      expect(recording.kcal, isNull);
-      expect(session.elapsedSec, 42);
-      expect(
-        session.startedAt,
-        clock.now.subtract(const Duration(seconds: 42)),
-      );
-      expect(session.distanceM, isNull);
-      expect(session.paceSecPerKm, isNull);
-      expect(session.steps, isNull);
-      expect(session.laps, isEmpty);
-      expect(session.gps, isEmpty);
-    });
-
-    test('seeds the mode values from the capability fixture', () async {
-      final clock = TestClock();
-      final recording = await _recorder(clock).start('strength');
-      final session = recording.session;
-      final startedAt = clock.now.subtract(const Duration(seconds: 1476));
-
-      expect(session.sportFamily, WorkoutSportFamily.strength);
-      expect(recording.startBpm, 76);
-      expect(recording.peakBpm, 176);
-      expect(recording.zoneMinutes, [1, 3, 12, 7, 2]);
-      expect(recording.exercise, 'Bench press');
-      expect(session.effort, 3);
-      expect(session.peakHrByRound.map((peak) => peak.bpm), [
-        162,
-        168,
-        172,
-        176,
-      ]);
-      expect(session.events.map((event) => event.type), [
-        WorkoutEventType.rep,
-        WorkoutEventType.rep,
-        WorkoutEventType.set,
-        WorkoutEventType.set,
-        WorkoutEventType.round,
-        WorkoutEventType.round,
-        WorkoutEventType.round,
-        WorkoutEventType.round,
-        WorkoutEventType.period,
-      ]);
-
-      final set = session.events[2];
-      expect(set.n, 1);
-      expect(set.reps, 10);
-      expect(set.kg, 60);
-      expect(set.durationSec, 48);
-      expect(set.at, startedAt.add(const Duration(seconds: 48)));
-    });
-
-    test('leaves out a mark the session has not reached yet', () async {
-      final clock = TestClock();
-      final recording = await _recorder(
-        clock,
-        fixture: recordingFixture(finding: true),
-      ).start('run');
-
-      expect(recording.session.events.map((event) => event.type), [
-        WorkoutEventType.period,
-      ]);
-    });
-
-    test('throws when the capability fixture is missing', () async {
-      final service = WorkoutRecorderService(
+    test('starting asks for the strap heart rate', () async {
+      final liveHr = MockLiveHrService();
+      final live = Rx<LiveHrState>(const LiveHrState());
+      when(() => liveHr.state).thenReturn(live);
+      when(() => liveHr.startMonitoring()).thenAnswer((_) async {});
+      when(() => liveHr.stopMonitoring()).thenAnswer((_) async {});
+      final service = SeededRecorder(
         uploader: acceptingUploader(),
-        fixtures: FixtureStore(bundle: MemoryAssetBundle({})),
+        hrZones: resolvedHrZones(),
+        liveHr: liveHr,
         now: () => DateTime.utc(2026, 12, 11, 9),
       );
 
-      await expectLater(service.start('run'), throwsA(anything));
+      await service.start('strength');
+
+      verify(() => liveHr.startMonitoring()).called(1);
+    });
+
+    test('a GPS sport with outdoor off never asks for or records GPS', () async {
+      final clock = TestClock();
+      final positions = FakeWorkoutPositionSource();
+      final steps = FakeWorkoutStepSource();
+      final service = WorkoutRecorderService(
+        uploader: acceptingUploader(),
+        hrZones: resolvedHrZones(),
+        positionSource: positions,
+        stepSource: steps,
+        now: () => clock.now,
+      );
+
+      final started = await service.start('run', outdoor: false);
+      await pumpEventQueue();
+
+      expect(started.outdoor, isFalse);
+      expect(started.findingGps, isFalse);
+      expect(positions.permissionRequests, 0);
+      expect(positions.positionSubscriptions, 0);
+
+      steps.add(0);
+      await pumpEventQueue();
+      clock.advance(const Duration(seconds: 30));
+      steps.add(1000);
+      await pumpEventQueue();
+
+      expect(service.current?.session.steps, 1000);
+      expect(service.current?.session.distanceM, 780);
+      expect(service.current?.estimateDistanceM, 780);
+      expect(service.current?.session.paceSecPerKm, isNotNull);
+      expect(service.current?.findingGps, isFalse);
+    });
+  });
+
+  group('zones', () {
+    test('a workout keeps the maximum and starts it began with', () async {
+      final clock = TestClock();
+      final provider = resolvedHrZones(
+        const HrZoneProfile(
+          maxHr: 185,
+          source: MaxHrSource.manual,
+          revision: 3,
+          fromServer: true,
+        ),
+      );
+      final service = WorkoutRecorderService(
+        uploader: acceptingUploader(),
+        hrZones: provider,
+        positionSource: FakeWorkoutPositionSource(),
+        stepSource: FakeWorkoutStepSource(),
+        now: () => clock.now,
+      );
+
+      final started = await service.start('run');
+      when(provider.resolve).thenAnswer(
+        (_) async => const HrZoneProfile(
+          maxHr: 200,
+          source: MaxHrSource.manual,
+          revision: 4,
+          fromServer: true,
+        ),
+      );
+      await service.lap();
+      await service.pause();
+      await service.resume();
+
+      expect(started.zones.maxHr, 185);
+      expect(service.current?.zones.maxHr, 185);
+      expect(service.current?.zones.revision, 3);
+      verify(provider.resolve).called(1);
+    });
+
+    test('the next workout takes the changed profile', () async {
+      final clock = TestClock();
+      final provider = resolvedHrZones();
+      final service = WorkoutRecorderService(
+        uploader: acceptingUploader(),
+        hrZones: provider,
+        positionSource: FakeWorkoutPositionSource(),
+        stepSource: FakeWorkoutStepSource(),
+        now: () => clock.now,
+      );
+      await service.start('run');
+      await service.stop();
+      when(provider.resolve).thenAnswer(
+        (_) async =>
+            const HrZoneProfile(maxHr: 200, source: MaxHrSource.manual),
+      );
+
+      final next = await service.start('run');
+
+      expect(next.zones.maxHr, 200);
     });
   });
 
@@ -604,6 +599,51 @@ void main() {
 
       second.complete(service.session!);
       await Future.wait<void>([one, two]);
+    });
+
+    test('a successful end upload marks the workout day changed', () async {
+      final clock = TestClock();
+      final activities = _MockActivities();
+      final service = WorkoutRecorderService(
+        uploader: acceptingUploader(),
+        hrZones: resolvedHrZones(),
+        positionSource: FakeWorkoutPositionSource(),
+        stepSource: FakeWorkoutStepSource(),
+        activities: activities,
+        now: () => clock.now,
+      );
+      await service.start('run');
+
+      await service.stop();
+
+      verify(() => activities.markChanged('2026-12-11')).called(1);
+    });
+
+    test('a retry upload marks the day changed only once it lands', () async {
+      final clock = TestClock();
+      final activities = _MockActivities();
+      var failures = 1;
+      final uploader = MockWorkoutSessionService();
+      when(() => uploader.upsert(any(), any())).thenAnswer((invocation) async {
+        if (failures-- > 0) throw StateError('upload unavailable');
+        return invocation.positionalArguments[1] as WorkoutSession;
+      });
+      final service = WorkoutRecorderService(
+        uploader: uploader,
+        hrZones: resolvedHrZones(),
+        positionSource: FakeWorkoutPositionSource(),
+        stepSource: FakeWorkoutStepSource(),
+        activities: activities,
+        now: () => clock.now,
+      );
+      await service.start('run');
+
+      await service.stop();
+      verifyNever(() => activities.markChanged(any()));
+
+      await service.retryUpload();
+
+      verify(() => activities.markChanged('2026-12-11')).called(1);
     });
   });
 }

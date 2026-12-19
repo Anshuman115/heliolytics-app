@@ -98,10 +98,7 @@ class LiveModesView extends GetView<LiveModesController> {
     return switch (frame) {
       LiveModesState.runIntervals => LiveModesHero(
         caption: LiveModesCopy.repCaption(controller.currentRep),
-        chip: _ZoneChip(
-          label: LiveModesCopy.zoneChip(controller.bpm, controller.zone),
-          accent: true,
-        ),
+        chip: _zoneChip(accent: true),
         value: LiveModesCopy.metres(controller.repDistanceLeftM),
         unit: LiveModesCopy.metresUnit,
         foot: LiveModesCopy.repPace(
@@ -148,10 +145,7 @@ class LiveModesView extends GetView<LiveModesController> {
           controller.currentSet,
           controller.setsTotal ?? 0,
         ),
-        chip: _ZoneChip(
-          label: LiveModesCopy.zoneChip(controller.bpm, controller.zone),
-          accent: false,
-        ),
+        chip: _zoneChip(accent: false),
         value: LiveModesCopy.clock(controller.setElapsedSec),
         foot: LiveModesCopy.restAfterText(controller.setRestSec),
         note: note,
@@ -163,10 +157,7 @@ class LiveModesView extends GetView<LiveModesController> {
           controller.periodSplit,
           controller.periodCount,
         ),
-        chip: _ZoneChip(
-          label: LiveModesCopy.zoneChip(controller.bpm, controller.zone),
-          accent: false,
-        ),
+        chip: _zoneChip(accent: false),
         value: LiveModesCopy.clock(controller.elapsedSec),
         foot: LiveModesCopy.periodLeft(
           LiveModesCopy.clock(controller.periodLeftSec),
@@ -195,14 +186,21 @@ class LiveModesView extends GetView<LiveModesController> {
     };
   }
 
+  /// The heart chip with its zone, or none while the heart rate is not live.
+  Widget? _zoneChip({required bool accent}) {
+    final bpm = controller.liveBpm;
+    if (bpm == null) return null;
+    return _ZoneChip(
+      label: LiveModesCopy.zoneChip(bpm, controller.zone),
+      accent: accent,
+    );
+  }
+
   Widget _hiitHero(String? note) {
     final resting = controller.hiitRestLeftSec > 0;
     return LiveModesHero(
       caption: resting ? LiveModesCopy.restSeconds : LiveModesCopy.workSeconds,
-      chip: _ZoneChip(
-        label: LiveModesCopy.zoneChip(controller.bpm, controller.zone),
-        accent: !resting,
-      ),
+      chip: _zoneChip(accent: !resting),
       value: LiveModesCopy.count(
         resting ? controller.hiitRestLeftSec : controller.hiitWorkLeftSec,
       ),

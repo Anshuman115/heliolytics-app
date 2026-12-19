@@ -147,6 +147,10 @@ import 'package:heliolytics/app/modules/health_metrics/views/vo2_max_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/steps_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/breathing_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/your_normal_view.dart';
+import 'package:heliolytics/app/modules/all_workouts/bindings/all_workouts_binding.dart';
+import 'package:heliolytics/app/modules/all_workouts/views/all_workouts_view.dart';
+import 'package:heliolytics/app/modules/edit_workout/bindings/edit_workout_binding.dart';
+import 'package:heliolytics/app/modules/edit_workout/views/edit_workout_view.dart';
 import 'package:heliolytics/app/modules/workouts/bindings/live_distance_binding.dart';
 import 'package:heliolytics/app/modules/workouts/bindings/live_modes_binding.dart';
 import 'package:heliolytics/app/modules/workouts/bindings/ready_binding.dart';
@@ -157,6 +161,8 @@ import 'package:heliolytics/app/modules/workouts/views/live_modes_view.dart';
 import 'package:heliolytics/app/modules/workouts/views/ready_view.dart';
 import 'package:heliolytics/app/modules/workouts/views/sport_chooser_view.dart';
 import 'package:heliolytics/app/modules/workouts/views/workout_summary_view.dart';
+import 'package:heliolytics/app/modules/hr_zones/bindings/hr_zones_binding.dart';
+import 'package:heliolytics/app/modules/hr_zones/views/hr_zones_view.dart';
 import 'package:heliolytics/app/modules/sleep_edit/bindings/adjust_sleep_binding.dart';
 import 'package:heliolytics/app/modules/sleep_edit/bindings/delete_sleep_binding.dart';
 import 'package:heliolytics/app/modules/sleep_edit/views/adjust_sleep_view.dart';
@@ -359,6 +365,11 @@ abstract final class AppPages {
       binding: ActivityBinding(),
     ),
     _page(
+      Routes.workoutSummaryLocalPattern,
+      () => const WorkoutSummaryView(),
+      binding: WorkoutSummaryBinding(),
+    ),
+    _page(
       Routes.workoutSummaryPattern,
       () => const WorkoutSummaryView(),
       binding: WorkoutSummaryBinding(),
@@ -491,6 +502,27 @@ abstract final class AppPages {
       binding: BadgesBinding(),
     ),
     _page(
+      Routes.allWorkouts,
+      () => const AllWorkoutsView(),
+      binding: AllWorkoutsBinding(),
+    ),
+    // The edit sheets are drawn over the page they were opened from, so the
+    // route keeps the page beneath it alive and adds no transition.
+    GetPage<void>(
+      name: Routes.editWorkout,
+      page: () => const EditWorkoutView(),
+      binding: EditWorkoutBinding(),
+      opaque: false,
+      transition: Transition.noTransition,
+      // A full-screen dialog keeps the page beneath from playing its exit
+      // transition, which on Android fades it out and leaves a bare scrim.
+      fullscreenDialog: true,
+      middlewares: [
+        SetupGateMiddleware(),
+        RouteParamsMiddleware(Routes.editWorkout),
+      ],
+    ),
+    _page(
       Routes.workoutSportChooser,
       () => const SportChooserView(),
       binding: SportChooserBinding(),
@@ -509,6 +541,11 @@ abstract final class AppPages {
       Routes.workoutLiveModes,
       () => const LiveModesView(),
       binding: LiveModesBinding(),
+    ),
+    _page(
+      Routes.hrZones,
+      () => const HrZonesView(),
+      binding: HrZonesBinding(),
     ),
     _page(
       Routes.authKey,

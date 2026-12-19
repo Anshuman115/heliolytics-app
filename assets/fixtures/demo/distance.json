@@ -1,24 +1,88 @@
 {
  "dayKey": "2026-12-06",
- "totalM": 7340,
+ "totalM": 8400,
  "hourly": [
   {
+   "hour": 6,
+   "routeM": 0,
+   "strapM": 166
+  },
+  {
    "hour": 7,
-   "routeM": 5120,
-   "stepM": 340
+   "routeM": 5900,
+   "strapM": 0
+  },
+  {
+   "hour": 8,
+   "routeM": 0,
+   "strapM": 166
+  },
+  {
+   "hour": 9,
+   "routeM": 0,
+   "strapM": 166
+  },
+  {
+   "hour": 10,
+   "routeM": 0,
+   "strapM": 166
+  },
+  {
+   "hour": 11,
+   "routeM": 0,
+   "strapM": 166
+  },
+  {
+   "hour": 12,
+   "routeM": 0,
+   "strapM": 166
+  },
+  {
+   "hour": 13,
+   "routeM": 0,
+   "strapM": 166
+  },
+  {
+   "hour": 14,
+   "routeM": 0,
+   "strapM": 166
+  },
+  {
+   "hour": 15,
+   "routeM": 0,
+   "strapM": 166
+  },
+  {
+   "hour": 16,
+   "routeM": 0,
+   "strapM": 166
+  },
+  {
+   "hour": 17,
+   "routeM": 0,
+   "strapM": 166
   },
   {
    "hour": 18,
    "routeM": 0,
-   "stepM": 620
+   "strapM": 176
   },
   {
    "hour": 19,
    "routeM": 0,
-   "stepM": 1260
+   "strapM": 166
+  },
+  {
+   "hour": 20,
+   "routeM": 0,
+   "strapM": 166
+  },
+  {
+   "hour": 21,
+   "routeM": 0,
+   "strapM": 166
   }
  ],
- "strideM": 0.72,
  "routeIds": [
   "act_01J"
  ],
@@ -170,7 +234,7 @@
   },
   {
    "dayKey": "2026-12-06",
-   "m": 7340,
+   "m": 8400,
    "classification": "long"
   }
  ]

@@ -10,8 +10,10 @@ import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/distance_day.dart';
 import 'package:heliolytics/app/data/models/energy.dart';
+import 'package:heliolytics/app/data/models/floors_day.dart';
 import 'package:heliolytics/app/data/models/heart_points_day.dart';
 import 'package:heliolytics/app/data/models/hr_detail.dart';
+import 'package:heliolytics/app/data/models/on_your_feet_day.dart';
 import 'package:heliolytics/app/data/models/recovery_time.dart';
 import 'package:heliolytics/app/data/models/regularity_day.dart';
 import 'package:heliolytics/app/data/models/vo2_max_day.dart';
@@ -66,6 +68,11 @@ AllMetricsDay openPencilAllMetricsDay() => const AllMetricsDay(
     vigorous: 8,
   ),
   distance: DistanceDay(dayKey: allMetricsDayKey, totalM: 8400),
+  floors: FloorsDay(dayKey: allMetricsDayKey, total: 12),
+  onYourFeet: OnYourFeetDay(
+    dayKey: allMetricsDayKey,
+    totals: OnYourFeetTotals(onFeetMin: 580),
+  ),
 );
 
 /// One screen's worth of stubbed reads, with the switches the OpenPencil states need.

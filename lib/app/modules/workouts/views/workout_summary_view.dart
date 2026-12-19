@@ -1,8 +1,11 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
@@ -21,6 +24,9 @@ class WorkoutSummaryView extends GetView<WorkoutSummaryController> {
   Widget build(BuildContext context) {
     return Obx(() {
       final state = controller.state;
+      // Reading the note here keeps the handwritten line tracked when the
+      // day notes answer after the detail.
+      final note = controller.note;
       // The sheets sit outside TdScreen's Scaffold: the Material gives their text the theme's style instead of the debug underline.
       return Material(
         type: MaterialType.transparency,
@@ -35,6 +41,7 @@ class WorkoutSummaryView extends GetView<WorkoutSummaryController> {
                   WorkoutSummaryBar(
                     title: _title(state),
                     onBack: _back,
+                    onEdit: controller.openEdit,
                     showEdit:
                         state == WorkoutSummaryState.strength ||
                         state == WorkoutSummaryState.mind ||
@@ -45,12 +52,34 @@ class WorkoutSummaryView extends GetView<WorkoutSummaryController> {
                   else if (state == WorkoutSummaryState.failed)
                     WorkoutSummaryFailed(controller: controller)
                   else
-                    WorkoutSummaryContent(controller: controller, state: state),
+                    WorkoutSummaryContent(
+                      controller: controller,
+                      state: state,
+                      note: note,
+                    ),
                 ],
               ),
             ),
             if (state == WorkoutSummaryState.loadInfo)
               WorkoutLoadInfoSheet(onClose: controller.closeLoadInfo),
+            if (controller.deletedToast.value)
+              Positioned(
+                left: TdSize.sp16,
+                right: TdSize.sp16,
+                bottom: TdSize.sp22,
+                child: TdToast(
+                  icon: TdIcons.check,
+                  label: WorkoutSummaryCopy.deletedToast,
+                  action: controller.canUndoDelete
+                      ? TdPill(
+                          label: WorkoutSummaryCopy.undo,
+                          fillColor: context.td.bg,
+                          labelColor: context.td.ink,
+                          onTap: () => unawaited(controller.undoDelete()),
+                        )
+                      : null,
+                ),
+              ),
           ],
         ),
       );
@@ -64,6 +93,7 @@ class WorkoutSummaryView extends GetView<WorkoutSummaryController> {
     WorkoutSummaryState.hiitRounds ||
     WorkoutSummaryState.timeToRecover ||
     WorkoutSummaryState.offline ||
+    WorkoutSummaryState.notSaved ||
     WorkoutSummaryState.loadInfo => WorkoutSummaryCopy.titleDone,
     _ => WorkoutSummaryCopy.title,
   };
@@ -71,16 +101,18 @@ class WorkoutSummaryView extends GetView<WorkoutSummaryController> {
   /// The actions OpenPencil pins under the scroll: Done on a finished workout, and
   /// Delete on every frame that carries a workout.
   Widget? _bottom(WorkoutSummaryState state) {
-    final delete = const TdButton(
+    final delete = TdButton(
       label: WorkoutSummaryCopy.deleteWorkout,
       icon: TdIcons.trash2,
       kind: ButtonKind.secondary,
+      onPressed: controller.openDelete,
     );
     return switch (state) {
       WorkoutSummaryState.run ||
       WorkoutSummaryState.hiitRounds ||
       WorkoutSummaryState.timeToRecover ||
-      WorkoutSummaryState.offline => Column(
+      WorkoutSummaryState.offline ||
+      WorkoutSummaryState.notSaved => Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp10,

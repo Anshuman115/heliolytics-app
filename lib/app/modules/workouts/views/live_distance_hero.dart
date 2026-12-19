@@ -71,8 +71,10 @@ class LiveDistanceHero extends StatelessWidget {
             controller.bpm,
             controller.pauseHrDropBpm,
           )
-        : LiveDistanceCopy.zoneChip(controller.bpm ?? 0, controller.zone);
-    final showZone = controller.bpm != null;
+        : LiveDistanceCopy.zoneChip(controller.liveBpm ?? 0, controller.zone);
+    final showZone = paused
+        ? controller.bpm != null
+        : controller.liveBpm != null;
     return TdCard(
       height: map ? _mapHeight : _regularHeight,
       padding: const EdgeInsets.symmetric(

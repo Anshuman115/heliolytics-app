@@ -167,13 +167,10 @@ abstract final class LiveModesCopy {
   static String count(int? value) => value == null ? empty : '$value';
 
   /// `164 · Z4`, or the bare number when no zone is known.
-  static String zoneChip(int? bpm, int? zone) {
-    if (bpm == null) return '$empty $bpm';
-    return zone == null
-        ? '$bpm'
-        : '$bpm$separator'
-              'Z$zone';
-  }
+  static String zoneChip(int bpm, int? zone) => zone == null
+      ? '$bpm'
+      : '$bpm$separator'
+            'Z$zone';
 
   /// `118 · down 38`, the rest frame's chip.
   static String heartDrop(int? bpm, int? drop) {

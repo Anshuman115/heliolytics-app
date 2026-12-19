@@ -258,14 +258,16 @@ class _ReadySaveSheetState extends State<ReadySaveSheet> {
     final colors = context.td;
     final controller = widget.controller;
     final stage = controller.saveStage.value;
+    final limit =
+        stage == ReadySaveStage.naming && controller.planLimitReached;
     final meters = controller.intervalRepDistanceM ?? 0;
     return Container(
-      height: 268,
-      padding: const EdgeInsets.fromLTRB(
+      height: limit ? 265 : 268,
+      padding: EdgeInsets.fromLTRB(
         TdSize.sp18,
         TdSize.sp10,
         TdSize.sp18,
-        TdSize.sp32,
+        limit ? TdSize.sp16 : TdSize.sp32,
       ),
       decoration: BoxDecoration(
         color: colors.card,
@@ -373,7 +375,34 @@ class _ReadySaveSheetState extends State<ReadySaveSheet> {
             ),
           ),
           const SizedBox(height: TdSize.sp12),
-          if (stage == ReadySaveStage.failed)
+          if (limit)
+            SizedBox(
+              height: 30,
+              child: Row(
+                spacing: TdSize.sp6,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Icon(
+                    TdIcons.circleAlert,
+                    size: 14,
+                    color: _alertIconColor(context),
+                  ),
+                  Expanded(
+                    child: Text(
+                      ReadyCopy.planLimit(ReadyController.planLimit),
+                      style: TextStyle(
+                        fontFamily: TdFont.fontSans,
+                        fontSize: TdSize.fsSm,
+                        fontWeight: TdWeight.fwSemibold,
+                        color: colors.acx,
+                        height: 15 / TdSize.fsSm,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else if (stage == ReadySaveStage.failed)
             SizedBox(
               height: 17,
               child: Row(
@@ -426,6 +455,15 @@ class _ReadySaveSheetState extends State<ReadySaveSheet> {
               icon: TdIcons.refreshCw,
               onPressed: controller.retrySave,
             )
+          else if (limit)
+            const Opacity(
+              opacity: 0.5,
+              child: TdButton(
+                label: ReadyCopy.save,
+                icon: TdIcons.check,
+                onPressed: null,
+              ),
+            )
           else
             TdButton(
               label: ReadyCopy.save,
@@ -437,6 +475,15 @@ class _ReadySaveSheetState extends State<ReadySaveSheet> {
       ),
     );
   }
+}
+
+/// The alert icon in the limit error line takes the off-day warning colour,
+/// as OpenPencil draws it, while the line itself uses the on-day accent.
+Color _alertIconColor(BuildContext context) {
+  final mode = Theme.of(context).brightness == Brightness.dark
+      ? TdMode.dark
+      : TdMode.light;
+  return TdColors.of(mode, TdDayState.off).acx;
 }
 
 class _SavingButton extends StatelessWidget {

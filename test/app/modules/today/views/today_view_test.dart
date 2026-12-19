@@ -992,6 +992,22 @@ void main() {
     expect(Get.currentRoute, Routes.activityDay(todayKey));
   });
 
+  testWidgets('an activity row opens the page on that row\'s activity', (
+    tester,
+  ) async {
+    await _pumpRouted(tester, openPencilGoodMorning());
+    final rows = find.byType(TodayActivityRow);
+    expect(rows, findsAtLeastNWidgets(2));
+    final tapped = tester.widget<TodayActivityRow>(rows.last).activity;
+
+    await tester.ensureVisible(rows.last);
+    await tester.pumpAndSettle();
+    await tester.tap(rows.last);
+    await tester.pumpAndSettle();
+
+    expect(Get.arguments, same(tapped));
+  });
+
   testWidgets('pinned cards come first and hidden cards stay away', (
     tester,
   ) async {

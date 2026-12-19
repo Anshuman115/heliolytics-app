@@ -64,7 +64,7 @@ void main() {
 
     expect(fixture.controller.state, LiveGlanceState.none);
     expect(find.text(LiveGlanceCopy.pause), findsNothing);
-    expect(find.text(LiveGlanceCopy.backToRun), findsNothing);
+    expect(find.text(LiveGlanceCopy.backToWorkout), findsNothing);
   });
 
   testWidgets('recording draws the run, clock, goal and signals', (
@@ -83,7 +83,7 @@ void main() {
     expect(find.text('238'), findsOneWidget);
     expect(find.text('152'), findsOneWidget);
     expect(find.text(LiveGlanceCopy.pause), findsOneWidget);
-    expect(find.text(LiveGlanceCopy.backToRun), findsOneWidget);
+    expect(find.text(LiveGlanceCopy.backToWorkout), findsOneWidget);
   });
 
   testWidgets('Pause calls the controller', (tester) async {
@@ -115,12 +115,12 @@ void main() {
     verify(() => fixture.recorder.resume()).called(1);
   });
 
-  testWidgets('Back to run opens the live route for the sport', (tester) async {
+  testWidgets('Back to workout opens the live route for the sport', (tester) async {
     final fixture = LiveGlanceFixture.create(recording: glanceRecording());
     final logged = <RouteSettings>[];
     await _pump(tester, fixture, routed: true, observer: _RouteSpy(logged));
 
-    await tester.tap(find.text(LiveGlanceCopy.backToRun));
+    await tester.tap(find.text(LiveGlanceCopy.backToWorkout));
     await tester.pumpAndSettle();
 
     expect(logged.map((s) => s.name), contains(startsWith('/workouts/live')));

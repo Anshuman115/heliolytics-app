@@ -1,6 +1,5 @@
 // ignore_for_file: deprecated_member_use
 
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -41,7 +40,7 @@ void main() {
   tearDown(resetGetx);
 
   for (final mode in TdMode.values) {
-    testWidgets('${mode.name}: the day total draws the split and its figures', (
+    testWidgets('${mode.name}: the day total draws the route and strap split', (
       tester,
     ) async {
       await _pump(tester, DistanceFixture.dayTotal(), mode: mode);
@@ -55,17 +54,17 @@ void main() {
         find.text(HealthMetricsCopy.dayHeader('MON 30 NOV')),
         findsOneWidget,
       );
-      expect(find.text('7.3'), findsOneWidget);
+      expect(find.text('8.4'), findsOneWidget);
       expect(find.text('km'), findsOneWidget);
-      expect(find.text(DistanceCopy.chipRouteSteps), findsOneWidget);
+      expect(find.text(DistanceCopy.chipRouteStrap), findsOneWidget);
       expect(find.text(DistanceCopy.chartCaption), findsOneWidget);
       expect(find.text(DistanceCopy.legendRoute), findsOneWidget);
-      expect(find.text(DistanceCopy.legendSteps), findsOneWidget);
+      expect(find.text(DistanceCopy.legendStrap), findsOneWidget);
       expect(find.text(DistanceCopy.figureRoute), findsOneWidget);
-      expect(find.text(DistanceCopy.figureSteps), findsOneWidget);
+      expect(find.text(DistanceCopy.figureStrap), findsOneWidget);
       expect(find.text(DistanceCopy.figureTotal), findsOneWidget);
-      expect(find.text(DistanceCopy.km(5.1)), findsOneWidget);
-      expect(find.text(DistanceCopy.km(2.2)), findsOneWidget);
+      expect(find.text(DistanceCopy.km(5.9)), findsOneWidget);
+      expect(find.text(DistanceCopy.km(2.5)), findsOneWidget);
       expect(find.text(DistanceCopy.count(11240)), findsOneWidget);
       expect(find.text(DistanceCopy.dotsCaption), findsOneWidget);
       expect(find.text(DistanceCopy.legendLong), findsOneWidget);
@@ -83,22 +82,26 @@ void main() {
       await _pump(tester, DistanceFixture.fromRoute(), mode: mode);
 
       expect(find.text('07:10\u201307:52'), findsOneWidget);
-      expect(find.text(DistanceCopy.routeLine(5.1)), findsOneWidget);
+      expect(find.text(DistanceCopy.routeLine(5.9)), findsOneWidget);
       expect(find.text('Outdoor Running'), findsOneWidget);
       expect(find.text(DistanceCopy.phoneGps), findsOneWidget);
+      expect(find.text(DistanceCopy.legendRoute), findsOneWidget);
+      expect(find.text(DistanceCopy.legendStrap), findsOneWidget);
       expect(find.text(DistanceCopy.figureRoute), findsNothing);
     });
 
-    testWidgets('${mode.name}: a step-only day draws the estimate and what it '
+    testWidgets('${mode.name}: a strap-only day draws the strap and what it '
         'reads', (tester) async {
-      await _pump(tester, DistanceFixture.estimated(), mode: mode);
+      await _pump(tester, DistanceFixture.strapOnly(), mode: mode);
 
-      expect(find.text(DistanceCopy.estimatedValue(7.3)), findsOneWidget);
-      expect(find.text(DistanceCopy.chipEstimated), findsOneWidget);
+      expect(find.text('7.9'), findsOneWidget);
+      expect(find.text(DistanceCopy.chipStrapOnly), findsOneWidget);
       expect(find.text(DistanceCopy.legendRoute), findsNothing);
+      expect(find.text(DistanceCopy.legendStrap), findsOneWidget);
       expect(find.text(DistanceCopy.fromSteps(11240)), findsOneWidget);
-      expect(find.text(DistanceCopy.strideFrom(178)), findsOneWidget);
+      expect(find.text(DistanceCopy.measuredByStrap), findsOneWidget);
       expect(find.text(DistanceCopy.carryPhone), findsOneWidget);
+      expect(find.text(DistanceCopy.figureRoute), findsNothing);
     });
 
     testWidgets('${mode.name}: the date arrows step back a day and stop at '
@@ -143,6 +146,9 @@ void main() {
       expect(find.text(DistanceCopy.savedCaption('09:40')), findsOneWidget);
       expect(find.text(HealthMetricsCopy.statusOffline), findsOneWidget);
       expect(find.text(HealthMetricsCopy.lastSeen('09:40')), findsOneWidget);
+      expect(find.text('6.6'), findsOneWidget);
+      expect(find.text(DistanceCopy.chipRouteStrap), findsOneWidget);
+      expect(find.text(DistanceCopy.dotsCaption), findsOneWidget);
       expect(find.text(DistanceCopy.chartCaption), findsNothing);
     });
 

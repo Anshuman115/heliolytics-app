@@ -42,7 +42,8 @@ class ReadyView extends GetView<ReadyController> {
       final showSheet =
           state == ReadyPageState.saveIntervalsSheet ||
           state == ReadyPageState.savingIntervals ||
-          state == ReadyPageState.saveFailed;
+          state == ReadyPageState.saveFailed ||
+          state == ReadyPageState.planLimit;
       final banner = _banner(state);
       Widget page = Stack(
         children: [
@@ -103,11 +104,13 @@ class ReadyView extends GetView<ReadyController> {
     return switch (state) {
       ReadyPageState.strapNotConnected ||
       ReadyPageState.offline ||
-      ReadyPageState.locationOff => controller.frameState,
+      ReadyPageState.locationOff ||
+      ReadyPageState.strapBatteryLow => controller.frameState,
       ReadyPageState.saveIntervalsSheet ||
       ReadyPageState.savingIntervals ||
       ReadyPageState.intervalsSaved ||
-      ReadyPageState.saveFailed => ReadyPageState.runIntervals,
+      ReadyPageState.saveFailed ||
+      ReadyPageState.planLimit => ReadyPageState.runIntervals,
       _ => state,
     };
   }
@@ -142,6 +145,12 @@ class ReadyView extends GetView<ReadyController> {
         icon: TdIcons.wifiOff,
         title: ReadyCopy.offline,
         subtitle: ReadyCopy.offlineSub,
+        size: TdBannerSize.compact,
+      ),
+      ReadyPageState.strapBatteryLow => TdBanner(
+        icon: TdIcons.triangleAlert,
+        title: ReadyCopy.strapBatteryLow(controller.batteryPercent.value ?? 0),
+        subtitle: ReadyCopy.strapBatterySub,
         size: TdBannerSize.compact,
       ),
       _ => null,
@@ -235,7 +244,8 @@ class ReadyView extends GetView<ReadyController> {
       ],
       ReadyPageState.saveIntervalsSheet ||
       ReadyPageState.savingIntervals ||
-      ReadyPageState.saveFailed => _frameContent(ReadyPageState.runIntervals),
+      ReadyPageState.saveFailed ||
+      ReadyPageState.planLimit => _frameContent(ReadyPageState.runIntervals),
       _ => _frameContent(_frame(state)),
     };
   }

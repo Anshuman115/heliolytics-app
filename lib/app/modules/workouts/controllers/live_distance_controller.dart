@@ -1,24 +1,23 @@
 import 'dart:async';
 
 import 'package:get/get.dart';
-import 'package:permission_handler/permission_handler.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/core/utils/distance_progress.dart';
-import 'package:heliolytics/app/core/utils/hr_zones.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/sport.dart';
 import 'package:heliolytics/app/data/models/workout_session.dart';
 import 'package:heliolytics/app/data/models/workout_setup.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
-import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
+import 'package:heliolytics/app/data/services/workouts/workout_location_permission.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_setup_storage.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 
 /// The Live · distance frames OpenPencil draws, highest priority first:
 ///
@@ -64,21 +63,21 @@ class LiveDistanceController extends GetxController {
     required WorkoutSetupStorage setupStorage,
     required ConnectivityState connectivity,
     required NotesService notes,
-    required ProfileService profile,
     DateTime Function()? now,
     Future<bool> Function()? locationAllowed,
     Future<bool> Function()? requestLocationPermission,
+    void Function(String id, {bool local})? openSummary,
   }) : _recorder = recorder,
        _liveHr = liveHr,
        _band = band,
        _setupStorage = setupStorage,
        _connectivity = connectivity,
        _notes = notes,
-       _profile = profile,
        _now = now ?? DateTime.now,
        _locationAllowed = locationAllowed ?? _defaultLocationAllowed,
        _requestLocationPermission =
-           requestLocationPermission ?? _defaultRequestLocationPermission {
+           requestLocationPermission ?? _defaultRequestLocationPermission,
+       _openSummary = openSummary ?? _defaultOpenSummary {
     setup = Rx<WorkoutSetup>(WorkoutSetup.defaultsFor(sport));
     live = Rx<LiveHrState>(_liveHr.state.value);
     dayKey = todayDayKey(now: _now());
@@ -99,10 +98,21 @@ class LiveDistanceController extends GetxController {
   final WorkoutSetupStorage _setupStorage;
   final ConnectivityState _connectivity;
   final NotesService _notes;
-  final ProfileService _profile;
   final DateTime Function() _now;
   final Future<bool> Function() _locationAllowed;
   final Future<bool> Function() _requestLocationPermission;
+
+  /// Opens the summary of a finished workout: by server id when saved, or the
+  /// phone's copy under its client id when the upload is not saved yet.
+  final void Function(String id, {bool local}) _openSummary;
+
+  static void _defaultOpenSummary(String id, {bool local = false}) {
+    unawaited(
+      Get.offNamed<void>(
+        local ? Routes.workoutSummaryLocal(id) : Routes.workoutSummary(id),
+      ),
+    );
+  }
 
   late final Rx<WorkoutSetup> setup;
   late final Rx<LiveHrState> live;
@@ -119,7 +129,6 @@ class LiveDistanceController extends GetxController {
 
   Worker? _liveWorker;
   DateTime? _holdStartedAt;
-  int? _maxHr;
   int? _bpmBeforePause;
 
   @override
@@ -133,7 +142,8 @@ class LiveDistanceController extends GetxController {
   @override
   void onClose() {
     _liveWorker?.dispose();
-    unawaited(_liveHr.stopMonitoring());
+    // A running workout keeps its strap heart rate after the page closes.
+    if (!_recorder.isRunning) unawaited(_liveHr.stopMonitoring());
     super.onClose();
   }
 
@@ -156,7 +166,7 @@ class LiveDistanceController extends GetxController {
     status.value = LoadStatus.loading;
     setup.value = await _readSetup();
     try {
-      await _recorder.startOrAttach(sport.id);
+      await _recorder.startOrAttach(sport.id, outdoor: setup.value.outdoor);
     } catch (error) {
       AppLogger.instance.log(
         'Live workout recording failed',
@@ -169,7 +179,6 @@ class LiveDistanceController extends GetxController {
     await Future.wait<void>([
       _loadBattery(),
       _loadLocationPermission(),
-      _loadMaxHr(),
       _loadNotes(),
       _recorder.push(),
     ]);
@@ -233,35 +242,20 @@ class LiveDistanceController extends GetxController {
   /// The id the workout is stored under; empty until the recording starts.
   String get clientId => _recorder.clientId ?? '';
 
-  int get elapsedSec => session?.elapsedSec ?? 0;
+  int get elapsedSec => session == null ? 0 : _recorder.elapsedSecAt(_now());
 
   int? get steps => session?.steps;
 
   /// The newest strap heart rate, kept after it ages.
   int? get bpm => live.value.bpm;
 
-  /// The estimated maximum heart rate, from the profile's age when the
-  /// profile is served, else [defaultMaxHrFallback].
-  int get maxHr => _maxHr ?? defaultMaxHrFallback;
+  /// The strap heart rate while it is live; null once the newest sample has
+  /// aged, so the zone chip clears instead of showing an old reading.
+  int? get liveBpm => live.value.isLive ? live.value.bpm : null;
 
-  /// The six zone lower bounds from the app's rest plus five zone model.
-  List<int> get zoneLowerBounds => hrZoneLowerBounds(maxHr);
-
-  /// The zone the newest heart rate sits in; null without a reading.
-  int? get zone {
-    final value = bpm;
-    return value == null ? null : hrZoneFor(value, zoneLowerBounds);
-  }
-
-  /// The bpm range of [zone], 1 to 5. The top zone is open ended.
-  ({int low, int high})? get zoneRange {
-    final index = zone;
-    if (index == null) return null;
-    final bounds = zoneLowerBounds;
-    final low = bounds[index];
-    final high = index >= 5 ? low : bounds[index + 1] - 1;
-    return (low: low, high: high);
-  }
+  /// The zone [liveBpm] sits in, 1 to 5, against the maximum and zone starts
+  /// the workout started with; null without a live reading.
+  int? get zone => _recorder.current?.zones.model.liveZoneOf(liveBpm);
 
   int? get gpsAccuracyM => _recorder.current?.gpsAccuracyM;
 
@@ -275,7 +269,8 @@ class LiveDistanceController extends GetxController {
   bool get gpsWeak => _recorder.weakFix;
 
   /// True when pace and distance come from steps instead of GPS.
-  bool get usesSteps => locationOff || gpsWeak;
+  bool get usesSteps =>
+      locationOff || gpsWeak || (sport.gps && !setup.value.outdoor);
 
   /// The distance the frame draws: steps while GPS is weak or absent.
   int? get distanceM => _recorder.distanceFor(steps: usesSteps);
@@ -381,12 +376,14 @@ class LiveDistanceController extends GetxController {
     if (value != null) lapMarked.value = true;
   }
 
-  /// Ends the workout.
+  /// Ends the workout, then opens its summary: the served detail when the
+  /// upload is saved, else the phone's copy.
   Future<void> stop() async {
     _holdStartedAt = null;
     holdActive.value = false;
     holdProgress.value = 1;
     await _recorder.stop();
+    _openFinishedSummary();
   }
 
   /// Uploads the current session again after a failed upload.
@@ -401,6 +398,22 @@ class LiveDistanceController extends GetxController {
     holdActive.value = false;
     holdProgress.value = 1;
     await _recorder.stopAtStill();
+    _openFinishedSummary();
+  }
+
+  /// Opens the finished workout's summary. An unsaved upload opens the phone's
+  /// copy; a saved upload opens the server detail by the id it returned.
+  void _openFinishedSummary() {
+    final value = _recorder.current;
+    if (value == null) return;
+    if (value.session.state != WorkoutSessionState.finished) return;
+    if (_recorder.notSaved.value) {
+      _openSummary(value.clientId, local: true);
+      return;
+    }
+    final id = value.session.id;
+    if (id == null || id.isEmpty) return;
+    _openSummary(id);
   }
 
   void dismissLapMark() => lapMarked.value = false;
@@ -445,10 +458,17 @@ class LiveDistanceController extends GetxController {
     await stop();
   }
 
-  /// Requests the location permission the recording needs.
+  /// Requests the location permission the recording needs and starts the GPS
+  /// source once it is granted.
   Future<void> requestLocation() async {
+    if (!sport.gps || !setup.value.outdoor) {
+      locationGranted.value = true;
+      return;
+    }
     try {
-      locationGranted.value = await _requestLocationPermission();
+      final granted = await _requestLocationPermission();
+      locationGranted.value = granted;
+      if (granted) await _recorder.startGpsTracking();
     } catch (error) {
       AppLogger.instance.log(
         'Live workout location request failed',
@@ -507,21 +527,6 @@ class LiveDistanceController extends GetxController {
     }
   }
 
-  Future<void> _loadMaxHr() async {
-    try {
-      final profile = await _profile.fetchProfile();
-      final birthDate = profile.birthDate;
-      if (birthDate == null) return;
-      _maxHr = maxHrFromBirthDate(birthDate, today: _now());
-    } catch (error) {
-      AppLogger.instance.log(
-        'Live workout profile read failed',
-        tag: 'workouts',
-        error: error,
-      );
-    }
-  }
-
   Future<void> _loadNotes() async {
     try {
       dayNotes.value = await _notes.fetchDay(dayKey);
@@ -534,13 +539,12 @@ class LiveDistanceController extends GetxController {
     }
   }
 
-  static Future<bool> _defaultLocationAllowed() async {
-    final status = await Permission.locationWhenInUse.status;
-    return status.isGranted || status.isLimited;
-  }
+  static const WorkoutLocationPermission _locationPermission =
+      PlatformWorkoutLocationPermission();
 
-  static Future<bool> _defaultRequestLocationPermission() async {
-    final status = await Permission.locationWhenInUse.request();
-    return status.isGranted || status.isLimited;
-  }
+  static Future<bool> _defaultLocationAllowed() =>
+      _locationPermission.isAllowed();
+
+  static Future<bool> _defaultRequestLocationPermission() =>
+      _locationPermission.request();
 }

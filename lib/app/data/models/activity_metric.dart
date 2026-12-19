@@ -1,6 +1,6 @@
 import 'package:json_annotation/json_annotation.dart';
 
-import 'package:heliolytics/app/core/utils/sport_labels.dart';
+import 'package:heliolytics/app/core/utils/sport_display.dart';
 import 'package:heliolytics/app/data/models/json_converters.dart';
 import 'package:heliolytics/app/data/models/sport.dart';
 
@@ -49,6 +49,9 @@ class ActivityMetric {
     this.distanceM,
     this.sets,
     this.sportId,
+    this.trainingLoad,
+    this.loadVsUsual,
+    this.auto,
   });
 
   @JsonKey(fromJson: ActivityKind.fromWire)
@@ -88,7 +91,28 @@ class ActivityMetric {
   @JsonKey(includeIfNull: false)
   final String? sportId;
 
-  String get title => sportName.isEmpty ? sportLabel(sportType) : sportName;
+  /// The workout's training load, when the list route serves it.
+  @JsonKey(includeIfNull: false)
+  final double? trainingLoad;
+
+  /// The load against the usual, as a ratio; above 1 is above usual.
+  @JsonKey(includeIfNull: false)
+  final double? loadVsUsual;
+
+  /// True for an auto-detected session; absent when the server does not send
+  /// the flag.
+  @JsonKey(includeIfNull: false)
+  final bool? auto;
+
+  String get title => activityTitle(
+    sportType: sportType,
+    sportName: sportName,
+    sportId: sportId,
+  );
+
+  /// True for an auto-detected session: the row flag when served, otherwise
+  /// the existing kind.
+  bool get isAuto => auto ?? kind == ActivityKind.auto;
 
   /// The catalog sport behind this workout: its phone sport id when the server
   /// sends one, otherwise the sport of its strap type.

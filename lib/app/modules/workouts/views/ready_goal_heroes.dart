@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
@@ -163,51 +164,71 @@ class ReadyZoneHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final low = controller.zoneLow;
-    final high = controller.zoneHigh;
-    final lowRange = controller.zoneRange(low);
-    final highRange = controller.zoneRange(high);
-    return ReadyHeroCard(
-      caption: ReadyCopy.zoneGoal,
-      trailing: const _YourZonesPill(),
-      children: [
-        ReadyHeroNumber(
-          number: '$low${ReadyCopy.rangeSeparator}$high',
-          unit: ReadyCopy.zones,
+    // The ranges come from the shared HR zones provider, so this card listens
+    // to it directly; ReadyView's Obx only sees the state getters.
+    return Obx(() {
+      final low = controller.zoneLow;
+      final high = controller.zoneHigh;
+      final lowRange = controller.zoneRange(low);
+      final highRange = controller.zoneRange(high);
+      return ReadyHeroCard(
+        caption: ReadyCopy.zoneGoal,
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: TdSize.sp6,
+          children: [
+            const _ZonesHeadPill(label: ReadyCopy.yourZones),
+            _ZonesHeadPill(
+              label: ReadyCopy.edit,
+              onTap: controller.editZones,
+            ),
+          ],
         ),
-        SizedBox(
-          height: 50,
-          child: Row(
-            spacing: TdSize.sp6,
-            children: [
-              for (var zone = 1; zone <= 5; zone++)
-                Expanded(
-                  child: _ZoneTile(
-                    zone: zone,
-                    selected: zone >= low && zone <= high,
-                    range: controller.zoneRange(zone),
-                  ),
-                ),
-            ],
+        children: [
+          ReadyHeroNumber(
+            number: '$low${ReadyCopy.rangeSeparator}$high',
+            unit: ReadyCopy.zones,
           ),
-        ),
-        ReadyHeroLine(
-          icon: TdIcons.heart,
-          text: ReadyCopy.keepBpm(lowRange.low, highRange.high),
-        ),
-        const ReadyHeroLine(icon: TdIcons.vibrate, text: ReadyCopy.buzzDrift),
-      ],
-    );
+          SizedBox(
+            height: 50,
+            child: Row(
+              spacing: TdSize.sp6,
+              children: [
+                for (var zone = 1; zone <= 5; zone++)
+                  Expanded(
+                    child: _ZoneTile(
+                      zone: zone,
+                      selected: zone >= low && zone <= high,
+                      range: controller.zoneRange(zone),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (lowRange != null && highRange != null)
+            ReadyHeroLine(
+              icon: TdIcons.heart,
+              text: ReadyCopy.keepBpm(lowRange.low, highRange.high),
+            ),
+          const ReadyHeroLine(icon: TdIcons.vibrate, text: ReadyCopy.buzzDrift),
+        ],
+      );
+    });
   }
 }
 
-class _YourZonesPill extends StatelessWidget {
-  const _YourZonesPill();
+/// A pill in the zone goal card's heading: the read-only "Your zones" label
+/// and the Edit entry that opens the HR zones screen.
+class _ZonesHeadPill extends StatelessWidget {
+  const _ZonesHeadPill({required this.label, this.onTap});
+
+  final String label;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return Container(
+    final pill = Container(
       height: 23,
       padding: const EdgeInsets.symmetric(horizontal: TdSize.sp12),
       alignment: Alignment.center,
@@ -216,7 +237,7 @@ class _YourZonesPill extends StatelessWidget {
         borderRadius: BorderRadius.circular(TdSize.rPill),
       ),
       child: Text(
-        ReadyCopy.yourZones,
+        label,
         style: TextStyle(
           fontFamily: TdFont.fontSans,
           fontSize: TdSize.fsSm,
@@ -225,6 +246,13 @@ class _YourZonesPill extends StatelessWidget {
           height: 15 / TdSize.fsSm,
         ),
       ),
+    );
+    final tap = onTap;
+    if (tap == null) return pill;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: tap,
+      child: pill,
     );
   }
 }
@@ -238,7 +266,7 @@ class _ZoneTile extends StatelessWidget {
 
   final int zone;
   final bool selected;
-  final ({int low, int high}) range;
+  final ({int low, int high})? range;
 
   @override
   Widget build(BuildContext context) {
@@ -266,16 +294,17 @@ class _ZoneTile extends StatelessWidget {
               height: 19 / TdSize.fsBodyLg,
             ),
           ),
-          Text(
-            ReadyCopy.zoneRange(range.low, range.high, open: zone == 5),
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsXs,
-              fontWeight: TdWeight.fwRegular,
-              color: sub,
-              height: 13 / TdSize.fsXs,
+          if (range != null)
+            Text(
+              ReadyCopy.zoneRange(range!.low, range!.high, open: zone == 5),
+              style: TextStyle(
+                fontFamily: TdFont.fontSans,
+                fontSize: TdSize.fsXs,
+                fontWeight: TdWeight.fwRegular,
+                color: sub,
+                height: 13 / TdSize.fsXs,
+              ),
             ),
-          ),
         ],
       ),
     );

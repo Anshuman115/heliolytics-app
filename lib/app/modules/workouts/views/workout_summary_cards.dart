@@ -7,6 +7,7 @@ import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/utils/display_format.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/data/models/sport.dart';
 import 'package:heliolytics/app/modules/workouts/controllers/workout_summary_controller.dart';
 import 'package:heliolytics/app/modules/workouts/views/workout_summary_bar.dart';
 import 'package:heliolytics/app/modules/workouts/views/workout_summary_charts.dart';
@@ -45,10 +46,14 @@ class WorkoutSummaryContent extends StatelessWidget {
     super.key,
     required this.controller,
     required this.state,
+    this.note,
   });
 
   final WorkoutSummaryController controller;
   final WorkoutSummaryState state;
+
+  /// The day's handwritten note for this state, when the server sent one.
+  final String? note;
 
   @override
   Widget build(BuildContext context) {
@@ -56,12 +61,22 @@ class WorkoutSummaryContent extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp8,
       children: [
-        if (state == WorkoutSummaryState.offline) ...[
+        if (state == WorkoutSummaryState.notSaved) ...[
+          WorkoutNotSavedBanner(onRetry: controller.retryUpload),
+          WorkoutSummaryHeader(
+            title: controller.sportName,
+            span: _span(controller),
+            sportType: controller.sportType,
+            sportId: controller.sportId,
+          ),
+          _RunCards(controller: controller, serverCards: false),
+        ] else if (state == WorkoutSummaryState.offline) ...[
           WorkoutOfflineBanner(onRetry: controller.load),
           WorkoutSummaryHeader(
             title: controller.sportName,
             span: _span(controller),
             sportType: controller.sportType,
+            sportId: controller.sportId,
             chip: _intensityPill(controller, TdIcons.activity),
           ),
           _RunCards(controller: controller),
@@ -71,6 +86,7 @@ class WorkoutSummaryContent extends StatelessWidget {
             title: controller.sportName,
             span: _span(controller),
             sportType: controller.sportType,
+            sportId: controller.sportId,
             chip: const WorkoutPaceOnlyChip(),
           ),
           _RunCards(controller: controller),
@@ -79,6 +95,7 @@ class WorkoutSummaryContent extends StatelessWidget {
             title: controller.sportName,
             span: _span(controller),
             sportType: controller.sportType,
+            sportId: controller.sportId,
             chip: state == WorkoutSummaryState.run
                 ? _intensityPill(controller, TdIcons.activity)
                 : null,
@@ -99,10 +116,11 @@ class WorkoutSummaryContent extends StatelessWidget {
             WorkoutSummaryState.loading ||
             WorkoutSummaryState.failed ||
             WorkoutSummaryState.offline ||
+            WorkoutSummaryState.notSaved ||
             WorkoutSummaryState.noHrReadings => const SizedBox.shrink(),
           },
         ],
-        if (controller.note != null) TdHandNote(controller.note!),
+        if (note != null) TdHandNote(note!),
       ],
     );
   }
@@ -134,35 +152,53 @@ class _NoHeartRateBanner extends StatelessWidget {
 }
 
 /// The distance and duration cards of a run, shared by the offline frame.
+/// The not-saved frame keeps only the cards the phone copy can fill, so the
+/// server-only Drop, Load and Vs cards are left out.
 class _RunCards extends StatelessWidget {
-  const _RunCards({required this.controller});
+  const _RunCards({required this.controller, this.serverCards = true});
 
   final WorkoutSummaryController controller;
 
+  /// False on the not-saved frame, which drops the server-only cards.
+  final bool serverCards;
+
   @override
   Widget build(BuildContext context) {
+    final distanceFamily = controller.sportFamily == SportFamily.distance;
     final distance = controller.distanceM;
     final duration = controller.durationSec;
+    final avgHr = controller.avgHr;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp8,
       children: [
-        WorkoutHero(
-          caption: WorkoutSummaryCopy.distance,
-          value: distance == null
-              ? WorkoutSummaryCopy.dash
-              : WorkoutSummaryCopy.distanceKm(distance),
-          unit: distanceUnitLabel(),
-          sideCaption: WorkoutSummaryCopy.duration,
-          sideValue: duration == null
-              ? WorkoutSummaryCopy.dash
-              : WorkoutSummaryCopy.durationText(duration),
-        ),
-        WorkoutDropCard(controller: controller),
-        WorkoutSplitsCard(controller: controller),
-        WorkoutLoadCard(controller: controller),
+        if (distanceFamily)
+          WorkoutHero(
+            caption: WorkoutSummaryCopy.distance,
+            value: distance == null
+                ? WorkoutSummaryCopy.dash
+                : WorkoutSummaryCopy.distanceKm(distance),
+            unit: distanceUnitLabel(),
+            sideCaption: WorkoutSummaryCopy.duration,
+            sideValue: duration == null
+                ? WorkoutSummaryCopy.dash
+                : WorkoutSummaryCopy.durationText(duration),
+          )
+        else
+          WorkoutHero(
+            caption: WorkoutSummaryCopy.avgHr,
+            value: avgHr == null ? WorkoutSummaryCopy.dash : '$avgHr',
+            unit: WorkoutSummaryCopy.bpm,
+            sideCaption: WorkoutSummaryCopy.duration,
+            sideValue: duration == null
+                ? WorkoutSummaryCopy.dash
+                : WorkoutSummaryCopy.durationText(duration),
+          ),
+        if (serverCards) WorkoutDropCard(controller: controller),
+        if (distanceFamily) WorkoutSplitsCard(controller: controller),
+        if (serverCards) WorkoutLoadCard(controller: controller),
         WorkoutZonesCard(controller: controller),
-        WorkoutVsCard(controller: controller),
+        if (serverCards) WorkoutVsCard(controller: controller),
         WorkoutKeyStats(
           stats: [
             _kcalStat(controller),

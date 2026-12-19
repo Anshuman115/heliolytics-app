@@ -287,7 +287,7 @@ class LiveGlanceHero extends StatelessWidget {
         ),
         Expanded(
           child: TdButton(
-            label: LiveGlanceCopy.backToRun,
+            label: LiveGlanceCopy.backToWorkout,
             icon: TdIcons.arrowUpRight,
             height: _actionHeight,
             onPressed: () => _open(controller),

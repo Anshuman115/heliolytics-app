@@ -33,7 +33,7 @@ class DistanceChartCard extends StatelessWidget {
 
   bool get _fromRoute => state == DistancePageState.fromRoute;
 
-  bool get _estimated => state == DistancePageState.estimated;
+  bool get _strapOnly => state == DistancePageState.strapOnly;
 
   @override
   Widget build(BuildContext context) {
@@ -69,11 +69,11 @@ class DistanceChartCard extends StatelessWidget {
                 ),
               ),
               const Spacer(),
-              if (!_estimated) ...[
+              if (!_strapOnly) ...[
                 TdLegend(dotColor: td.dg, label: DistanceCopy.legendRoute),
                 const SizedBox(width: TdSize.sp10),
               ],
-              TdLegend(dotColor: td.df, label: DistanceCopy.legendSteps),
+              TdLegend(dotColor: td.df, label: DistanceCopy.legendStrap),
             ],
           ),
           SizedBox(
@@ -85,7 +85,7 @@ class DistanceChartCard extends StatelessWidget {
               painter: DistanceBarsPainter(
                 hourly: controller.hourly,
                 routeColor: _fromRoute ? td.ac : td.dg,
-                stepColor: _fromRoute ? td.dl : td.df,
+                strapColor: _fromRoute ? td.dl : td.df,
                 emptyColor: td.line,
               ),
             ),
@@ -114,8 +114,8 @@ class DistanceChartCard extends StatelessWidget {
                   value: DistanceCopy.km(controller.routeKm),
                 ),
                 _Figure(
-                  label: DistanceCopy.figureSteps,
-                  value: DistanceCopy.km(controller.stepKm),
+                  label: DistanceCopy.figureStrap,
+                  value: DistanceCopy.km(controller.strapKm),
                 ),
                 _Figure(
                   label: DistanceCopy.figureTotal,
@@ -125,7 +125,7 @@ class DistanceChartCard extends StatelessWidget {
             ),
           ],
           if (_fromRoute && activity != null) _activityRow(context, activity),
-          if (_estimated) _estimateRows(context),
+          if (_strapOnly) _strapOnlyRows(),
         ],
       ),
     );
@@ -171,24 +171,22 @@ class DistanceChartCard extends StatelessWidget {
     );
   }
 
-  Widget _estimateRows(BuildContext context) {
-    final height = controller.heightCm;
+  Widget _strapOnlyRows() {
     return Padding(
       padding: const EdgeInsets.only(top: TdSize.sp2),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: TdSize.sp6,
         children: [
-          _EstimateLabel(
+          _StrapOnlyLabel(
             icon: TdIcons.footprints,
             text: DistanceCopy.fromSteps(controller.stepsTotal),
           ),
-          if (height != null)
-            _EstimateLabel(
-              icon: TdIcons.ruler,
-              text: DistanceCopy.strideFrom(height),
-            ),
-          const _EstimateLabel(
+          const _StrapOnlyLabel(
+            icon: TdIcons.ruler,
+            text: DistanceCopy.measuredByStrap,
+          ),
+          const _StrapOnlyLabel(
             icon: TdIcons.smartphone,
             text: DistanceCopy.carryPhone,
           ),
@@ -295,10 +293,10 @@ class _Figure extends StatelessWidget {
   }
 }
 
-/// One line under the estimated chart: what the estimate read and what it
+/// One line under the strap-only chart: what the strap measured and what it
 /// needs.
-class _EstimateLabel extends StatelessWidget {
-  const _EstimateLabel({required this.icon, required this.text});
+class _StrapOnlyLabel extends StatelessWidget {
+  const _StrapOnlyLabel({required this.icon, required this.text});
 
   final IconData icon;
   final String text;
@@ -324,19 +322,19 @@ class _EstimateLabel extends StatelessWidget {
   }
 }
 
-/// The 24 stacked bars: route above steps, a 3 px stub for an hour that
+/// The 24 stacked bars: route above strap, a 3 px stub for an hour that
 /// recorded nothing, and a full bar on the tallest hour.
 class DistanceBarsPainter extends CustomPainter {
   const DistanceBarsPainter({
     required this.hourly,
     required this.routeColor,
-    required this.stepColor,
+    required this.strapColor,
     required this.emptyColor,
   });
 
   final List<DistanceHour> hourly;
   final Color routeColor;
-  final Color stepColor;
+  final Color strapColor;
   final Color emptyColor;
 
   static const double _gap = 3;
@@ -351,14 +349,14 @@ class DistanceBarsPainter extends CustomPainter {
     };
     var maxTotal = 0.0;
     for (final hour in byHour.values) {
-      final total = hour.routeM + hour.stepM;
+      final total = hour.routeM + hour.strapM;
       if (total > maxTotal) maxTotal = total;
     }
     final columnWidth = (size.width - _gap * 23) / 24;
     final full = size.height - _stub;
     for (var hour = 0; hour < 24; hour++) {
       final data = byHour[hour];
-      final total = data == null ? 0.0 : data.routeM + data.stepM;
+      final total = data == null ? 0.0 : data.routeM + data.strapM;
       final left = hour * (columnWidth + _gap);
       if (total <= 0 || maxTotal <= 0) {
         canvas.drawRRect(
@@ -372,24 +370,24 @@ class DistanceBarsPainter extends CustomPainter {
       }
       final height = (total / maxTotal * full).clamp(_stub, full).toDouble();
       final routeM = data!.routeM;
-      final stepM = data.stepM;
-      if (routeM > 0 && stepM > 0) {
+      final strapM = data.strapM;
+      if (routeM > 0 && strapM > 0) {
         final inner = height - _segmentGap;
-        final stepHeight = (stepM / total * inner)
+        final strapHeight = (strapM / total * inner)
             .clamp(_stub, inner)
             .toDouble();
-        final routeHeight = inner - stepHeight;
+        final routeHeight = inner - strapHeight;
         canvas.drawRRect(
           RRect.fromRectAndRadius(
             Rect.fromLTWH(
               left,
-              size.height - stepHeight,
+              size.height - strapHeight,
               columnWidth,
-              stepHeight,
+              strapHeight,
             ),
             const Radius.circular(TdSize.rBar),
           ),
-          Paint()..color = stepColor,
+          Paint()..color = strapColor,
         );
         canvas.drawRRect(
           RRect.fromRectAndRadius(
@@ -404,7 +402,7 @@ class DistanceBarsPainter extends CustomPainter {
             Rect.fromLTWH(left, size.height - height, columnWidth, height),
             const Radius.circular(TdSize.rBar),
           ),
-          Paint()..color = routeM > 0 ? routeColor : stepColor,
+          Paint()..color = routeM > 0 ? routeColor : strapColor,
         );
       }
     }
@@ -414,5 +412,5 @@ class DistanceBarsPainter extends CustomPainter {
   bool shouldRepaint(DistanceBarsPainter old) =>
       old.hourly != hourly ||
       old.routeColor != routeColor ||
-      old.stepColor != stepColor;
+      old.strapColor != strapColor;
 }

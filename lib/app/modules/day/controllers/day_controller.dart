@@ -25,6 +25,7 @@ import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 
 /// The Day states OpenPencil draws.
 enum DayPageState {
@@ -53,12 +54,16 @@ class DayActivityRow {
     required this.kind,
     required this.timeText,
     required this.durationText,
+    required this.sportType,
+    this.sportId,
   });
 
   final String title;
   final ActivityKind kind;
   final String timeText;
   final String durationText;
+  final int sportType;
+  final String? sportId;
 }
 
 /// Day details › Day: training load, the day's signals, its activities and
@@ -110,6 +115,7 @@ class DayController extends GetxController {
   final DateTime Function() _now;
 
   StreamSubscription<String>? _sleepChanges;
+  StreamSubscription<String>? _activityChanges;
   int _periodRequest = 0;
 
   /// The slot this row draws its handwritten line from.
@@ -150,12 +156,17 @@ class DayController extends GetxController {
       if (dayKey != this.dayKey) return;
       unawaited(load());
     });
+    _activityChanges = _activities.changes.listen((dayKey) {
+      if (dayKey != this.dayKey) return;
+      unawaited(load());
+    });
     unawaited(load());
   }
 
   @override
   void onClose() {
     unawaited(_sleepChanges?.cancel());
+    unawaited(_activityChanges?.cancel());
     super.onClose();
   }
 
@@ -386,10 +397,18 @@ class DayController extends GetxController {
           padHour: false,
         ),
         durationText: formatClockDuration(activity.durationSec),
+        sportType: activity.sportType,
+        sportId: activity.sportId,
       ),
   ];
 
   void openStrainSheet() => strainSheetOpen.value = true;
+
+  /// Opens the activity page for the row at [index].
+  void openActivityAt(int index) {
+    if (index < 0 || index >= activities.length) return;
+    Get.toNamed<void>(Routes.activityDay(dayKey), arguments: activities[index]);
+  }
 
   void closeStrainSheet() => strainSheetOpen.value = false;
 

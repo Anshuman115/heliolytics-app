@@ -6,17 +6,16 @@ import 'package:get/get.dart';
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
-import 'package:heliolytics/app/core/utils/hr_zones.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/sport.dart';
 import 'package:heliolytics/app/data/models/workout_session.dart';
 import 'package:heliolytics/app/data/models/workout_setup.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
-import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_setup_storage.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 
 /// The mode a live workout runs, from the sport family and its setup.
 enum LiveMode {
@@ -78,17 +77,17 @@ class LiveModesController extends GetxController {
     required BandSessionService band,
     required WorkoutSetupStorage setupStorage,
     required NotesService notes,
-    required ProfileService profile,
     DateTime Function()? now,
     Timer Function(Duration, void Function())? timer,
+    void Function(String id, {bool local})? openSummary,
   }) : _recorder = recorder,
        _liveHr = liveHr,
        _band = band,
        _setupStorage = setupStorage,
        _notes = notes,
-       _profile = profile,
        _now = now ?? DateTime.now,
-       _newTimer = timer ?? Timer.new {
+       _newTimer = timer ?? Timer.new,
+       _openSummary = openSummary ?? _defaultOpenSummary {
     setup = Rx<WorkoutSetup>(WorkoutSetup.defaultsFor(sport));
     live = Rx<LiveHrState>(_liveHr.state.value);
     dayKey = todayDayKey(now: _now());
@@ -114,9 +113,20 @@ class LiveModesController extends GetxController {
   final BandSessionService _band;
   final WorkoutSetupStorage _setupStorage;
   final NotesService _notes;
-  final ProfileService _profile;
   final DateTime Function() _now;
   final Timer Function(Duration, void Function()) _newTimer;
+
+  /// Opens the summary of a finished workout: by server id when saved, or the
+  /// phone's copy under its client id when the upload is not saved yet.
+  final void Function(String id, {bool local}) _openSummary;
+
+  static void _defaultOpenSummary(String id, {bool local = false}) {
+    unawaited(
+      Get.offNamed<void>(
+        local ? Routes.workoutSummaryLocal(id) : Routes.workoutSummary(id),
+      ),
+    );
+  }
 
   late final Rx<WorkoutSetup> setup;
   late final Rx<LiveHrState> live;
@@ -141,7 +151,6 @@ class LiveModesController extends GetxController {
   Worker? _statusWorker;
   Timer? _dimTimer;
   bool _closed = false;
-  int? _maxHr;
   DateTime? _restSkippedAt;
   int _hiitSkippedSec = 0;
 
@@ -169,7 +178,8 @@ class LiveModesController extends GetxController {
     _recordingWorker?.dispose();
     _setupWorker?.dispose();
     _statusWorker?.dispose();
-    unawaited(_liveHr.stopMonitoring());
+    // A running workout keeps its strap heart rate after the page closes.
+    if (!_recorder.isRunning) unawaited(_liveHr.stopMonitoring());
     super.onClose();
   }
 
@@ -186,8 +196,8 @@ class LiveModesController extends GetxController {
     }
   }
 
-  /// Starts the recording, reads the setup, then the strap battery, the
-  /// profile's max heart rate and the day's notes in parallel.
+  /// Starts the recording, reads the setup, then the strap battery and the
+  /// day's notes in parallel.
   Future<void> load() async {
     _cancelDimTimer();
     status.value = LoadStatus.loading;
@@ -208,7 +218,6 @@ class LiveModesController extends GetxController {
     await Future.wait<void>([
       startLive(),
       _loadBattery(),
-      _loadMaxHr(),
       _loadNotes(),
       _recorder.push(),
     ]);
@@ -297,7 +306,16 @@ class LiveModesController extends GetxController {
 
   int? get gpsAccuracyM => recording?.gpsAccuracyM;
 
-  int? get elapsedSec => session?.elapsedSec;
+  /// Seconds the workout has run, pauses excluded. Reads [tick] so the page
+  /// redraws it every second even with no sensor update.
+  int? get elapsedSec =>
+      session == null ? null : _recorder.elapsedSecAt(_clockNow);
+
+  /// Now, read through [tick] so time-based values redraw once a second.
+  DateTime get _clockNow {
+    tick.value;
+    return _now();
+  }
 
   int? get distanceM => session?.distanceM;
 
@@ -331,28 +349,13 @@ class LiveModesController extends GetxController {
   /// The strap samples of this run, oldest first, for the heart line.
   List<LiveHrSample> get recentSamples => live.value.recentSamples;
 
-  /// The estimated maximum heart rate from the profile's age when served,
-  /// else [defaultMaxHrFallback].
-  int get maxHr => _maxHr ?? defaultMaxHrFallback;
+  /// The strap heart rate while it is live; null once the newest sample has
+  /// aged, so the zone chip clears instead of showing an old reading.
+  int? get liveBpm => live.value.isLive ? live.value.bpm : null;
 
-  /// The six zone lower bounds from the app's rest plus five zone model.
-  List<int> get zoneLowerBounds => hrZoneLowerBounds(maxHr);
-
-  /// The zone the newest heart rate sits in; null without a reading.
-  int? get zone {
-    final value = bpm;
-    return value == null ? null : hrZoneFor(value, zoneLowerBounds);
-  }
-
-  /// The bpm range of [zone], 1 to 5. The top zone is open ended.
-  ({int low, int high})? get zoneRange {
-    final index = zone;
-    if (index == null) return null;
-    final bounds = zoneLowerBounds;
-    final low = bounds[index];
-    final high = index >= 5 ? low : bounds[index + 1] - 1;
-    return (low: low, high: high);
-  }
+  /// The zone [liveBpm] sits in, 1 to 5, against the maximum and zone starts
+  /// the workout started with; null without a live reading.
+  int? get zone => _recorder.current?.zones.model.liveZoneOf(liveBpm);
 
   /// The exercise the strength plan runs.
   String? get exercise => session?.plan?.exercise ?? recording?.exercise;
@@ -463,7 +466,7 @@ class LiveModesController extends GetxController {
   int get restLeftSec => _restSkippedAt != null
       ? 0
       : restLeftSecAt(
-          _now(),
+          _clockNow,
           restStart: restStart,
           restSec: setRestSec,
           addedSec: restAddedSec.value,
@@ -481,7 +484,7 @@ class LiveModesController extends GetxController {
   /// Seconds the current set has run, from the rest that follows the last set
   /// or from the workout start.
   int get setElapsedSec => setElapsedSecAt(
-    _now(),
+    _clockNow,
     startedAt: session?.startedAt,
     lastSetAt: restStart,
     restSec: setRestSec,
@@ -636,7 +639,7 @@ class LiveModesController extends GetxController {
 
   /// Seconds left of the period in progress.
   int get periodLeftSec => periodLeftSecAt(
-    _now(),
+    _clockNow,
     periodStart: periodStart ?? session?.startedAt,
     periodSec: (periodMinutes ?? 0) * 60,
   );
@@ -740,10 +743,27 @@ class LiveModesController extends GetxController {
     await _recorder.lap();
   }
 
-  /// Ends the workout.
+  /// Ends the workout, then opens its summary: the served detail when the
+  /// upload is saved, else the phone's copy.
   Future<void> stop() async {
     _cancelDimTimer();
     await _recorder.stop();
+    _openFinishedSummary();
+  }
+
+  /// Opens the finished workout's summary. An unsaved upload opens the phone's
+  /// copy; a saved upload opens the server detail by the id it returned.
+  void _openFinishedSummary() {
+    final value = _recorder.current;
+    if (value == null) return;
+    if (value.session.state != WorkoutSessionState.finished) return;
+    if (_recorder.notSaved.value) {
+      _openSummary(value.clientId, local: true);
+      return;
+    }
+    final id = value.session.id;
+    if (id == null || id.isEmpty) return;
+    _openSummary(id);
   }
 
   /// Marks a finished rep in an interval plan.
@@ -842,21 +862,6 @@ class LiveModesController extends GetxController {
     } catch (error) {
       AppLogger.instance.log(
         'Live workout battery read failed',
-        tag: 'workouts',
-        error: error,
-      );
-    }
-  }
-
-  Future<void> _loadMaxHr() async {
-    try {
-      final profile = await _profile.fetchProfile();
-      final birthDate = profile.birthDate;
-      if (birthDate == null) return;
-      _maxHr = maxHrFromBirthDate(birthDate, today: _now());
-    } catch (error) {
-      AppLogger.instance.log(
-        'Live workout profile read failed',
         tag: 'workouts',
         error: error,
       );

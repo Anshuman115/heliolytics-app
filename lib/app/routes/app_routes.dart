@@ -1,3 +1,4 @@
+import 'package:heliolytics/app/data/models/edit_workout_request.dart';
 import 'package:heliolytics/app/data/models/sport.dart';
 import 'package:heliolytics/app/data/services/api/api_path.dart';
 
@@ -184,16 +185,40 @@ abstract final class Routes {
   static const workoutReady = '/workouts/ready';
   static const workoutLive = '/workouts/live';
 
+  /// Workouts › Heart zones: the max heart rate, its source and the five
+  /// zone edges.
+  static const hrZones = '/workouts/hr-zones';
+
   /// Live workout for every sport family but distance: intervals, indoor
   /// cardio, strength, HIIT, mind and body, and games.
   static const workoutLiveModes = '/workouts/live-modes';
+
+  /// Workouts › All workouts, opened from the Day page activities list.
+  static const allWorkouts = '/workouts/all';
 
   /// Workouts › Workout summary, with the served activity id in the path:
   /// /workouts/summary/act_01J.
   static const workoutSummaryPattern = '/workouts/summary/:$idParam';
 
+  /// Workouts › Edit workout: trim, add, suggested, delete confirm and the
+  /// saved toast over the page it was opened from. The mode and data ride as
+  /// the route argument, an [EditWorkoutRequest].
+  static const editWorkout = '/workouts/edit';
+
   static String workoutSummary(String id) =>
       '/workouts/summary/${ApiPath.segment(id)}';
+
+  /// The client id of the phone's copy of a workout the server has not saved
+  /// yet, e.g. /workouts/summary/local/w_1734.
+  static const clientIdParam = 'clientId';
+
+  /// Workouts › Workout summary of a finished workout that is still on the
+  /// phone under its client id, drawn as the not-saved state.
+  static const workoutSummaryLocalPattern =
+      '/workouts/summary/local/:$clientIdParam';
+
+  static String workoutSummaryLocal(String clientId) =>
+      '/workouts/summary/local/${ApiPath.segment(clientId)}';
 
   /// The live screen a workout of [family] opens: distance sports open the
   /// distance screen, every other family opens the modes screen.

@@ -26,6 +26,7 @@ abstract final class ReadyCopy {
   static const String distanceGoal = 'DISTANCE GOAL';
   static const String timeGoal = 'TIME GOAL';
   static const String zoneGoal = 'ZONE GOAL';
+  static const String edit = 'Edit';
   static const String intervalGoal = 'INTERVALS';
   static const String strengthGoal = 'PLAN';
   static const String timedGoal = 'TIMED';
@@ -111,6 +112,11 @@ abstract final class ReadyCopy {
   static const String name = 'Name';
   static const String upToTenKept = 'Up to ten kept \u00b7 find them here';
   static const String notSaved = 'Not saved \u00b7 check your connection';
+  static String planLimit(int limit) =>
+      'You already have $limit saved plans. Delete one to save this.';
+  static String strapBatteryLow(int percent) => 'Strap battery $percent%';
+  static const String strapBatterySub =
+      'Charge it first or it may stop mid-workout.';
   static const String tryAgain = 'Try again';
   static const String saving = 'Saving';
   static const String intervalsSaved = 'Intervals saved';

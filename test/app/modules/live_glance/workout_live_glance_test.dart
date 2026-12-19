@@ -1,0 +1,248 @@
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+
+import 'package:heliolytics/app/data/models/workout_session.dart';
+import 'package:heliolytics/app/data/services/workouts/workout_live_glance.dart';
+
+import 'live_glance_test_support.dart';
+
+class FakeNotificationsPlugin extends Fake implements FlutterLocalNotificationsPlugin {
+  InitializationSettings? settings;
+  DidReceiveNotificationResponseCallback? onResponse;
+  DidReceiveBackgroundNotificationResponseCallback? onBackground;
+  int? shownId;
+  String? shownTitle;
+  String? shownBody;
+  NotificationDetails? shownDetails;
+  int? cancelledId;
+
+  @override
+  Future<bool?> initialize({
+    required InitializationSettings settings,
+    DidReceiveNotificationResponseCallback? onDidReceiveNotificationResponse,
+    DidReceiveBackgroundNotificationResponseCallback? onDidReceiveBackgroundNotificationResponse,
+  }) async {
+    this.settings = settings;
+    onResponse = onDidReceiveNotificationResponse;
+    onBackground = onDidReceiveBackgroundNotificationResponse;
+    return true;
+  }
+
+  @override
+  Future<void> show({
+    required int id,
+    String? title,
+    String? body,
+    NotificationDetails? notificationDetails,
+    String? payload,
+  }) async {
+    shownId = id;
+    shownTitle = title;
+    shownBody = body;
+    shownDetails = notificationDetails;
+  }
+
+  @override
+  Future<void> cancel({required int id, String? tag}) async {
+    cancelledId = id;
+  }
+
+  @override
+  T? resolvePlatformSpecificImplementation<
+    T extends FlutterLocalNotificationsPlatform
+  >() => null;
+}
+
+class FakeGlanceService implements WorkoutLiveGlanceService {
+  final List<WorkoutGlanceSnapshot> shown = [];
+  int initialized = 0;
+  int cancelled = 0;
+  WorkoutGlanceAction? pending;
+  Future<void> Function(WorkoutGlanceAction)? handler;
+
+  @override
+  void setActionHandler(Future<void> Function(WorkoutGlanceAction)? value) =>
+      handler = value;
+
+  @override
+  Future<void> initialize() async => initialized++;
+
+  @override
+  Future<void> show(WorkoutGlanceSnapshot snapshot) async => shown.add(snapshot);
+
+  @override
+  Future<void> cancel() async => cancelled++;
+
+  @override
+  Future<WorkoutGlanceAction?> consumePending() async {
+    final action = pending;
+    pending = null;
+    return action;
+  }
+}
+
+const WorkoutGlanceSnapshot _recordingSnapshot = WorkoutGlanceSnapshot(
+  mode: WorkoutGlanceMode.recording,
+  sportName: 'Run',
+  clock: '24:36',
+  signals: '5:42 /km · 152 bpm',
+);
+
+void main() {
+  group('LocalWorkoutGlance', () {
+    test('shows one ongoing notification with Pause and Lap actions', () async {
+      final plugin = FakeNotificationsPlugin();
+      final glance = LocalWorkoutGlance(plugin: plugin);
+
+      await glance.show(_recordingSnapshot);
+
+      expect(plugin.shownId, LocalWorkoutGlance.notificationId);
+      expect(plugin.shownTitle, 'Thirty Dots · live');
+      expect(plugin.shownBody, 'Run · 24:36\n5:42 /km · 152 bpm');
+      final android = plugin.shownDetails!.android!;
+      expect(android.channelId, LocalWorkoutGlance.channelId);
+      expect(android.ongoing, isTrue);
+      expect(android.autoCancel, isFalse);
+      expect(android.silent, isTrue);
+      expect(android.importance, Importance.low);
+      expect(android.actions!.map((action) => action.title), ['Pause', 'Lap']);
+    });
+
+    test('a foreground action tap reaches the registered handler', () async {
+      final plugin = FakeNotificationsPlugin();
+      final glance = LocalWorkoutGlance(plugin: plugin);
+      await glance.initialize();
+      WorkoutGlanceAction? received;
+      glance.setActionHandler((action) async => received = action);
+
+      plugin.onResponse!(
+        const NotificationResponse(
+          notificationResponseType:
+              NotificationResponseType.selectedNotificationAction,
+          actionId: 'pause',
+          payload: 'pause',
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      expect(received, WorkoutGlanceAction.pause);
+    });
+
+    test('paused shows Resume and Lap', () async {
+      final plugin = FakeNotificationsPlugin();
+      final glance = LocalWorkoutGlance(plugin: plugin);
+
+      await glance.show(
+        const WorkoutGlanceSnapshot(
+          mode: WorkoutGlanceMode.paused,
+          sportName: 'Run',
+          clock: '24:36',
+          signals: '152 bpm',
+        ),
+      );
+
+      expect(
+        plugin.shownDetails!.android!.actions!.map((action) => action.title),
+        ['Resume', 'Lap'],
+      );
+    });
+
+    test('cancel removes the same notification id', () async {
+      final plugin = FakeNotificationsPlugin();
+      final glance = LocalWorkoutGlance(plugin: plugin);
+
+      await glance.cancel();
+
+      expect(plugin.cancelledId, LocalWorkoutGlance.notificationId);
+    });
+  });
+
+  group('controller glance sync', () {
+    test('draws the design 02 lock screen text and actions', () async {
+      final glance = FakeGlanceService();
+      final fixture = LiveGlanceFixture.create(
+        recording: glanceRecording(),
+        glance: glance,
+      );
+      fixture.init();
+      await pumpEventQueue();
+
+      expect(glance.initialized, 1);
+      expect(glance.shown, isNotEmpty);
+      final snapshot = glance.shown.last;
+      expect(snapshot.mode, WorkoutGlanceMode.recording);
+      expect(snapshot.sportName, 'Run');
+      expect(snapshot.clock, '24:36');
+      expect(snapshot.signals, '5:42 /km · 152 bpm');
+      expect(glance.handler, isNotNull);
+      fixture.dispose();
+    });
+
+    test('notification actions pause and mark a lap', () async {
+      final glance = FakeGlanceService();
+      final fixture = LiveGlanceFixture.create(
+        recording: glanceRecording(),
+        glance: glance,
+      );
+      fixture.init();
+      await pumpEventQueue();
+
+      await glance.handler!(WorkoutGlanceAction.pause);
+      verify(() => fixture.recorder.pause()).called(1);
+      await glance.handler!(WorkoutGlanceAction.lap);
+      verify(() => fixture.recorder.lap()).called(1);
+      fixture.dispose();
+    });
+
+    test('pending action on launch is applied once', () async {
+      final glance = FakeGlanceService()
+        ..pending = WorkoutGlanceAction.lap;
+      final fixture = LiveGlanceFixture.create(
+        recording: glanceRecording(),
+        glance: glance,
+      );
+      fixture.init();
+      await pumpEventQueue();
+
+      verify(() => fixture.recorder.lap()).called(1);
+      expect(glance.pending, isNull);
+      fixture.dispose();
+    });
+
+    test('finished workout cancels the notification', () async {
+      final glance = FakeGlanceService();
+      final fixture = LiveGlanceFixture.create(
+        recording: glanceRecording(
+          state: WorkoutSessionState.finished,
+          pauses: const [],
+        ),
+        glance: glance,
+      );
+      fixture.init();
+      await pumpEventQueue();
+
+      expect(glance.shown, isEmpty);
+      expect(glance.cancelled, greaterThan(0));
+      fixture.dispose();
+    });
+
+    test('a paused workout shows the paused glance mode', () async {
+      final glance = FakeGlanceService();
+      final fixture = LiveGlanceFixture.create(
+        recording: glanceRecording(
+          state: WorkoutSessionState.paused,
+          pauses: [
+            WorkoutPause(startedAt: DateTime.utc(2026, 12, 11, 8, 55)),
+          ],
+        ),
+        glance: glance,
+      );
+      fixture.init();
+      await pumpEventQueue();
+
+      expect(glance.shown.last.mode, WorkoutGlanceMode.paused);
+      fixture.dispose();
+    });
+  });
+}

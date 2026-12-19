@@ -13,12 +13,10 @@ Widget _screen(DistanceFixture fixture) {
 }
 
 void main() {
-  screenCaptureTests('health-metrics/distance', {
-    'day-total': () => _screen(DistanceFixture.openPencilDayTotal()),
-    'from-route': () => _screen(DistanceFixture.openPencilFromRoute()),
-    'estimated-from-steps': () => _screen(DistanceFixture.openPencilEstimated()),
-    'loading': () => _screen(DistanceFixture.loading()),
-    'failed': () => _screen(DistanceFixture.failed()),
+  screenCaptureTests('health-metrics/distance-strap', {
+    'day-total': () => _screen(DistanceFixture.dayTotal()),
+    'from-route': () => _screen(DistanceFixture.fromRoute()),
+    'strap-only': () => _screen(DistanceFixture.strapOnly()),
     'offline': () => _screen(DistanceFixture.offline()),
   });
 }

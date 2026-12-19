@@ -175,4 +175,51 @@ void main() {
       ]);
     },
   );
+
+  test(
+    'the request body sends heart-rate readings as samples, oldest first',
+    () {
+      final session = WorkoutSession(
+        sportId: 'run',
+        state: WorkoutSessionState.recording,
+        startedAt: DateTime.utc(2026, 12, 6, 17, 31),
+        gps: [
+          WorkoutTrackPoint(
+            at: DateTime.utc(2026, 12, 6, 17, 31, 5),
+            lat: 12.9716,
+            lng: 77.5946,
+          ),
+        ],
+        hrSamples: [
+          WorkoutHrSample(at: DateTime.utc(2026, 12, 6, 17, 31, 6), hr: 140),
+          WorkoutHrSample(at: DateTime.utc(2026, 12, 6, 17, 31, 4), hr: 138),
+        ],
+      );
+
+      final body = session.toRequestJson('w_01K');
+
+      expect(body.containsKey('hrSamples'), isFalse);
+      expect(body['samples'], [
+        {'ts': '2026-12-06T17:31:04.000Z', 'hr': 138},
+        {'ts': '2026-12-06T17:31:05.000Z', 'lat': 12.9716, 'lng': 77.5946},
+        {'ts': '2026-12-06T17:31:06.000Z', 'hr': 140},
+      ]);
+    },
+  );
+
+  test('readings survive the phone copy, which the server body leaves out', () {
+    final session = WorkoutSession(
+      sportId: 'run',
+      state: WorkoutSessionState.recording,
+      startedAt: DateTime.utc(2026, 12, 6, 17, 31),
+      hrSamples: [
+        WorkoutHrSample(at: DateTime.utc(2026, 12, 6, 17, 31, 6), hr: 140),
+      ],
+    );
+
+    final copy = WorkoutSession.fromJson(session.toJson());
+
+    expect(copy.hrSamples.single.hr, 140);
+    expect(copy.hrSamples.single.at, DateTime.utc(2026, 12, 6, 17, 31, 6));
+  });
 }

@@ -72,7 +72,7 @@ class ReadySavedPlans extends StatelessWidget {
             for (final plan in plans)
               _PlanChip(
                 plan: plan,
-                selected: saved && plan.id == controller.selectedPlanId,
+                selected: plan.id == controller.selectedPlanId,
                 onTap: () => controller.applyPlan(plan),
               ),
             if (!saved) _SaveChip(onTap: controller.openSavePlan),

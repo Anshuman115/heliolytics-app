@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/utils/sport_display.dart';
 import 'package:heliolytics/app/core/widgets/components/td_card.dart';
-import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/modules/activity/controllers/activity_controller.dart';
 
@@ -37,7 +37,11 @@ class ActivityHeader extends StatelessWidget {
             borderRadius: BorderRadius.circular(TdSize.r15),
           ),
           child: Icon(
-            _icon(controller.title, kind),
+            sportIconFor(
+              title: controller.title,
+              sportId: controller.sportId,
+              sportType: controller.sportType,
+            ),
             size: _iconSize,
             color: colors.onac,
           ),
@@ -83,13 +87,6 @@ class ActivityHeader extends StatelessWidget {
     _ => 'Workout',
   };
 
-  /// OpenPencil draws footprints for runs and walks and a standing figure for yoga.
-  static IconData _icon(String title, ActivityKind? kind) {
-    final name = title.toLowerCase();
-    const body = ['yoga', 'pilates', 'stretch', 'mind', 'breath'];
-    if (body.any(name.contains)) return TdIcons.personStanding;
-    return TdIcons.footprints;
-  }
 }
 
 /// The hero: the workout's average heart rate and its duration.

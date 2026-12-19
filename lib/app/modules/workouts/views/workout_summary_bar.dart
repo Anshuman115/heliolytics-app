@@ -4,9 +4,9 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/utils/sport_display.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
-import 'package:heliolytics/app/data/models/sport.dart';
 import 'package:heliolytics/app/modules/workouts/views/workout_summary_copy.dart';
 
 /// The page's top row: back, the workout title and the share and edit entries.
@@ -16,6 +16,7 @@ class WorkoutSummaryBar extends StatelessWidget {
     required this.title,
     required this.onBack,
     this.showEdit = false,
+    this.onEdit,
   });
 
   final String title;
@@ -24,13 +25,17 @@ class WorkoutSummaryBar extends StatelessWidget {
   /// OpenPencil draws the pencil on the strength, mind and no-heart-rate frames.
   final bool showEdit;
 
+  /// Opens Edit workout for this workout.
+  final VoidCallback? onEdit;
+
   @override
   Widget build(BuildContext context) {
     return TdBackBar(
       title: title,
       onBack: onBack,
       actions: [
-        if (showEdit) const TdIconButton(icon: TdIcons.pencil, iconSize: 17),
+        if (showEdit)
+          TdIconButton(icon: TdIcons.pencil, iconSize: 17, onPressed: onEdit),
         const TdIconButton(icon: TdIcons.share2, iconSize: 17),
       ],
     );
@@ -45,12 +50,14 @@ class WorkoutSummaryHeader extends StatelessWidget {
     required this.title,
     required this.span,
     required this.sportType,
+    this.sportId,
     this.chip,
   });
 
   final String title;
   final String span;
   final int? sportType;
+  final String? sportId;
 
   /// The one chip this state can name, e.g. `Pace only` on the no-HR frame.
   final Widget? chip;
@@ -74,7 +81,11 @@ class WorkoutSummaryHeader extends StatelessWidget {
             borderRadius: BorderRadius.circular(TdSize.r15),
           ),
           child: Icon(
-            sportIcon(title, sportType),
+            sportIconFor(
+              title: title,
+              sportId: sportId,
+              sportType: sportType,
+            ),
             size: _icon,
             color: colors.onac,
           ),
@@ -149,32 +160,21 @@ class WorkoutOfflineBanner extends StatelessWidget {
   }
 }
 
-/// The icon OpenPencil gives the sport: footprints for a run, the dumbbell for a
-/// strength session, the leaf for a mind session, the bolt for rounds.
-IconData sportIcon(String title, int? sportType) {
-  final family = sportType == null
-      ? null
-      : sportForStrapType(sportType)?.family;
-  if (family == SportFamily.mindBody) return TdIcons.leaf;
-  final name = title.toLowerCase();
-  if (name.contains('hiit') ||
-      name.contains('interval') ||
-      name.contains('jump rope')) {
-    return TdIcons.zap;
+/// The not-saved strip: the workout is still on the phone, with its retry.
+class WorkoutNotSavedBanner extends StatelessWidget {
+  const WorkoutNotSavedBanner({super.key, required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return TdBanner(
+      size: TdBannerSize.compact,
+      icon: TdIcons.triangleAlert,
+      title: WorkoutSummaryCopy.notSavedTitle,
+      subtitle: WorkoutSummaryCopy.notSavedBody,
+      actionLabel: WorkoutSummaryCopy.retry,
+      onAction: onRetry,
+    );
   }
-  if (name.contains('strength') || name.contains('weight')) {
-    return TdIcons.dumbbell;
-  }
-  if (name.contains('cycl') || name.contains('bike') || name.contains('ride')) {
-    return TdIcons.bike;
-  }
-  if (name.contains('swim')) return TdIcons.waves;
-  if (name.contains('yoga') ||
-      name.contains('pilates') ||
-      name.contains('stretch') ||
-      name.contains('medit') ||
-      name.contains('breath')) {
-    return TdIcons.leaf;
-  }
-  return TdIcons.footprints;
 }

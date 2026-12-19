@@ -4,7 +4,9 @@ import 'package:heliolytics/app/data/models/breathing_day.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/distance_day.dart';
 import 'package:heliolytics/app/data/models/energy.dart';
+import 'package:heliolytics/app/data/models/floors_day.dart';
 import 'package:heliolytics/app/data/models/heart_points_day.dart';
+import 'package:heliolytics/app/data/models/on_your_feet_day.dart';
 import 'package:heliolytics/app/data/models/recovery_time.dart';
 import 'package:heliolytics/app/data/models/regularity_day.dart';
 import 'package:heliolytics/app/data/models/vo2_max_day.dart';
@@ -46,10 +48,7 @@ class AllMetricsService {
         () => _energy.fetchDay(dayKey, allowFixture: false),
         null,
       ),
-      unlessUnserved<RecoveryTime?>(
-        () => _recoveryTime.fetchDay(dayKey, allowFixture: false),
-        null,
-      ),
+      _recoveryTime.fetchDay(dayKey),
       unlessUnserved<Vo2MaxDay?>(
         () => _healthMetrics.fetchVo2Max(dayKey, allowFixture: false),
         null,
@@ -70,10 +69,9 @@ class AllMetricsService {
         () => _healthMetrics.fetchActiveMinutes(dayKey, allowFixture: false),
         null,
       ),
-      unlessUnserved<DistanceDay?>(
-        () => _healthMetrics.fetchDistance(dayKey, allowFixture: false),
-        null,
-      ),
+      _healthMetrics.fetchDistance(dayKey),
+      _healthMetrics.fetchFloors(dayKey),
+      _healthMetrics.fetchOnYourFeet(dayKey),
     ], eagerError: true);
 
     return AllMetricsDay(
@@ -87,6 +85,8 @@ class AllMetricsService {
       heartPoints: responses[6] as HeartPointsDay?,
       activeMinutes: responses[7] as ActiveMinutesDay?,
       distance: responses[8] as DistanceDay?,
+      floors: responses[9] as FloorsDay?,
+      onYourFeet: responses[10] as OnYourFeetDay?,
     );
   }
 }

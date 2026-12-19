@@ -48,7 +48,7 @@ abstract final class LiveGlanceCopy {
 
   static const String ofGoal = 'OF';
 
-  static const String backToRun = 'Back to run';
+  static const String backToWorkout = 'Back to workout';
 
   /// `Recording since 07:10`.
   static String recordingSince(DateTime startedAt) =>

@@ -15,7 +15,7 @@ import '../live_distance_test_support.dart';
 import '../live_modes_test_support.dart';
 
 /// A strength fixture with the last set 30 s ago, so a 90 s rest still runs.
-String _restFixture() => recordingFixture(
+WorkoutSeed _restFixture() => recordingFixture(
   elapsedSec: 1476,
   events: const [
     {
@@ -30,7 +30,7 @@ String _restFixture() => recordingFixture(
 );
 
 /// A strength fixture with the last set 126 s ago, so its rest is over.
-String _setFixture() => recordingFixture(
+WorkoutSeed _setFixture() => recordingFixture(
   elapsedSec: 1476,
   events: const [
     {
@@ -63,7 +63,8 @@ LiveModesFixture _loadedMind(FakeAsync async) {
 
 Future<LiveModesFixture> _loaded({
   String sportId = 'strength',
-  String? fixture,
+  WorkoutSeed? fixture,
+  bool startFails = false,
   WorkoutSetup? setup,
   int? bpm = 152,
   LiveHrPhase phase = LiveHrPhase.fresh,
@@ -75,6 +76,7 @@ Future<LiveModesFixture> _loaded({
   final harness = LiveModesFixture.create(
     sportId: sportId,
     fixture: fixture,
+    startFails: startFails,
     setup: setup,
     bpm: bpm,
     phase: phase,
@@ -91,6 +93,18 @@ void main() {
   setUpAll(() => registerFallbackValue(liveFallbackSession()));
 
   group('load', () {
+    test(
+      'the workout time runs with the clock, with no sensor update',
+      () async {
+        final harness = await _loaded();
+        final controller = harness.controller;
+
+        harness.clock.advance(const Duration(seconds: 5));
+
+        expect(controller.elapsedSec, 1481);
+      },
+    );
+
     test(
       'starts the workout on the fixture values and the setup plan',
       () async {
@@ -113,9 +127,7 @@ void main() {
         expect(controller.zoneMinutes, [1, 3, 12, 7, 2]);
         expect(controller.exercise, 'Bench press');
         expect(controller.batteryPercent.value, 84);
-        expect(controller.maxHr, 186);
         expect(controller.zone, 4);
-        expect(controller.zoneRange, (low: 150, high: 167));
         expect(controller.note, 'steady');
         verify(() => harness.uploader.upsert(any(), any())).called(1);
         verify(() => harness.liveHr.startMonitoring()).called(1);
@@ -123,7 +135,7 @@ void main() {
     );
 
     test('a recording that cannot start leaves the page failed', () async {
-      final harness = await _loaded(fixture: '{}');
+      final harness = await _loaded(startFails: true);
       final controller = harness.controller;
 
       expect(controller.status.value, LoadStatus.failed);
@@ -147,7 +159,6 @@ void main() {
         band: harness.band,
         setupStorage: harness.setupStorage,
         notes: harness.notes,
-        profile: harness.profile,
         now: () => harness.clock.now,
       );
       await reopened.load();
@@ -415,6 +426,14 @@ void main() {
       expect(controller.zone, isNull);
     });
 
+    test('a stale heart rate keeps its number but shows no zone', () async {
+      final harness = await _loaded(phase: LiveHrPhase.stale);
+
+      expect(harness.controller.bpm, 152);
+      expect(harness.controller.liveBpm, isNull);
+      expect(harness.controller.zone, isNull);
+    });
+
     test('a stale strap shows the strap frame', () async {
       final harness = await _loaded(phase: LiveHrPhase.stale);
       expect(harness.controller.state, LiveModesState.strapAway);
@@ -601,6 +620,49 @@ void main() {
 
       await controller.stop();
       expect(controller.sessionState, WorkoutSessionState.finished);
+    });
+
+    test('ending a saved workout opens its summary', () async {
+      String? opened;
+      bool? openedLocal;
+      final harness = LiveModesFixture.create(
+        openSummary: (id, {bool local = false}) {
+          opened = id;
+          openedLocal = local;
+        },
+      );
+      await harness.controller.load();
+      when(() => harness.uploader.upsert(any(), any())).thenAnswer((
+        invocation,
+      ) async {
+        final session = invocation.positionalArguments[1] as WorkoutSession;
+        return session.copyWith(id: 'act_saved');
+      });
+
+      await harness.controller.stop();
+
+      expect(harness.controller.sessionState, WorkoutSessionState.finished);
+      expect(opened, 'act_saved');
+      expect(openedLocal, isFalse);
+    });
+
+    test('an unsaved finished workout opens the phone copy', () async {
+      String? opened;
+      bool? openedLocal;
+      final harness = LiveModesFixture.create(
+        uploadFails: true,
+        openSummary: (id, {bool local = false}) {
+          opened = id;
+          openedLocal = local;
+        },
+      );
+      await harness.controller.load();
+
+      await harness.controller.stop();
+
+      expect(harness.controller.notSaved.value, isTrue);
+      expect(opened, harness.recorder.clientId);
+      expect(openedLocal, isTrue);
     });
 
     test('a failed upload is kept for a retry', () async {
