@@ -132,8 +132,7 @@ class StrapWearFixture {
        todayValue = today ?? openPencilToday(),
        weekValue = week ?? openPencilWeek(),
        reminderValue =
-           reminder ??
-           const StrapOffBodyReminder(buzz: true, phoneNote: true),
+           reminder ?? const StrapOffBodyReminder(buzz: true, phoneNote: true),
        grantedValue = granted,
        syncedAtValue = syncedAt ?? wearSyncedAt {
     _registerFallbacks();
@@ -145,7 +144,6 @@ class StrapWearFixture {
       scans++;
     });
     when(() => band.withLink<void>(any(), any())).thenAnswer((call) async {
-      findCalls++;
       final body =
           call.positionalArguments[1] as Future<void> Function(BandLink);
       await body(MockBandLink());
@@ -169,14 +167,16 @@ class StrapWearFixture {
       permissionRequests++;
       grantedValue = true;
     });
-    when(
-      () => findService.buzz(any(), onBuzzing: any(named: 'onBuzzing')),
-    ).thenAnswer((call) async {
-      const onBuzzing = #onBuzzing;
-      final cb = call.namedArguments[onBuzzing] as void Function()?;
-      cb?.call();
+    when(() => findService.finding).thenReturn(findingRx);
+    when(() => findService.failure).thenReturn(Rxn<FindDeviceFailure>());
+    when(() => findService.start()).thenAnswer((_) async {
+      findCalls++;
+      findingRx.value = true;
       final gate = findGate;
       if (gate != null) await gate.future;
+    });
+    when(() => findService.stop()).thenAnswer((_) async {
+      findingRx.value = false;
     });
     connectivity.offline.value = offline;
     when(() => wearService.fetch(date: any(named: 'date'))).thenAnswer((
@@ -243,6 +243,7 @@ class StrapWearFixture {
   int wearCalls = 0;
   final List<({String from, String to})> rangeCalls = [];
   int findCalls = 0;
+  final RxBool findingRx = false.obs;
   int permissionRequests = 0;
   final List<bool> reminderCalls = [];
   Completer<WearSegmentsDay>? todayCompleter;

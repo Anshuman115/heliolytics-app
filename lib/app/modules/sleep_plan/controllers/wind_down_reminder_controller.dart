@@ -13,6 +13,7 @@ import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/notifications/notification_permission.dart';
+import 'package:heliolytics/app/data/services/notifications/wind_down_delivery_service.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/data/services/strap/vibration/vibration_pattern_service.dart';
@@ -54,6 +55,7 @@ class WindDownReminderController extends GetxController {
     required NotificationPermission notifications,
     required BandSessionService band,
     required VibrationPatternService patterns,
+    required WindDownDeliveryService delivery,
     String Function()? today,
   }) : _sleep = sleep,
        _notes = notes,
@@ -61,6 +63,7 @@ class WindDownReminderController extends GetxController {
        _notifications = notifications,
        _band = band,
        _patterns = patterns,
+       _delivery = delivery,
        _today = today ?? todayDayKey;
 
   /// The row's hand note slot.
@@ -75,6 +78,7 @@ class WindDownReminderController extends GetxController {
   final NotificationPermission _notifications;
   final BandSessionService _band;
   final VibrationPatternService _patterns;
+  final WindDownDeliveryService _delivery;
   final String Function() _today;
 
   /// Counts lead taps so an older save's reply cannot replace a newer one.
@@ -125,6 +129,8 @@ class WindDownReminderController extends GetxController {
       planStatus.value = LoadStatus.failed;
     }
     await Future.wait([notesFuture, permissionFuture]);
+    // A strap alarm that could not be written earlier is tried again here.
+    unawaited(_delivery.sync());
   }
 
   /// The page state OpenPencil names.
@@ -306,6 +312,8 @@ class WindDownReminderController extends GetxController {
       );
     }
     notificationsGranted.value = await _readPermissionGranted();
+    // A phone reminder the denied permission held back is set now.
+    unawaited(_delivery.sync());
   }
 
   void _clearSaved() {

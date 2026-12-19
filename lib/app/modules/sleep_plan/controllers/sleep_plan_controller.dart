@@ -18,8 +18,9 @@ import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart'
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
+import 'package:heliolytics/app/data/services/storage/wake_buzz_storage.dart';
 import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage.dart';
-import 'package:heliolytics/app/routes/release_hidden.dart';
+import 'package:heliolytics/app/data/services/strap/alarms/strap_alarm_service.dart';
 
 /// The sleep plan states OpenPencil draws, in priority order.
 enum SleepPlanPageState {
@@ -67,6 +68,8 @@ class SleepPlanController extends GetxController {
     required NotesService notes,
     required ConnectivityState connectivity,
     required WindDownReminderStorage reminder,
+    required StrapAlarmService alarms,
+    required WakeBuzzStorage wakeBuzz,
     String Function()? today,
   }) : _sleep = sleep,
        _profile = profile,
@@ -74,6 +77,8 @@ class SleepPlanController extends GetxController {
        _notes = notes,
        _connectivity = connectivity,
        _reminder = reminder,
+       _alarms = alarms,
+       _wakeBuzz = wakeBuzz,
        _today = today ?? todayDayKey;
 
   /// The row's hand note slot.
@@ -102,6 +107,8 @@ class SleepPlanController extends GetxController {
   final NotesService _notes;
   final ConnectivityState _connectivity;
   final WindDownReminderStorage _reminder;
+  final StrapAlarmService _alarms;
+  final WakeBuzzStorage _wakeBuzz;
   final String Function() _today;
 
   final Rx<LoadStatus> status = LoadStatus.loading.obs;
@@ -138,8 +145,9 @@ class SleepPlanController extends GetxController {
   /// next edit.
   final RxnInt goalSavedMin = RxnInt();
 
-  /// The strap wake alarm switch; true until the capability read says else.
-  final RxBool wakeAlarmOn = true.obs;
+  /// The wake buzz alarm's switch as the strap last reported it; null until
+  /// the alarms have been read.
+  bool? get wakeAlarmOn => _wakeBuzz.pick(_alarms.list.value)?.enabled;
 
   Future<SleepPlan> Function()? _retryWrite;
   void Function()? _retryClose;
@@ -180,10 +188,7 @@ class SleepPlanController extends GetxController {
     final notesFuture = _readNotes(generation);
     final profileFuture = _readProfile(generation);
     final historyFuture = _readHistory(generation);
-    // Outside debug builds the Wake buzz row is hidden, so nothing reads it.
-    final alarmFuture = releaseHiddenControls
-        ? Future<void>.value()
-        : _readWakeAlarm(generation);
+    final alarmFuture = _readAlarms();
     try {
       final fresh = await _sleep.fetchPlan();
       if (generation != _loadGeneration) return;
@@ -634,14 +639,14 @@ class SleepPlanController extends GetxController {
     }
   }
 
-  Future<void> _readWakeAlarm(int generation) async {
+  /// Reads the strap's alarms for the Wake buzz row. A strap that does not
+  /// answer leaves the row at its not read dash.
+  Future<void> _readAlarms() async {
     try {
-      final alarm = await _sleep.fetchWakeAlarm();
-      if (generation != _loadGeneration) return;
-      wakeAlarmOn.value = alarm.enabled ?? true;
+      await _alarms.read();
     } catch (error) {
       AppLogger.instance.log(
-        'Sleep plan wake alarm failed',
+        'Sleep plan alarm read failed',
         tag: 'sleep_plan',
         error: error,
       );

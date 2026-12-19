@@ -33,9 +33,7 @@ void main() {
 
   test('an unknown pattern falls back', () async {
     final settings = WindDownReminderStorage(
-      await openMemorySettings({
-        WindDownReminderStorage.patternKey: 'morse',
-      }),
+      await openMemorySettings({WindDownReminderStorage.patternKey: 'morse'}),
     );
 
     expect(settings.pattern.value, WindDownPattern.twoShort);
@@ -72,5 +70,42 @@ void main() {
     );
     expect(WindDownPattern.tryFromWireName('morse'), isNull);
     expect(WindDownPattern.tryFromWireName(null), isNull);
+  });
+
+  test(
+    'the strap alarm the reminder wrote is remembered across a restart',
+    () async {
+      final store = await openMemorySettings();
+      final settings = WindDownReminderStorage(store);
+      expect(settings.strapAlarm.value, isNull);
+
+      await settings.setStrapAlarm(
+        const WindDownStrapAlarm(
+          index: 4,
+          hour: 22,
+          minute: 0,
+          repeatMask: 0x4F,
+        ),
+      );
+
+      final back = WindDownReminderStorage(store).strapAlarm.value!;
+      expect(back.index, 4);
+      expect(back.sameSchedule(22, 0, 0x4F), isTrue);
+      expect(back.sameSchedule(22, 5, 0x4F), isFalse);
+      expect(back.sameSchedule(22, 0, 0x1F), isFalse);
+
+      await settings.setStrapAlarm(null);
+      expect(store.getString(WindDownReminderStorage.strapAlarmKey), isNull);
+      expect(WindDownReminderStorage(store).strapAlarm.value, isNull);
+    },
+  );
+
+  test('an unreadable strap alarm record is none', () async {
+    for (final text in ['', '1,2,3', '1,2,3,x', '1,2,3,4,5']) {
+      final settings = WindDownReminderStorage(
+        await openMemorySettings({WindDownReminderStorage.strapAlarmKey: text}),
+      );
+      expect(settings.strapAlarm.value, isNull, reason: text);
+    }
   });
 }

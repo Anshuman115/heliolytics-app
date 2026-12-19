@@ -5,9 +5,9 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/data/models/morning_summary.dart';
 import 'package:heliolytics/app/data/models/sleep_plan.dart';
-import 'package:heliolytics/app/data/models/strap_wake_alarm.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
+import 'package:heliolytics/app/data/services/strap/alarms/strap_alarm_service.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/data/services/storage/settings_store.dart';
@@ -15,11 +15,11 @@ import 'package:heliolytics/app/data/services/storage/wake_buzz_storage.dart';
 import 'package:heliolytics/app/modules/sleep_plan/controllers/morning_summary_controller.dart';
 import 'package:heliolytics/app/modules/sleep_plan/controllers/wake_buzz_controller.dart';
 
+import '../../../../support/fake_alarm_strap.dart';
 import '../../../../support/memory_settings.dart';
 import '../sleep_plan_test_support.dart';
 
-/// The Friday every Wake buzz frame runs on, so the plan's weekday wake is
-/// the 06:30 the frames draw.
+/// The day every Wake buzz frame runs on.
 const String wakeBuzzToday = '2026-12-04';
 
 /// Gives a mocked GetX service the lifecycle callbacks `Get.deleteAll` reads.
@@ -32,89 +32,103 @@ void _stubLifecycle(GetLifeCycleBase service) {
   ).thenReturn(InternalFinalCallback<void>(callback: () {}));
 }
 
-/// The plan, the phone settings and the strap state behind one Wake buzz
-/// frame.
+/// The strap's alarms, the phone settings and the strap state behind one
+/// Wake buzz frame. The alarm service is the real one, over a strap that
+/// emulates the alarm endpoint.
 class WakeBuzzFixture {
   WakeBuzzFixture._({
-    this.enabled = false,
-    this.mask = '1111100',
-    this.onStrap = true,
+    this.seeds = const [],
     this.link = BandLinkState.connected,
     this.note,
-    this.failing = false,
+    this.unreadable = false,
+    this.smart = true,
     this.pending = false,
   });
 
-  /// The alarm off, following a plan with no repeat days.
-  factory WakeBuzzFixture.off() =>
-      WakeBuzzFixture._(mask: '0000000', note: 'plan wake is 06:30');
+  /// One alarm on the strap, 06:30 on weekdays, switched off.
+  factory WakeBuzzFixture.off() => WakeBuzzFixture._(
+    seeds: const [(hour: 6, minute: 30, mask: 0x1F, flags: 0x00)],
+    note: 'plan wake is 06:30',
+  );
 
-  /// The alarm on the strap, repeating the weekdays.
-  factory WakeBuzzFixture.on() =>
-      WakeBuzzFixture._(enabled: true, note: 'tap the strap to stop');
+  /// One alarm on the strap, 06:30 on weekdays, on.
+  factory WakeBuzzFixture.on() => WakeBuzzFixture._(
+    seeds: const [(hour: 6, minute: 30, mask: 0x1F, flags: 0x04)],
+    note: 'tap the strap to stop',
+  );
 
-  /// The alarm on, but the strap is not reachable.
+  /// The alarm is on but the strap is not reachable now.
   factory WakeBuzzFixture.strapLost() => WakeBuzzFixture._(
-    enabled: true,
-    onStrap: false,
+    seeds: const [(hour: 6, minute: 30, mask: 0x1F, flags: 0x04)],
     link: BandLinkState.disconnected,
   );
 
-  /// The plan read never answers.
+  /// Three alarms; only the 06:30 and the 08:00 have smart wake.
+  factory WakeBuzzFixture.several() => WakeBuzzFixture._(
+    seeds: const [
+      (hour: 6, minute: 30, mask: 0x1F, flags: 0x05),
+      (hour: 7, minute: 15, mask: 0x60, flags: 0x04),
+      (hour: 8, minute: 0, mask: 0x7F, flags: 0x01),
+    ],
+  );
+
+  /// The strap holds no alarm.
+  factory WakeBuzzFixture.noAlarms() => WakeBuzzFixture._();
+
+  /// The strap does not answer the list.
+  factory WakeBuzzFixture.notRead() => WakeBuzzFixture._(unreadable: true);
+
+  /// The strap cannot do smart wake.
+  factory WakeBuzzFixture.noSmartWake() => WakeBuzzFixture._(
+    seeds: const [(hour: 6, minute: 30, mask: 0x1F, flags: 0x04)],
+    smart: false,
+  );
+
+  /// The alarm read never answers.
   factory WakeBuzzFixture.loading() => WakeBuzzFixture._(pending: true);
 
-  /// The plan read fails while the alarm follows it.
-  factory WakeBuzzFixture.failed() =>
-      WakeBuzzFixture._(enabled: true, failing: true);
-
-  final bool enabled;
-  final String mask;
-  final bool onStrap;
+  final List<({int hour, int minute, int mask, int flags})> seeds;
   final BandLinkState link;
   final String? note;
-  final bool failing;
+  final bool unreadable;
+  final bool smart;
   final bool pending;
 
-  final MockSleepService sleep = MockSleepService();
+  late final FakeAlarmStrap strap = FakeAlarmStrap(smart: smart);
   final MockNotesService notes = MockNotesService();
-  final MockBandSessionService band = MockBandSessionService();
+  late final AlarmsBand band = AlarmsBand(
+    strap,
+    BandSessionSnapshot(linkState: link),
+  );
+  late final StrapAlarmService alarms = StrapAlarmService(
+    band: band,
+    now: () => DateTime.utc(2026, 12, 4, 1),
+    log: (_) {},
+  );
   late final SettingsStore store = testSettings;
-  final Rx<BandSessionSnapshot> snapshot = const BandSessionSnapshot().obs;
 
   /// Puts the services the route's binding reads and returns the storage.
   WakeBuzzStorage registerServices() {
-    // The in-memory store takes a write at once; only its disk copy is async.
-    unawaited(store.set(WakeBuzzStorage.storageKey, enabled));
-    unawaited(store.set(WakeBuzzStorage.daysMaskKey, mask));
-    unawaited(store.set(WakeBuzzStorage.followPlanKey, true));
+    for (var i = 0; i < seeds.length; i++) {
+      final seed = seeds[i];
+      strap.put(
+        i,
+        hour: seed.hour,
+        minute: seed.minute,
+        mask: seed.mask,
+        flags: seed.flags,
+      );
+    }
+    if (unreadable) strap.silentLists = 1000;
+    if (pending) strap.gate = Completer<void>();
     final settings = WakeBuzzStorage(store);
-
-    when(() => sleep.fetchWakeAlarm()).thenAnswer(
-      (_) async => StrapWakeAlarm(enabled: enabled, onStrap: onStrap),
-    );
     when(
       () => notes.fetchDay(any()),
     ).thenAnswer((_) async => notesFixture(note));
-    if (pending) {
-      when(
-        () => sleep.fetchPlan(),
-      ).thenAnswer((_) => Completer<SleepPlan>().future);
-    } else if (failing) {
-      when(() => sleep.fetchPlan()).thenThrow(Exception('plan failed'));
-    } else {
-      when(
-        () => sleep.fetchPlan(),
-      ).thenAnswer((_) async => planFixture(daysMask: mask));
-    }
-    snapshot.value = BandSessionSnapshot(linkState: link);
-    when(() => band.snapshot).thenAnswer((_) => snapshot);
-
-    _stubLifecycle(sleep);
     _stubLifecycle(notes);
-    _stubLifecycle(band);
-    Get.put<SleepService>(sleep);
     Get.put<NotesService>(notes);
     Get.put<BandSessionService>(band);
+    Get.put<StrapAlarmService>(alarms);
     Get.put<WakeBuzzStorage>(settings);
     return settings;
   }
@@ -122,9 +136,9 @@ class WakeBuzzFixture {
   WakeBuzzController put() {
     final settings = registerServices();
     final controller = WakeBuzzController(
-      sleep: sleep,
       notes: notes,
       settings: settings,
+      alarms: alarms,
       band: band,
       today: () => wakeBuzzToday,
     );

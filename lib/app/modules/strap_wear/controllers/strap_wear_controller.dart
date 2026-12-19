@@ -12,7 +12,6 @@ import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/notifications/notification_permission.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
-import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/data/services/strap/off_body/strap_off_body_service.dart';
 import 'package:heliolytics/app/data/services/strap/vibration/find_device_service.dart';
 import 'package:heliolytics/app/data/services/strap/wear/wear_segments_service.dart';
@@ -112,7 +111,6 @@ class StrapWearController extends GetxController {
 
   Future<void>? _loading;
   Future<void>? _inFlight;
-  Future<void>? _findInFlight;
   Future<void>? _permissionInFlight;
   Future<void>? _toggleInFlight;
   int _generation = 0;
@@ -420,26 +418,12 @@ class StrapWearController extends GetxController {
     await _readToday(generation, todayDayKey(now: _now()));
   }
 
-  /// Buzzes the strap so the user can find it. A second call while one runs
-  /// returns the running one; a failure keeps the page state.
+  /// Starts the Find buzz, or stops it while it runs. The service keeps the
+  /// failure; the banner stays and tapping Find again retries.
   Future<void> buzzFind() {
-    final open = _findInFlight;
-    if (open != null) return open;
     final service = _find;
     if (service == null) return Future<void>.value();
-    final call = _buzzFind(service).whenComplete(() => _findInFlight = null);
-    _findInFlight = call;
-    return call;
-  }
-
-  Future<void> _buzzFind(FindDeviceService service) async {
-    try {
-      await _band.withLink<void>(BandSessionOp.motorProof, (link) async {
-        await service.buzz(link, onBuzzing: () {});
-      });
-    } catch (_) {
-      // The banner stays; tapping Find again retries the buzz.
-    }
+    return service.finding.value ? service.stop() : service.start();
   }
 
   /// Asks the phone for notification permission. A second call while one

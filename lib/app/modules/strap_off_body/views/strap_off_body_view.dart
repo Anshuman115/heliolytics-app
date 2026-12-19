@@ -321,10 +321,14 @@ class _SettingsCard extends StatelessWidget {
           _Row(
             icon: TdIcons.vibrate,
             title: StrapOffBodyCopy.buzzTitle,
-            sub: StrapOffBodyCopy.buzzSub,
+            sub: controller.strapSwitchReported
+                ? StrapOffBodyCopy.buzzSub
+                : StrapOffBodyCopy.buzzUnsupported,
             showToggle: true,
-            value: controller.buzz ?? togglesOn,
-            onChanged: offline || busy
+            value: controller.strapSwitchReported
+                ? controller.buzz ?? togglesOn
+                : false,
+            onChanged: offline || busy || !controller.strapSwitchReported
                 ? null
                 : (value) => unawaited(controller.setBuzz(value)),
           ),

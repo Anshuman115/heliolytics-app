@@ -7,12 +7,13 @@ import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/data/models/strap_alarm.dart';
 import 'package:heliolytics/app/modules/sleep_plan/controllers/wake_buzz_controller.dart';
 import 'package:heliolytics/app/modules/sleep_plan/views/wake_buzz_copy.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
-/// Sleep › Wake buzz: the alarm choice kept on the phone, the plan it follows
-/// and whether the strap holds it.
+/// Sleep › Wake buzz: one of the strap's alarms, named, with its buzz switch
+/// and its own smart wake switch, all read from the strap.
 class WakeBuzzView extends GetView<WakeBuzzController> {
   const WakeBuzzView({super.key});
 
@@ -21,37 +22,53 @@ class WakeBuzzView extends GetView<WakeBuzzController> {
     return TdScreen(
       child: Obx(() {
         final state = controller.pageState;
-        final lost = state == WakeBuzzPageState.strapLost;
+        final lost =
+            state == WakeBuzzPageState.strapLost ||
+            state == WakeBuzzPageState.notRead;
+        final alarm = controller.selected;
+        final shown =
+            alarm != null &&
+            state != WakeBuzzPageState.reading &&
+            state != WakeBuzzPageState.notRead;
         return DayTone(
           state: lost ? TdDayState.off : TdDayState.on,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: TdSize.sp10,
             children: [
-              TdBackBar(
-                title: WakeBuzzCopy.title,
-                actions: [
-                  if (state == WakeBuzzPageState.on ||
-                      state == WakeBuzzPageState.strapLost)
-                    TdIconButton(
-                      icon: TdIcons.trash2,
-                      iconSize: 17,
-                      onPressed: controller.removeAlarm,
-                    ),
-                ],
-              ),
+              const TdBackBar(title: WakeBuzzCopy.title),
               _Hero(controller: controller, state: state),
-              if (lost) const _StrapLostBanner(),
-              TdSwitchRow(
-                title: WakeBuzzCopy.switchTitle,
-                subtitle: WakeBuzzCopy.switchSub,
-                value: controller.enabled.value,
-                onChanged: controller.setEnabled,
-              ),
-              Opacity(
-                opacity: state == WakeBuzzPageState.off ? 0.55 : 1,
-                child: _AlarmCard(controller: controller),
-              ),
+              if (lost) _StrapLostBanner(state: state),
+              if (shown) ...[
+                TdSwitchRow(
+                  title: WakeBuzzCopy.switchTitle,
+                  subtitle:
+                      '${alarm.time} \u00b7 ${WakeBuzzCopy.daysLabel(controller.days)}',
+                  value: alarm.enabled,
+                  onChanged: controller.writing.value || lost
+                      ? null
+                      : controller.setEnabled,
+                ),
+                TdSwitchRow(
+                  title: WakeBuzzCopy.smartWake,
+                  subtitle: controller.smartWakeSupported
+                      ? WakeBuzzCopy.smartWakeSub
+                      : WakeBuzzCopy.smartUnsupported,
+                  value: alarm.smartWake,
+                  onChanged:
+                      controller.writing.value ||
+                          lost ||
+                          !controller.smartWakeSupported
+                      ? null
+                      : controller.setSmartWake,
+                ),
+                Opacity(
+                  opacity: state == WakeBuzzPageState.off ? 0.55 : 1,
+                  child: _RepeatCard(controller: controller),
+                ),
+                if (controller.canChoose)
+                  _AlarmPicker(controller: controller, selected: alarm),
+              ],
               if (controller.note != null)
                 TdHandNote(controller.note!, size: TdHandNoteSize.h3),
               const Spacer(),
@@ -74,10 +91,23 @@ class _Hero extends StatelessWidget {
   Widget build(BuildContext context) {
     final td = context.td;
     final off = state == WakeBuzzPageState.off;
-    final lost = state == WakeBuzzPageState.strapLost;
-    final time = controller.time ?? controller.storedTime;
+    final dim =
+        state == WakeBuzzPageState.strapLost ||
+        state == WakeBuzzPageState.notRead;
+    final alarm = controller.selected;
     final days = WakeBuzzCopy.daysLabel(controller.days);
     final (sub, pill, tone) = switch (state) {
+      WakeBuzzPageState.reading => ('', WakeBuzzCopy.reading, PillTone.well),
+      WakeBuzzPageState.notRead => (
+        WakeBuzzCopy.notReadLine,
+        WakeBuzzCopy.notRead,
+        PillTone.well,
+      ),
+      WakeBuzzPageState.noAlarms => (
+        WakeBuzzCopy.noAlarmsLine,
+        WakeBuzzCopy.noAlarmsPill,
+        PillTone.well,
+      ),
       WakeBuzzPageState.off => (
         WakeBuzzCopy.offSub,
         WakeBuzzCopy.offPill,
@@ -88,9 +118,15 @@ class _Hero extends StatelessWidget {
         WakeBuzzCopy.strapLostPill,
         PillTone.accent,
       ),
-      _ => (WakeBuzzCopy.onSub, days.toLowerCase(), PillTone.accent),
+      WakeBuzzPageState.on => (
+        WakeBuzzCopy.onSub,
+        days.toLowerCase(),
+        PillTone.accent,
+      ),
     };
-    final word = off ? WakeBuzzCopy.offWord : time;
+    final word = alarm == null || state == WakeBuzzPageState.noAlarms
+        ? WakeBuzzCopy.missing
+        : (off ? WakeBuzzCopy.offWord : alarm.time);
     return Padding(
       padding: const EdgeInsets.fromLTRB(TdSize.sp4, TdSize.sp6, TdSize.sp4, 0),
       child: Column(
@@ -105,7 +141,7 @@ class _Hero extends StatelessWidget {
               style: _sans(
                 size: off ? TdSize.fsHero : TdSize.fsDisplay,
                 weight: TdWeight.fwBold,
-                color: lost ? td.dim : td.ink,
+                color: dim ? td.dim : td.ink,
                 height: 1,
                 letterSpacing: -3.5,
               ),
@@ -117,7 +153,7 @@ class _Hero extends StatelessWidget {
             child: Row(
               spacing: TdSize.sp10,
               children: [
-                Text(sub, style: _sans(color: td.mut)),
+                if (sub.isNotEmpty) Text(sub, style: _sans(color: td.mut)),
                 TdPill(label: pill, tone: tone),
               ],
             ),
@@ -129,14 +165,17 @@ class _Hero extends StatelessWidget {
 }
 
 class _StrapLostBanner extends StatelessWidget {
-  const _StrapLostBanner();
+  const _StrapLostBanner({required this.state});
+
+  final WakeBuzzPageState state;
 
   @override
   Widget build(BuildContext context) {
+    final notRead = state == WakeBuzzPageState.notRead;
     return TdBanner(
       icon: TdIcons.bluetoothOff,
-      title: WakeBuzzCopy.strapLostTitle,
-      subtitle: WakeBuzzCopy.strapLostLine,
+      title: notRead ? WakeBuzzCopy.notRead : WakeBuzzCopy.strapLostTitle,
+      subtitle: notRead ? WakeBuzzCopy.notReadLine : WakeBuzzCopy.strapLostLine,
       actionLabel: WakeBuzzCopy.find,
       onAction: () => Get.toNamed<void>(Routes.strap),
       size: TdBannerSize.problem,
@@ -146,8 +185,9 @@ class _StrapLostBanner extends StatelessWidget {
   }
 }
 
-class _AlarmCard extends StatelessWidget {
-  const _AlarmCard({required this.controller});
+/// The selected alarm's repeat days, as the strap holds them.
+class _RepeatCard extends StatelessWidget {
+  const _RepeatCard({required this.controller});
 
   final WakeBuzzController controller;
 
@@ -155,7 +195,6 @@ class _AlarmCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final td = context.td;
     final days = controller.days;
-    final pattern = controller.pattern.value;
     return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp14,
@@ -216,134 +255,71 @@ class _AlarmCard extends StatelessWidget {
               ],
             ),
           ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _AlarmRow(
-                icon: TdIcons.alarmClock,
-                label: WakeBuzzCopy.timeLabel,
-                trailing: [
-                  Text(
-                    controller.time ?? controller.storedTime,
-                    style: _sans(
-                      size: TdSize.fsBodyLg,
-                      weight: TdWeight.fwBold,
-                      color: td.ink,
-                    ),
-                  ),
-                  Icon(TdIcons.chevronRight, size: 16, color: td.dim),
-                ],
-              ),
-              _AlarmRow(
-                icon: TdIcons.audioWaveform,
-                label: WakeBuzzCopy.patternLabel,
-                divider: true,
-                trailing: [
-                  _BuzzBars(steps: controller.patternBars),
-                  Text(
-                    pattern.label,
-                    style: _sans(
-                      size: TdSize.fsBody,
-                      weight: TdWeight.fwBold,
-                      color: td.ink,
-                    ),
-                  ),
-                  Icon(TdIcons.chevronRight, size: 16, color: td.dim),
-                ],
-              ),
-              _AlarmRow(
-                icon: TdIcons.link,
-                label: WakeBuzzCopy.followPlan,
-                height: 50,
-                divider: true,
-                trailing: [
-                  TdToggle(
-                    value: controller.followPlan.value,
-                    onChanged: controller.setFollowPlan,
-                  ),
-                ],
-              ),
-            ],
-          ),
         ],
       ),
     );
   }
 }
 
-class _AlarmRow extends StatelessWidget {
-  const _AlarmRow({
-    required this.icon,
-    required this.label,
-    required this.trailing,
-    this.height = 44,
-    this.divider = false,
-  });
+/// The strap's alarms, one row each, when it holds more than one; the tick
+/// marks the alarm this page is about.
+class _AlarmPicker extends StatelessWidget {
+  const _AlarmPicker({required this.controller, required this.selected});
 
-  final IconData icon;
-  final String label;
-  final List<Widget> trailing;
-  final double height;
-  final bool divider;
+  final WakeBuzzController controller;
+  final StrapAlarm selected;
 
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return Container(
-      height: height,
-      padding: const EdgeInsets.symmetric(vertical: TdSize.sp12),
-      foregroundDecoration: divider
-          ? BoxDecoration(
-              border: Border(top: BorderSide(color: td.line, width: 1)),
-            )
-          : null,
-      child: Row(
-        spacing: TdSize.sp12,
+    return TdCard(
+      padding: const EdgeInsets.symmetric(
+        vertical: TdSize.sp14,
+        horizontal: TdSize.sp20,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: TdSize.sp6,
         children: [
-          Icon(icon, size: 20, color: td.acx),
           Text(
-            label,
+            WakeBuzzCopy.alarmCaption,
             style: _sans(
-              size: TdSize.fsBodyLg,
+              size: TdSize.fsCaption,
               weight: TdWeight.fwMedium,
-              color: td.ink,
+              color: td.mut,
+              letterSpacing: TdSize.lsCaps,
             ),
           ),
-          const Spacer(),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: TdSize.sp12,
-            children: trailing,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// One buzz pattern as bars: each step's width is its duration over 50 ms.
-class _BuzzBars extends StatelessWidget {
-  const _BuzzBars({required this.steps});
-
-  final List<int> steps;
-
-  @override
-  Widget build(BuildContext context) {
-    final td = context.td;
-    return SizedBox(
-      width: 44,
-      height: 14,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: TdSize.sp3,
-        children: [
-          for (var index = 0; index < steps.length; index++)
-            Container(
-              width: steps[index] / 50,
-              height: 14,
-              decoration: BoxDecoration(
-                color: index.isEven ? td.ac : td.well,
-                borderRadius: BorderRadius.circular(TdSize.rXs),
+          for (final alarm in controller.alarms)
+            GestureDetector(
+              key: ValueKey<String>('wake-alarm-${alarm.index}'),
+              behavior: HitTestBehavior.opaque,
+              onTap: () => controller.select(alarm),
+              child: SizedBox(
+                height: 36,
+                child: Row(
+                  spacing: TdSize.sp12,
+                  children: [
+                    Text(
+                      alarm.time,
+                      style: _sans(
+                        size: TdSize.fsBodyLg,
+                        weight: TdWeight.fwBold,
+                        color: alarm.enabled ? td.ink : td.dim,
+                      ),
+                    ),
+                    Expanded(
+                      child: Text(
+                        WakeBuzzCopy.daysLabel([
+                          for (var i = 0; i < 7; i++) alarm.daysMask[i] == '1',
+                        ]),
+                        style: _sans(size: TdSize.fsLabel, color: td.mut),
+                      ),
+                    ),
+                    if (alarm.index == selected.index)
+                      Icon(TdIcons.check, size: 18, color: td.acx),
+                  ],
+                ),
               ),
             ),
         ],
@@ -361,20 +337,20 @@ class _Action extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return switch (state) {
-      WakeBuzzPageState.off => TdButton(
-        label: WakeBuzzCopy.turnOn(controller.time ?? controller.storedTime),
-        icon: TdIcons.vibrate,
-        onPressed: () => controller.setEnabled(true),
+      WakeBuzzPageState.notRead => TdButton(
+        label: WakeBuzzCopy.retry,
+        icon: TdIcons.refreshCw,
+        onPressed: controller.retry,
       ),
       WakeBuzzPageState.strapLost => TdButton(
         label: WakeBuzzCopy.retryOnStrap,
         icon: TdIcons.refreshCw,
-        onPressed: controller.retryStrap,
-      ),
-      WakeBuzzPageState.failed => TdButton(
-        label: WakeBuzzCopy.retry,
-        icon: TdIcons.refreshCw,
         onPressed: controller.retry,
+      ),
+      WakeBuzzPageState.noAlarms => TdButton(
+        label: WakeBuzzCopy.addAlarm,
+        icon: TdIcons.plus,
+        onPressed: () => Get.toNamed<void>(Routes.strapAlarms),
       ),
       _ => const SizedBox.shrink(),
     };

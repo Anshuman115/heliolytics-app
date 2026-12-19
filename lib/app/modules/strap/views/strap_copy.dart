@@ -1,4 +1,5 @@
 import 'package:heliolytics/app/core/widgets/bluetooth_off_copy.dart';
+import 'package:heliolytics/app/data/models/strap_alarm.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_lock.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
@@ -18,6 +19,8 @@ abstract final class StrapCopy {
   static const String queueEntry = 'Queue';
   static const String manageEntry = 'Manage';
   static const String alarmsEntry = 'Alarms';
+  static const String phoneAlertsEntry = 'Phone alerts';
+  static const String notReadYet = 'Not read yet';
   static const String hrAlertsEntry = 'HR alerts';
   static const String offBodyEntry = 'Off-body';
   static const String actionsEntry = 'Actions';
@@ -32,6 +35,10 @@ abstract final class StrapCopy {
   static const String scan = 'Scan';
   static const String readAgain = 'Read again';
   static const String findDevice = 'Find device';
+  static const String stopFinding = 'Stop';
+  static const String findStartFailed = "Couldn't start Find";
+  static const String findStopFailed = "Couldn't stop Find";
+  static const String findNotSupported = "This strap can't be found this way";
   static const String retry = 'Retry';
 
   static const String allDaySpo2 = 'All-day SpO2';
@@ -264,10 +271,6 @@ abstract final class StrapCopy {
     _ => false,
   };
 
-  /// True for the entry label that opens Sync by kind.
-  static bool isSyncEntry(String label) =>
-      label == syncDetailsEntry || label == syncProgressEntry;
-
   /// The entry that opens the sync screen. OpenPencil names the details once a run
   /// has data to show, and the progress before the first one.
   static String syncEntry(StrapPageState state) => switch (state) {
@@ -279,11 +282,26 @@ abstract final class StrapCopy {
     _ => syncDetailsEntry,
   };
 
+  /// `Alarms \u00b7 07:00 +2`: the first enabled alarm by time and the count of
+  /// the others; `Not read yet` before a read, `Off` when none is enabled.
+  static String alarmsSummary(StrapAlarmList? list) {
+    if (list == null) return '$alarmsEntry$separator$notReadYet';
+    final enabled = [
+      for (final alarm in list.alarms)
+        if (alarm.enabled) alarm,
+    ]..sort((a, b) => (a.hour * 60 + a.minute) - (b.hour * 60 + b.minute));
+    if (enabled.isEmpty) return '$alarmsEntry$separator$off';
+    final others = enabled.length - 1;
+    final first = enabled.first.time;
+    return '$alarmsEntry$separator$first${others == 0 ? '' : ' +$others'}';
+  }
+
   /// The value beside the low-alert label: the app's choice, or why not.
   static String threshold(StrapThresholdValue value, int choice) =>
       switch (value) {
         StrapThresholdValue.chosen => '$choice$percent',
         StrapThresholdValue.notSet => notSet,
+        StrapThresholdValue.unread => notReadYet,
         StrapThresholdValue.failed => dash,
       };
 

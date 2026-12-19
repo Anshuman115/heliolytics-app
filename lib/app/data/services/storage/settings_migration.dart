@@ -13,7 +13,6 @@ import 'package:heliolytics/app/data/services/storage/settings_store.dart';
 import 'package:heliolytics/app/data/services/storage/theme_service.dart';
 import 'package:heliolytics/app/data/services/storage/today_layout_storage.dart';
 import 'package:heliolytics/app/data/services/storage/update_check_storage.dart';
-import 'package:heliolytics/app/data/services/storage/wake_buzz_storage.dart';
 import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage.dart';
 import 'package:heliolytics/app/data/services/strap/af_monitoring/af_monitoring_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
@@ -51,11 +50,6 @@ const Map<String, _Kind> _movedKeys = {
   UpdateCheckStorage.dailyKey: _Kind.flag,
   UpdateCheckStorage.lastCheckedKey: _Kind.text,
   UpdateCheckStorage.lastResultKey: _Kind.text,
-  WakeBuzzStorage.storageKey: _Kind.flag,
-  WakeBuzzStorage.timeKey: _Kind.text,
-  WakeBuzzStorage.daysMaskKey: _Kind.text,
-  WakeBuzzStorage.patternKey: _Kind.text,
-  WakeBuzzStorage.followPlanKey: _Kind.flag,
   WindDownReminderStorage.storageKey: _Kind.flag,
   WindDownReminderStorage.phoneBuzzKey: _Kind.flag,
   WindDownReminderStorage.strapBuzzKey: _Kind.flag,

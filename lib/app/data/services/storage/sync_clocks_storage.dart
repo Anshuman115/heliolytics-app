@@ -36,6 +36,13 @@ class SyncClocksStorage {
   Future<void> saveFailingSince(DateTime at) =>
       _store.set(failingSinceKey, at.toUtc().toIso8601String());
 
+  /// Removes both clocks (Forget). The workout relink mark stays: it records
+  /// a one-off repair of this phone's uploads, not anything about the strap.
+  Future<void> clear() => Future.wait([
+    _store.remove(lastSyncDoneKey),
+    _store.remove(failingSinceKey),
+  ]);
+
   DateTime? _read(String key) {
     final raw = _store.getString(key);
     return raw == null ? null : DateTime.tryParse(raw)?.toUtc();

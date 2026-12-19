@@ -8,7 +8,6 @@ import 'package:heliolytics/app/data/models/backup_zip.dart';
 import 'package:heliolytics/app/data/models/battery_history.dart';
 import 'package:heliolytics/app/data/models/wear_segments.dart';
 import 'package:heliolytics/app/data/models/strap_battery_reminder.dart';
-import 'package:heliolytics/app/data/models/strap_off_body_reminder.dart';
 import 'package:heliolytics/app/data/models/strap_hr_alerts.dart';
 import 'package:heliolytics/app/data/models/nudges.dart';
 import 'package:heliolytics/app/data/models/energy.dart';
@@ -24,9 +23,6 @@ import 'package:heliolytics/app/data/models/rewards.dart';
 import 'package:heliolytics/app/data/models/steps.dart';
 import 'package:heliolytics/app/data/models/strap_firmware.dart';
 import 'package:heliolytics/app/data/models/strap_actions_background.dart';
-import 'package:heliolytics/app/data/models/strap_alarm_slots.dart';
-import 'package:heliolytics/app/data/models/strap_restart.dart';
-import 'package:heliolytics/app/data/models/strap_wake_alarm.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/models/zepp_sign_in.dart';
 
@@ -45,25 +41,9 @@ final Map<String, FixtureModel> fixtureModels = {
     fromJson: StrapActionsBackground.fromJson,
     toJson: (model) => (model as StrapActionsBackground).toJson(),
   ),
-  'capabilities/strap-restart': (
-    fromJson: StrapRestart.fromJson,
-    toJson: (model) => (model as StrapRestart).toJson(),
-  ),
-  'capabilities/strap-alarms': (
-    fromJson: StrapAlarmSlots.fromJson,
-    toJson: (slots) => (slots as StrapAlarmSlots).toJson(),
-  ),
   'capabilities/strap-hr-alerts': (
     fromJson: StrapHrAlerts.fromJson,
     toJson: (alerts) => (alerts as StrapHrAlerts).toJson(),
-  ),
-  'capabilities/strap-off-body-reminder': (
-    fromJson: StrapOffBodyReminder.fromJson,
-    toJson: (reminder) => (reminder as StrapOffBodyReminder).toJson(),
-  ),
-  'capabilities/strap-wake-alarm': (
-    fromJson: StrapWakeAlarm.fromJson,
-    toJson: (alarm) => (alarm as StrapWakeAlarm).toJson(),
   ),
   'live/wear-segments': (
     fromJson: WearSegmentsDay.fromJson,

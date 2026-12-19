@@ -3,6 +3,7 @@ import 'package:heliolytics/app/data/models/user_profile.dart';
 import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
+import 'package:heliolytics/app/data/services/strap/strap_state_cleaner.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 import 'package:heliolytics/app/routes/middlewares/setup_gate_middleware.dart';
 
@@ -17,6 +18,7 @@ class SetupStateService extends GetxService {
     required UserProfileStorage profiles,
     required AuthKeyStorage auth,
     required BandSessionService band,
+    required StrapStateCleaner strapState,
     required bool onboardingDone,
     required bool hasKey,
     void Function(String route)? goTo,
@@ -24,6 +26,7 @@ class SetupStateService extends GetxService {
   }) : _profiles = profiles,
        _auth = auth,
        _band = band,
+       _strapState = strapState,
        onboardingDone = onboardingDone.obs,
        hasKey = hasKey.obs,
        _goTo = goTo ?? Get.offAllNamed,
@@ -32,6 +35,7 @@ class SetupStateService extends GetxService {
   final UserProfileStorage _profiles;
   final AuthKeyStorage _auth;
   final BandSessionService _band;
+  final StrapStateCleaner _strapState;
   final void Function(String route) _goTo;
   String? _coldStartResume;
 
@@ -84,8 +88,14 @@ class SetupStateService extends GetxService {
   }
 
   /// Removes the saved strap and its key from this phone, then moves the app
-  /// to the Auth key step.
+  /// to the Auth key step. The link drops first (which invalidates the
+  /// connection generation) so nothing writes strap state again; the strap's
+  /// state is cleared by its address before the key goes, so a failed Forget
+  /// can be retried. Health history and pending uploads stay.
   Future<void> forgetStrap() async {
+    final mac = await _auth.readMac();
+    await _band.disconnect();
+    await _strapState.clear(mac);
     await _band.forget();
     hasKey.value = false;
     _enforce();

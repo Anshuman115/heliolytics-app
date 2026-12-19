@@ -70,37 +70,33 @@ void main() {
       expect(controller.state, DiagnosticsPageState.idle);
     });
 
-    test('connecting, buzzing and done follow the strap session', () async {
+    test('buzzing while the strap buzzes, done after a stop', () async {
       final fixture = DiagnosticsFixture();
-      final gate = Completer<void>();
-      when(
-        () => fixture.find.buzz(any(), onBuzzing: any(named: 'onBuzzing')),
-      ).thenAnswer((invocation) async {
-        final onBuzzing =
-            invocation.namedArguments[#onBuzzing] as void Function();
-        onBuzzing();
-        await gate.future;
-      });
       final controller = await fixture.loaded();
 
-      final run = controller.buzzFind();
-      await fixture.pump();
+      await controller.buzzFind();
       expect(controller.findState.value, DiagnosticsPageState.findBuzzing);
-      expect(controller.state, DiagnosticsPageState.findBuzzing);
+      expect(controller.findRunning, isTrue);
 
-      gate.complete();
-      await run;
+      await controller.buzzFind();
       expect(controller.findState.value, DiagnosticsPageState.findDone);
-      verify(
-        () => fixture.band.withLink<void>(BandSessionOp.motorProof, any()),
-      ).called(1);
+      verify(() => fixture.find.start()).called(1);
+      verify(() => fixture.find.stop()).called(1);
     });
 
-    test('a send failure is the error state; retry sends again', () async {
+    test('the 60 s limit or the strap found event ends the card', () async {
       final fixture = DiagnosticsFixture();
-      when(
-        () => fixture.find.buzz(any(), onBuzzing: any(named: 'onBuzzing')),
-      ).thenThrow(Exception('link lost'));
+      final controller = await fixture.loaded();
+      await controller.buzzFind();
+
+      fixture.findingRx.value = false;
+      await fixture.pump();
+
+      expect(controller.findState.value, DiagnosticsPageState.findDone);
+    });
+
+    test('a start failure is the error state; retry starts again', () async {
+      final fixture = DiagnosticsFixture()..findFails = true;
       final controller = await fixture.loaded();
 
       await controller.buzzFind();
@@ -108,38 +104,11 @@ void main() {
       expect(controller.findState.value, DiagnosticsPageState.findError);
       expect(controller.state, DiagnosticsPageState.findError);
 
-      when(
-        () => fixture.find.buzz(any(), onBuzzing: any(named: 'onBuzzing')),
-      ).thenAnswer((invocation) async {
-        (invocation.namedArguments[#onBuzzing] as void Function())();
-      });
+      fixture.findFails = false;
       await controller.buzzFind();
 
-      expect(controller.findState.value, DiagnosticsPageState.findDone);
-      verify(
-        () => fixture.find.buzz(any(), onBuzzing: any(named: 'onBuzzing')),
-      ).called(2);
-    });
-
-    test('a second tap while one runs shares it', () async {
-      final fixture = DiagnosticsFixture();
-      final gate = Completer<void>();
-      when(
-        () => fixture.find.buzz(any(), onBuzzing: any(named: 'onBuzzing')),
-      ).thenAnswer((_) => gate.future);
-      final controller = await fixture.loaded();
-
-      final first = controller.buzzFind();
-      final second = controller.buzzFind();
-      await fixture.pump();
-
-      expect(identical(first, second), isTrue);
-      verify(
-        () => fixture.find.buzz(any(), onBuzzing: any(named: 'onBuzzing')),
-      ).called(1);
-
-      gate.complete();
-      await first;
+      expect(controller.findState.value, DiagnosticsPageState.findBuzzing);
+      verify(() => fixture.find.start()).called(2);
     });
   });
 
@@ -351,7 +320,7 @@ void main() {
       await controller.startDump();
       await controller.buzzFind();
 
-      expect(controller.findState.value, DiagnosticsPageState.findDone);
+      expect(controller.findState.value, DiagnosticsPageState.findBuzzing);
       expect(controller.state, DiagnosticsPageState.dumpDone);
     });
   });

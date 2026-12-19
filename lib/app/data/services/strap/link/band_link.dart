@@ -6,6 +6,7 @@ import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:heliolytics/app/data/models/strap_auth_info.dart';
 import 'package:heliolytics/app/data/models/strap_battery_status.dart';
 import 'package:heliolytics/app/data/models/strap_live_activity.dart';
+import 'package:heliolytics/app/data/services/strap/alarms/strap_alarm_protocol.dart';
 import 'package:heliolytics/app/data/services/strap/capabilities/strap_advertised_types.dart';
 import 'package:heliolytics/app/data/services/strap/capabilities/strap_feature_bits.dart';
 import 'package:heliolytics/app/data/services/strap/clock/strap_clock_write.dart';
@@ -15,6 +16,7 @@ import 'package:heliolytics/app/data/services/strap/fetch/channel_job.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/pushed_types.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/record_types.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/type_sync_engine.dart';
+import 'package:heliolytics/app/data/services/strap/health_config/strap_health_constants.dart';
 import 'package:heliolytics/app/data/services/strap/modules/strap_auth_info_module.dart';
 import 'package:heliolytics/app/data/services/strap/modules/strap_battery_module.dart';
 import 'package:heliolytics/app/data/services/strap/modules/strap_connection_size_module.dart';
@@ -25,6 +27,9 @@ import 'package:heliolytics/app/data/services/strap/link/encrypted_endpoint.dart
 import 'package:heliolytics/app/data/services/strap/link/device_handshake.dart';
 import 'package:heliolytics/app/data/services/strap/link/live_hr_stream.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
+
+/// The steady vibration (Find) endpoint.
+const int findDeviceEndpoint = 0x001a;
 
 class BandLink implements BandLinkPort {
   static const String writeUuid = '00000016-0000-3512-2118-0009af100700';
@@ -92,9 +97,9 @@ class BandLink implements BandLinkPort {
   /// connection attempt, so a lost link is never reused.
   Future<void> get lost => _lost.future;
 
-  /// Set once the find-device capabilities request has gone out on this
-  /// connection; the strap needs it before the first buzz of a connection.
-  bool findDeviceCapabilitiesRequested = false;
+  /// Gets every payload on the find-device endpoint that no waiter took, such
+  /// as the strap's own stopped/found event `07`.
+  void Function(Uint8List payload)? onFindDevicePayload;
 
   /// The strap's service list, read once per connection. Null until the first
   /// read and when the read failed.
@@ -262,6 +267,14 @@ class BandLink implements BandLinkPort {
 
   void Function(StrapBatteryStatus)? onBatteryUpdate;
   void Function(StrapLiveActivity)? onLiveActivityUpdate;
+
+  /// Runs when the strap pushes `0F` on the alarm endpoint: its alarm list
+  /// changed, so a reader must read it again. The push never answers a
+  /// waiting alarm command.
+  void Function()? onAlarmsChanged;
+
+  /// An unsolicited `04` settings message on endpoint 0x000A.
+  void Function(Uint8List)? onSettingsPush;
 
   /// True once the post-auth encrypted channel is open on this link.
   bool get hasModuleChannel => _comms != null;
@@ -1074,6 +1087,15 @@ class BandLink implements BandLinkPort {
   }
 
   void _handlePayload(int endpoint, Uint8List payload) {
+    if (endpoint == strapAlarmEndpoint &&
+        payload.isNotEmpty &&
+        payload[0] == strapAlarmChangedPush) {
+      log(
+        '← endpoint 0x000f (${payload.length}B): ${_hex(payload)} (alarms changed)',
+      );
+      onAlarmsChanged?.call();
+      return;
+    }
     final waiter = _endpointWaiters.remove(endpoint);
     if (waiter != null && !waiter.isCompleted) waiter.complete(payload);
 
@@ -1101,6 +1123,12 @@ class BandLink implements BandLinkPort {
       } else if (endpoint == strapLiveActivityEndpoint) {
         final activity = parseStrapLiveActivity(payload);
         if (activity != null) _applyLiveActivity(activity);
+      } else if (endpoint == findDeviceEndpoint) {
+        onFindDevicePayload?.call(payload);
+      } else if (endpoint == strapHealthConfigEndpoint &&
+          payload.isNotEmpty &&
+          payload[0] == strapHealthConfigResponse) {
+        onSettingsPush?.call(payload);
       }
     }
 

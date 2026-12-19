@@ -239,9 +239,9 @@ void main() {
     });
 
     testWidgets(
-      'the all-day switch is dimmed and untappable until the settings are read',
+      'the SpO2 card shows the not-read state, not a selected value, until read',
       (tester) async {
-        await _pump(
+        final controller = await _pump(
           tester,
           StrapFixture(
             bandState: unlinked,
@@ -253,15 +253,11 @@ void main() {
         );
 
         expect(find.text('Settings not read yet'), findsOneWidget);
-        final toggle = tester.widget<TdToggle>(find.byType(TdToggle));
-        expect(toggle.onChanged, isNull);
-        final dimmed = tester.widget<Opacity>(
-          find.ancestor(
-            of: find.byType(TdToggle),
-            matching: find.byType(Opacity),
-          ),
-        );
-        expect(dimmed.opacity, lessThan(1));
+        expect(find.byType(TdToggle), findsNothing);
+        // The switch slot and the threshold both say so.
+        expect(find.text('Not read yet'), findsNWidgets(2));
+        expect(find.text('85%'), findsNothing);
+        expect(controller.lowAlertSelected, isNull);
       },
     );
 

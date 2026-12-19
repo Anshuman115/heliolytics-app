@@ -34,6 +34,11 @@ abstract final class StrapActionsCopy {
   static const String disconnectTitle = 'Disconnect strap?';
   static const String disconnectBody = 'Sync pauses until you reconnect.';
   static const String restartTitle = 'Restart strap?';
+  static const String restartBody =
+      'A running sync stops. The strap reconnects by itself.';
+  static const String restartNotSupported = 'Not supported by this strap';
+  static const String restartUnknownToast = 'Restart outcome unknown';
+  static const String refresh = 'Refresh';
   static const String forgetTitle = 'Forget this strap?';
   static const String forgetBody =
       'Its key leaves this phone. Your health data stays.';
@@ -46,16 +51,6 @@ abstract final class StrapActionsCopy {
   static const String unsupportedToast = "Phone can't keep the link";
 
   static const String separator = ' \u00b7 ';
-
-  /// `Takes about 30 s`.
-  static String takesAbout(int seconds) => 'Takes about $seconds s';
-
-  /// `It reconnects by itself in about 30 s.`
-  static String reconnectsIn(int seconds) =>
-      'It reconnects by itself in about $seconds s.';
-
-  /// `Back in about 30 s`.
-  static String backIn(int seconds) => 'Back in about $seconds s';
 
   /// `Synced 12m ago \u00b7 84%`; the battery part is left out while unknown.
   static String syncedLine(Duration? ago, int? battery) {

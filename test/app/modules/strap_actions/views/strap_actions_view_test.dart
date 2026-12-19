@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:heliolytics/app/data/services/strap/actions/strap_restart_service.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -74,9 +75,25 @@ void main() {
     await loadOpenPencilFonts();
     registerFallbackValue(BandSessionOp.none);
   });
-  tearDown(resetGetx);
+  // The link row and cards stay built for WP-24, so these tests show them.
+  setUp(() => StrapActionsController.backgroundLinkShown = true);
+  tearDown(() {
+    StrapActionsController.backgroundLinkShown = false;
+    resetGetx();
+  });
 
   group('states', () {
+    testWidgets('the background link row is hidden until WP-24 lands', (
+      tester,
+    ) async {
+      StrapActionsController.backgroundLinkShown = false;
+      await _pump(tester, _fixture());
+      expect(find.text('Background link'), findsNothing);
+      expect(find.byType(TdToggle), findsNothing);
+      expect(find.text('Disconnect'), findsOneWidget);
+      expect(find.text('Restart strap'), findsOneWidget);
+    });
+
     testWidgets('manage shows the strap, the link switch and three rows', (
       tester,
     ) async {
@@ -96,19 +113,22 @@ void main() {
       expect(find.text('Forget keeps your health data.'), findsOneWidget);
     });
 
-    testWidgets('the restart row shows its time from the start', (
+    testWidgets('the restart row says so when the strap lacks the key', (
       tester,
     ) async {
-      await _pump(tester, _fixture());
-      expect(find.text('Takes about 30 s'), findsOneWidget);
+      await _pump(tester, StrapActionsFixture(restartReportsKey: false));
+      expect(find.text('Restart strap'), findsOneWidget);
+      expect(find.text('Not supported by this strap'), findsOneWidget);
     });
 
-    testWidgets('the restart row leaves the time out when it is unknown', (
+    testWidgets('the restart row is dead until the strap reports the key', (
       tester,
     ) async {
-      await _pump(tester, StrapActionsFixture(restartFails: true));
-      expect(find.text('Restart strap'), findsOneWidget);
-      expect(find.textContaining('Takes about'), findsNothing);
+      final fixture = StrapActionsFixture(restartReportsKey: false);
+      final controller = await _pump(tester, fixture);
+      await tester.tap(find.text('Restart strap'));
+      await tester.pump();
+      expect(controller.dialog.value, isNull);
     });
 
     testWidgets('the disconnect confirm asks before pausing sync', (
@@ -125,7 +145,9 @@ void main() {
       expect(_button('Disconnect'), findsOneWidget);
     });
 
-    testWidgets('the restart confirm names the time', (tester) async {
+    testWidgets('the restart confirm warns a running sync stops', (
+      tester,
+    ) async {
       await _pump(
         tester,
         _fixture(),
@@ -133,22 +155,10 @@ void main() {
       );
       expect(find.text('Restart strap?'), findsOneWidget);
       expect(
-        find.text('It reconnects by itself in about 30 s.'),
+        find.text('A running sync stops. The strap reconnects by itself.'),
         findsOneWidget,
       );
       expect(_button('Restart'), findsOneWidget);
-    });
-
-    testWidgets('the restart confirm leaves the time out when unknown', (
-      tester,
-    ) async {
-      await _pump(
-        tester,
-        StrapActionsFixture(restartFails: true),
-        before: (controller) => controller.openRestartConfirm(),
-      );
-      expect(find.text('Restart strap?'), findsOneWidget);
-      expect(find.textContaining('reconnects by itself'), findsNothing);
     });
 
     testWidgets('the forget confirm says the health data stays', (
@@ -212,13 +222,12 @@ void main() {
       expect(_button('Connect'), findsOneWidget);
     });
 
-    testWidgets('restarting shows the toast and the time', (tester) async {
+    testWidgets('restarting shows the toast', (tester) async {
       final controller = await _pump(tester, _fixture());
       controller.restarting.value = true;
       await tester.pump();
       expect(find.text('Restarting'), findsOneWidget);
       expect(find.text('Restarting the strap'), findsOneWidget);
-      expect(find.text('Back in about 30 s'), findsOneWidget);
     });
 
     testWidgets('restart failed shows the toast over the normal page', (
@@ -229,6 +238,19 @@ void main() {
       await tester.pump();
       expect(find.text("Couldn't restart strap"), findsOneWidget);
       expect(find.text('Connected'), findsOneWidget);
+    });
+
+    testWidgets('an unknown restart outcome offers a refresh', (tester) async {
+      final controller = await _pump(tester, _fixture());
+      controller.restartOutcomeUnknown.value = true;
+      controller.restartFailed.value = true;
+      await tester.pump();
+      expect(find.text('Restart outcome unknown'), findsOneWidget);
+
+      await tester.tap(_button('Refresh'));
+      await tester.pumpAndSettle();
+      expect(controller.restartFailed.value, isFalse);
+      expect(controller.restartOutcomeUnknown.value, isFalse);
     });
 
     testWidgets('background unsupported says so and shows the toast', (
@@ -339,23 +361,21 @@ void main() {
 
     testWidgets('Restart closes the dialog and restarts once', (tester) async {
       final fixture = _fixture();
-      final gate = Completer<void>();
+      final gate = Completer<StrapRestartOutcome>();
       final controller = await _pump(
         tester,
         fixture,
         before: (controller) => controller.openRestartConfirm(),
       );
-      when(() => fixture.band.open(any())).thenAnswer((_) async {
-        await gate.future;
-        return fixture.lease;
-      });
+      when(() => fixture.restart.restart()).thenAnswer((_) => gate.future);
       await tester.tap(_button('Restart'));
       await tester.pump();
       expect(controller.dialog.value, isNull);
       expect(find.text('Restarting'), findsOneWidget);
       expect(_button('Restart'), findsNothing);
       verify(() => fixture.restart.restart()).called(1);
-      gate.complete();
+      fixture.bandRx.value = unlinked;
+      gate.complete(StrapRestartOutcome.accepted);
       await tester.pumpAndSettle();
       expect(controller.restarting.value, isFalse);
       verify(() => fixture.band.open(any())).called(1);

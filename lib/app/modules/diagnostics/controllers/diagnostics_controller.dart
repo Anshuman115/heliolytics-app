@@ -114,9 +114,8 @@ class DiagnosticsController extends GetxController {
   final RxnString dumpStopReason = RxnString();
 
   int _detailsGeneration = 0;
-  int _findGeneration = 0;
   int _dumpGeneration = 0;
-  Future<void>? _findInFlight;
+  Worker? _findWorker;
   Future<void>? _patternInFlight;
   Future<void>? _dumpInFlight;
 
@@ -153,11 +152,14 @@ class DiagnosticsController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    // The limit, the strap's own stop and a dropped link end Find too.
+    _findWorker = ever(_find.finding, (_) => _showFind());
     unawaited(loadDetails());
   }
 
   @override
   void onClose() {
+    _findWorker?.dispose();
     _dumpGeneration++;
     _dump.stop();
     super.onClose();
@@ -206,39 +208,34 @@ class DiagnosticsController extends GetxController {
     return digits.substring(digits.length - 4);
   }
 
-  /// Buzzes the strap for the find-device test.
+  /// True while the Find buzz runs, so the card can stop it.
+  bool get findRunning => _find.finding.value;
+
+  /// Starts the Find buzz of the strap service, or stops it while it runs.
   ///
-  /// A second call while one runs returns the running one. Sends, in order:
-  /// the capabilities request (first buzz of the connection), then start, a
-  /// 3 s wait, then stop. A failure keeps the earlier result fields empty
-  /// and sets [findState] to [DiagnosticsPageState.findError]; retrying
-  /// sends the same sequence again.
-  Future<void> buzzFind() {
-    final open = _findInFlight;
-    if (open != null) return open;
-    final call = _buzzFind().whenComplete(() => _findInFlight = null);
-    _findInFlight = call;
-    return call;
+  /// A start failure sets [findState] to [DiagnosticsPageState.findError]; a
+  /// stop, the 60 s limit or the strap's own stop set
+  /// [DiagnosticsPageState.findDone].
+  Future<void> buzzFind() async {
+    if (_find.finding.value) {
+      await _find.stop();
+      _showFind();
+      return;
+    }
+    findState.value = DiagnosticsPageState.findConnecting;
+    await _find.start();
+    _showFind();
   }
 
-  Future<void> _buzzFind() async {
-    final generation = ++_findGeneration;
-    findState.value = DiagnosticsPageState.findConnecting;
-    try {
-      await _band.withLink<void>(BandSessionOp.motorProof, (link) async {
-        await _find.buzz(
-          link,
-          onBuzzing: () {
-            if (generation != _findGeneration) return;
-            findState.value = DiagnosticsPageState.findBuzzing;
-          },
-        );
-      });
-      if (generation != _findGeneration) return;
-      findState.value = DiagnosticsPageState.findDone;
-    } catch (_) {
-      if (generation != _findGeneration) return;
+  /// Draws the find test from the service: buzzing while it runs, an error
+  /// after a failed command, done after a stop.
+  void _showFind() {
+    if (_find.finding.value) {
+      findState.value = DiagnosticsPageState.findBuzzing;
+    } else if (_find.failure.value != null) {
       findState.value = DiagnosticsPageState.findError;
+    } else if (findState.value != null) {
+      findState.value = DiagnosticsPageState.findDone;
     }
   }
 

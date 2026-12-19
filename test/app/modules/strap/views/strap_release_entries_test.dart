@@ -35,8 +35,14 @@ void main() {
     resetGetx();
   });
 
-  const hidden = ['Alarms', 'HR alerts', 'Off-body', 'Actions'];
-  const kept = ['Battery', 'Wear', 'Manage'];
+  const hidden = ['HR alerts', 'Off-body', 'Actions'];
+  const kept = [
+    'Battery',
+    'Wear',
+    'Manage',
+    'Alarms \u00b7 Not read yet',
+    'Phone alerts',
+  ];
 
   testWidgets('a build outside debug draws no entry for the screens without '
       'a strap protocol', (tester) async {

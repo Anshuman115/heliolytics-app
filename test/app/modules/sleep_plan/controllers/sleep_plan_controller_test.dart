@@ -8,14 +8,14 @@ import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/sleep_plan.dart';
-import 'package:heliolytics/app/data/models/strap_wake_alarm.dart';
-import 'package:heliolytics/app/routes/release_hidden.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
+import 'package:heliolytics/app/data/services/strap/alarms/strap_alarm_service.dart';
 import 'package:heliolytics/app/modules/sleep_plan/controllers/sleep_plan_controller.dart';
 
+import '../../../../support/fake_alarm_strap.dart';
 import '../sleep_plan_test_support.dart';
 
 void main() {
@@ -23,6 +23,8 @@ void main() {
   late MockProfileService profile;
   late MockDailyMetricsService daily;
   late MockNotesService notes;
+  late FakeAlarmStrap strap;
+  late StrapAlarmService alarms;
 
   setUpAll(() {
     registerFallbackValue(
@@ -44,9 +46,12 @@ void main() {
       () => profile.fetchProfile(),
     ).thenAnswer((_) async => profileFixture());
     when(() => profile.submitSleepNeed(any())).thenAnswer((_) async {});
-    when(
-      () => sleep.fetchWakeAlarm(),
-    ).thenAnswer((_) async => const StrapWakeAlarm(enabled: true));
+    strap = FakeAlarmStrap()..put(0, flags: 0x04);
+    alarms = StrapAlarmService(
+      band: FakeAlarmBand(strap),
+      now: () => DateTime.utc(2026, 12, 5),
+      log: (_) {},
+    );
     when(
       () => daily.fetchRange(
         from: any(named: 'from'),
@@ -65,6 +70,8 @@ void main() {
     notes: notes,
     connectivity: connectivity ?? ConnectivityState(),
     reminder: reminderStorage(),
+    alarms: alarms,
+    wakeBuzz: wakeBuzzStorage(),
     today: () => today,
   );
 
@@ -486,6 +493,8 @@ void main() {
       notes: notes,
       connectivity: ConnectivityState(),
       reminder: settings,
+      alarms: alarms,
+      wakeBuzz: wakeBuzzStorage(),
       today: () => sleepToday,
     );
     await controller.load();
@@ -868,35 +877,28 @@ void main() {
     },
   );
 
-  test('the wake alarm switch comes from the capability read', () async {
-    when(
-      () => sleep.fetchWakeAlarm(),
-    ).thenAnswer((_) async => const StrapWakeAlarm(enabled: false));
+  test('the wake buzz row follows the named strap alarm', () async {
     final controller = await loaded();
 
-    expect(controller.wakeAlarmOn.value, isFalse);
+    expect(controller.wakeAlarmOn, isTrue);
+
+    await alarms.setEnabled(0, false);
+
+    expect(controller.wakeAlarmOn, isFalse);
   });
 
-  test('a failed wake alarm read keeps the switch on', () async {
-    when(() => sleep.fetchWakeAlarm()).thenThrow(
-      const ApiException(
-        type: ApiFailureType.serverError,
-        path: '/api/sleep-plan',
-      ),
-    );
+  test('an alarm read that fails leaves the wake buzz row not read', () async {
+    strap.silentLists = 1;
     final controller = await loaded();
 
-    expect(controller.wakeAlarmOn.value, isTrue);
+    expect(controller.wakeAlarmOn, isNull);
   });
 
-  test('a build outside debug never reads the wake alarm', () async {
-    debugSetRelease(true);
-    addTearDown(() => debugSetRelease(false));
-
+  test('a strap with no alarm leaves the wake buzz row not read', () async {
+    strap.records.clear();
     final controller = await loaded();
 
-    verifyNever(() => sleep.fetchWakeAlarm());
-    expect(controller.wakeAlarmOn.value, isTrue);
+    expect(controller.wakeAlarmOn, isNull);
   });
 
   test('the age comes from the profile birth date', () async {

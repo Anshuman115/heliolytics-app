@@ -119,9 +119,7 @@ String? _summarizeHttp(String message) {
 
   final parts = ['HTTP', method, head.group(1)!];
   final query = _safeQuery(uri.query);
-  parts.add(
-    query == null ? '${uri.path} query=withheld' : '${uri.path}$query',
-  );
+  parts.add(query == null ? '${uri.path} query=withheld' : '${uri.path}$query');
   for (final line in lines.skip(1)) {
     final status = _statusLine.firstMatch(line);
     if (status != null) parts.add('status=${status.group(1)}');
@@ -205,6 +203,7 @@ const _knownTags = {
   'Heliolytics',
   'about',
   'activity',
+  'alarms',
   'all-metrics',
   'app',
   'appearance',

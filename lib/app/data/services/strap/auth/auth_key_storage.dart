@@ -52,13 +52,19 @@ class AuthKeyStorage {
   Future<bool> hasMac() async => (await readMac()) != null;
 
   /// Removes the key, address, name and any pending setup from this phone.
-  /// Health data, the battery and the last sync time stay.
+  /// Health data stays; [clearReadings] removes the battery and fetch time.
   Future<void> forget() async {
     await _store.delete(authKeyStorageKey);
     await _store.delete(strapMacStorageKey);
     await _settings.remove(strapNameStorageKey);
     await _settings.remove(strapSetupPendingStorageKey);
   }
+
+  /// Removes the last battery and the last fetch time (Forget).
+  Future<void> clearReadings() => Future.wait([
+    _settings.remove(strapBatteryStorageKey),
+    _settings.remove(strapLastFetchStorageKey),
+  ]);
 
   Future<void> markSetupPending() =>
       _settings.set(strapSetupPendingStorageKey, true);

@@ -2,7 +2,6 @@ import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/data/models/strap_actions_background.dart';
-import 'package:heliolytics/app/data/models/strap_restart.dart';
 import 'package:heliolytics/app/data/services/phone/phone_settings_service.dart';
 import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
 import 'package:heliolytics/app/data/services/strap/actions/strap_actions_background_service.dart';
@@ -79,6 +78,8 @@ class StrapActionsFixture {
     this.openFails = false,
     this.forgetFails = false,
     this.restartFails = false,
+    this.restartOutcome = StrapRestartOutcome.accepted,
+    this.restartReportsKey = true,
     this.batterySettingsFail = false,
   }) : bandRx = Rx<BandSessionSnapshot>(bandState),
        phaseRx = Rx<BandConnectPhase?>(phase),
@@ -100,6 +101,7 @@ class StrapActionsFixture {
     when(() => auth.readLastFetchAt()).thenAnswer((_) async => lastSyncAt);
     when(() => band.open(any())).thenAnswer((_) async {
       if (openFails) throw StateError('open');
+      bandRx.value = linked;
       return lease;
     });
     when(() => band.disconnect()).thenAnswer((_) async {
@@ -127,13 +129,15 @@ class StrapActionsFixture {
       );
       return backgroundRx.value!;
     });
-    when(() => restart.read()).thenAnswer((_) async {
-      if (restartFails) throw StateError('restart');
-      return const StrapRestart(backInSeconds: 30);
-    });
+    when(() => restart.reportsKey()).thenAnswer((_) async => restartReportsKey);
     when(() => restart.restart()).thenAnswer((_) async {
       if (restartFails) throw StateError('restart');
-      return const StrapRestart(backInSeconds: 30);
+      // The strap drops the link when it restarts.
+      if (restartOutcome == StrapRestartOutcome.accepted ||
+          restartOutcome == StrapRestartOutcome.disconnected) {
+        bandRx.value = unlinked;
+      }
+      return restartOutcome;
     });
     when(() => lease.release()).thenReturn(null);
     when(() => phone.openBatteryOptimisation()).thenAnswer((_) async {
@@ -163,6 +167,8 @@ class StrapActionsFixture {
   bool openFails;
   bool forgetFails;
   bool restartFails;
+  StrapRestartOutcome restartOutcome;
+  bool restartReportsKey;
   bool batterySettingsFail;
 
   StrapActionsController put() {
@@ -174,6 +180,7 @@ class StrapActionsFixture {
       phone: phone,
       setupState: setup,
       now: () => actionsNow,
+      delay: (_) async {},
     );
     Get.put(controller);
     return controller;

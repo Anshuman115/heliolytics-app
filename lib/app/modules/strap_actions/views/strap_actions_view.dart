@@ -63,6 +63,14 @@ class StrapActionsView extends GetView<StrapActionsController> {
                       kind: ButtonKind.secondary,
                       onPressed: () => unawaited(controller.disconnect()),
                     ),
+                  if (state == StrapActionsPageState.restartFailed &&
+                      controller.restartOutcomeUnknown.value)
+                    TdButton(
+                      label: StrapActionsCopy.refresh,
+                      icon: TdIcons.rotateCw,
+                      onPressed: () =>
+                          unawaited(controller.refreshAfterRestart()),
+                    ),
                   if (state == StrapActionsPageState.strapNotConnected)
                     TdButton(
                       label: StrapActionsCopy.connect,
@@ -72,7 +80,7 @@ class StrapActionsView extends GetView<StrapActionsController> {
                 ],
               ),
             ),
-            if (_toast(state) case final toast?)
+            if (_toast(state, controller) case final toast?)
               Positioned(
                 left: TdSize.sp16 + TdSize.sp20,
                 right: TdSize.sp16 + TdSize.sp20,
@@ -101,14 +109,19 @@ class StrapActionsView extends GetView<StrapActionsController> {
   }
 
   /// The toast a state draws at the foot of the page.
-  (IconData, String)? _toast(StrapActionsPageState state) => switch (state) {
+  (IconData, String)? _toast(
+    StrapActionsPageState state,
+    StrapActionsController controller,
+  ) => switch (state) {
     StrapActionsPageState.restarting => (
       TdIcons.power,
       StrapActionsCopy.restartingToast,
     ),
     StrapActionsPageState.restartFailed => (
       TdIcons.triangleAlert,
-      StrapActionsCopy.restartFailedToast,
+      controller.restartOutcomeUnknown.value
+          ? StrapActionsCopy.restartUnknownToast
+          : StrapActionsCopy.restartFailedToast,
     ),
     StrapActionsPageState.backgroundUnsupported => (
       TdIcons.triangleAlert,
@@ -162,11 +175,9 @@ class _Hero extends StatelessWidget {
         ? StrapActionsCopy.connected
         : StrapActionsCopy.disconnected;
     // OpenPencil draws the reconnect tries and the restart progress as dots and
-    // "Try N of M"; the controller exposes no try number, so only the
-    // restart time is drawn, and only once the restart capability answered.
-    final backIn = controller.restartBackInSeconds.value;
+    // "Try N of M"; the controller exposes no try number, so none is drawn.
     final String? status = restarting
-        ? (backIn == null ? null : StrapActionsCopy.backIn(backIn))
+        ? null
         : reconnecting
         ? null
         : connected
@@ -373,7 +384,6 @@ class _ActionsCard extends StatelessWidget {
         !controller.connecting &&
         !controller.retrying &&
         !restarting;
-    final seconds = controller.restartBackInSeconds.value;
     final linked = controller.backgroundLinked;
     final linkSub = !supported
         ? StrapActionsCopy.notSupported
@@ -391,7 +401,7 @@ class _ActionsCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (!linkOffered)
+          if (StrapActionsController.backgroundLinkShown && !linkOffered)
             _Row(
               icon: TdIcons.bluetooth,
               title: StrapActionsCopy.backgroundLink,
@@ -409,15 +419,17 @@ class _ActionsCard extends StatelessWidget {
             icon: TdIcons.unplug,
             title: StrapActionsCopy.disconnect,
             sub: StrapActionsCopy.disconnectSub,
-            first: linkOffered,
+            first: linkOffered || !StrapActionsController.backgroundLinkShown,
             enabled: canAct,
             onTap: controller.openDisconnectConfirm,
           ),
           _Row(
             icon: TdIcons.power,
             title: StrapActionsCopy.restartStrap,
-            sub: seconds == null ? null : StrapActionsCopy.takesAbout(seconds),
-            enabled: canAct,
+            sub: controller.restartSupported.value == false
+                ? StrapActionsCopy.restartNotSupported
+                : null,
+            enabled: canAct && controller.restartSupported.value == true,
             onTap: controller.openRestartConfirm,
           ),
           _Row(
@@ -531,22 +543,24 @@ class _Dialog extends StatelessWidget {
   final StrapActionsController controller;
   final StrapActionsPageState kind;
 
+  // The dialog sits over the screen's Scaffold, so it brings its own Material
+  // for the text styles; without it Flutter draws the debug underline.
   @override
-  Widget build(BuildContext context) => Obx(() => _content(context));
+  Widget build(BuildContext context) =>
+      Material(type: MaterialType.transparency, child: _content(context));
 
   Widget _content(BuildContext context) {
     final colors = context.td;
-    final seconds = controller.restartBackInSeconds.value;
     final (
       IconData icon,
       String title,
-      String? body,
+      String body,
       String action,
     ) = switch (kind) {
       StrapActionsPageState.restartConfirm => (
         TdIcons.power,
         StrapActionsCopy.restartTitle,
-        seconds == null ? null : StrapActionsCopy.reconnectsIn(seconds),
+        StrapActionsCopy.restartBody,
         StrapActionsCopy.restart,
       ),
       StrapActionsPageState.forgetConfirm => (
@@ -603,16 +617,15 @@ class _Dialog extends StatelessWidget {
                     height: 28 / TdSize.fsH3,
                   ),
                 ),
-                if (body != null)
-                  Text(
-                    body,
-                    style: _sans(
-                      size: TdSize.fsLabel,
-                      weight: TdWeight.fwRegular,
-                      color: colors.mut,
-                      height: 18 / TdSize.fsLabel,
-                    ),
+                Text(
+                  body,
+                  style: _sans(
+                    size: TdSize.fsLabel,
+                    weight: TdWeight.fwRegular,
+                    color: colors.mut,
+                    height: 18 / TdSize.fsLabel,
                   ),
+                ),
                 Row(
                   spacing: TdSize.sp8,
                   children: [

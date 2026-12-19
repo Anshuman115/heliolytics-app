@@ -87,9 +87,7 @@ void main() {
       tester,
     ) async {
       final fixture = DiagnosticsFixture(battery: null, mac: null);
-      when(
-        () => fixture.find.buzz(any(), onBuzzing: any(named: 'onBuzzing')),
-      ).thenThrow(Exception('no reply'));
+      fixture.findFails = true;
       final controller = (await tester.runAsync(() => fixture.loaded()))!;
       await _pump(tester, controller, mode: mode);
 
@@ -224,14 +222,8 @@ void main() {
       expect(find.text('logs kept'), findsOneWidget);
     });
 
-    testWidgets('a second tap on Find while buzzing does nothing new', (
-      tester,
-    ) async {
+    testWidgets('a second tap on Find while buzzing stops it', (tester) async {
       final fixture = DiagnosticsFixture();
-      final gate = Completer<void>();
-      when(
-        () => fixture.find.buzz(any(), onBuzzing: any(named: 'onBuzzing')),
-      ).thenAnswer((_) => gate.future);
       final controller = (await tester.runAsync(() => fixture.loaded()))!;
       await _pump(tester, controller, mode: mode);
 
@@ -240,11 +232,9 @@ void main() {
       await tester.tap(find.text('Find strap'));
       await tester.pump();
 
-      verify(
-        () => fixture.find.buzz(any(), onBuzzing: any(named: 'onBuzzing')),
-      ).called(1);
+      verify(() => fixture.find.start()).called(1);
+      verify(() => fixture.find.stop()).called(1);
 
-      gate.complete();
       await tester.pumpAndSettle();
       expect(find.text('Last buzz just now'), findsOneWidget);
     });

@@ -260,7 +260,7 @@ abstract final class DiagnosticsCopy {
     return switch (state) {
       DiagnosticsPageState.idle => 'Buzz or dump the strap',
       DiagnosticsPageState.findConnecting => 'Opening strap session',
-      DiagnosticsPageState.findBuzzing => 'Strap should tick for 3 s',
+      DiagnosticsPageState.findBuzzing => 'Buzzes until you stop it',
       DiagnosticsPageState.findDone => 'Strap stayed connected',
       DiagnosticsPageState.findError => 'Strap did not reply',
       DiagnosticsPageState.patternBuzzing => 'App pattern on the motor',

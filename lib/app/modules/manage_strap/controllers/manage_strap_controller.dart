@@ -402,7 +402,6 @@ class ManageStrapController extends GetxController {
     justRenamed.value = false;
     candidates.clear();
     _heard.clear();
-    _proximity.clear();
     _scanHits ??= _band.scanResults.listen(_collect);
     await _scan();
   }

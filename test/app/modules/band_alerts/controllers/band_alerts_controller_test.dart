@@ -27,9 +27,7 @@ void main() {
 
     test('forward off with no app is nothing to forward', () {
       final controller = BandAlertsFixture(
-        alerts: stateWith(
-          config: const BandAlertsConfig(forwardCalls: false),
-        ),
+        alerts: stateWith(config: const BandAlertsConfig(forwardCalls: false)),
       ).put();
 
       expect(controller.pageState, BandAlertsPageState.forwardOffNoApps);
@@ -227,9 +225,7 @@ void main() {
 
     test('calls only swaps the last row for the calls only row', () {
       final controller = BandAlertsFixture(
-        alerts: stateWith(
-          config: const BandAlertsConfig(callsOnly: true),
-        ),
+        alerts: stateWith(config: const BandAlertsConfig(callsOnly: true)),
       ).put();
 
       expect(controller.gateCount, 3);
@@ -260,6 +256,42 @@ void main() {
       verify(() => fixture.alerts.start()).called(2);
       verify(() => fixture.alerts.refreshReadiness()).called(2);
       expect(controller.status.value, LoadStatus.ready);
+    });
+
+    test('blocked runtime with every gate granted retries once', () async {
+      final fixture = BandAlertsFixture(
+        alerts: stateWith(
+          config: const BandAlertsConfig(enabled: true, callsOnly: true),
+          runtime: BandAlertsRuntime.actionNeeded,
+        ),
+      );
+      when(() => fixture.alerts.retry()).thenAnswer((_) async {
+        fixture.alertsRx.value = stateWith(
+          config: const BandAlertsConfig(enabled: true, callsOnly: true),
+          runtime: BandAlertsRuntime.forwarding,
+        );
+      });
+      final controller = fixture.put();
+
+      await controller.load();
+      await controller.load();
+
+      verify(() => fixture.alerts.retry()).called(1);
+    });
+
+    test('blocked runtime with a gate still closed does not retry', () async {
+      final fixture = BandAlertsFixture(
+        alerts: stateWith(
+          config: const BandAlertsConfig(enabled: true, callsOnly: true),
+          readiness: oneGateMissing,
+          runtime: BandAlertsRuntime.actionNeeded,
+        ),
+      );
+      final controller = fixture.put();
+
+      await controller.load();
+
+      verifyNever(() => fixture.alerts.retry());
     });
 
     test('a failed permission read is failed and keeps the state', () async {
@@ -346,9 +378,7 @@ void main() {
 
     test('a failed write is logged and frees the guard', () async {
       final fixture = BandAlertsFixture();
-      when(
-        () => fixture.alerts.retry(),
-      ).thenThrow(StateError('strap busy'));
+      when(() => fixture.alerts.retry()).thenThrow(StateError('strap busy'));
       final controller = fixture.put();
 
       await controller.retry();

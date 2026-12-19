@@ -14,6 +14,7 @@ import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/app/core/widgets/components/td_pill.dart';
 import 'package:heliolytics/app/core/widgets/components/td_toast.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/data/services/strap/vibration/find_device_service.dart';
 import 'package:heliolytics/app/modules/strap/controllers/strap_controller.dart';
 import 'package:heliolytics/app/modules/strap/views/strap_copy.dart';
 
@@ -109,29 +110,49 @@ class StrapSecondaryRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      spacing: TdSize.sp8,
-      children: [
-        Expanded(
-          child: TdButton(
-            label: StrapCopy.readAgain,
-            icon: TdIcons.rotateCw,
-            kind: ButtonKind.secondary,
-            height: 46,
-            onPressed: controller.readAgain,
+    return Obx(() {
+      final finding = controller.finding.value;
+      final failure = switch (controller.findFailure.value) {
+        FindDeviceFailure.startFailed => StrapCopy.findStartFailed,
+        FindDeviceFailure.stopFailed => StrapCopy.findStopFailed,
+        FindDeviceFailure.notSupported => StrapCopy.findNotSupported,
+        null => null,
+      };
+      return Column(
+        spacing: TdSize.sp8,
+        children: [
+          Row(
+            spacing: TdSize.sp8,
+            children: [
+              Expanded(
+                child: TdButton(
+                  label: StrapCopy.readAgain,
+                  icon: TdIcons.rotateCw,
+                  kind: ButtonKind.secondary,
+                  height: 46,
+                  onPressed: controller.readAgain,
+                ),
+              ),
+              Expanded(
+                child: TdButton(
+                  label: finding ? StrapCopy.stopFinding : StrapCopy.findDevice,
+                  icon: TdIcons.zap,
+                  kind: ButtonKind.secondary,
+                  height: 46,
+                  onPressed: controller.findDevice,
+                ),
+              ),
+            ],
           ),
-        ),
-        Expanded(
-          child: TdButton(
-            label: StrapCopy.findDevice,
-            icon: TdIcons.zap,
-            kind: ButtonKind.secondary,
-            height: 46,
-            onPressed: controller.findDevice,
-          ),
-        ),
-      ],
-    );
+          if (failure != null)
+            Text(
+              failure,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: context.td.mut, fontSize: TdSize.fsXs),
+            ),
+        ],
+      );
+    });
   }
 }
 
@@ -154,48 +175,34 @@ class StrapEntryChips extends StatelessWidget {
       spacing: TdSize.sp5,
       children: [
         ?_row([
-          StrapCopy.batteryEntry,
-          StrapCopy.wearEntry,
-          StrapCopy.queueEntry,
-          StrapCopy.manageEntry,
+          (StrapCopy.batteryEntry, Routes.strapBattery),
+          (StrapCopy.wearEntry, Routes.strapWear),
+          (StrapCopy.queueEntry, Routes.uploadQueue),
+          (StrapCopy.manageEntry, Routes.manageStrap),
         ]),
         ?_row([
-          StrapCopy.alarmsEntry,
-          StrapCopy.hrAlertsEntry,
-          StrapCopy.offBodyEntry,
-          StrapCopy.actionsEntry,
+          (StrapCopy.alarmsSummary(controller.alarmList), Routes.strapAlarms),
+          (StrapCopy.phoneAlertsEntry, Routes.bandAlerts),
+          (StrapCopy.hrAlertsEntry, Routes.strapHrAlerts),
+          (StrapCopy.offBodyEntry, Routes.strapOffBody),
+          (StrapCopy.actionsEntry, Routes.strapActions),
         ]),
         if (!controlsOnly)
-          ?_row([if (syncEntry != null) syncEntry, StrapCopy.wakeBuzzEntry]),
+          ?_row([
+            if (syncEntry != null) (syncEntry, Routes.syncKinds),
+            (StrapCopy.wakeBuzzEntry, Routes.sleepWakeBuzz),
+          ]),
       ],
     );
   }
 
-  /// The page each built entry opens; an entry not listed is drawn unwired
-  /// until its page exists.
-  static const _routes = {
-    StrapCopy.batteryEntry: Routes.strapBattery,
-    StrapCopy.wearEntry: Routes.strapWear,
-    StrapCopy.queueEntry: Routes.uploadQueue,
-    StrapCopy.alarmsEntry: Routes.strapAlarms,
-    StrapCopy.hrAlertsEntry: Routes.strapHrAlerts,
-    StrapCopy.offBodyEntry: Routes.strapOffBody,
-    StrapCopy.manageEntry: Routes.manageStrap,
-    StrapCopy.actionsEntry: Routes.strapActions,
-    StrapCopy.wakeBuzzEntry: Routes.sleepWakeBuzz,
-  };
-
-  static bool _hidden(String label) => switch (_routes[label]) {
-    final route? => releaseHidden(route),
-    null => false,
-  };
-
-  /// One row of entries, less the ones [releaseHidden] hides; null when none
-  /// is left, so the column draws no empty row.
-  static Widget? _row(List<String> labels) {
+  /// One row of entries, each with the page it opens, less the ones
+  /// [releaseHidden] hides; null when none is left, so the column draws no
+  /// empty row.
+  static Widget? _row(List<(String, String)> entries) {
     final shown = [
-      for (final label in labels)
-        if (!_hidden(label)) label,
+      for (final entry in entries)
+        if (!releaseHidden(entry.$2)) entry,
     ];
     if (shown.isEmpty) {
       return null;
@@ -204,16 +211,11 @@ class StrapEntryChips extends StatelessWidget {
       spacing: TdSize.sp6,
       runSpacing: TdSize.sp5,
       children: [
-        for (final label in shown)
+        for (final (label, route) in shown)
           TdPill(
             label: label,
             tone: PillTone.well,
-            onTap: switch (StrapCopy.isSyncEntry(label)
-                ? Routes.syncKinds
-                : _routes[label]) {
-              final route? => () => Get.toNamed<void>(route),
-              null => null,
-            },
+            onTap: () => Get.toNamed<void>(route),
           ),
       ],
     );

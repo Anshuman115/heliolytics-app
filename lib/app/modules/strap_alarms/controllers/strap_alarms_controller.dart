@@ -4,16 +4,12 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
+import 'package:heliolytics/app/core/sync/manual_sync_prompt.dart';
 import 'package:heliolytics/app/core/utils/relative_time.dart';
-import 'package:heliolytics/app/data/models/strap_alarm_slots.dart';
-import 'package:heliolytics/app/data/models/strap_wake_alarm.dart';
-import 'package:heliolytics/app/data/services/api/api_exception.dart';
-import 'package:heliolytics/app/data/services/health/sleep_service.dart';
-import 'package:heliolytics/app/data/services/storage/wake_buzz_storage.dart';
+import 'package:heliolytics/app/data/models/strap_alarm.dart';
 import 'package:heliolytics/app/data/services/strap/alarms/strap_alarm_service.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
-import 'package:heliolytics/app/core/sync/manual_sync_prompt.dart';
 
 /// The Alarms states OpenPencil draws, in manifest order.
 enum StrapAlarmsPageState {
@@ -30,53 +26,42 @@ enum StrapAlarmsPageState {
   empty,
 }
 
-/// Strap alarms: the alarm slots, the strap's wake alarm report, the alarm
-/// choice kept on the phone, and the connection state the page draws.
+/// Strap alarms: the alarms the strap holds, read and written through
+/// [StrapAlarmService], and the connection state the page draws.
 ///
-/// The strap alarm slots come from [StrapAlarmService], which reads the
-/// `strap-alarms` capability fixture until ticket 142 builds the protocol.
-/// The first slot is the wake buzz: its time, days and switch are the ones
-/// [WakeBuzzStorage] keeps, so its rules are not repeated here.
+/// The strap is the only store. A read that fails before any read succeeded
+/// is [StrapAlarmsPageState.readFailed], never an empty list; once a list has
+/// been read, a failed refresh keeps that list on screen as the last read
+/// ([StrapAlarmsPageState.strapOffline]).
 class StrapAlarmsController extends GetxController {
   StrapAlarmsController({
-    required SleepService sleep,
-    required WakeBuzzStorage settings,
     required StrapAlarmService alarms,
     required BandSessionService band,
     required SyncOrchestratorService sync,
     DateTime Function()? now,
-  }) : _sleep = sleep,
-       _settings = settings,
-       _alarms = alarms,
+  }) : _alarms = alarms,
        _band = band,
        _sync = sync,
        _now = now ?? DateTime.now;
 
   static const String _logTag = 'alarms';
 
-  final SleepService _sleep;
-  final WakeBuzzStorage _settings;
+  /// What a new alarm starts as: 07:00, Monday to Friday, on.
+  static const String draftTime = '07:00';
+  static const String draftDaysMask = '1111100';
+
   final StrapAlarmService _alarms;
   final BandSessionService _band;
   final SyncOrchestratorService _sync;
   final DateTime Function() _now;
 
-  /// The strap wake alarm read; null until it reads.
-  final Rxn<StrapWakeAlarm> alarm = Rxn<StrapWakeAlarm>();
-
-  /// The alarm slots read; null until they read.
-  final Rxn<StrapAlarmSlots> slots = Rxn<StrapAlarmSlots>();
-
-  /// When the alarms last read, for the read age.
-  final Rxn<DateTime> lastReadAt = Rxn<DateTime>();
-
   /// The last read's own state.
   final Rx<LoadStatus> status = LoadStatus.loading.obs;
 
-  /// True while a write runs.
+  /// True while a write runs; other edits wait.
   final RxBool saving = false.obs;
 
-  /// True when the last write failed; the values keep what they had.
+  /// True when the last write failed; the list keeps what the strap said.
   final RxBool saveFailed = false.obs;
 
   /// True after a write lands, until the toast is dismissed or a new action.
@@ -86,7 +71,10 @@ class StrapAlarmsController extends GetxController {
   final RxBool alarmSheetOpen = false.obs;
 
   /// The slot the edit sheet edits; null for a new alarm.
-  final Rxn<String> editingSlotId = Rxn<String>();
+  final RxnInt editingIndex = RxnInt();
+
+  /// The slot the last save wrote, for the new badge.
+  final RxnInt lastSavedIndex = RxnInt();
 
   /// True while the delete all confirmation is open.
   final RxBool deleteAllConfirm = false.obs;
@@ -105,22 +93,15 @@ class StrapAlarmsController extends GetxController {
     unawaited(load());
   }
 
-  /// Reads the strap wake alarm and the alarm slots. Each call is a new read;
-  /// an older reply never replaces a newer one.
+  /// Reads the alarm list from the strap. Each call is a new read; an older
+  /// reply never replaces a newer one.
   Future<void> load() async {
     final generation = ++_generation;
     status.value = LoadStatus.loading;
     try {
-      final wake = await _sleep.fetchWakeAlarm();
-      final read = await _alarms.fetch();
+      await _alarms.read();
       if (generation != _generation) return;
-      alarm.value = wake;
-      slots.value = read;
-      lastReadAt.value = _now();
       status.value = LoadStatus.ready;
-    } on ApiException {
-      if (generation != _generation) return;
-      status.value = LoadStatus.failed;
     } catch (error) {
       if (generation != _generation) return;
       AppLogger.instance.log('Alarms read failed', tag: _logTag, error: error);
@@ -134,42 +115,33 @@ class StrapAlarmsController extends GetxController {
   /// 3. the delete all confirmation is open,
   /// 4. the edit sheet is open,
   /// 5. a saved toast is showing,
-  /// 6. the last read failed (or the strap returned no alarm value),
-  /// 7. a read is running and nothing has read yet,
-  /// 8. the strap is disconnected while the last read stays on screen,
-  /// 9. no alarm slot is set,
-  /// 10. every slot is off,
-  /// 11. at least one slot is on.
+  /// 6. nothing has read yet: reading, or the read failed,
+  /// 7. the strap is disconnected or the last refresh failed, so the last
+  ///    read stays on screen,
+  /// 8. the strap has no alarm,
+  /// 9. every alarm is off,
+  /// 10. at least one alarm is on.
   StrapAlarmsPageState get state {
     if (saving.value) return StrapAlarmsPageState.saving;
     if (saveFailed.value) return StrapAlarmsPageState.saveFailed;
     if (deleteAllConfirm.value) return StrapAlarmsPageState.deleteAllConfirm;
     if (alarmSheetOpen.value) return StrapAlarmsPageState.addOrEdit;
     if (saved.value) return StrapAlarmsPageState.saved;
-    if (status.value == LoadStatus.failed) {
-      return StrapAlarmsPageState.readFailed;
+    if (_alarms.list.value == null) {
+      return status.value == LoadStatus.loading
+          ? StrapAlarmsPageState.reading
+          : StrapAlarmsPageState.readFailed;
     }
-    final enabled = strapEnabled;
-    if (enabled == null) {
-      if (status.value == LoadStatus.loading) {
-        return StrapAlarmsPageState.reading;
-      }
-      return StrapAlarmsPageState.readFailed;
+    if (status.value == LoadStatus.failed || !strapConnected) {
+      return StrapAlarmsPageState.strapOffline;
     }
-    if (!strapConnected) return StrapAlarmsPageState.strapOffline;
-    final rows = slotRows;
+    final rows = alarms;
     if (rows.isEmpty) return StrapAlarmsPageState.empty;
-    if (rows.every((slot) => !slot.enabled)) {
+    if (rows.every((alarm) => !alarm.enabled)) {
       return StrapAlarmsPageState.allOff;
     }
     return StrapAlarmsPageState.list;
   }
-
-  /// The strap's wake alarm switch; null when the strap cannot be read.
-  bool? get strapEnabled => alarm.value?.enabled;
-
-  /// Whether the strap holds the wake alarm; true until it says else.
-  bool get onStrap => alarm.value?.onStrap ?? true;
 
   /// True when the strap has a live link.
   bool get strapConnected => _band.snapshot.value.isConnected;
@@ -177,111 +149,74 @@ class StrapAlarmsController extends GetxController {
   /// The current time from the injected clock, for the next alarm chip.
   DateTime get now => _now();
 
+  /// The alarms of the last read, sorted by time; empty before a read.
+  List<StrapAlarm> get alarms =>
+      _alarms.list.value?.alarms ?? const <StrapAlarm>[];
+
   /// The read age in the shared relative form; null before a read.
   String? get readAgo {
-    final at = lastReadAt.value;
+    final at = _alarms.list.value?.readAt;
     return at == null ? null : timeAgo(at, _now());
   }
 
-  /// The alarm choice kept on the phone.
-  bool get enabled => _settings.enabled.value;
+  /// Turns one alarm on or off; only its enabled bit changes.
+  Future<bool> toggleAlarm(StrapAlarm alarm) =>
+      _write(() => _alarms.setEnabled(alarm.index, !alarm.enabled));
 
-  /// The wake alarm time, local `HH:MM`.
-  String get time => _settings.time.value;
-
-  /// The wake alarm repeat days, Monday first.
-  List<bool> get days {
-    final mask = _settings.daysMask.value;
-    return [
-      for (var index = 0; index < WakeBuzzStorage.dayCount; index++)
-        mask.length == WakeBuzzStorage.dayCount && mask[index] == '1',
-    ];
-  }
-
-  /// The slot rows the page draws. The first slot is the wake buzz, so its
-  /// time, days and switch come from [WakeBuzzStorage], not the fixture.
-  List<StrapAlarmSlot> get slotRows {
-    final read = slots.value?.slots ?? const <StrapAlarmSlot>[];
-    if (read.isEmpty) return read;
-    final first = read.first;
-    return [
-      first.copyWith(
-        time: time,
-        daysMask: _settings.daysMask.value,
-        enabled: enabled,
-      ),
-      ...read.skip(1),
-    ];
-  }
-
-  /// The id of the wake buzz slot; null before the slots read.
-  String? get wakeSlotId => slots.value?.slots.firstOrNull?.id;
-
-  /// Turns the wake alarm on or off on the phone. The strap write waits for
-  /// ticket 142.
-  Future<bool> setAlarmEnabled(bool value) =>
-      _write(() => _settings.setEnabled(value));
-
-  /// Stores the wake alarm time and repeat days on the phone.
-  Future<bool> saveAlarm({required String time, required String daysMask}) =>
-      _write(() async {
-        await _settings.setTime(time);
-        await _settings.setDaysMask(daysMask);
-      });
-
-  /// Turns one slot on or off. The wake slot writes the phone choice; the
-  /// other slots write the alarm service.
-  Future<bool> toggleSlot(StrapAlarmSlot slot) {
-    if (slot.id == wakeSlotId) return setAlarmEnabled(!slot.enabled);
-    return _write(() => _alarms.setSlotEnabled(slot.id, !slot.enabled));
-  }
-
-  /// Saves a slot's time and days. The wake slot writes the phone choice; the
-  /// other slots write the alarm service.
-  Future<bool> saveSlot({
-    required String id,
+  /// Saves the sheet: a new alarm when [index] is null, else the time and
+  /// days of that alarm. Days the user did not touch keep the strap's own
+  /// repeat mask, such as the workday calendar.
+  Future<bool> saveAlarm({
+    int? index,
     required String time,
     required String daysMask,
   }) {
-    if (id == wakeSlotId) {
-      return saveAlarm(time: time, daysMask: daysMask);
+    final parts = time.split(':');
+    final hour = int.parse(parts[0]);
+    final minute = int.parse(parts[1]);
+    if (index == null) {
+      return _write(() async {
+        final added = await _alarms.add(
+          StrapAlarmDraft(
+            hour: hour,
+            minute: minute,
+            repeatMask: StrapAlarm.daysToMask(daysMask),
+          ),
+        );
+        lastSavedIndex.value = added.index;
+      });
     }
-    final current = slots.value?.slots.firstWhereOrNull(
-      (slot) => slot.id == id,
-    );
+    final current = alarms.firstWhereOrNull((alarm) => alarm.index == index);
     if (current == null) return Future<bool>.value(false);
-    return _write(
-      () => _alarms.saveSlot(current.copyWith(time: time, daysMask: daysMask)),
-    );
+    final mask = daysMask == current.daysMask
+        ? current.repeatMask
+        : StrapAlarm.daysToMask(daysMask);
+    return _write(() async {
+      await _alarms.edit(index, hour: hour, minute: minute, repeatMask: mask);
+      lastSavedIndex.value = index;
+    });
   }
 
-  /// Removes one slot. The wake slot is turned off; the other slots leave the
-  /// alarm service.
-  Future<bool> deleteSlot(StrapAlarmSlot slot) {
-    if (slot.id == wakeSlotId) return setAlarmEnabled(false);
-    return _write(() => _alarms.deleteSlot(slot.id));
-  }
+  /// Removes one alarm from the strap.
+  Future<bool> deleteAlarm(StrapAlarm alarm) =>
+      _write(() => _alarms.delete(alarm.index));
 
-  /// Removes every alarm: the wake alarm off with no repeat days, and every
-  /// slot gone.
-  Future<bool> deleteAllAlarms() => _write(() async {
-    await _settings.setEnabled(false);
-    await _settings.setDaysMask(WakeBuzzStorage.noDaysMask);
-    await _alarms.deleteAll();
-  });
+  /// Removes every alarm from the strap.
+  Future<bool> deleteAllAlarms() => _write(() => _alarms.deleteAll());
 
-  /// Sends the failed write again: the same values the user chose, so a retry
-  /// after a partial write completes it.
+  /// Sends the failed write again. An add that may have landed is looked for
+  /// in the list first, so a retry never adds a second alarm.
   Future<bool> retrySave() async {
     final write = _failedWrite;
     if (write == null) return false;
     return _write(write);
   }
 
-  /// Opens the edit sheet for [id], or for a new alarm when it is null.
-  void openAlarm({String? id}) {
+  /// Opens the edit sheet for the alarm in slot [index], or for a new alarm
+  /// when it is null.
+  void openAlarm({int? index}) {
     saved.value = false;
-    editingSlotId.value = id;
+    editingIndex.value = index;
     alarmSheetOpen.value = true;
   }
 
@@ -345,6 +280,7 @@ class StrapAlarmsController extends GetxController {
     saved.value = false;
     try {
       await write();
+      status.value = LoadStatus.ready;
       saved.value = true;
       _failedWrite = null;
       return true;

@@ -1,7 +1,6 @@
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
-
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/morning_summary.dart';
@@ -13,6 +12,7 @@ import 'package:heliolytics/app/data/services/health/goals_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/notifications/notification_permission.dart';
+import 'package:heliolytics/app/data/services/notifications/wind_down_delivery_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_link.dart';
@@ -48,6 +48,22 @@ class MockVibrationPatternService extends Mock
     implements VibrationPatternService {}
 
 class MockBandLink extends Mock implements BandLink {}
+
+mixin _ServiceLifecycle {
+  final onStart = InternalFinalCallback<void>(callback: () {});
+  final onDelete = InternalFinalCallback<void>(callback: () {});
+}
+
+class MockWindDownDeliveryService extends Mock
+    with _ServiceLifecycle
+    implements WindDownDeliveryService {}
+
+/// A delivery service whose sync answers at once and is counted.
+MockWindDownDeliveryService windDownDeliveryMock() {
+  final delivery = MockWindDownDeliveryService();
+  when(delivery.sync).thenAnswer((_) async {});
+  return delivery;
+}
 
 /// A plan as the server serves it; [set] false leaves the lights out time
 /// empty, the not set state.

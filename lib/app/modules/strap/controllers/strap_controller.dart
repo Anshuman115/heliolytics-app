@@ -6,8 +6,10 @@ import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
+import 'package:heliolytics/app/data/models/strap_alarm.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
+import 'package:heliolytics/app/data/services/strap/alarms/strap_alarm_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/health_config/strap_health_config.dart';
@@ -69,6 +71,9 @@ enum StrapThresholdValue {
 
   /// The settings read failed.
   failed,
+
+  /// The strap's settings were not read yet; nothing is chosen to show.
+  unread,
 }
 
 /// The caption under the threshold choices.
@@ -94,6 +99,7 @@ class StrapController extends GetxController {
     required AuthKeyStorage auth,
     required NotesService notes,
     required FindDeviceService find,
+    required StrapAlarmService alarms,
     DateTime Function()? now,
   }) : _band = band,
        _sync = sync,
@@ -101,6 +107,7 @@ class StrapController extends GetxController {
        _auth = auth,
        _notes = notes,
        _find = find,
+       _alarms = alarms,
        _now = now ?? DateTime.now {
     _lastConfig = health.state.value.config;
   }
@@ -119,6 +126,7 @@ class StrapController extends GetxController {
   final AuthKeyStorage _auth;
   final NotesService _notes;
   final FindDeviceService _find;
+  final StrapAlarmService _alarms;
   final DateTime Function() _now;
 
   final List<StreamSubscription<Object?>> _subscriptions = [];
@@ -336,6 +344,13 @@ class StrapController extends GetxController {
   int get lowAlertChoice =>
       healthState.desired.lowAlert ?? lowAlertReported ?? defaultLowAlert;
 
+  /// The segment drawn as selected; null while the strap's settings are not
+  /// read, so no value is drawn as if the strap confirmed it.
+  int? get lowAlertSelected => allDayUnread ? null : lowAlertChoice;
+
+  /// The strap's alarm list as last read; null until one read succeeded.
+  StrapAlarmList? get alarmList => _alarms.list.value;
+
   /// How long ago the last sync finished, or null when it never ran.
   Duration? get syncedAgo {
     final at = lastSyncAt.value;
@@ -377,6 +392,7 @@ class StrapController extends GetxController {
     if (phase == StrapHealthConfigPhase.error) {
       return StrapThresholdValue.failed;
     }
+    if (allDayUnread) return StrapThresholdValue.unread;
     final config = healthConfig;
     if ((phase == StrapHealthConfigPhase.ready ||
             phase == StrapHealthConfigPhase.idle) &&
@@ -484,15 +500,20 @@ class StrapController extends GetxController {
     update();
   }
 
-  /// Buzzes the strap so it can be found.
-  Future<void> findDevice() async {
-    await _guard(
-      'Find device failed',
-      () => _band.withLink(
-        BandSessionOp.motorProof,
-        (link) => _find.buzz(link, onBuzzing: () {}),
-      ),
-    );
+  /// True while the strap buzzes so it can be found.
+  RxBool get finding => _find.finding;
+
+  /// Why the last Find command failed; null when it did not.
+  Rxn<FindDeviceFailure> get findFailure => _find.failure;
+
+  /// Forgets the last Find failure, which is shown once.
+  void clearFindFailure() => _find.failure.value = null;
+
+  /// Starts the Find buzz, or stops it while it runs. A new tap clears the
+  /// last failure line.
+  Future<void> findDevice() {
+    clearFindFailure();
+    return finding.value ? _find.stop() : _find.start();
   }
 
   /// Retries the stored status read.

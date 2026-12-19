@@ -9,7 +9,6 @@ import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/sleep_plan.dart';
 import 'package:heliolytics/app/data/models/sleep_score.dart';
 import 'package:heliolytics/app/data/models/sleep_times.dart';
-import 'package:heliolytics/app/data/models/strap_wake_alarm.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/api_path.dart';
 import 'package:heliolytics/app/data/services/api/api_service.dart';
@@ -30,9 +29,6 @@ class SleepService extends ApiService {
 
   /// The soft deleted sessions, from `GET /api/sleep/deleted`.
   static const String deletedPath = '/api/sleep/deleted';
-
-  /// The strap alarm switch, a capability the app does not have yet.
-  static const String wakeAlarmCapability = 'strap-wake-alarm';
 
   static String sessionPath(String id) => '/api/sleep/${ApiPath.segment(id)}';
   static String scorePath(String dayKey) =>
@@ -100,14 +96,6 @@ class SleepService extends ApiService {
       query: {'date': dayKey},
     );
     return parseModel(morningSummaryPath, () => MorningSummary.fromJson(data));
-  }
-
-  /// The strap's wake alarm the Wake buzz row draws. The app cannot read or
-  /// write strap alarms yet, so this reads the capability fixture until that
-  /// source exists.
-  Future<StrapWakeAlarm> fetchWakeAlarm() async {
-    final data = await capabilityFixture(wakeAlarmCapability);
-    return parseModel(wakeAlarmCapability, () => StrapWakeAlarm.fromJson(data));
   }
 
   /// Stores the wake times and the nights the plan runs, and returns the plan

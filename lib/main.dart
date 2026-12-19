@@ -13,7 +13,9 @@ import 'package:heliolytics/app/data/services/storage/check_in_pending_storage.d
 import 'package:heliolytics/app/data/services/storage/feedback_pending_storage.dart';
 import 'package:heliolytics/app/data/services/storage/number_style_storage.dart';
 import 'package:heliolytics/app/data/services/storage/settings_migration.dart';
+import 'package:heliolytics/app/data/services/storage/battery_reminder_storage.dart';
 import 'package:heliolytics/app/data/services/storage/settings_store.dart';
+import 'package:heliolytics/app/data/services/strap/battery/low_battery_notifier.dart';
 import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
 import 'package:heliolytics/app/data/services/storage/sync_clocks_storage.dart';
 import 'package:heliolytics/app/data/services/storage/sync_kinds_storage.dart';
@@ -31,8 +33,11 @@ import 'package:heliolytics/app/data/services/strap/alarms/strap_alarm_service.d
 import 'package:heliolytics/app/data/services/strap/af_monitoring/af_monitoring_service.dart';
 import 'package:heliolytics/app/data/services/strap/hr_alerts/strap_hr_alerts_service.dart';
 import 'package:heliolytics/app/data/services/strap/off_body/strap_off_body_service.dart';
+import 'package:heliolytics/app/data/services/notifications/off_body_notifier.dart';
+import 'package:heliolytics/app/data/services/strap/wear/wear_transition_log.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
+import 'package:heliolytics/app/data/services/strap/strap_state_cleaner.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_scanner.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session.dart';
@@ -101,6 +106,7 @@ import 'package:heliolytics/app/data/services/app/release_service.dart';
 import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
 import 'package:heliolytics/app/data/services/setup/setup_permissions.dart';
 import 'package:heliolytics/app/data/services/notifications/notification_permission.dart';
+import 'package:heliolytics/app/data/services/notifications/wind_down_delivery_service.dart';
 import 'package:heliolytics/app/data/services/workouts/sport_history_storage.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_live_glance.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_plans_service.dart';
@@ -160,6 +166,13 @@ Future<void> main() async {
       profiles: userProfile,
       auth: auth,
       band: band,
+      strapState: StrapStateCleaner(
+        auth: auth,
+        kinds: SyncKindsStorage(settings),
+        clocks: SyncClocksStorage(settings),
+        battery: Get.find<StrapBatteryReminderService>,
+        offBody: Get.find<StrapOffBodyService>,
+      ),
       onboardingDone: await userProfile.isOnboardingComplete(),
       hasKey: await readHasKeyAtBoot(auth),
       coldStartResume: await strapSetupResume(auth),
@@ -222,19 +235,34 @@ Future<void> main() async {
   Get.put(
     FindDeviceService(
       log: (message) => AppLogger.instance.log(message, tag: 'strap'),
+      band: band,
     ),
     permanent: true,
   );
 
   Get.put(TodayDayKeyService(), permanent: true);
   Get.put(ApiService(apiConfig), permanent: true);
-  Get.put(StrapAlarmService(apiConfig), permanent: true);
+  Get.put(StrapAlarmService(band: band), permanent: true);
   Get.put(StrapActionsBackgroundService(apiConfig), permanent: true);
-  Get.put(StrapRestartService(apiConfig), permanent: true);
+  Get.put(
+    StrapRestartService(
+      band: band,
+      log: (message) => AppLogger.instance.log(message, tag: 'strap'),
+    ),
+    permanent: true,
+  );
   Get.put(PhoneSettingsService(), permanent: true);
   Get.put(StrapHrAlertsService(apiConfig), permanent: true);
   Get.put(AfMonitoringService(settings, band), permanent: true);
-  Get.put(StrapOffBodyService(apiConfig), permanent: true);
+  Get.put(
+    StrapOffBodyService(
+      band: band,
+      store: settings,
+      transitions: WearTransitionLog(settings),
+      notifier: LocalOffBodyNotifier(),
+    ),
+    permanent: true,
+  );
   Get.put(
     PhoneAlertOptionsService(Get.find<ApiService>(), settings),
     permanent: true,
@@ -242,7 +270,24 @@ Future<void> main() async {
   Get.put(DailyMetricsService(apiConfig), permanent: true);
   Get.put(SleepService(apiConfig), permanent: true);
   Get.put(BatteryHistoryService(apiConfig), permanent: true);
-  Get.put(StrapBatteryReminderService(apiConfig), permanent: true);
+  final lowBattery = LocalLowBatteryNotifier();
+  await lowBattery.initialize();
+  final batteryReminder = StrapBatteryReminderService(
+    apiConfig,
+    episodes: BatteryReminderStorage(settings),
+    notifier: lowBattery,
+  );
+  Get.put(batteryReminder, permanent: true);
+  ever(band.batteryStatus, (status) async {
+    final mac = await auth.readMac();
+    if (status == null || mac == null) return;
+    await batteryReminder.observe(
+      mac,
+      level: status.level,
+      charging: status.chargeState == null ? null : status.isCharging,
+      observedAt: DateTime.now(),
+    );
+  });
   Get.put(StrapFirmwareService(apiConfig), permanent: true);
   Get.put(WearSegmentsService(apiConfig), permanent: true);
   Get.put(ActivitiesService(apiConfig), permanent: true);
@@ -350,6 +395,18 @@ Future<void> main() async {
     const PlatformNotificationPermission(),
     permanent: true,
   );
+  // The wind-down reminder's phone notification and strap alarm are set from
+  // the plan at every start and on every plan or switch change.
+  final windDown = Get.put(
+    WindDownDeliveryService(
+      sleep: Get.find<SleepService>(),
+      settings: Get.find<WindDownReminderStorage>(),
+      notifications: Get.find<NotificationPermission>(),
+      alarms: Get.find<StrapAlarmService>(),
+    ),
+    permanent: true,
+  );
+  unawaited(windDown.start());
 
   runApp(const HeliolyticsApp());
 }

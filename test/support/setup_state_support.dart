@@ -7,6 +7,7 @@ import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 
 import 'memory_settings.dart';
+import 'strap_state_cleaner_support.dart';
 import 'memory_store.dart';
 
 /// The strap link behind a [setupStateFor] gate.
@@ -34,6 +35,10 @@ SetupStateService setupStateFor({
   profiles: profiles ?? UserProfileStorage(testSettings),
   auth: auth ?? AuthKeyStorage(store: MemoryStore(), settings: testSettings),
   band: band ?? MockSetupBand(),
+  strapState: cleanerFor(
+    auth ?? AuthKeyStorage(store: MemoryStore(), settings: testSettings),
+    testSettings,
+  ),
   onboardingDone: onboardingDone,
   hasKey: hasKey,
   goTo: goTo,

@@ -24,7 +24,6 @@ Future<dynamic> _noLink(BandLink link) async {}
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-
   setUpAll(() {
     registerFallbackValue(BandSessionOp.none);
     registerFallbackValue(_noLink);
@@ -52,6 +51,7 @@ void main() {
         auth: fixture.auth,
         notes: fixture.notes,
         find: fixture.find,
+        alarms: fixture.alarms,
         now: () => strapNow,
       ),
     );
@@ -182,7 +182,7 @@ void main() {
     expect(find.text('auth key'), findsOneWidget);
   });
 
-  testWidgets('find device buzzes through the link', (tester) async {
+  testWidgets('find device starts the find service', (tester) async {
     final strap = fixture();
     wire(strap);
     await openStrap(tester);
@@ -190,8 +190,7 @@ void main() {
     await tester.tap(find.text('Find device'));
     await tester.pump();
 
-    verify(
-      () => strap.band.withLink<void>(BandSessionOp.motorProof, any()),
-    ).called(1);
+    verify(() => strap.find.start()).called(1);
+    expect(find.text('Stop'), findsOneWidget);
   });
 }

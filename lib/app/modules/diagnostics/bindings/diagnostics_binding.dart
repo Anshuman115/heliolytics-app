@@ -19,9 +19,7 @@ class DiagnosticsBinding extends Bindings {
     Get.lazyPut<DiagnosticsController>(
       () => DiagnosticsController(
         band: Get.find<BandSessionService>(),
-        find: FindDeviceService(
-          log: (line) => AppLogger.instance.log(line, tag: 'diagnostics'),
-        ),
+        find: Get.find<FindDeviceService>(),
         patterns: VibrationPatternService(
           log: (line) => AppLogger.instance.log(line, tag: 'diagnostics'),
         ),

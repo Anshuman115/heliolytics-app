@@ -210,7 +210,7 @@ class _Tools extends StatelessWidget {
             title: DiagnosticsCopy.findTool,
             sub: findLabel,
             pill: findPill,
-            onTap: controller.busy
+            onTap: controller.busy && !controller.findRunning
                 ? null
                 : () => unawaited(controller.buzzFind()),
           ),

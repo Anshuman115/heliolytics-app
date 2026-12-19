@@ -1,76 +1,78 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:heliolytics/app/data/models/wake_buzz_pattern.dart';
-import 'package:heliolytics/app/data/services/storage/settings_store.dart';
+import 'package:heliolytics/app/data/models/strap_alarm.dart';
 import 'package:heliolytics/app/data/services/storage/wake_buzz_storage.dart';
 
 import '../../../../support/memory_settings.dart';
 
+StrapAlarmList _list(List<StrapAlarm> alarms) => StrapAlarmList(
+  capabilities: const StrapAlarmCapabilities(
+    version: 3,
+    maxCount: 10,
+    titles: false,
+    workday: true,
+    smartWake: true,
+  ),
+  alarms: alarms,
+  readAt: DateTime.utc(2026, 12, 4),
+);
+
+StrapAlarm _alarm(int index, int hour, {bool on = true}) => StrapAlarm(
+  index: index,
+  hour: hour,
+  minute: 0,
+  repeatMask: 0x1F,
+  flags: on ? 0x04 : 0x00,
+);
+
 void main() {
-  test('the alarm starts off, at 06:30, following the plan', () async {
+  test('nothing is chosen at first', () async {
     final settings = WakeBuzzStorage(await openMemorySettings());
 
-    expect(settings.enabled.value, isFalse);
-    expect(settings.time.value, '06:30');
-    expect(settings.daysMask.value, '0000000');
-    expect(settings.pattern.value, WakeBuzzPattern.rise);
-    expect(settings.followPlan.value, isTrue);
+    expect(settings.alarmIndex.value, isNull);
   });
 
-  test('every setting survives a restart', () async {
-    final first = WakeBuzzStorage(await openMemorySettings());
-
-    await first.setEnabled(true);
-    await first.setTime('07:15');
-    await first.setDaysMask('1111100');
-    await first.setFollowPlan(false);
-
-    final restarted = WakeBuzzStorage(await SettingsStore.open());
-    expect(restarted.enabled.value, isTrue);
-    expect(restarted.time.value, '07:15');
-    expect(restarted.daysMask.value, '1111100');
-    expect(restarted.pattern.value, WakeBuzzPattern.rise);
-    expect(restarted.followPlan.value, isFalse);
-  });
-
-  test('an unreadable time, days mask and pattern fall back', () async {
-    final settings = WakeBuzzStorage(
-      await openMemorySettings({
-        WakeBuzzStorage.timeKey: '6:5',
-        WakeBuzzStorage.daysMaskKey: '1111',
-        WakeBuzzStorage.patternKey: 'morse',
-      }),
-    );
-
-    expect(settings.time.value, '06:30');
-    expect(settings.daysMask.value, '0000000');
-    expect(settings.pattern.value, WakeBuzzPattern.rise);
-  });
-
-  test('a time outside the clock falls back', () async {
-    final settings = WakeBuzzStorage(
-      await openMemorySettings({WakeBuzzStorage.timeKey: '25:10'}),
-    );
-
-    expect(settings.time.value, '06:30');
-  });
-
-  test('the switch is stored as a boolean', () async {
+  test('the chosen alarm is stored and read back after a restart', () async {
     final store = await openMemorySettings();
-    final settings = WakeBuzzStorage(store);
+    await WakeBuzzStorage(store).setAlarmIndex(3);
 
-    await settings.setEnabled(true);
-    expect(store.getBool(WakeBuzzStorage.storageKey), isTrue);
-    await settings.setEnabled(false);
-    expect(store.getBool(WakeBuzzStorage.storageKey), isFalse);
+    expect(store.getInt(WakeBuzzStorage.alarmIndexKey), 3);
+    expect(WakeBuzzStorage(store).alarmIndex.value, 3);
   });
 
-  test('the Rise pattern carries the name and bars the row draws', () {
-    expect(WakeBuzzPattern.values.map((pattern) => pattern.label), ['Rise']);
-    expect(WakeBuzzPattern.rise.barMs, [300, 200, 300, 200, 600]);
-    expect(WakeBuzzPattern.rise.wireName, 'rise');
-    expect(WakeBuzzPattern.tryFromWireName('rise'), WakeBuzzPattern.rise);
-    expect(WakeBuzzPattern.tryFromWireName('morse'), isNull);
-    expect(WakeBuzzPattern.tryFromWireName(null), isNull);
+  test('with no choice the first alarm that is on is named', () async {
+    final settings = WakeBuzzStorage(await openMemorySettings());
+    final list = _list([_alarm(2, 5, on: false), _alarm(0, 7), _alarm(1, 9)]);
+
+    expect(settings.pick(list)!.index, 0);
+  });
+
+  test('with none on the first by time is named', () async {
+    final settings = WakeBuzzStorage(await openMemorySettings());
+    final list = _list([_alarm(2, 5, on: false), _alarm(0, 7, on: false)]);
+
+    expect(settings.pick(list)!.index, 2);
+  });
+
+  test('a chosen alarm that is on the strap is the one named', () async {
+    final settings = WakeBuzzStorage(await openMemorySettings());
+    await settings.setAlarmIndex(1);
+    final list = _list([_alarm(0, 7), _alarm(1, 9, on: false)]);
+
+    expect(settings.pick(list)!.index, 1);
+  });
+
+  test('a chosen alarm that is gone falls back to the default', () async {
+    final settings = WakeBuzzStorage(await openMemorySettings());
+    await settings.setAlarmIndex(5);
+
+    expect(settings.pick(_list([_alarm(0, 7)]))!.index, 0);
+  });
+
+  test('no list or no alarm names none', () async {
+    final settings = WakeBuzzStorage(await openMemorySettings());
+
+    expect(settings.pick(null), isNull);
+    expect(settings.pick(_list(const [])), isNull);
   });
 }

@@ -11,7 +11,6 @@ void main() {
   tearDown(() => debugSetRelease(false));
 
   const fixtureOnly = [
-    Routes.strapAlarms,
     Routes.strapHrAlerts,
     Routes.strapOffBody,
     Routes.strapActions,
@@ -34,7 +33,15 @@ void main() {
     for (final route in fixtureOnly) {
       expect(names, isNot(contains(route)), reason: route);
     }
-    expect(names, containsAll([Routes.strapBattery, Routes.manageStrap]));
+    expect(
+      names,
+      containsAll([
+        Routes.strapBattery,
+        Routes.manageStrap,
+        Routes.strapAlarms,
+        Routes.sleepWakeBuzz,
+      ]),
+    );
   });
 
   test('a debug build registers every screen', () {

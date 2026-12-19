@@ -16,19 +16,12 @@ import 'package:heliolytics/app/core/sync/manual_sync_prompt.dart';
 /// The Off-body reminder states OpenPencil draws, in manifest order. A write is
 /// running, a saved toast is showing and the last write failed are reports
 /// over whichever setting state is on screen, not states of their own.
-enum StrapOffBodyPageState {
-  on,
-  off,
-  strapOffline,
-  phoneNoteBlocked,
-}
+enum StrapOffBodyPageState { on, off, strapOffline, phoneNoteBlocked }
 
 /// Strap › Off-body reminder: whether the strap buzzes when it leaves the
 /// wrist, and whether the phone shows its own note.
 ///
-/// The buzz setting comes from [StrapOffBodyService], which reads the
-/// `strap-off-body-reminder` capability fixture until an off-body protocol
-/// exists. The phone note blocked banner comes from
+/// The strap switch and the phone note come from [StrapOffBodyService]. The phone note blocked banner comes from
 /// [NotificationPermission]; the strap offline state from the strap link.
 class StrapOffBodyController extends GetxController {
   StrapOffBodyController({
@@ -107,8 +100,8 @@ class StrapOffBodyController extends GetxController {
   }
 
   /// The state OpenPencil draws. The first match wins:
-  /// 1. the phone will not show its note while the buzz is on and the phone
-  ///    note switch is on,
+  /// 1. the phone will not show its note while the strap switch is not off
+  ///    and the phone note switch is on,
   /// 2. the strap is disconnected while the last read stays on screen,
   /// 3. the buzz is off,
   /// 4. the buzz is on.
@@ -118,7 +111,7 @@ class StrapOffBodyController extends GetxController {
   StrapOffBodyPageState get state {
     final current = reminder.value;
     if (current != null &&
-        current.buzz &&
+        current.buzz != false &&
         current.phoneNote &&
         !notesGranted.value) {
       return StrapOffBodyPageState.phoneNoteBlocked;
@@ -126,12 +119,19 @@ class StrapOffBodyController extends GetxController {
     if (current != null && !strapConnected) {
       return StrapOffBodyPageState.strapOffline;
     }
-    if (current != null && !current.buzz) return StrapOffBodyPageState.off;
+    if (current != null && current.buzz == false) {
+      return StrapOffBodyPageState.off;
+    }
     return StrapOffBodyPageState.on;
   }
 
   /// Whether the strap buzzes when it leaves the wrist; null before the read.
   bool? get buzz => reminder.value?.buzz;
+
+  /// False once a read shows the strap does not report its switch; the page
+  /// then explains instead of offering it.
+  bool get strapSwitchReported =>
+      reminder.value == null || reminder.value!.buzz != null;
 
   /// Whether the phone shows its own note; null before the read.
   bool? get phoneNote => reminder.value?.phoneNote;

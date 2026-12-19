@@ -92,6 +92,8 @@ dependencies:
   geolocator: 14.0.2
   pedometer: 4.2.0
   flutter_local_notifications: 23.2.0
+  # The wind-down reminder's zoned schedule (Asia/Kolkata).
+  timezone: 0.11.2
 
 dev_dependencies:
   flutter_test:

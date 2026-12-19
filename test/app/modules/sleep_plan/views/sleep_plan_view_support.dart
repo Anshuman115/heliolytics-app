@@ -7,12 +7,14 @@ import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/sleep_plan.dart';
-import 'package:heliolytics/app/data/models/strap_wake_alarm.dart';
+import 'package:heliolytics/app/data/services/storage/wake_buzz_storage.dart';
+import 'package:heliolytics/app/data/services/strap/alarms/strap_alarm_service.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage.dart';
 import 'package:heliolytics/app/modules/sleep_plan/controllers/sleep_plan_controller.dart';
 
+import '../../../../support/fake_alarm_strap.dart';
 import '../sleep_plan_test_support.dart';
 import '../../../../support/memory_settings.dart';
 
@@ -134,15 +136,14 @@ class SleepPlanFixture {
   final MockDailyMetricsService daily = MockDailyMetricsService();
   final MockNotesService notes = MockNotesService();
   final ConnectivityState connectivity = ConnectivityState();
+  final FakeAlarmStrap strap = FakeAlarmStrap();
 
   SleepPlanController put() {
     when(
       () => notes.fetchDay(any()),
     ).thenAnswer((_) async => notesFixture(note));
     when(() => profile.fetchProfile()).thenAnswer((_) async => _profile());
-    when(
-      () => sleep.fetchWakeAlarm(),
-    ).thenAnswer((_) async => const StrapWakeAlarm(enabled: true));
+    strap.put(0, flags: 0x04);
     when(
       () => daily.fetchRange(
         from: any(named: 'from'),
@@ -157,9 +158,7 @@ class SleepPlanFixture {
       when(() => sleep.fetchPlan()).thenAnswer((_) async => plan!);
     }
     connectivity.offline.value = offline;
-    unawaited(
-      testSettings.set(WindDownReminderStorage.storageKey, windDownOn),
-    );
+    unawaited(testSettings.set(WindDownReminderStorage.storageKey, windDownOn));
     final reminder = WindDownReminderStorage(testSettings);
     final controller = SleepPlanController(
       sleep: sleep,
@@ -168,6 +167,12 @@ class SleepPlanFixture {
       notes: notes,
       connectivity: connectivity,
       reminder: reminder,
+      alarms: StrapAlarmService(
+        band: FakeAlarmBand(strap),
+        now: () => DateTime.utc(2026, 12, 5),
+        log: (_) {},
+      ),
+      wakeBuzz: WakeBuzzStorage(testSettings),
       today: () => planToday,
     );
     Get.put(controller);

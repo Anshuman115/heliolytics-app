@@ -114,6 +114,18 @@ class BandSessionService extends GetxService {
 
   BandLink? _liveActivityNotifyingLink;
 
+  final StreamController<void> _alarmsChanged =
+      StreamController<void>.broadcast();
+
+  /// One event each time the strap pushes that its alarm list changed.
+  Stream<void> get alarmsChanged => _alarmsChanged.stream;
+
+  final StreamController<Uint8List> _settingsPushes =
+      StreamController<Uint8List>.broadcast();
+
+  /// Unsolicited `04` settings messages from the connected strap.
+  Stream<Uint8List> get settingsPushes => _settingsPushes.stream;
+
   BandSessionSnapshot get _state => snapshot.value;
   set _state(BandSessionSnapshot next) => snapshot.value = next;
 
@@ -168,6 +180,7 @@ class BandSessionService extends GetxService {
 
   @override
   void onClose() {
+    unawaited(_alarmsChanged.close());
     _invalidate();
     _releaseOpWaiters();
     unawaited(_session.disconnect());
@@ -336,6 +349,10 @@ class BandSessionService extends GetxService {
   void _attachLinkCallbacks(BandLink link) {
     link.onBatteryUpdate = _onBatteryUpdate;
     link.onLiveActivityUpdate = _onLiveActivityUpdate;
+    link.onAlarmsChanged = () {
+      if (!_alarmsChanged.isClosed) _alarmsChanged.add(null);
+    };
+    link.onSettingsPush = _settingsPushes.add;
     final status = link.batteryStatus;
     if (status != null) batteryStatus.value = status;
     final activity = link.liveActivity;
