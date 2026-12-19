@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/utils/sport_display.dart';
 import 'package:heliolytics/app/core/widgets/components/td_icon_button.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/sport.dart';
@@ -83,7 +84,11 @@ class _SportPill extends StatelessWidget {
                 color: colors.ac,
                 borderRadius: BorderRadius.circular(TdSize.rToggle),
               ),
-              child: Icon(_sportIcon(sport), size: 14, color: colors.onac),
+              child: Icon(
+                sportIconFor(title: sport.name, sportId: sport.id),
+                size: 14,
+                color: colors.onac,
+              ),
             ),
             Text(
               sport.name,
@@ -100,22 +105,6 @@ class _SportPill extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  static IconData _sportIcon(Sport sport) {
-    if (sport.id == 'hiit') return TdIcons.timer;
-    if (sport.id.contains('cycling') || sport.id == 'spin_bike') {
-      return TdIcons.bike;
-    }
-    if (sport.id.contains('rowing')) return TdIcons.waves;
-    return switch (sport.family) {
-      SportFamily.distance => TdIcons.footprints,
-      SportFamily.indoorCardio => TdIcons.activity,
-      SportFamily.strengthIntervals => TdIcons.dumbbell,
-      SportFamily.mindBody => TdIcons.flower2,
-      SportFamily.games => TdIcons.trophy,
-      SportFamily.other => TdIcons.activity,
-    };
   }
 }
 

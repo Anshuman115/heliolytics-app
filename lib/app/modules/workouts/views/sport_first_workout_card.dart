@@ -4,11 +4,11 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/utils/sport_display.dart';
 import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/data/models/sport.dart';
 import 'package:heliolytics/app/modules/workouts/controllers/sport_chooser_controller.dart';
 import 'package:heliolytics/app/modules/workouts/views/sport_chooser_copy.dart';
-import 'package:heliolytics/app/modules/workouts/views/sport_family_grid.dart';
 
 /// The first workout card: a title and Run, Walk and Strength.
 class SportFirstWorkoutCard extends StatelessWidget {
@@ -101,7 +101,11 @@ class _Starter extends StatelessWidget {
                 color: colors.well,
                 borderRadius: BorderRadius.circular(TdSize.r11),
               ),
-              child: Icon(sportIcon(sport), size: 16, color: colors.acx),
+              child: Icon(
+                sportIconFor(title: sport.name, sportId: sport.id),
+                size: 16,
+                color: colors.acx,
+              ),
             ),
             Text(
               sport.name,
