@@ -33,11 +33,14 @@ class SyncWindow {
   /// history. [typeKeys] widens the types a
   /// first-sync plan (empty backend) covers; the data dump uses it to read
   /// types a sync never fetches. Null covers [productionFetchTypeCodes].
+  /// [relinkWorkouts] reads the 0x05/0x06 pair from history START whatever
+  /// the server's marks say, once, to link detail pages to their workouts.
   static SyncWindowPlan plan({
     required SyncCoverage coverage,
     DateTime? now,
     List<String> jobParts = channelJobParts,
     List<String>? typeKeys,
+    bool relinkWorkouts = false,
   }) {
     final clock = now ?? DateTime.now();
     if (!coverage.hasData) {
@@ -48,7 +51,7 @@ class SyncWindow {
         typeKeys: typeKeys,
       );
     }
-    return _fromPerType(coverage, jobParts, clock);
+    return _fromPerType(coverage, jobParts, clock, relinkWorkouts);
   }
 
   static DateTime sinceForType(SyncWindowPlan plan, String typeCode) {
@@ -96,6 +99,7 @@ class SyncWindow {
     SyncCoverage cov,
     List<String> jobParts,
     DateTime clock,
+    bool relinkWorkouts,
   ) {
     final perType = <String, DateTime>{};
     const overlap = Duration(minutes: syncCoverageOverlapMinutes);
@@ -106,7 +110,7 @@ class SyncWindow {
       // read the shared transfer mark from `cursors` too, never the measured
       // timestamp. No row: the first-sync floor.
       final stored = switch (type.code) {
-        0x05 || 0x06 => _sharedWorkoutMark(cov),
+        0x05 || 0x06 => relinkWorkouts ? null : _sharedWorkoutMark(cov),
         _ => cov.markFor(type.key),
       };
       final row = stored == null ? null : _repairCursorOnRead(stored, clock);

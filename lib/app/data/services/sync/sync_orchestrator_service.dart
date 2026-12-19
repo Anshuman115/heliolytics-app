@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/utils/error_messages.dart';
+import 'package:heliolytics/app/data/models/ingest_result.dart';
 import 'package:heliolytics/app/data/models/sync_coverage.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/storage/sync_clocks_storage.dart';
@@ -1086,7 +1087,13 @@ class SyncOrchestratorService extends GetxService {
       _traceReasonHint = SyncTraceReason.coverageUnavailable;
       throw const CoverageUnavailableException();
     }
-    final plan = SyncWindow.plan(coverage: coverage, now: _now());
+    final plan = SyncWindow.plan(
+      coverage: coverage,
+      now: _now(),
+      // Without a store there is nowhere to remember the relink, so it never
+      // runs.
+      relinkWorkouts: !(_clocks?.workoutRelinkDone ?? true),
+    );
     plan.logLines.forEach(syncLog);
     final through = plan.backendDataThrough;
     if (through != null) {
@@ -1158,8 +1165,20 @@ class SyncOrchestratorService extends GetxService {
     final uploads = <PendingUpload>[];
     for (final part in parts) {
       final encoded = await _encoder.encode(part);
+      final pair = part.catalog.chunked
+          .where((e) => workoutPairCodes.contains(e.code))
+          .toList();
       uploads.add(
         PendingUpload(
+          untaggedDetailPages: pair.isEmpty
+              ? null
+              : [
+                  for (final e in pair)
+                    if (e.code == '0x06')
+                      for (final s in e.roundSegments)
+                        if (s.workoutTrackId == null) s,
+                ].length,
+          pairMarked: pair.any((e) => e.cursor != null),
           sessionId: encoded.sessionId,
           body: encoded.body,
           contentType: encoded.contentType,
@@ -1184,6 +1203,7 @@ class SyncOrchestratorService extends GetxService {
     var acceptedParts = 0;
     _sendSentBytes = 0;
     _sendTotalBytes = pendingSummary.value.bytes;
+    _relink = _RelinkTally();
     _publishPending();
     _enter(SyncPhase.uploading);
     while (true) {
@@ -1199,6 +1219,7 @@ class SyncOrchestratorService extends GetxService {
       // Only a confirmed server result moves the bar.
       _setProgress(80 + (acceptedParts * 20 / totalParts).round());
       if (_queue.isEmpty) {
+        await _finishRelink();
         return SyncAccepted(
           partial: partial,
           partialCodes: List.unmodifiable(partialCodes),
@@ -1210,6 +1231,24 @@ class SyncOrchestratorService extends GetxService {
       }
       _pending = _queue.removeAt(0);
       await _persistParts();
+    }
+  }
+
+  /// What the accepted parts of the current send say about the one-off
+  /// workout relink.
+  _RelinkTally _relink = _RelinkTally();
+
+  /// Marks the relink done once the whole send was accepted for the workout
+  /// pair and the server linked every detail page the app sent with an id.
+  /// Anything less leaves it unset; the next sync reads the pair again, which
+  /// the server takes idempotently.
+  Future<void> _finishRelink() async {
+    final tally = _relink;
+    if (!tally.done) return;
+    try {
+      await _clocks?.saveWorkoutRelinkDone(_now());
+    } catch (e) {
+      syncLog('• workout relink flag not saved', error: e);
     }
   }
 
@@ -1258,6 +1297,7 @@ class SyncOrchestratorService extends GetxService {
           );
         }
         await _keepKinds(kinds.value.uploaded(result, _now()));
+        _relink.add(pending, result);
         final lastPart = _queue.isEmpty;
         await _clearRetry();
         if (lastPart) {
@@ -1652,4 +1692,31 @@ class SyncOrchestratorService extends GetxService {
     _state = message;
     return false;
   }
+}
+
+/// Tallies the workout pair across the accepted parts of one send.
+class _RelinkTally {
+  bool marked = false;
+  bool clean = true;
+  int untaggedSent = 0;
+  int unmatchedByServer = 0;
+
+  void add(PendingUpload part, IngestResult result) {
+    final untagged = part.untaggedDetailPages;
+    if (untagged == null) return;
+    marked = marked || part.pairMarked;
+    untaggedSent += untagged;
+    for (final code in workoutPairCodes) {
+      final type = result.types[code];
+      if (type == null) continue;
+      if (type.status != IngestStatus.accepted || type.typeRejected) {
+        clean = false;
+      }
+      if (code == '0x06') unmatchedByServer += type.unmatchedWorkoutDetail;
+    }
+  }
+
+  /// A marked pair, accepted whole, with no more unmatched pages than the app
+  /// sent without an id.
+  bool get done => marked && clean && unmatchedByServer <= untaggedSent;
 }

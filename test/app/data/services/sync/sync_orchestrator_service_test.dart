@@ -3660,6 +3660,159 @@ void main() {
     );
   });
 
+  group('one-off workout relink', () {
+    final stored = DateTime.utc(2026, 12, 15, 15, 32, 47);
+    final workout = DateTime.utc(2026, 12, 8, 15, 28, 54);
+    final key = SyncClocksStorage.workoutRelinkDoneKey;
+
+    /// The server holds equal 05/06 marks, as after the phone E2E.
+    Future<_Harness> relinkHarness({DateTime? stampDetail}) async {
+      final h = await _harness();
+      h.now = DateTime.utc(2026, 12, 19, 10);
+      h.coverage = () async => SyncCoverage(
+        hasData: true,
+        types: {for (final c in SyncCoverage.measuredTypeCodes) c: null},
+        cursors: {'0x05': stored, '0x06': stored},
+      );
+      return h;
+    }
+
+    /// A strap holding one workout; records each 0x05 START it is asked for.
+    List<DateTime> strapWith(_Harness h, DateTime stamp) {
+      final asked = <DateTime>[];
+      var served = false;
+      h.session.results = {};
+      h.session.onLink = (link) {
+        link.exchange = (code, since) async {
+          if (code == 0x05) {
+            asked.add(since);
+            if (served || since.isAfter(workout)) return _result(const []);
+            served = true;
+            return (
+              raw: _workoutSummary(workout),
+              expected: 1,
+              outcome: TypeFetchOutcome.complete,
+              roundStart: workout,
+              roundSegments: const <SyncPageAnchor>[],
+            );
+          }
+          return (
+            raw: _workoutDetail(stamp),
+            expected: 1,
+            outcome: TypeFetchOutcome.complete,
+            roundStart: stamp,
+            roundSegments: const <SyncPageAnchor>[],
+          );
+        };
+      };
+      return asked;
+    }
+
+    IngestResult answer(
+      SyncUploadRequest request, {
+      int unmatched = 0,
+      IngestStatus detail = IngestStatus.accepted,
+    }) => IngestResult(
+      sessionId: request.sessionId,
+      complete: true,
+      types: {
+        '0x05': const IngestTypeResult(
+          code: '0x05',
+          status: IngestStatus.accepted,
+          dropped: 0,
+        ),
+        '0x06': IngestTypeResult(
+          code: '0x06',
+          status: detail,
+          dropped: 0,
+          warnings: [
+            if (unmatched > 0)
+              'unmatched_workout_detail offset=0 count=$unmatched',
+          ],
+        ),
+      },
+    );
+
+    test('reads from history START once and keeps the marks equal', () async {
+      final h = await relinkHarness();
+      final asked = strapWith(h, workout);
+      h.repository.respond = (request) => answer(request);
+
+      await h.service.connect();
+
+      expect(asked.first, historyStart);
+      final body = _bodyText(h.repository.requests.single.body);
+      final mark = stored.toIso8601String();
+      expect(
+        RegExp('"cursor":"$mark"').allMatches(body),
+        hasLength(2),
+        reason: 'both entries carry the stored mark, never below it',
+      );
+      expect(
+        body,
+        contains('"workoutTrackId":${workout.millisecondsSinceEpoch ~/ 1000}'),
+      );
+      expect(testSettings.getString(key), isNotNull);
+    });
+
+    test('a set flag resumes from the shared mark less the overlap', () async {
+      final h = await relinkHarness();
+      await SyncClocksStorage(testSettings).saveWorkoutRelinkDone(h.now);
+      final asked = strapWith(h, workout);
+
+      await h.service.connect();
+
+      expect(asked.first, stored.subtract(const Duration(minutes: 60)));
+    });
+
+    test(
+      'tagged pages the server leaves unmatched keep the flag unset',
+      () async {
+        final h = await relinkHarness();
+        strapWith(h, workout);
+        h.repository.respond = (request) => answer(request, unmatched: 1);
+
+        await h.service.connect();
+
+        expect(testSettings.getString(key), isNull);
+      },
+    );
+
+    test(
+      'unmatched pages no higher than those sent without an id set it',
+      () async {
+        final h = await relinkHarness();
+        strapWith(h, workout.add(const Duration(hours: 3)));
+        h.repository.respond = (request) => answer(request, unmatched: 1);
+
+        await h.service.connect();
+
+        expect(testSettings.getString(key), isNotNull);
+      },
+    );
+
+    test('a partial 0x06 receipt leaves the flag unset', () async {
+      final h = await relinkHarness();
+      strapWith(h, workout);
+      h.repository.respond = (request) =>
+          answer(request, detail: IngestStatus.partial);
+
+      await h.service.connect();
+
+      expect(testSettings.getString(key), isNull);
+    });
+
+    test('a refused upload leaves the flag unset', () async {
+      final h = await relinkHarness();
+      strapWith(h, workout);
+      h.repository.error = Exception('offline');
+
+      await h.service.connect();
+
+      expect(testSettings.getString(key), isNull);
+    });
+  });
+
   group('whole-sync clocks', () {
     test(
       'a full success sets the last sync, keeps it across a restart',

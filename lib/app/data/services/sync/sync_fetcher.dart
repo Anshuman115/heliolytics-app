@@ -348,12 +348,21 @@ Future<SyncPayload> fetchSession({
         }
         continue;
       }
-      final fetched = await client.fetchCode(
-        type.code,
-        since,
-        timeLeft: left,
-        onCursor: cursorReporter(since),
-      );
+      final fetched = type.code == _recoveryCode
+          ? await _fetchRecoveryBlocks(
+              client,
+              since,
+              timeLeft: timeLeft,
+              now: clock,
+              onCursor: cursorReporter(since),
+              log: syncLog,
+            )
+          : await client.fetchCode(
+              type.code,
+              since,
+              timeLeft: left,
+              onCursor: cursorReporter(since),
+            );
       if (fetched.outcome == TypeFetchOutcome.disconnected) {
         incompleteTypes[type.key] = fetched.outcome;
         trace?.kindDone(
@@ -477,31 +486,118 @@ DateTime? nextCursorFor(
   );
 }
 
-/// Latest block track start of a 0x46 stream, plus a second and capped at
-/// [now]. A block that claims more bytes than the page holds ends the scan.
-DateTime? _recoveryCursor(Uint8List raw, DateTime now) {
+const int _recoveryCode = 0x46;
+
+/// The blocks of a 0x46 stream: each is a u32 track start, a u32 byte count
+/// and that many one-second bpm bytes. [latest] is the newest track start and
+/// [samples] the bpm bytes of every whole block. A block that claims more
+/// bytes than the page holds ends the scan.
+({DateTime? latest, int samples}) _scanRecoveryBlocks(Uint8List raw) {
   int u32(int offset) =>
       raw[offset] |
       (raw[offset + 1] << 8) |
       (raw[offset + 2] << 16) |
       (raw[offset + 3] << 24);
   DateTime? latest;
+  var samples = 0;
   var offset = 0;
   while (offset + 8 <= raw.length) {
     final start = u32(offset);
     final count = u32(offset + 4);
     final end = offset + 8 + count;
     if (end > raw.length) break;
+    samples += count;
     if (start >= 1577836800) {
       final at = DateTime.fromMillisecondsSinceEpoch(start * 1000, isUtc: true);
       if (latest == null || at.isAfter(latest)) latest = at;
     }
     offset = end;
   }
+  return (latest: latest, samples: samples);
+}
+
+/// Latest block track start of a 0x46 stream, plus a second and capped at
+/// [now].
+DateTime? _recoveryCursor(Uint8List raw, DateTime now) {
+  final latest = _scanRecoveryBlocks(raw).latest;
   if (latest == null) return null;
   final next = latest.add(const Duration(seconds: 1));
   return next.isAfter(now) ? now : next;
 }
+
+/// Reads 0x46 until the strap has no newer block. A START returns only the
+/// oldest block at or after it, so each accepted exchange is followed by one
+/// from the latest block start plus a second. The job stops on an empty
+/// answer, when the next START would reach now, when it does not move past
+/// the one just asked (a repeated block, which is not stored twice), or when
+/// the sync time is spent. A failed or timed-out exchange ends it with the
+/// blocks read so far and that outcome, so no mark goes with them.
+Future<TypeFetchResult> _fetchRecoveryBlocks(
+  BandLinkPort client,
+  DateTime since, {
+  required Duration Function() timeLeft,
+  required DateTime Function() now,
+  required void Function(DateTime cursor) onCursor,
+  required void Function(String) log,
+}) async {
+  final raw = BytesBuilder();
+  final segments = <SyncPageAnchor>[];
+  DateTime? firstStart;
+  int? firstExpected;
+  var expected = 0;
+  var outcome = TypeFetchOutcome.complete;
+  var cursor = since;
+  var pages = 0;
+  while (true) {
+    final left = timeLeft();
+    if (left <= Duration.zero) {
+      log('  0x46 stopped at the sync time limit');
+      outcome = TypeFetchOutcome.timedOut;
+      break;
+    }
+    final page = await client.fetchCode(
+      _recoveryCode,
+      cursor,
+      timeLeft: left,
+      onCursor: onCursor,
+    );
+    firstExpected ??= page.expected;
+    if (page.outcome != TypeFetchOutcome.complete) {
+      outcome = page.outcome;
+    }
+    if (page.raw.isEmpty) break;
+    final next = _scanRecoveryBlocks(page.raw).latest?.add(_recoveryAdvance);
+    final advances = next != null && next.isAfter(cursor);
+    if (pages > 0 && !advances && outcome == TypeFetchOutcome.complete) {
+      log('  0x46 block repeated, stopping');
+      break;
+    }
+    final offset = raw.length;
+    firstStart ??= page.roundStart;
+    expected += page.expected > 0 ? page.expected : 0;
+    segments.addAll([
+      if (page.roundSegments.isEmpty && page.roundStart != null)
+        SyncPageAnchor(byteOffset: offset, roundStart: page.roundStart!)
+      else
+        for (final segment in page.roundSegments)
+          segment.withByteOffset(offset + segment.byteOffset),
+    ]);
+    raw.add(page.raw);
+    pages++;
+    if (outcome != TypeFetchOutcome.complete) break;
+    if (!advances || !next.isBefore(now())) break;
+    cursor = next;
+  }
+  return (
+    raw: raw.toBytes(),
+    expected: pages == 0 ? firstExpected ?? 0 : expected,
+    outcome: outcome,
+    roundStart: firstStart,
+    roundSegments: segments,
+  );
+}
+
+final Duration _recoveryAdvance = nextStartAdvance(_recoveryCode);
 
 /// Puts one shared mark on both workout entries, so a 0x05 and 0x06 that
 /// travel together always name the same START. A pair with a missing or
@@ -794,8 +890,11 @@ DumpEntry _rawEntry(
   code: type.key,
   status: status,
   // Catalog `samples` has always been bytes / 4 whatever the record size;
-  // kept so catalog.json values do not change.
-  samples: raw.length ~/ 4,
+  // kept so catalog.json values do not change. 0x46 counts the bpm bytes of
+  // its blocks instead.
+  samples: type.code == _recoveryCode
+      ? _scanRecoveryBlocks(raw).samples
+      : raw.length ~/ 4,
   bytes: raw.length,
   file: type.rawFileName,
   roundStart: roundStart,

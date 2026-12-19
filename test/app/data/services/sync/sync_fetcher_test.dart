@@ -23,6 +23,7 @@ class FakeBand implements BandLinkPort {
     this.expectedByCode = const {},
     this.roundStartByCode = const {},
     this.workoutSteps = const [],
+    this.scripted = const {},
     this.onFetch,
     this.roundCursors = const {},
     this.featureBits,
@@ -97,6 +98,11 @@ class FakeBand implements BandLinkPort {
   /// followed by an empty summary page.
   final List<TypeFetchResult> workoutSteps;
 
+  /// Scripted [fetchCode] answers by type code, served in order; an exhausted
+  /// script answers empty. A type not listed answers from [bytesByCode].
+  final Map<int, List<TypeFetchResult>> scripted;
+  final _servedScripted = <int, int>{};
+
   /// Runs before [fetchCode] answers; the sync limit test moves the clock.
   final void Function(int code)? onFetch;
 
@@ -120,6 +126,20 @@ class FakeBand implements BandLinkPort {
     windows.add(since);
     onFetch?.call(code);
     roundCursors[code]?.forEach((cursor) => onCursor?.call(cursor));
+    final script = scripted[code];
+    if (script != null) {
+      final at = _servedScripted[code] ?? 0;
+      _servedScripted[code] = at + 1;
+      return at < script.length
+          ? script[at]
+          : (
+              raw: Uint8List(0),
+              expected: 0,
+              outcome: TypeFetchOutcome.complete,
+              roundStart: null,
+              roundSegments: const <SyncPageAnchor>[],
+            );
+    }
     return (
       raw: Uint8List.fromList(bytesByCode[code] ?? bytes),
       expected: expectedByCode[code] ?? 0,
@@ -618,7 +638,7 @@ void main() {
 
     test('the trace counts detail pages that match no summary', () async {
       final track = pairStart.add(const Duration(minutes: 1));
-      Future<String> detailLine(Uint8List detailRaw) async {
+      Future<String> detailLine(Uint8List detailRaw, DateTime stamp) async {
         final lines = <String>[];
         final trace = SyncTrace(run: 4, trigger: 'manual', log: lines.add)
           ..start(phase: 'fetching');
@@ -640,7 +660,7 @@ void main() {
                 raw: detailRaw,
                 expected: 1,
                 outcome: TypeFetchOutcome.complete,
-                roundStart: pairStart,
+                roundStart: stamp,
                 roundSegments: const <SyncPageAnchor>[],
               ),
               (
@@ -659,10 +679,14 @@ void main() {
         return lines.firstWhere((line) => line.contains('kind=0x06'));
       }
 
-      expect(await detailLine(_detailPage(track)), contains('unmatched=0'));
       expect(
-        await detailLine(Uint8List.fromList([0xff, 0x00, 0x7f])),
+        await detailLine(_detailPage(track), track),
+        contains('unmatched=0'),
+      );
+      expect(
+        await detailLine(_detailPage(track), pairStart),
         contains('unmatched=1'),
+        reason: 'the page is stamped with a start no summary owns',
       );
     });
 

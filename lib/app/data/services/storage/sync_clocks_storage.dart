@@ -13,10 +13,19 @@ class SyncClocksStorage {
 
   static const String lastSyncDoneKey = 'strap_last_sync_done';
   static const String failingSinceKey = 'strap_sync_failing_since';
+  static const String workoutRelinkDoneKey = 'strap_workout_relink_done';
 
   DateTime? get lastSyncDone => _read(lastSyncDoneKey);
 
   DateTime? get failingSince => _read(failingSinceKey);
+
+  /// True once one upload linked every workout detail page it could. Until
+  /// then the workout pair is read from history START (the server's marks were
+  /// set before detail pages carried a workout id).
+  bool get workoutRelinkDone => _store.getString(workoutRelinkDoneKey) != null;
+
+  Future<void> saveWorkoutRelinkDone(DateTime at) =>
+      _store.set(workoutRelinkDoneKey, at.toUtc().toIso8601String());
 
   /// A full success: [at] becomes the last sync and the failing time clears.
   Future<void> saveSyncDone(DateTime at) => Future.wait([

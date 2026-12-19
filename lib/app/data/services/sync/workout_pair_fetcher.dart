@@ -1,6 +1,5 @@
 import 'dart:typed_data';
 
-import 'package:heliolytics/app/data/services/strap/fetch/activity_parser.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/band_link_port.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/record_types.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/sync_page_anchor.dart';
@@ -97,16 +96,18 @@ class WorkoutPairFetcher {
         : base.withWorkoutTrackId(workoutTrackId);
   }
 
-  /// The id to attach to a detail page: its own track start when the page
-  /// holds exactly one and exactly one summary starts at that second. Never
-  /// guessed by position.
+  /// The id to attach to a detail page: the epoch second of the one summary
+  /// whose start equals the page's START header time. The strap stamps the
+  /// header with the workout's start; the bytes inside the page are not read,
+  /// because a short stub page can embed a time that owns no workout. No
+  /// match, or more than one, leaves the page without an id. Never guessed by
+  /// position.
   static int? _trackIdFor(
-    Uint8List detailRaw,
+    DateTime? detailRoundStart,
     List<WorkoutSummary> summaries,
   ) {
-    final starts = ActivityParser.detailTrackStarts(detailRaw);
-    if (starts.length != 1) return null;
-    final start = starts.single;
+    if (detailRoundStart == null) return null;
+    final start = detailRoundStart.millisecondsSinceEpoch ~/ 1000;
     final matches = summaries.where(
       (workout) => workout.start.millisecondsSinceEpoch ~/ 1000 == start,
     );
@@ -255,9 +256,9 @@ class WorkoutPairFetcher {
       if (detail.raw.isNotEmpty) {
         final detailHeader = detail.roundStart ?? header;
         detailRoundStart ??= detailHeader;
-        // The id comes from the detail page's own track start, matched to
-        // exactly one summary; an ambiguous page stays raw and unmatched.
-        final trackId = _trackIdFor(detail.raw, parsed);
+        // The id is the summary whose start equals the detail page's START
+        // header; an unmatched page stays raw and without an id.
+        final trackId = _trackIdFor(detail.roundStart, parsed);
         if (trackId == null) {
           unmatched++;
           log?.call(

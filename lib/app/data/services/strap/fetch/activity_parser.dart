@@ -189,12 +189,6 @@ class ActivityParser {
     return last;
   }
 
-  /// Track starts of a 0x06 detail page, as u32 Unix seconds, one per
-  /// distinct embedded timestamp. A page with more than one is ambiguous.
-  static Set<int> detailTrackStarts(Uint8List raw) => {
-    for (final millis in _detailTimestamps(raw)) millis ~/ 1000,
-  };
-
   static DateTime? _lastWorkoutDetailTime(Uint8List raw) {
     DateTime? last;
     for (final millis in _detailTimestamps(raw)) {

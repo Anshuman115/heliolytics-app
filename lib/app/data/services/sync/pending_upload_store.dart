@@ -106,6 +106,8 @@ class FilePendingUploadStore implements PendingUploadStore {
           e.key: TypeFetchOutcome.values.byName(e.value as String),
       },
       blockedCode: j['blockedCode'] as String?,
+      untaggedDetailPages: j['untaggedDetailPages'] as int?,
+      pairMarked: j['pairMarked'] == true,
     );
   }
 
@@ -134,6 +136,9 @@ class FilePendingUploadStore implements PendingUploadStore {
         'bodyBytes': part.body.length,
         'bodySha256': sha256.convert(part.body).toString(),
         if (part.blockedCode != null) 'blockedCode': part.blockedCode,
+        if (part.untaggedDetailPages != null)
+          'untaggedDetailPages': part.untaggedDetailPages,
+        if (part.pairMarked) 'pairMarked': true,
         if (part.savedAt != null)
           'savedAt': part.savedAt!.toUtc().toIso8601String(),
       });

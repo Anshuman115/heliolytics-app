@@ -386,22 +386,26 @@ void main() {
       }
     });
 
-    test('an ambiguous detail page gets no workout track id', () async {
-      final other = wp2Track.add(const Duration(hours: 1));
-      final ambiguous = Uint8List.fromList([
+    test('a stub page stamped with another start gets no id', () async {
+      // The stub embeds the summary's start, but the strap stamped it with a
+      // start no summary owns, so the embedded time is not used.
+      final stamped = wp2Track.add(const Duration(hours: 1));
+      final stub = Uint8List.fromList([
         ...wp2DetailPage(wp2Track),
-        ...wp2DetailPage(other),
+        ...List.filled(16, 0),
       ]);
       final payload = await wp2Fetch(
         pairSince,
         steps: [
           summaryStep(wp2Track),
-          detailStep(wp2Track, raw: ambiguous),
+          detailStep(stamped, raw: stub),
           emptySummaryStep(),
         ],
       );
 
-      final detail = payload.catalog.chunked.firstWhere((e) => e.code == '0x06');
+      final detail = payload.catalog.chunked.firstWhere(
+        (e) => e.code == '0x06',
+      );
       expect(detail.roundSegments.single.workoutTrackId, isNull);
       expect(detail.cursor, wp2Mark, reason: 'the mark depends on the summary');
     });
