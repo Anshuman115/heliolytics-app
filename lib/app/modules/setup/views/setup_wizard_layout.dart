@@ -17,10 +17,20 @@ import 'package:heliolytics/app/routes/app_routes.dart';
 /// Pops when that step is the route below; otherwise (a cold start resumed
 /// here, or the gate replaced the stack) it replaces [route] with it. The
 /// setup gate keeps the step open instead of sending the user forward again.
+///
+/// A deliberate re-pair opened from Strap leaves the wizard there instead of
+/// walking its steps backwards: Back keeps the one Home below Strap and never
+/// sends a paired phone into key entry.
 void setupBack(String route) {
   final previous = SetupWizard.before(route);
+  final below = Get.previousRoute;
+  final canPop = Get.key.currentState?.canPop() ?? false;
+  if (canPop && below == Routes.strap && route == SetupWizard.first) {
+    Get.back<void>();
+    return;
+  }
   Get.find<SetupStateService>().backTo = previous;
-  if (Get.previousRoute == previous && Get.key.currentState!.canPop()) {
+  if (below == previous && canPop) {
     Get.back<void>();
   } else {
     unawaited(Get.offNamed<void>(previous));

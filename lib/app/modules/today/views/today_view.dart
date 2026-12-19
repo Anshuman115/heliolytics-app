@@ -537,6 +537,7 @@ class TodayView extends GetView<TodayController> {
             state == TodayPageState.noDataForDay);
     if (eveningEdge) {
       return TdTopBar(
+        onStatus: _openStrap,
         kind: TopBarKind.todayBell,
         title: controller.title,
         onPreviousDay: controller.showPreviousDay,
@@ -546,6 +547,7 @@ class TodayView extends GetView<TodayController> {
     }
     if (edge == TodayPageState.offline) {
       return TdTopBar(
+        onStatus: _openStrap,
         kind: TopBarKind.todayBell,
         title: controller.title,
         onPreviousDay: controller.showPreviousDay,
@@ -567,6 +569,7 @@ class TodayView extends GetView<TodayController> {
     final edgeColor = edge == TodayPageState.batteryLow ? td.acx : null;
     return switch (state) {
       TodayPageState.loading => TdTopBar(
+        onStatus: _openStrap,
         kind: TopBarKind.todayBellEdit,
         title: controller.title,
         onPreviousDay: controller.showPreviousDay,
@@ -578,6 +581,7 @@ class TodayView extends GetView<TodayController> {
       // No day arrows: the failed bar's status and Edit fill the row, and the
       // header swipe still changes the day.
       TodayPageState.failedToLoad => TdTopBar(
+        onStatus: _openStrap,
         kind: TopBarKind.todayEdit,
         title: controller.title,
         status: controller.keyRefused.value
@@ -587,6 +591,7 @@ class TodayView extends GetView<TodayController> {
         onEdit: onEdit,
       ),
       TodayPageState.noDataForDay => TdTopBar(
+        onStatus: _openStrap,
         kind: TopBarKind.todayBellEdit,
         title: controller.title,
         onPreviousDay: controller.showPreviousDay,
@@ -597,6 +602,7 @@ class TodayView extends GetView<TodayController> {
       ),
       // The sheet and the dialog take the screen: the bell steps aside.
       TodayPageState.calendarSheet || TodayPageState.bluetoothOff => TdTopBar(
+        onStatus: _openStrap,
         kind: TopBarKind.tab,
         title: controller.title,
         onPreviousDay: controller.showPreviousDay,
@@ -604,6 +610,7 @@ class TodayView extends GetView<TodayController> {
         status: TodayCopy.percent(controller.batteryPercent.value),
       ),
       TodayPageState.stale => TdTopBar(
+        onStatus: _openStrap,
         kind: TopBarKind.todayBell,
         title: controller.title,
         onPreviousDay: controller.showPreviousDay,
@@ -614,6 +621,7 @@ class TodayView extends GetView<TodayController> {
       // The Evening plan pill sits where the morning edit entry does.
       TodayPageState.eveningWindDownSoon ||
       TodayPageState.eveningWindDownNow => TdTopBar(
+        onStatus: _openStrap,
         kind: TopBarKind.eveningPlan,
         title: controller.title,
         onPreviousDay: controller.showPreviousDay,
@@ -624,6 +632,7 @@ class TodayView extends GetView<TodayController> {
       ),
       // A saved copy on screen says so where the battery would sit.
       _ => TdTopBar(
+        onStatus: _openStrap,
         kind: TopBarKind.todayBell,
         title: controller.title,
         onPreviousDay: controller.showPreviousDay,
