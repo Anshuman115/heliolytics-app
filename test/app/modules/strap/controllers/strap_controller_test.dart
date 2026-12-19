@@ -680,20 +680,17 @@ void main() {
       expect(controller.lastSyncAt.value, strapNow);
     });
 
-    test(
-      'sync now within 120 s of a success still checks the delta',
-      () async {
-        final fixture = StrapFixture(bandState: unlinked);
-        fixture.lastSyncDoneRx.value = strapNow.subtract(
-          const Duration(seconds: 119),
-        );
-        final controller = await fixture.putAndLoad();
+    test('sync now within 120 s of a success still checks the delta', () async {
+      final fixture = StrapFixture(bandState: unlinked);
+      fixture.lastSyncDoneRx.value = strapNow.subtract(
+        const Duration(seconds: 119),
+      );
+      final controller = await fixture.putAndLoad();
 
-        await controller.syncNow();
+      await controller.syncNow();
 
-        verify(() => fixture.sync.manualSync()).called(1);
-      },
-    );
+      verify(() => fixture.sync.manualSync()).called(1);
+    });
 
     test('sync now with no full sync on record syncs', () async {
       final fixture = StrapFixture(bandState: unlinked);
@@ -726,6 +723,29 @@ void main() {
       fixture.emitBluetooth(BandRadioState.ready);
       await pumpEventQueue();
       expect(controller.bluetoothState.value, BandRadioState.ready);
+    });
+
+    test('a radio read that began before a radio event never wins', () async {
+      final fixture = StrapFixture(bandState: unlinked);
+      final controller = await fixture.putAndLoad();
+
+      final staleReady = Completer<BandRadioState>();
+      when(
+        () => fixture.band.bluetoothState(),
+      ).thenAnswer((_) => staleReady.future);
+      final run = controller.syncNow();
+      await pumpEventQueue();
+      fixture.radioChanges.add(BandRadioState.off);
+      await pumpEventQueue();
+      staleReady.complete(BandRadioState.ready);
+      await run;
+
+      expect(controller.bluetoothState.value, BandRadioState.off);
+
+      when(() => fixture.band.bluetoothState()).thenThrow(Exception('read'));
+      await controller.retryStatus();
+
+      expect(controller.bluetoothState.value, BandRadioState.off);
     });
 
     test('retry upload resends the held bytes', () async {

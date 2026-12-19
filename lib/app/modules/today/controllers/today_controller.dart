@@ -393,6 +393,10 @@ class TodayController extends GetxController {
   StreamSubscription<BandRadioState>? _radio;
   Timer? _clockTimer;
 
+  /// Radio events the stream has reported. A radio read that began before an
+  /// event is older than it, so it never overwrites the state the event set.
+  int _radioEvents = 0;
+
   /// The Bluetooth notice is opened once per app run, so a reload does not
   /// nag after the owner dismissed it.
   bool _bluetoothNoticeShown = false;
@@ -1439,15 +1443,17 @@ class TodayController extends GetxController {
     if (snapshot.failure == BandFailure.notPaired) {
       return TodayStrapChipState.noStrapPaired;
     }
-    if (snapshot.isConnecting || _band.connectPhase.value != null) {
+    // Nothing connects with the radio off, so a connect attempt that has not
+    // wound down yet is not drawn as one.
+    final radioOff = bluetoothState.value == BandRadioState.off;
+    if (!radioOff &&
+        (snapshot.isConnecting || _band.connectPhase.value != null)) {
       return TodayStrapChipState.connecting;
     }
     if (syncRunning) return TodayStrapChipState.syncing;
     // A link already gone is never drawn as connected just because the last
     // snapshot has not caught up with the radio.
-    if (bluetoothState.value == BandRadioState.off) {
-      return TodayStrapChipState.bluetoothOff;
-    }
+    if (radioOff) return TodayStrapChipState.bluetoothOff;
     final failed = syncFailed;
     if (failed == TodaySyncFailure.other) {
       return TodayStrapChipState.syncFailing;
@@ -1537,6 +1543,7 @@ class TodayController extends GetxController {
       _radio = _band.bluetoothChanges.listen(
         (state) {
           final before = bluetoothState.value;
+          _radioEvents++;
           bluetoothState.value = state;
           // The radio went off while the page is open: say so with the same
           // dialog, even after an earlier dismissal.
@@ -1786,9 +1793,13 @@ class TodayController extends GetxController {
       DateTime? lastSynced,
       String? newestSaved,
       BandRadioState? bluetooth,
+      int radioEvents,
     })
   >
   _readDeviceFacts() async {
+    // Counted before the reads start: an event that lands while they run is
+    // newer than the radio state they return.
+    final radioEvents = _radioEvents;
     final values = await Future.wait<Object?>([
       _readBattery(),
       _readLastSyncedAt(),
@@ -1800,6 +1811,7 @@ class TodayController extends GetxController {
       lastSynced: values[1] as DateTime?,
       newestSaved: values[2] as String?,
       bluetooth: values[3] as BandRadioState?,
+      radioEvents: radioEvents,
     );
   }
 
@@ -1809,13 +1821,19 @@ class TodayController extends GetxController {
       DateTime? lastSynced,
       String? newestSaved,
       BandRadioState? bluetooth,
+      int radioEvents,
     })
     facts,
   ) {
     batteryPercent.value = facts.battery;
     lastSyncedAt.value = facts.lastSynced;
     newestSavedDayKey.value = facts.newestSaved;
-    bluetoothState.value = facts.bluetooth;
+    // The radio stream is the newest word on the radio. A read that began
+    // before one of its events, or that failed, leaves its state alone.
+    final radio = facts.bluetooth;
+    if (radio != null && facts.radioEvents == _radioEvents) {
+      bluetoothState.value = radio;
+    }
   }
 
   Future<void> _refreshDeviceFacts() async {

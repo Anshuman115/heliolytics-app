@@ -150,6 +150,10 @@ class StrapController extends GetxController {
   /// The phone's Bluetooth state; null before the first read.
   final Rx<BandRadioState?> bluetoothState = Rx<BandRadioState?>(null);
 
+  /// Radio events the stream has reported. A radio read that began before an
+  /// event is older than it, so it never overwrites the state the event set.
+  int _radioEvents = 0;
+
   /// Completes when the first [load] finishes; tests use it.
   Future<void> get loaded => _loading ?? Future<void>.value();
 
@@ -474,8 +478,12 @@ class StrapController extends GetxController {
   }
 
   Future<void> _readBluetooth() async {
+    // An event that lands while the read is in flight is newer than its
+    // answer, so the answer is dropped.
+    final radioEvents = _radioEvents;
     try {
-      bluetoothState.value = await _band.bluetoothState();
+      final read = await _band.bluetoothState();
+      if (radioEvents == _radioEvents) bluetoothState.value = read;
     } catch (error) {
       _log('Strap Bluetooth state failed', error);
     }
@@ -564,6 +572,7 @@ class StrapController extends GetxController {
   }
 
   void _onBluetooth(BandRadioState next) {
+    _radioEvents++;
     bluetoothState.value = next;
     update();
   }

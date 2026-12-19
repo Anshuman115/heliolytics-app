@@ -1979,6 +1979,29 @@ void main() {
       );
     });
 
+    test('strap chip: Bluetooth off wins over connecting', () async {
+      final connecting = TodayFixture()
+        ..bluetooth = BandRadioState.off
+        ..bandState = Rx(
+          const BandSessionSnapshot(linkState: BandLinkState.connecting),
+        );
+      await connecting.put().load();
+      expect(
+        connecting.controller.strapChipState,
+        TodayStrapChipState.bluetoothOff,
+      );
+
+      final retrying = TodayFixture()..bluetooth = BandRadioState.off;
+      await retrying.put().load();
+      when(
+        () => retrying.band.connectPhase,
+      ).thenReturn(Rxn<BandConnectPhase?>(BandConnectPhase.retrying));
+      expect(
+        retrying.controller.strapChipState,
+        TodayStrapChipState.bluetoothOff,
+      );
+    });
+
     test('strap chip: away seen and away never seen', () async {
       final seen = TodayFixture()
         ..lastSyncedAt = fixedNow().subtract(const Duration(minutes: 5));
@@ -2630,6 +2653,147 @@ void main() {
         await pumpEventQueue();
 
         expect(controller.bluetoothPromptOpen.value, isTrue);
+      });
+
+      /// Pull to refresh with the strap connected; the link then drops during
+      /// the fetch and the run fails with `link_dropped`. The facts read that
+      /// the failed run starts asked the adapter before it reported the radio
+      /// change, so it still holds the old `ready` when the radio goes off.
+      Future<
+        ({
+          TodayFixture fixture,
+          TodayController controller,
+          Completer<BandRadioState> staleRead,
+          Future<void> pull,
+        })
+      >
+      linkDropsMidSync() async {
+        final run = Rx(const SyncRunSnapshot());
+        final band = Rx(
+          const BandSessionSnapshot(linkState: BandLinkState.connected),
+        );
+        final fixture = paired()
+          ..now = istAt(13, 24)
+          ..lastSyncedAt = istAt(13, 18)
+          ..syncRun = run
+          ..bandState = band;
+        final controller = listening(fixture);
+        await pumpEventQueue();
+        expect(controller.strapChipState, TodayStrapChipState.connected);
+
+        final outcome = Completer<SyncRunOutcome>();
+        when(() => fixture.sync.manualSync()).thenAnswer((_) => outcome.future);
+        final pull = controller.pullToSync();
+        run.value = SyncRunSnapshot(
+          phase: SyncPhase.fetching,
+          progressPct: 30,
+          startedAt: istAt(13, 23),
+        );
+        await pumpEventQueue();
+        expect(controller.strapChipState, TodayStrapChipState.syncing);
+
+        final staleRead = Completer<BandRadioState>();
+        when(
+          () => fixture.band.bluetoothState(),
+        ).thenAnswer((_) => staleRead.future);
+        const dropped = SyncFailed(
+          'Strap disconnected during sync',
+          cause: SyncFailureCause.linkDropped,
+        );
+        band.value = const BandSessionSnapshot(failure: BandFailure.linkLost);
+        run.value = const SyncRunSnapshot(outcome: dropped);
+        outcome.complete(dropped);
+        await pumpEventQueue();
+        return (
+          fixture: fixture,
+          controller: controller,
+          staleRead: staleRead,
+          pull: pull,
+        );
+      }
+
+      test(
+        'a link drop with the radio going off draws the Bluetooth off chip',
+        () async {
+          final drop = await linkDropsMidSync();
+
+          drop.fixture.radio!.add(BandRadioState.off);
+          await pumpEventQueue();
+          expect(drop.controller.bluetoothPromptOpen.value, isTrue);
+          drop.staleRead.complete(BandRadioState.ready);
+          await drop.pull;
+          drop.controller.dismissBluetoothPrompt();
+
+          expect(drop.controller.bluetoothState.value, BandRadioState.off);
+          expect(
+            drop.controller.strapChipState,
+            TodayStrapChipState.bluetoothOff,
+          );
+          // The run still failed, so the kept-day banner stays.
+          expect(drop.controller.state, TodayPageState.syncFailed);
+          expect(drop.controller.syncFailed, TodaySyncFailure.outOfRange);
+        },
+      );
+
+      test('turning the radio back on returns the chip to normal', () async {
+        final drop = await linkDropsMidSync();
+        drop.fixture.radio!.add(BandRadioState.off);
+        await pumpEventQueue();
+        drop.staleRead.complete(BandRadioState.ready);
+        await drop.pull;
+        expect(
+          drop.controller.strapChipState,
+          TodayStrapChipState.bluetoothOff,
+        );
+
+        drop.fixture.radio!.add(BandRadioState.ready);
+        await pumpEventQueue();
+
+        expect(drop.controller.bluetoothState.value, BandRadioState.ready);
+        expect(drop.controller.strapChipState, TodayStrapChipState.awaySeen);
+      });
+
+      test('a facts read that began before a radio event never wins', () async {
+        final fixture = paired();
+        final controller = listening(fixture);
+        await pumpEventQueue();
+
+        final staleReady = Completer<BandRadioState>();
+        when(
+          () => fixture.band.bluetoothState(),
+        ).thenAnswer((_) => staleReady.future);
+        final reload = controller.load();
+        await pumpEventQueue();
+        fixture.radio!.add(BandRadioState.off);
+        await pumpEventQueue();
+        staleReady.complete(BandRadioState.ready);
+        await reload;
+        expect(controller.bluetoothState.value, BandRadioState.off);
+
+        final staleOff = Completer<BandRadioState>();
+        when(
+          () => fixture.band.bluetoothState(),
+        ).thenAnswer((_) => staleOff.future);
+        final again = controller.load();
+        await pumpEventQueue();
+        fixture.radio!.add(BandRadioState.ready);
+        await pumpEventQueue();
+        staleOff.complete(BandRadioState.off);
+        await again;
+        expect(controller.bluetoothState.value, BandRadioState.ready);
+      });
+
+      test('a failed radio read keeps the radio state already known', () async {
+        final fixture = paired();
+        final controller = listening(fixture);
+        await pumpEventQueue();
+        fixture.radio!.add(BandRadioState.off);
+        await pumpEventQueue();
+
+        when(() => fixture.band.bluetoothState()).thenThrow(Exception('read'));
+        await controller.load();
+
+        expect(controller.bluetoothState.value, BandRadioState.off);
       });
 
       test('an unpaired phone is not asked about Bluetooth', () async {
