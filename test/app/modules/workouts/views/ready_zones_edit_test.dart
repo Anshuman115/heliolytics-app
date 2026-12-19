@@ -1,13 +1,17 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:convert';
+
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:get/get.dart';
+import 'package:get/get.dart' hide Response;
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/theme/td_theme.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/data/models/api_config.dart';
+import 'package:heliolytics/app/data/models/signed_request.dart';
 import 'package:heliolytics/app/data/models/sport.dart';
 import 'package:heliolytics/app/data/models/workout_setup.dart';
 import 'package:heliolytics/app/data/services/api/api_service.dart';
@@ -23,6 +27,27 @@ import '../../../../app/core/support/component_harness.dart';
 import '../../../../support/getx_test_helpers.dart';
 import '../../../../support/memory_settings.dart';
 import '../support/ready_fixture.dart';
+
+/// Answers the PUT /api/hr-zones write with the contracted GET shape.
+class _SavedZonesApi extends ApiService {
+  _SavedZonesApi() : super(ApiConfig.demo()) {
+    demo = true;
+  }
+
+  @override
+  Future<Response<dynamic>> send(SignedRequest request) async => Response(
+    requestOptions: RequestOptions(path: request.uri.path),
+    statusCode: 200,
+    data: jsonEncode({
+      'maxHrBpm': 185,
+      'source': 'manual',
+      'zoneStartsPct': [50, 60, 70, 80, 90],
+      'profileRevision': 12,
+      'modelVersion': 'v1',
+      'resolvedAt': '2026-12-11T06:00:00Z',
+    }),
+  );
+}
 
 const Sport _cycling = Sport(
   id: 'outdoor_cycling',
@@ -44,7 +69,7 @@ void main() {
       final profile = MockReadyProfile();
       when(() => profile.fetchProfile()).thenAnswer((_) async => readyProfile());
       final zones = HrZonesService(
-        api: ApiService(ApiConfig.demo())..demo = true,
+        api: _SavedZonesApi(),
         profile: profile,
         settings: testSettings,
         now: readyNow,

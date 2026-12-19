@@ -30,6 +30,7 @@ import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/energy_service.dart';
 import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
+import 'package:heliolytics/app/data/services/health/hr_zones_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
@@ -68,6 +69,7 @@ import 'package:heliolytics/app/routes/app_routes.dart';
 
 import '../core/support/component_harness.dart';
 import '../../support/getx_test_helpers.dart';
+import '../../support/hr_zones_support.dart';
 import '../../support/setup_state_support.dart';
 import '../../support/test_api_config.dart';
 import '../../support/memory_settings.dart';
@@ -368,6 +370,7 @@ void main() {
       MetricSeriesService(testApiConfig),
     );
     Get.put<ActivitiesService>(_StubActivities());
+    Get.put<HrZonesService>(resolvedHrZones());
     Get.put(
       TrendsService(
         dailyMetrics: Get.find<DailyMetricsService>(),
