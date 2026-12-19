@@ -1,4 +1,5 @@
 import 'package:heliolytics/app/data/services/sync/sync_log.dart';
+import 'package:heliolytics/app/data/services/sync/sync_trace_vocabulary.dart';
 
 /// Writes one trace line; [syncLog] by default, so tests can capture it.
 typedef SyncLogWriter = void Function(String message);
@@ -51,7 +52,7 @@ class SyncTrace {
     _phase = phase;
     _phaseStartedAt = _now();
     _write(
-      _line('run_start', {
+      _line(SyncTraceEvent.runStart, {
         'trigger': trigger,
         'link': link,
         'lease': lease,
@@ -62,7 +63,7 @@ class SyncTrace {
   /// Records the lease once a strap operation actually holds it or gives it
   /// back; a phase line alone cannot observe the change inside `withLink`.
   void lease(String lease) {
-    _write(_line('lease', {'lease': lease}));
+    _write(_line(SyncTraceEvent.lease, {'lease': lease}));
   }
 
   /// Moves to [phase]; a repeated phase is not written twice.
@@ -72,7 +73,7 @@ class SyncTrace {
     final previous = _phase;
     if (previous != null) {
       _write(
-        _line('phase_end', {
+        _line(SyncTraceEvent.phaseEnd, {
           'elapsed_ms': at.difference(_phaseStartedAt).inMilliseconds.toString(),
           'lease': lease,
         }, phase: previous),
@@ -80,10 +81,12 @@ class SyncTrace {
     }
     _phase = phase;
     _phaseStartedAt = at;
-    _write(_line('phase_start', {'lease': lease}));
+    _write(_line(SyncTraceEvent.phaseStart, {'lease': lease}));
   }
 
   /// One fetched, skipped or failed kind, with its START/range and bytes.
+  /// [unmatched] counts the workout detail pages kept raw because no single
+  /// summary matched them.
   void kindDone({
     required String kind,
     required DateTime from,
@@ -92,9 +95,10 @@ class SyncTrace {
     required Duration elapsed,
     required String outcome,
     bool shared = false,
+    int? unmatched,
   }) {
     _write(
-      _line('kind_done', {
+      _line(SyncTraceEvent.kindDone, {
         'kind': kind,
         'from': _iso(from),
         'to': _iso(to),
@@ -102,6 +106,7 @@ class SyncTrace {
         'elapsed_ms': elapsed.inMilliseconds.toString(),
         'outcome': outcome,
         'shared_elapsed': shared ? 'true' : null,
+        'unmatched': unmatched?.toString(),
       }),
     );
   }
@@ -114,7 +119,7 @@ class SyncTrace {
     DateTime? to,
   }) {
     _write(
-      _line('kind_skipped', {
+      _line(SyncTraceEvent.kindSkipped, {
         'kind': kind,
         'from': from == null ? null : _iso(from),
         'to': to == null ? null : _iso(to),
@@ -137,7 +142,7 @@ class SyncTrace {
     int? status,
   }) {
     _write(
-      _line('part_receipt', {
+      _line(SyncTraceEvent.partReceipt, {
         'part': part.toString(),
         'bytes': bytes.toString(),
         'elapsed_ms': elapsed.inMilliseconds.toString(),
@@ -163,7 +168,7 @@ class SyncTrace {
     final previous = _phase;
     if (previous != null) {
       _write(
-        _line('phase_end', {
+        _line(SyncTraceEvent.phaseEnd, {
           'elapsed_ms': at.difference(_phaseStartedAt).inMilliseconds.toString(),
           'lease': lease,
         }, phase: previous),
@@ -172,7 +177,7 @@ class SyncTrace {
     final missingKeys = missing.toList()..sort();
     _phase = 'idle';
     _write(
-      _line('run_end', {
+      _line(SyncTraceEvent.runEnd, {
         'outcome': outcome,
         'reason': reason,
         'partial': partial?.toString(),
@@ -190,13 +195,24 @@ class SyncTrace {
     Map<String, String?> fields, {
     String? phase,
   }) {
-    final buffer = StringBuffer('sync run=$run');
+    final buffer = StringBuffer('$syncTraceWord $syncTraceRunKey=$run');
     final active = phase ?? _phase;
-    if (active != null) buffer.write(' phase=$active');
+    if (active != null) {
+      assert(
+        isValidSyncTraceValue('phase', active),
+        'trace phase outside the shared vocabulary: $active',
+      );
+      buffer.write(' phase=$active');
+    }
     buffer.write(' event=$event');
     for (final field in fields.entries) {
       final value = field.value;
-      if (value != null) buffer.write(' ${field.key}=$value');
+      if (value == null) continue;
+      assert(
+        isValidSyncTraceValue(field.key, value),
+        'trace value outside the shared vocabulary: ${field.key}=$value',
+      );
+      buffer.write(' ${field.key}=$value');
     }
     return buffer.toString();
   }

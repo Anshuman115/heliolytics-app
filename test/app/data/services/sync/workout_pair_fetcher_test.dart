@@ -196,6 +196,7 @@ void main() {
     expect(job.detailSegments.single.byteOffset, 0);
     expect(job.summaryRoundStart, header);
     expect(job.detailRoundStart, start);
+    expect(job.unmatchedDetailPages, 0);
   });
 
   test('the next START is the summary header plus one second', () async {
@@ -403,7 +404,40 @@ void main() {
     expect(job.failed, isFalse);
     expect(job.detailRaw, oddDetail);
     expect(job.summaryRaw, summaryBytes);
+    expect(job.detailSegments.single.workoutTrackId, isNull);
+    expect(
+      job.unmatchedDetailPages,
+      1,
+      reason: 'a detail page with no readable track start is counted',
+    );
   });
+
+  test(
+    'an unmatched detail page is logged and counted once per page',
+    () async {
+      final otherTrack = DateTime.utc(2026, 6, 22, 14, 40);
+      final strap = _ScriptedStrap([
+        summary(start, at: header),
+        detail(start, raw: _detailPage(otherTrack)),
+        emptySummary(nextSecond),
+      ]);
+      final logs = <String>[];
+
+      final job = await WorkoutPairFetcher(
+        fetchExchange: strap.exchange,
+        log: logs.add,
+        now: () => farNow,
+      ).fetch(start, deadline: farDeadline);
+
+      expect(job.unmatchedDetailPages, 1);
+      expect(job.detailSegments.single.workoutTrackId, isNull);
+      expect(
+        logs.where((line) => line.contains('no single summary')),
+        hasLength(1),
+      );
+      expect(logs.last, contains('1 unmatched detail pages'));
+    },
+  );
 
   test('a page with a repeated header but a new track is stored', () async {
     final newTrack = DateTime.utc(2026, 6, 22, 14, 17);

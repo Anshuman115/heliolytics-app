@@ -431,17 +431,9 @@ class StrapController extends GetxController {
   /// operation is joined, and Bluetooth off is explained.
   Future<void> syncNow() => _run(_sync.manualSync);
 
-  /// Asks the phone to turn Bluetooth on, then runs the requested sync once
-  /// the radio reports ready.
-  Future<void> turnBluetoothOn() async {
-    try {
-      await _band.turnBluetoothOn();
-    } catch (error) {
-      _log('Strap Bluetooth turn on failed', error);
-      return;
-    }
-    await syncNow();
-  }
+  /// Asks the phone to turn Bluetooth on; the sync runs once the radio
+  /// reports ready.
+  Future<void> turnBluetoothOn() => _run(_sync.turnBluetoothOnAndSync);
 
   /// Sends the held upload again, without the strap.
   Future<void> retryUpload() => _run(_sync.retryLastUpload);

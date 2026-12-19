@@ -117,6 +117,58 @@ void main() {
       expect(go(Routes.home), isNull);
     });
 
+    test(
+      'sending a paired phone Home ends the pending setup, so auto-sync runs',
+      () async {
+        final store = MemoryStore()
+          ..data.addAll({
+            authKeyStorageKey: key,
+            strapMacStorageKey: 'AA:BB:CC:DD:EE:FF',
+          });
+        final auth = AuthKeyStorage(store: store, settings: testSettings);
+        await auth.markSetupPending();
+
+        expect(await strapSetupResume(auth), isNull);
+
+        expect(await auth.isSetupPending(), isFalse);
+      },
+    );
+
+    test('a phone with no strap keeps its pending setup', () async {
+      final store = MemoryStore()..data.addAll({authKeyStorageKey: key});
+      final auth = AuthKeyStorage(store: store, settings: testSettings);
+      await auth.markSetupPending();
+
+      expect(await strapSetupResume(auth), SetupWizard.first);
+
+      expect(await auth.isSetupPending(), isTrue);
+    });
+
+    test('an unreadable key at start is no missing key', () async {
+      final store = _UnreadableStore(authKeyStorageKey)
+        ..data.addAll({authKeyStorageKey: key});
+      final auth = AuthKeyStorage(store: store, settings: testSettings);
+
+      final hasKey = await readHasKeyAtBoot(auth);
+
+      expect(hasKey, isTrue);
+      expect(go(Routes.home, hasKey: hasKey), isNull);
+    });
+
+    test('a readable key at start is read as it is', () async {
+      final saved = AuthKeyStorage(
+        store: MemoryStore()..data.addAll({authKeyStorageKey: key}),
+        settings: testSettings,
+      );
+      final empty = AuthKeyStorage(
+        store: MemoryStore(),
+        settings: testSettings,
+      );
+
+      expect(await readHasKeyAtBoot(saved), isTrue);
+      expect(await readHasKeyAtBoot(empty), isFalse);
+    });
+
     test('a strap saved and setup done stays on Home', () async {
       expect(await resumeFor(key: key, mac: 'AA:BB:CC:DD:EE:FF'), isNull);
       expect(go(Routes.home), isNull);

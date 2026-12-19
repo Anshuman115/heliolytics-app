@@ -1,4 +1,5 @@
 import 'package:heliolytics/app/core/logging/log_record.dart';
+import 'package:heliolytics/app/data/services/sync/sync_trace_vocabulary.dart';
 
 /// The longest exported summary for one entry.
 const int maxLogSummaryChars = 500;
@@ -28,13 +29,14 @@ String buildLogExportText(
 
 /// A fail-closed export summary. Unknown free-form text never passes through:
 /// only a validated tag, fixed event words, validated `key=value` diagnostics,
-/// a validated SyncTrace or an `HTTP <METHOD>` summary is emitted.
+/// a validated SyncTrace line (`sync run=...`) or an `HTTP <METHOD>` summary
+/// is emitted.
 String safeLogSummary(LogRecord record) {
   final tag = record.tag;
   final prefix = tag != null && _knownTags.contains(tag) ? '[$tag] ' : '';
   final text = record.text;
 
-  if (text.startsWith('run=')) {
+  if (text.startsWith('$syncTraceWord $syncTraceRunKey=')) {
     final trace = _parseSyncTrace(text);
     return _cap('$prefix${trace ?? 'trace withheld'}');
   }
@@ -58,26 +60,21 @@ String _cap(String value) => value.length <= maxLogSummaryChars
 
 String? _parseSyncTrace(String text) {
   final values = <String, String>{};
-  for (final token in text.split(RegExp(r'\s+'))) {
-    if (token.isEmpty) continue;
+  final tokens = text.split(RegExp(r'\s+')).where((token) => token.isNotEmpty);
+  // The line is `sync run=<n> ...`: the word is fixed, every other token a
+  // validated key/value pair.
+  for (final token in tokens.skip(1)) {
     final equals = token.indexOf('=');
     if (equals <= 0 || equals == token.length - 1) return null;
     final key = token.substring(0, equals);
     final value = token.substring(equals + 1);
-    if (!_syncKeys.contains(key)) return null;
+    if (!isSyncTraceKey(key)) return null;
     if (values.containsKey(key)) return null;
-    if (!_validValue(key, value)) return null;
+    if (!isValidSyncTraceValue(key, value)) return null;
     values[key] = value;
   }
-  if (!values.containsKey('run') ||
-      !values.containsKey('phase') ||
-      !values.containsKey('event')) {
-    return null;
-  }
-  return [
-    for (final key in _keyOrder)
-      if (values.containsKey(key)) '$key=${values[key]}',
-  ].join(' ');
+  if (!syncTraceRequiredKeys.every(values.containsKey)) return null;
+  return _ordered(values);
 }
 
 String _safeMetadata(String text) {
@@ -87,56 +84,17 @@ String _safeMetadata(String text) {
     if (equals <= 0 || equals == token.length - 1) continue;
     final key = token.substring(0, equals);
     final value = token.substring(equals + 1);
-    if (!_syncKeys.contains(key) || values.containsKey(key)) continue;
-    if (!_validValue(key, value)) continue;
+    if (!isSyncTraceKey(key) || values.containsKey(key)) continue;
+    if (!isValidSyncTraceValue(key, value)) continue;
     values[key] = value;
   }
-  return [
-    for (final key in _keyOrder)
-      if (values.containsKey(key)) '$key=${values[key]}',
-  ].join(' ');
+  return _ordered(values);
 }
 
-bool _validValue(String key, String value) {
-  switch (key) {
-    case 'run':
-      return _run.hasMatch(value);
-    case 'phase':
-      return _phases.contains(value);
-    case 'event':
-      return _events.contains(value);
-    case 'trigger':
-      return _triggers.contains(value);
-    case 'link':
-      return _links.contains(value);
-    case 'lease':
-      return _leases.contains(value);
-    case 'kind':
-      return _kind.hasMatch(value);
-    case 'from':
-    case 'to':
-      return _isoUtc.hasMatch(value) && DateTime.tryParse(value) != null;
-    case 'bytes':
-    case 'elapsed_ms':
-    case 'part':
-    case 'stored_rows':
-      return _count.hasMatch(value);
-    case 'outcome':
-      return _outcomes.contains(value);
-    case 'reason':
-      return _reasons.contains(value);
-    case 'receipt':
-      return _receipts.contains(value);
-    case 'missing':
-      final kinds = value.split(',');
-      return kinds.isNotEmpty && kinds.every(_kind.hasMatch);
-    case 'partial':
-    case 'shared_elapsed':
-      return value == 'true' || value == 'false';
-    default:
-      return false;
-  }
-}
+String _ordered(Map<String, String> values) => [
+  for (final key in syncTraceKeyOrder)
+    if (values.containsKey(key)) '$key=${values[key]}',
+].join(' ');
 
 String? _httpMethod(String text) {
   final match = _method.firstMatch(text);
@@ -220,117 +178,6 @@ const _knownTags = {
   'zepp-sign-in',
 };
 
-const _keyOrder = [
-  'run',
-  'phase',
-  'event',
-  'trigger',
-  'link',
-  'lease',
-  'kind',
-  'from',
-  'to',
-  'bytes',
-  'elapsed_ms',
-  'part',
-  'stored_rows',
-  'outcome',
-  'reason',
-  'receipt',
-  'missing',
-  'partial',
-  'shared_elapsed',
-];
-
-final Set<String> _syncKeys = _keyOrder.toSet();
-
-const _phases = {'connecting', 'fetching', 'uploading', 'idle'};
-
-const _events = {
-  'run_start',
-  'phase_start',
-  'phase_end',
-  'lease',
-  'kind_done',
-  'kind_skipped',
-  'part_receipt',
-  'run_end',
-};
-
-const _triggers = {'manual', 'automatic', 'setup', 'resend', 'retry_upload'};
-
-const _links = {'disconnected', 'connecting', 'connected', 'error'};
-
-const _leases = {
-  'none',
-  'sync',
-  'strap_config',
-  'dump',
-  'live_hr',
-  'motor_proof',
-  'band_alerts',
-};
-
-const _outcomes = {
-  'complete',
-  'empty',
-  'rejected',
-  'timed_out',
-  'incomplete',
-  'failed',
-  'skipped',
-  'accepted',
-  'partial',
-  'nothing_new',
-};
-
-const _receipts = {
-  'accepted',
-  'partial',
-  'refused',
-  'request_rejected',
-  'blocked',
-};
-
-const _reasons = {
-  'link_dropped',
-  'band_busy',
-  'settings',
-  'radio_off',
-  'permission_missing',
-  'not_paired',
-  'invalid_address',
-  'key_rejected',
-  'busy',
-  'unreachable',
-  'protocol',
-  'interrupted',
-  'request_rejected',
-  'rate_limited',
-  'server_busy',
-  'client_error',
-  'server_error',
-  'unauthorized',
-  'forbidden',
-  'not_found',
-  'conflict',
-  'destination_changed',
-  'session_mismatch',
-  'no_data',
-  'encoding',
-  'local_save',
-  'held',
-  'unexpected',
-  'timeout',
-  'network',
-  'window_skip',
-  'not_offered',
-  'module_version',
-  'time_limit',
-  'fast_charge',
-  'other',
-};
-
 const _safeWords = {
   'accepted',
   'blocked',
@@ -380,14 +227,6 @@ const _safeWords = {
   'written',
 };
 
-final RegExp _run = RegExp(r'^[1-9][0-9]{0,9}$');
-final RegExp _count = RegExp(r'^[0-9]{1,12}$');
-final RegExp _kind = RegExp(
-  r'^(?:0x[0-9A-Fa-f]{2}|ch[0-9A-Fa-f]{4}_[0-9A-Fa-f]{2})$',
-);
-final RegExp _isoUtc = RegExp(
-  r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$',
-);
 final RegExp _method = RegExp(
   r'^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\b',
   caseSensitive: false,

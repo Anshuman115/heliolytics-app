@@ -616,6 +616,56 @@ void main() {
       expect(payload.incompleteTypes, isEmpty);
     });
 
+    test('the trace counts detail pages that match no summary', () async {
+      final track = pairStart.add(const Duration(minutes: 1));
+      Future<String> detailLine(Uint8List detailRaw) async {
+        final lines = <String>[];
+        final trace = SyncTrace(run: 4, trigger: 'manual', log: lines.add)
+          ..start(phase: 'fetching');
+        final cursors =
+            {for (final code in productionFetchTypeCodes) code: anchor}
+              ..['0x05'] = pairStart
+              ..['0x06'] = pairStart;
+        await fetchSession(
+          client: FakeBand(
+            workoutSteps: [
+              (
+                raw: _summaryBlob(track),
+                expected: 1,
+                outcome: TypeFetchOutcome.complete,
+                roundStart: pairStart,
+                roundSegments: const <SyncPageAnchor>[],
+              ),
+              (
+                raw: detailRaw,
+                expected: 1,
+                outcome: TypeFetchOutcome.complete,
+                roundStart: pairStart,
+                roundSegments: const <SyncPageAnchor>[],
+              ),
+              (
+                raw: Uint8List(0),
+                expected: 0,
+                outcome: TypeFetchOutcome.complete,
+                roundStart: null,
+                roundSegments: const <SyncPageAnchor>[],
+              ),
+            ],
+          ),
+          deviceMac: null,
+          plan: SyncWindowPlan(perTypeSince: cursors, logLines: const []),
+          trace: trace,
+        );
+        return lines.firstWhere((line) => line.contains('kind=0x06'));
+      }
+
+      expect(await detailLine(_detailPage(track)), contains('unmatched=0'));
+      expect(
+        await detailLine(Uint8List.fromList([0xff, 0x00, 0x7f])),
+        contains('unmatched=1'),
+      );
+    });
+
     test('a failed detail exchange stores neither workout type', () async {
       final client = FakeBand(
         bytes: const [1, 2, 3, 4],

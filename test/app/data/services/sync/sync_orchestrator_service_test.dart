@@ -9,9 +9,12 @@ import 'package:dio/dio.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
+import 'package:talker/talker.dart' show LogLevel;
 import 'package:heliolytics/app/data/models/ingest_result.dart';
 import 'package:heliolytics/app/data/models/sync_coverage.dart';
 import 'package:heliolytics/app/data/models/api_config.dart';
+import 'package:heliolytics/app/core/logging/log_record.dart';
+import 'package:heliolytics/app/core/logging/log_summary.dart';
 import 'package:heliolytics/app/core/utils/error_messages.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/request_signer.dart';
@@ -253,6 +256,34 @@ class _MidRandom implements math.Random {
 
   @override
   int nextInt(int max) => 0;
+}
+
+/// A radio whose adapter read waits for [gate] while one is set, so a test
+/// can start another run in the gap a manual request leaves open.
+class _GatedRadio extends FakeBandRadio {
+  _GatedRadio(super.state);
+
+  Completer<void>? gate;
+  Completer<void>? reading;
+
+  /// The state turning the radio on leaves behind; null leaves it as it is.
+  BandRadioState? afterTurnOn;
+
+  @override
+  Future<BandRadioState> adapterState() async {
+    final waiting = gate;
+    if (waiting == null) return super.adapterState();
+    reading?.complete();
+    await waiting.future;
+    return super.adapterState();
+  }
+
+  @override
+  Future<void> turnOn() async {
+    await super.turnOn();
+    final next = afterTurnOn;
+    if (next != null) state = next;
+  }
 }
 
 class _FakeRepository implements CloudSyncRepository {
@@ -3998,6 +4029,178 @@ void main() {
       radio.state = BandRadioState.ready;
       expect(await h.service.manualSync(), isA<SyncAccepted>());
       expect(h.service.hasPendingUpload, isFalse);
+    });
+
+    test(
+      'an automatic run that starts during the radio read is joined, not refused',
+      () async {
+        final radio = _GatedRadio(BandRadioState.ready);
+        final h = await _harness(radio: radio);
+        await h.auth.saveLastFetchAt(
+          h.now.subtract(const Duration(minutes: 16)),
+        );
+        radio.gate = Completer<void>();
+        radio.reading = Completer<void>();
+        final manual = h.service.manualSync();
+        await radio.reading!.future;
+
+        h.repository.gate = Completer<void>();
+        final automatic = h.service.scheduleAutoConnect();
+        await h.repository.started.future;
+        radio.gate!.complete();
+        await pumpEventQueue();
+        radio.gate = null;
+        h.repository.gate!.complete();
+        await automatic;
+        final outcome = await manual;
+
+        expect(outcome, isA<SyncAccepted>());
+        expect(h.service.lastError.value, isNull);
+        final starts = h.traceLines
+            .where((line) => line.contains('event=run_start'))
+            .toList();
+        expect(starts, hasLength(2));
+        expect(starts[0], contains('trigger=automatic'));
+        expect(starts[1], contains('trigger=manual'));
+        expect(h.repository.requests, hasLength(2));
+      },
+    );
+
+    test(
+      'a Bluetooth refusal never opens a trace over a run that started in the gap',
+      () async {
+        final radio = _GatedRadio(BandRadioState.ready);
+        final h = await _harness(radio: radio);
+        await h.auth.saveLastFetchAt(
+          h.now.subtract(const Duration(minutes: 16)),
+        );
+        radio.gate = Completer<void>();
+        radio.reading = Completer<void>();
+        final manual = h.service.manualSync();
+        await radio.reading!.future;
+
+        h.repository.gate = Completer<void>();
+        final automatic = h.service.scheduleAutoConnect();
+        await h.repository.started.future;
+        radio.gate!.complete();
+        await pumpEventQueue();
+        radio.gate = null;
+        // The phone's radio goes off while the run is in flight: the manual
+        // request rereads it once the run ends.
+        radio.state = BandRadioState.off;
+        h.repository.gate!.complete();
+        await automatic;
+        final refused = await manual;
+
+        expect((refused as SyncFailed).cause, SyncFailureCause.bluetoothOff);
+        final firstRun = h.traceLines
+            .where((line) => line.startsWith('sync run=1 '))
+            .toList();
+        expect(
+          firstRun.last,
+          contains('event=run_end outcome=accepted'),
+          reason: 'the in-flight run closes its own trace',
+        );
+        expect(
+          h.traceLines.where((line) => line.contains('reason=radio_off')),
+          hasLength(1),
+        );
+        expect(
+          h.traceLines.indexWhere((line) => line.contains('radio_off')),
+          greaterThan(h.traceLines.indexOf(firstRun.last)),
+          reason: 'the refusal is traced after the run it waited for',
+        );
+        expect(h.service.lastError.value, contains('Bluetooth'));
+      },
+    );
+
+    test(
+      'turning Bluetooth on with the radio still off arms one run',
+      () async {
+        final radio = _GatedRadio(BandRadioState.off);
+        final h = await _harness(radio: radio);
+
+        final answer = await h.service.turnBluetoothOnAndSync();
+
+        expect((answer as SyncFailed).cause, SyncFailureCause.bluetoothOff);
+        expect(radio.turnOns, 1);
+        expect(h.repository.requests, isEmpty);
+        expect(h.coverageFetches, 0);
+
+        final ended = Completer<void>();
+        final listening = h.service.run.listen((run) {
+          if (run.hasEnded && !ended.isCompleted) ended.complete();
+        });
+        addTearDown(listening.cancel);
+        radio.emit(BandRadioState.ready);
+        await ended.future;
+        await pumpEventQueue();
+
+        expect(
+          h.traceLines.where((line) => line.contains('event=run_start')),
+          hasLength(1),
+          reason: 'the armed resume is the only run',
+        );
+        expect(h.repository.requests, hasLength(1));
+        expect(radio.listeners, 0);
+      },
+    );
+
+    test('turning Bluetooth on with the radio already on runs once', () async {
+      final radio = _GatedRadio(BandRadioState.off)
+        ..afterTurnOn = BandRadioState.ready;
+      final h = await _harness(radio: radio);
+
+      final outcome = await h.service.turnBluetoothOnAndSync();
+      radio.emit(BandRadioState.ready);
+      await pumpEventQueue();
+
+      expect(outcome, isA<SyncAccepted>());
+      expect(
+        h.traceLines.where((line) => line.contains('event=run_start')),
+        hasLength(1),
+        reason: 'the ready signal after the request starts no second run',
+      );
+      expect(h.repository.requests, hasLength(1));
+      expect(radio.listeners, 0);
+    });
+
+    test('a real run exports every trace line unwithheld', () async {
+      final h = await _harness();
+      h.coverage = () async => throw StateError('offline');
+      await h.service.manualSync();
+      h.coverage = () async => const SyncCoverage(hasData: false, types: {});
+      h.session.results = _everyType(TypeFetchOutcome.complete);
+      h.session.results[_hr] = _result(const [5, 6, 7]);
+      h.repository.error = const ApiException(
+        type: ApiFailureType.redirect,
+        path: '/ingest',
+        statusCode: 302,
+      );
+      await h.service.manualSync();
+
+      expect(h.traceLines, isNotEmpty);
+      for (final line in h.traceLines) {
+        final summary = safeLogSummary(
+          LogRecord(
+            at: DateTime.utc(2026, 12, 19),
+            message: '[sync] $line',
+            level: LogLevel.info,
+          ),
+        );
+        expect(summary, startsWith('[sync] run='), reason: line);
+        expect(summary, isNot(contains('withheld')), reason: line);
+      }
+      expect(
+        h.traceLines.any((line) => line.contains('reason=redirect')),
+        isTrue,
+      );
+      expect(
+        h.traceLines.any(
+          (line) => line.contains('reason=coverage_unavailable'),
+        ),
+        isTrue,
+      );
     });
 
     test('a failed raw-only read is not an empty delta', () async {

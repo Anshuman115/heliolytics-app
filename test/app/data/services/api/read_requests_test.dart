@@ -233,6 +233,49 @@ void main() {
     expect(newReply['value'], 1);
   });
 
+  group('an accepted write ends the read epoch', () {
+    Future<void> postWhileReadIsHeld(NotesService service) async {
+      adapter.hold = false;
+      final request = await service.buildJsonPost('/api/anything', {'a': 1});
+      await service.send(request);
+      adapter.hold = true;
+    }
+
+    test('a read in flight before a POST is not joined after it', () async {
+      adapter
+        ..hold = true
+        ..bodyFor = (index) => {'value': index};
+      final service = _service(dio);
+
+      final before = service.getJsonObject(_path, query: {'date': _day});
+      await _waitFor(adapter, 1);
+      await postWhileReadIsHeld(service);
+      final after = service.getJsonObject(_path, query: {'date': _day});
+      await _waitFor(adapter, 3);
+
+      expect(adapter.requests, hasLength(3));
+      adapter.releaseAll();
+      expect((await before)['value'], 0);
+      expect((await after)['value'], 2);
+    });
+
+    test('a refused write keeps the read shared', () async {
+      adapter
+        ..hold = true
+        ..statusFor = (index) => index == 1 ? 422 : 200;
+      final service = _service(dio);
+
+      final before = service.getJsonObject(_path, query: {'date': _day});
+      await _waitFor(adapter, 1);
+      await postWhileReadIsHeld(service);
+      final after = service.getJsonObject(_path, query: {'date': _day});
+
+      expect(identical(before, after), isTrue);
+      adapter.releaseAll();
+      await before;
+    });
+  });
+
   test('a completed read is not cached for the next one', () async {
     final service = _service(dio);
 

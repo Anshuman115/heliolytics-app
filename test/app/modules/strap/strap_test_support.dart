@@ -185,7 +185,12 @@ class StrapFixture {
       () => band.bluetoothState(),
     ).thenAnswer((_) async => bluetooth ?? BandRadioState.ready);
     when(() => band.bluetoothChanges).thenAnswer((_) => radioChanges.stream);
-    when(() => band.turnBluetoothOn()).thenAnswer((_) async {});
+    when(() => sync.turnBluetoothOnAndSync()).thenAnswer(
+      (_) async => const SyncFailed(
+        'Bluetooth is off. Turn it on to connect to your strap.',
+        cause: SyncFailureCause.bluetoothOff,
+      ),
+    );
   }
 
   final MockBand band = MockBand();

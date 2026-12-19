@@ -338,6 +338,12 @@ class TodayFixture {
   /// Saved bundles by day, for a cold restart or a stale day. [cachedBundle]
   /// stays the single saved-day shortcut for the older tests.
   Map<String, DayBundle> cachedBundles = {};
+
+  /// When the phone saved the bundles above; defaults to the fixture's now.
+  DateTime? cachedSavedAt;
+
+  /// True when the saved bundles were marked stale after an upload.
+  bool cachedStale = false;
   String initialDayKey = todayKey;
   DateTime? now;
   bool calendarOpen = false;
@@ -456,10 +462,9 @@ class TodayFixture {
       return Future.value(stress ?? defaultStress());
     });
     when(() => auth.readBattery()).thenAnswer((_) async => battery);
-    when(() => auth.readLastFetchAt()).thenAnswer((_) async {
-      if (noLastFetch) return null;
-      return lastSyncedAt ?? _now;
-    });
+    when(() => sync.lastSyncDone).thenAnswer(
+      (_) => Rxn<DateTime>(noLastFetch ? null : lastSyncedAt ?? _now),
+    );
     when(
       () => wearService.fetch(date: any(named: 'date')),
     ).thenAnswer((_) async => wear ?? const WearSegmentsDay(dayKey: ''));
@@ -476,10 +481,20 @@ class TodayFixture {
     when(() => cache.bindAccount(any())).thenAnswer((_) async {});
     when(() => cache.read(any())).thenAnswer((invocation) async {
       final key = invocation.positionalArguments.first as String;
-      return cachedBundles[key] ?? (key == savedKey ? cachedBundle : null);
+      final bundle =
+          cachedBundles[key] ?? (key == savedKey ? cachedBundle : null);
+      if (bundle == null) return null;
+      return SavedDay(
+        bundle: bundle,
+        savedAt: cachedSavedAt ?? _now,
+        stale: cachedStale,
+      );
     });
-    when(() => cache.write(any(), any())).thenAnswer((_) async {});
+    when(
+      () => cache.write(any(), any(), savedAt: any(named: 'savedAt')),
+    ).thenAnswer((_) async {});
     when(() => cache.delete(any())).thenAnswer((_) async {});
+    when(() => cache.markAllStale()).thenAnswer((_) async {});
     when(
       () => sleepService.changes,
     ).thenAnswer((_) => sleepChanges?.stream ?? const Stream<String>.empty());
@@ -497,7 +512,6 @@ class TodayFixture {
     when(
       () => band.bluetoothChanges,
     ).thenAnswer((_) => radio?.stream ?? const Stream<BandRadioState>.empty());
-    when(() => band.turnBluetoothOn()).thenAnswer((_) async {});
     when(() => sync.connect()).thenAnswer((_) async => const SyncNothingNew());
     when(() => sync.manualSync()).thenAnswer((_) async {
       if (bluetooth == BandRadioState.off) {
@@ -508,6 +522,12 @@ class TodayFixture {
       }
       return const SyncNothingNew();
     });
+    when(() => sync.turnBluetoothOnAndSync()).thenAnswer(
+      (_) async => const SyncFailed(
+        'Bluetooth is off. Turn it on to connect to your strap.',
+        cause: SyncFailureCause.bluetoothOff,
+      ),
+    );
     when(() => sync.run).thenReturn(syncRun ?? Rx(const SyncRunSnapshot()));
     when(() => sync.cancelManualResume()).thenAnswer((_) {});
     when(

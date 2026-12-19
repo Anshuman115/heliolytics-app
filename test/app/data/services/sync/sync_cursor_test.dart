@@ -77,18 +77,6 @@ void main() {
         expect(SyncWindow.sinceForJob(plan, 'ch0001_0c'), historyStart);
       },
     );
-
-    test('unreadable coverage refuses to plan a job window', () {
-      expect(
-        () =>
-            SyncWindow.plan(
-              coverage: null,
-              jobParts: const ['ch0001_08'],
-              now: now,
-            ),
-        throwsA(isA<CoverageUnavailableException>()),
-      );
-    });
   });
 
   group('coverage model', () {
@@ -211,7 +199,7 @@ void main() {
       expect(SyncWindow.sinceForType(plan, '0x01'), mark.subtract(overlap));
     });
 
-    test('a malformed cursor fails the read, so no window is planned', () {
+    test('a malformed cursor fails the read, so there is no coverage', () {
       final read = () {
         try {
           return SyncCoverage.fromJson({
@@ -227,10 +215,6 @@ void main() {
       }();
 
       expect(read, isNull);
-      expect(
-        () => SyncWindow.plan(coverage: read, now: now),
-        throwsA(isA<CoverageUnavailableException>()),
-      );
     });
   });
 

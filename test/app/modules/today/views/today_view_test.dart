@@ -1516,11 +1516,17 @@ void main() {
   });
 
   group('your week on the evening', () {
-    Future<void> pumpEvening(WidgetTester tester, TodayFixture fixture) async {
+    Future<void> pumpEvening(
+      WidgetTester tester,
+      TodayFixture fixture, {
+      void Function()? beforeLoad,
+    }) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(360, 760);
       addTearDown(tester.view.reset);
-      Get.put(fixture.put());
+      final controller = fixture.put();
+      beforeLoad?.call();
+      Get.put(controller);
       addTearDown(() => Get.delete<TodayController>(force: true));
       await tester.pumpWidget(
         MaterialApp(
@@ -1563,15 +1569,13 @@ void main() {
       tester,
     ) async {
       final fixture = sundayEvening();
-      await pumpEvening(tester, fixture);
-      expect(find.byType(YourWeekCard), findsOneWidget);
-
-      final controller = fixture.weekService;
-      when(
-        () => controller.fetchWeek(any()),
-      ).thenThrow(StateError('week failed'));
-      await fixture.controller.load();
-      await tester.pumpAndSettle();
+      await pumpEvening(
+        tester,
+        fixture,
+        beforeLoad: () => when(
+          () => fixture.weekService.fetchWeek(any()),
+        ).thenThrow(StateError('week failed')),
+      );
       expect(find.byType(YourWeekCard), findsNothing);
     });
   });

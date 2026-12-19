@@ -3,59 +3,228 @@ import 'package:talker/talker.dart';
 
 import 'package:heliolytics/app/core/logging/log_record.dart';
 import 'package:heliolytics/app/core/logging/log_summary.dart';
+import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
+import 'package:heliolytics/app/data/services/sync/sync_run.dart';
+import 'package:heliolytics/app/data/services/sync/sync_trace.dart';
+import 'package:heliolytics/app/data/services/sync/sync_trace_vocabulary.dart';
 
 void main() {
-  test('the final SyncTrace shape survives export validation', () {
-    const lines = [
-      '[sync] run=1 phase=connecting event=run_start trigger=manual '
-          'link=connected lease=none',
-      '[sync] run=1 phase=connecting event=phase_start lease=none',
-      '[sync] run=1 phase=fetching event=phase_start lease=none',
-      '[sync] run=1 phase=fetching event=lease lease=sync',
-      '[sync] run=1 phase=fetching event=kind_done kind=0x01 '
-          'from=2026-01-01T00:00:00.000Z to=2026-12-19T08:14:02.330367Z '
-          'bytes=4096 elapsed_ms=1200 outcome=complete',
-      '[sync] run=1 phase=fetching event=lease lease=none',
-      '[sync] run=1 phase=uploading event=phase_start lease=none',
-      '[sync] run=1 phase=uploading event=part_receipt part=1 '
-          'bytes=3380000 elapsed_ms=1270 receipt=accepted stored_rows=42',
-      '[sync] run=1 phase=uploading event=phase_end elapsed_ms=1300 '
-          'lease=none',
-      '[sync] run=1 phase=idle event=run_end outcome=accepted partial=false '
-          'stored_rows=42 elapsed_ms=163000 lease=none',
-      '[sync] run=2 phase=fetching event=kind_done kind=0x05 '
-          'from=2026-01-01T00:00:00.000Z to=2026-12-19T08:14:02.330367Z '
-          'bytes=4096 elapsed_ms=1200 outcome=complete shared_elapsed=true',
-      '[sync] run=3 phase=idle event=run_end reason=settings',
-      '[sync] run=3 phase=idle event=run_end reason=local_save',
-      '[sync] run=3 phase=idle event=run_end reason=radio_off',
-      '[sync] run=3 phase=idle event=run_end reason=permission_missing',
-    ];
+  test('a real SyncTrace run survives export validation', () {
+    final lines = _run((trace) {
+      trace.start(phase: 'connecting', lease: 'none');
+      trace.enterPhase('fetching', lease: 'none');
+      trace.lease('sync');
+      trace.kindDone(
+        kind: '0x01',
+        from: _from,
+        to: _to,
+        bytes: 4096,
+        elapsed: const Duration(milliseconds: 1200),
+        outcome: 'complete',
+      );
+      trace.kindDone(
+        kind: '0x06',
+        from: _from,
+        to: _to,
+        bytes: 900,
+        elapsed: const Duration(milliseconds: 1200),
+        outcome: 'complete',
+        shared: true,
+        unmatched: 2,
+      );
+      trace.kindSkipped(kind: 'ch0001_08', reason: 'module_version');
+      trace.lease('none');
+      trace.enterPhase('uploading', lease: 'none');
+      trace.receipt(
+        part: 1,
+        bytes: 3380000,
+        elapsed: const Duration(milliseconds: 1270),
+        receipt: 'accepted',
+        storedRows: 42,
+      );
+      trace.receipt(
+        part: 2,
+        bytes: 100,
+        elapsed: const Duration(milliseconds: 90),
+        receipt: 'request_rejected',
+        reason: 'request_rejected',
+        status: 422,
+      );
+      trace.end(
+        'accepted',
+        partial: false,
+        storedRows: 42,
+        missing: const ['0x26', 'ch0001_08'],
+        link: 'connected',
+        lease: 'none',
+      );
+    });
 
-    for (final line in lines) {
-      final summary = safeLogSummary(record(line));
-      expect(summary, startsWith('[sync] '), reason: line);
-      final tokens = line.substring('[sync] '.length).split(' ');
-      for (final token in tokens) {
-        expect(summary, contains(token), reason: line);
-      }
-      for (final token in summary.substring('[sync] '.length).split(' ')) {
-        expect(token, contains('='), reason: summary);
+    expect(lines.first, startsWith('sync run=1 '));
+    _expectExported(lines);
+    final unmatched = lines.firstWhere((line) => line.contains('kind=0x06'));
+    expect(
+      safeLogSummary(record('[sync] $unmatched')),
+      contains('unmatched=2'),
+    );
+    final rejected = lines.firstWhere((line) => line.contains('status=422'));
+    expect(safeLogSummary(record('[sync] $rejected')), contains('status=422'));
+  });
+
+  test('every reason, receipt, outcome, lease and link round-trips', () {
+    final reasons = <String>{
+      ...SyncTraceReason.all,
+      for (final failure in BandFailure.values) syncTraceReasonForBand(failure),
+      syncTraceReasonForBand(null),
+      for (final type in ApiFailureType.values) syncTraceReasonForApi(type),
+      for (final cause in SyncFailureCause.values)
+        syncTraceReasonForCause(cause),
+    };
+    expect(
+      reasons,
+      SyncTraceReason.all,
+      reason: 'every mapper answers inside the shared reason list',
+    );
+
+    final lines = <String>[];
+    for (final reason in reasons) {
+      lines.addAll(
+        _run((trace) {
+          trace.start(phase: 'fetching');
+          trace.kindSkipped(kind: '0x01', reason: reason);
+          trace.receipt(
+            part: 1,
+            bytes: 1,
+            elapsed: Duration.zero,
+            receipt: 'refused',
+            reason: reason,
+            status: 503,
+          );
+          trace.end('failed', reason: reason);
+        }),
+      );
+    }
+    for (final outcome in const [
+      'complete',
+      'empty',
+      'rejected',
+      'timed_out',
+      'incomplete',
+      'failed',
+      'skipped',
+      'accepted',
+      'partial',
+      'nothing_new',
+    ]) {
+      lines.addAll(
+        _run((trace) {
+          trace.start(phase: 'fetching');
+          trace.kindDone(
+            kind: 'ch0001_08',
+            from: _from,
+            to: _to,
+            bytes: 0,
+            elapsed: Duration.zero,
+            outcome: outcome,
+          );
+          trace.end(outcome);
+        }),
+      );
+    }
+    for (final receipt in const [
+      'accepted',
+      'partial',
+      'refused',
+      'request_rejected',
+      'blocked',
+    ]) {
+      lines.addAll(
+        _run((trace) {
+          trace.start(phase: 'uploading');
+          trace.receipt(
+            part: 1,
+            bytes: 1,
+            elapsed: Duration.zero,
+            receipt: receipt,
+          );
+          trace.end('accepted');
+        }),
+      );
+    }
+    for (final trigger in const [
+      'manual',
+      'automatic',
+      'setup',
+      'resend',
+      'retry_upload',
+    ]) {
+      for (final link in BandLinkState.values) {
+        for (final op in BandSessionOp.values) {
+          lines.addAll(
+            _run(
+              (trace) {
+                trace.start(phase: 'connecting', lease: syncTraceLeaseFor(op));
+                trace.lease(syncTraceLeaseFor(op));
+                trace.end(
+                  'nothing_new',
+                  link: link.name,
+                  lease: syncTraceLeaseFor(op),
+                );
+              },
+              trigger: trigger,
+              link: link.name,
+            ),
+          );
+        }
       }
     }
+
+    _expectExported(lines);
+  });
+
+  test('every event the trace writes is in the shared event list', () {
+    final lines = _run((trace) {
+      trace.start(phase: 'connecting');
+      trace.enterPhase('fetching');
+      trace.lease('sync');
+      trace.kindDone(
+        kind: '0x01',
+        from: _from,
+        to: _to,
+        bytes: 1,
+        elapsed: Duration.zero,
+        outcome: 'complete',
+      );
+      trace.kindSkipped(kind: '0x01', reason: 'window_skip');
+      trace.receipt(
+        part: 1,
+        bytes: 1,
+        elapsed: Duration.zero,
+        receipt: 'accepted',
+      );
+      trace.end('accepted');
+    });
+    final events = {
+      for (final line in lines)
+        RegExp(r'event=(\S+)').firstMatch(line)!.group(1)!,
+    };
+    expect(events, SyncTraceEvent.all);
   });
 
   test('unknown keys, unsafe values and free text fail closed', () {
     for (final line in [
-      '[sync] run=2 phase=idle event=run_end foo=bar',
-      '[sync] run=2 phase=idle event=run_end kind=../../etc',
-      '[sync] run=2 phase=idle event=run_end from=not-a-date',
-      '[sync] run=0 phase=idle event=run_end',
-      '[sync] run=2 phase=idle event=run_end bytes=12abc',
-      '[sync] run=2 phase=idle event=run_end partial=yes',
-      '[sync] run=2 run=3 phase=idle event=run_end',
-      '[sync] run=2 phase=idle event=run_end reason=hunter2',
-      '[sync] run=2 phase=idle event=run_end free text',
+      '[sync] sync run=2 phase=idle event=run_end foo=bar',
+      '[sync] sync run=2 phase=idle event=run_end mac=AA:BB:CC:DD:EE:FF',
+      '[sync] sync run=2 phase=idle event=run_end reason=hunter2',
+      '[sync] sync run=2 phase=idle event=run_end status=12',
+      '[sync] sync run=2 phase=idle event=run_end kind=../../etc',
+      '[sync] sync run=2 phase=idle event=run_end from=not-a-date',
+      '[sync] sync run=0 phase=idle event=run_end',
+      '[sync] sync run=2 phase=idle event=run_end bytes=12abc',
+      '[sync] sync run=2 phase=idle event=run_end partial=yes',
+      '[sync] sync run=2 run=3 phase=idle event=run_end',
+      '[sync] sync run=2 phase=idle event=run_end free text',
     ]) {
       expect(
         safeLogSummary(record(line)),
@@ -99,7 +268,7 @@ void main() {
     expect(
       safeLogSummary(
         record(
-          '[log] | 9:30:00 | [sync] run=1 phase=idle '
+          '[log] | 9:30:00 | [sync] sync run=1 phase=idle '
           'event=run_end outcome=accepted',
         ),
       ),
@@ -113,3 +282,31 @@ LogRecord record(String message) => LogRecord(
   message: message,
   level: LogLevel.info,
 );
+
+final _from = DateTime.utc(2026, 1, 1);
+final _to = DateTime.utc(2026, 12, 19, 8, 14, 2, 330, 367);
+
+/// The lines a real [SyncTrace] writes for [body], as the app log stores
+/// them: the trace line itself starts `sync run=`, and the logger adds the
+/// `[sync]` tag in front.
+List<String> _run(
+  void Function(SyncTrace trace) body, {
+  String trigger = 'manual',
+  String? link,
+}) {
+  final lines = <String>[];
+  body(SyncTrace(run: 1, trigger: trigger, link: link, log: lines.add));
+  return lines;
+}
+
+/// Every trace line exports in full: same tokens, none withheld.
+void _expectExported(List<String> lines) {
+  for (final line in lines) {
+    final summary = safeLogSummary(record('[sync] $line'));
+    expect(summary, startsWith('[sync] run='), reason: line);
+    expect(summary, isNot(contains('withheld')), reason: line);
+    final exported = summary.substring('[sync] '.length).split(' ').toSet();
+    final written = line.substring('sync '.length).split(' ').toSet();
+    expect(exported, written, reason: line);
+  }
+}

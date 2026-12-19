@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 
 import 'package:heliolytics/app/core/logging/log_exporter.dart';
 import 'package:heliolytics/app/core/logging/log_file_store.dart';
+import 'package:heliolytics/app/data/services/sync/sync_trace.dart';
 
 void main() {
   test(
@@ -37,35 +38,57 @@ void main() {
         ('Authorization: Bearer SECRET', 'error'),
         ('{"steps":1234,"heartRate":72}', 'info'),
         ('AA:BB:CC:DD:EE:FF 0123456789abcdef0123456789abcdef', 'info'),
-        ('[sync] run=2 phase=idle event=run_end foo=bar', 'info'),
-        ('[sync] run=3 phase=idle event=run_end reason=hunter2', 'info'),
+        ('[sync] sync run=2 phase=idle event=run_end foo=bar', 'info'),
+        ('[sync] sync run=3 phase=idle event=run_end reason=hunter2', 'info'),
         ('password=hunter2 token=abc', 'error'),
         ('[unknown] secret body', 'info'),
         ('Band connected and saved', 'info'),
       ];
-      const finalSync = [
-        '[sync] run=1 phase=connecting event=run_start trigger=manual '
-            'link=connected lease=none',
-        '[sync] run=1 phase=connecting event=phase_start lease=none',
-        '[sync] run=1 phase=fetching event=phase_start lease=none',
-        '[sync] run=1 phase=fetching event=lease lease=sync',
-        '[sync] run=1 phase=fetching event=kind_done kind=0x01 '
-            'from=2026-01-01T00:00:00.000Z to=2026-12-19T08:14:02.330367Z '
-            'bytes=4096 elapsed_ms=1200 outcome=complete',
-        '[sync] run=1 phase=fetching event=lease lease=none',
-        '[sync] run=1 phase=uploading event=phase_start lease=none',
-        '[sync] run=1 phase=uploading event=part_receipt part=1 '
-            'bytes=3380000 elapsed_ms=1270 receipt=accepted stored_rows=42',
-        '[sync] run=1 phase=uploading event=phase_end elapsed_ms=1300 '
-            'lease=none',
-        '[sync] run=1 phase=idle event=run_end outcome=accepted partial=false '
-            'stored_rows=42 elapsed_ms=163000 lease=none',
-        '[sync] run=2 phase=fetching event=kind_done kind=0x05 '
-            'from=2026-01-01T00:00:00.000Z to=2026-12-19T08:14:02.330367Z '
-            'bytes=4096 elapsed_ms=1200 outcome=complete shared_elapsed=true',
-        '[sync] run=3 phase=idle event=run_end reason=settings',
-        '[sync] run=3 phase=idle event=run_end reason=local_save',
-      ];
+      // What the app really logs: the logger's tag in front of a line a real
+      // SyncTrace wrote.
+      final finalSync = <String>[];
+      SyncTrace(
+          run: 1,
+          trigger: 'manual',
+          link: 'connected',
+          log: (line) => finalSync.add('[sync] $line'),
+        )
+        ..start(phase: 'connecting', lease: 'none')
+        ..enterPhase('fetching', lease: 'none')
+        ..lease('sync')
+        ..kindDone(
+          kind: '0x01',
+          from: DateTime.utc(2026),
+          to: DateTime.utc(2026, 12, 19, 8, 14, 2, 330, 367),
+          bytes: 4096,
+          elapsed: const Duration(milliseconds: 1200),
+          outcome: 'complete',
+        )
+        ..lease('none')
+        ..enterPhase('uploading', lease: 'none')
+        ..receipt(
+          part: 1,
+          bytes: 3380000,
+          elapsed: const Duration(milliseconds: 1270),
+          receipt: 'accepted',
+          storedRows: 42,
+        )
+        ..end(
+          'accepted',
+          partial: false,
+          storedRows: 42,
+          link: 'connected',
+          lease: 'none',
+        );
+      SyncTrace(
+          run: 3,
+          trigger: 'manual',
+          log: (line) {
+            finalSync.add('[sync] $line');
+          },
+        )
+        ..start(phase: 'fetching')
+        ..end('failed', reason: 'coverage_unavailable');
       final allSamples = [
         for (final sample in samples) sample,
         for (final line in finalSync) (line, 'info'),
@@ -139,10 +162,11 @@ void main() {
         ),
       );
       for (final line in finalSync) {
-        for (final token in line.substring('[sync] '.length).split(' ')) {
+        for (final token in line.substring('[sync] sync '.length).split(' ')) {
           expect(sharedText, contains(token), reason: line);
         }
       }
+      expect(sharedText, contains('reason=coverage_unavailable'));
       expect(
         RegExp(r'\[sync\] trace withheld').allMatches(sharedText).length,
         2,

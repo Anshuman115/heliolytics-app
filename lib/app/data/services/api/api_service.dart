@@ -128,7 +128,23 @@ class ApiService extends GetxService {
 
   /// Sends [request] with fresh authorization for its frozen bytes. In demo
   /// mode nothing leaves the phone and every write answers an empty 200.
+  ///
+  /// A write the server accepted (any non-GET with a 2xx reply) ends the read
+  /// epoch here, the one place every write passes, so a read that started
+  /// before it never answers a read that starts after it.
   Future<Response<dynamic>> send(SignedRequest request) async {
+    final response = await _dispatch(request);
+    final status = response.statusCode;
+    if (request.method != 'GET' &&
+        status != null &&
+        status >= 200 &&
+        status < 300) {
+      ReadRequests.instance.invalidate();
+    }
+    return response;
+  }
+
+  Future<Response<dynamic>> _dispatch(SignedRequest request) async {
     if (demo) {
       AppLogger.instance.log('demo: ${request.method} ${request.uri.path}');
       return Response<dynamic>(

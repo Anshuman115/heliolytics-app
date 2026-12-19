@@ -27,6 +27,7 @@ class WorkoutPairFetchResult {
     required this.cursor,
     this.failedStep,
     this.incomplete,
+    this.unmatchedDetailPages = 0,
   });
 
   /// Accepted summary pages, in fetch order.
@@ -50,6 +51,11 @@ class WorkoutPairFetchResult {
   /// Why a finished job is not complete: an unreadable summary page was
   /// skipped, or the sync deadline passed. Null when every page was stored.
   final TypeFetchOutcome? incomplete;
+
+  /// Detail pages kept raw because no single summary matched their track
+  /// start. They are stored without a track id, so the sync trace reports
+  /// the count.
+  final int unmatchedDetailPages;
 
   /// Cursor for both types after the job: the largest track id plus one
   /// second, capped at now. The start cursor when nothing readable arrived.
@@ -153,6 +159,7 @@ class WorkoutPairFetcher {
     DateTime? detailRoundStart;
     DateTime? latestStart;
     TypeFetchOutcome? incomplete;
+    var unmatched = 0;
     var cursor = since;
 
     while (true) {
@@ -250,12 +257,20 @@ class WorkoutPairFetcher {
         detailRoundStart ??= detailHeader;
         // The id comes from the detail page's own track start, matched to
         // exactly one summary; an ambiguous page stays raw and unmatched.
+        final trackId = _trackIdFor(detail.raw, parsed);
+        if (trackId == null) {
+          unmatched++;
+          log?.call(
+            '  workout detail at ${detailHeader.toIso8601String()} matches '
+            'no single summary, kept without a track id',
+          );
+        }
         detailSegments.add(
           _anchor(
             detail,
             detailRaw.length,
             detailHeader,
-            workoutTrackId: _trackIdFor(detail.raw, parsed),
+            workoutTrackId: trackId,
           ),
         );
         detailRaw.add(detail.raw);
@@ -275,7 +290,7 @@ class WorkoutPairFetcher {
     final next = _cursorAfter(since, latestStart, now, markFloor);
     log?.call(
       '  workout job: ${summarySegments.length} pairs, '
-      'cursor ${next.toIso8601String()}',
+      '$unmatched unmatched detail pages, cursor ${next.toIso8601String()}',
     );
     return WorkoutPairFetchResult(
       summaryRaw: summaryRaw.toBytes(),
@@ -286,6 +301,7 @@ class WorkoutPairFetcher {
       detailRoundStart: detailRoundStart,
       outcome: TypeFetchOutcome.complete,
       incomplete: incomplete,
+      unmatchedDetailPages: unmatched,
       cursor: next,
     );
   }

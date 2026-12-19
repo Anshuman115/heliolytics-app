@@ -185,7 +185,7 @@ class _HttpTodayFixture {
     profile = ProfileService(config, phone: MockUserProfileStorage(), dio: dio);
 
     when(() => auth.readBattery()).thenAnswer((_) async => 84);
-    when(() => auth.readLastFetchAt()).thenAnswer((_) async => fixedNow());
+    when(() => sync.lastSyncDone).thenReturn(Rxn<DateTime>(fixedNow()));
     when(() => auth.hasKey()).thenAnswer((_) async => true);
     when(() => auth.hasMac()).thenAnswer((_) async => true);
     when(() => band.batteryStatus).thenReturn(Rxn<StrapBatteryStatus>(null));

@@ -4,7 +4,6 @@ import 'package:heliolytics/app/data/models/check_in.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/api_path.dart';
 import 'package:heliolytics/app/data/services/api/api_service.dart';
-import 'package:heliolytics/app/data/services/api/read_requests.dart';
 
 /// The day's check-in from `GET /api/check-ins` and its answer write.
 class CheckInsService extends ApiService {
@@ -39,7 +38,6 @@ class CheckInsService extends ApiService {
     final response = await send(request);
     final status = response.statusCode;
     if (status != null && status >= 200 && status < 300) {
-      ReadRequests.instance.invalidate();
       if (!_changes.isClosed) _changes.add(dayKey);
       return;
     }

@@ -110,13 +110,6 @@ void main() {
     },
   );
 
-  test('unreadable coverage fails the plan instead of backfilling', () {
-    expect(
-      () => SyncWindow.plan(coverage: null, now: now),
-      throwsA(isA<CoverageUnavailableException>()),
-    );
-  });
-
   test('a stored cursor below 1388505600 is clamped to 1388505600', () {
     final low = DateTime.fromMillisecondsSinceEpoch(1000000000 * 1000, isUtc: true);
     final plan = SyncWindow.plan(

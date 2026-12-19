@@ -311,6 +311,7 @@ Future<SyncPayload> fetchSession({
           elapsed: clock().difference(requestedAt),
           outcome: _workoutOutcome(job, job.detailRaw.length),
           shared: true,
+          unmatched: job.unmatchedDetailPages,
         );
         // The shared workout mark goes on both entries, and only on a
         // complete pair (a confirmed-empty detail included). A partial or

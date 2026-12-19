@@ -724,23 +724,28 @@ void main() {
       ).called(1);
     });
 
-    test('Turn on Bluetooth asks for the requested sync', () async {
-      final fixture = TodayFixture()
-        ..radio = StreamController<BandRadioState>();
-      final controller = fixture.put();
-      await controller.load();
-      clearInteractions(fixture.sync);
+    test(
+      'Turn on Bluetooth hands the whole request to the sync service',
+      () async {
+        final fixture = TodayFixture()
+          ..radio = StreamController<BandRadioState>();
+        final controller = fixture.put();
+        await controller.load();
+        clearInteractions(fixture.sync);
 
-      await controller.turnBluetoothOn();
-      fixture.radio!.add(BandRadioState.ready);
-      await pumpEventQueue();
+        await controller.turnBluetoothOn();
+        fixture.radio!.add(BandRadioState.ready);
+        await pumpEventQueue();
 
-      expect(controller.bluetoothPromptOpen.value, isFalse);
-      expect(controller.bluetoothState.value, BandRadioState.ready);
-      verify(() => fixture.sync.manualSync()).called(1);
+        expect(controller.bluetoothPromptOpen.value, isFalse);
+        expect(controller.bluetoothState.value, BandRadioState.ready);
+        verify(() => fixture.sync.turnBluetoothOnAndSync()).called(1);
+        verifyNever(() => fixture.band.turnBluetoothOn());
+        verifyNever(() => fixture.sync.manualSync());
 
-      await fixture.radio!.close();
-    });
+        await fixture.radio!.close();
+      },
+    );
   });
 
   group('sleep changes', () {
@@ -1237,9 +1242,11 @@ void main() {
       unawaited(controller.load());
       await pumpEventQueue();
 
-      expect(controller.status.value, LoadStatus.loading);
+      // The same loaded day keeps its confirmed values while it refreshes, so
+      // the evening layout never drops to loading.
+      expect(controller.status.value, LoadStatus.ready);
       expect(controller.isEvening, isTrue);
-      expect(controller.state, TodayPageState.loading);
+      expect(controller.state, isNot(TodayPageState.loading));
     });
 
     test('a failed day keeps the evening layout', () async {
@@ -1994,7 +2001,13 @@ void main() {
       final fixture = TodayFixture();
       final first = fixture.put();
       await first.load();
-      verify(() => fixture.cache.write(todayKey, any())).called(1);
+      verify(
+        () => fixture.cache.write(
+          todayKey,
+          any(),
+          savedAt: any(named: 'savedAt'),
+        ),
+      ).called(1);
 
       final saved = DayBundle(
         day: dayMetric(todayKey),
@@ -2131,7 +2144,11 @@ void main() {
       expect(controller.day.value?.steps, 12000);
       expect(controller.missingVitalCount, 0);
       final written = verify(
-        () => fixture.cache.write(todayKey, captureAny()),
+        () => fixture.cache.write(
+          todayKey,
+          captureAny(),
+          savedAt: any(named: 'savedAt'),
+        ),
       ).captured;
       expect(written, hasLength(1));
       expect((written.single as DayBundle).day?.hrvRmssd, 61);
@@ -2165,7 +2182,11 @@ void main() {
       expect(controller.day.value?.hrvRmssd, 61);
       expect(controller.day.value?.steps, 12000);
       final written = verify(
-        () => fixture.cache.write(todayKey, captureAny()),
+        () => fixture.cache.write(
+          todayKey,
+          captureAny(),
+          savedAt: any(named: 'savedAt'),
+        ),
       ).captured;
       expect(written, hasLength(1));
       expect((written.single as DayBundle).day?.hrvRmssd, 61);
@@ -2199,7 +2220,9 @@ void main() {
       expect(controller.mainSleep, isNotNull);
       expect(controller.mainSleep?.totalMins, 466);
       expect(controller.missingVitalCount, 0);
-      verifyNever(() => fixture.cache.write(any(), any()));
+      verifyNever(
+        () => fixture.cache.write(any(), any(), savedAt: any(named: 'savedAt')),
+      );
     });
   });
 
@@ -2246,6 +2269,302 @@ void main() {
 
       verifyZeroInteractions(fixture.metrics);
       expect(controller.selectedDayKey.value, todayKey);
+    });
+  });
+
+  group('M1 review fixes', () {
+    TodayController listening(TodayFixture fixture) {
+      final controller = fixture.put()..onInit();
+      addTearDown(controller.onClose);
+      return controller;
+    }
+
+    test('a fetch whose upload failed is not the last good sync', () async {
+      final fixture = TodayFixture()
+        ..now = istAt(13, 20)
+        ..lastSyncedAt = istAt(9, 40)
+        ..syncRun = Rx(const SyncRunSnapshot(outcome: SyncFailed('stopped')));
+      // The strap fetch finished at 13:15 and saved its time; the server
+      // confirmed nothing since 09:40.
+      when(
+        () => fixture.auth.readLastFetchAt(),
+      ).thenAnswer((_) async => istAt(13, 15));
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.lastSyncedAt.value, istAt(9, 40));
+    });
+
+    test('a check-in burst never draws the loading page again', () async {
+      final fixture = TodayFixture()
+        ..checkInChanges = StreamController<String>.broadcast();
+      addTearDown(fixture.checkInChanges!.close);
+      final controller = listening(fixture);
+      await pumpEventQueue();
+      expect(controller.status.value, LoadStatus.ready);
+
+      final states = <TodayPageState>[];
+      final subscription = controller.status.listen(
+        (_) => states.add(controller.state),
+      );
+      addTearDown(subscription.cancel);
+      final gate = Completer<DayMetric?>();
+      when(
+        () => fixture.metrics.fetchDay(todayKey),
+      ).thenAnswer((_) => gate.future);
+
+      for (final _ in [4, 3, 2]) {
+        fixture.checkInChanges!.add(todayKey);
+        await pumpEventQueue();
+        // Mid-refresh the confirmed day is still on screen.
+        expect(controller.status.value, LoadStatus.ready);
+        expect(controller.state, isNot(TodayPageState.loading));
+        expect(controller.day.value?.hrvRmssd, 52);
+        expect(controller.activities, isNotEmpty);
+        expect(controller.history, isNotEmpty);
+        expect(controller.bodyStatus.value, TodayBodyStatus.ready);
+      }
+      gate.complete(dayMetric(todayKey, hrv: 61));
+      await pumpEventQueue();
+
+      expect(controller.day.value?.hrvRmssd, 61);
+      expect(states, isNot(contains(TodayPageState.loading)));
+    });
+
+    test('a refresh swaps in only the confirmed values', () async {
+      final fixture = TodayFixture()
+        ..sleepChanges = StreamController<String>.broadcast();
+      addTearDown(fixture.sleepChanges!.close);
+      final controller = listening(fixture);
+      await pumpEventQueue();
+      expect(controller.mainSleep, isNotNull);
+
+      fixture
+        ..sleep = const SleepDay(dayKey: todayKey)
+        ..activities = [];
+      fixture.sleepChanges!.add(todayKey);
+      await pumpEventQueue();
+
+      expect(controller.mainSleep, isNull);
+      expect(controller.activities, isEmpty);
+      expect(controller.status.value, LoadStatus.ready);
+    });
+
+    test('a different day still blanks while it loads', () async {
+      final fixture = TodayFixture();
+      final controller = fixture.put();
+      await controller.load();
+      final gate = Completer<DayMetric?>();
+      when(
+        () => fixture.metrics.fetchDay(yesterdayKey),
+      ).thenAnswer((_) => gate.future);
+
+      final next = controller.selectDay(yesterdayKey);
+      await pumpEventQueue();
+
+      expect(controller.state, TodayPageState.loading);
+      expect(controller.day.value, isNull);
+      expect(controller.history, isEmpty);
+      gate.complete(dayMetric(yesterdayKey));
+      await next;
+      expect(controller.day.value?.dayKey, yesterdayKey);
+    });
+
+    test('a superseded load does not blank the page after its bind', () async {
+      final fixture = TodayFixture();
+      final controller = fixture.put();
+      final gate = Completer<void>();
+      var binds = 0;
+      when(() => fixture.cache.bindAccount(any())).thenAnswer((_) {
+        binds++;
+        return binds == 1 ? gate.future : Future<void>.value();
+      });
+
+      final first = controller.load();
+      await controller.load();
+      expect(controller.status.value, LoadStatus.ready);
+      gate.complete();
+      await first;
+      await pumpEventQueue();
+
+      expect(controller.status.value, LoadStatus.ready);
+      expect(controller.day.value, isNotNull);
+    });
+
+    group('saved closed days', () {
+      final midDaySnapshot = DayBundle(
+        day: dayMetric(todayKey, hrv: 40),
+        sleep: defaultSleep(),
+        activities: defaultActivities(),
+      );
+
+      TodayFixture afterMidnight() => TodayFixture()
+        ..now = istAt(0, 10, month: 12, day: 1)
+        ..initialDayKey = todayKey
+        ..cachedBundles = {todayKey: midDaySnapshot};
+
+      test('a copy saved before the day closed is read again', () async {
+        final fixture = afterMidnight()..cachedSavedAt = istAt(22, 0);
+        final controller = fixture.put();
+
+        await controller.load();
+
+        verify(() => fixture.metrics.fetchDay(todayKey)).called(1);
+        expect(controller.day.value?.hrvRmssd, 52);
+        verify(
+          () => fixture.cache.write(
+            todayKey,
+            any(),
+            savedAt: istAt(0, 10, month: 12, day: 1),
+          ),
+        ).called(1);
+      });
+
+      test('a copy saved after the day closed answers alone', () async {
+        final fixture = afterMidnight()
+          ..cachedSavedAt = istAt(0, 5, month: 12, day: 1);
+        final controller = fixture.put();
+
+        await controller.load();
+
+        verifyNever(() => fixture.metrics.fetchDay(any()));
+        expect(controller.day.value?.hrvRmssd, 40);
+      });
+
+      test(
+        'a stale copy is read again and still the offline fallback',
+        () async {
+          final fixture = afterMidnight()
+            ..cachedSavedAt = istAt(0, 5, month: 12, day: 1)
+            ..cachedStale = true;
+          final controller = fixture.put();
+
+          await controller.load();
+          verify(() => fixture.metrics.fetchDay(todayKey)).called(1);
+          expect(controller.day.value?.hrvRmssd, 52);
+
+          fixture
+            ..offline = true
+            ..failing = true;
+          final restarted = fixture.put();
+          await restarted.load();
+
+          expect(restarted.status.value, LoadStatus.ready);
+          expect(restarted.day.value?.hrvRmssd, 40);
+        },
+      );
+    });
+
+    test('an accepted upload with no stored rows reloads the day', () async {
+      final run = Rx(const SyncRunSnapshot());
+      final fixture = TodayFixture()..syncRun = run;
+      listening(fixture);
+      await pumpEventQueue();
+      clearInteractions(fixture.metrics);
+
+      run.value = const SyncRunSnapshot(outcome: SyncAccepted());
+      await pumpEventQueue();
+
+      verify(() => fixture.metrics.fetchDay(todayKey)).called(1);
+    });
+
+    test('a manual run accepted with no stored rows reloads the day', () async {
+      final fixture = TodayFixture();
+      final controller = fixture.put();
+      await controller.load();
+      when(
+        () => fixture.sync.manualSync(),
+      ).thenAnswer((_) async => const SyncAccepted());
+      clearInteractions(fixture.metrics);
+
+      await controller.pullToSync();
+
+      verify(() => fixture.metrics.fetchDay(todayKey)).called(1);
+    });
+
+    test(
+      'a profile change marks every saved day stale and reads once',
+      () async {
+        final fixture = TodayFixture()
+          ..profileChanges = StreamController<void>.broadcast();
+        addTearDown(fixture.profileChanges!.close);
+        listening(fixture);
+        await pumpEventQueue();
+        clearInteractions(fixture.metrics);
+        clearInteractions(fixture.cache);
+
+        fixture.profileChanges!
+          ..add(null)
+          ..add(null);
+        await pumpEventQueue();
+
+        verify(() => fixture.cache.markAllStale()).called(1);
+        verify(() => fixture.metrics.fetchDay(todayKey)).called(1);
+      },
+    );
+
+    group('Bluetooth off', () {
+      TodayFixture paired() {
+        final fixture = TodayFixture()
+          ..radio = StreamController<BandRadioState>.broadcast();
+        addTearDown(fixture.radio!.close);
+        when(() => fixture.auth.hasKey()).thenAnswer((_) async => true);
+        when(() => fixture.auth.hasMac()).thenAnswer((_) async => true);
+        return fixture;
+      }
+
+      test(
+        'the radio going off while open draws the approved dialog',
+        () async {
+          final fixture = paired();
+          final controller = listening(fixture);
+          await pumpEventQueue();
+          expect(controller.state, TodayPageState.goodMorning);
+
+          fixture.radio!.add(BandRadioState.off);
+          await pumpEventQueue();
+
+          expect(controller.state, TodayPageState.bluetoothOff);
+          expect(controller.bluetoothPromptOpen.value, isTrue);
+        },
+      );
+
+      test('Later ends cleanly and a new off asks again', () async {
+        final fixture = paired();
+        final controller = listening(fixture);
+        await pumpEventQueue();
+        fixture.radio!.add(BandRadioState.off);
+        await pumpEventQueue();
+
+        controller.dismissBluetoothPrompt();
+        expect(controller.state, TodayPageState.goodMorning);
+        fixture.radio!.add(BandRadioState.off);
+        await pumpEventQueue();
+        expect(controller.bluetoothPromptOpen.value, isFalse);
+
+        fixture.radio!.add(BandRadioState.ready);
+        await pumpEventQueue();
+        fixture.radio!.add(BandRadioState.off);
+        await pumpEventQueue();
+
+        expect(controller.bluetoothPromptOpen.value, isTrue);
+      });
+
+      test('an unpaired phone is not asked about Bluetooth', () async {
+        final fixture = TodayFixture()
+          ..radio = StreamController<BandRadioState>.broadcast();
+        addTearDown(fixture.radio!.close);
+        when(() => fixture.auth.hasKey()).thenAnswer((_) async => false);
+        when(() => fixture.auth.hasMac()).thenAnswer((_) async => false);
+        final controller = listening(fixture);
+        await pumpEventQueue();
+
+        fixture.radio!.add(BandRadioState.off);
+        await pumpEventQueue();
+
+        expect(controller.bluetoothPromptOpen.value, isFalse);
+      });
     });
   });
 }

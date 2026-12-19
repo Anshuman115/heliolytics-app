@@ -9,7 +9,6 @@ import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/api_service.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
-import 'package:heliolytics/app/data/services/api/read_requests.dart';
 import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
 
 /// Profile read and full-replacement write. The write throws on any non-204
@@ -134,13 +133,14 @@ class ProfileService extends ApiService {
     final request = await buildJsonPut(profilePath, profile.toWireJson());
     final response = await send(request);
     if (response.statusCode == 204) {
-      if (notify) {
-        ReadRequests.instance.invalidate();
-        if (!_changes.isClosed) _changes.add(null);
-      }
+      if (notify) _announceChange();
       return;
     }
     throw ApiException.forResponse(path: profilePath, response: response);
+  }
+
+  void _announceChange() {
+    if (!_changes.isClosed) _changes.add(null);
   }
 
   /// Stores the three preference fields the Preferences screen edits, alone,
@@ -158,7 +158,10 @@ class ProfileService extends ApiService {
       'weekStart': weekStart,
     });
     final response = await send(request);
-    if (response.statusCode == 204) return;
+    if (response.statusCode == 204) {
+      _announceChange();
+      return;
+    }
     throw ApiException.forResponse(path: profilePath, response: response);
   }
 
@@ -170,7 +173,10 @@ class ProfileService extends ApiService {
       'sleepNeedMin': sleepNeedMin,
     });
     final response = await send(request);
-    if (response.statusCode == 204) return;
+    if (response.statusCode == 204) {
+      _announceChange();
+      return;
+    }
     throw ApiException.forResponse(path: profilePath, response: response);
   }
 
@@ -192,7 +198,10 @@ class ProfileService extends ApiService {
       'sleepNeedMin': sleepNeedMin,
     });
     final response = await send(request);
-    if (response.statusCode == 204) return;
+    if (response.statusCode == 204) {
+      _announceChange();
+      return;
+    }
     throw ApiException.forResponse(path: profilePath, response: response);
   }
 }

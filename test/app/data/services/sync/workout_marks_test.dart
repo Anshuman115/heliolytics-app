@@ -169,21 +169,22 @@ void main() {
       expect(SyncWindow.sinceForType(plan, '0x06'), historyStart);
     });
 
-    test('a one-sided or mismatched pair resumes from the earlier mark', () {
-      const overlap = Duration(minutes: syncCoverageOverlapMinutes);
-      final oneSided = SyncWindow.plan(
-        coverage: coverage(cursors: {'0x06': wp2Mark}),
-        now: wp2Now,
-      );
-      expect(
-        SyncWindow.sinceForType(oneSided, '0x05'),
-        wp2Mark.subtract(overlap),
-      );
-      expect(
-        SyncWindow.sinceForType(oneSided, '0x06'),
-        wp2Mark.subtract(overlap),
-      );
+    test('a one-sided pair reads from history START, never the other mark', () {
+      // Spec: a missing 05/06 shared mark means history START. Taking the
+      // present side's mark would skip every workout the missing side never
+      // transferred.
+      for (final present in ['0x05', '0x06']) {
+        final plan = SyncWindow.plan(
+          coverage: coverage(cursors: {present: wp2Mark}),
+          now: wp2Now,
+        );
+        expect(SyncWindow.sinceForType(plan, '0x05'), historyStart);
+        expect(SyncWindow.sinceForType(plan, '0x06'), historyStart);
+      }
+    });
 
+    test('a mismatched pair resumes from the earlier mark', () {
+      const overlap = Duration(minutes: syncCoverageOverlapMinutes);
       final earlier = wp2Mark.subtract(const Duration(hours: 1));
       final mismatched = SyncWindow.plan(
         coverage: coverage(cursors: {'0x05': earlier, '0x06': wp2Mark}),

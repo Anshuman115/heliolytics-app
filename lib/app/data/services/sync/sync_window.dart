@@ -27,19 +27,19 @@ class CoverageUnavailableException implements Exception {
 class SyncWindow {
   SyncWindow._();
 
-  /// Plans how far back each record type is fetched. [coverage] is required:
-  /// an unreadable response throws [CoverageUnavailableException] so the run
-  /// fails instead of re-reading history. [typeKeys] widens the types a
+  /// Plans how far back each record type is fetched. An unreadable coverage
+  /// response never reaches here: the caller throws
+  /// [CoverageUnavailableException] so the run fails instead of re-reading
+  /// history. [typeKeys] widens the types a
   /// first-sync plan (empty backend) covers; the data dump uses it to read
   /// types a sync never fetches. Null covers [productionFetchTypeCodes].
   static SyncWindowPlan plan({
-    required SyncCoverage? coverage,
+    required SyncCoverage coverage,
     DateTime? now,
     List<String> jobParts = channelJobParts,
     List<String>? typeKeys,
   }) {
     final clock = now ?? DateTime.now();
-    if (coverage == null) throw const CoverageUnavailableException();
     if (!coverage.hasData) {
       return _backfillAll(
         'Fetch: backend empty - first sync from 2024-01-01',
@@ -182,12 +182,12 @@ class SyncWindow {
 
   /// The shared transfer mark of the workout pair. A mismatched pair (an app
   /// bug the server warns about) resumes from the earlier mark, so neither
-  /// side skips data; a missing side takes the other's mark.
+  /// side skips data. A pair with either mark missing has no shared mark: it
+  /// reads from history START, so the side that has no mark is never skipped.
   static DateTime? _sharedWorkoutMark(SyncCoverage cov) {
     final summary = cov.cursors[strapRecordKey(0x05)];
     final detail = cov.cursors[strapRecordKey(0x06)];
-    if (summary == null) return detail;
-    if (detail == null) return summary;
+    if (summary == null || detail == null) return null;
     return summary.isBefore(detail) ? summary : detail;
   }
 

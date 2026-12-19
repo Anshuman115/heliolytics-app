@@ -7,8 +7,8 @@
 ///
 /// A read is only shared with the same origin and phone key, the same route
 /// and the same parameters. [invalidate] moves the registry to a new epoch:
-/// an accepted ingest, an edit or a confirmed deletion must not be answered by
-/// a read that started before it.
+/// `ApiService.send` calls it after every accepted write, so an ingest, an
+/// edit or a deletion is never answered by a read that started before it.
 library;
 
 import 'package:flutter/foundation.dart';
@@ -49,8 +49,7 @@ class ReadRequests {
   }
 
   /// Ends the current epoch. A read that started before this call is never
-  /// joined to one that starts after it. Called after an accepted ingest and
-  /// after a confirmed edit or deletion.
+  /// joined to one that starts after it.
   void invalidate() {
     _inFlight.clear();
     _epoch++;

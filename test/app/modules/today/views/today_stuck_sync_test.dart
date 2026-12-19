@@ -165,6 +165,20 @@ void main() {
     expect(find.text('hang on'), findsOneWidget);
   });
 
+  testWidgets('the banner shows the last confirmed sync, not the last fetch', (
+    tester,
+  ) async {
+    final fixture = _failedSyncFixture();
+    // The strap fetch ended at 13:15 but its upload failed.
+    when(
+      () => fixture.auth.readLastFetchAt(),
+    ).thenAnswer((_) async => istAt(13, 15));
+    await _pump(tester, fixture);
+
+    expect(find.text('Showing 09:40 \u00b7 last good sync'), findsOneWidget);
+    expect(find.textContaining('13:15'), findsNothing);
+  });
+
   testWidgets('a failed sync keeps the populated day under its banner', (
     tester,
   ) async {

@@ -76,6 +76,48 @@ void main() {
     expect(changes, 1);
   });
 
+  group('every confirmed profile write reports a change', () {
+    final writes = <String, Future<void> Function(ProfileService client)>{
+      'preferences': (client) => client.submitPreferences(
+        units: 'metric',
+        timeFormat: '24h',
+        weekStart: 'monday',
+      ),
+      'sleep need': (client) => client.submitSleepNeed(480),
+      'extras': (client) => client.submitProfileExtras(
+        activityLevel: 'mid',
+        onBetaBlockers: false,
+        pregnant: false,
+        sleepNeedMin: null,
+      ),
+    };
+
+    for (final MapEntry(:key, :value) in writes.entries) {
+      test('$key: a 204 fires once, a 422 never', () async {
+        var status = 204;
+        final adapter = _RecordingAdapter(
+          (options, body) => ResponseBody.fromString(
+            status == 204 ? '' : '{"error":{"code":"bad","message":"no"}}',
+            status,
+          ),
+        );
+        final client = _client(adapter);
+        var changes = 0;
+        final subscription = client.changes.listen((_) => changes++);
+        addTearDown(subscription.cancel);
+
+        await value(client);
+        await Future<void>.delayed(Duration.zero);
+        expect(changes, 1);
+
+        status = 422;
+        await expectLater(value(client), throwsA(isA<ApiException>()));
+        await Future<void>.delayed(Duration.zero);
+        expect(changes, 1);
+      });
+    }
+  });
+
   test('a refused edit reports no change', () async {
     final adapter = _RecordingAdapter(
       (options, body) => ResponseBody.fromString(

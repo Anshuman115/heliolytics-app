@@ -8,7 +8,6 @@ import 'package:heliolytics/app/data/models/workout_suggestion.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/api_path.dart';
 import 'package:heliolytics/app/data/services/api/api_service.dart';
-import 'package:heliolytics/app/data/services/api/read_requests.dart';
 
 /// Activities from `GET /api/activities`, one workout's detail from
 /// `GET /api/activities/{id}`, and the workout edits, suggestions and
@@ -28,10 +27,8 @@ class ActivitiesService extends ApiService {
   /// so open pages can read that day again.
   Stream<String> get changes => _changes.stream;
 
-  /// Reports a change on [dayKey] for writes whose answer does not carry it. A
-  /// read already in flight before the write cannot answer for the new data.
+  /// Reports a change on [dayKey] for writes whose answer does not carry it.
   void markChanged(String dayKey) {
-    ReadRequests.instance.invalidate();
     if (_changes.isClosed) return;
     _changes.add(dayKey);
   }

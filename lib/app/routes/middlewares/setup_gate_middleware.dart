@@ -51,14 +51,18 @@ String? setupRedirect({
 /// strap setup unfinished, or null when there is nothing to resume.
 ///
 /// No strap picked: back to the first strap step. Once a strap address is
-/// saved the phone is paired: a first sync that failed, waits for an upload or
-/// never ran is a recoverable Today and Strap state, never a reason to reopen
-/// setup. A secure store read that fails is no pairing decision either; the
-/// app stays where the user left it and the screen shows its own problem.
+/// saved the phone is paired and the gate sends it Home: a first sync that
+/// failed, waits for an upload or never ran is a recoverable Today and Strap
+/// state, never a reason to reopen setup. Setup is then off screen, so its
+/// pending mark is cleared here; left set it would hold automatic sync and
+/// resend until a manual upload. A secure store read that fails is no pairing
+/// decision either; the app stays where the user left it and the screen shows
+/// its own problem.
 Future<String?> strapSetupResume(AuthKeyStorage auth) async {
   try {
     if (!await auth.hasKey()) return null;
     if (!await auth.hasMac()) return SetupWizard.first;
+    await auth.completeSetup();
     return null;
   } catch (error) {
     AppLogger.instance.log(
@@ -67,6 +71,23 @@ Future<String?> strapSetupResume(AuthKeyStorage auth) async {
       error: error,
     );
     return null;
+  }
+}
+
+/// Whether a strap auth key is saved, for the first route. A secure store read
+/// that fails is no "no key" decision: the key is assumed saved, so the app
+/// stays where the user left it instead of opening Auth key, and the screen
+/// shows its own problem.
+Future<bool> readHasKeyAtBoot(AuthKeyStorage auth) async {
+  try {
+    return await auth.hasKey();
+  } catch (error) {
+    AppLogger.instance.log(
+      'Auth key read failed at start',
+      tag: 'setup',
+      error: error,
+    );
+    return true;
   }
 }
 

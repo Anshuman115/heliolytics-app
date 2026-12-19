@@ -31,6 +31,7 @@ import 'package:heliolytics/app/data/services/sync/sync_payload.dart';
 import 'package:heliolytics/app/data/services/sync/sync_payload_split.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/data/services/sync/sync_trace.dart';
+import 'package:heliolytics/app/data/services/sync/sync_trace_vocabulary.dart';
 import 'package:heliolytics/app/data/services/sync/sync_window.dart';
 import 'package:heliolytics/app/data/services/sync/sync_window_plan.dart';
 import 'package:heliolytics/app/data/services/sync/upload_backoff.dart';
@@ -573,18 +574,57 @@ class SyncOrchestratorService extends GetxService {
 
   Future<SyncRunOutcome> _manualOnce() async {
     await restorePending();
-    final active = _activeRun;
-    if (active != null) await active.future;
-    final radio = await _radioState();
-    if (radio == BandRadioState.off) {
-      _armRadioResume();
-      return _radioRefused(BandFailure.bluetoothOff, 'radio_off');
+    while (true) {
+      final active = _activeRun;
+      if (active != null) {
+        await active.future;
+        continue;
+      }
+      final radio = await _radioState();
+      // The radio read awaited: a run may have started in that gap, and a
+      // refusal would open a trace over its own.
+      if (_activeRun != null) continue;
+      if (radio == BandRadioState.off) {
+        _armRadioResume();
+        return _radioRefused(
+          BandFailure.bluetoothOff,
+          SyncTraceReason.radioOff,
+        );
+      }
+      if (radio == BandRadioState.permissionMissing) {
+        return _radioRefused(
+          BandFailure.permissionMissing,
+          SyncTraceReason.permissionMissing,
+        );
+      }
+      // No await between the last check and the run taking the guard.
+      return _sync();
     }
-    if (radio == BandRadioState.permissionMissing) {
-      return _radioRefused(BandFailure.permissionMissing, 'permission_missing');
-    }
-    return _sync();
   }
+
+  /// Asks the phone to turn Bluetooth on and syncs once it is on. The ready
+  /// signal armed here is the one resume that runs the request, so this never
+  /// starts a second run beside it. While the radio is still off the request
+  /// stays armed and the answer says so; once it is on the request joins the
+  /// resumed run or runs it, and the answer is that run's outcome.
+  Future<SyncRunOutcome> turnBluetoothOnAndSync() async {
+    _armRadioResume();
+    try {
+      await _band.turnBluetoothOn();
+    } catch (e) {
+      // The request stays armed; the next manual entry re-reads the radio.
+      syncLog('• Bluetooth turn on failed', error: e);
+      return _bluetoothStillOff();
+    }
+    if (await _radioState() == BandRadioState.off) return _bluetoothStillOff();
+    cancelManualResume();
+    return manualSync();
+  }
+
+  SyncRunOutcome _bluetoothStillOff() => SyncFailed(
+    bandFailureMessage(BandFailure.bluetoothOff),
+    cause: SyncFailureCause.bluetoothOff,
+  );
 
   /// Stops a requested run from starting when Bluetooth turns on. The page's
   /// dismiss action uses it; a later manual request may arm it again.
@@ -729,7 +769,7 @@ class SyncOrchestratorService extends GetxService {
       _finish(await _uploadAll());
     } catch (e) {
       syncLog('✗ unexpected resend failure', error: e);
-      _traceReasonHint = 'unexpected';
+      _traceReasonHint = SyncTraceReason.unexpected;
       _finish(
         SyncFailed(
           'Sync failed: ${friendlyError(e).message}',
@@ -771,7 +811,7 @@ class SyncOrchestratorService extends GetxService {
       return _finish(outcome);
     } catch (e) {
       syncLog('✗ unexpected retry failure', error: e);
-      _traceReasonHint = 'unexpected';
+      _traceReasonHint = SyncTraceReason.unexpected;
       return _finish(
         SyncFailed(
           'Sync failed: ${friendlyError(e).message}',
@@ -911,7 +951,7 @@ class SyncOrchestratorService extends GetxService {
         });
         _trace?.lease(_leaseToken);
       } on BandUnavailable catch (e) {
-        _traceReasonHint = _bandFailureToken(e.failure);
+        _traceReasonHint = syncTraceReasonForBand(e.failure);
         await _keepKinds(kinds.value.interrupted(_disconnected, _now()));
         return _finish(
           SyncFailed(
@@ -942,7 +982,7 @@ class SyncOrchestratorService extends GetxService {
         );
       } catch (e) {
         syncLog('✗ unexpected failure', error: e);
-        _traceReasonHint = 'unexpected';
+        _traceReasonHint = SyncTraceReason.unexpected;
         await _keepKinds(
           kinds.value.interrupted(TypeFetchOutcome.failed, _now()),
         );
@@ -967,7 +1007,7 @@ class SyncOrchestratorService extends GetxService {
         // Reporting one as nothing new hid a refused or failed read.
         final unread = payload.incompleteTypes;
         if (missing.isNotEmpty || unread.isNotEmpty) {
-          _traceReasonHint = 'no_data';
+          _traceReasonHint = SyncTraceReason.noData;
           outcome = SyncFailed(
             _noDataMessage,
             missingTypes: Map.unmodifiable({...missing, ...unread}),
@@ -991,7 +1031,7 @@ class SyncOrchestratorService extends GetxService {
       return _finish(const SyncFailed(_coverageUnavailableMessage));
     } catch (e) {
       syncLog('✗ unexpected failure', error: e);
-      _traceReasonHint = 'unexpected';
+      _traceReasonHint = SyncTraceReason.unexpected;
       return _finish(SyncFailed('Sync failed: ${friendlyError(e).message}'));
     } finally {
       _running = false;
@@ -1043,7 +1083,7 @@ class SyncOrchestratorService extends GetxService {
       coverage = await _fetchCoverage();
     } catch (e) {
       syncLog('✗ coverage fetch failed', error: e);
-      _traceReasonHint = 'coverage_unavailable';
+      _traceReasonHint = SyncTraceReason.coverageUnavailable;
       throw const CoverageUnavailableException();
     }
     final plan = SyncWindow.plan(coverage: coverage, now: _now());
@@ -1069,11 +1109,11 @@ class SyncOrchestratorService extends GetxService {
     try {
       parts = await _prepare(payload, missing);
     } on IngestEncodingException catch (e) {
-      _traceReasonHint = 'encoding';
+      _traceReasonHint = SyncTraceReason.encoding;
       return SyncFailed(e.message, missingTypes: missing);
     } catch (e) {
       syncLog('✗ upload preparation failed', error: e);
-      _traceReasonHint = 'unexpected';
+      _traceReasonHint = SyncTraceReason.unexpected;
       return SyncFailed(
         'Sync failed: ${friendlyError(e).message}',
         missingTypes: missing,
@@ -1083,7 +1123,7 @@ class SyncOrchestratorService extends GetxService {
       await _storeOp(() => _store.save([...parts, ..._blocked]));
     } catch (e) {
       syncLog('✗ upload could not be saved', error: e);
-      _traceReasonHint = 'local_save';
+      _traceReasonHint = SyncTraceReason.localSave;
       return SyncFailed(_notSavedMessage, missingTypes: missing);
     }
     _pending = parts.first;
@@ -1101,7 +1141,7 @@ class SyncOrchestratorService extends GetxService {
       return await _uploadAll();
     } catch (e) {
       syncLog('✗ upload failed unexpectedly', error: e);
-      _traceReasonHint = 'unexpected';
+      _traceReasonHint = SyncTraceReason.unexpected;
       return SyncFailed(
         'Sync failed: ${friendlyError(e).message}',
         missingTypes: missing,
@@ -1186,13 +1226,13 @@ class SyncOrchestratorService extends GetxService {
     // The account guard: bytes prepared for another origin or key are never
     // sent to this one. They stay saved, blocked.
     if (pending.destination != repository.destination) {
-      _traceReasonHint = destinationChangedCode;
+      _traceReasonHint = SyncTraceReason.destinationChanged;
       _trace?.receipt(
         part: part,
         bytes: bytes,
         elapsed: _now().difference(startedAt),
         receipt: 'blocked',
-        reason: 'destination_changed',
+        reason: SyncTraceReason.destinationChanged,
       );
       return _blockDestination(pending);
     }
@@ -1200,13 +1240,13 @@ class SyncOrchestratorService extends GetxService {
     switch (attempt) {
       case UploadAccepted(:final result):
         if (result.sessionId != pending.sessionId) {
-          _traceReasonHint = 'session_mismatch';
+          _traceReasonHint = SyncTraceReason.sessionMismatch;
           _trace?.receipt(
             part: part,
             bytes: bytes,
             elapsed: _now().difference(startedAt),
             receipt: 'refused',
-            reason: 'session_mismatch',
+            reason: SyncTraceReason.sessionMismatch,
           );
           await _scheduleRetry(pending, null);
           return SyncFailed(
@@ -1255,13 +1295,13 @@ class SyncOrchestratorService extends GetxService {
         // Nothing in the request counts as stored, and the same bytes would
         // be refused again, so the upload is dropped. Its types are fetched
         // again from the server's unmoved marks.
-        _traceReasonHint = 'request_rejected';
+        _traceReasonHint = SyncTraceReason.requestRejected;
         _trace?.receipt(
           part: part,
           bytes: bytes,
           elapsed: _now().difference(startedAt),
           receipt: 'request_rejected',
-          reason: 'request_rejected',
+          reason: SyncTraceReason.requestRejected,
           status: error.statusCode,
         );
         _pending = null;
@@ -1277,22 +1317,22 @@ class SyncOrchestratorService extends GetxService {
         );
       case UploadRefused(:final error, :final retryable):
         if (error is ApiException && error.type == ApiFailureType.conflict) {
-          _traceReasonHint = 'conflict';
+          _traceReasonHint = SyncTraceReason.conflict;
           final blocked = await _blockConflict(pending, error);
           _trace?.receipt(
             part: part,
             bytes: bytes,
             elapsed: _now().difference(startedAt),
             receipt: 'blocked',
-            reason: 'conflict',
+            reason: SyncTraceReason.conflict,
           );
           return blocked;
         }
         final reason = error is TimeoutException
-            ? 'timeout'
+            ? SyncTraceReason.timeout
             : error is ApiException
-            ? _apiToken(error.type)
-            : 'network';
+            ? syncTraceReasonForApi(error.type)
+            : SyncTraceReason.network;
         _traceReasonHint = reason;
         _trace?.receipt(
           part: part,
@@ -1430,29 +1470,7 @@ class SyncOrchestratorService extends GetxService {
 
   String get _linkToken => _band.snapshot.value.linkState.name;
 
-  String get _leaseToken => switch (_band.snapshot.value.activeOp) {
-    BandSessionOp.none => 'none',
-    BandSessionOp.sync => 'sync',
-    BandSessionOp.liveHr => 'live_hr',
-    BandSessionOp.motorProof => 'motor_proof',
-    BandSessionOp.bandAlerts => 'band_alerts',
-    BandSessionOp.strapConfig => 'strap_config',
-    BandSessionOp.dump => 'dump',
-  };
-
-  String _apiToken(ApiFailureType type) => switch (type) {
-    ApiFailureType.unauthorized => 'unauthorized',
-    ApiFailureType.forbidden => 'forbidden',
-    ApiFailureType.notFound => 'not_found',
-    ApiFailureType.conflict => 'conflict',
-    ApiFailureType.clientError => 'client_error',
-    ApiFailureType.rateLimited => 'rate_limited',
-    ApiFailureType.serverBusy => 'server_busy',
-    ApiFailureType.serverError => 'server_error',
-    ApiFailureType.redirect => 'redirect',
-    ApiFailureType.unexpectedStatus => 'unexpected_status',
-    ApiFailureType.malformedResponse => 'malformed_response',
-  };
+  String get _leaseToken => syncTraceLeaseFor(_band.snapshot.value.activeOp);
 
   /// Opens a fixed trace for [trigger]; the fields are bounded tokens only.
   SyncTrace _beginTrace(String trigger, {required String phase}) {
@@ -1493,32 +1511,9 @@ class SyncOrchestratorService extends GetxService {
     _traceReasonHint = null;
   }
 
-  String _failedReason(SyncFailed failed) {
-    if (failed.held) return 'held';
-    return switch (failed.cause) {
-      SyncFailureCause.linkDropped => 'link_dropped',
-      SyncFailureCause.bandBusy => 'band_busy',
-      SyncFailureCause.strapSettings => 'settings',
-      SyncFailureCause.cancelled => 'cancelled',
-      SyncFailureCause.bluetoothOff => 'radio_off',
-      SyncFailureCause.permissionMissing => 'permission_missing',
-      SyncFailureCause.other => 'other',
-    };
-  }
-
-  String _bandFailureToken(BandFailure? failure) => switch (failure) {
-    null => 'busy',
-    BandFailure.notPaired => 'not_paired',
-    BandFailure.invalidAddress => 'invalid_address',
-    BandFailure.bluetoothOff => 'radio_off',
-    BandFailure.permissionMissing => 'permission_missing',
-    BandFailure.keyRejected => 'key_rejected',
-    BandFailure.workoutRunning => 'band_busy',
-    BandFailure.unreachable => 'unreachable',
-    BandFailure.protocol => 'protocol',
-    BandFailure.linkLost => 'link_dropped',
-    BandFailure.interrupted => 'interrupted',
-  };
+  String _failedReason(SyncFailed failed) => failed.held
+      ? SyncTraceReason.held
+      : syncTraceReasonForCause(failed.cause);
 
   /// Moves the run to [phase], keeping its start time and, within one phase,
   /// its progress. Fetching starts at 0 and uploading at 80; a new phase

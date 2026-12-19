@@ -206,8 +206,9 @@ void main() {
       await tester.tap(find.text('Turn on'));
       await tester.pump();
 
-      verify(() => fixture.band.turnBluetoothOn()).called(1);
-      verify(() => fixture.sync.manualSync()).called(1);
+      verify(() => fixture.sync.turnBluetoothOnAndSync()).called(1);
+      verifyNever(() => fixture.band.turnBluetoothOn());
+      verifyNever(() => fixture.sync.manualSync());
     });
 
     testWidgets('disconnected before any attempt is not out of range', (
