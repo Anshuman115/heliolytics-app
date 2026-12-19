@@ -51,14 +51,12 @@ class ApiException implements Exception {
       type == ApiFailureType.notFound &&
       ((code == null && message == null) || code == unservedRouteCode);
 
-  factory ApiException.malformed({
-    required String path,
-    Object? cause,
-  }) => ApiException(
-    type: ApiFailureType.malformedResponse,
-    path: path,
-    cause: cause,
-  );
+  factory ApiException.malformed({required String path, Object? cause}) =>
+      ApiException(
+        type: ApiFailureType.malformedResponse,
+        path: path,
+        cause: cause,
+      );
 
   factory ApiException.forResponse({
     required String path,

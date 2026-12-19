@@ -1,4 +1,3 @@
-
 import '../../../../support/memory_asset_bundle.dart';
 
 import 'package:dio/dio.dart';
@@ -268,4 +267,3 @@ Future<Object> _thrown(Future<Object?> Function() call) async {
   }
   fail('expected the call to throw');
 }
-

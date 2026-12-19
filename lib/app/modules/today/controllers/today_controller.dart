@@ -29,6 +29,7 @@ import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/app/today_day_key_service.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
+import 'package:heliolytics/app/data/services/health/check_ins_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_bundle_cache_storage.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
@@ -37,6 +38,7 @@ import 'package:heliolytics/app/data/services/health/steps_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/data/services/health/week_summary_service.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
+import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
@@ -182,6 +184,8 @@ class TodayController extends GetxController {
     required WorkoutRecorderService recorder,
     required TodayDayKeyService dayKey,
     required WearSegmentsService wear,
+    required ProfileService profile,
+    required CheckInsService checkIns,
     String? initialDayKey,
     DateTime Function()? now,
   }) : _metrics = metrics,
@@ -202,6 +206,8 @@ class TodayController extends GetxController {
        _recorder = recorder,
        _dayKey = dayKey,
        _wear = wear,
+       _profile = profile,
+       _checkIns = checkIns,
        _now = now ?? DateTime.now {
     _lastToday = todayDayKey(now: _now());
     final start = _validDayKey(initialDayKey) ?? _lastToday;
@@ -256,6 +262,8 @@ class TodayController extends GetxController {
   final WorkoutRecorderService _recorder;
   final TodayDayKeyService _dayKey;
   final WearSegmentsService _wear;
+  final ProfileService _profile;
+  final CheckInsService _checkIns;
   final DateTime Function() _now;
 
   /// The day key of today when the page last looked; a page on that day
@@ -264,6 +272,15 @@ class TodayController extends GetxController {
   Worker? _newDay;
   Worker? _syncEnded;
   StreamSubscription<String>? _sleepChanges;
+  StreamSubscription<String>? _activityChanges;
+  StreamSubscription<String>? _checkInChanges;
+  StreamSubscription<void>? _profileChanges;
+
+  /// True when a confirmed edit queued one reload for this event-loop turn, so
+  /// a write that reports twice does not read the day twice.
+  bool _reloadScheduled = false;
+  final Set<String> _reloadDays = {};
+  bool _closed = false;
 
   /// The saved strap level at or below which the edges banner draws.
   static const int lowBatteryPercent = 20;
@@ -372,6 +389,7 @@ class TodayController extends GetxController {
 
   StreamSubscription<BandRadioState>? _radio;
   Timer? _clockTimer;
+
   /// The Bluetooth notice is opened once per app run, so a reload does not
   /// nag after the owner dismissed it.
   bool _bluetoothNoticeShown = false;
@@ -383,8 +401,9 @@ class TodayController extends GetxController {
   bool _syncEntryBusy = false;
 
   /// True when the last run threw instead of publishing an outcome, so the
-  /// page still shows its failed state.
-  bool _syncThrew = false;
+  /// page still shows its failed state. Observable: a thrown run changes no
+  /// served value, so only this marks the page for a redraw.
+  final RxBool _syncThrew = false.obs;
 
   @override
   void onInit() {
@@ -393,11 +412,15 @@ class TodayController extends GetxController {
     _newDay = ever<String>(_dayKey.today, _onNewDay);
     _syncEnded = ever<SyncRunSnapshot>(_sync.run, _onSyncRun);
     _sleepChanges = _sleep.changes.listen(_onSleepChanged);
+    _activityChanges = _activities.changes.listen(_onActivityChanged);
+    _checkInChanges = _checkIns.changes.listen(_onCheckInChanged);
+    _profileChanges = _profile.changes.listen((_) => _scheduleReload());
     unawaited(load());
   }
 
   @override
   void onClose() {
+    _closed = true;
     _newDay?.dispose();
     _syncEnded?.dispose();
     _generation++;
@@ -405,28 +428,83 @@ class TodayController extends GetxController {
     _clockTimer = null;
     unawaited(_radio?.cancel());
     unawaited(_sleepChanges?.cancel());
+    unawaited(_activityChanges?.cancel());
+    unawaited(_checkInChanges?.cancel());
+    unawaited(_profileChanges?.cancel());
     super.onClose();
   }
 
-  /// Sleep on the shown day changed: drop its cached bundle and read the day
+  /// Sleep on a day the page draws changed: drop its saved bundle and read
   /// again so the cards show the server's new totals.
-  void _onSleepChanged(String dayKey) {
+  void _onSleepChanged(String dayKey) => _reloadChangedDay(dayKey);
+
+  /// A workout on a day the page draws changed: the server recomputed that
+  /// day, its week and the dots, so read them again.
+  void _onActivityChanged(String dayKey) => _reloadChangedDay(dayKey);
+
+  /// Today's check-in changed. A past page has nothing to refresh unless it
+  /// is showing the day the answer belongs to.
+  void _onCheckInChanged(String dayKey) {
     if (dayKey != selectedDayKey.value && dayKey != dataDayKey) return;
-    unawaited(_reloadAfterSleepChange(dayKey));
+    _scheduleReload(changedDay: dayKey);
   }
 
-  Future<void> _reloadAfterSleepChange(String dayKey) async {
-    await _cache.delete(dayKey);
-    await load();
+  void _reloadChangedDay(String dayKey) {
+    if (!_affectsPage(dayKey)) return;
+    _scheduleReload(changedDay: dayKey);
   }
 
-  /// A run Today did not start (the shell's auto-connect, Strap, You) ended:
-  /// read the day again so the page shows what the run uploaded and the new
-  /// last sync time. A run Today started reloads at the end of [_runSync].
+  /// True when [dayKey] is the shown day, the day its data came from, or one
+  /// of the 29 dots and the load bars.
+  bool _affectsPage(String dayKey) {
+    final shown = selectedDayKey.value;
+    if (dayKey == shown || dayKey == dataDayKey) return true;
+    final first = shiftDayKey(shown, -(dotCount - 1));
+    return dayKey.compareTo(first) >= 0 && dayKey.compareTo(shown) <= 0;
+  }
+
+  /// Reads the page once for every burst of confirmed changes. The saved day
+  /// of each changed day is dropped first, so the read that follows cannot
+  /// answer with data from before the write.
+  void _scheduleReload({String? changedDay}) {
+    if (_closed) return;
+    if (changedDay != null) _reloadDays.add(changedDay);
+    if (_reloadScheduled) return;
+    _reloadScheduled = true;
+    // A timer turn, not a microtask: a write that reports through a broadcast
+    // stream can deliver one event per microtask, and every event in the same
+    // turn belongs to the same refresh.
+    Timer.run(() async {
+      _reloadScheduled = false;
+      if (_closed) return;
+      final days = {..._reloadDays};
+      _reloadDays.clear();
+      for (final day in days) {
+        await _cache.delete(day);
+      }
+      if (_closed) return;
+      await load();
+    });
+  }
+
+  /// A run Today did not start (the shell's auto-connect, Strap, You) ended.
+  /// Only an accepted upload can have changed the day; a failed or empty run
+  /// refreshes the phone's own facts and leaves the loaded cards in place.
   void _onSyncRun(SyncRunSnapshot run) {
     if (!run.hasEnded || _syncEntryBusy) return;
-    unawaited(load());
+    if (_runStoredData(run.outcome)) {
+      unawaited(load());
+      return;
+    }
+    unawaited(_refreshDeviceFacts());
   }
+
+  static bool _runStoredData(SyncRunOutcome? outcome) =>
+      outcome is SyncAccepted &&
+      (outcome.storedRows > 0 ||
+          outcome.partial ||
+          outcome.partialCodes.isNotEmpty ||
+          outcome.rejectedCodes.isNotEmpty);
 
   /// A new IST day: a page that showed the old today moves to the new one;
   /// a page on a past day stays on it.
@@ -451,6 +529,7 @@ class TodayController extends GetxController {
   /// the page's failed state.
   Future<void> load() async {
     final generation = ++_generation;
+    await _cache.bindAccount(_metrics.config.destination);
     status.value = LoadStatus.loading;
     bodyStatus.value = TodayBodyStatus.loading;
     day.value = null;
@@ -469,17 +548,9 @@ class TodayController extends GetxController {
 
     _listenToBluetooth();
 
-    final device = await Future.wait<Object?>([
-      _readBattery(),
-      _readLastSyncedAt(),
-      _readNewestSavedDay(),
-      _readBluetoothState(),
-    ]);
+    final facts = await _readDeviceFacts();
     if (generation != _generation) return;
-    batteryPercent.value = device[0] as int?;
-    lastSyncedAt.value = device[1] as DateTime?;
-    newestSavedDayKey.value = device[2] as String?;
-    bluetoothState.value = device[3] as BandRadioState?;
+    _applyDeviceFacts(facts);
     await _showBluetoothNoticeIfOff();
 
     final target = dataDayKey;
@@ -1233,7 +1304,7 @@ class TodayController extends GetxController {
 
   Future<void> _manualEntry({required bool fromBanner}) async {
     if (!_claimSyncEntry()) return;
-    _syncThrew = false;
+    _syncThrew.value = false;
     try {
       final outcome = fromBanner
           ? await runManualSyncPromptingBluetooth(_sync)
@@ -1248,13 +1319,19 @@ class TodayController extends GetxController {
           outcome.cause == SyncFailureCause.permissionMissing) {
         bluetoothState.value = BandRadioState.permissionMissing;
       }
-      await load();
+      // Only an upload the server stored changes the day. A failed pull and a
+      // run that found nothing new keep the kept day and read no route again.
+      if (_runStoredData(outcome)) {
+        await load();
+      } else {
+        await _refreshDeviceFacts();
+      }
     } catch (error) {
       // The service logs its own failures; this catch covers one thrown before
       // it published an outcome, so the page still draws its failed state.
-      _syncThrew = true;
+      _syncThrew.value = true;
       AppLogger.instance.log('Today sync failed', tag: 'today', error: error);
-      await load();
+      await _refreshDeviceFacts();
     } finally {
       _releaseSyncEntry();
     }
@@ -1375,7 +1452,7 @@ class TodayController extends GetxController {
   TodaySyncFailure? get syncFailed {
     final outcome = _sync.run.value.outcome;
     if (outcome is! SyncFailed) {
-      return _syncThrew ? TodaySyncFailure.other : null;
+      return _syncThrew.value ? TodaySyncFailure.other : null;
     }
     final failure = _band.snapshot.value.failure;
     if (failure == BandFailure.unreachable || failure == BandFailure.linkLost) {
@@ -1553,11 +1630,7 @@ class TodayController extends GetxController {
 
   void _logBundleFailure(String part, Object? error) {
     if (error == null) return;
-    AppLogger.instance.log(
-      'Today $part failed',
-      tag: 'today',
-      error: error,
-    );
+    AppLogger.instance.log('Today $part failed', tag: 'today', error: error);
   }
 
   Future<List<DayMetric>> _fetchRange(String dayKey) => _metrics.fetchRange(
@@ -1657,6 +1730,54 @@ class TodayController extends GetxController {
       );
       return null;
     }
+  }
+
+  /// The phone's own strap facts, read without a health request. A failed or
+  /// empty run still moves the last sync time and the battery.
+  Future<
+    ({
+      int? battery,
+      DateTime? lastSynced,
+      String? newestSaved,
+      BandRadioState? bluetooth,
+    })
+  >
+  _readDeviceFacts() async {
+    final values = await Future.wait<Object?>([
+      _readBattery(),
+      _readLastSyncedAt(),
+      _readNewestSavedDay(),
+      _readBluetoothState(),
+    ]);
+    return (
+      battery: values[0] as int?,
+      lastSynced: values[1] as DateTime?,
+      newestSaved: values[2] as String?,
+      bluetooth: values[3] as BandRadioState?,
+    );
+  }
+
+  void _applyDeviceFacts(
+    ({
+      int? battery,
+      DateTime? lastSynced,
+      String? newestSaved,
+      BandRadioState? bluetooth,
+    })
+    facts,
+  ) {
+    batteryPercent.value = facts.battery;
+    lastSyncedAt.value = facts.lastSynced;
+    newestSavedDayKey.value = facts.newestSaved;
+    bluetoothState.value = facts.bluetooth;
+  }
+
+  Future<void> _refreshDeviceFacts() async {
+    final generation = _generation;
+    final facts = await _readDeviceFacts();
+    if (generation != _generation) return;
+    _applyDeviceFacts(facts);
+    await _showBluetoothNoticeIfOff();
   }
 
   Future<int?> _readBattery() async {

@@ -1,4 +1,3 @@
-
 import '../../../../support/memory_asset_bundle.dart';
 
 import 'package:dio/dio.dart';
@@ -186,10 +185,7 @@ void main() {
       );
 
       expect(error, isA<ApiException>());
-      expect(
-        (error as ApiException).type,
-        ApiFailureType.serverError,
-      );
+      expect((error as ApiException).type, ApiFailureType.serverError);
     });
 
     test('401 does not fall back', () async {
@@ -209,10 +205,7 @@ void main() {
       );
 
       expect(error, isA<ApiException>());
-      expect(
-        (error as ApiException).type,
-        ApiFailureType.unauthorized,
-      );
+      expect((error as ApiException).type, ApiFailureType.unauthorized);
     });
   });
 
@@ -269,4 +262,3 @@ Future<Object> _thrown(Future<Object?> Function() call) async {
   }
   fail('expected the call to throw');
 }
-

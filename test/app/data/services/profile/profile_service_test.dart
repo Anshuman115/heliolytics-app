@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -60,6 +59,42 @@ void main() {
       'weightKg',
     });
     expect(decoded.values.every((v) => v == null), isTrue);
+  });
+
+  test('an accepted edit reports a change', () async {
+    final adapter = _RecordingAdapter(
+      (options, body) => ResponseBody.fromString('', 204),
+    );
+    final client = _client(adapter);
+    var changes = 0;
+    final subscription = client.changes.listen((_) => changes++);
+    addTearDown(subscription.cancel);
+
+    await client.submitProfile(const UserProfile());
+    await Future<void>.delayed(Duration.zero);
+
+    expect(changes, 1);
+  });
+
+  test('a refused edit reports no change', () async {
+    final adapter = _RecordingAdapter(
+      (options, body) => ResponseBody.fromString(
+        '{"error":{"code":"invalid_profile","message":"no"}}',
+        422,
+      ),
+    );
+    final client = _client(adapter);
+    var changes = 0;
+    final subscription = client.changes.listen((_) => changes++);
+    addTearDown(subscription.cancel);
+
+    await expectLater(
+      client.submitProfile(const UserProfile()),
+      throwsA(isA<ApiException>()),
+    );
+    await Future<void>.delayed(Duration.zero);
+
+    expect(changes, 0);
   });
 
   test('sends a date-only birth date and formula sex', () async {
@@ -241,32 +276,34 @@ void main() {
     });
   });
 
-  test('the extras write sends an unset level and the age default as null',
-      () async {
-    final adapter = _RecordingAdapter(
-      (options, body) => ResponseBody.fromString('', 204),
-    );
-    final client = _client(adapter);
+  test(
+    'the extras write sends an unset level and the age default as null',
+    () async {
+      final adapter = _RecordingAdapter(
+        (options, body) => ResponseBody.fromString('', 204),
+      );
+      final client = _client(adapter);
 
-    await client.submitProfileExtras(
-      activityLevel: null,
-      onBetaBlockers: false,
-      pregnant: false,
-      sleepNeedMin: null,
-    );
+      await client.submitProfileExtras(
+        activityLevel: null,
+        onBetaBlockers: false,
+        pregnant: false,
+        sleepNeedMin: null,
+      );
 
-    final decoded =
-        jsonDecode(utf8.decode(adapter.requests.single.body))
-            as Map<String, dynamic>;
-    expect(decoded.keys.toSet(), {
-      'activityLevel',
-      'onBetaBlockers',
-      'pregnant',
-      'sleepNeedMin',
-    });
-    expect(decoded['activityLevel'], isNull);
-    expect(decoded['sleepNeedMin'], isNull);
-  });
+      final decoded =
+          jsonDecode(utf8.decode(adapter.requests.single.body))
+              as Map<String, dynamic>;
+      expect(decoded.keys.toSet(), {
+        'activityLevel',
+        'onBetaBlockers',
+        'pregnant',
+        'sleepNeedMin',
+      });
+      expect(decoded['activityLevel'], isNull);
+      expect(decoded['sleepNeedMin'], isNull);
+    },
+  );
 
   test('a rejected extras write keeps the server message', () async {
     final adapter = _RecordingAdapter(
@@ -370,4 +407,3 @@ class _RecordingAdapter implements HttpClientAdapter {
   @override
   void close({bool force = false}) {}
 }
-

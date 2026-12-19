@@ -703,9 +703,12 @@ void main() {
       expect(controller.state, TodayPageState.goodMorning);
     });
 
-    test('Bluetooth on syncs and reloads', () async {
+    test('Bluetooth on syncs and reloads an accepted upload', () async {
       final fixture = TodayFixture();
       final controller = fixture.put();
+      when(
+        () => fixture.sync.manualSync(),
+      ).thenAnswer((_) async => const SyncAccepted(storedRows: 1));
       await controller.load();
       clearInteractions(fixture.sync);
       clearInteractions(fixture.metrics);
@@ -768,7 +771,7 @@ void main() {
       clearInteractions(fixture.sleepService);
       clearInteractions(fixture.cache);
 
-      fixture.sleepChanges!.add(yesterdayKey);
+      fixture.sleepChanges!.add(shiftDayKey(todayKey, -40));
       await pumpEventQueue();
 
       verifyNever(() => fixture.cache.delete(any()));
@@ -802,6 +805,178 @@ void main() {
 
       expect(fixture.sleepChanges!.hasListener, isFalse);
     });
+  });
+
+  group('confirmed edits', () {
+    TodayController listening(TodayFixture fixture) {
+      final controller = fixture.put()..onInit();
+      addTearDown(controller.onClose);
+      return controller;
+    }
+
+    test('a workout change drops the saved day and reads it once', () async {
+      final fixture = TodayFixture()
+        ..activityChanges = StreamController<String>.broadcast();
+      addTearDown(fixture.activityChanges!.close);
+      final controller = listening(fixture);
+      await pumpEventQueue();
+      clearInteractions(fixture.cache);
+      clearInteractions(fixture.activitiesService);
+      clearInteractions(fixture.metrics);
+
+      fixture.activityChanges!.add(todayKey);
+      await pumpEventQueue();
+
+      verify(() => fixture.cache.delete(todayKey)).called(1);
+      verify(() => fixture.activitiesService.fetchDay(todayKey)).called(1);
+      verify(
+        () => fixture.metrics.fetchRange(
+          from: any(named: 'from'),
+          to: any(named: 'to'),
+        ),
+      ).called(1);
+      expect(controller.status.value, LoadStatus.ready);
+    });
+
+    test('a workout change on a dotted day refreshes its range', () async {
+      final fixture = TodayFixture()
+        ..activityChanges = StreamController<String>.broadcast();
+      addTearDown(fixture.activityChanges!.close);
+      listening(fixture);
+      await pumpEventQueue();
+      clearInteractions(fixture.cache);
+      clearInteractions(fixture.activitiesService);
+      clearInteractions(fixture.metrics);
+
+      fixture.activityChanges!.add(yesterdayKey);
+      await pumpEventQueue();
+
+      verify(() => fixture.cache.delete(yesterdayKey)).called(1);
+      verify(
+        () => fixture.metrics.fetchRange(
+          from: any(named: 'from'),
+          to: any(named: 'to'),
+        ),
+      ).called(1);
+    });
+
+    test('a workout change outside the page is ignored', () async {
+      final fixture = TodayFixture()
+        ..activityChanges = StreamController<String>.broadcast();
+      addTearDown(fixture.activityChanges!.close);
+      listening(fixture);
+      await pumpEventQueue();
+      clearInteractions(fixture.cache);
+      clearInteractions(fixture.activitiesService);
+      clearInteractions(fixture.metrics);
+
+      fixture.activityChanges!.add(shiftDayKey(todayKey, -40));
+      await pumpEventQueue();
+
+      verifyNever(() => fixture.cache.delete(any()));
+      verifyNever(() => fixture.activitiesService.fetchDay(any()));
+      verifyNever(
+        () => fixture.metrics.fetchRange(
+          from: any(named: 'from'),
+          to: any(named: 'to'),
+        ),
+      );
+    });
+
+    test('a profile edit reloads the page once for a burst', () async {
+      final fixture = TodayFixture()
+        ..profileChanges = StreamController<void>.broadcast();
+      addTearDown(fixture.profileChanges!.close);
+      listening(fixture);
+      await pumpEventQueue();
+      clearInteractions(fixture.metrics);
+
+      fixture.profileChanges!
+        ..add(null)
+        ..add(null);
+      await pumpEventQueue();
+
+      verify(
+        () => fixture.metrics.fetchRange(
+          from: any(named: 'from'),
+          to: any(named: 'to'),
+        ),
+      ).called(1);
+    });
+
+    test('a check-in edit for today reloads the page once', () async {
+      final fixture = TodayFixture()
+        ..checkInChanges = StreamController<String>.broadcast();
+      addTearDown(fixture.checkInChanges!.close);
+      listening(fixture);
+      await pumpEventQueue();
+      clearInteractions(fixture.metrics);
+      clearInteractions(fixture.cache);
+
+      fixture.checkInChanges!.add(todayKey);
+      await pumpEventQueue();
+
+      verify(() => fixture.cache.delete(todayKey)).called(1);
+      verify(
+        () => fixture.metrics.fetchRange(
+          from: any(named: 'from'),
+          to: any(named: 'to'),
+        ),
+      ).called(1);
+    });
+
+    test('a confirmed sleep deletion clears the saved values', () async {
+      final saved = DayBundle(
+        day: dayMetric(savedKey, hrv: 45),
+        sleep: defaultSleep(),
+        activities: defaultActivities(),
+      );
+      final fixture = TodayFixture()
+        ..initialDayKey = savedKey
+        ..cachedBundles = {savedKey: saved}
+        ..sleepChanges = StreamController<String>.broadcast();
+      addTearDown(fixture.sleepChanges!.close);
+      final controller = listening(fixture);
+      await pumpEventQueue();
+      expect(controller.day.value?.hrvRmssd, 45);
+      expect(controller.mainSleep, isNotNull);
+
+      // The server confirmed the deletion: the night is gone and the saved
+      // day must not answer for it again.
+      fixture
+        ..sleep = null
+        ..cachedBundles = {};
+      clearInteractions(fixture.cache);
+      clearInteractions(fixture.sleepService);
+
+      fixture.sleepChanges!.add(savedKey);
+      await pumpEventQueue();
+
+      verify(() => fixture.cache.delete(savedKey)).called(1);
+      verify(() => fixture.sleepService.fetchDay(savedKey)).called(1);
+      expect(controller.mainSleep, isNull);
+      expect(controller.sleepDeleted, isFalse);
+      expect(controller.day.value?.hrvRmssd, 52);
+    });
+
+    test(
+      'a check-in edit for a day the page does not draw is ignored',
+      () async {
+        final fixture = TodayFixture()
+          ..checkInChanges = StreamController<String>.broadcast();
+        addTearDown(fixture.checkInChanges!.close);
+        listening(fixture);
+        await pumpEventQueue();
+        clearInteractions(fixture.metrics);
+        clearInteractions(fixture.cache);
+
+        fixture.checkInChanges!.add(shiftDayKey(todayKey, -40));
+        await pumpEventQueue();
+
+        verifyNever(() => fixture.cache.delete(any()));
+        verifyNever(() => fixture.metrics.fetchDay(any()));
+      },
+    );
   });
 
   group('deleted sleep', () {
@@ -1234,6 +1409,9 @@ void main() {
     test('a pull starts the strip sync and reloads the day', () async {
       final fixture = TodayFixture();
       final controller = fixture.put();
+      when(
+        () => fixture.sync.manualSync(),
+      ).thenAnswer((_) async => const SyncAccepted(storedRows: 1));
       await controller.load();
 
       await controller.pullToSync();
@@ -1502,7 +1680,41 @@ void main() {
       expect(controller.syncFailed, isNull);
     });
 
-    test('a sync the page did not start reloads the day when it ends', () async {
+    test(
+      'a sync the page did not start reloads the day when it ends',
+      () async {
+        final run = Rx(const SyncRunSnapshot());
+        final fixture = TodayFixture()
+          ..now = istAt(7, 50)
+          ..metric = ((key) => DayMetric(dayKey: key))
+          ..activities = []
+          ..sleep = null
+          ..lastSyncedAt = istAt(7, 42, day: 29)
+          ..syncRun = run;
+        final controller = fixture.put()..onInit();
+        addTearDown(controller.onClose);
+        await pumpEventQueue();
+        expect(controller.state, TodayPageState.waitingForSync);
+
+        fixture
+          ..lastSyncedAt = istAt(7, 49)
+          ..sleep = defaultSleep();
+        run.value = SyncRunSnapshot(
+          phase: SyncPhase.uploading,
+          progressPct: 90,
+          startedAt: istAt(7, 48),
+        );
+        await pumpEventQueue();
+        run.value = const SyncRunSnapshot(outcome: SyncAccepted(storedRows: 1));
+        await pumpEventQueue();
+
+        expect(controller.lastSyncedAt.value, istAt(7, 49));
+        expect(controller.mainSleep, isNotNull);
+        expect(controller.state, isNot(TodayPageState.waitingForSync));
+      },
+    );
+
+    test('an unchanged run moves the clock but reads no route', () async {
       final run = Rx(const SyncRunSnapshot());
       final fixture = TodayFixture()
         ..now = istAt(7, 50)
@@ -1514,11 +1726,11 @@ void main() {
       final controller = fixture.put()..onInit();
       addTearDown(controller.onClose);
       await pumpEventQueue();
-      expect(controller.state, TodayPageState.waitingForSync);
+      clearInteractions(fixture.metrics);
+      clearInteractions(fixture.sleepService);
+      clearInteractions(fixture.activitiesService);
 
-      fixture
-        ..lastSyncedAt = istAt(7, 49)
-        ..sleep = defaultSleep();
+      fixture.lastSyncedAt = istAt(7, 49);
       run.value = SyncRunSnapshot(
         phase: SyncPhase.uploading,
         progressPct: 90,
@@ -1529,8 +1741,15 @@ void main() {
       await pumpEventQueue();
 
       expect(controller.lastSyncedAt.value, istAt(7, 49));
-      expect(controller.mainSleep, isNotNull);
-      expect(controller.state, isNot(TodayPageState.waitingForSync));
+      verifyNever(() => fixture.metrics.fetchDay(any()));
+      verifyNever(
+        () => fixture.metrics.fetchRange(
+          from: any(named: 'from'),
+          to: any(named: 'to'),
+        ),
+      );
+      verifyNever(() => fixture.sleepService.fetchDay(any()));
+      verifyNever(() => fixture.activitiesService.fetchDay(any()));
     });
 
     test('retrying while a pull sync is running', () async {
@@ -1724,10 +1943,7 @@ void main() {
       final controller = fixture.put();
       await controller.load();
       when(() => fixture.sync.manualSync()).thenAnswer(
-        (_) async => const SyncFailed(
-          'Stopped',
-          cause: SyncFailureCause.other,
-        ),
+        (_) async => const SyncFailed('Stopped', cause: SyncFailureCause.other),
       );
 
       await controller.pullToSync();
@@ -1829,9 +2045,7 @@ void main() {
 
       expect(controller.missingVitalCount, 1);
       expect(
-        controller.vitals
-            .firstWhere((v) => v.vital == TodayVital.hrv)
-            .status,
+        controller.vitals.firstWhere((v) => v.vital == TodayVital.hrv).status,
         TodayVitalStatus.missing,
       );
       expect(controller.day.value?.restingHr, 54);
@@ -1854,15 +2068,11 @@ void main() {
 
       expect(controller.missingVitalCount, 3);
       expect(
-        controller.vitals
-            .firstWhere((v) => v.vital == TodayVital.hrv)
-            .value,
+        controller.vitals.firstWhere((v) => v.vital == TodayVital.hrv).value,
         '45',
       );
       expect(
-        controller.vitals
-            .firstWhere((v) => v.vital == TodayVital.spo2)
-            .value,
+        controller.vitals.firstWhere((v) => v.vital == TodayVital.spo2).value,
         '96',
       );
     });
@@ -1887,10 +2097,8 @@ void main() {
 
     test('midnight rollover loads the new day only', () async {
       final fixture = TodayFixture()
-        ..metric = (key) => dayMetric(
-          key,
-          steps: key == '2026-12-01' ? 1200 : 11240,
-        );
+        ..metric = (key) =>
+            dayMetric(key, steps: key == '2026-12-01' ? 1200 : 11240);
       final controller = fixture.put()..onInit();
       addTearDown(controller.onClose);
       await pumpEventQueue();
@@ -1913,14 +2121,18 @@ void main() {
       expect(controller.day.value?.hrvRmssd, 52);
       clearInteractions(fixture.cache);
       fixture.metric = (key) => dayMetric(key, hrv: 61, steps: 12000);
+      when(
+        () => fixture.sync.manualSync(),
+      ).thenAnswer((_) async => const SyncAccepted(storedRows: 1));
 
       await controller.retrySync();
 
       expect(controller.day.value?.hrvRmssd, 61);
       expect(controller.day.value?.steps, 12000);
       expect(controller.missingVitalCount, 0);
-      final written =
-          verify(() => fixture.cache.write(todayKey, captureAny())).captured;
+      final written = verify(
+        () => fixture.cache.write(todayKey, captureAny()),
+      ).captured;
       expect(written, hasLength(1));
       expect((written.single as DayBundle).day?.hrvRmssd, 61);
     });
@@ -1952,8 +2164,9 @@ void main() {
 
       expect(controller.day.value?.hrvRmssd, 61);
       expect(controller.day.value?.steps, 12000);
-      final written =
-          verify(() => fixture.cache.write(todayKey, captureAny())).captured;
+      final written = verify(
+        () => fixture.cache.write(todayKey, captureAny()),
+      ).captured;
       expect(written, hasLength(1));
       expect((written.single as DayBundle).day?.hrvRmssd, 61);
     });

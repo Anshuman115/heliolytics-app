@@ -102,6 +102,42 @@ void main() {
       await _service(dio).save(_dayKey, 5);
     });
 
+    test('an accepted save reports the day it changed', () async {
+      final dio = _dio();
+      DioAdapter(dio: dio).onPut(
+        '$_baseUrl/api/check-ins/$_dayKey',
+        (server) => server.reply(200, {'dayKey': _dayKey}),
+        data: utf8.encode(jsonEncode({'score': 5})),
+      );
+      final service = _service(dio);
+      final changed = <String>[];
+      final subscription = service.changes.listen(changed.add);
+      addTearDown(subscription.cancel);
+
+      await service.save(_dayKey, 5);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(changed, [_dayKey]);
+    });
+
+    test('a failed save reports no change', () async {
+      final dio = _dio();
+      DioAdapter(dio: dio).onPut(
+        '$_baseUrl/api/check-ins/$_dayKey',
+        (server) => server.reply(500, null),
+        data: Matchers.any,
+      );
+      final service = _service(dio);
+      final changed = <String>[];
+      final subscription = service.changes.listen(changed.add);
+      addTearDown(subscription.cancel);
+
+      await expectLater(service.save(_dayKey, 5), throwsA(isA<ApiException>()));
+      await Future<void>.delayed(Duration.zero);
+
+      expect(changed, isEmpty);
+    });
+
     test('a failed save reports the server error', () async {
       final dio = _dio();
       DioAdapter(dio: dio).onPut(

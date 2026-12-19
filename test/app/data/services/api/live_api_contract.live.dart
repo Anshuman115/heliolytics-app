@@ -51,11 +51,7 @@ void main() {
   final origin = policy.parseOrigin(_url);
   final transportDio = Dio(BaseOptions(validateStatus: (_) => true));
   final config = ApiConfig.parse(_url, _apiKey);
-  final coverageSync = SyncService(
-    config,
-    dio: transportDio,
-    policy: policy,
-  );
+  final coverageSync = SyncService(config, dio: transportDio, policy: policy);
   final key = ApiKey.parsePhone(_apiKey);
 
   test('a signed GET with a fresh nonce is accepted', () async {

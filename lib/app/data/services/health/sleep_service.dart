@@ -13,6 +13,7 @@ import 'package:heliolytics/app/data/models/strap_wake_alarm.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/api_path.dart';
 import 'package:heliolytics/app/data/services/api/api_service.dart';
+import 'package:heliolytics/app/data/services/api/read_requests.dart';
 
 /// Sleep days from `GET /api/sleep`, the sleep plan from
 /// `GET /api/sleep-plan`, which the wake time sheet writes back, one night's
@@ -45,8 +46,10 @@ class SleepService extends ApiService {
   /// an undo or a restore lands, so open pages can read that day again.
   Stream<String> get changes => _changes.stream;
 
-  /// Reports a change on [dayKey] for writes that do not answer with it.
+  /// Reports a change on [dayKey] for writes that do not answer with it. A
+  /// read already in flight before the write cannot answer for the new data.
   void markChanged(String dayKey) {
+    ReadRequests.instance.invalidate();
     if (_changes.isClosed) return;
     _changes.add(dayKey);
   }

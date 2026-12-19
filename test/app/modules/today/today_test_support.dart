@@ -6,6 +6,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/utils/stress_zones.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
+import 'package:heliolytics/app/data/models/api_config.dart';
 import 'package:heliolytics/app/data/models/day_bundle.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
@@ -26,6 +27,7 @@ import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/app/today_day_key_service.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
+import 'package:heliolytics/app/data/services/health/check_ins_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_bundle_cache_storage.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
@@ -34,6 +36,7 @@ import 'package:heliolytics/app/data/services/health/steps_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/data/services/health/week_summary_service.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
+import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/storage/today_layout_storage.dart';
 import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
@@ -273,6 +276,10 @@ class MockBand extends Mock implements BandSessionService {}
 
 class MockWear extends Mock implements WearSegmentsService {}
 
+class MockCheckIns extends Mock implements CheckInsService {}
+
+class MockProfile extends Mock implements ProfileService {}
+
 class MockSync extends Mock implements SyncOrchestratorService {}
 
 class MockCache extends Mock implements DailyBundleCacheStorage {}
@@ -339,6 +346,9 @@ class TodayFixture {
   DayBundle? cachedBundle;
   StreamController<BandRadioState>? radio;
   StreamController<String>? sleepChanges;
+  StreamController<String>? activityChanges;
+  StreamController<String>? checkInChanges;
+  StreamController<void>? profileChanges;
   final MockMetrics metrics = MockMetrics();
   final MockSleep sleepService = MockSleep();
   final MockActivities activitiesService = MockActivities();
@@ -349,6 +359,8 @@ class TodayFixture {
   final MockBand band = MockBand();
   final MockSync sync = MockSync();
   final MockWear wearService = MockWear();
+  final MockCheckIns checkIns = MockCheckIns();
+  final MockProfile profile = MockProfile();
 
   /// Real services for a route test that drives the actual sync stack; the
   /// mocks above stay for tests that only need the page's wiring.
@@ -455,6 +467,13 @@ class TodayFixture {
       () => band.batteryStatus,
     ).thenReturn(Rxn<StrapBatteryStatus>(batteryStatus));
     when(() => cache.newestDayKey()).thenAnswer((_) async => newestSaved);
+    when(() => metrics.config).thenReturn(
+      ApiConfig.parse(
+        'https://example.test',
+        'phone.000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f',
+      ),
+    );
+    when(() => cache.bindAccount(any())).thenAnswer((_) async {});
     when(() => cache.read(any())).thenAnswer((invocation) async {
       final key = invocation.positionalArguments.first as String;
       return cachedBundles[key] ?? (key == savedKey ? cachedBundle : null);
@@ -464,6 +483,15 @@ class TodayFixture {
     when(
       () => sleepService.changes,
     ).thenAnswer((_) => sleepChanges?.stream ?? const Stream<String>.empty());
+    when(() => activitiesService.changes).thenAnswer(
+      (_) => activityChanges?.stream ?? const Stream<String>.empty(),
+    );
+    when(
+      () => checkIns.changes,
+    ).thenAnswer((_) => checkInChanges?.stream ?? const Stream<String>.empty());
+    when(
+      () => profile.changes,
+    ).thenAnswer((_) => profileChanges?.stream ?? const Stream<void>.empty());
     when(() => band.bluetoothState()).thenAnswer((_) async => bluetooth!);
     when(() => band.connectPhase).thenReturn(Rxn<BandConnectPhase?>(null));
     when(
@@ -523,6 +551,8 @@ class TodayFixture {
       recorder: recorder,
       dayKey: dayKeyService,
       wear: wearService,
+      profile: profile,
+      checkIns: checkIns,
       initialDayKey: initialDayKey,
       now: () => _now,
     );

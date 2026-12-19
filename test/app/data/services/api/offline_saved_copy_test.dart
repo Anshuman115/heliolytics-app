@@ -28,6 +28,8 @@ const _fixtureAsset = 'assets/fixtures/routes/daily-metrics.json';
 const _demoAsset = 'assets/fixtures/demo/daily-metrics.json';
 const _apiKey =
     'phone.000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
+const _otherKey =
+    'phone.ff0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
 
 void main() {
   late ConnectivityState connectivity;
@@ -182,6 +184,49 @@ void main() {
       },
     );
 
+    test('the same account still reads its saved copy offline', () async {
+      _replyDay(adapter);
+      await _service(dio).fetchDay(_day);
+
+      _goOffline(dio);
+      final saved = await _service(dio).fetchDay(_day);
+
+      expect(saved!.steps, 4321);
+      expect(connectivity.offline.value, isTrue);
+    });
+
+    test('another account never reads the first account saved copy', () async {
+      _replyDay(adapter);
+      await _service(dio).fetchDay(_day);
+
+      final restarted = Dio(BaseOptions(validateStatus: (_) => true));
+      _goOffline(restarted);
+      final other = DailyMetricsService(
+        ApiConfig.parse(_baseUrl, _otherKey),
+        dio: restarted,
+        signer: _fixedSigner(),
+      );
+      final error = await _thrown(() => other.fetchDay(_day));
+      expect(error, isA<DioException>());
+
+      _goOffline(dio);
+      final error2 = await _thrown(() => _service(dio).fetchDay(_day));
+      expect(error2, isA<DioException>());
+    });
+
+    test('no request carries an account header', () async {
+      _replyDay(adapter);
+      await _service(dio).fetchDay(_day);
+
+      expect(adapter.history, isNotEmpty);
+      for (final request in adapter.history) {
+        final names = (request.request.headers ?? {}).keys.map(
+          (k) => k.toLowerCase(),
+        );
+        expect(names, isNot(contains('x-heliolytics-account')));
+      }
+    });
+
     test('writes are never cached', () async {
       for (final method in ['POST', 'PUT', 'PATCH', 'DELETE']) {
         final writeDio = Dio(BaseOptions(validateStatus: (_) => true));
@@ -198,9 +243,7 @@ void main() {
         await service.send(_write(method));
 
         _goOffline(writeDio);
-        final error = await _thrown(
-          () => service.send(_write(method)),
-        );
+        final error = await _thrown(() => service.send(_write(method)));
 
         expect(error, isA<DioException>(), reason: method);
         expect(
@@ -321,4 +364,3 @@ class _OfflineAdapter implements HttpClientAdapter {
   @override
   void close({bool force = false}) {}
 }
-
