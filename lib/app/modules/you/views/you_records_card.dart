@@ -23,11 +23,11 @@ class YouRecordsCard extends StatelessWidget {
     return TdCard(
       padding: const EdgeInsets.symmetric(
         horizontal: TdSize.sp16,
-        vertical: TdSize.sp11,
+        vertical: TdSize.sp15,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: TdSize.sp8,
+        spacing: TdSize.sp12,
         children: [
           _Caption(),
           if (status == LoadStatus.loading)
@@ -91,7 +91,7 @@ class _Loaded extends StatelessWidget {
     final loadDay = controller.maxLoadDay;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: TdSize.sp8,
+      spacing: TdSize.sp12,
       children: [
         Row(
           spacing: TdSize.sp8,
@@ -173,7 +173,7 @@ class _Tile extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: TdSize.sp10,
-        vertical: TdSize.sp8,
+        vertical: TdSize.sp12,
       ),
       decoration: BoxDecoration(
         color: colors.well,

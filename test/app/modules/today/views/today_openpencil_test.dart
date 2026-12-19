@@ -188,6 +188,8 @@ void main() {
     '22-all-metrics-entry': () => _screen(openPencilGoodMorning()),
     // A failed sync keeps the populated day under its banner.
     '24-sync-failed-kept-day': () => _screen(openPencilSyncFailedKeptDay()),
+    // The approved roomier supporting cards (Sleep, Load, Body, Stress, Day).
+    '25-roomier-cards': () => _screen(openPencilGoodMorning()),
   });
   screenCaptureTests('today/check-in', {
     '00-how-do-you-feel': () =>

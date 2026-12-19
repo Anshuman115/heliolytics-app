@@ -25,6 +25,7 @@ class TdSignal extends StatelessWidget {
     this.tone = SignalTone.normal,
     this.size = SignalSize.regular,
     this.faded = false,
+    this.roomy = false,
     this.outlineColor,
   });
 
@@ -36,6 +37,10 @@ class TdSignal extends StatelessWidget {
   /// Draws the value in `dim`: the stale page shows readings it cannot vouch
   /// for without hiding them.
   final bool faded;
+
+  /// Compact tile with the roomier 11 px top and 10 px bottom padding that the
+  /// Today Body card draws (49 px tile).
+  final bool roomy;
 
   /// Draws [SignalTone.missing] as a solid 1 px outline in this colour, in
   /// place of the dashed edge the component draws by default.
@@ -53,11 +58,11 @@ class TdSignal extends StatelessWidget {
     final accent = tone == SignalTone.accent;
     final missing = tone == SignalTone.missing;
     final padding = compact
-        ? const EdgeInsets.fromLTRB(
+        ? EdgeInsets.fromLTRB(
             TdSize.sp8,
+            roomy ? TdSize.sp11 : TdSize.sp7,
             TdSize.sp7,
-            TdSize.sp7,
-            TdSize.sp6,
+            roomy ? TdSize.sp10 : TdSize.sp6,
           )
         : const EdgeInsets.fromLTRB(
             TdSize.sp10,

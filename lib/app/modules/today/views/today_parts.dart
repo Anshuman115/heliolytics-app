@@ -72,6 +72,12 @@ Widget todayHeroNumber(String text, {double size = TdSize.fsDisplaySm}) {
 /// A card surface of the page: the card fill, the card radius and its
 /// padding.
 class TodayCard extends StatelessWidget {
+  /// The roomier supporting-card gap between the title row and the content.
+  static const double supportingGap = TdSize.sp9;
+
+  /// Supporting-card vertical padding for the 14 px-side cards.
+  static const double supportingVertical = TdSize.sp14;
+
   const TodayCard({
     super.key,
     required this.children,
@@ -81,6 +87,7 @@ class TodayCard extends StatelessWidget {
     ),
     this.gap = TdSize.sp5,
     this.height,
+    this.minHeight,
     this.spaceBetween = false,
     this.stretch = true,
     this.radius = TdSize.rCard,
@@ -90,6 +97,9 @@ class TodayCard extends StatelessWidget {
   final EdgeInsets padding;
   final double gap;
   final double? height;
+
+  /// A floor instead of a fixed height: the card grows with larger text.
+  final double? minHeight;
   final bool spaceBetween;
 
   /// Fills the card's width; false lets each child keep its own width.
@@ -101,6 +111,9 @@ class TodayCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       height: height,
+      constraints: minHeight == null
+          ? null
+          : BoxConstraints(minHeight: minHeight!),
       padding: padding,
       decoration: BoxDecoration(
         color: context.td.card,
@@ -283,8 +296,8 @@ class TodayActivityRow extends StatelessWidget {
     final distance = family == SportFamily.distance
         ? activity.distanceM
         : null;
-    final row = SizedBox(
-      height: TdSize.sp24 + TdSize.sp1,
+    final row = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: TdSize.sp24 + TdSize.sp1),
       child: Row(
         spacing: TdSize.sp8,
         children: [
@@ -342,7 +355,6 @@ class TodayActivityRow extends StatelessWidget {
       child: row,
     );
   }
-
 }
 
 /// The day without a workout: what the strap is doing about it and the entry
@@ -478,4 +490,3 @@ class TodayAllHiddenCard extends StatelessWidget {
     );
   }
 }
-

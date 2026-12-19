@@ -35,9 +35,10 @@ class TodayStressCard extends StatelessWidget {
     }
     return TodayCard(
       padding: const EdgeInsets.symmetric(
-        vertical: TdSize.sp9,
+        vertical: TdSize.sp13,
         horizontal: TdSize.sp14,
       ),
+      gap: TodayCard.supportingGap,
       children: [
         SizedBox(
           height: TdSize.sp15,

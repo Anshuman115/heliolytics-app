@@ -224,9 +224,9 @@ class TrendStats extends StatelessWidget {
             child: Container(
               height: large
                   ? TdSize.sp40 + TdSize.sp18
-                  : TdSize.sp40 + TdSize.sp10,
+                  : TdSize.sp40 + TdSize.sp22,
               padding: EdgeInsets.symmetric(
-                vertical: large ? TdSize.sp9 : TdSize.sp8,
+                vertical: large ? TdSize.sp9 : TdSize.sp12,
                 horizontal: TdSize.sp10,
               ),
               decoration: BoxDecoration(
@@ -235,7 +235,7 @@ class TrendStats extends StatelessWidget {
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: large ? TdSize.sp2 : TdSize.sp1,
+                spacing: large ? TdSize.sp2 : TdSize.sp5,
                 children: [
                   Text(
                     label,
@@ -346,7 +346,7 @@ class TrendChartCard extends StatelessWidget {
     final band = bandLabel;
     return TdCard(
       padding: const EdgeInsets.symmetric(
-        vertical: TdSize.sp14,
+        vertical: TdSize.sp18,
         horizontal: TdSize.sp20,
       ),
       child: Column(

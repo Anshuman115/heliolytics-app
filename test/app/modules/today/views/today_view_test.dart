@@ -144,6 +144,35 @@ void main() {
   setUpAll(loadOpenPencilFonts);
   tearDown(resetGetx);
 
+  testWidgets('the roomier supporting cards fit 360 px at 1.3x text', (
+    tester,
+  ) async {
+    const size = Size(360, 760);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = size;
+    addTearDown(tester.view.reset);
+    Get.put(openPencilGoodMorning().put());
+    addTearDown(() => Get.delete<TodayController>(force: true));
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: const TextScaler.linear(1.3)),
+          child: child!,
+        ),
+        home: SizedBox.fromSize(
+          size: size,
+          child: themed(TdMode.light, TdDayState.on, const TodayView()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('SLEEP'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a Push day draws the good morning page', (tester) async {
     await _pump(tester, openPencilGoodMorning());
 
@@ -316,6 +345,7 @@ void main() {
       tester,
       openPencilNoActivities(),
       onOpenActivity: () => opened = true,
+      size: const Size(360, 900),
     );
 
     await tester.tap(find.text('Add'));

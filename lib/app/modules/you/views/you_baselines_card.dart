@@ -44,11 +44,11 @@ class YouBaselinesCard extends StatelessWidget {
     return TdCard(
       padding: const EdgeInsets.symmetric(
         horizontal: TdSize.sp16,
-        vertical: TdSize.sp11,
+        vertical: TdSize.sp15,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: TdSize.sp7,
+        spacing: TdSize.sp11,
         children: [
           Row(
             children: [

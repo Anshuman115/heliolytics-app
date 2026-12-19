@@ -50,6 +50,11 @@ class TodayBodyCard extends StatelessWidget {
     final td = context.td;
     return TodayCard(
       height: height,
+      padding: const EdgeInsets.symmetric(
+        vertical: TodayCard.supportingVertical,
+        horizontal: TdSize.sp14,
+      ),
+      gap: TodayCard.supportingGap,
       children: [
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -73,6 +78,7 @@ class TodayBodyCard extends StatelessWidget {
               Expanded(
                 child: TdSignal(
                   size: SignalSize.compact,
+                  roomy: true,
                   label: TodayCopy.vitalLabel(vital.vital.name),
                   value: _value(vital),
                   faded: stale,

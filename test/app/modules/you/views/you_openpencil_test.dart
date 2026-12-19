@@ -16,6 +16,8 @@ void main() {
   screenCaptureTests('you-settings/you', {
     'loaded': () =>
         _screen(YouFixture.loaded(syncedAgo: const Duration(minutes: 12))),
+    'roomier-cards': () =>
+        _screen(YouFixture.loaded(syncedAgo: const Duration(minutes: 12))),
     'profile-empty': () => _screen(
       YouFixture.profileEmpty(syncedAgo: const Duration(minutes: 12)),
     ),
