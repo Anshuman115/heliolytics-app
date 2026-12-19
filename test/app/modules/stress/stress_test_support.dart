@@ -300,6 +300,20 @@ class StressFixture {
     ),
   );
 
+  /// The calm day with the latest reading set to [value].
+  factory StressFixture.latest(int value) => StressFixture._(
+    summary: StressDaySummary(
+      dayKey: stressDayKey,
+      average: value.toDouble(),
+      latestAt: _latestAt(),
+      latestValue: value.toDouble(),
+      halfHours: _halfHours(_calmHeights),
+      wholeDay: _breakdown(214, 96, 12),
+      duringSleep: _breakdown(92, 8, 0),
+      sleep: _sleep(),
+    ),
+  );
+
   /// A full day without stress samples in the night.
   factory StressFixture.noSleepStress() => StressFixture._(
     note: 'calm day',
