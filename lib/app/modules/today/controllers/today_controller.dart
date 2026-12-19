@@ -7,6 +7,7 @@ import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
+import 'package:heliolytics/app/core/sync/manual_sync_prompt.dart';
 import 'package:heliolytics/app/core/utils/stress_zones.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/day_bundle.dart';
@@ -76,7 +77,6 @@ enum TodayPageState {
   waitingForSync,
   retrying,
   syncFailed,
-  strapNotConnected,
 }
 
 /// The ten strap chip states OpenPencil draws (`today/stuck-sync` 04).
@@ -486,7 +486,7 @@ class TodayController extends GetxController {
     final notes = _fetchNotes(target);
     final bands = _fetchNormal(target);
     final range = _fetchRange(target);
-    final bundle = _fetchBundle(target);
+    final bundle = _fetchBundle(target, generation);
     final stress = _fetchStress(target, generation);
     final planRead = _fetchPlan();
     final momentReads = _loadMoments(target, generation);
@@ -618,9 +618,10 @@ class TodayController extends GetxController {
   /// phone banners (in the Evening the offline notice carries the saved plan
   /// and draws before the day's emptiness; the morning one carries Retry),
   /// then the day's emptiness, then staleness, then the low battery banner,
-  /// then the past selection, then the clock's Evening layout, then the body
-  /// card's own load, then the recovery, sleep, body and activity states, and
-  /// last the verdict's morning variant.
+  /// then a failed sync's banner over the kept day, then the past selection,
+  /// then the clock's Evening layout, then the body card's own load, then the
+  /// recovery, sleep, body and activity states, and last the verdict's
+  /// morning variant.
   TodayPageState get state => _state(edges: true);
 
   /// The page under the phone banners: the same list without the offline and
@@ -648,13 +649,10 @@ class TodayController extends GetxController {
     if (edges && offline) return TodayPageState.offline;
     if (isStale) return TodayPageState.stale;
     if (edges && batteryLow) return TodayPageState.batteryLow;
-    if (isTodaySelected) {
-      if (syncFailed != null) {
-        return syncFailed == TodaySyncFailure.outOfRange
-            ? TodayPageState.strapNotConnected
-            : TodayPageState.syncFailed;
-      }
-      if (syncRunning && nightAhead) return TodayPageState.retrying;
+    // A failed pull or strap sync keeps the saved day on screen under the
+    // banner; a refresh in flight keeps it there too, with the progress strip.
+    if (isTodaySelected && syncFailed != null) {
+      return TodayPageState.syncFailed;
     }
     if (!isTodaySelected) return TodayPageState.pastDaySelected;
     final phase = eveningPhase;
@@ -1160,37 +1158,10 @@ class TodayController extends GetxController {
   }
 
   /// Runs the one manual sync policy: pull-to-refresh, Sync now and Retry.
-  /// Bluetooth off opens the existing dialog; the request then resumes once
-  /// when Bluetooth is on. The entry is claimed before the run is asked for,
-  /// so a second pull or tap while it is in flight does nothing.
-  Future<void> syncNow() async {
-    if (!_claimSyncEntry()) return;
-    _syncThrew = false;
-    try {
-      final outcome = await _sync.manualSync();
-      if (outcome is SyncFailed &&
-          outcome.cause == SyncFailureCause.bluetoothOff) {
-        bluetoothState.value = BandRadioState.off;
-        bluetoothPromptOpen.value = true;
-        return;
-      }
-      if (outcome is SyncFailed &&
-          outcome.cause == SyncFailureCause.permissionMissing) {
-        bluetoothState.value = BandRadioState.permissionMissing;
-        await load();
-        return;
-      }
-      await load();
-    } catch (error) {
-      // The service logs its own failures; this catch covers one thrown before
-      // it published an outcome, so the page still draws its failed state.
-      _syncThrew = true;
-      AppLogger.instance.log('Today sync failed', tag: 'today', error: error);
-      await load();
-    } finally {
-      _releaseSyncEntry();
-    }
-  }
+  /// Bluetooth off opens the Today dialog; the request then resumes once when
+  /// Bluetooth is on. The entry is claimed before the run is asked for, so a
+  /// second pull or tap while it is in flight does nothing.
+  Future<void> syncNow() => _manualEntry(fromBanner: false);
 
   /// Starts the same sync the strip's Sync now button runs.
   Future<void> pullToSync() => syncNow();
@@ -1256,8 +1227,38 @@ class TodayController extends GetxController {
     }
   }
 
-  /// Retries a stopped sync through the same entry.
-  Future<void> retrySync() => syncNow();
+  /// Retries a stopped sync. The banner uses the shared manual prompt, so a
+  /// radio that is off opens the same dialog every other manual entry uses.
+  Future<void> retrySync() => _manualEntry(fromBanner: true);
+
+  Future<void> _manualEntry({required bool fromBanner}) async {
+    if (!_claimSyncEntry()) return;
+    _syncThrew = false;
+    try {
+      final outcome = fromBanner
+          ? await runManualSyncPromptingBluetooth(_sync)
+          : await _sync.manualSync();
+      if (outcome is SyncFailed &&
+          outcome.cause == SyncFailureCause.bluetoothOff) {
+        bluetoothState.value = BandRadioState.off;
+        if (!fromBanner) bluetoothPromptOpen.value = true;
+        return;
+      }
+      if (outcome is SyncFailed &&
+          outcome.cause == SyncFailureCause.permissionMissing) {
+        bluetoothState.value = BandRadioState.permissionMissing;
+      }
+      await load();
+    } catch (error) {
+      // The service logs its own failures; this catch covers one thrown before
+      // it published an outcome, so the page still draws its failed state.
+      _syncThrew = true;
+      AppLogger.instance.log('Today sync failed', tag: 'today', error: error);
+      await load();
+    } finally {
+      _releaseSyncEntry();
+    }
+  }
 
   /// True when today has not synced its last night yet and no night is served.
   bool get _waitingForLastNight =>
@@ -1494,24 +1495,69 @@ class TodayController extends GetxController {
     unawaited(future.then((_) {}, onError: (Object _) {}));
   }
 
-  Future<DayBundle> _fetchBundle(String dayKey) async {
+  /// Reads the day's three parts. A closed day answers from its saved copy; a
+  /// part that fails keeps the saved one instead of blanking the page. A live
+  /// read replaces the saved day only once every part is confirmed.
+  Future<DayBundle> _fetchBundle(String dayKey, int generation) async {
     final finalDay = isFinalDayKey(dayKey, now: _now());
-    if (finalDay) {
-      final cached = await _cache.read(dayKey);
-      if (cached != null) return cached;
+    final saved = await _cache.read(dayKey);
+    if (finalDay && saved != null) return saved;
+    final dayRead = _readPart(() => _metrics.fetchDay(dayKey));
+    final sleepRead = _readPart(() => _sleep.fetchDay(dayKey));
+    final activitiesRead = _readPart(() => _activities.fetchDay(dayKey));
+    final day = await dayRead;
+    final sleep = await sleepRead;
+    final activities = await activitiesRead;
+    // A refused key is the phone's problem to fix, not a day to paper over.
+    for (final error in [day.error, sleep.error, activities.error]) {
+      if (error is ApiException &&
+          (error.type == ApiFailureType.unauthorized ||
+              error.type == ApiFailureType.forbidden)) {
+        throw error;
+      }
     }
-    final responses = await Future.wait<Object?>([
-      _metrics.fetchDay(dayKey),
-      _sleep.fetchDay(dayKey),
-      _activities.fetchDay(dayKey),
-    ], eagerError: true);
+    if (day.error != null && sleep.error != null && activities.error != null) {
+      if (saved == null) throw day.error!;
+      return saved;
+    }
+    _logBundleFailure('day', day.error);
+    _logBundleFailure('sleep', sleep.error);
+    _logBundleFailure('activities', activities.error);
     final bundle = DayBundle(
-      day: responses[0] as DayMetric?,
-      sleep: responses[1] as SleepDay?,
-      activities: responses[2] as List<ActivityMetric>,
+      day: day.error == null ? day.value : saved?.day,
+      sleep: sleep.error == null ? sleep.value : saved?.sleep,
+      activities: activities.error == null
+          ? activities.value!
+          : saved?.activities ?? const [],
     );
-    if (finalDay) await _cache.write(dayKey, bundle);
+    // A newer load owns the page; a late older response never overwrites the
+    // saved copy. A part that failed is not written as if it were confirmed.
+    final complete =
+        day.error == null && sleep.error == null && activities.error == null;
+    if (complete && generation == _generation) {
+      await _cache.write(dayKey, bundle);
+    }
     return bundle;
+  }
+
+  /// One part of a day bundle: its value, or the error that stopped it.
+  Future<({T? value, Object? error})> _readPart<T>(
+    Future<T> Function() read,
+  ) async {
+    try {
+      return (value: await read(), error: null);
+    } catch (error) {
+      return (value: null, error: error);
+    }
+  }
+
+  void _logBundleFailure(String part, Object? error) {
+    if (error == null) return;
+    AppLogger.instance.log(
+      'Today $part failed',
+      tag: 'today',
+      error: error,
+    );
   }
 
   Future<List<DayMetric>> _fetchRange(String dayKey) => _metrics.fetchRange(

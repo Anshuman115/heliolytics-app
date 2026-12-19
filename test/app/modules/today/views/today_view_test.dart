@@ -14,6 +14,7 @@ import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/models/check_in.dart';
 import 'package:heliolytics/app/data/models/day_bundle.dart';
+import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/deleted_sleep.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/nudges.dart';
@@ -1164,7 +1165,80 @@ void main() {
     await tester.pump();
 
     expect(fixture.controller.syncFailed, TodaySyncFailure.other);
-    expect(find.text(TodayCopy.syncFailed), findsOneWidget);
+    expect(find.text(TodayCopy.couldNotSync), findsOneWidget);
+  });
+
+  group('kept day on failure', () {
+    testWidgets('night-gated vitals keep their waiting cell', (tester) async {
+      final fixture = TodayFixture()
+        ..metric = (
+          (key) => dayMetric(
+            key,
+            hrv: null,
+            restingHr: null,
+            temp: null,
+            breath: null,
+          )
+        );
+      await _pump(tester, fixture);
+
+      expect(find.text('\u2014'), findsNWidgets(4));
+      expect(find.text('97%'), findsOneWidget);
+      expect(find.text('4 missing'), findsOneWidget);
+      expect(find.text("Couldn't sync"), findsNothing);
+      expect(find.text('RECOVERY'), findsOneWidget);
+    });
+
+    testWidgets('a cold offline restart draws the saved day', (tester) async {
+      final fixture = TodayFixture()
+        ..offline = true
+        ..failing = true
+        ..newestSaved = todayKey
+        ..cachedBundles = {
+          todayKey: DayBundle(
+            day: dayMetric(todayKey),
+            sleep: defaultSleep(),
+            activities: defaultActivities(),
+          ),
+        };
+      await _pump(tester, fixture);
+
+      expect(find.text(TodayCopy.showingSavedDay), findsOneWidget);
+      expect(find.text('52'), findsOneWidget);
+      expect(find.text('54'), findsOneWidget);
+      expect(find.text('7h 46m'), findsOneWidget);
+      expect(find.text("Couldn't sync"), findsNothing);
+    });
+
+    testWidgets('a never-synced account draws the waiting body', (
+      tester,
+    ) async {
+      final fixture = TodayFixture()
+        ..noLastFetch = true
+        ..metric = ((key) => DayMetric(dayKey: key))
+        ..sleep = null
+        ..activities = [];
+      await _pump(tester, fixture);
+
+      expect(find.text('On strap'), findsOneWidget);
+      expect(find.text('Waiting'), findsOneWidget);
+      expect(find.text('\u2014'), findsNWidgets(5));
+      expect(find.text("Couldn't sync"), findsNothing);
+    });
+
+    testWidgets('the banner Retry runs the manual sync once', (tester) async {
+      final fixture = openPencilSyncFailedKeptDay();
+      await _pump(tester, fixture);
+      clearInteractions(fixture.sync);
+      expect(find.text(TodayCopy.retryAction), findsOneWidget);
+
+      await tester.tap(find.text(TodayCopy.retryAction));
+      await tester.pumpAndSettle();
+
+      verify(() => fixture.sync.manualSync()).called(1);
+      expect(find.text("Couldn't sync"), findsOneWidget);
+      expect(find.text('52'), findsOneWidget);
+    });
   });
 
   group('conditional cards', () {

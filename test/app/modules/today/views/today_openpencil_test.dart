@@ -186,6 +186,8 @@ void main() {
     },
     // The good morning page drawn tall enough to show the row after the cards.
     '22-all-metrics-entry': () => _screen(openPencilGoodMorning()),
+    // A failed sync keeps the populated day under its banner.
+    '24-sync-failed-kept-day': () => _screen(openPencilSyncFailedKeptDay()),
   });
   screenCaptureTests('today/check-in', {
     '00-how-do-you-feel': () =>

@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:heliolytics/app/modules/today/views/today_copy.dart';
 
 import '../../../../support/display_prefs.dart';
+import '../today_test_support.dart';
 
 void main() {
   tearDown(Get.reset);
@@ -18,5 +19,13 @@ void main() {
 
     expect(TodayCopy.distance(6000), '3.7 mi');
     expect(TodayCopy.distance(21000), '13 mi');
+  });
+
+  test('the last good sync line names the IST time once', () {
+    expect(TodayCopy.lastGoodSync(null), TodayCopy.showingSavedDay);
+    expect(
+      TodayCopy.lastGoodSync(istAt(7, 42)),
+      'Showing 07:42 \u00b7 last good sync',
+    );
   });
 }

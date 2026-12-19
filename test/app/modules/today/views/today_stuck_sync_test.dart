@@ -83,7 +83,7 @@ TodayFixture _waitingFixture() => TodayFixture()
   ..sleep = null
   ..lastSyncedAt = istAt(7, 42, day: 29);
 
-TodayFixture _notSyncedFixture({int minute = 20}) => TodayFixture()
+TodayFixture _failedSyncFixture({int minute = 20}) => TodayFixture()
   ..now = istAt(13, minute)
   ..lastSyncedAt = istAt(9, 40)
   ..syncRun = Rx(
@@ -165,40 +165,44 @@ void main() {
     expect(find.text('hang on'), findsOneWidget);
   });
 
-  testWidgets('data since 09:40 draws the not-synced frame', (tester) async {
-    await _pump(tester, _notSyncedFixture());
-
-    expect(find.text('Not synced'), findsOneWidget);
-    expect(find.text('NOT SYNCED'), findsOneWidget);
-    expect(find.text('13:20'), findsOneWidget);
-    expect(find.text('09:40'), findsOneWidget);
-    expect(find.text('3h 40m'), findsOneWidget);
-    expect(find.text('Data since 09:40 still on strap.'), findsOneWidget);
-    expect(find.text('Last tried 13:05'), findsOneWidget);
-    expect(find.text('Sync now'), findsOneWidget);
-    expect(find.text('STEPS'), findsOneWidget);
-    expect(find.text('Goal 8,000'), findsOneWidget);
-    expect(find.text('11,240'), findsOneWidget);
-    expect(find.text('Up to 09:40'), findsNWidgets(2));
-    expect(find.text('BODY'), findsOneWidget);
-    expect(find.text('RECOVERY'), findsOneWidget);
-  });
-
-  testWidgets('strap not connected adds the toast and top chip ago', (
+  testWidgets('a failed sync keeps the populated day under its banner', (
     tester,
   ) async {
-    final fixture = _notSyncedFixture(minute: 21)
+    await _pump(tester, _failedSyncFixture());
+
+    expect(find.text('Not synced'), findsOneWidget);
+    expect(find.text("Couldn't sync"), findsOneWidget);
+    expect(find.text('Showing 09:40 \u00b7 last good sync'), findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
+    expect(find.text('NOT SYNCED'), findsNothing);
+    expect(find.text('Data since 09:40 still on strap.'), findsNothing);
+    expect(find.text('On strap'), findsNothing);
+    expect(find.text('RECOVERY'), findsOneWidget);
+    expect(find.text('BODY'), findsOneWidget);
+    expect(find.text('52'), findsOneWidget);
+    expect(find.text('54'), findsOneWidget);
+    expect(find.text('+0.1'), findsOneWidget);
+    expect(find.text('14.2'), findsOneWidget);
+    expect(find.text('97%'), findsOneWidget);
+    expect(find.text('11,240'), findsOneWidget);
+  });
+
+  testWidgets('an unreachable strap keeps the day under one banner', (
+    tester,
+  ) async {
+    final fixture = _failedSyncFixture(minute: 21)
       ..bandState = Rx(
         const BandSessionSnapshot(failure: BandFailure.unreachable),
       );
     await _pump(tester, fixture);
 
-    expect(find.text('3h ago'), findsOneWidget);
-    expect(find.text('Strap not connected'), findsOneWidget);
-    expect(find.text('NOT SYNCED'), findsOneWidget);
-    expect(find.text('Data since 09:40 still on strap.'), findsOneWidget);
-    expect(find.text('Up to 09:40'), findsNWidgets(2));
-    expect(find.text('RECOVERY'), findsNothing);
+    expect(find.text('Not synced'), findsOneWidget);
+    expect(find.text("Couldn't sync"), findsOneWidget);
+    expect(find.text('3h ago'), findsNothing);
+    expect(find.text('Strap not connected'), findsNothing);
+    expect(find.text('Retry'), findsOneWidget);
+    expect(find.text('RECOVERY'), findsOneWidget);
+    expect(find.text('52'), findsOneWidget);
   });
 
   testWidgets('strap chip draws each of the ten states', (tester) async {

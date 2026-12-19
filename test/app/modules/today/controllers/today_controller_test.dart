@@ -9,6 +9,7 @@ import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/utils/stress_zones.dart';
 import 'package:heliolytics/app/data/models/day_bundle.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
+import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/deleted_sleep.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
@@ -145,7 +146,9 @@ void main() {
       await controller.load();
 
       expect(controller.keyRefused.value, isFalse);
-      expect(controller.state, TodayPageState.failedToLoad);
+      expect(controller.status.value, LoadStatus.ready);
+      expect(controller.day.value, isNull);
+      expect(controller.mainSleep, isNotNull);
     });
 
     test('nothing served for the day is noDataForDay', () async {
@@ -652,7 +655,7 @@ void main() {
       expect(controller.state, TodayPageState.goodMorning);
     });
 
-    test('a failed sleep request fails the page', () async {
+    test('a failed sleep request keeps the rest of the page', () async {
       final fixture = TodayFixture();
       final controller = fixture.put();
       when(() => fixture.sleepService.fetchDay(any())).thenThrow(
@@ -664,8 +667,10 @@ void main() {
 
       await controller.load();
 
-      expect(controller.status.value, LoadStatus.failed);
-      expect(controller.state, TodayPageState.failedToLoad);
+      expect(controller.status.value, LoadStatus.ready);
+      expect(controller.day.value?.hrvRmssd, 52);
+      expect(controller.mainSleep, isNull);
+      expect(controller.state, isNot(TodayPageState.failedToLoad));
     });
 
     test('a future day cannot be selected', () async {
@@ -1565,9 +1570,10 @@ void main() {
 
       expect(controller.state, TodayPageState.syncFailed);
       expect(controller.syncFailed, TodaySyncFailure.other);
+      expect(controller.missingVitalCount, 0);
     });
 
-    test('an unreachable strap is strapNotConnected', () async {
+    test('an unreachable strap keeps the day as syncFailed', () async {
       final fixture = TodayFixture()
         ..now = istAt(13, 21)
         ..lastSyncedAt = istAt(9, 40)
@@ -1579,8 +1585,24 @@ void main() {
 
       await controller.load();
 
-      expect(controller.state, TodayPageState.strapNotConnected);
+      expect(controller.state, TodayPageState.syncFailed);
       expect(controller.syncFailed, TodaySyncFailure.outOfRange);
+      expect(controller.missingVitalCount, 0);
+    });
+
+    test('a refresh in flight keeps the populated day', () async {
+      final fixture = TodayFixture()
+        ..now = istAt(4, 50)
+        ..lastSyncedAt = istAt(4, 0)
+        ..syncRun = Rx(
+          const SyncRunSnapshot(phase: SyncPhase.fetching, progressPct: 42),
+        );
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.state, TodayPageState.goodMorning);
+      expect(controller.day.value?.hrvRmssd, 52);
     });
 
     test('strap chip: connected and low battery', () async {
@@ -1685,6 +1707,286 @@ void main() {
         unpaired.controller.strapChipState,
         TodayStrapChipState.noStrapPaired,
       );
+    });
+  });
+
+  group('kept day on failure', () {
+    TodayFixture failedSyncFixture({
+      BandFailure failure = BandFailure.bluetoothOff,
+    }) => TodayFixture()
+      ..now = istAt(13, 20)
+      ..lastSyncedAt = istAt(9, 40)
+      ..syncRun = Rx(const SyncRunSnapshot(outcome: SyncFailed('stopped')))
+      ..bandState = Rx(BandSessionSnapshot(failure: failure));
+
+    test('a failed pull keeps every body reading', () async {
+      final fixture = failedSyncFixture();
+      final controller = fixture.put();
+      await controller.load();
+      when(() => fixture.sync.manualSync()).thenAnswer(
+        (_) async => const SyncFailed(
+          'Stopped',
+          cause: SyncFailureCause.other,
+        ),
+      );
+
+      await controller.pullToSync();
+
+      verify(() => fixture.sync.manualSync()).called(1);
+      expect(controller.state, TodayPageState.syncFailed);
+      expect(controller.syncFailed, TodaySyncFailure.other);
+      expect(controller.day.value?.hrvRmssd, 52);
+      expect(controller.day.value?.restingHr, 54);
+      expect(controller.day.value?.respRate, 14.2);
+      expect(controller.day.value?.spo2Avg, 97);
+      expect(controller.missingVitalCount, 0);
+      expect(controller.mainSleep, isNotNull);
+      expect(controller.activities, isNotEmpty);
+    });
+
+    test('a successful retry clears the failed state', () async {
+      final fixture = failedSyncFixture();
+      final controller = fixture.put();
+      await controller.load();
+      when(
+        () => fixture.sync.manualSync(),
+      ).thenAnswer((_) async => const SyncNothingNew());
+      when(
+        () => fixture.sync.run,
+      ).thenReturn(Rx(const SyncRunSnapshot(outcome: SyncAccepted())));
+
+      await controller.retrySync();
+
+      expect(controller.syncFailed, isNull);
+      expect(controller.state, TodayPageState.goodMorning);
+      expect(controller.missingVitalCount, 0);
+    });
+
+    test('a failed strap sync keeps every body reading', () async {
+      final fixture = failedSyncFixture(failure: BandFailure.unreachable);
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.state, TodayPageState.syncFailed);
+      expect(controller.syncFailed, TodaySyncFailure.outOfRange);
+      expect(controller.day.value?.hrvRmssd, 52);
+      expect(controller.missingVitalCount, 0);
+    });
+
+    test('a cold offline restart serves the saved day', () async {
+      final fixture = TodayFixture();
+      final first = fixture.put();
+      await first.load();
+      verify(() => fixture.cache.write(todayKey, any())).called(1);
+
+      final saved = DayBundle(
+        day: dayMetric(todayKey),
+        sleep: defaultSleep(),
+        activities: defaultActivities(),
+      );
+      fixture
+        ..offline = true
+        ..failing = true
+        ..newestSaved = todayKey
+        ..cachedBundles = {todayKey: saved};
+      final restarted = fixture.put();
+
+      await restarted.load();
+
+      expect(restarted.offline, isTrue);
+      expect(restarted.state, TodayPageState.offline);
+      expect(restarted.day.value?.dayKey, todayKey);
+      expect(restarted.mainSleep, isNotNull);
+      expect(restarted.activities, isNotEmpty);
+      expect(restarted.missingVitalCount, 0);
+    });
+
+    test('a never-synced account borrows nothing', () async {
+      final fixture = TodayFixture()
+        ..noLastFetch = true
+        ..metric = ((key) => DayMetric(dayKey: key))
+        ..sleep = null
+        ..activities = []
+        ..notes = const DayNotes(dayKey: todayKey, notes: {});
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.state, TodayPageState.waitingForSync);
+      expect(controller.vitals.every((v) => v.value == null), isTrue);
+      expect(controller.day.value?.steps, isNull);
+      expect(controller.mainSleep, isNull);
+      expect(controller.activities, isEmpty);
+    });
+
+    test('a genuine missing measurement stays missing', () async {
+      final fixture = TodayFixture()
+        ..metric = (key) => dayMetric(key, hrv: null);
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.missingVitalCount, 1);
+      expect(
+        controller.vitals
+            .firstWhere((v) => v.vital == TodayVital.hrv)
+            .status,
+        TodayVitalStatus.missing,
+      );
+      expect(controller.day.value?.restingHr, 54);
+      expect(controller.day.value?.spo2Avg, 97);
+    });
+
+    test('a partial day keeps its served cells only', () async {
+      final fixture = TodayFixture()
+        ..metric = (key) => dayMetric(
+          key,
+          hrv: 45,
+          restingHr: null,
+          temp: null,
+          breath: null,
+          spo2: 96,
+        );
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.missingVitalCount, 3);
+      expect(
+        controller.vitals
+            .firstWhere((v) => v.vital == TodayVital.hrv)
+            .value,
+        '45',
+      );
+      expect(
+        controller.vitals
+            .firstWhere((v) => v.vital == TodayVital.spo2)
+            .value,
+        '96',
+      );
+    });
+
+    test('a past date loads only its own day', () async {
+      final fixture = TodayFixture()
+        ..metric = (key) => dayMetric(
+          key,
+          hrv: key == yesterdayKey ? 45 : 52,
+          steps: key == yesterdayKey ? 5000 : 11240,
+        );
+      final controller = fixture.put();
+      await controller.load();
+
+      await controller.selectDay(yesterdayKey);
+
+      expect(controller.state, TodayPageState.pastDaySelected);
+      expect(controller.day.value?.dayKey, yesterdayKey);
+      expect(controller.day.value?.hrvRmssd, 45);
+      expect(controller.day.value?.steps, 5000);
+    });
+
+    test('midnight rollover loads the new day only', () async {
+      final fixture = TodayFixture()
+        ..metric = (key) => dayMetric(
+          key,
+          steps: key == '2026-12-01' ? 1200 : 11240,
+        );
+      final controller = fixture.put()..onInit();
+      addTearDown(controller.onClose);
+      await pumpEventQueue();
+      expect(controller.day.value?.steps, 11240);
+
+      fixture.now = istAt(0, 5, month: 12, day: 1);
+      fixture.dayKeyService.refresh();
+      await pumpEventQueue();
+
+      expect(controller.selectedDayKey.value, '2026-12-01');
+      expect(controller.loadedDayKey.value, '2026-12-01');
+      expect(controller.day.value?.dayKey, '2026-12-01');
+      expect(controller.day.value?.steps, 1200);
+    });
+
+    test('retry replaces saved readings with confirmed fresher ones', () async {
+      final fixture = failedSyncFixture();
+      final controller = fixture.put();
+      await controller.load();
+      expect(controller.day.value?.hrvRmssd, 52);
+      clearInteractions(fixture.cache);
+      fixture.metric = (key) => dayMetric(key, hrv: 61, steps: 12000);
+
+      await controller.retrySync();
+
+      expect(controller.day.value?.hrvRmssd, 61);
+      expect(controller.day.value?.steps, 12000);
+      expect(controller.missingVitalCount, 0);
+      final written =
+          verify(() => fixture.cache.write(todayKey, captureAny())).captured;
+      expect(written, hasLength(1));
+      expect((written.single as DayBundle).day?.hrvRmssd, 61);
+    });
+
+    test('a late older response cannot overwrite a newer day', () async {
+      final fixture = TodayFixture();
+      final controller = fixture.put();
+      final first = Completer<DayMetric?>();
+      final second = Completer<DayMetric?>();
+      var calls = 0;
+      when(() => fixture.metrics.fetchDay(todayKey)).thenAnswer((_) {
+        calls++;
+        return calls == 1 ? first.future : second.future;
+      });
+
+      final firstLoad = controller.load();
+      await pumpEventQueue();
+      expect(calls, 1);
+      final secondLoad = controller.load();
+      await pumpEventQueue();
+      expect(calls, 2);
+
+      second.complete(dayMetric(todayKey, hrv: 61, steps: 12000));
+      await secondLoad;
+      expect(controller.day.value?.hrvRmssd, 61);
+
+      first.complete(dayMetric(todayKey, hrv: 45, steps: 5000));
+      await firstLoad;
+
+      expect(controller.day.value?.hrvRmssd, 61);
+      expect(controller.day.value?.steps, 12000);
+      final written =
+          verify(() => fixture.cache.write(todayKey, captureAny())).captured;
+      expect(written, hasLength(1));
+      expect((written.single as DayBundle).day?.hrvRmssd, 61);
+    });
+
+    test('a failed subrequest keeps the saved part', () async {
+      final fixture = TodayFixture();
+      final controller = fixture.put();
+      await controller.load();
+      clearInteractions(fixture.cache);
+      fixture
+        ..metric = ((key) => dayMetric(key, hrv: 61))
+        ..cachedBundles = {
+          todayKey: DayBundle(
+            day: dayMetric(todayKey),
+            sleep: defaultSleep(),
+            activities: defaultActivities(),
+          ),
+        };
+      when(() => fixture.sleepService.fetchDay(any())).thenThrow(
+        const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/sleep',
+        ),
+      );
+
+      await controller.load();
+
+      expect(controller.state, isNot(TodayPageState.failedToLoad));
+      expect(controller.day.value?.hrvRmssd, 61);
+      expect(controller.mainSleep, isNotNull);
+      expect(controller.mainSleep?.totalMins, 466);
+      expect(controller.missingVitalCount, 0);
+      verifyNever(() => fixture.cache.write(any(), any()));
     });
   });
 

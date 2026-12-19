@@ -13,8 +13,9 @@ import 'package:heliolytics/app/modules/today/controllers/today_controller.dart'
 import 'package:heliolytics/app/modules/today/views/today_copy.dart';
 import 'package:heliolytics/app/modules/today/views/today_parts.dart';
 
-/// The four stuck-sync pages OpenPencil draws (`today/stuck-sync` 00-03).
-enum TodayStuckSyncVariant { waiting, retrying, syncFailed, strapNotConnected }
+/// The two waiting pages OpenPencil draws (`today/stuck-sync` 00-01). A day
+/// with data keeps its cards under the sync-failed banner instead.
+enum TodayStuckSyncVariant { waiting, retrying }
 
 /// The top bar the stuck-sync frames draw: the day, the bell and the strap
 /// chip that opens Strap.
@@ -113,18 +114,9 @@ _ChipVisual _stuckChipVisual(
   final td = context.td;
   switch (state) {
     case TodayPageState.waitingForSync:
-    case TodayPageState.syncFailed:
       return _ChipVisual(TodayCopy.notSyncedChip, td.ac);
     case TodayPageState.retrying:
       return _ChipVisual(TodayCopy.syncingChip, td.ac);
-    case TodayPageState.strapNotConnected:
-      return _chipVisualFor(
-        context,
-        controller,
-        controller.strapChipState == TodayStrapChipState.awaySeen
-            ? TodayStrapChipState.awaySeen
-            : TodayStrapChipState.awayNeverSeen,
-      );
     default:
       return _chipVisualFor(context, controller, controller.strapChipState);
   }
@@ -194,22 +186,17 @@ class TodayStuckSyncBody extends StatelessWidget {
   final VoidCallback? onSync;
   final VoidCallback? onOpenNight;
 
-  bool get _waiting =>
-      variant == TodayStuckSyncVariant.waiting ||
-      variant == TodayStuckSyncVariant.retrying;
-
   @override
   Widget build(BuildContext context) =>
       TodayObx(controller: controller, builder: _build);
 
   Widget _build(BuildContext context) {
-    final children = _waiting ? _waitingCards(context) : _notSyncedCards(context);
     return SingleChildScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp8,
-        children: children,
+        children: _waitingCards(context),
       ),
     );
   }
@@ -232,31 +219,6 @@ class TodayStuckSyncBody extends StatelessWidget {
             : TodayCopy.stillOnStrap,
         onTap: onOpenNight,
       ),
-    ];
-  }
-
-  List<Widget> _notSyncedCards(BuildContext context) {
-    final cutoff = controller.lastSyncedAt.value;
-    final cutoffLabel = cutoff == null
-        ? formatChartTime(controller.clock.value)
-        : formatChartTime(cutoff);
-    return [
-      _NotSyncedHero(
-        controller: controller,
-        cutoffLabel: cutoffLabel,
-        onSync: onSync,
-      ),
-      _StuckStepsCard(controller: controller, cutoffLabel: cutoffLabel),
-      _StuckBodyCard(
-        caption: TodayCopy.body,
-        right: TodayCopy.upTo(cutoffLabel),
-      ),
-      if (variant == TodayStuckSyncVariant.syncFailed)
-        _StuckPair(
-          controller: controller,
-          onOpenRecovery: null,
-          onOpenNight: onOpenNight,
-        ),
     ];
   }
 }
@@ -350,120 +312,6 @@ class _OnStrapHero extends StatelessWidget {
                     ),
                     _SyncNowAction(onTap: onSync),
                   ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _NotSyncedHero extends StatelessWidget {
-  const _NotSyncedHero({
-    required this.controller,
-    required this.cutoffLabel,
-    this.onSync,
-  });
-
-  final TodayController controller;
-  final String cutoffLabel;
-  final VoidCallback? onSync;
-
-  @override
-  Widget build(BuildContext context) =>
-      TodayObx(controller: controller, builder: _build);
-
-  Widget _build(BuildContext context) {
-    final td = context.td;
-    return TodayCard(
-      padding: const EdgeInsets.symmetric(
-        vertical: TdSize.sp12,
-        horizontal: TdSize.sp16,
-      ),
-      gap: TdSize.sp6,
-      children: [
-        SizedBox(
-          height: TdSize.sp22,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const TodayCaption(TodayCopy.notSyncedCaps),
-              Text(
-                formatChartTime(controller.clock.value),
-                style: todaySans(
-                  size: TdSize.fsXs,
-                  weight: TdWeight.fwMedium,
-                  color: td.mut,
-                  letterSpacing: 1.2,
-                ),
-              ),
-            ],
-          ),
-        ),
-        SizedBox(
-          height: TdSize.sp64,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                cutoffLabel,
-                style: todaySans(
-                  size: TdSize.fsDisplaySm,
-                  weight: TdWeight.fwBold,
-                  color: td.ink,
-                  letterSpacing: -2.4,
-                  height: 0.9,
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  vertical: TdSize.sp3,
-                  horizontal: TdSize.sp8,
-                ),
-                decoration: BoxDecoration(
-                  color: td.well,
-                  borderRadius: BorderRadius.circular(TdSize.rPill),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: TdSize.sp4,
-                  children: [
-                    Icon(TdIcons.hourglass, size: TdSize.sp11, color: td.ink),
-                    Text(
-                      TodayCopy.syncSpan(controller.sinceLastSync),
-                      style: todaySans(
-                        size: TdSize.fsXs,
-                        weight: TdWeight.fwBold,
-                        color: td.ink,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        Text(
-          TodayCopy.dataSince(cutoffLabel),
-          style: todaySans(
-            size: TdSize.fsLabel,
-            weight: TdWeight.fwSemibold,
-            color: td.ink,
-          ),
-        ),
-        SizedBox(height: TdSize.sp64 + TdSize.sp12, child: _StuckDots(controller: controller)),
-        SizedBox(
-          height: TdSize.sp20 + TdSize.sp10,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Text(
-                TodayCopy.lastTried(_lastTriedLabel(controller)),
-                style: todaySans(size: TdSize.fsXs, color: td.mut),
-              ),
-              _SyncNowAction(onTap: onSync),
-            ],
           ),
         ),
       ],
@@ -692,309 +540,6 @@ class _LastNightRow extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: tap,
       child: row,
-    );
-  }
-}
-
-class _StuckStepsCard extends StatelessWidget {
-  const _StuckStepsCard({required this.controller, required this.cutoffLabel});
-
-  final TodayController controller;
-  final String cutoffLabel;
-
-  @override
-  Widget build(BuildContext context) =>
-      TodayObx(controller: controller, builder: _build);
-
-  Widget _build(BuildContext context) {
-    final td = context.td;
-    final hourly = controller.stepsDay.value?.hourly ?? const <int>[];
-    final columns = <int>[
-      for (var hour = 0; hour < 14; hour++)
-        hour < hourly.length ? hourly[hour] : 0,
-    ];
-    var peak = 0;
-    for (final value in columns) {
-      if (value > peak) peak = value;
-    }
-    return TodayCard(
-      padding: const EdgeInsets.symmetric(
-        vertical: TdSize.sp10,
-        horizontal: TdSize.sp14,
-      ),
-      gap: TdSize.sp6,
-      children: [
-        SizedBox(
-          height: TdSize.sp13,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              const TodayCaption(TodayCopy.stepsCaption),
-              Text(
-                TodayCopy.goalLine(controller.stepsGoal),
-                style: todaySans(size: TdSize.fsXs, color: td.mut),
-              ),
-            ],
-          ),
-        ),
-        SizedBox(
-          height: TdSize.sp22,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            spacing: TdSize.sp8,
-            children: [
-              Text(
-                TodayCopy.stepsValue(controller.steps),
-                style: todaySans(
-                  size: TdSize.fsH3,
-                  weight: TdWeight.fwBold,
-                  color: td.ink,
-                  letterSpacing: -0.6,
-                  height: 1,
-                ),
-              ),
-              Text(
-                TodayCopy.upTo(cutoffLabel),
-                style: todaySans(size: TdSize.fsTiny, color: td.mut),
-              ),
-            ],
-          ),
-        ),
-        SizedBox(
-          height: TdSize.sp26,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            spacing: TdSize.sp3,
-            children: [
-              for (final value in columns)
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    spacing: TdSize.sp2,
-                    children: [
-                      for (
-                        var dot = 0;
-                        dot <
-                            (value <= 0
-                                ? 1
-                                : (1 + (value * 2 / (peak <= 0 ? 1 : peak)).ceil())
-                                      .clamp(1, 3));
-                        dot++
-                      )
-                        Container(
-                          width: TdSize.sp5,
-                          height: TdSize.sp5,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: value <= 0 ? td.well : td.dg,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _StuckPair extends StatelessWidget {
-  const _StuckPair({
-    required this.controller,
-    this.onOpenRecovery,
-    this.onOpenNight,
-  });
-
-  final TodayController controller;
-  final VoidCallback? onOpenRecovery;
-  final VoidCallback? onOpenNight;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      spacing: TdSize.sp8,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: onOpenRecovery,
-            child: _RecoveryMiniCard(controller: controller),
-          ),
-        ),
-        Expanded(
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: onOpenNight,
-            child: _LastNightMiniCard(controller: controller),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _RecoveryMiniCard extends StatelessWidget {
-  const _RecoveryMiniCard({required this.controller});
-
-  final TodayController controller;
-
-  static const double _height = 110;
-
-  @override
-  Widget build(BuildContext context) =>
-      TodayObx(controller: controller, builder: _build);
-
-  Widget _build(BuildContext context) {
-    final td = context.td;
-    final verdict = controller.verdict;
-    final dots = controller.dots.isEmpty
-        ? const <ReadinessBand?>[]
-        : controller.dots.sublist(
-            controller.dots.length > 7 ? controller.dots.length - 7 : 0,
-          );
-    return TodayCard(
-      height: _height,
-      padding: const EdgeInsets.symmetric(
-        vertical: TdSize.sp11,
-        horizontal: TdSize.sp12,
-      ),
-      gap: TdSize.sp5,
-      spaceBetween: true,
-      children: [
-        SizedBox(
-          height: TdSize.sp13,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              const TodayCaption(TodayCopy.recoveryCaption),
-              Icon(TdIcons.arrowUpRight, size: TdSize.sp13, color: td.acx),
-            ],
-          ),
-        ),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          spacing: TdSize.sp4,
-          children: [
-            Text(
-              controller.readiness == null ? TodayCopy.dash : '${controller.readiness}',
-              style: todaySans(
-                size: TdSize.fsH3,
-                weight: TdWeight.fwBold,
-                color: td.ink,
-                letterSpacing: -0.6,
-                height: 1,
-              ),
-            ),
-            Text(
-              verdict?.label ?? TodayCopy.dash,
-              style: todaySans(size: TdSize.fsTiny, color: td.mut, height: 1.6),
-            ),
-          ],
-        ),
-        Row(
-          spacing: TdSize.sp6,
-          children: [
-            for (final band in dots)
-              TdDot(kind: _dotKind(band), size: TdSize.sp10),
-          ],
-        ),
-        Text(
-          TodayCopy.usualStanding(verdict?.label),
-          style: todaySans(size: TdSize.fsTiny, color: td.mut),
-        ),
-      ],
-    );
-  }
-
-  static DotKind _dotKind(ReadinessBand? band) => switch (band) {
-    ReadinessBand.good => DotKind.good,
-    ReadinessBand.fair => DotKind.fair,
-    ReadinessBand.low => DotKind.low,
-    null => DotKind.empty,
-  };
-}
-
-class _LastNightMiniCard extends StatelessWidget {
-  const _LastNightMiniCard({required this.controller});
-
-  final TodayController controller;
-
-  static const double _height = 110;
-
-  @override
-  Widget build(BuildContext context) =>
-      TodayObx(controller: controller, builder: _build);
-
-  Widget _build(BuildContext context) {
-    final td = context.td;
-    final session = controller.mainSleep;
-    return TodayCard(
-      height: _height,
-      padding: const EdgeInsets.symmetric(
-        vertical: TdSize.sp11,
-        horizontal: TdSize.sp12,
-      ),
-      gap: TdSize.sp5,
-      spaceBetween: true,
-      children: [
-        SizedBox(
-          height: TdSize.sp18 + TdSize.sp1,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              const TodayCaption(TodayCopy.lastNightCaption),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  vertical: TdSize.sp3,
-                  horizontal: TdSize.sp8,
-                ),
-                decoration: BoxDecoration(
-                  color: td.well,
-                  borderRadius: BorderRadius.circular(TdSize.rPill),
-                ),
-                child: Text(
-                  controller.sleepScore == null
-                      ? TodayCopy.dash
-                      : '${controller.sleepScore}',
-                  style: todaySans(
-                    size: TdSize.fsXs,
-                    weight: TdWeight.fwBold,
-                    color: td.ink,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        Text(
-          TodayCopy.sleepDuration(session?.totalMins),
-          style: todaySans(
-            size: TdSize.fsH3,
-            weight: TdWeight.fwBold,
-            color: td.ink,
-            letterSpacing: -0.6,
-            height: 1,
-          ),
-        ),
-        if (session != null)
-          TodayStageStrip(session: session, small: true)
-        else
-          const SizedBox(height: TdSize.sp12),
-        Text(
-          session == null
-              ? TodayCopy.dash
-              : '${formatChartTime(session.startedAt)}'
-                    '${TodayCopy.range}'
-                    '${formatChartTime(session.endedAt)}',
-          style: todaySans(size: TdSize.fsTiny, color: td.mut),
-        ),
-      ],
     );
   }
 }

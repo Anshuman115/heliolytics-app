@@ -327,6 +327,10 @@ class TodayFixture {
 
   String? newestSaved;
   DateTime? lastSyncedAt;
+
+  /// Saved bundles by day, for a cold restart or a stale day. [cachedBundle]
+  /// stays the single saved-day shortcut for the older tests.
+  Map<String, DayBundle> cachedBundles = {};
   String initialDayKey = todayKey;
   DateTime? now;
   bool calendarOpen = false;
@@ -453,7 +457,7 @@ class TodayFixture {
     when(() => cache.newestDayKey()).thenAnswer((_) async => newestSaved);
     when(() => cache.read(any())).thenAnswer((invocation) async {
       final key = invocation.positionalArguments.first as String;
-      return key == savedKey ? cachedBundle : null;
+      return cachedBundles[key] ?? (key == savedKey ? cachedBundle : null);
     });
     when(() => cache.write(any(), any())).thenAnswer((_) async {});
     when(() => cache.delete(any())).thenAnswer((_) async {});
@@ -970,6 +974,15 @@ List<SleepStagePoint> _openPencilWakes(int count) => [
 /// one banner, at the numbers OpenPencil's edge frames draw.
 TodayFixture openPencilBatteryLow() =>
     openPencilGoodMorning(readiness: 78, battery: 15);
+
+/// 24: the populated day kept under the failed-sync banner, with the last
+/// confirmed sync at 07:42.
+TodayFixture openPencilSyncFailedKeptDay() => openPencilGoodMorning()
+  ..lastSyncedAt = istAt(7, 42)
+  ..syncRun = Rx(const SyncRunSnapshot(outcome: SyncFailed('Stopped')))
+  ..bandState = Rx(
+    const BandSessionSnapshot(failure: BandFailure.bluetoothOff),
+  );
 
 TodayFixture openPencilOffline() =>
     openPencilGoodMorning(readiness: 78)..offline = true;

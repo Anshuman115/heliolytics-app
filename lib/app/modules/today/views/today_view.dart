@@ -254,18 +254,6 @@ class TodayView extends GetView<TodayController> {
                 child: TodayPartialDaySheet(controller: controller),
               ),
             ],
-            if (base == TodayPageState.strapNotConnected)
-              const Positioned(
-                left: TdSize.sp16,
-                right: TdSize.sp16,
-                bottom: TdSize.sp16 + (TdSize.sp40 + TdSize.sp14) + TdSize.sp24,
-                child: IgnorePointer(
-                  child: TdToast(
-                    icon: TdIcons.bluetoothOff,
-                    label: TodayCopy.strapNotConnected,
-                  ),
-                ),
-              ),
             if (!editing)
               if (_strapAlert case final alert?)
                 Positioned.fill(child: StrapAlertSheetLayer(controller: alert)),
@@ -472,17 +460,25 @@ class TodayView extends GetView<TodayController> {
     );
   }
 
-  /// The banner over a sync that did not finish.
+  /// The banner over the saved day: the last confirmed sync time and one way
+  /// to try again.
   Widget _syncFailedBanner() => TdBanner(
-    icon: TdIcons.cloudOff,
-    title: TodayCopy.syncFailed,
-    subtitle: controller.syncFailed == TodaySyncFailure.outOfRange
-        ? TodayCopy.strapOutOfRange
-        : TodayCopy.syncDidNotFinish,
+    icon: TdIcons.refreshCw,
+    title: TodayCopy.couldNotSync,
+    subtitle: TodayCopy.lastGoodSync(controller.lastSyncedAt.value),
     actionLabel: TodayCopy.retryAction,
     onAction: controller.retrySync,
-    size: TdBannerSize.problem,
+    size: TdBannerSize.compact,
   );
+
+  /// The warning dot beside `Not synced`: the off day's accent in either
+  /// appearance mode, independent of the shown day's tone.
+  Color _warningDotColor(BuildContext context) {
+    final mode = Theme.of(context).brightness == Brightness.dark
+        ? TdMode.dark
+        : TdMode.light;
+    return TdColors.of(mode, TdDayState.off).ac;
+  }
 
   /// The banner over the saved page: the strap's low level, or the phone with
   /// no network and the way to try again.
@@ -556,10 +552,17 @@ class TodayView extends GetView<TodayController> {
         statusColor: td.acx,
       );
     }
+    if (state == TodayPageState.syncFailed) {
+      return TdTopBar(
+        onStatus: _openStrap,
+        kind: TopBarKind.todayBell,
+        title: controller.title,
+        status: TodayCopy.notSyncedChip,
+        statusDotColor: _warningDotColor(context),
+      );
+    }
     if (state == TodayPageState.waitingForSync ||
-        state == TodayPageState.retrying ||
-        state == TodayPageState.syncFailed ||
-        state == TodayPageState.strapNotConnected) {
+        state == TodayPageState.retrying) {
       return TodayStuckTopBar(
         controller: controller,
         state: state,
@@ -653,10 +656,10 @@ class TodayView extends GetView<TodayController> {
   }) {
     final evening = controller.isEvening ? _eveningEdge(state, edge) : null;
     final body = evening ?? _body(state, gap);
-    if (controller.syncFailed == null) return body;
+    if (state != TodayPageState.syncFailed) return body;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: TdSize.sp10,
+      spacing: TdSize.sp6,
       children: [
         _syncFailedBanner(),
         Expanded(child: body),
@@ -688,10 +691,6 @@ class TodayView extends GetView<TodayController> {
       TodayPageState.noReadinessScore => _standard(TodayHeroMode.noScore, gap),
       TodayPageState.waitingForSync => _stuck(TodayStuckSyncVariant.waiting),
       TodayPageState.retrying => _stuck(TodayStuckSyncVariant.retrying),
-      TodayPageState.syncFailed => _stuck(TodayStuckSyncVariant.syncFailed),
-      TodayPageState.strapNotConnected => _stuck(
-        TodayStuckSyncVariant.strapNotConnected,
-      ),
       _ => _standard(TodayHeroMode.score, gap),
     };
   }

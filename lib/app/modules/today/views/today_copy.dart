@@ -48,11 +48,7 @@ abstract final class TodayCopy {
   // The pull, swipe and sync lines.
   static const String releaseToSync = 'Release to sync';
   static const String swipeHeader = 'Swipe header to change day';
-  static const String syncFailed = 'Sync failed';
-  static const String strapOutOfRange =
-      'Strap out of range. Pull down to try again.';
-  static const String syncDidNotFinish =
-      'Sync did not finish. Pull down to try again.';
+  static const String couldNotSync = "Couldn't sync";
 
   /// `Syncing strap · 61%`.
   static String syncingStrap(int percent) =>
@@ -136,6 +132,13 @@ abstract final class TodayCopy {
 
   /// `Showing Sat 28`.
   static String showing(String day) => 'Showing $day';
+
+  /// `Showing 07:42 · last good sync`: the time of the last confirmed day, or
+  /// the saved-day line before the phone has ever synced.
+  static String lastGoodSync(DateTime? at) => at == null
+      ? showingSavedDay
+      : 'Showing ${formatChartTime(at)}$separator'
+            'last good sync';
 
   /// `2d ago`: how old the last sync is.
   static String daysAgo(int count) => '${count}d ago';
@@ -338,38 +341,15 @@ abstract final class TodayCopy {
   static const String hangOn = 'hang on';
   static const String bodyThisMorning = 'BODY THIS MORNING';
   static const String waiting = 'Waiting';
-  static const String notSyncedCaps = 'NOT SYNCED';
   static const String notSyncedChip = 'Not synced';
   static const String syncingChip = 'Syncing';
   static const String connectingChip = 'Connecting';
   static const String noStrapChip = 'No strap';
   static const String notConnectedChip = 'Not connected';
-  static const String strapNotConnected = 'Strap not connected';
-  static const String stepsCaption = 'STEPS';
-  static const String recoveryCaption = 'RECOVERY';
   static const String lastNightCaption = 'LAST NIGHT';
-
-  /// `Up to 09:40`.
-  static String upTo(String time) => 'Up to $time';
-
-  /// `Data since 09:40 still on strap.`
-  static String dataSince(String time) => 'Data since $time still on strap.';
 
   /// `Last tried 07:42`.
   static String lastTried(String? time) => 'Last tried ${time ?? dash}';
-
-  /// `Goal 10,000`.
-  static String goalLine(int? goal) =>
-      goal == null ? 'Goal $dash' : 'Goal ${formatStepCount(goal)}';
-
-  /// `3h 40m` for a sync age chip.
-  static String syncSpan(Duration? span) {
-    if (span == null) return dash;
-    final hours = span.inHours;
-    final minutes = span.inMinutes % 60;
-    if (hours == 0) return '${minutes}m';
-    return minutes == 0 ? '${hours}h' : '${hours}h ${minutes}m';
-  }
 
   /// `5 min ago`, `2h ago`, `3d ago` for the away chip.
   static String ago(Duration? ago) {
