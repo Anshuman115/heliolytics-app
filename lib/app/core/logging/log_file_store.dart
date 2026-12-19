@@ -235,16 +235,16 @@ class LogFileStore {
     _sequenceLoaded = true;
   }
 
+  /// The newest sequence in the active file, read from its end. Rotation only happens when the
+  /// next line is written, so the active file holds the newest line; older
+  /// files are never read.
   Future<int?> _maxStoredSequence(Directory dir) async {
+    final bytes = await _readBytesSafe(_fileFor(dir, 0));
     int? max;
-    for (var i = 0; i < logFileCount; i++) {
-      final bytes = await _readBytesSafe(_fileFor(dir, i));
-      if (bytes.isEmpty) continue;
-      for (final line in _reversedLines(bytes)) {
-        final record = LogRecord.tryParse(line);
-        final sequence = record?.sequence;
-        if (sequence != null && (max == null || sequence > max)) max = sequence;
-      }
+    for (final line in _reversedLines(bytes)) {
+      final sequence = LogRecord.tryParse(line)?.sequence;
+      if (sequence == null) continue;
+      if (max == null || sequence > max) max = sequence;
     }
     return max;
   }

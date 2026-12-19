@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/app/core/utils/activity_origin.dart';
+import 'package:heliolytics/app/core/utils/activity_origin_copy.dart';
 
 void main() {
   group('activityOrigin', () {

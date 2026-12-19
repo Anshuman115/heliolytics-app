@@ -92,7 +92,6 @@ abstract final class WorkoutSummaryCopy {
 
   static const String paceOnly = 'Pace only';
   static const String noHeartRate = 'No heart rate';
-  static const String strapOff = 'Strap off or out of range';
   static const String why = 'Why';
   static const String noHeartRateAfter = 'No heart rate after the end';
   static const String notEnoughHeartRate = 'Not enough heart rate';

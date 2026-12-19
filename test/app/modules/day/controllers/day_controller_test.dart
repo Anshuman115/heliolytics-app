@@ -655,6 +655,45 @@ void main() {
       expect(controller.status.value, LoadStatus.ready);
     });
 
+    test('an activities read that fails before the history resolves is not '
+        'an unhandled error', () async {
+      final mocks = _Mocks();
+      mocks.stub(dayKey: _today, days: _days(_today));
+      final controller = mocks.controller(dayKey: _today);
+      await controller.load();
+      final beforeActivities = controller.activities.length;
+
+      final history = Completer<List<DayMetric>>();
+      when(
+        () => mocks.metrics.fetchRange(
+          from: shiftDayKey(_today, -30),
+          to: _today,
+        ),
+      ).thenAnswer((_) => history.future);
+      when(() => mocks.activitiesService.fetchDay(_today)).thenAnswer(
+        (_) => Future<List<ActivityMetric>>.error(
+          const ApiException(
+            type: ApiFailureType.serverError,
+            path: '/api/activities',
+          ),
+        ),
+      );
+
+      final unhandled = <Object>[];
+      await runZonedGuarded(() async {
+        final refresh = controller.refreshActivities();
+        await Future<void>.delayed(Duration.zero);
+        history.complete(_days(_today, selectedLoad: 16.8));
+        await refresh;
+        await Future<void>.delayed(Duration.zero);
+      }, (error, _) => unhandled.add(error));
+
+      expect(unhandled, isEmpty);
+      expect(controller.day.value?.trainingLoad, 16.8);
+      expect(controller.activities.length, beforeActivities);
+      expect(controller.status.value, LoadStatus.ready);
+    });
+
     test('an activity refresh rereads the current M range', () async {
       final mocks = _Mocks();
       mocks.stub(dayKey: _today, days: _days(_today));

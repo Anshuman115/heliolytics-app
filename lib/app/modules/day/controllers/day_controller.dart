@@ -258,62 +258,49 @@ class DayController extends GetxController {
     final request = ++_refreshRequest;
     final currentPeriod = period.value;
     final periodRequest = _periodRequest;
-    Future<List<DayMetric>>? days;
-    Future<List<ActivityMetric>>? activitiesLoad;
-    Future<MetricTrendSummary>? trend;
-    try {
-      days = _fetchDayHistory();
-    } catch (_) {
-      days = null;
-    }
-    try {
-      activitiesLoad = _activities.fetchDay(dayKey);
-    } catch (_) {
-      activitiesLoad = null;
-    }
-    if (currentPeriod != TrendPeriod.week) {
-      try {
-        trend = _readTrend(currentPeriod);
-      } catch (_) {
-        trend = null;
-      }
-    }
+    // Each read settles into a record at once, so a read that fails while an
+    // earlier one is still awaited is never an unhandled error.
+    final days = _readPart(_fetchDayHistory);
+    final activitiesLoad = _readPart(() => _activities.fetchDay(dayKey));
+    final trend = currentPeriod == TrendPeriod.week
+        ? null
+        : _readPart(() => _readTrend(currentPeriod));
     final suggestions = _tryReadSuggestions();
-    if (days != null) {
-      try {
-        final servedDays = await days;
-        if (request == _refreshRequest) _applyDayAndHistory(servedDays);
-      } catch (_) {
-        // Keep the last good day and history.
-      }
+    final servedDays = await days;
+    // A failed read keeps the last good day and history.
+    if (servedDays.error == null && request == _refreshRequest) {
+      _applyDayAndHistory(servedDays.value as List<DayMetric>);
     }
-    if (activitiesLoad != null) {
-      try {
-        final activityList = await activitiesLoad;
-        if (request == _refreshRequest) {
-          activities.assignAll(
-            [...activityList]
-              ..sort((a, b) => a.startedAt.compareTo(b.startedAt)),
-          );
-        }
-      } catch (_) {
-        // Keep the last good activities.
-      }
+    final activityList = await activitiesLoad;
+    // A failed read keeps the last good activities.
+    if (activityList.error == null && request == _refreshRequest) {
+      activities.assignAll(
+        [...(activityList.value as List<ActivityMetric>)]
+          ..sort((a, b) => a.startedAt.compareTo(b.startedAt)),
+      );
     }
     final served = await suggestions;
     if (request == _refreshRequest && served != null) _applySuggestions(served);
     if (trend != null) {
-      try {
-        final summary = await trend;
-        if (request == _refreshRequest &&
-            _periodRequest == periodRequest &&
-            period.value == currentPeriod) {
-          periodTrend.value = summary;
-          periodStatus.value = LoadStatus.ready;
-        }
-      } catch (_) {
-        // Keep the last good range.
+      final summary = await trend;
+      // A failed read keeps the last good range.
+      if (summary.error == null &&
+          request == _refreshRequest &&
+          _periodRequest == periodRequest &&
+          period.value == currentPeriod) {
+        periodTrend.value = summary.value as MetricTrendSummary;
+        periodStatus.value = LoadStatus.ready;
       }
+    }
+  }
+
+  Future<({T? value, Object? error})> _readPart<T>(
+    Future<T> Function() read,
+  ) async {
+    try {
+      return (value: await read(), error: null);
+    } catch (error) {
+      return (value: null, error: error);
     }
   }
 

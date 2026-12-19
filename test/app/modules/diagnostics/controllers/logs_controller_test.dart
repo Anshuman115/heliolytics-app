@@ -38,6 +38,30 @@ LogExportResult exportResult(
 void main() {
   tearDown(resetGetx);
 
+  test('live records in one turn rebuild the rows once', () async {
+    final fixture = LogsFixture();
+    addTearDown(fixture.dispose);
+    final controller = await fixture.loaded();
+    var rebuilds = 0;
+    final sub = controller.rows.listen((_) => rebuilds++);
+    addTearDown(sub.cancel);
+
+    fixture.emit(rec(diagnosticsNow, '[sync] live 0', sequence: 100));
+    await fixture.pump();
+    final perApply = rebuilds;
+    expect(perApply, greaterThan(0));
+
+    rebuilds = 0;
+    for (var i = 1; i <= 25; i++) {
+      fixture.emit(rec(diagnosticsNow, '[sync] live $i', sequence: i));
+    }
+    await fixture.pump();
+
+    expect(rebuilds, perApply);
+    expect(controller.entries, hasLength(26));
+    expect(controller.countFor(LogsFilter.info), 26);
+  });
+
   group('reading entries', () {
     test('no entries is the empty state', () async {
       final fixture = LogsFixture();

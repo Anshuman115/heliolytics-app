@@ -105,6 +105,8 @@ class LogsController extends GetxController {
   final Rxn<LogRecord> expanded = Rxn<LogRecord>();
 
   int _generation = 0;
+  Timer? _applyTimer;
+  Map<LogsFilter, int> _counts = {for (final c in LogsFilter.values) c: 0};
   int _dayCount = 0;
   DateTime? _visibleDay;
   List<LogRecord> _all = <LogRecord>[];
@@ -128,6 +130,7 @@ class LogsController extends GetxController {
   @override
   void onClose() {
     _generation++;
+    _applyTimer?.cancel();
     _closeFeed();
     super.onClose();
   }
@@ -135,8 +138,8 @@ class LogsController extends GetxController {
   /// Reads the durable history and starts the live feed. A newer read always
   /// wins; older feeds are closed before their rows can land.
   Future<void> load() async {
-    final clearing = _clearInFlight;
-    if (clearing != null) await clearing;
+    final inFlight = _clearInFlight;
+    if (inFlight != null) await inFlight;
     await _load();
   }
 
@@ -144,7 +147,6 @@ class LogsController extends GetxController {
     final generation = ++_generation;
     loadError.value = null;
     _closeFeed();
-    if (generation != _generation) return;
 
     LogFeed feed;
     try {
@@ -201,22 +203,30 @@ class LogsController extends GetxController {
     final sequence = record.sequence;
     if (sequence != null && !_seenSequences.add(sequence)) return;
     _all.insert(0, record);
-    _apply();
+    // One apply per event-loop turn, however many records arrived in it.
+    _applyTimer ??= Timer(Duration.zero, _apply);
   }
 
   void _apply() {
+    _applyTimer?.cancel();
+    _applyTimer = null;
     final needle = query.value.trim().toLowerCase();
     final visible = <LogRecord>[];
     final days = <DateTime>{};
+    final counts = {for (final c in LogsFilter.values) c: 0};
     for (final record in _all) {
-      if (!filter.value.keeps(record.level)) continue;
       if (needle.isNotEmpty && !record.message.toLowerCase().contains(needle)) {
         continue;
       }
+      for (final chip in LogsFilter.values) {
+        if (chip.keeps(record.level)) counts[chip] = counts[chip]! + 1;
+      }
+      if (!filter.value.keeps(record.level)) continue;
       visible.add(record);
       days.add(istToday(now: record.at));
     }
 
+    _counts = counts;
     entries.assignAll(visible);
     _dayCount = days.length;
     _visibleDay = days.length == 1 ? days.first : null;
@@ -244,16 +254,7 @@ class LogsController extends GetxController {
   }
 
   /// Entries under [chip] that also pass the current search, for its count.
-  int countFor(LogsFilter chip) {
-    final needle = query.value.trim().toLowerCase();
-    return _all
-        .where(
-          (record) =>
-              chip.keeps(record.level) &&
-              (needle.isEmpty || record.message.toLowerCase().contains(needle)),
-        )
-        .length;
-  }
+  int countFor(LogsFilter chip) => _counts[chip]!;
 
   /// Switches the chip and refilters the list.
   void setFilter(LogsFilter chip) {
@@ -305,8 +306,8 @@ class LogsController extends GetxController {
   }
 
   Future<void> _clear() async {
-    final exporting = _exportInFlight;
-    if (exporting != null) await exporting;
+    final inFlight = _exportInFlight;
+    if (inFlight != null) await inFlight;
 
     clearing.value = true;
     clearError.value = null;
@@ -350,8 +351,8 @@ class LogsController extends GetxController {
   }
 
   Future<void> _export() async {
-    final clearing = _clearInFlight;
-    if (clearing != null) await clearing;
+    final inFlight = _clearInFlight;
+    if (inFlight != null) await inFlight;
 
     exporting.value = true;
     try {

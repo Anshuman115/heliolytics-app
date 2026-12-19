@@ -309,6 +309,8 @@ void main() {
           sequence: 5,
         ),
       );
+      // Live rows land in one microtask in the controller's own zone.
+      await tester.runAsync(fixture.pump);
       await tester.pump();
 
       expect(find.text('live sync'), findsOneWidget);
@@ -326,6 +328,8 @@ void main() {
           sequence: 6,
         ),
       );
+      // Live rows land in one microtask in the controller's own zone.
+      await tester.runAsync(fixture.pump);
       await tester.pump();
       fixture.emit(
         _record(
@@ -334,6 +338,8 @@ void main() {
           sequence: 7,
         ),
       );
+      // Live rows land in one microtask in the controller's own zone.
+      await tester.runAsync(fixture.pump);
       await tester.pump();
 
       expect(find.text('live error'), findsOneWidget);

@@ -127,8 +127,8 @@ void main() {
   group('damaged files', () {
     test('malformed lines and invalid bytes are skipped, not fatal', () async {
       final dir = await _tempDir();
-      final old = DateTime(2026, 12, 11, 23, 59);
-      final fresh = DateTime(2026, 12, 12, 0, 1);
+      final old = DateTime.utc(2026, 12, 11, 23, 59);
+      final fresh = DateTime.utc(2026, 12, 12, 0, 1);
       File(
         '${dir.path}/app-4.jsonl',
       ).writeAsStringSync('${storedLine(old, 'old day')}\n');
