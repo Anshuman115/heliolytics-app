@@ -1,4 +1,4 @@
-import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
+import 'package:heliolytics/data/services/storage/auth_key_store.dart';
 
 /// In-memory [AuthKeyStore] for tests that need no secure storage.
 ///

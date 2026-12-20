@@ -1,0 +1,378 @@
+// ignore_for_file: deprecated_member_use
+
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+
+import 'package:heliolytics/routes/app_routes.dart';
+import 'package:heliolytics/routes/release_hidden.dart';
+
+import 'package:heliolytics/core/theme/day_tone.dart';
+import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/td_banner.dart';
+import 'package:heliolytics/core/widgets/components/td_button.dart';
+import 'package:heliolytics/core/widgets/components/td_hand_note.dart';
+import 'package:heliolytics/core/widgets/components/td_pill.dart';
+import 'package:heliolytics/core/widgets/components/td_toast.dart';
+import 'package:heliolytics/core/widgets/td_icons.dart';
+import 'package:heliolytics/data/services/strap/vibration/find_device_service.dart';
+import 'package:heliolytics/modules/strap/controllers/strap_controller.dart';
+import 'package:heliolytics/modules/strap/views/strap_copy.dart';
+
+/// The accent button under the hero: sync, connect, or the busy state.
+class StrapPrimaryControl extends StatelessWidget {
+  const StrapPrimaryControl({super.key, required this.controller});
+
+  final StrapController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = controller.state;
+    final busy =
+        state == StrapPageState.connecting ||
+        state == StrapPageState.syncing ||
+        state == StrapPageState.preparing;
+    if (busy) {
+      return TdButton(
+        label: StrapCopy.primary(state),
+        icon: TdIcons.refreshCw,
+        kind: ButtonKind.secondary,
+        disabled: true,
+        height: controller.kindsHero || state == StrapPageState.preparing
+            ? 56
+            : 46,
+      );
+    }
+    return TdButton(
+      label: StrapCopy.primary(state),
+      icon: switch (state) {
+        StrapPageState.disconnected ||
+        StrapPageState.bluetoothOff => TdIcons.bluetooth,
+        StrapPageState.keyRequired => TdIcons.keyRound,
+        _ => TdIcons.refreshCw,
+      },
+      height: 56,
+      onPressed: switch (state) {
+        StrapPageState.bluetoothOff => controller.turnBluetoothOn,
+        StrapPageState.keyRequired => () => Get.toNamed<void>(Routes.authKey),
+        StrapPageState.settingsFailed => controller.readAgain,
+        StrapPageState.strapBusy => controller.retryStatus,
+        _ => controller.syncNow,
+      },
+    );
+  }
+}
+
+/// Upload and Scan, dimmed while the link is busy.
+class StrapActionRow extends StatelessWidget {
+  const StrapActionRow({super.key, required this.controller});
+
+  final StrapController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final busy =
+        controller.state == StrapPageState.connecting ||
+        controller.state == StrapPageState.syncing ||
+        controller.state == StrapPageState.preparing;
+    return Row(
+      spacing: TdSize.sp8,
+      children: [
+        Expanded(
+          child: TdButton(
+            label: StrapCopy.upload,
+            icon: TdIcons.upload,
+            kind: ButtonKind.secondary,
+            disabled: busy,
+            height: 50,
+            onPressed: controller.retryUpload,
+          ),
+        ),
+        Expanded(
+          child: TdButton(
+            label: StrapCopy.scan,
+            icon: TdIcons.search,
+            kind: ButtonKind.secondary,
+            disabled: busy,
+            height: 50,
+            onPressed: () => Get.toNamed<void>(SetupWizard.first),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Read again and Find device.
+class StrapSecondaryRow extends StatelessWidget {
+  const StrapSecondaryRow({super.key, required this.controller});
+
+  final StrapController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    return Obx(() {
+      final finding = controller.finding.value;
+      final failure = switch (controller.findFailure.value) {
+        FindDeviceFailure.startFailed => StrapCopy.findStartFailed,
+        FindDeviceFailure.stopFailed => StrapCopy.findStopFailed,
+        FindDeviceFailure.notSupported => StrapCopy.findNotSupported,
+        null => null,
+      };
+      return Column(
+        spacing: TdSize.sp8,
+        children: [
+          Row(
+            spacing: TdSize.sp8,
+            children: [
+              Expanded(
+                child: TdButton(
+                  label: StrapCopy.readAgain,
+                  icon: TdIcons.rotateCw,
+                  kind: ButtonKind.secondary,
+                  height: 46,
+                  onPressed: controller.readAgain,
+                ),
+              ),
+              Expanded(
+                child: TdButton(
+                  label: finding ? StrapCopy.stopFinding : StrapCopy.findDevice,
+                  icon: TdIcons.zap,
+                  kind: ButtonKind.secondary,
+                  height: 46,
+                  onPressed: controller.findDevice,
+                ),
+              ),
+            ],
+          ),
+          if (failure != null)
+            Text(
+              failure,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: context.td.mut, fontSize: TdSize.fsXs),
+            ),
+        ],
+      );
+    });
+  }
+}
+
+/// The strap control entries: three rows of quiet pills.
+class StrapEntryChips extends StatelessWidget {
+  const StrapEntryChips({super.key, required this.controller});
+
+  final StrapController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    // While a sync runs OpenPencil moves the sync entry into the battery card.
+    final syncEntry = controller.state == StrapPageState.syncing
+        ? null
+        : StrapCopy.syncEntry(controller.state);
+    // OpenPencil draws the failure frames with the two control rows only.
+    final controlsOnly = StrapCopy.isSyncFailure(controller.state);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: TdSize.sp5,
+      children: [
+        ?_row([
+          (StrapCopy.batteryEntry, Routes.strapBattery),
+          (StrapCopy.wearEntry, Routes.strapWear),
+          (StrapCopy.queueEntry, Routes.uploadQueue),
+          (StrapCopy.manageEntry, Routes.manageStrap),
+        ]),
+        ?_row([
+          (StrapCopy.alarmsSummary(controller.alarmList), Routes.strapAlarms),
+          (StrapCopy.phoneAlertsEntry, Routes.bandAlerts),
+          (StrapCopy.hrAlertsEntry, Routes.strapHrAlerts),
+          (StrapCopy.offBodyEntry, Routes.strapOffBody),
+          (StrapCopy.actionsEntry, Routes.strapActions),
+        ]),
+        if (!controlsOnly)
+          ?_row([
+            if (syncEntry != null) (syncEntry, Routes.syncKinds),
+            (StrapCopy.wakeBuzzEntry, Routes.sleepWakeBuzz),
+          ]),
+      ],
+    );
+  }
+
+  /// One row of entries, each with the page it opens, less the ones
+  /// [releaseHidden] hides; null when none is left, so the column draws no
+  /// empty row.
+  static Widget? _row(List<(String, String)> entries) {
+    final shown = [
+      for (final entry in entries)
+        if (!releaseHidden(entry.$2)) entry,
+    ];
+    if (shown.isEmpty) {
+      return null;
+    }
+    return Wrap(
+      spacing: TdSize.sp6,
+      runSpacing: TdSize.sp5,
+      children: [
+        for (final (label, route) in shown)
+          TdPill(
+            label: label,
+            tone: PillTone.well,
+            onTap: () => Get.toNamed<void>(route),
+          ),
+      ],
+    );
+  }
+}
+
+/// The problem strip above the hero; null for the states OpenPencil gives none.
+class StrapNotice {
+  const StrapNotice._();
+
+  static Widget? of(StrapController controller) => switch (controller.state) {
+    StrapPageState.disconnected when controller.outOfRange => TdBanner(
+      icon: TdIcons.bluetooth,
+      title: StrapCopy.strapDisconnected,
+      subtitle: StrapCopy.outOfRange,
+      actionLabel: StrapCopy.retry,
+      onAction: controller.syncNow,
+    ),
+    StrapPageState.bluetoothOff => const TdBanner(
+      icon: TdIcons.bluetooth,
+      title: StrapCopy.bluetoothOffTitle,
+      subtitle: StrapCopy.bluetoothOffSubline,
+    ),
+    StrapPageState.syncError => TdBanner(
+      icon: TdIcons.refreshCw,
+      title: StrapCopy.syncStopped,
+      subtitle: StrapCopy.cloudRejectedAt(controller.failureProgressPct),
+      actionLabel: StrapCopy.retry,
+      onAction: controller.syncNow,
+    ),
+    StrapPageState.statusUnavailable => TdBanner(
+      icon: TdIcons.wifiOff,
+      title: StrapCopy.statusUnavailable,
+      subtitle: StrapCopy.couldNotReadStrap,
+      actionLabel: StrapCopy.retry,
+      onAction: controller.retryStatus,
+    ),
+    StrapPageState.keyRequired => TdBanner(
+      icon: TdIcons.keyRound,
+      title: StrapCopy.authKeyRequired,
+      subtitle: StrapCopy.keyUnlocksSync,
+      actionLabel: StrapCopy.add,
+      onAction: () => Get.toNamed<void>(Routes.authKey),
+    ),
+    StrapPageState.linkDropped => TdBanner(
+      icon: TdIcons.bluetoothOff,
+      title: StrapCopy.syncStoppedTitle,
+      subtitle: StrapCopy.linkDroppedAt(controller.kinds),
+      actionLabel: StrapCopy.retry,
+      onAction: controller.syncNow,
+    ),
+    StrapPageState.uploadWaiting => TdBanner(
+      icon: TdIcons.cloudOff,
+      title: StrapCopy.uploadWaitingTitle,
+      subtitle: StrapCopy.uploadWaitingLine(controller.kinds),
+    ),
+    StrapPageState.syncInterrupted => const _FailureNotice(
+      icon: TdIcons.bluetoothOff,
+      title: StrapCopy.syncInterruptedTitle,
+      subtitle: StrapCopy.strapLostDuringSync,
+    ),
+    StrapPageState.syncFailed => const _FailureNotice(
+      icon: TdIcons.refreshCw,
+      title: StrapCopy.syncFailedTitle,
+      subtitle: StrapCopy.exportDidNotFinish,
+    ),
+    StrapPageState.settingsFailed => const _FailureNotice(
+      icon: TdIcons.heartPulse,
+      title: StrapCopy.strapSettingsError,
+      subtitle: StrapCopy.couldNotReadSettingsLine,
+    ),
+    StrapPageState.strapBusy => _FailureNotice(
+      icon: TdIcons.bluetooth,
+      title: StrapCopy.strapUnavailable,
+      subtitle: StrapCopy.busyLine(controller.busyHeldBy),
+    ),
+    _ => null,
+  };
+}
+
+/// The short strip the sync failure frames draw above the battery card.
+class _FailureNotice extends StatelessWidget {
+  const _FailureNotice({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) => TdBanner(
+    icon: icon,
+    title: title,
+    subtitle: subtitle,
+    size: TdBannerSize.notice,
+  );
+}
+
+/// The upload result OpenPencil draws between the settings card and the buttons.
+class StrapUploadToast {
+  const StrapUploadToast._();
+
+  static Widget? of(StrapController controller) => switch (controller.state) {
+    StrapPageState.uploadComplete when !controller.kindsHero => const TdToast(
+      icon: TdIcons.check,
+      label: StrapCopy.uploadComplete,
+      size: TdToastSize.compact,
+    ),
+    StrapPageState.uploadFailed => TdToast(
+      icon: TdIcons.triangleAlert,
+      label: StrapCopy.uploadToast(controller.failureType),
+      size: TdToastSize.compact,
+    ),
+    _ => null,
+  };
+}
+
+/// The handwritten line at the bottom of the page.
+class StrapFooterNote extends StatelessWidget {
+  const StrapFooterNote({super.key, required this.controller});
+
+  final StrapController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final note = StrapCopy.note(
+      controller.state,
+      progress: controller.syncProgressPct,
+      kind: controller.syncKind ?? controller.kinds.current,
+      kinds: controller.kindsHero,
+      snapshot: controller.kinds,
+      outOfRange: controller.outOfRange,
+    );
+    if (note == null) return const SizedBox.shrink();
+    return Center(child: TdHandNote(note, size: TdHandNoteSize.h2));
+  }
+}
+
+/// The one-line explanation under the note.
+class StrapFinePrint extends StatelessWidget {
+  const StrapFinePrint({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.td;
+    return Text(
+      StrapCopy.reReads,
+      style: TextStyle(
+        fontFamily: TdFont.fontSans,
+        fontSize: TdSize.fsXs,
+        fontWeight: TdWeight.fwRegular,
+        color: colors.mut,
+        height: 13 / TdSize.fsXs,
+      ),
+    );
+  }
+}

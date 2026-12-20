@@ -1,6 +1,6 @@
 # Heliolytics design system: Thirty Dots
 
-The app's design tokens are maintained in [`tool/design_tokens.json`](tool/design_tokens.json) and generated into `lib/app/core/theme/tokens/td_tokens.g.dart`. The JSON file is the source of truth; token values are not duplicated here.
+The app's design tokens are maintained in [`tool/design_tokens.json`](tool/design_tokens.json) and generated into `lib/core/theme/tokens/td_tokens.g.dart`. The JSON file is the source of truth; token values are not duplicated here.
 
 ## Principles
 

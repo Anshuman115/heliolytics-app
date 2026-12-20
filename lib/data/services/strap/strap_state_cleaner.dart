@@ -1,0 +1,53 @@
+import 'package:heliolytics/core/logging/app_logger.dart';
+import 'package:heliolytics/data/services/storage/sync_clocks_storage.dart';
+import 'package:heliolytics/data/services/storage/sync_kinds_storage.dart';
+import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
+import 'package:heliolytics/data/services/strap/battery/strap_battery_reminder_service.dart';
+import 'package:heliolytics/data/services/strap/off_body/strap_off_body_service.dart';
+
+/// Removes what the phone kept about one strap, for Forget.
+///
+/// Health history and every queued or pending upload stay as they are: a
+/// pending upload is sent later under its own session id and strap address.
+/// History cursors live on the server (its coverage), so none is kept here;
+/// pairing the same strap again resumes from that coverage as a delta.
+/// Capability, endpoint and health-config reads are held in memory per
+/// connection only.
+class StrapStateCleaner {
+  StrapStateCleaner({
+    required AuthKeyStorage auth,
+    required SyncKindsStorage kinds,
+    required SyncClocksStorage clocks,
+    required StrapBatteryReminderService Function() battery,
+    required StrapOffBodyService Function() offBody,
+  }) : _auth = auth,
+       _kinds = kinds,
+       _clocks = clocks,
+       _battery = battery,
+       _offBody = offBody;
+
+  final AuthKeyStorage _auth;
+  final SyncKindsStorage _kinds;
+  final SyncClocksStorage _clocks;
+  final StrapBatteryReminderService Function() _battery;
+  final StrapOffBodyService Function() _offBody;
+
+  /// Clears the state of the strap at [mac] (null when none is saved).
+  Future<void> clear(String? mac) async {
+    if (mac != null) {
+      await _battery().clearFor(mac);
+      _log('battery episode cleared');
+      await _offBody().forgetStrap(mac);
+      _log('wear transitions cleared');
+    }
+    await _kinds.clear();
+    _log('per-kind sync storage cleared');
+    await _clocks.clear();
+    _log('sync clocks cleared');
+    await _auth.clearReadings();
+    _log('last battery and last fetch time cleared');
+  }
+
+  void _log(String message) =>
+      AppLogger.instance.log('Forget strap: $message', tag: 'strap');
+}

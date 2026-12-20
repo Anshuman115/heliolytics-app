@@ -1,12 +1,12 @@
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
-import 'package:heliolytics/app/core/utils/hr_zones.dart';
-import 'package:heliolytics/app/data/models/hr_zones.dart';
-import 'package:heliolytics/app/data/services/api/api_service.dart';
-import 'package:heliolytics/app/data/services/health/hr_zones_service.dart';
-import 'package:heliolytics/app/data/services/profile/profile_service.dart';
-import 'package:heliolytics/app/data/services/storage/settings_store.dart';
+import 'package:heliolytics/core/utils/hr_zones.dart';
+import 'package:heliolytics/data/models/hr_zones.dart';
+import 'package:heliolytics/data/services/api/api_service.dart';
+import 'package:heliolytics/data/services/health/hr_zones_service.dart';
+import 'package:heliolytics/data/services/profile/profile_service.dart';
+import 'package:heliolytics/data/services/storage/settings_store.dart';
 
 mixin _ServiceLifecycle {
   final onStart = InternalFinalCallback<void>(callback: () {});

@@ -1,0 +1,85 @@
+// ignore_for_file: deprecated_member_use
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+import 'package:mocktail/mocktail.dart';
+
+import 'package:heliolytics/core/theme/td_theme.dart';
+import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/data/models/zepp_sign_in.dart';
+import 'package:heliolytics/data/services/strap/auth/zepp_sign_in_service.dart';
+import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
+import 'package:heliolytics/data/services/sync/sync_orchestrator_service.dart';
+import 'package:heliolytics/modules/auth_key/views/auth_key_copy.dart';
+import 'package:heliolytics/modules/auth_key/views/auth_key_settings_view.dart';
+import 'package:heliolytics/routes/app_pages.dart';
+import 'package:heliolytics/routes/app_routes.dart';
+
+import '../support/getx_test_helpers.dart';
+import '../support/memory_settings.dart';
+import '../support/memory_store.dart';
+import '../support/setup_state_support.dart';
+import '../modules/auth_key/auth_key_test_support.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() {
+    Get.put(
+      setupStateFor(
+        auth: AuthKeyStorage(
+          store: MemoryStore()..data[authKeyStorageKey] = authKeyValue,
+          settings: testSettings,
+        ),
+      ),
+      permanent: true,
+    );
+  });
+
+  tearDown(() {
+    resetGetx();
+  });
+
+  testWidgets('the Auth key page opens over its services', (tester) async {
+    final sync = MockSyncOrchestratorService();
+    when(() => sync.scheduleAutoConnect()).thenAnswer((_) async {});
+    final zepp = MockZeppSignInService();
+    when(
+      () => zepp.availability(),
+    ).thenAnswer((_) async => const ZeppSignInCapability(available: false));
+    Get.put<SyncOrchestratorService>(sync, permanent: true);
+    Get.put<ZeppSignInService>(zepp, permanent: true);
+
+    final page = AppPages.pages.firstWhere(
+      (page) => page.name == Routes.authKey,
+    );
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: tdTheme(TdMode.light, TdDayState.on),
+        initialRoute: '/start',
+        getPages: [
+          GetPage<void>(
+            name: '/start',
+            page: () => Scaffold(
+              body: TextButton(
+                onPressed: () => Get.toNamed(Routes.authKey),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+          page,
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    expect(Get.currentRoute, Routes.authKey);
+    expect(find.byType(AuthKeySettingsView), findsOneWidget);
+    expect(find.text(AuthKeyCopy.title), findsOneWidget);
+    expect(find.text('\u2022' * 8), findsNWidgets(4));
+  });
+}

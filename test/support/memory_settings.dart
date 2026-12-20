@@ -2,7 +2,7 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:shared_preferences_platform_interface/types.dart';
 
-import 'package:heliolytics/app/data/services/storage/settings_store.dart';
+import 'package:heliolytics/data/services/storage/settings_store.dart';
 
 /// The empty [SettingsStore] every test starts with, for code under test that
 /// only needs somewhere to keep settings. `flutter_test_config.dart` opens a

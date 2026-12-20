@@ -12,7 +12,7 @@ import 'support/memory_settings.dart';
 /// gallery therefore differs by 0.5 % to 0.9 % of its pixels between a
 /// developer Mac and CI, even with the text obscured by the `CI` variant.
 ///
-/// So the tracked masters in `test/app/core/components/goldens/ci/` are
+/// So the tracked masters in `test/core/components/goldens/ci/` are
 /// generated on the Linux image CI runs, by the `component-goldens` input of
 /// `.github/workflows/ci.yml`, and never on a Mac. Linux compares them
 /// exactly. A Mac compares the same masters with a cap of 1.5 % of pixels: the

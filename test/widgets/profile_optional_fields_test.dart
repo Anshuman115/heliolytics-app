@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:heliolytics/app/data/models/user_profile.dart';
-import 'package:heliolytics/app/core/day_key.dart';
+import 'package:heliolytics/data/models/user_profile.dart';
+import 'package:heliolytics/core/day_key.dart';
 
 void main() {
   test('an empty profile sends every nullable key', () {
