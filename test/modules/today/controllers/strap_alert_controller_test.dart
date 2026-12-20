@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/core/controllers/load_status.dart';
@@ -40,16 +41,17 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late MockNudgesService nudges;
-  late MockNotes notes;
+  late Rxn<DayNotes> notes;
+  late RxString selected;
 
   setUp(() {
     nudges = MockNudgesService();
-    notes = MockNotes();
+    selected = todayKey.obs;
     when(
       () => nudges.fetchHealthDay(any(), allowFixture: false),
     ).thenAnswer((_) async => replies(const []));
-    when(() => notes.fetchDay(any())).thenAnswer(
-      (_) async => const DayNotes(
+    notes = Rxn<DayNotes>(
+      const DayNotes(
         dayKey: todayKey,
         notes: {'today.strap-alert': 'plenty left'},
       ),
@@ -57,7 +59,7 @@ void main() {
   });
 
   StrapAlertController controller() =>
-      StrapAlertController(nudges: nudges, notes: notes, now: fixedNow);
+      StrapAlertController(nudges: nudges, notes: notes, selectedDay: selected);
 
   Future<StrapAlertController> loaded(List<Nudge> items) async {
     when(
@@ -182,14 +184,7 @@ void main() {
     when(() => nudges.fetchHealthDay(any(), allowFixture: false)).thenAnswer(
       (_) async => replies([nudge('highHeartRate', value: 128, unit: 'bpm')]),
     );
-    when(() => notes.fetchDay(any())).thenAnswer(
-      (_) => Future<DayNotes>.error(
-        const ApiException(
-          type: ApiFailureType.serverError,
-          path: '/api/notes',
-        ),
-      ),
-    );
+    notes.value = null;
     final strap = controller();
     await strap.load();
     expect(strap.state, StrapAlertState.highHeartRate);
@@ -210,10 +205,13 @@ void main() {
         );
       });
       final strap = controller();
-      final first = strap.load();
-      await strap.selectDay(yesterdayKey);
+      strap.onInit();
+      addTearDown(strap.onClose);
+      selected.value = yesterdayKey;
+      await pumpEventQueue();
+      expect(strap.note, isNull);
       slow.complete(replies([nudge('highHeartRate', value: 140, unit: 'bpm')]));
-      await first;
+      await pumpEventQueue();
       expect(strap.dayKey, yesterdayKey);
       expect(strap.state, StrapAlertState.highStress);
       expect(strap.value, 82);

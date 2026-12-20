@@ -6,48 +6,54 @@ import 'package:heliolytics/data/services/health/activities_service.dart';
 import 'package:heliolytics/data/services/health/check_ins_service.dart';
 import 'package:heliolytics/data/services/health/daily_bundle_cache_storage.dart';
 import 'package:heliolytics/data/services/health/daily_metrics_service.dart';
-import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/health/nudges_service.dart';
 import 'package:heliolytics/data/services/health/sleep_service.dart';
-import 'package:heliolytics/data/services/health/steps_service.dart';
-import 'package:heliolytics/data/services/health/trends_service.dart';
-import 'package:heliolytics/data/services/health/week_summary_service.dart';
-import 'package:heliolytics/data/services/health/your_normal_service.dart';
+import 'package:heliolytics/data/services/health/today_cards_service.dart';
 import 'package:heliolytics/data/services/profile/profile_service.dart';
 import 'package:heliolytics/data/services/storage/today_layout_storage.dart';
 import 'package:heliolytics/data/services/storage/check_in_pending_storage.dart';
 import 'package:heliolytics/data/services/storage/wind_down_reminder_storage.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
-import 'package:heliolytics/data/services/strap/wear/wear_segments_service.dart';
 import 'package:heliolytics/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/modules/today/controllers/check_in_controller.dart';
 import 'package:heliolytics/modules/today/controllers/strap_alert_controller.dart';
 import 'package:heliolytics/modules/today/controllers/today_controller.dart';
-import 'package:heliolytics/modules/today/controllers/your_week_controller.dart';
 
-/// Registers the Today controller over the services from main.dart.
 class TodayBinding extends Bindings {
+  static const tag = 'today-tab';
+
   @override
   void dependencies() {
-    Get.lazyPut<TodayController>(create);
-    Get.lazyPut<CheckInController>(createCheckIn);
-    Get.lazyPut<StrapAlertController>(createStrapAlert);
-    Get.lazyPut<YourWeekController>(createYourWeek);
+    Get.lazyPut<TodayController>(create, tag: tag);
+    Get.lazyPut<StrapAlertController>(() {
+      final today = Get.find<TodayController>(tag: tag);
+      return StrapAlertController(
+        nudges: Get.find<NudgesService>(),
+        selectedDay: today.selectedDayKey,
+        notes: today.dayNotes,
+      );
+    });
+    final pending = Get.find<CheckInPendingStorage>();
+    Get.lazyPut<CheckInController>(
+      () => CheckInController(
+        service: Get.find<CheckInsService>(),
+        connectivity: Get.find<ConnectivityState>(),
+        pending: pending,
+      ),
+    );
+    // A queued answer must retry even outside the morning card's hours.
+    if (pending.hasPending) Get.find<CheckInController>();
   }
 
-  /// The controller over the services main.dart registers. The shell's home
-  /// tab builds its own tagged one from here. [initialDayKey] opens the page
-  /// on another day; null opens today.
+  /// Edit Today uses its own instance so a preview cannot change the home tab.
   static TodayController create({String? initialDayKey}) => TodayController(
     initialDayKey: initialDayKey,
     metrics: Get.find<DailyMetricsService>(),
     sleep: Get.find<SleepService>(),
     activities: Get.find<ActivitiesService>(),
-    normal: Get.find<YourNormalService>(),
-    notes: Get.find<NotesService>(),
-    trends: Get.find<TrendsService>(),
+    cards: Get.find<TodayCardsService>(),
     auth: Get.find<AuthKeyStorage>(),
     band: Get.find<BandSessionService>(),
     sync: Get.find<SyncOrchestratorService>(),
@@ -55,38 +61,9 @@ class TodayBinding extends Bindings {
     connectivity: Get.find<ConnectivityState>(),
     reminder: Get.find<WindDownReminderStorage>(),
     layout: Get.find<TodayLayoutStorage>(),
-    dailySteps: Get.find<StepsService>(),
-    week: Get.find<WeekSummaryService>(),
     recorder: Get.find<WorkoutRecorderService>(),
     dayKey: Get.find<TodayDayKeyService>(),
-    wear: Get.find<WearSegmentsService>(),
     profile: Get.find<ProfileService>(),
     checkIns: Get.find<CheckInsService>(),
   );
-
-  /// Today's check-in card over the services main.dart registers.
-  static CheckInController createCheckIn() => CheckInController(
-    service: Get.find<CheckInsService>(),
-    connectivity: Get.find<ConnectivityState>(),
-    pending: Get.find<CheckInPendingStorage>(),
-  );
-
-  /// The day's strap alert row over the services main.dart registers.
-  static StrapAlertController createStrapAlert() => StrapAlertController(
-    nudges: Get.find<NudgesService>(),
-    notes: Get.find<NotesService>(),
-  );
-
-  /// The week row, its story page and its day by day page. [dayKey] opens the
-  /// page on another week; null draws the week of today.
-  static YourWeekController createYourWeek({String? dayKey}) =>
-      YourWeekController(
-        week: Get.find<WeekSummaryService>(),
-        metrics: Get.find<DailyMetricsService>(),
-        steps: Get.find<StepsService>(),
-        activities: Get.find<ActivitiesService>(),
-        notes: Get.find<NotesService>(),
-        connectivity: Get.find<ConnectivityState>(),
-        dayKey: dayKey,
-      );
 }

@@ -28,6 +28,7 @@ import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/health/nudges_service.dart';
 import 'package:heliolytics/data/services/health/sleep_service.dart';
 import 'package:heliolytics/data/services/profile/profile_service.dart';
+import 'package:heliolytics/data/services/health/today_cards_service.dart';
 import 'package:heliolytics/data/services/health/trends_service.dart';
 import 'package:heliolytics/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/data/services/storage/today_layout_storage.dart';
@@ -41,17 +42,27 @@ import 'package:heliolytics/core/widgets/components/td_nav.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/services/strap/wear/wear_segments_service.dart';
 import 'package:heliolytics/modules/setup/controllers/first_sync_controller.dart';
+import 'package:heliolytics/modules/shell/bindings/shell_binding.dart';
 import 'package:heliolytics/modules/shell/controllers/shell_nav_controller.dart';
 import 'package:heliolytics/modules/shell/views/helio_shell.dart';
+import 'package:heliolytics/modules/today/bindings/today_binding.dart';
+import 'package:heliolytics/modules/today/bindings/your_week_binding.dart';
+import 'package:heliolytics/modules/today/controllers/check_in_controller.dart';
+import 'package:heliolytics/modules/today/controllers/your_week_controller.dart';
 import 'package:heliolytics/modules/today/controllers/today_controller.dart';
 import 'package:heliolytics/modules/today/controllers/strap_alert_controller.dart';
 import 'package:heliolytics/modules/today/views/today_view.dart';
+import 'package:heliolytics/modules/today/views/your_week_view.dart';
+import 'package:heliolytics/modules/trends/bindings/trends_binding.dart';
 import 'package:heliolytics/modules/trends/controllers/trends_controller.dart';
 import 'package:heliolytics/modules/trends/views/trends_view.dart';
 import 'package:heliolytics/modules/you/controllers/you_controller.dart';
 import 'package:heliolytics/modules/you/views/you_view.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
+import '../../../core/support/component_harness.dart';
+import '../../../support/memory_settings.dart';
+import '../../live_glance/live_glance_test_support.dart' show registerLiveGlanceServices;
 import '../../today/today_test_support.dart';
 import '../../you/you_test_support.dart';
 
@@ -60,8 +71,6 @@ class _MockSeries extends Mock implements MetricSeriesService {}
 class _MockCheckIns extends Mock implements CheckInsService {}
 
 class _MockNudges extends Mock implements NudgesService {}
-
-class _MockPending extends Mock implements CheckInPendingStorage {}
 
 void _stubLifecycle<T extends GetLifeCycleBase>(T service) {
   when(
@@ -72,10 +81,8 @@ void _stubLifecycle<T extends GetLifeCycleBase>(T service) {
   ).thenReturn(InternalFinalCallback<void>(callback: () {}));
 }
 
-/// Registers every service the shell's tabs read, with Today's mocks behind
-/// them. The shell builds all four tabs, so both pages need them.
-TodayFixture _putServices() {
-  final fixture = TodayFixture();
+TodayFixture _putServices({DateTime? now}) {
+  final fixture = TodayFixture()..now = now;
   registerFallbackValue(const DayBundle());
   fixture.put();
   final series = _MockSeries();
@@ -84,15 +91,11 @@ TodayFixture _putServices() {
   ).thenAnswer((_) async => const <HealthSample>[]);
 
   final checkIns = _MockCheckIns();
-  final pending = _MockPending();
   when(() => checkIns.fetchDay(any())).thenAnswer(
     (_) async => const CheckIn(dayKey: '2026-11-30'),
   );
   when(() => checkIns.save(any(), any())).thenAnswer((_) async {});
   when(() => checkIns.changes).thenAnswer((_) => const Stream<String>.empty());
-  when(() => pending.read()).thenAnswer((_) async => const <String, int>{});
-  when(() => pending.save(any(), any())).thenAnswer((_) async {});
-  when(() => pending.clear(any())).thenAnswer((_) async {});
 
   final nudges = _MockNudges();
   when(() => nudges.fetchHealthDay(any(), allowFixture: false)).thenAnswer(
@@ -115,7 +118,6 @@ TodayFixture _putServices() {
     fixture.recorder,
     fixture.profile,
     checkIns,
-    pending,
     nudges,
   ]) {
     _stubLifecycle(service);
@@ -151,8 +153,14 @@ TodayFixture _putServices() {
   Get.put<TodayLayoutStorage>(fixture.layout);
   Get.put<CheckInsService>(checkIns);
   Get.put<NudgesService>(nudges);
-  Get.put<CheckInPendingStorage>(pending);
+  Get.put(CheckInPendingStorage(testSettings));
+  Get.put<TodayCardsService>(fixture.cards);
+  registerLiveGlanceServices();
+  if (now != null) {
+    Get.lazyPut<TodayController>(() => fixture.controller, tag: TodayBinding.tag);
+  }
 
+  when(() => fixture.recorder.notSaved).thenReturn(false.obs);
   when(() => fixture.auth.hasKey()).thenAnswer((_) async => false);
   when(() => fixture.auth.hasMac()).thenAnswer((_) async => false);
   when(
@@ -161,21 +169,114 @@ TodayFixture _putServices() {
   when(() => fixture.sync.run).thenReturn(Rx(const SyncRunSnapshot()));
   when(() => fixture.sync.lastError).thenReturn(Rxn<String>());
   when(() => fixture.sync.scheduleAutoConnect()).thenAnswer((_) async {});
-  YouFixture.loaded().put();
+  Get.lazyPut<YouController>(() => YouFixture.loaded().build());
   return fixture;
 }
 
 Widget _shellApp({required NavTab tab}) {
-  Get.put<ShellNavController>(ShellNavController());
-  Get.find<ShellNavController>().tab.value = tab;
   return GetMaterialApp(
     theme: tdTheme(TdMode.light, TdDayState.on),
-    home: const HelioShell(),
+    initialRoute: Routes.home,
+    getPages: [
+      GetPage<void>(
+        name: Routes.home,
+        page: () => const HelioShell(),
+        binding: BindingsBuilder(() {
+          ShellBinding().dependencies();
+          Get.find<ShellNavController>().go(tab);
+        }),
+      ),
+      GetPage<void>(
+        name: Routes.yourWeek,
+        page: () => const YourWeekView(),
+        binding: YourWeekBinding(),
+      ),
+      GetPage<void>(
+        name: Routes.setupFirstSync,
+        page: () => const Text('first sync'),
+      ),
+    ],
   );
 }
 
 void main() {
+  setUpAll(loadOpenPencilFonts);
   tearDown(Get.reset);
+
+  testWidgets('only the visible cards load; weekly detail waits for its route', (
+    tester,
+  ) async {
+    final fixture = _putServices(now: istAt(14, 0));
+    tester.view.physicalSize = const Size(1800, 2700);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(_shellApp(tab: NavTab.today));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(TodayView), findsOneWidget);
+    expect(find.byType(TrendsView, skipOffstage: false), findsNothing);
+    expect(find.byType(YouView, skipOffstage: false), findsNothing);
+    expect(Get.isPrepared<TrendsController>(tag: TrendsBinding.tag), isTrue);
+    expect(Get.isPrepared<YouController>(), isTrue);
+    expect(Get.isPrepared<CheckInController>(), isTrue);
+    verifyNever(() => Get.find<CheckInsService>().fetchDay(any()));
+    verify(() => fixture.weekService.fetchWeek(any())).called(1);
+    verify(() => fixture.notesService.fetchDay(any())).called(1);
+
+    Get.toNamed<void>(Routes.yourWeekFor(yesterdayKey));
+    await tester.pumpAndSettle();
+    expect(find.byType(YourWeekView), findsOneWidget);
+    final detail = Get.find<YourWeekController>(tag: YourWeekBinding.tag);
+    expect(detail.dayKey, yesterdayKey);
+    verify(() => fixture.weekService.fetchWeek(detail.weekStart)).called(1);
+    Get.back<void>();
+    await tester.pumpAndSettle();
+    expect(find.byType(TodayView), findsOneWidget);
+    expect(Get.isRegistered<YourWeekController>(tag: YourWeekBinding.tag), isFalse);
+  });
+
+  testWidgets('a hidden check-in still sends a queued answer on launch', (
+    tester,
+  ) async {
+    _putServices(now: istAt(14, 0));
+    final pending = Get.find<CheckInPendingStorage>();
+    await pending.save(yesterdayKey, 4);
+    await tester.pumpWidget(_shellApp(tab: NavTab.today));
+    await tester.pumpAndSettle();
+    verify(() => Get.find<CheckInsService>().save(yesterdayKey, 4)).called(1);
+    expect(await pending.read(), isEmpty);
+  });
+
+  testWidgets('first Trends link selects its metric and survives tab switches', (
+    tester,
+  ) async {
+    _putServices();
+    tester.view.physicalSize = const Size(1800, 2700);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_shellApp(tab: NavTab.today));
+    await tester.pumpAndSettle();
+    final nav = Get.find<ShellNavController>();
+    Get.toNamed<void>(Routes.setupFirstSync);
+    await tester.pumpAndSettle();
+    await nav.open(NavTab.trends, metric: 'stress', dayKey: yesterdayKey);
+    await tester.pumpAndSettle();
+    final trends = Get.find<TrendsController>(tag: TrendsBinding.tag);
+    expect(find.byType(TrendsView), findsOneWidget);
+    expect(trends.metric.value, TrendsMetric.stress);
+    expect(trends.dayKey.value, yesterdayKey);
+    nav.go(NavTab.you);
+    await tester.pumpAndSettle();
+    final you = Get.find<YouController>();
+    nav.go(NavTab.trends);
+    await tester.pumpAndSettle();
+    expect(Get.find<TrendsController>(tag: TrendsBinding.tag), same(trends));
+    expect(trends.dayKey.value, yesterdayKey);
+    nav.go(NavTab.you);
+    await tester.pumpAndSettle();
+    expect(Get.find<YouController>(), same(you));
+  });
 
   testWidgets('the Trends tab shows the tagged Trends page', (tester) async {
     _putServices();
@@ -311,31 +412,15 @@ void main() {
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(
-      GetMaterialApp(
-        theme: tdTheme(TdMode.light, TdDayState.on),
-        initialRoute: Routes.home,
-        getPages: [
-          GetPage<void>(
-            name: Routes.home,
-            page: () => const HelioShell(),
-            binding: BindingsBuilder(
-              () => Get.put<ShellNavController>(ShellNavController()),
-            ),
-          ),
-          GetPage<void>(
-            name: Routes.setupFirstSync,
-            page: () => const Text('first sync'),
-          ),
-        ],
-      ),
-    );
+    await tester.pumpWidget(_shellApp(tab: NavTab.today));
     await tester.pumpAndSettle();
 
-    final shell = Get.find<ShellNavController>()..go(NavTab.you);
+    final shell = Get.find<ShellNavController>()..go(NavTab.trends);
+    await tester.pumpAndSettle();
+    shell.go(NavTab.you);
     await tester.pumpAndSettle();
     final today = Get.find<TodayController>(tag: 'today-tab');
-    final trends = Get.find<TrendsController>(tag: ShellNavController.trendsTag);
+    final trends = Get.find<TrendsController>(tag: TrendsBinding.tag);
 
     unawaited(Get.toNamed<void>(Routes.setupFirstSync));
     await tester.pumpAndSettle();
@@ -351,7 +436,7 @@ void main() {
     expect(shell.tab.value, NavTab.today);
     expect(Get.find<TodayController>(tag: 'today-tab'), same(today));
     expect(
-      Get.find<TrendsController>(tag: ShellNavController.trendsTag),
+      Get.find<TrendsController>(tag: TrendsBinding.tag),
       same(trends),
     );
     expect(find.byType(TodayView), findsOneWidget);

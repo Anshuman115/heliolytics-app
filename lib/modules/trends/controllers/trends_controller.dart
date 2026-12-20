@@ -182,6 +182,7 @@ class TrendsController extends GetxController {
     required TodayDayKeyService dayKeys,
     this.initialMetric,
     this.initialDay,
+    this.initialPeriod,
     YourNormalService? normal,
     ConnectivityState? connectivity,
     SyncOrchestratorService? sync,
@@ -208,8 +209,7 @@ class TrendsController extends GetxController {
   late String _lastToday;
   Worker? _newDay;
 
-  /// Reloads the page when an upload is accepted. The tab is built at launch,
-  /// so without this it keeps the days it read before the sync.
+  /// Keep the visited tab current even when an upload ends on another tab.
   Worker? _uploaded;
 
   /// The metric name a link asked for, if it named one.
@@ -217,6 +217,7 @@ class TrendsController extends GetxController {
 
   /// The day a link asked the frame to end on, if it named one.
   final String? initialDay;
+  final TrendPeriod? initialPeriod;
 
   final metric = TrendsMetric.recovery.obs;
   final period = TrendPeriod.day.obs;
@@ -303,13 +304,19 @@ class TrendsController extends GetxController {
     final sync = _sync;
     if (sync != null) _uploaded = ever<SyncRunSnapshot>(sync.run, _onSyncRun);
     final requested = initialMetric;
-    if (requested != null) {
+    if (requested != null && requested.isNotEmpty) {
       final resolved = TrendsMetric.fromLinkId(requested);
       if (resolved == null) {
+        unknownLinkName.value = requested;
         unknownMetric.value = true;
         return;
       }
       metric.value = resolved;
+      final requestedPeriod = initialPeriod;
+      if (requestedPeriod != null &&
+          (requestedPeriod != TrendPeriod.year || resolved.hasYear)) {
+        period.value = requestedPeriod;
+      }
     }
     load();
   }

@@ -32,18 +32,14 @@ import 'package:heliolytics/data/services/health/activities_service.dart';
 import 'package:heliolytics/data/services/health/check_ins_service.dart';
 import 'package:heliolytics/data/services/health/daily_bundle_cache_storage.dart';
 import 'package:heliolytics/data/services/health/daily_metrics_service.dart';
-import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/health/sleep_service.dart';
-import 'package:heliolytics/data/services/health/steps_service.dart';
+import 'package:heliolytics/data/services/health/today_cards_service.dart';
 import 'package:heliolytics/data/services/health/trends_service.dart';
-import 'package:heliolytics/data/services/health/week_summary_service.dart';
-import 'package:heliolytics/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/data/services/profile/profile_service.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/strap/link/band_radio.dart';
 import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
-import 'package:heliolytics/data/services/strap/wear/wear_segments_service.dart';
 import 'package:heliolytics/data/services/storage/today_layout_storage.dart';
 import 'package:heliolytics/data/models/workout_session.dart';
 import 'package:heliolytics/data/services/workouts/workout_recorder_service.dart';
@@ -173,9 +169,7 @@ class TodayController extends GetxController {
     required DailyMetricsService metrics,
     required SleepService sleep,
     required ActivitiesService activities,
-    required YourNormalService normal,
-    required NotesService notes,
-    required TrendsService trends,
+    required TodayCardsService cards,
     required AuthKeyStorage auth,
     required BandSessionService band,
     required SyncOrchestratorService sync,
@@ -183,11 +177,8 @@ class TodayController extends GetxController {
     required ConnectivityState connectivity,
     required WindDownReminderStorage reminder,
     required TodayLayoutStorage layout,
-    required StepsService dailySteps,
-    required WeekSummaryService week,
     required WorkoutRecorderService recorder,
     required TodayDayKeyService dayKey,
-    required WearSegmentsService wear,
     required ProfileService profile,
     required CheckInsService checkIns,
     String? initialDayKey,
@@ -195,9 +186,7 @@ class TodayController extends GetxController {
   }) : _metrics = metrics,
        _sleep = sleep,
        _activities = activities,
-       _normal = normal,
-       _notes = notes,
-       _trends = trends,
+       _cards = cards,
        _auth = auth,
        _band = band,
        _sync = sync,
@@ -205,11 +194,8 @@ class TodayController extends GetxController {
        _connectivity = connectivity,
        _reminder = reminder,
        _layout = layout,
-       _dailySteps = dailySteps,
-       _week = week,
        _recorder = recorder,
        _dayKey = dayKey,
-       _wear = wear,
        _profile = profile,
        _checkIns = checkIns,
        _now = now ?? DateTime.now {
@@ -251,9 +237,7 @@ class TodayController extends GetxController {
   final DailyMetricsService _metrics;
   final SleepService _sleep;
   final ActivitiesService _activities;
-  final YourNormalService _normal;
-  final NotesService _notes;
-  final TrendsService _trends;
+  final TodayCardsService _cards;
   final AuthKeyStorage _auth;
   final BandSessionService _band;
   final SyncOrchestratorService _sync;
@@ -261,11 +245,8 @@ class TodayController extends GetxController {
   final ConnectivityState _connectivity;
   final WindDownReminderStorage _reminder;
   final TodayLayoutStorage _layout;
-  final StepsService _dailySteps;
-  final WeekSummaryService _week;
   final WorkoutRecorderService _recorder;
   final TodayDayKeyService _dayKey;
-  final WearSegmentsService _wear;
   final ProfileService _profile;
   final CheckInsService _checkIns;
   final DateTime Function() _now;
@@ -559,14 +540,22 @@ class TodayController extends GetxController {
 
     final target = dataDayKey;
     if (keepValues && !_holdsConfirmed(target)) _blank();
-    final notes = _fetchNotes(target);
-    final bands = _fetchNormal(target);
+    final notes = _cards.notes(target);
+    final bands = _cards.normal(target);
     final range = _fetchRange(target);
     final bundle = _fetchBundle(target, generation);
-    final stress = _fetchStress(target, generation);
+    final stress = _cards.stress(target).then((value) {
+      if (generation == _generation) stressDay.value = value;
+    });
     final planRead = _fetchPlan();
-    final momentReads = _loadMoments(target, generation);
-    final wearRead = _fetchWear(todayKey, generation);
+    // Keep the last confirmed steps and week when a refresh fails.
+    final steps = _cards.steps(target).then((value) {
+      if (generation == _generation && value != null) stepsDay.value = value;
+    });
+    final week = _cards.week(target).then((value) {
+      if (generation == _generation && value != null) weekSummary.value = value;
+    });
+    final wearRead = _cards.wear(todayKey);
     _settleLater(bands);
     _settleLater(range);
     // The plan lands on its own so the Evening layout can draw while the day
@@ -648,7 +637,8 @@ class TodayController extends GetxController {
     dayNotes.value = notesRead;
     await stress;
     await planRead;
-    await momentReads;
+    await steps;
+    await week;
     await deletedRead;
     final wear = await wearRead;
     if (generation != _generation) return;
@@ -712,7 +702,7 @@ class TodayController extends GetxController {
     bodyStatus.value = TodayBodyStatus.loading;
     normal.value = null;
     try {
-      normal.value = await _fetchNormal(displayedDayKey);
+      normal.value = await _cards.normal(displayedDayKey);
       bodyStatus.value = TodayBodyStatus.ready;
     } catch (error) {
       AppLogger.instance.log(
@@ -1696,52 +1686,6 @@ class TodayController extends GetxController {
     to: dayKey,
   );
 
-  /// Your normal is a later milestone's route: until the server serves it,
-  /// the body card shows no normal bands instead of failing.
-  Future<YourNormal?> _fetchNormal(String dayKey) =>
-      unlessUnserved<YourNormal?>(() => _normal.fetchDay(dayKey), null);
-
-  /// Reads the steps and week data the Today cards draw. Each read lands on
-  /// its own; a failure keeps that card's last confirmed value (none on a
-  /// newly shown day) and never fails the page.
-  Future<void> _loadMoments(String dayKey, int generation) async {
-    Future<void> read<T>(
-      Future<T> Function() fetch,
-      void Function(T value) apply,
-      String label,
-    ) async {
-      try {
-        final value = await fetch();
-        if (generation != _generation) return;
-        apply(value);
-      } catch (error) {
-        AppLogger.instance.log(
-          'Today $label failed',
-          tag: 'today',
-          error: error,
-        );
-      }
-    }
-
-    await Future.wait([
-      read(
-        () => _dailySteps.fetchDay(dayKey),
-        (v) => stepsDay.value = v,
-        'steps',
-      ),
-      read(
-        () => _week.fetchWeek(_weekStartFor(dayKey)),
-        (v) => weekSummary.value = v,
-        'week',
-      ),
-    ]);
-  }
-
-  /// The Monday that starts [dayKey]'s week; the week-summary route requires
-  /// a Monday whatever week-start preference the screen displays.
-  String _weekStartFor(String dayKey) =>
-      weekStartKey(dayKey, startWeekday: DateTime.monday);
-
   /// Reads the sleep plan. A failure logs and leaves the morning layout all
   /// day; the page keeps its own state.
   Future<SleepPlan?> _fetchPlan() async {
@@ -1749,44 +1693,6 @@ class TodayController extends GetxController {
       return await _sleep.fetchPlan();
     } catch (error) {
       AppLogger.instance.log('Today plan failed', tag: 'today', error: error);
-      return null;
-    }
-  }
-
-  /// Reads the day's hourly stress for the strip. A failure keeps the page
-  /// loaded and draws the strip's bars empty.
-  Future<void> _fetchStress(String dayKey, int generation) async {
-    try {
-      final summary = await _trends.stressDay(dayKey);
-      if (generation != _generation) return;
-      stressDay.value = summary;
-    } catch (error) {
-      if (generation != _generation) return;
-      AppLogger.instance.log('Today stress failed', tag: 'today', error: error);
-      stressDay.value = null;
-    }
-  }
-
-  Future<DayNotes?> _fetchNotes(String dayKey) async {
-    try {
-      return await _notes.fetchDay(dayKey);
-    } catch (error) {
-      AppLogger.instance.log('Today notes failed', tag: 'today', error: error);
-      return null;
-    }
-  }
-
-  Future<WearSegmentsDay?> _fetchWear(String dayKey, int generation) async {
-    try {
-      final read = await _wear.fetch(date: dayKey);
-      if (generation != _generation) return null;
-      return read;
-    } catch (error) {
-      AppLogger.instance.log(
-        'Today wear segments failed',
-        tag: 'today',
-        error: error,
-      );
       return null;
     }
   }

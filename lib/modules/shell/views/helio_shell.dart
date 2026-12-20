@@ -7,7 +7,8 @@ import 'package:heliolytics/core/lifecycle/app_lifecycle_scope.dart';
 import 'package:heliolytics/core/widgets/components/td_nav.dart';
 import 'package:heliolytics/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/modules/shell/controllers/shell_nav_controller.dart';
-import 'package:heliolytics/modules/trends/views/trends_tab_view.dart';
+import 'package:heliolytics/modules/trends/bindings/trends_binding.dart';
+import 'package:heliolytics/modules/trends/views/trends_view.dart';
 import 'package:heliolytics/modules/today/views/today_tab_view.dart';
 import 'package:heliolytics/modules/you/views/you_view.dart';
 import 'package:heliolytics/routes/app_routes.dart';
@@ -26,12 +27,13 @@ class HelioShell extends StatefulWidget {
 
 class _HelioShellState extends State<HelioShell> {
   final ShellNavController _nav = Get.find<ShellNavController>();
+  final _visited = {NavTab.today};
 
   Widget _page(NavTab tab) => switch (tab) {
     NavTab.today => TodayTabView(
       onOpenActivity: () => Get.toNamed<void>(Routes.workoutSportChooser),
     ),
-    NavTab.trends => const TrendsTabView(),
+    NavTab.trends => const TrendsView(tag: TrendsBinding.tag),
     NavTab.you => const YouView(),
   };
 
@@ -50,6 +52,7 @@ class _HelioShellState extends State<HelioShell> {
         backgroundColor: Colors.transparent,
         body: Obx(() {
           final selected = _nav.tab.value;
+          _visited.add(selected);
           return PopScope(
             canPop: selected == NavTab.today,
             onPopInvokedWithResult: (didPop, _) {
@@ -60,7 +63,10 @@ class _HelioShellState extends State<HelioShell> {
               bottom: false,
               child: IndexedStack(
                 index: selected.index,
-                children: [for (final tab in NavTab.values) _page(tab)],
+                children: [
+                  for (final tab in NavTab.values)
+                    _visited.contains(tab) ? _page(tab) : const SizedBox.shrink(),
+                ],
               ),
             ),
           );
