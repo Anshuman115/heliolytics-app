@@ -3,6 +3,7 @@ export '../td_dot_digits.dart';
 export '../td_screen.dart';
 export 'td_area_row.dart';
 export 'td_banner.dart';
+export 'td_brand_mark.dart';
 export 'td_button.dart';
 export 'td_dot.dart';
 export 'td_grab_handle.dart';

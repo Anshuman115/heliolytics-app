@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/modules/about/controllers/about_controller.dart';
 import 'package:heliolytics/app/modules/about/views/about_view.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
@@ -44,8 +45,7 @@ void main() {
       await _pump(tester, controller, mode: mode);
 
       expect(find.text('About'), findsOneWidget);
-      expect(find.text('Helio'), findsOneWidget);
-      expect(find.text('lytics'), findsOneWidget);
+      expect(find.bySemanticsLabel(TdBrandMark.semanticsLabel), findsOneWidget);
       expect(find.text('v1.0.2'), findsOneWidget);
       expect(find.text('Build 3'), findsOneWidget);
       expect(find.text('A quieter read on recovery.'), findsOneWidget);

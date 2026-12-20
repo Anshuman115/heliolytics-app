@@ -1,0 +1,15 @@
+# Android launcher icons. Sources: tool/branding/build_launcher_sources.dart.
+# Regenerate: fvm dart run flutter_launcher_icons
+flutter_launcher_icons:
+  android: "ic_launcher"
+  ios: false
+  min_sdk_android: 24
+  # Legacy (pre Android 8) icon: full-bleed charcoal square, no baked corners.
+  image_path: "assets/branding/launcher/app-icon.png"
+  adaptive_icon_background: "#121310"
+  adaptive_icon_foreground: "assets/branding/launcher/icon-foreground.png"
+  adaptive_icon_monochrome: "assets/branding/launcher/icon-monochrome.png"
+  # The 432 px layers carry their own padding: the mark reaches 150 px from
+  # the centre, past the 132 px (66 dp) safe zone every launcher mask keeps.
+  # 7% brings it to 129 px; the default 16% would pad it twice.
+  adaptive_icon_foreground_inset: 7

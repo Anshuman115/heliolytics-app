@@ -1,0 +1,11 @@
+# Android launch splash. Source: tool/branding/build_launcher_sources.dart.
+# Regenerate: fvm dart run flutter_native_splash:create
+flutter_native_splash:
+  color: "#121310"
+  image: assets/branding/launcher/splash-icon.png
+  android_12:
+    color: "#121310"
+    image: assets/branding/launcher/splash-icon.png
+  android: true
+  ios: false
+  web: false
