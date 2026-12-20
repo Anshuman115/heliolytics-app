@@ -92,7 +92,7 @@ class LocalWorkoutGlance implements WorkoutLiveGlanceService {
     try {
       await _plugin.initialize(
         settings: InitializationSettings(
-          android: const AndroidInitializationSettings('ic_stat_workout'),
+          android: const AndroidInitializationSettings('ic_stat_heliolytics'),
           iOS: DarwinInitializationSettings(
             requestAlertPermission: false,
             requestBadgePermission: false,
@@ -160,7 +160,7 @@ class LocalWorkoutGlance implements WorkoutLiveGlanceService {
           channelId,
           channelName,
           channelDescription: channelDescription,
-          icon: 'ic_stat_workout',
+          icon: 'ic_stat_heliolytics',
           importance: Importance.low,
           priority: Priority.low,
           ongoing: true,
