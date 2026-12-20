@@ -179,7 +179,7 @@ Future<void> main() async {
     ),
     permanent: true,
   );
-  Get.put(
+  final bandAlerts = Get.put(
     BandAlertsService(
       band: band,
       prefs: BandAlertsPrefsStorage(settings),
@@ -227,6 +227,7 @@ Future<void> main() async {
         baseDirectory: getApplicationSupportDirectory,
       ),
       uploadGate: uploadGate,
+      alerts: bandAlerts,
     ),
     permanent: true,
   );

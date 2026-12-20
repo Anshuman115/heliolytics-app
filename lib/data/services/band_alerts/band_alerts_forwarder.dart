@@ -75,6 +75,9 @@ class BandAlertsForwarder {
   Completer<void>? _pulseGap;
   Timer? _watchdog;
 
+  /// True while a call is buzzing on the strap.
+  bool get inCall => _callRun != null;
+
   static void _log(String msg) =>
       AppLogger.instance.log(msg, tag: 'band_alerts_fwd');
 

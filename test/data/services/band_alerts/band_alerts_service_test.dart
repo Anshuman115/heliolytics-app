@@ -431,6 +431,21 @@ void main() {
       expect(rig.activeOp, BandSessionOp.bandAlerts);
     });
 
+    test('alerts wait out a health settings read, then arm', () async {
+      final rig = await _Rig.create(allowlist: false, callsOnly: true);
+      final read = await rig.band.open(BandSessionOp.strapConfig);
+
+      final enabled = rig.service.setEnabled(true);
+      await settle();
+      expect(rig.activeOp, BandSessionOp.strapConfig);
+      expect(rig.init.runs, isEmpty);
+
+      read.release();
+      expect(await enabled, isTrue);
+      expect(rig.activeOp, BandSessionOp.bandAlerts);
+      expect(rig.state.runtime, BandAlertsRuntime.forwarding);
+    });
+
     test('a failed strap setup keeps the intent and asks for setup', () async {
       final rig = await _Rig.create();
       rig.init.fail = true;
@@ -604,6 +619,79 @@ void main() {
       expect(rig.state.errorMessage, isNull);
       expect(rig.activeOp, BandSessionOp.bandAlerts);
       expect(rig.session.connects, 2);
+    });
+
+    test('a sync pauses forwarding and alerts re-arm after it', () async {
+      final rig = await _Rig.create(enabled: true);
+      final runs = rig.init.runs.length;
+      BandAlertsRuntime? runtimeDuringSync;
+
+      final result = await rig.service.yieldFor(
+        () => rig.band.withLink(BandSessionOp.sync, (_) async {
+          runtimeDuringSync = rig.state.runtime;
+          return 7;
+        }),
+      );
+
+      expect(result, 7);
+      expect(runtimeDuringSync, BandAlertsRuntime.busy);
+      expect(rig.activeOp, BandSessionOp.bandAlerts);
+      expect(rig.state.runtime, BandAlertsRuntime.forwarding);
+      expect(rig.init.runs.length, runs + 1);
+      expect(calls, isNot(contains('stopForegroundService')));
+    });
+
+    test('a failed sync still re-arms alerts', () async {
+      final rig = await _Rig.create(enabled: true);
+
+      await expectLater(
+        rig.service.yieldFor<void>(
+          () => rig.band.withLink(
+            BandSessionOp.sync,
+            (_) async => throw StateError('fetch failed'),
+          ),
+        ),
+        throwsStateError,
+      );
+
+      expect(rig.activeOp, BandSessionOp.bandAlerts);
+      expect(rig.state.runtime, BandAlertsRuntime.forwarding);
+    });
+
+    test('a ringing call keeps the strap from a sync that may wait', () async {
+      final rig = await _Rig.create(enabled: true);
+      expect(rig.service.canYieldNow, isTrue);
+
+      events!.success({'type': 'call_ring', 'source': 'phone'});
+      await settle();
+
+      expect(rig.service.canYieldNow, isFalse);
+    });
+
+    test('alerts left on start after a sync on a cold start', () async {
+      final rig = await _Rig.create(enabled: true, start: false);
+
+      final op = await rig.service.yieldFor(
+        () => rig.band.withLink(BandSessionOp.sync, (_) async => rig.activeOp),
+      );
+      await settle();
+
+      expect(op, BandSessionOp.sync);
+      expect(rig.init.runs, [true]);
+      expect(rig.activeOp, BandSessionOp.bandAlerts);
+      expect(rig.state.runtime, BandAlertsRuntime.forwarding);
+    });
+
+    test('with alerts off a sync runs alone', () async {
+      final rig = await _Rig.create();
+
+      final op = await rig.service.yieldFor(
+        () => rig.band.withLink(BandSessionOp.sync, (_) async => rig.activeOp),
+      );
+
+      expect(op, BandSessionOp.sync);
+      expect(rig.activeOp, BandSessionOp.none);
+      expect(rig.init.runs, isEmpty);
     });
 
     test('the forwarder reads live settings', () async {

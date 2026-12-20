@@ -55,7 +55,6 @@ class StrapPrimaryControl extends StatelessWidget {
         StrapPageState.bluetoothOff => controller.turnBluetoothOn,
         StrapPageState.keyRequired => () => Get.toNamed<void>(Routes.authKey),
         StrapPageState.settingsFailed => controller.readAgain,
-        StrapPageState.strapBusy => controller.retryStatus,
         _ => controller.syncNow,
       },
     );

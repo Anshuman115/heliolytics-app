@@ -1111,13 +1111,11 @@ void main() {
         StrapCopy.busyLine(controller.busyHeldBy),
         'Stop live HR before syncing',
       );
-      expect(
-        StrapCopy.heroNote(controller.state, heldBy: controller.busyHeldBy),
-        isNull,
-      );
+      expect(StrapCopy.heroNote(controller.state), isNull);
+      expect(StrapCopy.primary(controller.state), StrapCopy.retrySync);
     });
 
-    test('a strap busy for another reason keeps the collection copy', () async {
+    test('a strap running its own workout says so', () async {
       final fixture = StrapFixture(
         runState: stoppedWith(cause: SyncFailureCause.bandBusy),
         initialLastSyncAt: strapNow.subtract(const Duration(minutes: 19)),
@@ -1129,12 +1127,9 @@ void main() {
       expect(controller.state, StrapPageState.strapBusy);
       expect(
         StrapCopy.busyLine(controller.busyHeldBy),
-        StrapCopy.collectionRunning,
+        'Stop the workout on the strap, then retry.',
       );
-      expect(
-        StrapCopy.heroNote(controller.state, heldBy: controller.busyHeldBy),
-        StrapCopy.waitForCollection,
-      );
+      expect(StrapCopy.heroNote(controller.state), isNull);
     });
   });
 

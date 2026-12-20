@@ -214,7 +214,7 @@ void main() {
         expect(find.text('Read again'), findsNWidgets(2));
       });
 
-      testWidgets('the strap already has a collection running', (tester) async {
+      testWidgets('the strap running its own workout says so', (tester) async {
         await _pump(
           tester,
           mode: mode,
@@ -223,10 +223,13 @@ void main() {
         );
 
         expect(find.text('Strap unavailable'), findsOneWidget);
-        expect(find.text('Collection already running.'), findsOneWidget);
+        expect(
+          find.text('Stop the workout on the strap, then retry.'),
+          findsOneWidget,
+        );
         expect(find.text('Busy'), findsOneWidget);
-        expect(find.text('Wait for collection to finish.'), findsOneWidget);
-        expect(find.text('Status'), findsOneWidget);
+        expect(find.text('Retry sync'), findsOneWidget);
+        expect(find.text('Status'), findsNothing);
       });
     });
   }
