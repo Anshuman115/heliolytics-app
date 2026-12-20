@@ -4,8 +4,6 @@ import 'package:heliolytics/app/modules/about/controllers/about_controller.dart'
 abstract final class AboutCopy {
   static const String title = 'About';
 
-  static const String wordmarkHelio = 'Helio';
-  static const String wordmarkLytics = 'lytics';
   static const String tagline = 'A quieter read on recovery.';
 
   static const String versionRow = 'Version';

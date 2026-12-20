@@ -71,6 +71,8 @@ ZEPP_EXPORT_6M
 *.zip
 *.png
 !assets/images/helio_strap.png
+!assets/branding/**/*.png
+!android/app/src/main/res/**/*.png
 !test/**/goldens/**/*.png
 test/**/goldens/macos/
 .agents

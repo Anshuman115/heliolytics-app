@@ -11,7 +11,7 @@ import 'package:heliolytics/app/modules/about/controllers/about_controller.dart'
 import 'package:heliolytics/app/modules/about/views/about_copy.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
-/// You and settings, About (Y12): the brand dots, the wordmark, the
+/// You and settings, About (Y12): the brand dots, the brand wordmark, the
 /// installed version, the app card with the way into Updates, and the
 /// credits card.
 class AboutView extends GetView<AboutController> {
@@ -28,7 +28,7 @@ class AboutView extends GetView<AboutController> {
           children: [
             const TdBackBar(title: AboutCopy.title),
             const _BrandDots(),
-            const _Wordmark(),
+            const TdBrandMark(form: BrandForm.wordmark, height: 40),
             if (state == AboutPageState.about)
               _VersionRow(controller: controller),
             Text(
@@ -121,32 +121,6 @@ class _BrandDots extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-/// The Helio wordmark: `Helio` in ink, `lytics` muted.
-class _Wordmark extends StatelessWidget {
-  const _Wordmark();
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.td;
-    TextStyle style(Color color) => TextStyle(
-      fontFamily: TdFont.fontSans,
-      fontSize: TdSize.fsNum48,
-      fontWeight: TdWeight.fwBold,
-      color: color,
-      letterSpacing: -2.5,
-      height: 1,
-    );
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: TdSize.sp2,
-      children: [
-        Text(AboutCopy.wordmarkHelio, style: style(colors.ink)),
-        Text(AboutCopy.wordmarkLytics, style: style(colors.mut)),
-      ],
     );
   }
 }

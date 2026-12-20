@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Heliolytics symbol as a status bar icon: the path data of
+     assets/branding/symbol-white.svg, unchanged, centred in a 560 unit
+     viewport so the mark fills about 20 of the 24 dp. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="560"
+    android:viewportHeight="560">
+    <group
+        android:translateX="24"
+        android:translateY="56">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M64 64 C64 28 92 0 128 0 H160 V120 C160 138 151 151 135 159 C103 174 80 196 64 224 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M448 160 V384 C448 420 420 448 384 448 H352 V328 C352 310 361 297 377 289 C409 274 432 252 448 224 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M64 448 V392 C64 354 84 326 116 307 C147 289 177 280 211 280 H260 C300 280 327 259 340 222 C357 174 393 144 448 128 V64 C389 64 344 92 321 139 C307 168 289 176 259 176 H211 C156 176 111 198 84 237 C70 258 64 282 64 309 Z" />
+    </group>
+</vector>

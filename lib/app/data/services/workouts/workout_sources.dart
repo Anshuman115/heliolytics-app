@@ -61,8 +61,8 @@ class GeolocatorWorkoutPositionSource implements WorkoutPositionSource {
               notificationText: 'Recording your workout route',
               notificationChannelName: 'Workout location',
               notificationIcon: AndroidResource(
-                name: 'ic_launcher',
-                defType: 'mipmap',
+                name: 'ic_stat_heliolytics',
+                defType: 'drawable',
               ),
               enableWakeLock: true,
               setOngoing: true,

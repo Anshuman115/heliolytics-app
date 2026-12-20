@@ -42,7 +42,7 @@ class BandAlertsForegroundService : Service() {
         val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("Band alerts active")
             .setContentText("Heliolytics is connected to your strap")
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_heliolytics)
             .setContentIntent(launch)
             .setOngoing(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
