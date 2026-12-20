@@ -22,7 +22,7 @@ class LocalLowBatteryNotifier implements LowBatteryNotifier {
   /// later with its tap handlers, so this call must come first.
   Future<void> initialize() => _plugin.initialize(
     settings: const InitializationSettings(
-      android: AndroidInitializationSettings('ic_stat_workout'),
+      android: AndroidInitializationSettings('ic_stat_heliolytics'),
     ),
   );
 
@@ -36,7 +36,7 @@ class LocalLowBatteryNotifier implements LowBatteryNotifier {
         channelId,
         LowBatteryCopy.channelName,
         channelDescription: LowBatteryCopy.channelDescription,
-        icon: 'ic_stat_workout',
+        icon: 'ic_stat_heliolytics',
         importance: Importance.defaultImportance,
         onlyAlertOnce: true,
         category: AndroidNotificationCategory.status,

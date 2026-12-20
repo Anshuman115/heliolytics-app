@@ -73,7 +73,7 @@ class WindDownDeliveryService extends GetxService {
     try {
       await _plugin.initialize(
         settings: const InitializationSettings(
-          android: AndroidInitializationSettings('ic_stat_workout'),
+          android: AndroidInitializationSettings('ic_stat_heliolytics'),
         ),
       );
     } catch (error) {
@@ -182,7 +182,7 @@ class WindDownDeliveryService extends GetxService {
               channelId,
               channelName,
               channelDescription: channelDescription,
-              icon: 'ic_stat_workout',
+              icon: 'ic_stat_heliolytics',
             ),
           ),
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,

@@ -29,7 +29,7 @@ class LocalOffBodyNotifier implements OffBodyNotifier {
             'strap_off_body',
             'Off-body reminder',
             channelDescription: 'Strap is off',
-            icon: 'ic_stat_workout',
+            icon: 'ic_stat_heliolytics',
             importance: Importance.defaultImportance,
             autoCancel: true,
           ),
