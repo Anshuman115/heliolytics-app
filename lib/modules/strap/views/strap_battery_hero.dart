@@ -57,7 +57,7 @@ class StrapBatteryHero extends StatelessWidget {
     final kindsHero = controller.kindsHero;
     final kinds = controller.kinds;
     final syncing = state == StrapPageState.syncing && !kindsHero;
-    final heroNote = StrapCopy.heroNote(state, heldBy: controller.busyHeldBy);
+    final heroNote = StrapCopy.heroNote(state);
     final numberSize = switch (shape) {
       _HeroShape.full => TdSize.fsDisplay,
       _HeroShape.compact => TdSize.fsNum76,

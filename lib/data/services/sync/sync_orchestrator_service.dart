@@ -20,6 +20,7 @@ import 'package:heliolytics/data/services/strap/health_config/strap_health_confi
 import 'package:heliolytics/data/services/strap/link/band_link.dart';
 import 'package:heliolytics/data/services/strap/link/band_radio.dart';
 import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
+import 'package:heliolytics/data/services/strap/link/strap_yielder.dart';
 import 'package:heliolytics/data/services/sync/cloud_sync_repository.dart';
 import 'package:heliolytics/data/services/sync/ingest_request_encoder.dart';
 import 'package:heliolytics/data/services/sync/pending_upload.dart';
@@ -91,6 +92,7 @@ class SyncOrchestratorService extends GetxService {
     UploadRetryStorage? retryStorage,
     IngestRequestEncoder? encoder,
     UploadNetworkGate? uploadGate,
+    StrapYielder? alerts,
     DateTime Function()? now,
     Future<void> Function(Duration)? delay,
     math.Random? random,
@@ -107,6 +109,7 @@ class SyncOrchestratorService extends GetxService {
        _retryStorage = retryStorage,
        _encoder = encoder ?? IngestRequestEncoder(),
        _uploadGate = uploadGate,
+       _alerts = alerts,
        _now = now ?? DateTime.now,
        _delay = delay ?? Future<void>.delayed,
        _random = random ?? math.Random(),
@@ -131,6 +134,10 @@ class SyncOrchestratorService extends GetxService {
   final CloudSyncRepository Function() _repository;
   final Future<void> Function() _afterUpload;
   final PendingUploadStore _store;
+
+  /// Band alerts, which hold the strap while on and pause for the fetch;
+  /// null when nothing does.
+  final StrapYielder? _alerts;
 
   /// Where the last sync per kind is kept; null keeps it for this run only.
   final SyncKindsStorage? _kindsStorage;
@@ -568,10 +575,8 @@ class SyncOrchestratorService extends GetxService {
   /// Bluetooth off arms the run for one ready signal and is explained; a
   /// dismissal cancels it. A missing permission is explained and stays
   /// retryable.
-  Future<SyncRunOutcome> manualSync() =>
-      _manualRequest ??= _manualOnce().whenComplete(
-        () => _manualRequest = null,
-      );
+  Future<SyncRunOutcome> manualSync() => _manualRequest ??= _manualOnce()
+      .whenComplete(() => _manualRequest = null);
 
   Future<SyncRunOutcome> _manualOnce() async {
     await restorePending();
@@ -826,7 +831,17 @@ class SyncOrchestratorService extends GetxService {
     }
   }
 
-  bool get _strapBusy => _band.snapshot.value.activeOp != BandSessionOp.none;
+  /// True when an automatic run would be refused: some operation holds the
+  /// strap, other than band alerts that can pause for it now.
+  bool get _strapBusy => switch (_band.snapshot.value.activeOp) {
+    BandSessionOp.none => false,
+    BandSessionOp.bandAlerts => !(_alerts?.canYieldNow ?? false),
+    _ => true,
+  };
+
+  /// Runs the strap part of a sync with band alerts paused, when they are on.
+  Future<T> _withAlertsPaused<T>(Future<T> Function() op) =>
+      _alerts?.yieldFor(op) ?? op();
 
   /// Why an automatic upload must wait now; null when it may go.
   Future<UploadHold?> _automaticHold() async {
@@ -908,47 +923,49 @@ class SyncOrchestratorService extends GetxService {
       try {
         // A health read right after a reconnect is short, and the sync
         // reconciles the health settings itself.
-        await _band.waitWhileHeldBy(BandSessionOp.strapConfig);
-        payload = await _band.withLink(BandSessionOp.sync, (link) async {
-          _trace?.lease('sync');
-          // Every accepted page is confirmed transfer for the kind being read,
-          // so the pages move while a long read runs. The fetch may leave
-          // through an exception; the callback must not outlive this run.
-          link.onPageAccepted = _recordPage;
-          try {
-            final strapConfig = await _reconcileHealthConfig(link);
-            final endpointList = await link.readEndpointList();
-            syncLog(
-              endpointList == null
-                  ? '• endpoint list unavailable; every endpoint is asked'
-                  : '✓ endpoint list: ${endpointList.entries.length} endpoints',
-            );
-            final session = await fetchSession(
-              client: link,
-              deviceMac: await _auth.readMac(),
-              plan: plan,
-              strapConfig: strapConfig,
-              onProgress: (finished, total, {double typeFraction = 0}) {
-                final fetched = total == 0
-                    ? 80
-                    : ((finished + typeFraction) * 80 / total).round();
-                // A pushed type raises the total mid-fetch; the bar never
-                // steps back for it.
-                _setProgress(math.max(run.value.progressPct, fetched));
-              },
-              onType: (key) {
-                final next = kinds.value.reached(key);
-                kinds.value = next;
-                _publishKind(next);
-              },
-              trace: _trace,
-            );
-            await link.writeClock();
-            // The clock replies of this write belong to this upload too.
-            return session.withProbe(link.probeEntries);
-          } finally {
-            link.onPageAccepted = null;
-          }
+        payload = await _withAlertsPaused(() async {
+          await _band.waitWhileHeldBy(BandSessionOp.strapConfig);
+          return _band.withLink(BandSessionOp.sync, (link) async {
+            _trace?.lease('sync');
+            // Every accepted page is confirmed transfer for the kind being read,
+            // so the pages move while a long read runs. The fetch may leave
+            // through an exception; the callback must not outlive this run.
+            link.onPageAccepted = _recordPage;
+            try {
+              final strapConfig = await _reconcileHealthConfig(link);
+              final endpointList = await link.readEndpointList();
+              syncLog(
+                endpointList == null
+                    ? '• endpoint list unavailable; every endpoint is asked'
+                    : '✓ endpoint list: ${endpointList.entries.length} endpoints',
+              );
+              final session = await fetchSession(
+                client: link,
+                deviceMac: await _auth.readMac(),
+                plan: plan,
+                strapConfig: strapConfig,
+                onProgress: (finished, total, {double typeFraction = 0}) {
+                  final fetched = total == 0
+                      ? 80
+                      : ((finished + typeFraction) * 80 / total).round();
+                  // A pushed type raises the total mid-fetch; the bar never
+                  // steps back for it.
+                  _setProgress(math.max(run.value.progressPct, fetched));
+                },
+                onType: (key) {
+                  final next = kinds.value.reached(key);
+                  kinds.value = next;
+                  _publishKind(next);
+                },
+                trace: _trace,
+              );
+              await link.writeClock();
+              // The clock replies of this write belong to this upload too.
+              return session.withProbe(link.probeEntries);
+            } finally {
+              link.onPageAccepted = null;
+            }
+          });
         });
         _trace?.lease(_leaseToken);
       } on BandUnavailable catch (e) {
@@ -1652,14 +1669,8 @@ class SyncOrchestratorService extends GetxService {
         lastSyncDone.value = at;
         syncFailingSince.value = null;
         write = _clocks?.saveSyncDone(at) ?? Future<void>.value();
-      case SyncFailed(
-        held: false,
-        cause: SyncFailureCause.bluetoothOff,
-      ):
-      case SyncFailed(
-        held: false,
-        cause: SyncFailureCause.permissionMissing,
-      ):
+      case SyncFailed(held: false, cause: SyncFailureCause.bluetoothOff):
+      case SyncFailed(held: false, cause: SyncFailureCause.permissionMissing):
         // No strap was attempted: the radio state is not a sync clock.
         return;
       case SyncFailed(held: false) when syncFailingSince.value == null:

@@ -79,7 +79,6 @@ abstract final class StrapCopy {
 
   static const String details = 'Details';
   static const String retrySync = 'Retry sync';
-  static const String statusAction = 'Status';
   static const String preparing = 'Preparing';
   static const String syncing = 'Syncing';
   static const String notUploaded = 'Not uploaded';
@@ -92,14 +91,12 @@ abstract final class StrapCopy {
   static const String strapSettingsError = 'Strap settings error';
   static const String couldNotReadSettingsLine = 'Could not read settings.';
   static const String strapUnavailable = 'Strap unavailable';
-  static const String collectionRunning = 'Collection already running.';
   static const String settingsUnavailable = 'Settings unavailable';
   static const String busy = 'Busy';
   static const String syncErrorStatus = 'Sync error';
   static const String lastBatteryReading = 'Last battery reading.';
   static const String noNewExport = 'No new export yet.';
   static const String showingLastSettings = 'Showing last strap settings.';
-  static const String waitForCollection = 'Wait for collection to finish.';
   static const String triesAgain = 'It tries again by itself.';
 
   /// `3 of 16`, the count under the kind dots.
@@ -196,26 +193,22 @@ abstract final class StrapCopy {
   };
 
   /// The warning line under the hero's status row, when OpenPencil draws one.
-  /// [heldBy] is the operation that refused the sync; live HR says its own
-  /// line in the notice, so the hero repeats nothing.
-  static String? heroNote(StrapPageState state, {BandSessionOp? heldBy}) =>
-      switch (state) {
-        StrapPageState.syncError => syncFailedNote,
-        StrapPageState.linkDropped => triesAgain,
-        StrapPageState.syncInterrupted => lastBatteryReading,
-        StrapPageState.syncFailed => noNewExport,
-        StrapPageState.settingsFailed => showingLastSettings,
-        StrapPageState.strapBusy when heldBy == BandSessionOp.liveHr => null,
-        StrapPageState.strapBusy => waitForCollection,
-        _ => null,
-      };
+  /// A busy strap says why in its notice, so the hero repeats nothing.
+  static String? heroNote(StrapPageState state) => switch (state) {
+    StrapPageState.syncError => syncFailedNote,
+    StrapPageState.linkDropped => triesAgain,
+    StrapPageState.syncInterrupted => lastBatteryReading,
+    StrapPageState.syncFailed => noNewExport,
+    StrapPageState.settingsFailed => showingLastSettings,
+    _ => null,
+  };
 
-  /// The line under `Strap unavailable`: the lock's own reason when live HR
-  /// holds the strap, else a collection already running.
-  static String busyLine(BandSessionOp? heldBy) =>
-      heldBy == BandSessionOp.liveHr
-      ? blockedReason(BandSessionOp.sync, BandSessionOp.liveHr)!
-      : collectionRunning;
+  /// The line under `Strap unavailable`: the lock's own reason for the
+  /// operation [heldBy] that refused the sync, or the strap's own workout when
+  /// no operation did.
+  static String busyLine(BandSessionOp? heldBy) => heldBy == null
+      ? bandFailureMessage(BandFailure.workoutRunning)
+      : blockedReason(BandSessionOp.sync, heldBy)!;
 
   /// The one-line error under the hero's status row.
   static const String syncFailedNote = cloudRejectedLine;
@@ -248,7 +241,7 @@ abstract final class StrapCopy {
     StrapPageState.syncInterrupted => reconnect,
     StrapPageState.syncFailed => retry,
     StrapPageState.settingsFailed => readAgain,
-    StrapPageState.strapBusy => statusAction,
+    StrapPageState.strapBusy => retrySync,
     StrapPageState.connected ||
     StrapPageState.batteryUnknown ||
     StrapPageState.uploadComplete ||

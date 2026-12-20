@@ -15,6 +15,7 @@ import 'package:heliolytics/data/models/notification_caps.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
+import 'package:heliolytics/data/services/strap/link/strap_yielder.dart';
 import 'package:heliolytics/data/models/vibration_pattern.dart';
 
 class BandAlertsState {
@@ -159,8 +160,8 @@ typedef _Activation = ({BandAlertsRuntime runtime, String? message});
 ///
 /// The saved [BandAlertsConfig.enabled] is the user's intent: only an explicit
 /// [setEnabled] changes it. Every failure stops forwarding and leaves the
-/// intent alone.
-class BandAlertsService extends GetxService {
+/// intent alone. A sync takes the strap through [yieldFor].
+class BandAlertsService extends GetxService implements StrapYielder {
   BandAlertsService({
     required BandSessionService band,
     required BandAlertsPrefsStorage prefs,
@@ -288,6 +289,35 @@ class BandAlertsService extends GetxService {
     await _reconcile(config, _state.readiness);
   });
 
+  /// A sync may take the strap unless a call is buzzing on it.
+  @override
+  bool get canYieldNow => !(_forwarder?.inCall ?? false);
+
+  /// Pauses forwarding for [op]: the forwarder stops and the lease is
+  /// released, the foreground service keeps running, and alerts re-arm when
+  /// [op] ends, even when it throws. Runs [op] alone when alerts hold no
+  /// lease. The saved choice is unchanged. Alerts left on that have not
+  /// started yet (a cold start) start after [op], on the link it opened.
+  @override
+  Future<T> yieldFor<T>(Future<T> Function() op) {
+    final result = _serial(() => _paused(op));
+    start();
+    return result;
+  }
+
+  Future<T> _paused<T>(Future<T> Function() op) async {
+    if (_lease == null) return op();
+    _log('band alerts paused for sync');
+    await _releaseStrap(endCall: true);
+    _setRuntime(BandAlertsRuntime.busy);
+    try {
+      return await op();
+    } finally {
+      await _reconcile(_state.config, _state.readiness);
+      _log('band alerts resumed after sync: ${_state.runtime.name}');
+    }
+  }
+
   Future<void> setForwardCalls(bool value) =>
       _updateConfig((c) => c.copyWith(forwardCalls: value));
 
@@ -345,7 +375,7 @@ class BandAlertsService extends GetxService {
   Future<_Activation> _activate(BandAlertsConfig config) async {
     if (_lease == null) {
       try {
-        final lease = await _band.open(BandSessionOp.bandAlerts);
+        final lease = await _openLease();
         _lease = lease;
         lease.onLost(() => _onLinkLost(lease));
       } on BandUnavailable catch (e) {
@@ -390,7 +420,8 @@ class BandAlertsService extends GetxService {
       await _stopRuntime(endCall: true);
       return (
         runtime: BandAlertsRuntime.actionNeeded,
-        message: 'Android blocked the band alerts service. Keep the app open, then retry.',
+        message:
+            'Android blocked the band alerts service. Keep the app open, then retry.',
       );
     }
 
@@ -402,6 +433,23 @@ class BandAlertsService extends GetxService {
     );
     _log('band alerts active — sync and live HR blocked');
     return (runtime: BandAlertsRuntime.forwarding, message: null);
+  }
+
+  /// Opens the alerts lease, waiting out the short strap reads that hold the
+  /// link for a moment (health settings after a sync, the minute wear query).
+  Future<BandLease> _openLease() async {
+    for (var attempt = 1; ; attempt++) {
+      try {
+        return await _band.open(BandSessionOp.bandAlerts);
+      } on BandUnavailable catch (e) {
+        final holder = e.heldBy;
+        final brief =
+            holder == BandSessionOp.strapConfig ||
+            holder == BandSessionOp.wearCheck;
+        if (e.failure != null || !brief || attempt == 3) rethrow;
+        await _band.waitWhileHeldBy(holder!);
+      }
+    }
   }
 
   void _setRuntime(BandAlertsRuntime runtime, {String? error}) {
@@ -419,13 +467,18 @@ class BandAlertsService extends GetxService {
   /// Stops everything runtime-side and leaves the saved choice alone. The
   /// forwarder stops (and its writes finish) before the lease is released.
   Future<void> _stopRuntime({bool endCall = false}) async {
-    final forwarder = _forwarder;
-    _forwarder = null;
-    if (forwarder != null) await forwarder.stop(endCall: endCall);
+    await _releaseStrap(endCall: endCall);
     if (_foregroundStarted) {
       _foregroundStarted = false;
       await BandAlertsPlatform.stopForeground();
     }
+  }
+
+  /// Stops the forwarder (its writes finish first), then releases the lease.
+  Future<void> _releaseStrap({required bool endCall}) async {
+    final forwarder = _forwarder;
+    _forwarder = null;
+    if (forwarder != null) await forwarder.stop(endCall: endCall);
     _lease?.release();
     _lease = null;
   }

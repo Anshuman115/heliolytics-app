@@ -33,6 +33,7 @@ import 'package:heliolytics/data/services/strap/link/band_link.dart';
 import 'package:heliolytics/data/services/strap/link/band_radio.dart';
 import 'package:heliolytics/data/services/strap/link/band_session.dart';
 import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
+import 'package:heliolytics/data/services/strap/link/strap_yielder.dart';
 import 'package:heliolytics/data/services/sync/cloud_sync_repository.dart';
 import 'package:heliolytics/data/services/sync/ingest_request_encoder.dart';
 import 'package:heliolytics/data/services/sync/pending_upload.dart';
@@ -353,6 +354,9 @@ class _Harness {
 
   /// The upload choices and connection the sync asks; null sends always.
   UploadNetworkGate? uploadGate;
+
+  /// Band alerts that pause for a sync; null when the app has none.
+  StrapYielder? alerts;
   Future<HealthConfigSnapshot> Function(BandLink link) reconcile = (_) async =>
       _snapshot;
   /// A readable empty backend unless a test scripts another answer. An
@@ -382,6 +386,7 @@ class _Harness {
     retryStorage: UploadRetryStorage(testSettings),
     encoder: encoder,
     uploadGate: uploadGate,
+    alerts: alerts,
     now: () => now,
     delay: (_) async {},
     random: _MidRandom(),
@@ -464,6 +469,46 @@ Future<_Harness> _harness({
 }
 
 BandSessionOp _op(_Harness h) => h.band.snapshot.value.activeOp;
+
+/// Band alerts holding the strap, which step aside for a sync like the real
+/// service: release the lease, run the sync, take the lease again.
+class _FakeAlerts implements StrapYielder {
+  _FakeAlerts(this.band);
+
+  final BandSessionService band;
+  BandLease? lease;
+  bool inCall = false;
+  int pauses = 0;
+
+  Future<void> hold() async =>
+      lease = await band.open(BandSessionOp.bandAlerts);
+
+  @override
+  bool get canYieldNow => !inCall;
+
+  @override
+  Future<T> yieldFor<T>(Future<T> Function() op) async {
+    final held = lease;
+    if (held == null) return op();
+    pauses++;
+    held.release();
+    lease = null;
+    try {
+      return await op();
+    } finally {
+      await hold();
+    }
+  }
+}
+
+Future<(_Harness, _FakeAlerts)> _harnessWithAlerts() async {
+  final h = await _harness();
+  final alerts = _FakeAlerts(h.band);
+  await alerts.hold();
+  h.alerts = alerts;
+  h.service = h.build();
+  return (h, alerts);
+}
 
 Uint8List endpointReply(List<int> endpoints) => Uint8List.fromList([
   0x04,
@@ -826,6 +871,20 @@ void main() {
       alerts.release();
 
       expect(h.repository.requests, isEmpty);
+    },
+  );
+
+  test(
+    'a sync pauses band alerts for the fetch and hands the strap back',
+    () async {
+      final (h, alerts) = await _harnessWithAlerts();
+
+      await h.service.connect();
+
+      expect(h.service.lastError.value, isNull);
+      expect(h.repository.requests, hasLength(1));
+      expect(alerts.pauses, 1);
+      expect(_op(h), BandSessionOp.bandAlerts);
     },
   );
 
@@ -1689,6 +1748,16 @@ void main() {
     });
   });
 
+  test('auto-sync pauses band alerts instead of skipping', () async {
+    final (h, alerts) = await _harnessWithAlerts();
+
+    await h.service.scheduleAutoConnect();
+
+    expect(h.repository.requests, hasLength(1));
+    expect(alerts.pauses, 1);
+    expect(_op(h), BandSessionOp.bandAlerts);
+  });
+
   group('auto-sync skips silently', () {
     Future<void> expectSkipped(_Harness h, {int connects = 0}) async {
       await h.service.scheduleAutoConnect();
@@ -1712,6 +1781,13 @@ void main() {
       final live = await h.band.open(BandSessionOp.liveHr);
       await expectSkipped(h, connects: 1);
       live.release();
+    });
+
+    test('while a call buzzes through band alerts', () async {
+      final (h, alerts) = await _harnessWithAlerts();
+      alerts.inCall = true;
+      await expectSkipped(h, connects: 1);
+      expect(alerts.pauses, 0);
     });
 
     test('after a rejected auth key', () async {
