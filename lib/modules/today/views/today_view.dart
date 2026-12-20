@@ -254,7 +254,7 @@ class TodayView extends GetView<TodayController> {
                 child: TodayPartialDaySheet(controller: controller),
               ),
             ],
-            if (!editing)
+            if (!editing && !Get.isPrepared<StrapAlertController>())
               if (_strapAlert case final alert?)
                 Positioned.fill(child: StrapAlertSheetLayer(controller: alert)),
           ],
@@ -846,13 +846,10 @@ class TodayView extends GetView<TodayController> {
   /// then the morning check-in while it shows.
   List<Widget> _conditionalCards() {
     final strapAlert = _strapAlert;
-    final checkIn = Get.isRegistered<CheckInController>()
-        ? Get.find<CheckInController>()
-        : null;
     return [
       if (strapAlert != null) StrapAlertCard(controller: strapAlert),
-      if (checkIn != null && controller.showsCheckIn)
-        TodayCheckInCard(controller: checkIn),
+      if (controller.showsCheckIn && Get.isRegistered<CheckInController>())
+        TodayCheckInCard(controller: Get.find<CheckInController>()),
     ];
   }
 

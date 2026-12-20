@@ -16,6 +16,8 @@ class CheckInPendingStorage extends GetxService {
 
   static const String storageKey = 'check_in_pending';
 
+  bool get hasPending => _store.getString(storageKey) != null;
+
   /// Every stored answer by Asia/Kolkata day; empty when none is owed.
   Future<Map<String, int>> read() async => _readNow();
 

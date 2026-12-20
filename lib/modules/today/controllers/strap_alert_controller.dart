@@ -3,12 +3,10 @@ import 'dart:async';
 import 'package:get/get.dart';
 
 import 'package:heliolytics/core/controllers/load_status.dart';
-import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/nudges.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
-import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/health/nudges_service.dart';
 
 /// The Strap alert states OpenPencil draws (`today/strap-alert`).
@@ -33,27 +31,23 @@ enum StrapAlertState {
 class StrapAlertController extends GetxController {
   StrapAlertController({
     required NudgesService nudges,
-    required NotesService notes,
-    String? dayKey,
-    DateTime Function()? now,
+    required RxString selectedDay,
+    required Rxn<DayNotes> notes,
   }) : _nudges = nudges,
-       _notes = notes,
-       _now = now ?? DateTime.now {
-    _dayKey = (dayKey ?? todayDayKey(now: _now())).obs;
-  }
+       _selectedDay = selectedDay,
+       _notes = notes;
 
   /// The hand note slot the row carries; all its states share it.
   static const String noteSlot = 'today.strap-alert';
 
   final NudgesService _nudges;
-  final NotesService _notes;
-  final DateTime Function() _now;
-
-  late final RxString _dayKey;
+  final Rxn<DayNotes> _notes;
+  final RxString _selectedDay;
+  Worker? _dayChanged;
   int _generation = 0;
 
   /// The day the row draws.
-  String get dayKey => _dayKey.value;
+  String get dayKey => _selectedDay.value;
 
   final Rx<LoadStatus> status = LoadStatus.loading.obs;
 
@@ -64,7 +58,6 @@ class StrapAlertController extends GetxController {
   /// The day's strap alerts, newest first as the server sends them.
   final RxList<Nudge> alerts = <Nudge>[].obs;
 
-  final Rxn<DayNotes> dayNotes = Rxn<DayNotes>();
   final RxBool sheetOpen = false.obs;
 
   /// The alert the row draws.
@@ -84,7 +77,10 @@ class StrapAlertController extends GetxController {
   DateTime? get at => alert?.at;
 
   /// The server's hand note for the row, or null when it has none.
-  String? get note => dayNotes.value?.text(noteSlot);
+  String? get note {
+    final notes = _notes.value;
+    return notes?.dayKey == dayKey ? notes?.text(noteSlot) : null;
+  }
 
   /// The state OpenPencil names: the open sheet, the newest alert's kind, none today.
   StrapAlertState get state {
@@ -112,15 +108,24 @@ class StrapAlertController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    _dayChanged = ever<String>(_selectedDay, (_) {
+      alerts.clear();
+      sheetOpen.value = false;
+      unawaited(load());
+    });
     unawaited(load());
   }
 
-  /// Reads the day's strap alerts and its hand note.
+  @override
+  void onClose() {
+    _dayChanged?.dispose();
+    super.onClose();
+  }
+
+  /// Today already reads the hand note. Only fetch the alerts here.
   Future<void> load() async {
     final generation = ++_generation;
-    final dayKey = _dayKey.value;
     status.value = LoadStatus.loading;
-    final notes = _readNotes(dayKey, generation);
     try {
       final reply = await _nudges.fetchHealthDay(dayKey, allowFixture: false);
       if (generation != _generation) return;
@@ -150,17 +155,6 @@ class StrapAlertController extends GetxController {
         error: error,
       );
     }
-    await notes;
-  }
-
-  /// Draws [dayKey] instead, dropping a reply still in flight for the old day.
-  Future<void> selectDay(String dayKey) async {
-    if (dayKey == _dayKey.value && status.value == LoadStatus.ready) return;
-    _dayKey.value = dayKey;
-    alerts.clear();
-    dayNotes.value = null;
-    sheetOpen.value = false;
-    await load();
   }
 
   Future<void> retry() => load();
@@ -174,18 +168,4 @@ class StrapAlertController extends GetxController {
   /// The health filter also carries nudges the row does not draw (body check,
   /// resting heart rate); those stay in the nudges inbox.
   static bool _isStrapAlert(Nudge nudge) => stateForKind(nudge.type) != null;
-
-  Future<void> _readNotes(String dayKey, int generation) async {
-    try {
-      final reply = await _notes.fetchDay(dayKey);
-      if (generation != _generation) return;
-      dayNotes.value = reply;
-    } catch (error) {
-      AppLogger.instance.log(
-        'Today strap alert note failed',
-        tag: 'today',
-        error: error,
-      );
-    }
-  }
 }

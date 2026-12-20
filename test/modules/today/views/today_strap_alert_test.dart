@@ -69,15 +69,10 @@ Nudges _day(List<Nudge> items) => Nudges(items: items);
 
 void main() {
   late MockNudges nudges;
-  late MockNotes notes;
 
   setUp(() {
     registerFallbackValue(NavTab.today);
     nudges = MockNudges();
-    notes = MockNotes();
-    when(
-      () => notes.fetchDay(any()),
-    ).thenAnswer((_) async => const DayNotes(dayKey: todayKey, notes: {}));
   });
 
   StrapAlertController build(List<Nudge> alerts) {
@@ -86,9 +81,8 @@ void main() {
     ).thenAnswer((_) async => _day(alerts));
     return StrapAlertController(
       nudges: nudges,
-      notes: notes,
-      dayKey: todayKey,
-      now: fixedNow,
+      notes: Rxn<DayNotes>(),
+      selectedDay: todayKey.obs,
     );
   }
 

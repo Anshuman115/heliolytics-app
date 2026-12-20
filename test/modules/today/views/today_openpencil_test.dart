@@ -11,7 +11,6 @@ import 'package:mocktail/mocktail.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/data/models/check_in.dart';
 import 'package:heliolytics/data/models/day_bundle.dart';
-import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/nudges.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
@@ -88,12 +87,12 @@ Widget _conditional(
     when(
       () => nudges.fetchHealthDay(any(), allowFixture: false),
     ).thenAnswer((_) async => Nudges(items: alerts));
-    final notes = MockNotes();
-    when(
-      () => notes.fetchDay(any()),
-    ).thenAnswer((_) async => const DayNotes(dayKey: todayKey, notes: {}));
     Get.put<StrapAlertController>(
-      StrapAlertController(nudges: nudges, notes: notes, now: () => now),
+      StrapAlertController(
+        nudges: nudges,
+        notes: fixture.controller.dayNotes,
+        selectedDay: fixture.controller.selectedDayKey,
+      ),
     );
     addTearDown(() => Get.delete<StrapAlertController>(force: true));
   }

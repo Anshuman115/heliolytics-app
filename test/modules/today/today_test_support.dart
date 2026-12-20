@@ -33,6 +33,7 @@ import 'package:heliolytics/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/health/sleep_service.dart';
 import 'package:heliolytics/data/services/health/steps_service.dart';
+import 'package:heliolytics/data/services/health/today_cards_service.dart';
 import 'package:heliolytics/data/services/health/trends_service.dart';
 import 'package:heliolytics/data/services/health/week_summary_service.dart';
 import 'package:heliolytics/data/services/health/your_normal_service.dart';
@@ -556,9 +557,7 @@ class TodayFixture {
       metrics: metrics,
       sleep: sleepService,
       activities: activitiesService,
-      normal: normalService,
-      notes: notesService,
-      trends: trendsService,
+      cards: cards,
       auth: authOverride ?? auth,
       band: bandOverride ?? band,
       sync: syncOverride ?? sync,
@@ -566,11 +565,8 @@ class TodayFixture {
       connectivity: connectivity,
       reminder: reminder,
       layout: layout,
-      dailySteps: stepsService,
-      week: weekService,
       recorder: recorder,
       dayKey: dayKeyService,
-      wear: wearService,
       profile: profile,
       checkIns: checkIns,
       initialDayKey: initialDayKey,
@@ -581,6 +577,15 @@ class TodayFixture {
     _controller = controller;
     return controller;
   }
+
+  late final cards = TodayCardsService(
+    normal: normalService,
+    notes: notesService,
+    trends: trendsService,
+    steps: stepsService,
+    week: weekService,
+    wear: wearService,
+  );
 
   /// The controller built by [put].
   TodayController get controller => _controller!;

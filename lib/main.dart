@@ -94,6 +94,7 @@ import 'package:heliolytics/data/services/health/recovery_time_summary_service.d
 import 'package:heliolytics/data/services/health/rewards_service.dart';
 import 'package:heliolytics/data/services/health/sleep_service.dart';
 import 'package:heliolytics/data/services/health/steps_service.dart';
+import 'package:heliolytics/data/services/health/today_cards_service.dart';
 import 'package:heliolytics/data/services/health/trends_service.dart';
 import 'package:heliolytics/data/services/health/week_summary_service.dart';
 import 'package:heliolytics/data/services/health/your_normal_service.dart';
@@ -334,6 +335,17 @@ Future<void> main() async {
       series: Get.find<MetricSeriesService>(),
       sleep: Get.find<SleepService>(),
       activities: Get.find<ActivitiesService>(),
+    ),
+    permanent: true,
+  );
+  Get.put(
+    TodayCardsService(
+      notes: Get.find<NotesService>(),
+      steps: Get.find<StepsService>(),
+      week: Get.find<WeekSummaryService>(),
+      trends: Get.find<TrendsService>(),
+      normal: Get.find<YourNormalService>(),
+      wear: Get.find<WearSegmentsService>(),
     ),
     permanent: true,
   );

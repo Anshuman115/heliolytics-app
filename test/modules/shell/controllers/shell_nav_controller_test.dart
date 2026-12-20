@@ -11,6 +11,7 @@ import 'package:heliolytics/data/models/trend_metric_summaries.dart';
 import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/health/trends_service.dart';
 import 'package:heliolytics/modules/shell/controllers/shell_nav_controller.dart';
+import 'package:heliolytics/modules/trends/bindings/trends_binding.dart';
 import 'package:heliolytics/modules/trends/controllers/trends_controller.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 import '../../../support/fixed_today.dart';
@@ -45,7 +46,7 @@ TrendsController _putTrends(TrendsService service) {
     dayKeys: fixedToday(_day),
     initialMetric: 'hrv',
   );
-  Get.put<TrendsController>(controller, tag: ShellNavController.trendsTag);
+  Get.put<TrendsController>(controller, tag: TrendsBinding.tag);
   return controller;
 }
 

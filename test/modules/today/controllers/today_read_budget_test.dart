@@ -20,6 +20,7 @@ import 'package:heliolytics/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/health/sleep_service.dart';
 import 'package:heliolytics/data/services/health/steps_service.dart';
+import 'package:heliolytics/data/services/health/today_cards_service.dart';
 import 'package:heliolytics/data/services/health/trends_service.dart';
 import 'package:heliolytics/data/services/health/week_summary_service.dart';
 import 'package:heliolytics/data/services/health/your_normal_service.dart';
@@ -233,9 +234,14 @@ class _HttpTodayFixture {
     metrics: metrics,
     sleep: sleep,
     activities: activities,
-    normal: normal,
-    notes: notes,
-    trends: trends,
+    cards: TodayCardsService(
+      normal: normal,
+      notes: notes,
+      trends: trends,
+      steps: steps,
+      week: week,
+      wear: wear,
+    ),
     auth: auth,
     band: band,
     sync: sync,
@@ -243,11 +249,8 @@ class _HttpTodayFixture {
     connectivity: connectivity,
     reminder: reminder,
     layout: TodayLayoutStorage(testSettings),
-    dailySteps: steps,
-    week: week,
     recorder: recorder,
     dayKey: TodayDayKeyService(now: fixedNow),
-    wear: wear,
     profile: profile,
     checkIns: checkIns,
     initialDayKey: initialDayKey,

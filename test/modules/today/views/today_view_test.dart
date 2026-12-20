@@ -16,7 +16,6 @@ import 'package:heliolytics/data/models/check_in.dart';
 import 'package:heliolytics/data/models/day_bundle.dart';
 import 'package:heliolytics/data/models/day_metric.dart';
 import 'package:heliolytics/data/models/deleted_sleep.dart';
-import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/nudges.dart';
 import 'package:heliolytics/data/models/today_layout.dart';
 import 'package:heliolytics/data/services/health/check_ins_service.dart';
@@ -1318,15 +1317,11 @@ void main() {
         when(
           () => nudges.fetchHealthDay(any(), allowFixture: false),
         ).thenAnswer((_) async => Nudges(items: alerts));
-        final notes = MockNotes();
-        when(
-          () => notes.fetchDay(any()),
-        ).thenAnswer((_) async => const DayNotes(dayKey: todayKey, notes: {}));
         Get.put<StrapAlertController>(
           StrapAlertController(
             nudges: nudges,
-            notes: notes,
-            now: () => fixture.now ?? fixedNow(),
+            notes: fixture.controller.dayNotes,
+            selectedDay: fixture.controller.selectedDayKey,
           ),
         );
         addTearDown(() => Get.delete<StrapAlertController>(force: true));
