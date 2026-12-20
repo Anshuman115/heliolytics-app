@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:heliolytics/app/data/services/strap/link/band_scanner.dart';
+import 'package:heliolytics/data/services/strap/link/band_scanner.dart';
 
 /// A scanner a test drives: each window stays open until [closeWindow].
 class FakeBandScanner implements BandScanner {

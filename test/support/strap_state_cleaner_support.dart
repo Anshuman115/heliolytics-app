@@ -1,12 +1,12 @@
 import 'package:mocktail/mocktail.dart';
 
-import 'package:heliolytics/app/data/services/storage/settings_store.dart';
-import 'package:heliolytics/app/data/services/storage/sync_clocks_storage.dart';
-import 'package:heliolytics/app/data/services/storage/sync_kinds_storage.dart';
-import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
-import 'package:heliolytics/app/data/services/strap/battery/strap_battery_reminder_service.dart';
-import 'package:heliolytics/app/data/services/strap/off_body/strap_off_body_service.dart';
-import 'package:heliolytics/app/data/services/strap/strap_state_cleaner.dart';
+import 'package:heliolytics/data/services/storage/settings_store.dart';
+import 'package:heliolytics/data/services/storage/sync_clocks_storage.dart';
+import 'package:heliolytics/data/services/storage/sync_kinds_storage.dart';
+import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
+import 'package:heliolytics/data/services/strap/battery/strap_battery_reminder_service.dart';
+import 'package:heliolytics/data/services/strap/off_body/strap_off_body_service.dart';
+import 'package:heliolytics/data/services/strap/strap_state_cleaner.dart';
 
 class MockBatteryReminder extends Mock implements StrapBatteryReminderService {}
 

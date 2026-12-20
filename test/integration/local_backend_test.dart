@@ -11,12 +11,12 @@ library;
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:heliolytics/app/core/day_key.dart';
-import 'package:heliolytics/app/data/models/api_config.dart';
-import 'package:heliolytics/app/data/services/api/api_endpoint_policy.dart';
-import 'package:heliolytics/app/data/services/health/activities_service.dart';
-import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
-import 'package:heliolytics/app/data/services/health/sleep_service.dart';
+import 'package:heliolytics/core/day_key.dart';
+import 'package:heliolytics/data/models/api_config.dart';
+import 'package:heliolytics/data/services/api/api_endpoint_policy.dart';
+import 'package:heliolytics/data/services/health/activities_service.dart';
+import 'package:heliolytics/data/services/health/daily_metrics_service.dart';
+import 'package:heliolytics/data/services/health/sleep_service.dart';
 
 const _url = String.fromEnvironment('HELIOLYTICS_TEST_API_URL');
 const _apiKey = String.fromEnvironment('HELIOLYTICS_TEST_API_KEY');

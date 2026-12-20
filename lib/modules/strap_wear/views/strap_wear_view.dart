@@ -1,0 +1,676 @@
+// ignore_for_file: deprecated_member_use
+
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+
+import 'package:heliolytics/core/day_key.dart';
+import 'package:heliolytics/core/theme/day_tone.dart';
+import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/components.dart';
+import 'package:heliolytics/core/widgets/td_icons.dart';
+import 'package:heliolytics/modules/strap/views/strap_header.dart';
+import 'package:heliolytics/modules/strap_wear/controllers/strap_wear_controller.dart';
+import 'package:heliolytics/modules/strap_wear/views/strap_wear_copy.dart';
+import 'package:heliolytics/routes/release_hidden.dart';
+
+/// Strap › Wear: the wear word hero, today's hour bars, the last 7 days and
+/// the off-body reminder.
+class StrapWearView extends GetView<StrapWearController> {
+  const StrapWearView({super.key});
+
+  static const Set<StrapWearPageState> _offTone = {
+    StrapWearPageState.offWrist,
+    StrapWearPageState.partDay,
+    StrapWearPageState.noData,
+    StrapWearPageState.historyFailed,
+    StrapWearPageState.offline,
+    StrapWearPageState.strapAway,
+    StrapWearPageState.noPermission,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    return Obx(() {
+      final state = controller.state;
+      final note = controller.footerNote;
+      return DayTone(
+        state: _offTone.contains(state) ? TdDayState.off : TdDayState.on,
+        child: TdScreen(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: TdSize.sp12,
+            children: [
+              const StrapHeader(title: StrapWearCopy.title),
+              if (_banner(state) != null) _banner(state)!,
+              _Hero(controller: controller, state: state),
+              _TodayCard(controller: controller, state: state),
+              _WeekCard(controller: controller, state: state),
+              if (_showSetting(state)) _OffBodySetting(controller: controller),
+              const Spacer(),
+              if (note != WearFooterNote.none)
+                Center(
+                  child: TdHandNote(
+                    StrapWearCopy.footer(note),
+                    size: TdHandNoteSize.h2,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+    });
+  }
+
+  bool _showSetting(StrapWearPageState state) =>
+      !releaseHiddenControls &&
+      state != StrapWearPageState.loading &&
+      state != StrapWearPageState.historyFailed;
+
+  Widget? _banner(StrapWearPageState state) => switch (state) {
+    StrapWearPageState.offline => TdBanner(
+      icon: TdIcons.wifiOff,
+      title: StrapWearCopy.offlineTitle,
+      subtitle: StrapWearCopy.showingSavedCopy,
+      actionLabel: StrapWearCopy.retry,
+      onAction: controller.retryHistory,
+    ),
+    StrapWearPageState.historyFailed => TdBanner(
+      icon: TdIcons.cloudOff,
+      title: StrapWearCopy.historyFailedTitle,
+      subtitle: StrapWearCopy.cloudDidNotAnswer,
+      actionLabel: StrapWearCopy.retry,
+      onAction: controller.retryHistory,
+    ),
+    StrapWearPageState.noPermission => TdBanner(
+      icon: TdIcons.bellOff,
+      title: StrapWearCopy.noPermissionTitle,
+      subtitle: StrapWearCopy.allowNotifications,
+      actionLabel: StrapWearCopy.allow,
+      onAction: controller.allowNotifications,
+    ),
+    StrapWearPageState.strapAway => TdBanner(
+      icon: TdIcons.bluetoothOff,
+      title: StrapWearCopy.strapNotConnected,
+      subtitle: StrapWearCopy.wearUnknownNow,
+      actionLabel: StrapWearCopy.scan,
+      onAction: controller.scanStrap,
+    ),
+    StrapWearPageState.offWrist => TdBanner(
+      icon: TdIcons.watch,
+      title: StrapWearCopy.offTitle,
+      subtitle: StrapWearCopy.trackingPausedSince(controller.offSince),
+      actionLabel: StrapWearCopy.find,
+      onAction: controller.buzzFind,
+    ),
+    StrapWearPageState.partDay => TdBanner(
+      icon: TdIcons.clock3,
+      title: StrapWearCopy.partDayTitle,
+      subtitle: controller.whyOpen.value
+          ? StrapWearCopy.partDayWhy(
+              wornMin: controller.shownWornMin ?? 0,
+              floorMin: controller.scoringFloorMin,
+              offMin: controller.offTodayMin,
+              chargingMin: controller.chargingTodayMin,
+              gapMin: controller.gapTodayMin,
+            )
+          : StrapWearCopy.scoresNeedLine(controller.scoringFloorMin),
+      actionLabel: controller.whyOpen.value
+          ? StrapWearCopy.hide
+          : StrapWearCopy.why,
+      onAction: controller.togglePartDayWhy,
+    ),
+    _ => null,
+  };
+}
+
+class _Hero extends StatelessWidget {
+  const _Hero({required this.controller, required this.state});
+
+  final StrapWearController controller;
+  final StrapWearPageState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.td;
+    final loading = state == StrapWearPageState.loading;
+    final away = state == StrapWearPageState.strapAway;
+    final chip = _chip();
+    return TdCard(
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+      color: colors.ink,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              _Caps(
+                controller.heroLabel.isEmpty
+                    ? StrapWearCopy.dash
+                    : controller.heroLabel,
+              ),
+              const _Caps(StrapWearCopy.wearCaps),
+            ],
+          ),
+          const SizedBox(height: TdSize.sp12),
+          SizedBox(
+            height: 56,
+            child: loading
+                ? const TdSkeleton(
+                    width: 210,
+                    height: 52,
+                    radius: TdSize.rLg,
+                    tone: SkeletonTone.muted,
+                  )
+                : Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      StrapWearCopy.heroWord(state),
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontFamily: TdFont.fontSans,
+                        fontSize: TdSize.fsNum56,
+                        fontWeight: TdWeight.fwBold,
+                        letterSpacing: -2.5,
+                        color: away ? colors.mut : colors.bg,
+                        height: 1,
+                      ),
+                    ),
+                  ),
+          ),
+          const SizedBox(height: TdSize.sp12),
+          SizedBox(
+            // Without a chip the foot is just its 14 px caption line.
+            height: loading || chip != null ? 32 : 14,
+            child: loading
+                ? const Row(
+                    children: [
+                      TdSkeleton(
+                        width: 150,
+                        height: 32,
+                        radius: TdSize.rLg,
+                        tone: SkeletonTone.muted,
+                      ),
+                      Spacer(),
+                      TdSkeleton(
+                        width: 70,
+                        height: 10,
+                        radius: TdSize.rLg,
+                        tone: SkeletonTone.muted,
+                      ),
+                    ],
+                  )
+                : Row(
+                    children: [
+                      if (chip != null) ...[chip, const Spacer()],
+                      Text(
+                        _rightText(),
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontFamily: TdFont.fontSans,
+                          fontSize: TdSize.fsCaption,
+                          fontWeight: TdWeight.fwRegular,
+                          color: colors.mut,
+                          height: 14 / TdSize.fsCaption,
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The hero chip; none on wrist, where the strap reports no contact
+  /// quality to show.
+  Widget? _chip() => switch (state) {
+    StrapWearPageState.noData => const TdPill(
+      icon: TdIcons.watch,
+      label: StrapWearCopy.noWearData,
+      size: PillSize.hero,
+    ),
+    StrapWearPageState.charging => const TdPill(
+      icon: TdIcons.zap,
+      label: StrapWearCopy.onCharger,
+      size: PillSize.hero,
+    ),
+    StrapWearPageState.historyFailed => const TdPill(
+      icon: TdIcons.info,
+      label: StrapWearCopy.noHistory,
+      tone: PillTone.well,
+      size: PillSize.hero,
+    ),
+    StrapWearPageState.strapAway => TdPill(
+      icon: TdIcons.clock3,
+      label: StrapWearCopy.seenAgo(controller.savedAgo),
+      tone: PillTone.well,
+      size: PillSize.hero,
+    ),
+    StrapWearPageState.offline => const TdPill(
+      icon: TdIcons.clock3,
+      label: StrapWearCopy.savedCopy,
+      tone: PillTone.well,
+      size: PillSize.hero,
+    ),
+    StrapWearPageState.offWrist => TdPill(
+      icon: TdIcons.clock3,
+      label: StrapWearCopy.offLine(controller.offMinutes),
+      size: PillSize.hero,
+    ),
+    StrapWearPageState.partDay => TdPill(
+      icon: TdIcons.watch,
+      label: StrapWearCopy.wornLine(controller.shownWornMin),
+      size: PillSize.hero,
+    ),
+    _ => null,
+  };
+
+  String _rightText() => switch (state) {
+    StrapWearPageState.charging => StrapWearCopy.wearDataPaused,
+    StrapWearPageState.historyFailed => StrapWearCopy.fromStrap,
+    StrapWearPageState.strapAway => StrapWearCopy.notLive,
+    StrapWearPageState.offline => StrapWearCopy.savedAgo(controller.savedAgo),
+    StrapWearPageState.offWrist => StrapWearCopy.sinceTime(controller.offSince),
+    StrapWearPageState.partDay || StrapWearPageState.noData =>
+      StrapWearCopy.needsLine(controller.scoringFloorMin),
+    _ => StrapWearCopy.sinceTime(controller.wornSince),
+  };
+}
+
+class _Caps extends StatelessWidget {
+  const _Caps(this.text);
+  final String text;
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.td;
+    return Text(
+      text,
+      maxLines: 1,
+      style: TextStyle(
+        fontFamily: TdFont.fontSans,
+        fontSize: TdSize.fsTiny,
+        fontWeight: TdWeight.fwBold,
+        letterSpacing: 1.4,
+        color: colors.mut,
+        height: 11 / TdSize.fsTiny,
+      ),
+    );
+  }
+}
+
+class _TodayCard extends StatelessWidget {
+  const _TodayCard({required this.controller, required this.state});
+
+  final StrapWearController controller;
+  final StrapWearPageState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.td;
+    final loading = state == StrapWearPageState.loading;
+    final failed = state == StrapWearPageState.historyFailed;
+    final away = state == StrapWearPageState.strapAway;
+    final right = loading
+        ? StrapWearCopy.loading
+        : failed
+        ? StrapWearCopy.unavailable
+        : away
+        ? StrapWearCopy.untilTime(controller.latestSegmentEnd)
+        : state == StrapWearPageState.noData
+        ? StrapWearCopy.noWearData
+        : StrapWearCopy.wornLine(controller.shownWornMin);
+    return TdCard(
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                StrapWearCopy.today,
+                style: TextStyle(
+                  fontFamily: TdFont.fontSans,
+                  fontSize: TdSize.fsCaption,
+                  fontWeight: TdWeight.fwMedium,
+                  color: colors.mut,
+                  height: 14 / TdSize.fsCaption,
+                ),
+              ),
+              Text(
+                right,
+                style: TextStyle(
+                  fontFamily: TdFont.fontSans,
+                  fontSize: TdSize.fsCaption,
+                  fontWeight: TdWeight.fwRegular,
+                  color: colors.mut,
+                  height: 14 / TdSize.fsCaption,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: TdSize.sp8),
+          SizedBox(
+            height: 34,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              spacing: TdSize.sp4,
+              children: [
+                for (var hour = 0; hour < 24; hour++)
+                  _hourBar(
+                    hour,
+                    colors.dg,
+                    colors.df,
+                    colors.dl,
+                    colors.ac,
+                    colors.well,
+                  ),
+              ],
+            ),
+          ),
+          if (!loading) ...[const SizedBox(height: TdSize.sp8), _HourAxis()],
+          if (!loading && !failed) ...[
+            const SizedBox(height: TdSize.sp8),
+            const _HourLegend(),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _hourBar(
+    int hour,
+    Color dg,
+    Color df,
+    Color dl,
+    Color ac,
+    Color well,
+  ) {
+    final colors = _BarColors(dg, df, dl, ac, well);
+    if (state == StrapWearPageState.loading) {
+      const heights = <double>[18, 26, 12, 30, 22, 16];
+      return Container(
+        width: 8,
+        height: heights[hour % heights.length],
+        decoration: BoxDecoration(
+          color: colors.well,
+          borderRadius: BorderRadius.circular(TdSize.rBar),
+        ),
+      );
+    }
+    if (state == StrapWearPageState.historyFailed) {
+      return Container(
+        width: 8,
+        height: 10,
+        decoration: BoxDecoration(
+          border: Border.all(color: colors.dl, width: 1.5),
+          borderRadius: BorderRadius.circular(TdSize.rBar),
+        ),
+      );
+    }
+    final kind = controller.hourKinds[hour];
+    final (color, height, ring) = switch (kind) {
+      WearHourKind.worn => (colors.dg, 34.0, false),
+      WearHourKind.off => (colors.dl, 10.0, false),
+      WearHourKind.charging => (colors.dl, 10.0, false),
+      // A gap has no wear evidence: the empty full-height track, outlined,
+      // no fill, no legend entry.
+      WearHourKind.gap => (colors.dl, 34.0, true),
+      WearHourKind.accent => (colors.ac, 34.0, false),
+      WearHourKind.upcoming => (colors.dl, 10.0, true),
+    };
+    return Container(
+      width: 8,
+      height: height,
+      decoration: BoxDecoration(
+        color: ring ? null : color,
+        border: ring ? Border.all(color: colors.dl, width: 1.5) : null,
+        borderRadius: BorderRadius.circular(TdSize.rBar),
+      ),
+    );
+  }
+}
+
+class _HourAxis extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.td;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        for (final label in StrapWearCopy.hourAxis)
+          Text(
+            label,
+            style: TextStyle(
+              fontFamily: TdFont.fontSans,
+              fontSize: TdSize.fsTiny,
+              fontWeight: TdWeight.fwRegular,
+              color: colors.dim,
+              height: 11 / TdSize.fsTiny,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _HourLegend extends StatelessWidget {
+  const _HourLegend();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.td;
+    Widget key(Color color, String label) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: TdSize.sp8,
+          height: TdSize.sp8,
+          decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+        ),
+        const SizedBox(width: TdSize.sp5),
+        Text(
+          label,
+          style: TextStyle(
+            fontFamily: TdFont.fontSans,
+            fontSize: TdSize.fsCaption,
+            fontWeight: TdWeight.fwRegular,
+            color: colors.mut,
+            height: 14 / TdSize.fsCaption,
+          ),
+        ),
+      ],
+    );
+    return Row(
+      spacing: TdSize.sp12,
+      children: [
+        key(colors.dg, StrapWearCopy.hourWorn),
+        key(colors.dl, StrapWearCopy.hourOff),
+      ],
+    );
+  }
+}
+
+class _BarColors {
+  const _BarColors(this.dg, this.df, this.dl, this.ac, this.well);
+  final Color dg;
+  final Color df;
+  final Color dl;
+  final Color ac;
+  final Color well;
+}
+
+class _WeekCard extends StatelessWidget {
+  const _WeekCard({required this.controller, required this.state});
+
+  final StrapWearController controller;
+  final StrapWearPageState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.td;
+    final loading = state == StrapWearPageState.loading;
+    final failed = state == StrapWearPageState.historyFailed;
+    final right = loading
+        ? StrapWearCopy.loading
+        : failed
+        ? StrapWearCopy.unavailable
+        : StrapWearCopy.fullDayLine(controller.scoringFloorMin);
+    final todayKey = todayDayKey(now: controller.nowForView);
+    final days = [
+      for (var offset = 6; offset >= 0; offset--)
+        shiftDayKey(todayKey, -offset),
+    ];
+    return TdCard(
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                StrapWearCopy.last7Days,
+                style: TextStyle(
+                  fontFamily: TdFont.fontSans,
+                  fontSize: TdSize.fsCaption,
+                  fontWeight: TdWeight.fwMedium,
+                  color: colors.mut,
+                  height: 14 / TdSize.fsCaption,
+                ),
+              ),
+              Text(
+                right,
+                style: TextStyle(
+                  fontFamily: TdFont.fontSans,
+                  fontSize: TdSize.fsCaption,
+                  fontWeight: TdWeight.fwRegular,
+                  color: colors.mut,
+                  height: 14 / TdSize.fsCaption,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: TdSize.sp10),
+          Row(
+            children: [
+              for (var i = 0; i < 7; i++)
+                Expanded(
+                  child: Center(child: _dayDot(days[i], i == 6, colors.well)),
+                ),
+            ],
+          ),
+          const SizedBox(height: TdSize.sp6),
+          Row(
+            children: [
+              for (var i = 0; i < 7; i++)
+                Expanded(
+                  child: Center(
+                    child: Text(
+                      _weekdayLetter(days[i]),
+                      style: TextStyle(
+                        fontFamily: TdFont.fontSans,
+                        fontSize: TdSize.fsXs,
+                        fontWeight: TdWeight.fwMedium,
+                        color: colors.dim,
+                        height: 13 / TdSize.fsXs,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _dayDot(String dayKey, bool isToday, Color well) {
+    if (state == StrapWearPageState.loading) {
+      return Container(
+        width: 20,
+        height: 20,
+        decoration: BoxDecoration(shape: BoxShape.circle, color: well),
+      );
+    }
+    if (isToday) return const TdDot(kind: DotKind.today, size: 20);
+    if (state == StrapWearPageState.historyFailed) {
+      return const TdDot(kind: DotKind.empty, size: 20);
+    }
+    return switch (controller.dayKindFor(dayKey)) {
+      WearDayKind.good => const TdDot(kind: DotKind.good, size: 20),
+      WearDayKind.fair => const TdDot(kind: DotKind.fair, size: 20),
+      WearDayKind.low => const TdDot(kind: DotKind.low, size: 20),
+      WearDayKind.empty => const TdDot(kind: DotKind.empty, size: 20),
+    };
+  }
+
+  String _weekdayLetter(String dayKey) {
+    final date = dayKeyToDate(dayKey);
+    return StrapWearCopy.weekdayLetters[date.weekday - 1];
+  }
+}
+
+class _OffBodySetting extends StatelessWidget {
+  const _OffBodySetting({required this.controller});
+
+  final StrapWearController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.td;
+    final subtitle = switch (controller.state) {
+      StrapWearPageState.noPermission => StrapWearCopy.strapStillBuzzes,
+      StrapWearPageState.offWrist => null,
+      _ => StrapWearCopy.strapBuzzesWhenRemoved,
+    };
+    return TdCard(
+      padding: const EdgeInsets.symmetric(
+        horizontal: 20,
+        vertical: TdSize.sp12,
+      ),
+      child: Row(
+        children: [
+          Icon(TdIcons.bellRing, size: 18, color: colors.acx),
+          const SizedBox(width: TdSize.sp12),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  StrapWearCopy.offBodyReminder,
+                  style: TextStyle(
+                    fontFamily: TdFont.fontSans,
+                    fontSize: TdSize.fsBody,
+                    fontWeight: TdWeight.fwMedium,
+                    color: colors.ink,
+                    height: 18 / TdSize.fsBody,
+                  ),
+                ),
+                if (subtitle != null) ...[
+                  const SizedBox(height: TdSize.sp1),
+                  Text(
+                    subtitle,
+                    style: TextStyle(
+                      fontFamily: TdFont.fontSans,
+                      fontSize: TdSize.fsCaption,
+                      fontWeight: TdWeight.fwRegular,
+                      color: colors.mut,
+                      height: 14 / TdSize.fsCaption,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          TdToggle(
+            value: controller.reminderEnabled ?? false,
+            onChanged: controller.setReminderEnabled,
+          ),
+        ],
+      ),
+    );
+  }
+}

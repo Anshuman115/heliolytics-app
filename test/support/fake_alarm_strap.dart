@@ -4,9 +4,9 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
-import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
-import 'package:heliolytics/app/data/services/strap/link/band_link.dart';
-import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
+import 'package:heliolytics/data/services/strap/band_session_service.dart';
+import 'package:heliolytics/data/services/strap/link/band_link.dart';
+import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
 
 /// Bytes from a hex string such as `03 01 04`.
 Uint8List hexBytes(String text) => Uint8List.fromList([

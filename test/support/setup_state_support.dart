@@ -1,10 +1,10 @@
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
-import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
-import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
-import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
-import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
+import 'package:heliolytics/data/services/profile/user_profile_storage.dart';
+import 'package:heliolytics/data/services/storage/setup_state_service.dart';
+import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
+import 'package:heliolytics/data/services/strap/band_session_service.dart';
 
 import 'memory_settings.dart';
 import 'strap_state_cleaner_support.dart';

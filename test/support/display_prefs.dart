@@ -1,6 +1,6 @@
 import 'package:get/get.dart';
 
-import 'package:heliolytics/app/data/services/profile/display_prefs_service.dart';
+import 'package:heliolytics/data/services/profile/display_prefs_service.dart';
 import 'memory_settings.dart';
 
 /// Registers the shared units, clock and week start choices, as main.dart

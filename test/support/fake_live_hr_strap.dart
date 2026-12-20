@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
-import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
-import 'package:heliolytics/app/data/services/strap/link/band_link.dart';
-import 'package:heliolytics/app/data/services/strap/link/band_session.dart';
-import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
-import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
+import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
+import 'package:heliolytics/data/services/strap/band_session_service.dart';
+import 'package:heliolytics/data/services/strap/link/band_link.dart';
+import 'package:heliolytics/data/services/strap/link/band_session.dart';
+import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
+import 'package:heliolytics/data/services/strap/live_hr/live_hr_service.dart';
 
 import 'fake_band_radio.dart';
 import 'fake_band_scanner.dart';
