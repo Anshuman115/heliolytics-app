@@ -45,6 +45,8 @@ app.*.map.json
 .env
 *.env.local
 build.env
+config.json
+
 .tmp_phone_session/
 scripts/
 helio_dump/
@@ -69,6 +71,10 @@ ZEPP_EXPORT_6M
 *.zip
 *.png
 !assets/images/helio_strap.png
+!assets/branding/**/*.png
+!android/app/src/main/res/**/*.png
+!test/**/goldens/**/*.png
+test/**/goldens/macos/
 .agents
 .claude
 Ref
@@ -81,3 +87,6 @@ docs/local/
 # Agent instructions are local-only
 AGENTS.md
 CLAUDE.md
+
+# FVM Version Cache
+.fvm/

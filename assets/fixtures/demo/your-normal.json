@@ -1,0 +1,53 @@
+{
+ "dayKey": "@D-0",
+ "baseline": {
+  "nights": 14,
+  "of": 14
+ },
+ "signals": [
+  {
+   "id": "hrv",
+   "label": "HRV",
+   "today": 58,
+   "low": 44,
+   "high": 68,
+   "previousLow": 42,
+   "previousHigh": 66,
+   "nightsCounted": 30,
+   "partialNights": 0
+  },
+  {
+   "id": "rhr",
+   "label": "Resting HR",
+   "today": 55,
+   "low": 49,
+   "high": 58,
+   "previousLow": 50,
+   "previousHigh": 59,
+   "nightsCounted": 30,
+   "partialNights": 0
+  },
+  {
+   "id": "breath",
+   "label": "Breath",
+   "today": 14.2,
+   "low": 13.4,
+   "high": 15.2,
+   "previousLow": 13.2,
+   "previousHigh": 15.0,
+   "nightsCounted": 30,
+   "partialNights": 0
+  },
+  {
+   "id": "temp",
+   "label": "Skin temperature",
+   "today": 0.16,
+   "low": -0.3,
+   "high": 0.4,
+   "previousLow": -0.32,
+   "previousHigh": 0.38,
+   "nightsCounted": 30,
+   "partialNights": 1
+  }
+ ]
+}

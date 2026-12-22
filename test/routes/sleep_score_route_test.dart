@@ -1,0 +1,101 @@
+// ignore_for_file: deprecated_member_use
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+
+import 'package:heliolytics/core/theme/td_theme.dart';
+import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/data/models/day_notes.dart';
+import 'package:heliolytics/data/models/readiness_components.dart';
+import 'package:heliolytics/data/models/sleep_day.dart';
+import 'package:heliolytics/data/models/sleep_score.dart';
+import 'package:heliolytics/data/services/health/notes_service.dart';
+import 'package:heliolytics/data/services/health/sleep_service.dart';
+import 'package:heliolytics/modules/sleep_score/views/sleep_score_view.dart';
+import 'package:heliolytics/routes/app_pages.dart';
+import 'package:heliolytics/routes/app_routes.dart';
+
+import '../support/getx_test_helpers.dart';
+import '../support/setup_state_support.dart';
+import '../support/test_api_config.dart';
+
+const String _dayKey = '2026-11-30';
+
+const SleepScore _score = SleepScore(
+  dayKey: _dayKey,
+  score: 86,
+  band: ReadinessBand.good,
+  factors: [
+    SleepScoreFactor(
+      key: 'asleep',
+      label: 'Time asleep',
+      value: 466,
+      unit: 'min',
+      need: 450,
+      rating: SleepFactorRating.helping,
+    ),
+  ],
+);
+
+class _StubSleep extends SleepService {
+  _StubSleep() : super(testApiConfig);
+
+  final List<String> scored = [];
+
+  @override
+  Future<SleepScore> fetchScore(String dayKey) async {
+    scored.add(dayKey);
+    return _score;
+  }
+
+  @override
+  Future<SleepDay?> fetchDay(String dayKey) async => null;
+}
+
+class _StubNotes extends NotesService {
+  _StubNotes() : super(testApiConfig);
+
+  @override
+  Future<DayNotes> fetchDay(String dayKey) async => DayNotes(dayKey: dayKey);
+}
+
+void main() {
+
+  setUp(() {
+    Get.put(setupStateFor(), permanent: true);
+  });
+
+  tearDown(() {
+    resetGetx();
+  });
+
+  testWidgets('the route opens the night named in the path', (tester) async {
+    final sleep = _StubSleep();
+    Get.put<SleepService>(sleep);
+    Get.put<NotesService>(_StubNotes());
+
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 760);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: tdTheme(TdMode.light, TdDayState.on),
+        initialRoute: '/start',
+        getPages: [
+          GetPage<void>(name: '/start', page: () => const Text('start')),
+          AppPages.pages.firstWhere((page) => page.name == Routes.sleepScore),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    Get.toNamed<void>(Routes.sleepScoreFor(_dayKey));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SleepScoreView), findsOneWidget);
+    expect(find.text('Sleep score'), findsOneWidget);
+    expect(find.text('86'), findsOneWidget);
+    expect(sleep.scored, [_dayKey]);
+  });
+}

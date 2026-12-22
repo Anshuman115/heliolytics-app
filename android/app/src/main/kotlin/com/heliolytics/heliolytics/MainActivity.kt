@@ -6,16 +6,23 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import androidx.core.app.ActivityCompat
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
+import java.util.concurrent.atomic.AtomicBoolean
 
 class MainActivity : FlutterFragmentActivity() {
     private val channelName = "com.heliolytics/band_alerts"
-    private val eventChannelName = "com.heliolytics/band_alerts_events"
+    private val eventChannel = "com.heliolytics/band_alerts_events"
+
+    companion object {
+        private const val SERVICE_START_TIMEOUT_MS = 3_000L
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -29,10 +36,7 @@ class MainActivity : FlutterFragmentActivity() {
                         startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
                         result.success(null)
                     }
-                    "startForegroundService" -> {
-                        BandAlertsForegroundService.start(this)
-                        result.success(null)
-                    }
+                    "startForegroundService" -> startAlertsService(result)
                     "stopForegroundService" -> {
                         BandAlertsForegroundService.stop(this)
                         result.success(null)
@@ -43,7 +47,7 @@ class MainActivity : FlutterFragmentActivity() {
                     else -> result.notImplemented()
                 }
             }
-        EventChannel(flutterEngine.dartExecutor.binaryMessenger, eventChannelName)
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, eventChannel)
             .setStreamHandler(object : EventChannel.StreamHandler {
                 override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
                     BandAlertsEventHub.setSink(events)
@@ -53,6 +57,29 @@ class MainActivity : FlutterFragmentActivity() {
                     BandAlertsEventHub.setSink(null)
                 }
             })
+    }
+
+    /**
+     * Answers once: the service reports its real start result, or a timeout
+     * stops the Dart side from waiting forever.
+     */
+    private fun startAlertsService(result: MethodChannel.Result) {
+        val replied = AtomicBoolean(false)
+        fun reply(error: String?) {
+            if (!replied.compareAndSet(false, true)) return
+            if (error == null) {
+                result.success(null)
+            } else {
+                result.error("band_alerts_service", error, null)
+            }
+        }
+        Handler(Looper.getMainLooper()).postDelayed(
+            { reply("Band alerts service did not start") },
+            SERVICE_START_TIMEOUT_MS,
+        )
+        BandAlertsForegroundService.start(this) { error ->
+            runOnUiThread { reply(error) }
+        }
     }
 
     private fun isNotificationListenerEnabled(): Boolean {

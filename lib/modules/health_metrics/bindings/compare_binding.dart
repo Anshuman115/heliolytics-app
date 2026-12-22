@@ -1,0 +1,31 @@
+import 'package:get/get.dart';
+
+import 'package:heliolytics/data/services/api/connectivity_state.dart';
+import 'package:heliolytics/data/services/health/daily_metrics_service.dart';
+import 'package:heliolytics/data/services/health/health_metrics_service.dart';
+import 'package:heliolytics/data/services/health/metric_series_service.dart';
+import 'package:heliolytics/data/services/health/notes_service.dart';
+import 'package:heliolytics/modules/health_metrics/controllers/compare_controller.dart';
+import 'package:heliolytics/routes/app_routes.dart';
+
+/// Registers the Compare controller over the services from main.dart.
+///
+/// Old links carry a day; the page reads the current period, so only the
+/// first metric parameter is used.
+class CompareBinding extends Bindings {
+  @override
+  void dependencies() {
+    Get.lazyPut<CompareController>(
+      () => CompareController(
+        metricA:
+            Get.parameters[Routes.compareMetricParam] ??
+            CompareController.defaultMetricA,
+        metricSeries: Get.find<MetricSeriesService>(),
+        daily: Get.find<DailyMetricsService>(),
+        healthMetrics: Get.find<HealthMetricsService>(),
+        notes: Get.find<NotesService>(),
+        connectivity: Get.find<ConnectivityState>(),
+      ),
+    );
+  }
+}

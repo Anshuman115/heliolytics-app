@@ -1,0 +1,22 @@
+// ignore_for_file: deprecated_member_use
+
+import 'package:flutter/material.dart';
+
+import 'package:heliolytics/modules/health_metrics/views/distance_view.dart';
+
+import '../../../core/support/screen_harness.dart';
+import '../health_metrics_test_support.dart';
+
+Widget _screen(DistanceFixture fixture) {
+  fixture.put();
+  return const DistanceView();
+}
+
+void main() {
+  screenCaptureTests('health-metrics/distance-strap', {
+    'day-total': () => _screen(DistanceFixture.dayTotal()),
+    'from-route': () => _screen(DistanceFixture.fromRoute()),
+    'strap-only': () => _screen(DistanceFixture.strapOnly()),
+    'offline': () => _screen(DistanceFixture.offline()),
+  });
+}

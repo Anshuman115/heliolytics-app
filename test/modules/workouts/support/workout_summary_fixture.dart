@@ -1,0 +1,434 @@
+import 'dart:async';
+
+import 'package:get/get.dart';
+import 'package:mocktail/mocktail.dart';
+
+import 'package:heliolytics/core/utils/workout_hr_stats.dart';
+import 'package:heliolytics/data/models/activity_detail.dart';
+import 'package:heliolytics/data/models/activity_metric.dart';
+import 'package:heliolytics/data/models/day_notes.dart';
+import 'package:heliolytics/data/models/hr_sample.dart';
+import 'package:heliolytics/data/models/recovery_time.dart';
+import 'package:heliolytics/data/models/recovery_time_summary.dart';
+import 'package:heliolytics/data/models/workout_session.dart';
+import 'package:heliolytics/data/services/api/api_exception.dart';
+import 'package:heliolytics/data/services/api/connectivity_state.dart';
+import 'package:heliolytics/data/services/health/activities_service.dart';
+import 'package:heliolytics/data/services/health/metric_series_service.dart';
+import 'package:heliolytics/data/services/health/notes_service.dart';
+import 'package:heliolytics/data/services/health/recovery_time_summary_service.dart';
+import 'package:heliolytics/data/services/workouts/workout_recorder_service.dart';
+import 'package:heliolytics/data/services/workouts/workout_session_service.dart';
+import 'package:heliolytics/modules/workouts/controllers/workout_summary_controller.dart';
+
+import '../../../support/hr_zones_support.dart';
+
+mixin WorkoutSummaryServiceLifecycle {
+  final onStart = InternalFinalCallback<void>(callback: () {});
+  final onDelete = InternalFinalCallback<void>(callback: () {});
+}
+
+class MockWorkoutSummaryActivities extends Mock
+    with WorkoutSummaryServiceLifecycle
+    implements ActivitiesService {
+  MockWorkoutSummaryActivities() {
+    when(() => changes).thenAnswer((_) => const Stream<String>.empty());
+  }
+}
+
+class MockWorkoutSummaryNotes extends Mock
+    with WorkoutSummaryServiceLifecycle
+    implements NotesService {}
+
+class MockWorkoutSummarySeries extends Mock
+    with WorkoutSummaryServiceLifecycle
+    implements MetricSeriesService {}
+
+class MockWorkoutSummaryRecovery extends Mock
+    with WorkoutSummaryServiceLifecycle
+    implements RecoveryTimeSummaryService {}
+
+class MockWorkoutSummaryUploader extends Mock
+    implements WorkoutSessionService {}
+
+WorkoutSession _summaryFallbackSession() => WorkoutSession(
+  sportId: 'run',
+  state: WorkoutSessionState.finished,
+  startedAt: DateTime.utc(2026, 1, 1),
+);
+
+/// Fixed clock: 2026-12-11 06:00 UTC (11:30 IST).
+DateTime workoutSummaryNow() => DateTime.utc(2026, 12, 11, 6);
+
+const String workoutSummaryDayKey = '2026-12-06';
+const String workoutSummaryId = 'act_01J';
+
+ActivityDetail workoutSummaryDetail({
+  String id = workoutSummaryId,
+  int sportType = 1,
+  String sportName = 'Outdoor Running',
+  String? sportId,
+  int? avgHr = 148,
+  int? maxHr = 176,
+  int? minHr = 98,
+  int durationSec = 2538,
+  int? distanceM = 6000,
+  int? calories = 412,
+  bool? caloriesEstimated,
+  double? trainingLoad = 8.6,
+  double? loadUsual = 7.4,
+  int? recoveryHours = 22,
+  String? intensityLabel,
+  String? loadLabel,
+  int? weekSessions,
+  String? avgRestLabel,
+  double? trainingEffect = 3.4,
+  String? trainingEffectLabel = 'Builds',
+  int? hrDropBpm = 24,
+  String? hrDropLabel = 'faster than usual',
+  ActivityCompare? compareToLast = const ActivityCompare(
+    id: 'act_00Z',
+    distanceM: 5000,
+    paceDeltaSec: -8,
+    label: '8 s/km faster',
+  ),
+  List<ActivityZone> zones = const [
+    ActivityZone(zone: 1, sec: 200),
+    ActivityZone(zone: 5, sec: 180),
+  ],
+  List<ActivitySplit>? splits = const [
+    ActivitySplit(km: 1, sec: 440),
+    ActivitySplit(km: 2, sec: 432),
+  ],
+  List<ActivitySet>? sets,
+  List<ActivityRound>? rounds,
+  double? vo2Max = 46,
+  int? elevationGainM = 42,
+  int? steps = 6120,
+  int? workSec,
+  int? restSec,
+  double? breathRpm,
+  ActivityMindfulWeek? mindfulWeek,
+  int? avgRestSec,
+  int? avgRestDropBpm,
+  DateTime? startedAt,
+  DateTime? endedAt,
+}) {
+  final start = startedAt ?? DateTime.utc(2026, 12, 6, 1, 40);
+  final end = endedAt ?? start.add(Duration(seconds: durationSec));
+  return ActivityDetail(
+    id: id,
+    kind: ActivityKind.workout,
+    dayKey: workoutSummaryDayKey,
+    startedAt: start,
+    endedAt: end,
+    durationSec: durationSec,
+    sportType: sportType,
+    sportName: sportName,
+    sportId: sportId,
+    hasDetail: true,
+    distanceM: distanceM,
+    calories: calories,
+    caloriesEstimated: caloriesEstimated,
+    intensityLabel: intensityLabel,
+    loadLabel: loadLabel,
+    weekSessions: weekSessions,
+    avgRestLabel: avgRestLabel,
+    avgHr: avgHr,
+    maxHr: maxHr,
+    minHr: minHr,
+    trainingLoad: trainingLoad,
+    loadUsual: loadUsual,
+    trainingEffect: trainingEffect,
+    trainingEffectLabel: trainingEffectLabel,
+    recoveryHours: recoveryHours,
+    hrDropBpm: hrDropBpm,
+    hrDropLabel: hrDropLabel,
+    compareToLast: compareToLast,
+    vo2Max: vo2Max,
+    elevationGainM: elevationGainM,
+    steps: steps,
+    zones: zones,
+    splits: splits,
+    sets: sets,
+    rounds: rounds,
+    workSec: workSec,
+    restSec: restSec,
+    breathRpm: breathRpm,
+    mindfulWeek: mindfulWeek,
+    avgRestSec: avgRestSec,
+    avgRestDropBpm: avgRestDropBpm,
+  );
+}
+
+List<ActivitySet> strengthSets() => const [
+  ActivitySet(n: 1, reps: 8, kg: 60, exercise: 'Squat'),
+  ActivitySet(n: 2, reps: 8, kg: 60, exercise: 'Squat'),
+  ActivitySet(n: 3, reps: 8, kg: 45, exercise: 'Bench press'),
+  ActivitySet(n: 9, reps: 8, kg: 40, exercise: 'Row', done: false),
+];
+
+List<ActivityRound> hiitRounds() => const [
+  ActivityRound(round: 1, bpm: 158),
+  ActivityRound(round: 2, bpm: 166),
+  ActivityRound(round: 3, bpm: 171),
+  ActivityRound(round: 4, bpm: 175),
+  ActivityRound(round: 5, bpm: 178),
+  ActivityRound(round: 6, bpm: 181),
+  ActivityRound(round: 7, bpm: 179),
+  ActivityRound(round: 8, bpm: 176),
+];
+
+List<HeartRateSample> mindSamples() {
+  final start = DateTime.utc(2026, 12, 6, 1, 40);
+  return [
+    HeartRateSample(
+      dayKey: workoutSummaryDayKey,
+      sampledAt: start.subtract(const Duration(minutes: 1)),
+      bpm: 90,
+    ),
+    HeartRateSample(dayKey: workoutSummaryDayKey, sampledAt: start, bpm: 78),
+    HeartRateSample(
+      dayKey: workoutSummaryDayKey,
+      sampledAt: start.add(const Duration(minutes: 7)),
+      bpm: 59,
+    ),
+    HeartRateSample(
+      dayKey: workoutSummaryDayKey,
+      sampledAt: start.add(const Duration(minutes: 15)),
+      bpm: 62,
+    ),
+    HeartRateSample(
+      dayKey: workoutSummaryDayKey,
+      sampledAt: start.add(const Duration(minutes: 16)),
+      bpm: 95,
+    ),
+  ];
+}
+
+RecoveryTimeSummary recoverySummaryFor(
+  String dayKey, {
+  int hoursLeft = 18,
+  int? windowHours = 22,
+}) => RecoveryTimeSummary(
+  dayKey: dayKey,
+  recovery: RecoveryTime(
+    dayKey: dayKey,
+    hoursLeft: hoursLeft,
+    readyAt: DateTime.utc(2026, 12, 7, 0, 22),
+    workoutId: workoutSummaryId,
+    windowHours: windowHours,
+  ),
+);
+
+/// The finished run the 10 not-saved frame draws, as the phone holds it.
+WorkoutRecording workoutSummaryLocalRecording() {
+  final start = DateTime.utc(2026, 12, 11, 1, 40); // 07:10 IST.
+  const splitSecs = [440, 432, 425, 418, 412, 406];
+  const splitHr = [140, 140, 140, 155, 155, 176];
+  final points = <WorkoutTrackPoint>[
+    WorkoutTrackPoint(
+      at: start,
+      lat: 12.9710,
+      lng: 77.5940,
+      accM: 4,
+      hr: 140,
+      distanceM: 0,
+    ),
+  ];
+  var elapsed = 0;
+  var distance = 0;
+  for (var index = 0; index < splitSecs.length; index++) {
+    elapsed += splitSecs[index];
+    distance += 1000;
+    points.add(
+      WorkoutTrackPoint(
+        at: start.add(Duration(seconds: elapsed)),
+        lat: 12.9710 + index * 0.005,
+        lng: 77.5940 + index * 0.005,
+        accM: 4,
+        hr: splitHr[index],
+        distanceM: distance,
+      ),
+    );
+  }
+  final session = WorkoutSession(
+    sportId: 'run',
+    sportFamily: WorkoutSportFamily.distance,
+    state: WorkoutSessionState.finished,
+    startedAt: start,
+    endedAt: start.add(const Duration(seconds: 2538)),
+    distanceM: 6000,
+    paceSecPerKm: 423,
+    elapsedSec: 2538,
+    steps: 6120,
+    gps: points,
+    hrSamples: [
+      WorkoutHrSample(at: start.add(const Duration(seconds: 60)), hr: 140),
+    ],
+  );
+  return WorkoutRecording(
+    session: session,
+    zones: testHrZoneProfile,
+    body: const WorkoutBody(weightKg: 70, ageYears: 30, male: true),
+    gpsAccuracyM: 4,
+    findingGps: false,
+    autoPauseAfter: const Duration(minutes: 8),
+    stillSince: start.add(const Duration(seconds: 2538)),
+    estimateDistanceM: 6000,
+    estimatePaceSecPerKm: 423,
+    avgPaceSecPerKm: 423,
+    avgBpm: 148,
+    kcal: 412,
+    startBpm: 140,
+    peakBpm: 176,
+    zoneMinutes: const [3, 9, 16, 10, 3],
+    zoneSeconds: const [185, 545, 965, 605, 185],
+  );
+}
+
+/// The services behind one Workout summary controller.
+class WorkoutSummaryHarness {
+  WorkoutSummaryHarness({
+    ActivityDetail? detail,
+    Map<String, String>? notes,
+    List<HeartRateSample>? samples,
+    this.detailFail = false,
+    this.notesFail = false,
+    this.seriesFail = false,
+    this.recoveryFail = false,
+    this.servedWindow,
+    ConnectivityState? connectivity,
+    this.detailGate,
+    this.localClientId,
+    WorkoutRecording? recording,
+    this.uploadFails = false,
+    this.servedId = workoutSummaryId,
+  }) : detail = detail ?? workoutSummaryDetail(),
+       notes = notes ?? const {},
+       samples = samples ?? const [],
+       connectivity = connectivity ?? ConnectivityState() {
+    if (localClientId != null) {
+      registerFallbackValue(_summaryFallbackSession());
+      when(() => uploader.upsert(any(), any())).thenAnswer((invocation) async {
+        if (uploadFails) throw StateError('upload unavailable');
+        final session = invocation.positionalArguments[1] as WorkoutSession;
+        return session.copyWith(id: servedId);
+      });
+      final recorder = WorkoutRecorderService(
+        uploader: uploader,
+        hrZones: resolvedHrZones(),
+        now: workoutSummaryNow,
+      );
+      recorder.recording.value = recording ?? workoutSummaryLocalRecording();
+      recorder.notSaved.value = true;
+      this.recorder = recorder;
+    }
+    when(() => readActivities.fetchDetail(any())).thenAnswer((_) async {
+      final gate = detailGate;
+      if (gate != null) return gate.future;
+      if (detailFail) {
+        throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/activities/act_01J',
+        );
+      }
+      return this.detail;
+    });
+    when(() => readActivities.deleteActivity(any())).thenAnswer((_) async {});
+    when(() => readActivities.restoreActivity(any())).thenAnswer((_) async {});
+    when(() => readActivities.markChanged(any())).thenAnswer((_) {});
+    when(() => readNotes.fetchDay(any())).thenAnswer((_) async {
+      if (notesFail) {
+        throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/notes',
+        );
+      }
+      return DayNotes(dayKey: workoutSummaryDayKey, notes: this.notes);
+    });
+    when(() => readSeries.fetchHeartRateForDay(any())).thenAnswer((_) async {
+      if (seriesFail) {
+        throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/metrics/hr',
+        );
+      }
+      return this.samples;
+    });
+    when(() => readRecovery.fetchDay(any())).thenAnswer((_) async {
+      if (recoveryFail) {
+        throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/recovery-time',
+        );
+      }
+      return recoverySummaryFor(
+        workoutSummaryDayKey,
+        windowHours: servedWindow ?? this.detail.recoveryHours,
+      );
+    });
+  }
+
+  ActivityDetail detail;
+  final Map<String, String> notes;
+  final List<HeartRateSample> samples;
+  bool detailFail;
+  bool notesFail;
+  bool seriesFail;
+  bool recoveryFail;
+
+  /// The window the recovery route serves; defaults to the detail's hours.
+  final int? servedWindow;
+  final ConnectivityState connectivity;
+  Completer<ActivityDetail>? detailGate;
+
+  /// The client id the page was opened for when it shows the phone's copy;
+  /// null for a served activity.
+  final String? localClientId;
+
+  /// True when the recorder's retry upload should fail.
+  bool uploadFails;
+
+  /// The server id the upload returns when it succeeds.
+  final String servedId;
+
+  final readActivities = MockWorkoutSummaryActivities();
+  final readNotes = MockWorkoutSummaryNotes();
+  final readSeries = MockWorkoutSummarySeries();
+  final readRecovery = MockWorkoutSummaryRecovery();
+  final uploader = MockWorkoutSummaryUploader();
+  WorkoutRecorderService? recorder;
+
+  /// A harness whose summary shows the phone's copy of [recording].
+  static WorkoutSummaryHarness local({
+    WorkoutRecording? recording,
+    Map<String, String>? notes,
+    bool uploadFails = false,
+    String servedId = workoutSummaryId,
+    ActivityDetail? detail,
+  }) {
+    final local = recording ?? workoutSummaryLocalRecording();
+    return WorkoutSummaryHarness(
+      localClientId: local.clientId,
+      recording: local,
+      notes: notes,
+      uploadFails: uploadFails,
+      servedId: servedId,
+      detail: detail,
+    );
+  }
+
+  WorkoutSummaryController controller({String id = workoutSummaryId}) =>
+      WorkoutSummaryController(
+        id: localClientId == null ? id : '',
+        localClientId: localClientId,
+        recorder: recorder,
+        activities: readActivities,
+        notes: readNotes,
+        series: readSeries,
+        recovery: readRecovery,
+        connectivity: connectivity,
+        now: workoutSummaryNow,
+      );
+}

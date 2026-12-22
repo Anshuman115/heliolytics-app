@@ -1,0 +1,7 @@
+{
+  "bandMinBpm": 40,
+  "bandMaxBpm": 200,
+  "lowBpm": 45,
+  "highBpm": 150,
+  "measuringInterval": "continuous"
+}

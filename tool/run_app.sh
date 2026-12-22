@@ -2,25 +2,17 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-ENV_FILE="${1:-build.env}"
-DEVICE_ID="${2:-}"
+DEVICE_ID="${1:-}"
 
-if [[ ! -f "$ENV_FILE" ]]; then
-  echo "Missing $ENV_FILE. Copy build.env.example and set the API origin."
+if [[ ! -f config.json ]]; then
+  echo "Missing config.json. Copy config.example.json to config.json and set API_URL and API_KEY."
   exit 1
 fi
 
-set -a
-# shellcheck disable=SC1090
-source "$ENV_FILE"
-set +a
-
-: "${API_URL:?API_URL missing in $ENV_FILE}"
-
 args=(
-  flutter run
+  fvm flutter run
   --no-pub
-  --dart-define="API_URL=${API_URL}"
+  --dart-define-from-file=config.json
 )
 
 if [[ -n "$DEVICE_ID" ]]; then

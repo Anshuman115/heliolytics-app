@@ -1,0 +1,296 @@
+// ignore_for_file: deprecated_member_use
+
+import 'package:flutter/material.dart';
+
+import 'package:heliolytics/core/theme/day_tone.dart';
+import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/td_card.dart';
+import 'package:heliolytics/core/widgets/components/td_dot.dart';
+import 'package:heliolytics/core/widgets/components/td_legend.dart';
+import 'package:heliolytics/core/widgets/td_icons.dart';
+import 'package:heliolytics/modules/health_metrics/controllers/regularity_controller.dart';
+import 'package:heliolytics/modules/health_metrics/views/regularity_copy.dart';
+
+/// The bed-and-wake card: seven nights on the clock, the usual bedtime and
+/// wake bands, and the two usual times under the axis.
+class RegularityChartCard extends StatelessWidget {
+  const RegularityChartCard({
+    super.key,
+    required this.controller,
+    this.learning = false,
+  });
+
+  final RegularityController controller;
+
+  /// True while the night count is short: the usual times give way to the
+  /// nights still needed.
+  final bool learning;
+
+  static const double _labelWidth = TdSize.sp16;
+  static const double _labelGap = TdSize.sp12;
+  static const double _rowHeight = 19;
+  static const double _chartHeight = 133;
+
+  @override
+  Widget build(BuildContext context) {
+    final td = context.td;
+    final bars = controller.bars;
+    return TdCard(
+      padding: const EdgeInsets.symmetric(
+        vertical: TdSize.sp14,
+        horizontal: TdSize.sp20,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: TdSize.sp10,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Text(
+                RegularityCopy.chartCaption,
+                style: TextStyle(
+                  fontFamily: TdFont.fontSans,
+                  fontSize: TdSize.fsCaption,
+                  fontWeight: TdWeight.fwMedium,
+                  color: td.mut,
+                  letterSpacing: TdSize.lsCaps,
+                  height: 14 / TdSize.fsCaption,
+                ),
+              ),
+              const Spacer(),
+              TdLegend(
+                dotColor: td.well,
+                label: RegularityCopy.legendUsual,
+                lineHeight: 15,
+              ),
+              const SizedBox(width: TdSize.sp10),
+              const TdLegend(
+                marker: TdDot(kind: DotKind.good, size: TdSize.sp10),
+                label: RegularityCopy.legendAsleep,
+                lineHeight: 15,
+              ),
+            ],
+          ),
+          SizedBox(
+            height: _chartHeight,
+            child: Row(
+              children: [
+                SizedBox(
+                  width: _labelWidth,
+                  child: Column(
+                    children: [
+                      for (final bar in bars)
+                        SizedBox(
+                          height: _rowHeight,
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              RegularityCopy.weekdayInitial(bar.weekday),
+                              style: TextStyle(
+                                fontFamily: TdFont.fontSans,
+                                fontSize: TdSize.fsXs,
+                                fontWeight: TdWeight.fwSemibold,
+                                color: bar.isLatest ? td.ink : td.mut,
+                                height: 13 / TdSize.fsXs,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: _labelGap),
+                Expanded(
+                  child: CustomPaint(
+                    size: const Size(0, _chartHeight),
+                    painter: _NightChartPainter(
+                      bars: bars,
+                      usualFrom: controller.usualOnsetMinute,
+                      usualTo: controller.usualWakeMinute,
+                      latestColor: td.ink,
+                      nightColor: td.df,
+                      usualColor: td.well,
+                      emptyColor: td.line,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(left: _labelWidth + _labelGap),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                for (final hour in RegularityCopy.axisHours)
+                  Text(
+                    hour,
+                    style: TextStyle(
+                      fontFamily: TdFont.fontSans,
+                      fontSize: TdSize.fsXs,
+                      fontWeight: TdWeight.fwSemibold,
+                      color: td.mut,
+                      height: 13 / TdSize.fsXs,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (learning && controller.nightsUsed < controller.minNights)
+            Row(
+              spacing: TdSize.sp6,
+              children: [
+                Icon(TdIcons.moon, size: TdSize.fsTitleSm, color: td.acx),
+                Text(
+                  RegularityCopy.needsNights(controller.minNights),
+                  style: TextStyle(
+                    fontFamily: TdFont.fontSans,
+                    fontSize: TdSize.fsLabel,
+                    fontWeight: TdWeight.fwRegular,
+                    color: td.mut,
+                    height: 17 / TdSize.fsLabel,
+                  ),
+                ),
+              ],
+            )
+          else if (controller.usualOnset != null ||
+              controller.usualWake != null)
+            Row(
+              spacing: TdSize.sp16,
+              children: [
+                if (controller.usualOnset != null)
+                  _UsualTime(
+                    icon: TdIcons.moon,
+                    label: RegularityCopy.asleepBy(controller.usualOnset!),
+                  ),
+                if (controller.usualWake != null)
+                  _UsualTime(
+                    icon: TdIcons.sun,
+                    label: RegularityCopy.upAt(controller.usualWake!),
+                  ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The moon or sun and its usual time under the axis.
+class _UsualTime extends StatelessWidget {
+  const _UsualTime({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final td = context.td;
+    return Row(
+      spacing: TdSize.sp6,
+      children: [
+        Icon(icon, size: TdSize.fsTitleSm, color: td.acx),
+        Text(
+          label,
+          style: TextStyle(
+            fontFamily: TdFont.fontSans,
+            fontSize: TdSize.fsLabel,
+            fontWeight: TdWeight.fwRegular,
+            color: td.mut,
+            height: 17 / TdSize.fsLabel,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Draws the night rows over the axis: the usual bedtime and wake as full
+/// height bands, each night's sleep as a bar, and a thin line for a night with
+/// no sleep.
+class _NightChartPainter extends CustomPainter {
+  const _NightChartPainter({
+    required this.bars,
+    required this.usualFrom,
+    required this.usualTo,
+    required this.latestColor,
+    required this.nightColor,
+    required this.usualColor,
+    required this.emptyColor,
+  });
+
+  final List<RegularityBar> bars;
+  final int? usualFrom;
+  final int? usualTo;
+  final Color latestColor;
+  final Color nightColor;
+  final Color usualColor;
+  final Color emptyColor;
+
+  static const double _barHeight = 13;
+  static const double _rowHeight = 19;
+  static const double _usualFromWidth = TdSize.sp11;
+  static const double _usualToWidth = TdSize.sp10;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final from = usualFrom;
+    final to = usualTo;
+    if (from != null) {
+      final x = _x(from, size.width);
+      canvas.drawRect(
+        Rect.fromLTWH(x - _usualFromWidth / 2, 0, _usualFromWidth, size.height),
+        Paint()..color = usualColor,
+      );
+    }
+    if (to != null) {
+      final x = _x(to, size.width);
+      canvas.drawRect(
+        Rect.fromLTWH(x - _usualToWidth / 2, 0, _usualToWidth, size.height),
+        Paint()..color = usualColor,
+      );
+    }
+    for (var row = 0; row < bars.length; row++) {
+      final bar = bars[row];
+      final y = row * _rowHeight;
+      if (!bar.hasSleep) {
+        if (from == null || to == null) continue;
+        final start = _x(from, size.width);
+        final end = _x(to, size.width);
+        canvas.drawRect(
+          Rect.fromLTWH(start, y + (_rowHeight - 2) / 2, end - start, 2),
+          Paint()..color = emptyColor,
+        );
+        continue;
+      }
+      final start = _x(bar.fromMinute!, size.width);
+      final end = _x(bar.toMinute!, size.width);
+      canvas.drawRect(
+        Rect.fromLTWH(
+          start,
+          y + (_rowHeight - _barHeight) / 2,
+          end - start,
+          _barHeight,
+        ),
+        Paint()..color = bar.isLatest ? latestColor : nightColor,
+      );
+    }
+  }
+
+  /// A minute offset from the axis start as an x on the lane.
+  double _x(int minute, double width) {
+    final clamped = minute.clamp(0, RegularityController.axisLengthMinutes);
+    return clamped / RegularityController.axisLengthMinutes * width;
+  }
+
+  @override
+  bool shouldRepaint(_NightChartPainter old) =>
+      old.bars != bars ||
+      old.usualFrom != usualFrom ||
+      old.usualTo != usualTo ||
+      old.latestColor != latestColor ||
+      old.nightColor != nightColor ||
+      old.usualColor != usualColor ||
+      old.emptyColor != emptyColor;
+}

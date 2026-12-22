@@ -1,0 +1,79 @@
+import 'dart:io';
+
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http_mock_adapter/http_mock_adapter.dart';
+
+import 'package:heliolytics/core/day_key.dart';
+import 'package:heliolytics/data/models/activity_metric.dart';
+import 'package:heliolytics/data/services/api/fixture_store.dart';
+import 'package:heliolytics/data/services/health/activities_service.dart';
+import '../../../support/memory_asset_bundle.dart';
+import '../../../support/test_api_config.dart';
+
+const _assets = [
+  'assets/fixtures/demo/activities.json',
+  'assets/fixtures/demo/activities-act_01J.json',
+  'assets/fixtures/demo/activities-act_01M.json',
+];
+
+void main() {
+  group('Activities demo data', () {
+    test('the demo list carries ids and opens a workout detail', () async {
+      final service = _demoService();
+      final today = todayDayKey();
+
+      final activities = await service.fetchDay(today);
+      expect(activities, hasLength(2));
+      expect(activities.first.id, 'act_01J');
+      expect(activities.first.title, 'Outdoor Running');
+      expect(activities.last.kind, ActivityKind.auto);
+
+      final detail = await service.fetchDetail('act_01J');
+      expect(detail.id, 'act_01J');
+      expect(detail.dayKey, today);
+      expect(detail.title, 'Outdoor Running');
+      expect(detail.durationSec, 2538);
+      expect(detail.avgHr, 148);
+      expect(detail.maxHr, 176);
+      expect(detail.zones, hasLength(6));
+      expect(detail.zones.map((zone) => zone.sec), [
+        60,
+        200,
+        540,
+        960,
+        600,
+        180,
+      ]);
+    });
+
+    test('an older workout has its own detail file', () async {
+      final service = _demoService();
+      final twoDaysAgo = shiftDayKey(todayDayKey(), -2);
+
+      final activities = await service.fetchDay(twoDaysAgo);
+      expect(activities, hasLength(2));
+
+      final detail = await service.fetchDetail('act_01M');
+      expect(detail.dayKey, twoDaysAgo);
+      expect(detail.durationSec, 3100);
+      expect(detail.zones.first.sec, 120);
+    });
+  });
+}
+
+ActivitiesService _demoService() =>
+    ActivitiesService(testApiConfig, dio: _dio())
+      ..demo = true
+      ..fixtures = FixtureStore(
+        bundle: MemoryAssetBundle({
+          for (final asset in _assets) asset: File(asset).readAsStringSync(),
+        }),
+      );
+
+Dio _dio() {
+  final dio = Dio();
+  DioAdapter(dio: dio);
+  return dio;
+}
+

@@ -2,10 +2,9 @@ name: ci
 
 on:
   push:
-    branches: [v7, main]
+    branches: [upgrades-v4, main]
   pull_request:
-    branches: [v7, main]
-  workflow_dispatch:
+    branches: [upgrades-v4, main]
 
 permissions:
   contents: read
@@ -26,7 +25,7 @@ jobs:
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: stable
-          flutter-version: 3.32.8
+          flutter-version: 3.50.2
           cache: true
 
       - name: Flutter version
@@ -40,3 +39,11 @@ jobs:
 
       - name: Test
         run: flutter test
+
+      - name: Upload golden failures
+        if: failure()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: golden-failures
+          path: "**/failures/**/*.png"
+          if-no-files-found: ignore

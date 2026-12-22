@@ -1,0 +1,22 @@
+{
+  "plans": [
+    {
+      "id": "pln_tue_intervals",
+      "name": "Tue intervals",
+      "reps": 6,
+      "repDistanceM": 400,
+      "repSec": null,
+      "restSec": 90,
+      "sportId": "run"
+    },
+    {
+      "id": "pln_hill_reps",
+      "name": "Hill reps",
+      "reps": 8,
+      "repDistanceM": 200,
+      "repSec": null,
+      "restSec": 120,
+      "sportId": "run"
+    }
+  ]
+}

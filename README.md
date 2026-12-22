@@ -39,25 +39,12 @@ Every data request is signed with the phone API key:
 - A 401 is reported with key and clock guidance. There is no automatic retry on a
   deterministic 4xx.
 
-## Feature guides
-
-The feature guides describe the current screens, providers, services, data flow and storage behavior.
-
-| Feature guide | Read for |
-|---|---|
-| [BLE sync](docs/features/ble-sync.md) | Coverage, fetch windows, raw uploads |
-| [Home and rings](docs/features/home-and-rings.md) | Navigation, day bundles, cache, health tiles |
-| [Sleep](docs/features/sleep.md) | Main session, naps, stages and truncation |
-| [Activity](docs/features/activity.md) | Unified feed and activity detail |
-| [Band alerts](docs/features/band-alerts.md) | Call/app forwarding and vibration patterns |
-| [Settings and device](docs/features/settings-and-device.md) | Setup, API key, profile and logs |
-
 ## Local storage
 
-Credentials and profile use platform secure storage. Closed-day server responses
-are cached in Hive. Session metadata and diagnostic logs also remain on-device;
+The strap auth key and address use platform secure storage. The profile and
+the app's settings use shared preferences. Closed-day server responses are
+cached in Hive. Session metadata and diagnostic logs also remain on-device;
 user-triggered raw dumps are separate files.
-The server owns sync coverage. The local-only privacy notes describe the full distinction.
 
 ## Build instructions
 
@@ -69,9 +56,8 @@ flutter devices
 flutter run -d <device-id>
 ```
 
-For a personal build, copy `build.env.example` to private `build.env`, set only the
-API origin and use `tool/build_apk.sh`. The API key is never a build input: it is
-entered once in Settings and kept in secure storage.
+For a personal build, copy `config.example.json` to private `config.json`, set the
+API URL and phone API key, then use `tool/build_apk.sh`.
 
 ```sh
 flutter build appbundle --release
