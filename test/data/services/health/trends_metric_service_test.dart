@@ -4,18 +4,16 @@ import 'package:http_mock_adapter/http_mock_adapter.dart';
 
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/data/models/trend_summaries.dart';
-import 'package:heliolytics/data/models/api_config.dart';
-import 'package:heliolytics/data/services/api/request_signer.dart';
 import 'package:heliolytics/data/services/health/activities_service.dart';
 import 'package:heliolytics/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/data/services/health/sleep_service.dart';
 import 'package:heliolytics/data/services/health/trends_service.dart';
 
+import '../../../support/test_server.dart';
+
 const _baseUrl = 'https://example.test';
 const _dayKey = '2026-11-30';
-const _apiKey =
-    'phone.000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
 
 typedef _MockedDio = ({Dio dio, DioAdapter adapter});
 
@@ -421,15 +419,11 @@ _MockedDio _mockDio() {
 }
 
 TrendsService _service(Dio dio) {
-  final config = ApiConfig.parse(_baseUrl, _apiKey);
-  final signer = RequestSigner(
-    now: () => 1760000000,
-    nonce: () => '00112233445566778899aabbccddeeff',
-  );
+  final config = testServer(url: _baseUrl);
   return TrendsService(
-    dailyMetrics: DailyMetricsService(config, dio: dio, signer: signer),
-    series: MetricSeriesService(config, dio: dio, signer: signer),
-    sleep: SleepService(config, dio: dio, signer: signer),
-    activities: ActivitiesService(config, dio: dio, signer: signer),
+    dailyMetrics: DailyMetricsService(config, dio: dio),
+    series: MetricSeriesService(config, dio: dio),
+    sleep: SleepService(config, dio: dio),
+    activities: ActivitiesService(config, dio: dio),
   );
 }

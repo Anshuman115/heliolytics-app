@@ -7,7 +7,7 @@ import 'package:heliolytics/data/services/api/api_service.dart';
 /// The route is not registered on the server yet, so a 404 without an error
 /// body returns the bundled `nudges` fixture.
 class NudgesService extends ApiService {
-  NudgesService(super.config, {super.dio, super.policy, super.signer});
+  NudgesService(super.server, {super.dio, super.policy});
 
   static const String path = '/api/nudges';
   static const String fixture = 'nudges';

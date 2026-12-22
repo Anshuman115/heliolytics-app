@@ -1,15 +1,13 @@
 import 'dart:io';
 
 import '../../../../support/memory_asset_bundle.dart';
+import '../../../../support/test_server.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:heliolytics/data/models/api_config.dart';
+import 'package:heliolytics/data/services/api/server_connection.dart';
 import 'package:heliolytics/data/services/api/fixture_store.dart';
 import 'package:heliolytics/data/services/strap/actions/strap_actions_background_service.dart';
-
-const _apiKey =
-    'phone.000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
 
 void main() {
   group('StrapActionsBackgroundService', () {
@@ -78,7 +76,7 @@ void main() {
   });
 }
 
-ApiConfig _config() => ApiConfig.parse('https://example.test', _apiKey);
+ServerConnection _config() => testServer();
 
 StrapActionsBackgroundService _background() =>
     StrapActionsBackgroundService(_config())

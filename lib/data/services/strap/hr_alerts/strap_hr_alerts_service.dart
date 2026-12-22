@@ -9,7 +9,7 @@ import 'package:heliolytics/data/services/api/api_service.dart';
 /// `strap-hr-alerts` capability fixture in debug builds and tests, and
 /// nowhere else. A write keeps the value in memory for this session only.
 class StrapHrAlertsService extends ApiService {
-  StrapHrAlertsService(super.config, {super.dio, super.policy, super.signer});
+  StrapHrAlertsService(super.server, {super.dio, super.policy});
 
   static const String capability = 'strap-hr-alerts';
 

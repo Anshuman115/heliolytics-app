@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import '../../../support/memory_asset_bundle.dart';
+import '../../../support/test_server.dart';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,17 +16,13 @@ import 'package:heliolytics/data/models/heart_points_day.dart';
 import 'package:heliolytics/data/models/on_your_feet_day.dart';
 import 'package:heliolytics/data/models/regularity_day.dart';
 import 'package:heliolytics/data/models/vo2_max_day.dart';
-import 'package:heliolytics/data/models/api_config.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/api/fixture_store.dart';
-import 'package:heliolytics/data/services/api/request_signer.dart';
 import 'package:heliolytics/data/services/health/health_metrics_service.dart';
 
 const _baseUrl = 'https://example.test';
 const _dayKey = '2026-12-06';
 const _weekStart = '2026-11-30';
-const _apiKey =
-    'phone.000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
 
 typedef _Fetch = Future<Object> Function(HealthMetricsService service);
 
@@ -638,12 +635,8 @@ Dio _dio() => Dio(BaseOptions(validateStatus: (_) => true));
 
 HealthMetricsService _service(Dio dio, {FixtureStore? fixtures}) =>
     HealthMetricsService(
-      ApiConfig.parse(_baseUrl, _apiKey),
+      testServer(url: _baseUrl),
       dio: dio,
-      signer: RequestSigner(
-        now: () => 1760000000,
-        nonce: () => '00112233445566778899aabbccddeeff',
-      ),
     )..fixtures = fixtures ?? _fixtures();
 
 FixtureStore _fixtures() => FixtureStore(

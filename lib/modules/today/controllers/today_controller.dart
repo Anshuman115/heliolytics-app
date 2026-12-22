@@ -365,9 +365,8 @@ class TodayController extends GetxController {
   /// the server.
   bool get offline => _connectivity.offline.value;
 
-  /// True when the last day read was refused for the phone key (401 or 403):
-  /// the server answered, so the page is not offline.
-  final RxBool keyRefused = false.obs;
+  /// True when the last day read failed because the phone is signed out.
+  final RxBool signedOut = false.obs;
 
   final RxBool calendarOpen = false.obs;
   final RxBool bluetoothPromptOpen = false.obs;
@@ -526,7 +525,7 @@ class TodayController extends GetxController {
   /// screen and swaps each one in as its read confirms.
   Future<void> load() async {
     final generation = ++_generation;
-    await _cache.bindAccount(_metrics.config.destination);
+    await _cache.bindAccount(_metrics.server.account);
     if (generation != _generation) return;
     final keepValues = _holdsConfirmed(dataDayKey);
     if (!keepValues) _blank();
@@ -578,18 +577,17 @@ class TodayController extends GetxController {
     if (generation != _generation) return;
     if (failure == null) {
       status.value = LoadStatus.ready;
-      keyRefused.value = false;
+      signedOut.value = false;
     } else if (failure is ApiException) {
       _clearValues();
       status.value = LoadStatus.failed;
-      keyRefused.value =
-          failure.type == ApiFailureType.unauthorized ||
-          failure.type == ApiFailureType.forbidden;
+      signedOut.value =
+          failure.type == ApiFailureType.unauthorized;
     } else {
       AppLogger.instance.log('Today day failed', tag: 'today', error: failure);
       _clearValues();
       status.value = LoadStatus.failed;
-      keyRefused.value = false;
+      signedOut.value = false;
     }
 
     loadedDayKey.value = target;
@@ -1630,11 +1628,10 @@ class TodayController extends GetxController {
     final day = await dayRead;
     final sleep = await sleepRead;
     final activities = await activitiesRead;
-    // A refused key is the phone's problem to fix, not a day to paper over.
+    // A signed-out phone needs a sign-in, not a day to paper over.
     for (final error in [day.error, sleep.error, activities.error]) {
       if (error is ApiException &&
-          (error.type == ApiFailureType.unauthorized ||
-              error.type == ApiFailureType.forbidden)) {
+          error.type == ApiFailureType.unauthorized) {
         throw error;
       }
     }

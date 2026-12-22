@@ -10,7 +10,7 @@ import 'package:heliolytics/data/models/day_metric.dart';
 import 'package:heliolytics/data/services/api/api_service.dart';
 import 'package:heliolytics/data/services/api/fixture_store.dart';
 import '../../../support/memory_asset_bundle.dart';
-import '../../../support/test_api_config.dart';
+import '../../../support/test_server.dart';
 
 const _demoAsset = 'assets/fixtures/demo/daily-metrics.json';
 const _routeAsset = 'assets/fixtures/routes/daily-metrics.json';
@@ -139,7 +139,7 @@ void main() {
 ApiService _demoService(Map<String, String> assets) {
   final dio = Dio();
   DioAdapter(dio: dio);
-  return ApiService(testApiConfig, dio: dio)
+  return ApiService(testServer(), dio: dio)
     ..demo = true
     ..fixtures = FixtureStore(bundle: MemoryAssetBundle(assets));
 }

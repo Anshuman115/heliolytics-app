@@ -552,8 +552,7 @@ class TodayView extends GetView<TodayController> {
         statusColor: td.acx,
       );
     }
-    final btOff =
-        controller.strapChipState == TodayStrapChipState.bluetoothOff;
+    final btOff = controller.strapChipState == TodayStrapChipState.bluetoothOff;
     if (state == TodayPageState.syncFailed) {
       return TdTopBar(
         onStatus: _openStrap,
@@ -586,11 +585,13 @@ class TodayView extends GetView<TodayController> {
       // No day arrows: the failed bar's status and Edit fill the row, and the
       // header swipe still changes the day.
       TodayPageState.failedToLoad => TdTopBar(
-        onStatus: _openStrap,
+        onStatus: controller.signedOut.value
+            ? () => Get.toNamed<void>(Routes.server)
+            : _openStrap,
         kind: TopBarKind.todayEdit,
         title: controller.title,
-        status: controller.keyRefused.value
-            ? TodayCopy.keyRefused
+        status: controller.signedOut.value
+            ? TodayCopy.signIn
             : TodayCopy.offline,
         statusDotColor: td.df,
         onEdit: onEdit,
@@ -976,8 +977,10 @@ class TodayView extends GetView<TodayController> {
       spacing: TdSize.sp6,
       children: [
         TodayErrorCard(
-          keyRefused: controller.keyRefused.value,
-          onRetry: controller.load,
+          signedOut: controller.signedOut.value,
+          onRetry: controller.signedOut.value
+              ? () => Get.toNamed<void>(Routes.server)
+              : controller.load,
         ),
         TodayWaitingCard(
           waitingDays: controller.notSyncedDays,

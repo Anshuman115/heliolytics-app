@@ -1,11 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/core/build_config.dart';
-import 'package:heliolytics/data/models/api_config.dart';
 import 'package:heliolytics/data/services/api/api_service.dart';
 import 'package:heliolytics/routes/app_pages.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 import 'package:heliolytics/routes/release_hidden.dart';
+
+import '../support/test_server.dart';
 
 void main() {
   tearDown(() => debugSetRelease(false));
@@ -21,7 +22,7 @@ void main() {
     'fixtures and the hidden screens follow the one debug build predicate',
     () {
       expect(releaseHiddenControls, !debugBuild);
-      expect(ApiService(ApiConfig.demo()).fixturesAllowed, debugBuild);
+      expect(ApiService(testServer()).fixturesAllowed, debugBuild);
     },
   );
 

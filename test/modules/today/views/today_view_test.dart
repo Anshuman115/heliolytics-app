@@ -326,14 +326,9 @@ void main() {
       openPencilFailedToLoad()..failureType = ApiFailureType.unauthorized,
     );
 
-    expect(find.text('Refused'), findsOneWidget);
+    expect(find.text('Sign in'), findsNWidgets(2));
     expect(find.text('Offline'), findsNothing);
-    expect(
-      find.text(
-        'The server refused the phone key. Check API_KEY in config.json.',
-      ),
-      findsOneWidget,
-    );
+    expect(find.text('Sign in to your server again.'), findsOneWidget);
     expect(find.text('Check your connection.'), findsNothing);
   });
 

@@ -12,12 +12,10 @@ import 'package:http_mock_adapter/http_mock_adapter.dart';
 import 'package:talker/talker.dart' show LogLevel;
 import 'package:heliolytics/data/models/ingest_result.dart';
 import 'package:heliolytics/data/models/sync_coverage.dart';
-import 'package:heliolytics/data/models/api_config.dart';
 import 'package:heliolytics/core/logging/log_record.dart';
 import 'package:heliolytics/core/logging/log_summary.dart';
 import 'package:heliolytics/core/utils/error_messages.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
-import 'package:heliolytics/data/services/api/request_signer.dart';
 import 'package:heliolytics/data/services/storage/sync_clocks_storage.dart';
 import 'package:heliolytics/data/services/storage/sync_kinds_storage.dart';
 import 'package:heliolytics/data/services/storage/upload_preferences_storage.dart';
@@ -51,6 +49,7 @@ import '../../../support/memory_store.dart';
 import '../../../support/fake_band_radio.dart';
 import '../../../support/fake_band_scanner.dart';
 import '../../../support/memory_settings.dart';
+import '../../../support/test_server.dart';
 
 const _hr = 0x01;
 const _stress = 0x13;
@@ -2151,8 +2150,6 @@ void main() {
 
   group('ingest results and restart-safe retry', () {
     const origin = 'https://example.test';
-    const apiKey =
-        'phone.000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
 
     IngestRequestEncoder smallEncoder() =>
         IngestRequestEncoder(maxBytes: 256 * 1024 + 4096);
@@ -2210,14 +2207,9 @@ void main() {
         ),
       );
       final adapter = DioAdapter(dio: dio);
-      var nonce = 0;
       h.repositoryOverride = SyncService(
-        ApiConfig.parse(origin, apiKey),
+        testServer(url: origin),
         dio: dio,
-        signer: RequestSigner(
-          now: () => 1760000000,
-          nonce: () => 'nonce-${nonce++}',
-        ),
       );
       return (adapter: adapter, sent: sent);
     }
@@ -2285,14 +2277,6 @@ void main() {
         expect(
           wire.sent[1].headers[Headers.contentTypeHeader],
           wire.sent[0].headers[Headers.contentTypeHeader],
-        );
-        expect(
-          wire.sent[1].headers[RequestSigner.authHeaderName],
-          isNot(wire.sent[0].headers[RequestSigner.authHeaderName]),
-        );
-        expect(
-          wire.sent[1].headers[RequestSigner.authHeaderName],
-          contains('nonce-1'),
         );
         expect(h.service.hasPendingUpload, isFalse);
       },
@@ -3276,18 +3260,18 @@ void main() {
           final outcome = await h.service.connect() as SyncFailed;
 
           expect(outcome.message, noInternetMessage);
-          expect(outcome.message, isNot(contains('API_URL')));
+          expect(outcome.message, isNot(contains('You › Server')));
           expect(outcome.hasPendingUpload, isTrue);
           expect(h.service.hasPendingUpload, isTrue);
         },
       );
 
-      test('with the phone online still names API_URL', () async {
+      test('with the phone online points at the server address', () async {
         final h = await failedWith([ConnectivityResult.wifi]);
 
         final outcome = await h.service.connect() as SyncFailed;
 
-        expect(outcome.message, contains('API_URL'));
+        expect(outcome.message, contains('You › Server'));
         expect(outcome.message, isNot(contains('No internet')));
       });
     });

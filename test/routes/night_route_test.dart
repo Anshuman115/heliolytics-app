@@ -24,10 +24,10 @@ import 'package:heliolytics/routes/app_routes.dart';
 
 import '../support/getx_test_helpers.dart';
 import '../support/setup_state_support.dart';
-import '../support/test_api_config.dart';
+import '../support/test_server.dart';
 
 class _StubMetrics extends DailyMetricsService {
-  _StubMetrics() : super(testApiConfig);
+  _StubMetrics() : super(testServer());
 
   final List<String> ranges = [];
 
@@ -42,7 +42,7 @@ class _StubMetrics extends DailyMetricsService {
 }
 
 class _StubSeries extends MetricSeriesService {
-  _StubSeries() : super(testApiConfig);
+  _StubSeries() : super(testServer());
 
   @override
   Future<List<HealthSample>> fetchSeriesForDay(String dayKey) async =>
@@ -50,7 +50,7 @@ class _StubSeries extends MetricSeriesService {
 }
 
 class _StubSleep extends SleepService {
-  _StubSleep({this.session}) : super(testApiConfig);
+  _StubSleep({this.session}) : super(testServer());
 
   final SleepSession? session;
   final List<String> fetched = [];
@@ -65,14 +65,14 @@ class _StubSleep extends SleepService {
 }
 
 class _StubActivities extends ActivitiesService {
-  _StubActivities() : super(testApiConfig);
+  _StubActivities() : super(testServer());
 
   @override
   Future<List<ActivityMetric>> fetchDay(String dayKey) async => const [];
 }
 
 class _StubNotes extends NotesService {
-  _StubNotes() : super(testApiConfig);
+  _StubNotes() : super(testServer());
 
   @override
   Future<DayNotes> fetchDay(String dayKey) async => DayNotes(dayKey: dayKey);

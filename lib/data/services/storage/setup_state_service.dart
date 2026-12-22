@@ -1,5 +1,6 @@
 import 'package:get/get.dart';
 import 'package:heliolytics/data/models/user_profile.dart';
+import 'package:heliolytics/data/services/api/server_connection.dart';
 import 'package:heliolytics/data/services/profile/user_profile_storage.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
@@ -7,7 +8,7 @@ import 'package:heliolytics/data/services/strap/strap_state_cleaner.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 import 'package:heliolytics/routes/middlewares/setup_gate_middleware.dart';
 
-/// Onboarding and auth-key status for [SetupGateMiddleware].
+/// Server, onboarding and auth-key status for [SetupGateMiddleware].
 ///
 /// Both flags are read once before the app starts and only change through
 /// the methods here. After each change it moves the app to where
@@ -15,6 +16,7 @@ import 'package:heliolytics/routes/middlewares/setup_gate_middleware.dart';
 /// removed).
 class SetupStateService extends GetxService {
   SetupStateService({
+    required ServerConnection server,
     required UserProfileStorage profiles,
     required AuthKeyStorage auth,
     required BandSessionService band,
@@ -23,7 +25,8 @@ class SetupStateService extends GetxService {
     required bool hasKey,
     void Function(String route)? goTo,
     String? coldStartResume,
-  }) : _profiles = profiles,
+  }) : _server = server,
+       _profiles = profiles,
        _auth = auth,
        _band = band,
        _strapState = strapState,
@@ -32,12 +35,16 @@ class SetupStateService extends GetxService {
        _goTo = goTo ?? Get.offAllNamed,
        _coldStartResume = coldStartResume;
 
+  final ServerConnection _server;
   final UserProfileStorage _profiles;
   final AuthKeyStorage _auth;
   final BandSessionService _band;
   final StrapStateCleaner _strapState;
   final void Function(String route) _goTo;
   String? _coldStartResume;
+
+  /// True once this phone signed in to a server, also after a sign-out.
+  bool get connected => _server.status.value != ServerStatus.none;
 
   /// True once the setup profile was saved.
   final RxBool onboardingDone;
@@ -56,6 +63,14 @@ class SetupStateService extends GetxService {
   /// The setup step the user went back to on purpose; [setupRedirect] keeps
   /// it open. A save clears it so the gate moves forward again.
   String? backTo;
+
+  /// Moves on after a sign-in: to About you in setup, else Home, where every
+  /// page loads again from the server.
+  void serverConnected() {
+    final inSetup = !onboardingDone.value || backTo != null;
+    backTo = null;
+    _goTo(inSetup ? Routes.setupAboutYou : Routes.home);
+  }
 
   /// The profile saved on this device, for prefilling About you.
   Future<UserProfile?> readProfile() => _profiles.readProfile();
@@ -106,6 +121,7 @@ class SetupStateService extends GetxService {
     if (current.isEmpty) return;
     final target = setupRedirect(
       location: Uri.parse(current).path,
+      connected: connected,
       onboardingComplete: onboardingDone.value,
       hasKey: hasKey.value,
       backTo: backTo,

@@ -12,6 +12,7 @@ import 'package:heliolytics/data/models/user_profile_details.dart';
 import 'package:heliolytics/data/models/your_normal.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
+import 'package:heliolytics/data/services/api/server_connection.dart';
 import 'package:heliolytics/data/services/app/today_day_key_service.dart';
 import 'package:heliolytics/data/services/band_alerts/band_alerts_service.dart';
 import 'package:heliolytics/data/services/health/daily_metrics_service.dart';
@@ -75,6 +76,7 @@ class YouController extends GetxController {
     required BandAlertsService bandAlerts,
     required BandSessionService band,
     required SyncOrchestratorService sync,
+    required this.server,
   }) : _dayKey = dayKey,
        _profileService = profile,
        _metrics = metrics,
@@ -111,6 +113,7 @@ class YouController extends GetxController {
   final BandAlertsService _bandAlerts;
   final BandSessionService _band;
   final SyncOrchestratorService _sync;
+  final ServerConnection server;
 
   /// The records card: loading, the served 30 days, or the card's own error.
   final Rx<LoadStatus> recordsStatus = LoadStatus.loading.obs;

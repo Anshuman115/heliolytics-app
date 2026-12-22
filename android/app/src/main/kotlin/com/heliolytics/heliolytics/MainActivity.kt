@@ -47,6 +47,14 @@ class MainActivity : FlutterFragmentActivity() {
                     else -> result.notImplemented()
                 }
             }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.heliolytics/phone")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "model") {
+                    result.success("${Build.MANUFACTURER} ${Build.MODEL}")
+                } else {
+                    result.notImplemented()
+                }
+            }
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, eventChannel)
             .setStreamHandler(object : EventChannel.StreamHandler {
                 override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {

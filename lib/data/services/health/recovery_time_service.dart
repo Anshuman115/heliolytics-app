@@ -4,7 +4,7 @@ import 'package:heliolytics/data/services/api/api_service.dart';
 /// The recovery the newest workout still needs, from
 /// `GET /api/recovery-time`.
 class RecoveryTimeService extends ApiService {
-  RecoveryTimeService(super.config, {super.dio, super.policy, super.signer});
+  RecoveryTimeService(super.server, {super.dio, super.policy});
 
   static const String path = '/api/recovery-time';
 

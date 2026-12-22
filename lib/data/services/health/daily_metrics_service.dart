@@ -5,7 +5,7 @@ import 'package:heliolytics/data/services/api/api_service.dart';
 
 /// Daily summaries from `GET /api/daily-metrics`.
 class DailyMetricsService extends ApiService {
-  DailyMetricsService(super.config, {super.dio, super.policy, super.signer});
+  DailyMetricsService(super.server, {super.dio, super.policy});
 
   static const path = '/api/daily-metrics';
   static const int maxSummaryDays = 366;

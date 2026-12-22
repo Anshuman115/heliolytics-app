@@ -71,6 +71,9 @@ abstract final class YouCopy {
   // Menu.
   static const String bandAlerts = 'Band alerts';
   static const String authKey = 'Auth key';
+  static const String server = 'Server';
+  static const String signedIn = 'Signed in';
+  static const String signedOut = 'Signed out';
   static const String diagnostics = 'Diagnostics';
   static const String logs = 'Logs';
   static const String about = 'About';

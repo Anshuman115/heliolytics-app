@@ -11,7 +11,7 @@ import 'package:heliolytics/data/services/api/api_service.dart';
 /// The upload never falls back to a fixture: a write must not report a
 /// restore that did not happen. Every failure is rethrown unchanged.
 class ImportService extends ApiService {
-  ImportService(super.config, {super.dio, super.policy, super.signer});
+  ImportService(super.server, {super.dio, super.policy});
 
   static const String path = '/api/imports';
   static const String fixture = 'import-result';

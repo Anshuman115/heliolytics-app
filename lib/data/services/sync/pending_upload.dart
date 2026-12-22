@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:heliolytics/data/services/strap/fetch/band_link_port.dart';
 
 /// One immutable upload held for a manual retry. The session id, bytes and
-/// content type never change between sends; only the signature is fresh.
+/// content type never change between sends.
 class PendingUpload {
   const PendingUpload({
     required this.sessionId,

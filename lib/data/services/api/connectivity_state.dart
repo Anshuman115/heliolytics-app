@@ -124,12 +124,12 @@ class ConnectivityState extends GetxService {
   /// never reaches the marker, while every reply that did come from the
   /// network reaches it and clears the saved-copy state.
   ///
-  /// [account] is the API origin plus key fingerprint the requests belong to.
+  /// [account] names the server the requests belong to.
   /// Saved copies are kept for one account at a time: the first read or write
-  /// under another account clears the store, so a rebuilt app with another key
-  /// or server never reads an earlier account's copy. Nothing about the account
+  /// under another account clears the store, so a phone
+  /// moved to another server never reads an earlier account's copy. Nothing about the account
   /// is sent to the server.
-  List<Interceptor> interceptors(String account) => [
+  List<Interceptor> interceptors(String Function() account) => [
     DioCacheInterceptor(
       options: CacheOptions(
         // Always ask the network and keep each good reply; the store is read
@@ -154,11 +154,11 @@ class _SavedCopyStore extends CacheStore {
 
   final CacheStore _inner;
   final ConnectivityState _state;
-  final String _account;
+  final String Function() _account;
 
   @override
   Future<CacheResponse?> get(String key) async {
-    await _state._bind(_account);
+    await _state._bind(_account());
     final saved = await _inner.get(key);
     if (saved != null) _state.markSavedCopy(saved.responseDate);
     return saved;
@@ -170,7 +170,7 @@ class _SavedCopyStore extends CacheStore {
   Future<void> set(CacheResponse response) async {
     final status = response.statusCode;
     if (status < 200 || status >= 300) return;
-    await _state._bind(_account);
+    await _state._bind(_account());
     await _inner.set(response);
   }
 

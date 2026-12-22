@@ -30,7 +30,7 @@ void main() {
     await _pump(tester, services.create());
 
     expect(find.text('HELIO'), findsOneWidget);
-    expect(find.text('STEP 1 OF 6'), findsOneWidget);
+    expect(find.text('STEP 2 OF 7'), findsOneWidget);
     expect(find.text('Tell us'), findsOneWidget);
     expect(find.text('about you'), findsOneWidget);
     expect(find.text('Optional · sharpens your load'), findsOneWidget);

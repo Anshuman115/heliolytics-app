@@ -10,6 +10,7 @@ import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/user_profile.dart';
+import 'package:heliolytics/data/services/api/server_sign_in.dart';
 import 'package:heliolytics/data/services/profile/profile_service.dart';
 import 'package:heliolytics/data/services/setup/setup_permissions.dart';
 import 'package:heliolytics/data/services/strap/auth/zepp_sign_in_service.dart';
@@ -25,6 +26,7 @@ import 'package:heliolytics/routes/app_routes.dart';
 
 import '../support/getx_test_helpers.dart';
 import '../support/setup_state_support.dart';
+import '../support/test_server.dart';
 import '../modules/setup/support/setup_test_services.dart';
 
 class _MockAuthKeyStorage extends Mock implements AuthKeyStorage {}
@@ -46,6 +48,7 @@ void main() {
     when(() => services.band.saveAuthKey(any())).thenAnswer((_) async {});
     final auth = _MockAuthKeyStorage();
     when(() => auth.read()).thenAnswer((_) async => savedKey);
+    Get.put<ServerSignIn>(FakeServerSignIn(testServer()));
     Get.put(
       setupStateFor(hasKey: key, band: services.band, auth: auth),
       permanent: true,
@@ -88,7 +91,9 @@ void main() {
 
   group('Back lands on the previous step', () {
     final cases = {
-      Routes.setupAboutYou: Routes.intro,
+      Routes.setupServer: Routes.intro,
+      Routes.setupPassword: Routes.setupServer,
+      Routes.setupAboutYou: Routes.setupPassword,
       Routes.setupBluetooth: Routes.auth,
       Routes.setupPermission: Routes.setupBluetooth,
       Routes.setupScan: Routes.setupPermission,
@@ -120,12 +125,10 @@ void main() {
             matching: find.byType(MergeSemantics),
           )
           .first;
-      await tester.tapAt(
-        tester.getTopLeft(tapArea) + const Offset(2, 2),
-      );
+      await tester.tapAt(tester.getTopLeft(tapArea) + const Offset(2, 2));
       await tester.pumpAndSettle();
 
-      expect(Get.currentRoute, Routes.intro);
+      expect(Get.currentRoute, Routes.setupPassword);
     });
 
     testWidgets('Auth key goes back to About you while the key is missing', (

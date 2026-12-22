@@ -10,8 +10,7 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/core/theme/td_theme.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
-import 'package:heliolytics/data/models/api_config.dart';
-import 'package:heliolytics/data/models/signed_request.dart';
+import 'package:heliolytics/data/models/api_request.dart';
 import 'package:heliolytics/data/models/sport.dart';
 import 'package:heliolytics/data/models/workout_setup.dart';
 import 'package:heliolytics/data/services/api/api_service.dart';
@@ -27,15 +26,16 @@ import '../../../core/support/component_harness.dart';
 import '../../../support/getx_test_helpers.dart';
 import '../../../support/memory_settings.dart';
 import '../support/ready_fixture.dart';
+import '../../../support/test_server.dart';
 
 /// Answers the PUT /api/hr-zones write with the contracted GET shape.
 class _SavedZonesApi extends ApiService {
-  _SavedZonesApi() : super(ApiConfig.demo()) {
+  _SavedZonesApi() : super(testServer()) {
     demo = true;
   }
 
   @override
-  Future<Response<dynamic>> send(SignedRequest request) async => Response(
+  Future<Response<dynamic>> send(ApiRequest request) async => Response(
     requestOptions: RequestOptions(path: request.uri.path),
     statusCode: 200,
     data: jsonEncode({

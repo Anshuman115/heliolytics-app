@@ -3,7 +3,7 @@ import 'package:heliolytics/data/services/api/api_service.dart';
 
 /// The week's seven days from `GET /api/week-summary`.
 class WeekSummaryService extends ApiService {
-  WeekSummaryService(super.config, {super.dio, super.policy, super.signer});
+  WeekSummaryService(super.server, {super.dio, super.policy});
 
   static const String path = '/api/week-summary';
 

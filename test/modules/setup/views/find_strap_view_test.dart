@@ -128,7 +128,7 @@ void main() {
     controller.state.value = FindStrapState.scanning;
     await _pump(tester, controller);
 
-    expect(find.text('STEP 5 OF 6'), findsOneWidget);
+    expect(find.text('STEP 6 OF 7'), findsOneWidget);
     expect(find.text('Finding'), findsOneWidget);
     expect(find.text('your strap'), findsOneWidget);
     expect(find.text('Bluetooth on · searching'), findsOneWidget);

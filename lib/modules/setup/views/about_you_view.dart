@@ -12,6 +12,7 @@ import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/user_profile.dart';
 import 'package:heliolytics/modules/setup/controllers/setup_controller.dart';
+import 'package:heliolytics/modules/setup/views/setup_field.dart';
 import 'package:heliolytics/modules/setup/views/setup_wizard_layout.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
@@ -155,7 +156,7 @@ class _AboutYouForm extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp9,
         children: [
-          _SetupField(
+          SetupField(
             label: 'Name',
             value: controller.name.value,
             hint: 'Jane Doe',
@@ -163,12 +164,12 @@ class _AboutYouForm extends StatelessWidget {
             invalid: nameError,
           ),
           if (nameError)
-            _FieldError(
+            SetupFieldError(
               controller.nameProblem == ProfileFieldIssue.nameControlCharacters
                   ? 'Remove control characters.'
                   : 'Keep under 100 characters.',
             ),
-          _SetupField(
+          SetupField(
             label: 'Birth date',
             value: controller.birthDate.value,
             hint: 'YYYY-MM-DD',
@@ -176,13 +177,13 @@ class _AboutYouForm extends StatelessWidget {
             onTap: () => unawaited(_pickBirthDate(context, controller)),
             invalid: dateError,
           ),
-          if (dateError) const _FieldError('Enter a valid date.'),
+          if (dateError) const SetupFieldError('Enter a valid date.'),
           _SexField(value: controller.sex.value, onChanged: controller.setSex),
           Row(
             spacing: TdSize.sp9,
             children: [
               Expanded(
-                child: _SetupField(
+                child: SetupField(
                   label: 'Height cm',
                   value: controller.height.value,
                   hint: '170',
@@ -194,7 +195,7 @@ class _AboutYouForm extends StatelessWidget {
                 ),
               ),
               Expanded(
-                child: _SetupField(
+                child: SetupField(
                   label: 'Weight kg',
                   value: controller.weight.value,
                   hint: '65',
@@ -207,154 +208,9 @@ class _AboutYouForm extends StatelessWidget {
               ),
             ],
           ),
-          if (heightError) const _FieldError('Height must be 50–250 cm.'),
-          if (weightError) const _FieldError('Weight must be 20–300 kg.'),
+          if (heightError) const SetupFieldError('Height must be 50–250 cm.'),
+          if (weightError) const SetupFieldError('Weight must be 20–300 kg.'),
         ],
-      ),
-    );
-  }
-}
-
-class _SetupField extends StatefulWidget {
-  const _SetupField({
-    required this.label,
-    required this.value,
-    required this.hint,
-    required this.onChanged,
-    this.keyboardType,
-    this.onTap,
-    this.invalid = false,
-  });
-
-  final String label;
-  final String value;
-  final String hint;
-  final ValueChanged<String> onChanged;
-  final TextInputType? keyboardType;
-
-  /// When set, the field is read-only and a tap anywhere on it calls this.
-  final VoidCallback? onTap;
-  final bool invalid;
-
-  @override
-  State<_SetupField> createState() => _SetupFieldState();
-}
-
-class _SetupFieldState extends State<_SetupField> {
-  late final TextEditingController _text;
-  late final FocusNode _focus;
-
-  @override
-  void initState() {
-    super.initState();
-    _text = TextEditingController(text: widget.value);
-    _focus = FocusNode();
-  }
-
-  @override
-  void didUpdateWidget(covariant _SetupField oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.value != _text.text) {
-      _text.value = TextEditingValue(
-        text: widget.value,
-        selection: TextSelection.collapsed(offset: widget.value.length),
-      );
-    }
-  }
-
-  @override
-  void dispose() {
-    _text.dispose();
-    _focus.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.td;
-    final filled = widget.value.isNotEmpty;
-    final field = Container(
-      height: 57,
-      decoration: BoxDecoration(
-        color: colors.well,
-        borderRadius: BorderRadius.circular(TdSize.rTile),
-      ),
-      child: Stack(
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: TdSize.sp12,
-              vertical: TdSize.sp10,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: TdSize.sp3,
-              children: [
-                Text(
-                  widget.label,
-                  style: _fieldLabelStyle(colors, invalid: widget.invalid),
-                ),
-                SizedBox(
-                  height: 20,
-                  child: TextField(
-                    controller: _text,
-                    focusNode: _focus,
-                    readOnly: widget.onTap != null,
-                    keyboardType: widget.keyboardType,
-                    onChanged: widget.onChanged,
-                    maxLines: 1,
-                    cursorColor: colors.ink,
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsTitleSm,
-                      fontWeight: filled ? TdWeight.fwBold : TdWeight.fwMedium,
-                      height: 20 / TdSize.fsTitleSm,
-                      color: filled ? colors.ink : colors.dim,
-                    ),
-                    decoration: InputDecoration(
-                      isCollapsed: true,
-                      border: InputBorder.none,
-                      hintText: widget.hint,
-                      hintStyle: TextStyle(
-                        fontFamily: TdFont.fontSans,
-                        fontSize: TdSize.fsTitleSm,
-                        fontWeight: TdWeight.fwMedium,
-                        height: 20 / TdSize.fsTitleSm,
-                        color: colors.dim,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (widget.invalid)
-            Positioned.fill(
-              child: IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(TdSize.rTile),
-                    border: Border.all(color: colors.ac),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-    final onTap = widget.onTap;
-    if (onTap != null) {
-      return GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: IgnorePointer(child: field),
-      );
-    }
-    return MergeSemantics(
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: _focus.requestFocus,
-        child: field,
       ),
     );
   }
@@ -373,7 +229,7 @@ class _SexField extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: TdSize.sp6,
       children: [
-        Text('Sex for load', style: _fieldLabelStyle(colors)),
+        Text('Sex for load', style: setupFieldLabelStyle(colors)),
         Container(
           height: 56,
           padding: const EdgeInsets.all(TdSize.sp4),
@@ -437,44 +293,6 @@ class _Segment extends StatelessWidget {
       ),
     );
   }
-}
-
-class _FieldError extends StatelessWidget {
-  const _FieldError(this.message);
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.td;
-    return Row(
-      spacing: TdSize.sp6,
-      children: [
-        Icon(TdIcons.alertCircle, size: 14, color: colors.acx),
-        Text(
-          message,
-          style: TextStyle(
-            fontFamily: TdFont.fontSans,
-            fontSize: TdSize.fsSm,
-            fontWeight: TdWeight.fwMedium,
-            height: 15 / TdSize.fsSm,
-            color: colors.acx,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-TextStyle _fieldLabelStyle(TdColors colors, {bool invalid = false}) {
-  return TextStyle(
-    fontFamily: TdFont.fontSans,
-    fontSize: TdSize.fsCaption,
-    fontWeight: TdWeight.fwMedium,
-    letterSpacing: 1,
-    height: 14 / TdSize.fsCaption,
-    color: invalid ? colors.acx : colors.mut,
-  );
 }
 
 /// Opens the date picker for the birth date and writes the pick back as

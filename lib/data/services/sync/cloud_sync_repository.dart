@@ -3,7 +3,7 @@ import 'dart:typed_data';
 import 'package:heliolytics/data/models/ingest_result.dart';
 
 /// One prepared upload. [body] and [contentType] are sent exactly as they are
-/// on every attempt; only the signature is rebuilt.
+/// on every attempt.
 class SyncUploadRequest {
   const SyncUploadRequest({
     required this.sessionId,
@@ -16,14 +16,14 @@ class SyncUploadRequest {
   final Uint8List body;
   final String contentType;
 
-  /// Origin and key identity the bytes were prepared for.
+  /// The server the bytes were prepared for.
   final String destination;
 }
 
 abstract class CloudSyncRepository {
-  /// Origin and key identity this repository sends to.
+  /// The server this repository sends to.
   String get destination;
 
-  /// Posts the frozen [request] bytes, signed against the current config.
+  /// Posts the frozen [request] bytes.
   Future<IngestResult> uploadPayload(SyncUploadRequest request);
 }

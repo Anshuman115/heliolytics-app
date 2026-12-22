@@ -27,42 +27,49 @@ Sleep detail opens from Home or the metric route. `SleepHubScreen` exists in sou
 but is not a tab in the current shell. AI, journaling and configurable personal
 goals are not implemented.
 
-## API access
+## Your server
 
-Every data request is signed with the phone API key:
+The app works with one Heliolytics server, which you run yourself. Setup asks for its
+URL and your password; You › Server changes them later.
 
-- Settings stores an HTTPS API origin and a `phone.<64 lowercase hex>` key in
-  platform secure storage. Web and unknown kids are rejected before any request.
-- Each request carries `X-Heliolytics-Auth` and `X-Heliolytics-Content-SHA256`.
-  The HMAC covers method, escaped path, raw query, body hash and Content-Type.
-- Plain HTTP is accepted only for loopback development hosts outside release builds.
-- A 401 is reported with key and clock guidance. There is no automatic retry on a
-  deterministic 4xx.
+- Sign-in returns a token for this phone, kept in platform secure storage. Every
+  request sends it as `Authorization: Bearer`.
+- When the server signs the phone out, the app asks for the password again. Saved
+  data stays readable and uploads wait on the phone.
+- Saved data belongs to the server, not to its URL, so a new address keeps it.
+- Only HTTPS works. Debug builds also accept `http://` on a loopback host.
 
 ## Local storage
 
-The strap auth key and address use platform secure storage. The profile and
-the app's settings use shared preferences. Closed-day server responses are
+The server token, the strap auth key and the strap address use platform secure
+storage. The profile and the app's settings use shared preferences. Closed-day server responses are
 cached in Hive. Session metadata and diagnostic logs also remain on-device;
 user-triggered raw dumps are separate files.
 
-## Build instructions
+## Install
 
-Use the Flutter/Dart requirements in `pubspec.yaml` and select a connected device:
+Download `heliolytics.apk` from the [latest release](https://github.com/Anshuman115/heliolytics-app/releases/latest)
+on your Android phone and open it.
+
+## Build
+
+Use the Flutter version in `.github/workflows/ci.yml` and a connected device:
 
 ```sh
 flutter pub get
-flutter devices
-flutter run -d <device-id>
+flutter run
 ```
 
-For a personal build, copy `config.example.json` to private `config.json`, set the
-API URL and phone API key, then use `tool/build_apk.sh`.
+For a local server, run `adb reverse tcp:8080 tcp:8080` and enter `http://127.0.0.1:8080`
+as the server URL. `tool/integration.sh` runs the app's services against a local backend.
 
-```sh
-flutter build appbundle --release
-```
+## Release
 
-Validation: the app was not built or run for this revision. A source review does not prove Play Store or device behavior.
+1. Raise `version` in `pubspec.yaml` and merge to `main`.
+2. Tag `main` with the same version, for example `v1.0.3`, and push the tag.
+
+The release workflow builds and publishes the APK. It needs two repository secrets:
+`ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD`, for a PKCS12 keystore with
+the key alias `heliolytics`. Back the keystore up: without it, no phone can update.
 
 [Apache License 2.0](LICENSE).

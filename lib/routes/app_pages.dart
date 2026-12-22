@@ -168,6 +168,8 @@ import 'package:heliolytics/modules/sleep_edit/bindings/delete_sleep_binding.dar
 import 'package:heliolytics/modules/sleep_edit/views/adjust_sleep_view.dart';
 import 'package:heliolytics/modules/sleep_edit/views/delete_sleep_view.dart';
 import 'package:heliolytics/modules/sleep_edit/views/deleted_sleep_view.dart';
+import 'package:heliolytics/modules/server/bindings/server_binding.dart';
+import 'package:heliolytics/modules/server/views/server_view.dart';
 import 'package:heliolytics/routes/middlewares/route_params_middleware.dart';
 import 'package:heliolytics/routes/middlewares/setup_gate_middleware.dart';
 import 'package:heliolytics/routes/app_routes.dart';
@@ -552,6 +554,7 @@ abstract final class AppPages {
       () => const AuthKeySettingsView(),
       binding: AuthKeyBinding(),
     ),
+    _page(Routes.server, () => const ServerView(), binding: ServerBinding()),
     _page(
       Routes.settings,
       () => const SettingsHubView(),
@@ -585,6 +588,16 @@ abstract final class AppPages {
       Routes.settingsAbout,
       () => const AboutView(),
       binding: AboutBinding(),
+    ),
+    _page(
+      Routes.setupServer,
+      () => const ServerUrlView(),
+      binding: ServerBinding(),
+    ),
+    _page(
+      Routes.setupPassword,
+      () => const ServerPasswordView(),
+      binding: ServerBinding(),
     ),
     _page(
       Routes.setupAboutYou,

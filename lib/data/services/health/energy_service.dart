@@ -6,7 +6,7 @@ import 'package:heliolytics/data/services/api/api_service.dart';
 /// The route is not registered on the server yet, so a 404 without an error
 /// body returns the bundled `energy` fixture.
 class EnergyService extends ApiService {
-  EnergyService(super.config, {super.dio, super.policy, super.signer});
+  EnergyService(super.server, {super.dio, super.policy});
 
   static const String path = '/api/energy';
   static const String fixture = 'energy';

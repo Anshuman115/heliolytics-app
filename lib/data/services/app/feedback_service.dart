@@ -8,7 +8,7 @@ import 'package:heliolytics/data/services/api/api_service.dart';
 /// is rethrown unchanged, so the caller can keep the note queued on the
 /// phone and resend it later.
 class FeedbackService extends ApiService {
-  FeedbackService(super.config, {super.dio, super.policy, super.signer});
+  FeedbackService(super.server, {super.dio, super.policy});
 
   static const String path = '/api/feedback';
   static const String fixture = 'feedback';

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # One-command local end-to-end run:
 #   1. starts the Heliolytics docker backend under its own compose project,
-#   2. seeds it through the real signed POST /api/ingest from a strap dump,
+#   2. seeds it through the real POST /api/ingest from a strap dump,
 #   3. runs the tests tagged local-backend,
 #   4. stops the stack on exit and names the step that failed.
 #
@@ -28,35 +28,24 @@ if [[ -z "$BACKEND_DIR" ]]; then
   for candidate in \
     "$REPO_ROOT/../heliolytics" \
     "$HOME/Documents/Hobby_Projects/heliolytics"; do
-    if [[ -f "$candidate/deploy/docker-compose.yml" ]]; then
+    if [[ -f "$candidate/selfhost/compose.yaml" ]]; then
       BACKEND_DIR="$candidate"
       break
     fi
   done
 fi
-COMPOSE_FILE="$BACKEND_DIR/deploy/docker-compose.yml"
+COMPOSE_FILE="$BACKEND_DIR/selfhost/compose.yaml"
 RECORDINGS="${RECORDINGS:-$REPO_ROOT/RawData/DUMPP}"
 API_PORT="${LOCAL_API_PORT:-18080}"
 PROJECT="heliolytics-local-$$"
 STEP="start"
 STACK_UP=0
-OVERRIDE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/heliolytics-local.XXXXXX")"
-OVERRIDE_FILE="$OVERRIDE_DIR/compose.override.yml"
 
 compose() {
   docker compose \
     --project-name "$PROJECT" \
     --file "$COMPOSE_FILE" \
-    --file "$OVERRIDE_FILE" \
     "$@"
-}
-
-hex64() {
-  if command -v openssl >/dev/null 2>&1; then
-    openssl rand -hex 32
-  else
-    od -An -N32 -tx1 /dev/urandom | tr -d ' \n'
-  fi
 }
 
 cleanup() {
@@ -69,13 +58,12 @@ cleanup() {
     fi
   fi
   if (( STACK_UP )) && [[ "${KEEP_STACK:-}" == 1 && $code -eq 0 ]]; then
-    echo "Stack kept: database container ${PROJECT}-db, API port $API_PORT."
+    echo "Stack kept: database container ${PROJECT}-db-1, API port $API_PORT."
     echo "Stop it with: docker compose --project-name $PROJECT down --volumes"
   elif (( STACK_UP )); then
     echo "Stopping compose project $PROJECT …"
     compose down --volumes --remove-orphans >/dev/null 2>&1 || true
   fi
-  rm -rf "$OVERRIDE_DIR"
   exit "$code"
 }
 trap cleanup EXIT
@@ -106,32 +94,20 @@ command -v fvm >/dev/null 2>&1 || {
   exit 1
 }
 
-# Container names in the backend compose file are fixed, so an override gives
-# this project its own. Everything else (networks, volumes) is project-scoped.
-cat >"$OVERRIDE_FILE" <<EOF
-services:
-  db:
-    container_name: ${PROJECT}-db
-  api:
-    container_name: ${PROJECT}-api
-EOF
-
-# Local-only credentials, generated per run. The compose file requires every
-# one even for services this run does not start.
-export POSTGRES_PASSWORD="$(hex64)"
-export APP_DB_PASSWORD="$(hex64)"
-export HELIOLYTICS_WEB_API_KEY="web.$(hex64)"
-export HELIOLYTICS_PHONE_API_KEY="phone.$(hex64)"
-export HELIOLYTICS_WEB_PASSWORD_HASH="local-only"
-export HELIOLYTICS_SESSION_SECRET="$(hex64)"
-export TRUST_PROXY=false
-export TRUSTED_PROXY_CIDRS="127.0.0.1/32"
+# Local-only passwords, generated per run.
+export POSTGRES_PASSWORD="$(openssl rand -hex 32)"
+export APP_DB_PASSWORD="$(openssl rand -hex 32)"
+OWNER_PASSWORD="$(openssl rand -hex 16)"
 export API_PORT
-export API_IMAGE="heliolytics-local-api:dev"
+export HELIOLYTICS_IMAGE="heliolytics-local-api"
+
+step "building the backend image"
+docker build --quiet --tag "$HELIOLYTICS_IMAGE:0.0.0-dev" "$BACKEND_DIR" >/dev/null
 
 step "starting backend (project $PROJECT, port $API_PORT)"
 STACK_UP=1
-compose up --detach --build --wait --wait-timeout 420 db api
+compose up --detach --wait --wait-timeout 420 db api
+printf '%s' "$OWNER_PASSWORD" | compose run --rm -T --no-deps migrate set-password
 
 step "waiting for /health"
 for _ in $(seq 1 30); do
@@ -145,10 +121,20 @@ curl -fsS "http://127.0.0.1:$API_PORT/health" >/dev/null || {
   exit 1
 }
 
+step "signing in"
+TOKEN="$(curl -fsS "http://127.0.0.1:$API_PORT/api/auth/login" \
+  --header 'Content-Type: application/json' \
+  --data "{\"password\":\"$OWNER_PASSWORD\",\"deviceName\":\"integration\",\"client\":\"app\"}" |
+  sed -n 's/.*"token":"\([^"]*\)".*/\1/p')"
+[[ -n "$TOKEN" ]] || {
+  echo "✗ Sign-in returned no token." >&2
+  exit 1
+}
+
 step "seeding from ${RECORDINGS#"$REPO_ROOT/"}"
 SEED_ARGS=(
   --url "http://127.0.0.1:$API_PORT"
-  --key "$HELIOLYTICS_PHONE_API_KEY"
+  --token "$TOKEN"
   --recordings "$RECORDINGS"
 )
 if [[ -n "${MAC:-}" ]]; then
@@ -171,7 +157,7 @@ fi
 step "running tests tagged local-backend"
 fvm flutter test --run-skipped --tags local-backend \
   --dart-define="HELIOLYTICS_TEST_API_URL=http://127.0.0.1:$API_PORT" \
-  --dart-define="HELIOLYTICS_TEST_API_KEY=$HELIOLYTICS_PHONE_API_KEY" \
+  --dart-define="HELIOLYTICS_TEST_TOKEN=$TOKEN" \
   --dart-define="HELIOLYTICS_TEST_SEED_FROM=$SEED_FROM" \
   --dart-define="HELIOLYTICS_TEST_SEED_TO=$SEED_TO" \
   test/integration

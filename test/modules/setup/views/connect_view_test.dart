@@ -41,7 +41,7 @@ void main() {
     controller.state.value = ConnectState.connecting;
     await _pump(tester, controller);
 
-    expect(find.text('STEP 5 OF 6'), findsOneWidget);
+    expect(find.text('STEP 6 OF 7'), findsOneWidget);
     expect(find.text('Connecting'), findsNWidgets(2));
     expect(find.text('to your strap'), findsOneWidget);
     expect(find.text('Helio Strap ..A3F2'), findsOneWidget);

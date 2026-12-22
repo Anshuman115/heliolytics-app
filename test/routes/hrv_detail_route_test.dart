@@ -23,10 +23,10 @@ import 'package:heliolytics/routes/app_routes.dart';
 import '../support/getx_test_helpers.dart';
 import '../support/setup_state_support.dart';
 import '../modules/hrv_detail/hrv_detail_test_support.dart';
-import '../support/test_api_config.dart';
+import '../support/test_server.dart';
 
 class _StubActivities extends ActivitiesService {
-  _StubActivities() : super(testApiConfig);
+  _StubActivities() : super(testServer());
 
   @override
   Future<List<ActivityMetric>> fetchDay(String dayKey) async => const [];
@@ -34,7 +34,6 @@ class _StubActivities extends ActivitiesService {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-
 
   setUp(() {
     Get.put(setupStateFor(), permanent: true);

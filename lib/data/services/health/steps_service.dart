@@ -3,7 +3,7 @@ import 'package:heliolytics/data/services/api/api_service.dart';
 
 /// The day's steps by hour from `GET /api/steps`.
 class StepsService extends ApiService {
-  StepsService(super.config, {super.dio, super.policy, super.signer});
+  StepsService(super.server, {super.dio, super.policy});
 
   static const String path = '/api/steps';
 

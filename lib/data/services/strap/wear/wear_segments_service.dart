@@ -7,7 +7,7 @@ import 'package:heliolytics/data/services/api/api_service.dart';
 /// Both calls always send their bounds: the server answers a request with no
 /// bounds with the last 30 days, which this service never asks for.
 class WearSegmentsService extends ApiService {
-  WearSegmentsService(super.config, {super.dio, super.policy, super.signer});
+  WearSegmentsService(super.server, {super.dio, super.policy});
 
   static const String path = '/api/wear-segments';
 

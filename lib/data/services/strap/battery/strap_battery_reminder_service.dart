@@ -46,10 +46,9 @@ enum BatteryReminderOutcome {
 /// and nowhere else. A write keeps the value in memory for this session only.
 class StrapBatteryReminderService extends ApiService {
   StrapBatteryReminderService(
-    super.config, {
+    super.server, {
     super.dio,
     super.policy,
-    super.signer,
     this.episodes,
     this.notifier,
     this.permission = const PlatformNotificationPermission(),

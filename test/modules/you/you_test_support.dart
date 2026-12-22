@@ -26,6 +26,8 @@ import 'package:heliolytics/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/data/services/sync/sync_run.dart';
 import 'package:heliolytics/modules/you/controllers/you_controller.dart';
 
+import '../../support/test_server.dart';
+
 /// The day the You page is opened on in the fixtures.
 const String youTodayKey = '2026-12-11';
 
@@ -341,6 +343,7 @@ class YouFixture {
       bandAlerts: mocks.bandAlerts,
       band: mocks.band,
       sync: mocks.sync,
+      server: testServer(),
     );
   }
 

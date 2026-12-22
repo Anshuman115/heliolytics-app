@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import '../../../support/memory_asset_bundle.dart';
+import '../../../support/test_server.dart';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,16 +9,12 @@ import 'package:http_mock_adapter/http_mock_adapter.dart';
 
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/data/models/steps.dart';
-import 'package:heliolytics/data/models/api_config.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/api/fixture_store.dart';
-import 'package:heliolytics/data/services/api/request_signer.dart';
 import 'package:heliolytics/data/services/health/steps_service.dart';
 
 const _baseUrl = 'https://example.test';
 const _dayKey = '2026-12-06';
-const _apiKey =
-    'phone.000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
 
 void main() {
   group('StepsService', () {
@@ -166,12 +163,8 @@ void main() {
 Dio _dio() => Dio(BaseOptions(validateStatus: (_) => true));
 
 StepsService _service(Dio dio) => StepsService(
-  ApiConfig.parse(_baseUrl, _apiKey),
+  testServer(url: _baseUrl),
   dio: dio,
-  signer: RequestSigner(
-    now: () => 1760000000,
-    nonce: () => '00112233445566778899aabbccddeeff',
-  ),
 )..fixtures = _fixtures();
 
 FixtureStore _fixtures() => FixtureStore(

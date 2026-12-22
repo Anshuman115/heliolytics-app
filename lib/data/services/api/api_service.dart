@@ -6,10 +6,9 @@ import 'package:get/get.dart' hide Response;
 
 import 'package:heliolytics/data/services/api/api_endpoint_policy.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
-import 'package:heliolytics/data/models/api_config.dart';
+import 'package:heliolytics/data/services/api/server_connection.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
-import 'package:heliolytics/data/services/api/request_signer.dart';
-import 'package:heliolytics/data/models/signed_request.dart';
+import 'package:heliolytics/data/models/api_request.dart';
 import 'package:heliolytics/core/build_config.dart';
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/ist_time.dart';
@@ -18,22 +17,16 @@ import 'package:heliolytics/data/services/api/fixture_store.dart';
 import 'package:heliolytics/data/services/api/read_requests.dart';
 
 /// Base class for every service that calls the Heliolytics API: one place for
-/// the base URL, request signing, timeouts, error mapping and logging.
+/// the server address, sign-in, timeouts, error mapping and logging.
 class ApiService extends GetxService {
-  ApiService(
-    this.config, {
-    Dio? dio,
-    ApiEndpointPolicy? policy,
-    RequestSigner? signer,
-  }) : _dio = _withSavedCopies(dio ?? _defaultDio(), config.destination),
-       _policy = policy ?? ApiEndpointPolicy.current,
-       _signer = signer ?? RequestSigner();
+  ApiService(this.server, {Dio? dio, ApiEndpointPolicy? policy})
+    : _dio = _withSavedCopies(dio ?? _defaultDio(), server),
+      _policy = policy ?? ApiEndpointPolicy.current;
 
-  /// The origin and phone key this build calls the API with.
-  final ApiConfig config;
+  /// The server this phone is signed in to, shared by every service.
+  final ServerConnection server;
   final Dio _dio;
   final ApiEndpointPolicy _policy;
-  final RequestSigner _signer;
 
   static Dio _defaultDio() => Dio(
     BaseOptions(
@@ -45,12 +38,12 @@ class ApiService extends GetxService {
 
   /// Adds the saved-copy interceptors of the app-wide [ConnectivityState],
   /// which main.dart registers with the Hive store. They run inside Dio, after
-  /// the request was signed and sent, so a saved copy is only ever returned
+  /// the request was sent, so a saved copy is only ever returned
   /// for a request that could not reach the server.
-  static Dio _withSavedCopies(Dio dio, String account) {
+  static Dio _withSavedCopies(Dio dio, ServerConnection server) {
     if (Get.isRegistered<ConnectivityState>()) {
       dio.interceptors.addAll(
-        Get.find<ConnectivityState>().interceptors(account),
+        Get.find<ConnectivityState>().interceptors(() => server.account),
       );
     }
     return dio;
@@ -76,63 +69,70 @@ class ApiService extends GetxService {
 
     if (!shareReads) return read();
     return ReadRequests.instance.share(
-      account: config.destination,
+      account: server.account,
       path: path,
       query: query,
       read: read,
     );
   }
 
-  SignedRequest _buildGet(String path, {Map<String, String>? query}) {
-    return SignedRequest.get(
-      _policy.resolve(config.origin, path, query: query),
-    );
+  ApiRequest _buildGet(String path, {Map<String, String>? query}) {
+    return ApiRequest.get(_resolve(path, query: query));
   }
 
-  /// A signed write with [method] and its JSON [body], or with no body at all
+  Uri _resolve(String path, {Map<String, String>? query}) {
+    final origin = demo ? _demoOrigin : server.origin;
+    if (origin == null) throw _signedOut(path);
+    return _policy.resolve(origin, path, query: query);
+  }
+
+  static final Uri _demoOrigin = Uri.https('demo.invalid');
+
+  static ApiException _signedOut(String path) =>
+      ApiException(type: ApiFailureType.unauthorized, path: path);
+
+  /// A write with [method] and its JSON [body], or with no body at all
   /// when [body] is null. PUT, POST and PATCH send their edit as JSON; DELETE
   /// sends none.
-  Future<SignedRequest> buildWrite(
+  Future<ApiRequest> buildWrite(
     String path, {
     required String method,
     Map<String, dynamic>? body,
   }) async {
-    return SignedRequest(
+    return ApiRequest(
       method: method,
-      uri: _policy.resolve(config.origin, path),
+      uri: _resolve(path),
       body: body == null ? Uint8List(0) : utf8.encode(jsonEncode(body)),
       contentType: body == null ? '' : 'application/json',
     );
   }
 
-  Future<SignedRequest> buildJsonPut(String path, Map<String, dynamic> body) =>
+  Future<ApiRequest> buildJsonPut(String path, Map<String, dynamic> body) =>
       buildWrite(path, method: 'PUT', body: body);
 
-  Future<SignedRequest> buildJsonPost(
-    String path,
-    Map<String, dynamic>? body,
-  ) => buildWrite(path, method: 'POST', body: body);
+  Future<ApiRequest> buildJsonPost(String path, Map<String, dynamic>? body) =>
+      buildWrite(path, method: 'POST', body: body);
 
-  Future<SignedRequest> buildMultipart(
+  Future<ApiRequest> buildMultipart(
     String path, {
     required Uint8List body,
     required String contentType,
   }) async {
-    return SignedRequest(
+    return ApiRequest(
       method: 'POST',
-      uri: _policy.resolve(config.origin, path),
+      uri: _resolve(path),
       body: body,
       contentType: contentType,
     );
   }
 
-  /// Sends [request] with fresh authorization for its frozen bytes. In demo
-  /// mode nothing leaves the phone and every write answers an empty 200.
+  /// Sends [request] with this phone's token. Signed out, it fails as
+  /// unauthorized without asking the server. In demo mode nothing leaves the phone and every write answers an empty 200.
   ///
   /// A write the server accepted (any non-GET with a 2xx reply) ends the read
   /// epoch here, the one place every write passes, so a read that started
   /// before it never answers a read that starts after it.
-  Future<Response<dynamic>> send(SignedRequest request) async {
+  Future<Response<dynamic>> send(ApiRequest request) async {
     final response = await _dispatch(request);
     final status = response.statusCode;
     if (request.method != 'GET' &&
@@ -144,7 +144,7 @@ class ApiService extends GetxService {
     return response;
   }
 
-  Future<Response<dynamic>> _dispatch(SignedRequest request) async {
+  Future<Response<dynamic>> _dispatch(ApiRequest request) async {
     if (demo) {
       AppLogger.instance.log('demo: ${request.method} ${request.uri.path}');
       return Response<dynamic>(
@@ -153,15 +153,17 @@ class ApiService extends GetxService {
         data: '{}',
       );
     }
+    final token = server.token;
+    if (token == null) throw _signedOut(request.uri.path);
     final headers = <String, String>{
-      ..._signer.authHeaders(key: config.key, request: request),
+      'Authorization': 'Bearer $token',
       Headers.contentLengthHeader: '${request.body.length}',
     };
     if (request.contentType.isNotEmpty) {
       headers[Headers.contentTypeHeader] = request.contentType;
     }
     try {
-      return await _dio.requestUri<dynamic>(
+      final response = await _dio.requestUri<dynamic>(
         request.uri,
         data: request.body.isEmpty ? null : request.body,
         options: Options(
@@ -175,6 +177,8 @@ class ApiService extends GetxService {
           receiveTimeout: const Duration(minutes: 2),
         ),
       );
+      if (response.statusCode == 401) server.expire(token);
+      return response;
     } on DioException catch (error) {
       final response = error.response;
       if (response != null) return response;

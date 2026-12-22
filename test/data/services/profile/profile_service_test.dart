@@ -1,24 +1,19 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/data/models/user_profile.dart';
-import 'package:heliolytics/data/models/api_config.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/profile/profile_service.dart';
 import 'package:heliolytics/data/services/profile/user_profile_storage.dart';
-import 'package:heliolytics/data/services/api/request_signer.dart';
 
 import '../../../support/memory_settings.dart';
-
-const _key =
-    'phone.000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
+import '../../../support/test_server.dart';
 
 void main() {
-  test('PUT sends one signed JSON body with every nullable key', () async {
+  test('PUT sends one JSON body with every nullable key', () async {
     final adapter = _RecordingAdapter(
       (options, body) => ResponseBody.fromString('', 204),
     );
@@ -41,13 +36,6 @@ void main() {
       request.options.headers[Headers.contentTypeHeader],
       'application/json',
     );
-    expect(
-      request.options.headers[RequestSigner.contentShaHeaderName],
-      sha256.convert(request.body).toString(),
-    );
-    final auth =
-        request.options.headers[RequestSigner.authHeaderName] as String;
-    expect(auth, startsWith('phone.'));
 
     final decoded =
         jsonDecode(utf8.decode(request.body)) as Map<String, dynamic>;
@@ -412,15 +400,11 @@ void main() {
 ProfileService _client(HttpClientAdapter adapter) {
   final dio = Dio(BaseOptions(validateStatus: (_) => true));
   dio.httpClientAdapter = adapter;
-  final config = ApiConfig.parse('https://example.test', _key);
+  final config = testServer();
   return ProfileService(
     config,
     phone: UserProfileStorage(testSettings),
     dio: dio,
-    signer: RequestSigner(
-      now: () => 1760000000,
-      nonce: () => '00112233445566778899aabbccddeeff',
-    ),
   );
 }
 

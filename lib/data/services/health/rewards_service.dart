@@ -10,7 +10,7 @@ import 'package:heliolytics/data/services/api/api_service.dart';
 /// body returns the bundled `rewards` fixture. Every other failure is rethrown
 /// unchanged.
 class RewardsService extends ApiService {
-  RewardsService(super.config, {super.dio, super.policy, super.signer});
+  RewardsService(super.server, {super.dio, super.policy});
 
   static const String path = '/api/rewards';
   static const String fixture = 'rewards';

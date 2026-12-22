@@ -7,7 +7,7 @@ import 'package:heliolytics/data/services/api/api_service.dart';
 /// `trends.<row>.<period>`, `<page>.<row>.<activityId>` for one workout, and
 /// the ISO week or month for recaps.
 class NotesService extends ApiService {
-  NotesService(super.config, {super.dio, super.policy, super.signer});
+  NotesService(super.server, {super.dio, super.policy});
 
   static const String path = '/api/notes';
 

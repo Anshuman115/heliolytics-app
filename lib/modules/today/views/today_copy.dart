@@ -99,9 +99,8 @@ abstract final class TodayCopy {
   static const String offline = 'Offline';
   static const String couldNotLoad = "Couldn't load today";
   static const String checkConnection = 'Check your connection.';
-  static const String keyRefused = 'Refused';
-  static const String keyRefusedBody =
-      'The server refused the phone key. Check API_KEY in config.json.';
+  static const String signedOutBody = 'Sign in to your server again.';
+  static const String signIn = 'Sign in';
   static const String retry = 'Retry';
   static const String waitingForSync = 'WAITING FOR SYNC';
   static const String lastGoodDay = 'Last good day';

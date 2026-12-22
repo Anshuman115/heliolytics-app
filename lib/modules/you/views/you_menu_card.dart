@@ -7,11 +7,12 @@ import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
+import 'package:heliolytics/data/services/api/server_connection.dart';
 import 'package:heliolytics/modules/you/controllers/you_controller.dart';
 import 'package:heliolytics/modules/you/views/you_copy.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
-/// The settings list: band alerts, the cloud, the auth key and the three
+/// The settings list: band alerts, the server, the auth key and the three
 /// read-only screens.
 class YouMenuCard extends StatelessWidget {
   const YouMenuCard({super.key, required this.controller});
@@ -39,6 +40,24 @@ class YouMenuCard extends StatelessWidget {
             first: true,
             onTap: () => Get.toNamed<void>(Routes.bandAlerts),
           ),
+          Obx(() {
+            final signedOut =
+                controller.server.status.value != ServerStatus.signedIn;
+            return TdListRow(
+              icon: TdIcons.server,
+              label: YouCopy.server,
+              value: signedOut ? null : YouCopy.signedIn,
+              valueWidget: signedOut
+                  ? TdPill(
+                      label: YouCopy.signedOut,
+                      tone: PillTone.well,
+                      size: PillSize.status,
+                      dotColor: colors.acx,
+                    )
+                  : null,
+              onTap: () => Get.toNamed<void>(Routes.server),
+            );
+          }),
           TdListRow(
             icon: TdIcons.keyRound,
             label: YouCopy.authKey,

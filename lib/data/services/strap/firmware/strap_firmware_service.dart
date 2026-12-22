@@ -10,7 +10,7 @@ import 'package:heliolytics/data/services/api/api_service.dart';
 /// fixture in debug builds and tests, and nowhere else. Checking, installing
 /// and retrying keep their result in memory for this session only.
 class StrapFirmwareService extends ApiService {
-  StrapFirmwareService(super.config, {super.dio, super.policy, super.signer});
+  StrapFirmwareService(super.server, {super.dio, super.policy});
 
   static const String capability = 'strap-firmware';
 

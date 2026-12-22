@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../../../support/memory_asset_bundle.dart';
+import '../../../support/test_server.dart';
 
 import 'package:dio/dio.dart';
 import 'package:dio_cache_interceptor/dio_cache_interceptor.dart'
@@ -10,13 +11,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 
-import 'package:heliolytics/data/models/signed_request.dart';
-import 'package:heliolytics/data/models/api_config.dart';
+import 'package:heliolytics/data/models/api_request.dart';
+import 'package:heliolytics/data/services/api/server_connection.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/api/api_service.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/api/fixture_store.dart';
-import 'package:heliolytics/data/services/api/request_signer.dart';
 import 'package:heliolytics/data/services/health/daily_metrics_service.dart';
 
 const _baseUrl = 'https://example.test';
@@ -26,10 +26,6 @@ const _day = '2026-06-01';
 const _dayRoute = '$_route?from=$_day&to=$_day';
 const _fixtureAsset = 'assets/fixtures/routes/daily-metrics.json';
 const _demoAsset = 'assets/fixtures/demo/daily-metrics.json';
-const _apiKey =
-    'phone.000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
-const _otherKey =
-    'phone.ff0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
 
 void main() {
   late ConnectivityState connectivity;
@@ -202,9 +198,8 @@ void main() {
       final restarted = Dio(BaseOptions(validateStatus: (_) => true));
       _goOffline(restarted);
       final other = DailyMetricsService(
-        ApiConfig.parse(_baseUrl, _otherKey),
+        testServer(url: _baseUrl, serverId: 'server-b'),
         dio: restarted,
-        signer: _fixedSigner(),
       );
       final error = await _thrown(() => other.fetchDay(_day));
       expect(error, isA<DioException>());
@@ -292,15 +287,10 @@ void main() {
   });
 }
 
-ApiConfig _config() => ApiConfig.parse(_baseUrl, _apiKey);
-
-RequestSigner _fixedSigner() => RequestSigner(
-  now: () => 1760000000,
-  nonce: () => '00112233445566778899aabbccddeeff',
-);
+ServerConnection _config() => testServer(url: _baseUrl);
 
 DailyMetricsService _service(Dio dio) =>
-    DailyMetricsService(_config(), dio: dio, signer: _fixedSigner());
+    DailyMetricsService(_config(), dio: dio);
 
 void _replyDay(DioAdapter adapter, {int steps = 4321}) {
   adapter.onGet(_dayRoute, (server) {
@@ -320,7 +310,7 @@ void _goOffline(
   dio.httpClientAdapter = _OfflineAdapter(type);
 }
 
-SignedRequest _write(String method) => SignedRequest(
+ApiRequest _write(String method) => ApiRequest(
   method: method,
   uri: Uri.parse(_route),
   body: Uint8List.fromList(utf8.encode('{"steps": 1}')),

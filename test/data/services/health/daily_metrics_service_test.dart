@@ -2,16 +2,15 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 
-import 'package:heliolytics/data/models/api_config.dart';
+import 'package:heliolytics/data/services/api/server_connection.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
-import 'package:heliolytics/data/services/api/request_signer.dart';
 import 'package:heliolytics/data/services/health/daily_metrics_service.dart';
+
+import '../../../support/test_server.dart';
 
 const _baseUrl = 'https://example.test';
 const _dayKey = '2026-08-01';
 const _route = '$_baseUrl/api/daily-metrics?from=$_dayKey&to=$_dayKey';
-const _apiKey =
-    'phone.000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
 
 typedef _MockedDio = ({Dio dio, DioAdapter adapter});
 
@@ -198,12 +197,7 @@ void main() {
   });
 }
 
-ApiConfig _config() => ApiConfig.parse(_baseUrl, _apiKey);
-
-RequestSigner _fixedSigner() => RequestSigner(
-  now: () => 1760000000,
-  nonce: () => '00112233445566778899aabbccddeeff',
-);
+ServerConnection _config() => testServer(url: _baseUrl);
 
 _MockedDio _mockDio() {
   final dio = Dio(BaseOptions(validateStatus: (_) => true));
@@ -215,4 +209,4 @@ _MockedDio _mockDio() {
 }
 
 DailyMetricsService _service(Dio dio) =>
-    DailyMetricsService(_config(), dio: dio, signer: _fixedSigner());
+    DailyMetricsService(_config(), dio: dio);
