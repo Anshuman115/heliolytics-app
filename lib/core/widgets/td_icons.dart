@@ -155,6 +155,7 @@ abstract final class TdIcons {
   static const IconData sendHorizontal = LucideIcons.sendHorizontal;
   static const IconData search = LucideIcons.search;
   static const IconData searchX = LucideIcons.searchX;
+  static const IconData server = LucideIcons.server;
   static const IconData settings = LucideIcons.settings;
   static const IconData settings2 = LucideIcons.settings2;
   static const IconData shapes = LucideIcons.shapes;

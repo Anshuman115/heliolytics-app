@@ -58,7 +58,7 @@ void main() {
     final controller = await open(tester, arguments: DataDumpOrigin.setup);
 
     expect(controller.fromSetup, isTrue);
-    expect(find.text('STEP 6 OF 6'), findsOneWidget);
+    expect(find.text('STEP 7 OF 7'), findsOneWidget);
     expect(find.text('Skip'), findsOneWidget);
   });
 
@@ -68,7 +68,7 @@ void main() {
       final controller = await open(tester);
 
       expect(controller.fromSetup, isFalse);
-      expect(find.text('STEP 6 OF 6'), findsNothing);
+      expect(find.text('STEP 7 OF 7'), findsNothing);
       expect(find.text('Skip'), findsNothing);
       expect(find.text('Data dump'), findsOneWidget);
     },

@@ -1,19 +1,17 @@
-import 'dart:convert';
-import 'dart:io';
+import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 
-import 'package:heliolytics/data/models/api_config.dart';
+import 'package:heliolytics/data/services/api/server_connection.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
-import 'package:heliolytics/data/services/api/request_signer.dart';
 import 'package:heliolytics/data/services/api/api_service.dart';
+
+import '../../../support/test_server.dart';
 
 const _baseUrl = 'https://example.test';
 const _path = '/api/daily-metrics';
-const _apiKey =
-    'phone.000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
 
 /// Signed requests carry an absolute URI, so the mock matches that string.
 const _route = '$_baseUrl$_path';
@@ -118,45 +116,72 @@ void main() {
       expect((error as DioException).type, DioExceptionType.connectionError);
     });
 
-    test('signs headers exactly like the fixture', () async {
-      final fixture = _loadFixture();
-      final vector = (fixture['vectors'] as List)
-          .cast<Map<String, dynamic>>()
-          .firstWhere((entry) => entry['id'] == 'phone-get-daily');
-      final query = _queryFrom(vector['rawQuery'] as String);
-      final signedRoute = '$_route?${vector['rawQuery']}';
-
-      Map<String, dynamic>? serviceHeaders;
-
+    test('sends the token as a bearer header', () async {
+      Map<String, dynamic>? headers;
       final mocked = _mockDio();
-      mocked.adapter.onGet(signedRoute, (server) {
+      mocked.adapter.onGet(_route, (server) {
         server.replyCallback(200, (options) {
-          serviceHeaders = Map<String, dynamic>.from(options.headers);
+          headers = Map<String, dynamic>.from(options.headers);
           return <String, dynamic>{};
         });
       });
 
-      await _service(mocked.dio).getJsonObject(_path, query: query);
+      await _service(mocked.dio).getJsonObject(_path);
 
-      expect(serviceHeaders, isNotNull);
-      expect(
-        serviceHeaders![RequestSigner.authHeaderName],
-        vector['authHeader'],
+      expect(headers!['Authorization'], 'Bearer $testToken');
+    });
+
+    test('a 401 signs out, and the next read asks no server', () async {
+      final mocked = _mockDio();
+      var calls = 0;
+      mocked.adapter.onGet(_route, (server) {
+        server.replyCallback(401, (_) {
+          calls++;
+          return {
+            'error': {'code': 'unauthorized'},
+          };
+        });
+      });
+      final connection = testServer(url: _baseUrl);
+      final service = ApiService(connection, dio: mocked.dio);
+
+      for (var i = 0; i < 2; i++) {
+        final error = await _thrown(() => service.getJsonObject(_path));
+        expect((error as ApiException).type, ApiFailureType.unauthorized);
+      }
+
+      expect(calls, 1);
+      expect(connection.status.value, ServerStatus.signedOut);
+      expect(connection.account, 'server-a');
+    });
+
+    test('a late 401 for an older token keeps the new sign-in', () async {
+      final connection = testServer(url: _baseUrl);
+      final mocked = _mockDio();
+      mocked.adapter.onGet(_route, (server) {
+        server.replyCallback(401, (_) {
+          unawaited(
+            connection.signedIn(
+              origin: Uri.parse(_baseUrl),
+              serverId: 'server-a',
+              token: 'hlt_new',
+            ),
+          );
+          return <String, dynamic>{};
+        });
+      });
+
+      await _thrown(
+        () => ApiService(connection, dio: mocked.dio).getJsonObject(_path),
       );
-      expect(
-        serviceHeaders![RequestSigner.contentShaHeaderName],
-        vector['bodySha256'],
-      );
+
+      expect(connection.status.value, ServerStatus.signedIn);
+      expect(connection.token, 'hlt_new');
     });
   });
 }
 
-ApiConfig _config() => ApiConfig.parse(_baseUrl, _apiKey);
-
-RequestSigner _fixedSigner() => RequestSigner(
-  now: () => 1760000000,
-  nonce: () => '00112233445566778899aabbccddeeff',
-);
+ServerConnection _config() => testServer(url: _baseUrl);
 
 _MockedDio _mockDio() {
   final dio = Dio(BaseOptions(validateStatus: (_) => true));
@@ -168,7 +193,7 @@ _MockedDio _mockDio() {
 }
 
 ApiService _service(Dio dio) =>
-    ApiService(_config(), dio: dio, signer: _fixedSigner());
+    ApiService(_config(), dio: dio);
 
 Future<Object> _thrown(Future<Object?> Function() call) async {
   try {
@@ -177,17 +202,4 @@ Future<Object> _thrown(Future<Object?> Function() call) async {
     return error;
   }
   fail('expected the call to throw');
-}
-
-Map<String, String> _queryFrom(String rawQuery) => {
-  for (final pair in rawQuery.split('&'))
-    pair.substring(0, pair.indexOf('=')): pair.substring(pair.indexOf('=') + 1),
-};
-
-Map<String, dynamic> _loadFixture() {
-  final file = File('test/fixtures/signing.json');
-  if (!file.existsSync()) {
-    throw StateError('signing fixture is required: ${file.path}');
-  }
-  return jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
 }

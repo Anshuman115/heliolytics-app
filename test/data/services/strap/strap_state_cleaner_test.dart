@@ -19,6 +19,7 @@ import '../../../support/fake_band_scanner.dart';
 import '../../../support/memory_settings.dart';
 import '../../../support/memory_store.dart';
 import '../../../support/strap_state_cleaner_support.dart';
+import '../../../support/test_server.dart';
 
 const _mac = 'AA:BB:CC:DD:EE:01';
 
@@ -37,6 +38,7 @@ void main() {
     when(() => battery.clearFor(any())).thenAnswer((_) async {});
     when(() => offBody.forgetStrap(any())).thenAnswer((_) async {});
     setup = SetupStateService(
+      server: testServer(),
       profiles: UserProfileStorage(testSettings),
       auth: auth,
       band: BandSessionService(

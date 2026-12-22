@@ -5,9 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import 'package:heliolytics/data/models/api_config.dart';
 import 'package:heliolytics/core/errors/protocol_exception.dart';
-import 'package:heliolytics/data/services/api/request_signer.dart';
 import 'package:heliolytics/data/models/ingest_result.dart';
 import 'package:heliolytics/data/models/sync_coverage.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
@@ -15,9 +13,9 @@ import 'package:heliolytics/data/services/api/fixture_store.dart';
 import 'package:heliolytics/data/services/sync/cloud_sync_repository.dart';
 import 'package:heliolytics/data/services/sync/sync_service.dart';
 
+import '../../../support/test_server.dart';
+
 const _baseUrl = 'https://example.test';
-const _apiKey =
-    'phone.000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
 const _sessionId = 'sess-0001';
 
 void main() {
@@ -61,25 +59,15 @@ void main() {
   });
 
   group('SyncService destination', () {
-    test('is the origin and key fingerprint', () {
-      final service = _service(_RecordingAdapter(_never));
+    test('is the server ID, whatever its address or sign-in', () {
+      final connection = testServer(url: _baseUrl);
+      final service = SyncService(connection);
 
-      expect(service.destination, startsWith('$_baseUrl\n'));
-      expect(service.destination, isNot(contains(_apiKey)));
-    });
+      expect(service.destination, 'server-a');
 
-    test('changes when the origin or the key changes', () {
-      final adapter = _RecordingAdapter(_never);
-      final before = _service(adapter).destination;
+      connection.expire(testToken);
 
-      expect(
-        _service(adapter, url: 'https://other.test').destination,
-        isNot(before),
-      );
-      expect(
-        _service(adapter, key: 'phone.${'a' * 64}').destination,
-        isNot(before),
-      );
+      expect(service.destination, 'server-a');
     });
   });
 
@@ -181,7 +169,7 @@ void main() {
       );
     });
 
-    test('a retry sends identical bytes with a fresh signature', () async {
+    test('a retry sends identical bytes', () async {
       var calls = 0;
       final adapter = _RecordingAdapter(
         (options, body) => ++calls == 1
@@ -190,14 +178,7 @@ void main() {
               })
             : _json(options, 200, _ingestResponse()),
       );
-      var nonce = 0;
-      final service = _service(
-        adapter,
-        signer: RequestSigner(
-          now: () => 1760000000,
-          nonce: () => 'nonce-${nonce++}',
-        ),
-      );
+      final service = _service(adapter);
       final request = await _request(service);
 
       await expectLater(
@@ -212,14 +193,6 @@ void main() {
       expect(
         adapter.requests[1].options.headers[Headers.contentTypeHeader],
         adapter.requests[0].options.headers[Headers.contentTypeHeader],
-      );
-      expect(
-        adapter.requests[1].options.headers[RequestSigner.authHeaderName],
-        isNot(adapter.requests[0].options.headers[RequestSigner.authHeaderName]),
-      );
-      expect(
-        adapter.requests[1].options.headers[RequestSigner.contentShaHeaderName],
-        adapter.requests[0].options.headers[RequestSigner.contentShaHeaderName],
       );
     });
 
@@ -286,24 +259,10 @@ ResponseBody _json(RequestOptions options, int status, Object body) =>
 ResponseBody _never(RequestOptions options, Uint8List body) =>
     throw StateError('no request expected');
 
-SyncService _service(
-  HttpClientAdapter adapter, {
-  String url = _baseUrl,
-  String key = _apiKey,
-  RequestSigner? signer,
-}) {
+SyncService _service(HttpClientAdapter adapter) {
   final dio = Dio(BaseOptions(validateStatus: (_) => true));
   dio.httpClientAdapter = adapter;
-  return SyncService(
-    ApiConfig.parse(url, key),
-    dio: dio,
-    signer:
-        signer ??
-        RequestSigner(
-          now: () => 1760000000,
-          nonce: () => '00112233445566778899aabbccddeeff',
-        ),
-  );
+  return SyncService(testServer(url: _baseUrl), dio: dio);
 }
 
 class _MockFixtures extends Mock implements FixtureStore {}

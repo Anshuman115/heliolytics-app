@@ -6,7 +6,7 @@ import 'package:heliolytics/data/services/api/api_service.dart';
 /// bundled capability fixture so the entries stay drawn disabled, and
 /// [signIn] answers from the account fixture and sends nothing anywhere.
 class ZeppSignInService extends ApiService {
-  ZeppSignInService(super.config, {super.dio, super.policy, super.signer});
+  ZeppSignInService(super.server, {super.dio, super.policy});
 
   static const String capability = 'zepp-sign-in';
 

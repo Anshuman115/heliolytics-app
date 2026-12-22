@@ -8,10 +8,11 @@ import 'package:heliolytics/data/models/readiness_components.dart';
 import 'package:heliolytics/data/models/sleep_plan.dart';
 import 'package:heliolytics/data/models/sleep_score.dart';
 import 'package:heliolytics/data/models/sleep_times.dart';
-import 'package:heliolytics/data/models/api_config.dart';
+import 'package:heliolytics/data/services/api/server_connection.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
-import 'package:heliolytics/data/services/api/request_signer.dart';
 import 'package:heliolytics/data/services/health/sleep_service.dart';
+
+import '../../../support/test_server.dart';
 
 const _baseUrl = 'https://example.test';
 const _dayKey = '2026-08-01';
@@ -23,8 +24,6 @@ const _restoreRoute = '$_baseUrl/api/sleep/slp_01J/restore';
 const _deletedRoute = '$_baseUrl/api/sleep/deleted';
 const _summaryRoute = '$_baseUrl/api/morning-summary?date=$_dayKey';
 const _vitalsRoute = '$_baseUrl/api/nights/$_dayKey/vitals';
-const _apiKey =
-    'phone.000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
 
 typedef _MockedDio = ({
   Dio dio,
@@ -957,12 +956,7 @@ void main() {
   });
 }
 
-ApiConfig _config() => ApiConfig.parse(_baseUrl, _apiKey);
-
-RequestSigner _fixedSigner() => RequestSigner(
-  now: () => 1760000000,
-  nonce: () => '00112233445566778899aabbccddeeff',
-);
+ServerConnection _config() => testServer(url: _baseUrl);
 
 _MockedDio _mockDio() {
   final dio = Dio(BaseOptions(validateStatus: (_) => true));
@@ -983,4 +977,4 @@ _MockedDio _mockDio() {
 }
 
 SleepService _service(Dio dio) =>
-    SleepService(_config(), dio: dio, signer: _fixedSigner());
+    SleepService(_config(), dio: dio);

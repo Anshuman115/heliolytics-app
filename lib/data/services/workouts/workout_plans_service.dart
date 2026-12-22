@@ -3,7 +3,7 @@ import 'package:heliolytics/data/services/api/api_service.dart';
 
 /// Saved interval plans on the server, at most ten per user.
 class WorkoutPlansService extends ApiService {
-  WorkoutPlansService(super.config, {super.dio, super.policy, super.signer});
+  WorkoutPlansService(super.server, {super.dio, super.policy});
 
   static const String path = '/api/workout-plans';
 

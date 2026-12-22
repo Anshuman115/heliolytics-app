@@ -14,7 +14,7 @@ import 'package:heliolytics/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/data/services/health/sleep_service.dart';
 import 'package:heliolytics/data/services/health/trends_service.dart';
 import '../../../support/memory_asset_bundle.dart';
-import '../../../support/test_api_config.dart';
+import '../../../support/test_server.dart';
 
 const _assets = {
   'assets/fixtures/demo/daily-metrics.json': 'daily-metrics.json',
@@ -138,22 +138,22 @@ TrendsService _demoTrends() => TrendsService(
 );
 
 DailyMetricsService _dailyService() =>
-    DailyMetricsService(testApiConfig, dio: _dio())
+    DailyMetricsService(testServer(), dio: _dio())
       ..demo = true
       ..fixtures = _fixtures();
 
 MetricSeriesService _seriesService() =>
-    MetricSeriesService(testApiConfig, dio: _dio())
+    MetricSeriesService(testServer(), dio: _dio())
       ..demo = true
       ..fixtures = _fixtures();
 
 SleepService _sleepService() =>
-    SleepService(testApiConfig, dio: _dio())
+    SleepService(testServer(), dio: _dio())
       ..demo = true
       ..fixtures = _fixtures();
 
 ActivitiesService _activitiesService() =>
-    ActivitiesService(testApiConfig, dio: _dio())
+    ActivitiesService(testServer(), dio: _dio())
       ..demo = true
       ..fixtures = _fixtures();
 

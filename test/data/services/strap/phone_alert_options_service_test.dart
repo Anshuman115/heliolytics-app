@@ -1,6 +1,5 @@
 import 'dart:io';
 
-
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/data/models/phone_alert_options.dart';
@@ -10,11 +9,11 @@ import 'package:heliolytics/data/services/strap/phone_alert_options_service.dart
 
 import '../../../support/memory_asset_bundle.dart';
 import '../../../support/memory_settings.dart';
-import '../../../support/test_api_config.dart';
+import '../../../support/test_server.dart';
 
 const _fixture = 'assets/fixtures/capabilities/strap-phone-alert-options.json';
 
-ApiService _api() => ApiService(testApiConfig)
+ApiService _api() => ApiService(testServer())
   ..fixtures = FixtureStore(bundle: MemoryAssetBundle({_fixture: _readFixture()}));
 
 String _readFixture() {

@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:heliolytics/data/models/api_config.dart';
 import 'package:heliolytics/data/services/notifications/notification_permission.dart';
 import 'package:heliolytics/data/services/storage/battery_reminder_storage.dart';
 import 'package:heliolytics/data/services/storage/settings_store.dart';
@@ -8,9 +7,8 @@ import 'package:heliolytics/data/services/strap/battery/low_battery_notifier.dar
 import 'package:heliolytics/data/services/strap/battery/strap_battery_reminder_service.dart';
 
 import '../../../../support/memory_settings.dart';
+import '../../../../support/test_server.dart';
 
-const _apiKey =
-    'phone.000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
 const _strap = 'AA:BB:CC:DD:EE:FF';
 
 final _t0 = DateTime.utc(2026, 12, 20, 8);
@@ -45,7 +43,7 @@ StrapBatteryReminderService _service(
   _Notifier notifier,
   _Permission permission,
 ) => StrapBatteryReminderService(
-  ApiConfig.parse('https://example.test', _apiKey),
+  testServer(),
   episodes: BatteryReminderStorage(store),
   notifier: notifier,
   permission: permission,

@@ -9,7 +9,7 @@ import 'package:heliolytics/data/services/api/api_service.dart';
 /// rethrown unchanged. The download, the checksum and signature checks and
 /// the install are phone work (`AppUpdateCapabilitiesService`), not this read.
 class ReleaseService extends ApiService {
-  ReleaseService(super.config, {super.dio, super.policy, super.signer});
+  ReleaseService(super.server, {super.dio, super.policy});
 
   static const String path = '/api/releases/latest';
   static const String fixture = 'releases-latest';

@@ -29,7 +29,7 @@ void main() {
     final controller = services.bluetoothController();
     await _pump(tester, controller);
 
-    expect(find.text('STEP 3 OF 6'), findsOneWidget);
+    expect(find.text('STEP 4 OF 7'), findsOneWidget);
     expect(find.text('Bluetooth'), findsNWidgets(2));
     expect(find.text('is off'), findsOneWidget);
     expect(find.text('Sync needs a live radio.'), findsOneWidget);
@@ -72,7 +72,7 @@ void main() {
     controller.bluetoothTurnOnFailed.value = true;
     await _pump(tester, controller);
 
-    expect(find.text('STEP 3 OF 6'), findsOneWidget);
+    expect(find.text('STEP 4 OF 7'), findsOneWidget);
     expect(find.text('Bluetooth'), findsNWidgets(2));
     expect(find.text('stayed off'), findsOneWidget);
     expect(find.text('The request was turned down.'), findsOneWidget);

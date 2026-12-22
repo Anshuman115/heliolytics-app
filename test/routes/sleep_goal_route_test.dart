@@ -20,11 +20,11 @@ import '../modules/sleep_plan/sleep_plan_test_support.dart';
 import '../modules/sleep_plan/views/sleep_goal_view_support.dart';
 import '../support/getx_test_helpers.dart';
 import '../support/setup_state_support.dart';
-import '../support/test_api_config.dart';
+import '../support/test_server.dart';
 import '../support/memory_settings.dart';
 
 class _StubGoals extends GoalsService {
-  _StubGoals() : super(testApiConfig);
+  _StubGoals() : super(testServer());
 
   final List<GoalTargets> saved = [];
 
@@ -38,7 +38,7 @@ class _StubGoals extends GoalsService {
 class _StubProfile extends ProfileService {
   _StubProfile()
     : super(
-        testApiConfig,
+        testServer(),
         phone: UserProfileStorage(testSettings),
       );
 

@@ -120,6 +120,9 @@ abstract final class Routes {
   /// You & settings › Auth key, opened from the You menu and the Strap page.
   static const authKey = '/you/auth-key';
 
+  /// You › Server: the address and a new sign-in.
+  static const server = '/you/server';
+
   /// You & settings › Settings hub, opened from the You menu.
   static const settings = '/you/settings';
 
@@ -150,6 +153,8 @@ abstract final class Routes {
   /// Strap › About (Y12), opened from the You menu and the Settings hub.
   static const settingsAbout = '/settings/about';
 
+  static const setupServer = '/setup/server';
+  static const setupPassword = '/setup/password';
   static const setupAboutYou = '/setup/about-you';
   static const setupBluetooth = '/setup/bluetooth';
   static const setupPermission = '/setup/permission';
@@ -366,11 +371,13 @@ enum DataDumpOrigin {
 }
 
 /// The first-run setup flow, in order: every screen a user steps through, from
-/// About you to First sync. The last entry is where setup ends. A step the
+/// the server address to First sync. The last entry is where setup ends. A step the
 /// phone can skip (Bluetooth already on, permission already granted) keeps its
 /// number, so the others never renumber.
 abstract final class SetupWizard {
   static const _flow = [
+    Routes.setupServer,
+    Routes.setupPassword,
     Routes.setupAboutYou,
     Routes.auth,
     Routes.setupBluetooth,
@@ -381,12 +388,16 @@ abstract final class SetupWizard {
     Routes.home,
   ];
 
+  /// The first step after Welcome.
+  static final String start = _flow.first;
+
   /// The first strap step, after the profile and the auth key.
   static const first = Routes.setupBluetooth;
 
-  /// Flow entries that share the step number of the entry before them: Connect
-  /// is the second half of Scan's "find your strap" step.
-  static const _sharesPrevious = {Routes.setupConnect};
+  /// Flow entries that share the step number of the entry before them: the
+  /// password belongs to the server step, and Connect is the second half of
+  /// Scan's "find your strap" step.
+  static const _sharesPrevious = {Routes.setupPassword, Routes.setupConnect};
 
   /// How many steps the header counts: [_flow] without Home and the shared ones.
   static int get stepCount => _flow.length - 1 - _sharesPrevious.length;
@@ -400,7 +411,7 @@ abstract final class SetupWizard {
 
   static String after(String route) => _flow[_flow.indexOf(route) + 1];
 
-  /// The step Back returns to from [route]. Welcome sits before About you.
+  /// The step Back returns to from [route]. Welcome sits before the first step.
   static String before(String route) =>
       route == _flow.first ? Routes.intro : _flow[_flow.indexOf(route) - 1];
 }

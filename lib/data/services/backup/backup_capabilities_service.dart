@@ -16,10 +16,9 @@ import 'package:heliolytics/data/services/api/fixture_store.dart';
 /// never stand in for a real pick, schedule, download or share.
 class BackupCapabilitiesService extends ApiService {
   BackupCapabilitiesService(
-    super.config, {
+    super.server, {
     super.dio,
     super.policy,
-    super.signer,
   });
 
   static const String folderCapability = 'backup-folder';

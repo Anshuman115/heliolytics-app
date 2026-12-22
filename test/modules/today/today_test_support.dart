@@ -6,7 +6,6 @@ import 'package:mocktail/mocktail.dart';
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/utils/stress_zones.dart';
 import 'package:heliolytics/data/models/activity_metric.dart';
-import 'package:heliolytics/data/models/api_config.dart';
 import 'package:heliolytics/data/models/day_bundle.dart';
 import 'package:heliolytics/data/models/day_metric.dart';
 import 'package:heliolytics/data/models/day_notes.dart';
@@ -52,6 +51,7 @@ import 'package:heliolytics/modules/today/controllers/today_controller.dart';
 
 import '../live_glance/live_glance_test_support.dart';
 import '../../support/memory_settings.dart';
+import '../../support/test_server.dart';
 
 const String todayKey = '2026-11-30';
 const String yesterdayKey = '2026-11-29';
@@ -473,12 +473,7 @@ class TodayFixture {
       () => band.batteryStatus,
     ).thenReturn(Rxn<StrapBatteryStatus>(batteryStatus));
     when(() => cache.newestDayKey()).thenAnswer((_) async => newestSaved);
-    when(() => metrics.config).thenReturn(
-      ApiConfig.parse(
-        'https://example.test',
-        'phone.000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f',
-      ),
-    );
+    when(() => metrics.server).thenReturn(testServer());
     when(() => cache.bindAccount(any())).thenAnswer((_) async {});
     when(() => cache.read(any())).thenAnswer((invocation) async {
       final key = invocation.positionalArguments.first as String;

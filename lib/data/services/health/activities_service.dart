@@ -13,7 +13,7 @@ import 'package:heliolytics/data/services/api/api_service.dart';
 /// `GET /api/activities/{id}`, and the workout edits, suggestions and
 /// soft-delete calls the Edit workout screens make.
 class ActivitiesService extends ApiService {
-  ActivitiesService(super.config, {super.dio, super.policy, super.signer});
+  ActivitiesService(super.server, {super.dio, super.policy});
 
   static const String suggestionsPath = '/api/workout-suggestions';
 

@@ -2,7 +2,6 @@ import 'package:dio/dio.dart';
 
 import 'package:heliolytics/core/errors/protocol_exception.dart';
 import 'package:heliolytics/core/utils/error_messages.dart';
-import 'package:heliolytics/data/models/api_key.dart';
 import 'package:heliolytics/data/models/ingest_result.dart';
 import 'package:heliolytics/data/services/api/api_endpoint_policy.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
@@ -79,18 +78,18 @@ class SyncCommitter {
 
   /// A deterministic answer cannot be fixed by sending the same bytes again.
   static bool _retryable(Object error) {
-    if (error is ApiKeyFormatException) return false;
     if (error is ApiEndpointException) return false;
     if (error is DioException) return true;
     if (error is ProtocolException) return true;
     if (error is ApiException) {
       return switch (error.type) {
         ApiFailureType.conflict ||
-        ApiFailureType.unauthorized ||
         ApiFailureType.forbidden ||
         ApiFailureType.notFound ||
         ApiFailureType.redirect ||
         ApiFailureType.clientError => false,
+        // Kept until the phone is signed in again.
+        ApiFailureType.unauthorized ||
         ApiFailureType.rateLimited ||
         ApiFailureType.serverBusy ||
         ApiFailureType.serverError ||

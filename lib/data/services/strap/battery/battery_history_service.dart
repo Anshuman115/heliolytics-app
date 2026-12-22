@@ -4,7 +4,7 @@ import 'package:heliolytics/data/services/api/api_service.dart';
 /// The strap's battery readings over the last 14 days, from
 /// `GET /api/battery-history?from=YYYY-MM-DD&to=YYYY-MM-DD`.
 class BatteryHistoryService extends ApiService {
-  BatteryHistoryService(super.config, {super.dio, super.policy, super.signer});
+  BatteryHistoryService(super.server, {super.dio, super.policy});
 
   static const String path = '/api/battery-history';
 

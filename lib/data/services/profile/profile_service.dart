@@ -15,11 +15,10 @@ import 'package:heliolytics/data/services/profile/user_profile_storage.dart';
 /// outcome.
 class ProfileService extends ApiService {
   ProfileService(
-    super.config, {
+    super.server, {
     required UserProfileStorage phone,
     super.dio,
     super.policy,
-    super.signer,
   }) : _phone = phone;
 
   final UserProfileStorage _phone;

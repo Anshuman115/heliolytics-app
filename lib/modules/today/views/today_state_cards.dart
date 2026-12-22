@@ -105,10 +105,10 @@ class TodayNoticeStrip extends StatelessWidget {
 
 /// The failed day's card: what happened and the two ways forward.
 class TodayErrorCard extends StatelessWidget {
-  const TodayErrorCard({super.key, this.keyRefused = false, this.onRetry});
+  const TodayErrorCard({super.key, this.signedOut = false, this.onRetry});
 
-  /// The server refused the phone key: the fix is the key, not the network.
-  final bool keyRefused;
+  /// The server signed this phone out: the fix is a sign-in, not the network.
+  final bool signedOut;
   final VoidCallback? onRetry;
 
   @override
@@ -141,12 +141,12 @@ class TodayErrorCard extends StatelessWidget {
           ),
         ),
         Text(
-          keyRefused ? TodayCopy.keyRefusedBody : TodayCopy.checkConnection,
+          signedOut ? TodayCopy.signedOutBody : TodayCopy.checkConnection,
           style: todaySans(size: TdSize.fsSm, color: td.mut),
         ),
         TdButton(
-          label: TodayCopy.retry,
-          icon: TdIcons.refreshCw,
+          label: signedOut ? TodayCopy.signIn : TodayCopy.retry,
+          icon: signedOut ? TdIcons.arrowRight : TdIcons.refreshCw,
           onPressed: onRetry,
         ),
       ],

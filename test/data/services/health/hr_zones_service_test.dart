@@ -15,7 +15,7 @@ import 'package:heliolytics/data/services/profile/profile_service.dart';
 
 import '../../../support/hr_zones_support.dart';
 import '../../../support/memory_settings.dart';
-import '../../../support/test_api_config.dart';
+import '../../../support/test_server.dart';
 
 class _MockProfile extends Mock implements ProfileService {}
 
@@ -466,7 +466,7 @@ class _SaveHarness {
       },
       data: Matchers.any,
     );
-    api = ApiService(testApiConfig, dio: dio);
+    api = ApiService(testServer(), dio: dio);
   }
 
   final _MockProfile profile = _MockProfile();

@@ -1,23 +1,21 @@
 import '../../../support/memory_asset_bundle.dart';
+import '../../../support/test_server.dart';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 
-import 'package:heliolytics/data/models/api_config.dart';
+import 'package:heliolytics/data/services/api/server_connection.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/api/api_service.dart';
 import 'package:heliolytics/data/services/api/fixture_store.dart';
-import 'package:heliolytics/data/services/api/request_signer.dart';
 import 'package:heliolytics/data/models/workout_session.dart';
 import 'package:heliolytics/data/services/backup/export_service.dart';
 import 'package:heliolytics/data/services/backup/import_service.dart';
 import 'package:heliolytics/data/services/workouts/workout_session_service.dart';
 
 const _baseUrl = 'https://example.test';
-const _apiKey =
-    'phone.000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
 const _getPath = '/api/daily-metrics';
 const _writePath = '/api/review-write';
 const _fixtureAsset = 'assets/fixtures/routes/daily-metrics.json';
@@ -211,22 +209,22 @@ void main() {
 }
 
 ApiService _service(Dio dio, {bool allowed = false}) =>
-    ApiService(_config(), dio: dio, signer: _fixedSigner())
+    ApiService(_config(), dio: dio)
       ..fixtures = _fixtures()
       ..fixturesAllowed = allowed;
 
 ExportService _export(Dio dio) =>
-    ExportService(_config(), dio: dio, signer: _fixedSigner())
+    ExportService(_config(), dio: dio)
       ..fixtures = _fixtures()
       ..fixturesAllowed = false;
 
 ImportService _import(Dio dio) =>
-    ImportService(_config(), dio: dio, signer: _fixedSigner())
+    ImportService(_config(), dio: dio)
       ..fixtures = _fixtures()
       ..fixturesAllowed = false;
 
 WorkoutSessionService _workout(Dio dio) =>
-    WorkoutSessionService(_config(), dio: dio, signer: _fixedSigner())
+    WorkoutSessionService(_config(), dio: dio)
       ..fixtures = _fixtures()
       ..fixturesAllowed = false;
 
@@ -240,12 +238,7 @@ WorkoutSession _workoutSession() => WorkoutSession(
   steps: 3020,
 );
 
-ApiConfig _config() => ApiConfig.parse(_baseUrl, _apiKey);
-
-RequestSigner _fixedSigner() => RequestSigner(
-  now: () => 1760000000,
-  nonce: () => '00112233445566778899aabbccddeeff',
-);
+ServerConnection _config() => testServer(url: _baseUrl);
 
 FixtureStore _fixtures() =>
     FixtureStore(bundle: MemoryAssetBundle({_fixtureAsset: '{"days": []}'}));

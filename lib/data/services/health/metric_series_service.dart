@@ -12,7 +12,7 @@ import 'package:heliolytics/data/services/api/api_service.dart';
 /// Continuous metrics from `/api/metrics/series`, `/hr` and `/temperature`,
 /// and the yearly trend from `/api/metrics/{id}/trend`.
 class MetricSeriesService extends ApiService {
-  MetricSeriesService(super.config, {super.dio, super.policy, super.signer});
+  MetricSeriesService(super.server, {super.dio, super.policy});
 
   /// The days two metrics share and how often they moved together.
   Future<CompareSeries> fetchCompare({

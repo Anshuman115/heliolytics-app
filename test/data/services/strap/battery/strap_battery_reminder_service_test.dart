@@ -1,16 +1,14 @@
 import 'dart:io';
 
 import '../../../../support/memory_asset_bundle.dart';
+import '../../../../support/test_server.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:heliolytics/data/models/api_config.dart';
 import 'package:heliolytics/data/services/api/fixture_store.dart';
 import 'package:heliolytics/data/services/strap/battery/strap_battery_reminder_service.dart';
 
 const _baseUrl = 'https://example.test';
-const _apiKey =
-    'phone.000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
 
 void main() {
   group('StrapBatteryReminderService', () {
@@ -75,7 +73,7 @@ void main() {
 }
 
 StrapBatteryReminderService _service() => StrapBatteryReminderService(
-  ApiConfig.parse(_baseUrl, _apiKey),
+  testServer(url: _baseUrl),
 )..fixtures = _fixtures();
 
 FixtureStore _fixtures() => FixtureStore(

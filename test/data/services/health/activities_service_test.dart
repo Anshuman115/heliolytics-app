@@ -4,11 +4,12 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 
-import 'package:heliolytics/data/models/api_config.dart';
+import 'package:heliolytics/data/services/api/server_connection.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
-import 'package:heliolytics/data/services/api/request_signer.dart';
 import 'package:heliolytics/data/models/activity_metric.dart';
 import 'package:heliolytics/data/services/health/activities_service.dart';
+
+import '../../../support/test_server.dart';
 
 const _baseUrl = 'https://example.test';
 const _dayKey = '2026-08-01';
@@ -16,8 +17,6 @@ const _route = '$_baseUrl/api/activities?from=$_dayKey&to=$_dayKey';
 const _rangeRoute = '$_baseUrl/api/activities?from=2026-07-03&to=2026-08-01';
 const _detailPath = '/api/activities/act_01J';
 const _detailRoute = '$_baseUrl$_detailPath';
-const _apiKey =
-    'phone.000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
 
 typedef _MockedDio = ({
   Dio dio,
@@ -669,12 +668,7 @@ const Map<String, dynamic> _detailJson = {
   ],
 };
 
-ApiConfig _config() => ApiConfig.parse(_baseUrl, _apiKey);
-
-RequestSigner _fixedSigner() => RequestSigner(
-  now: () => 1760000000,
-  nonce: () => '00112233445566778899aabbccddeeff',
-);
+ServerConnection _config() => testServer(url: _baseUrl);
 
 _MockedDio _mockDio() {
   final dio = Dio(BaseOptions(validateStatus: (_) => true));
@@ -695,4 +689,4 @@ _MockedDio _mockDio() {
 }
 
 ActivitiesService _service(Dio dio) =>
-    ActivitiesService(_config(), dio: dio, signer: _fixedSigner());
+    ActivitiesService(_config(), dio: dio);

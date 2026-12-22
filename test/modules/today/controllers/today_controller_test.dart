@@ -106,26 +106,24 @@ void main() {
       expect(controller.offline, isFalse);
     });
 
-    for (final type in [
-      ApiFailureType.unauthorized,
-      ApiFailureType.forbidden,
-    ]) {
-      test('a refused key ($type) is failedToLoad, not offline', () async {
-        final fixture = TodayFixture();
-        final controller = fixture.put();
-        when(
-          () => fixture.metrics.fetchDay(any()),
-        ).thenThrow(ApiException(type: type, path: '/api/daily-metrics'));
+    test('a signed-out phone is failedToLoad, not offline', () async {
+      final fixture = TodayFixture();
+      final controller = fixture.put();
+      when(() => fixture.metrics.fetchDay(any())).thenThrow(
+        const ApiException(
+          type: ApiFailureType.unauthorized,
+          path: '/api/daily-metrics',
+        ),
+      );
 
-        await controller.load();
+      await controller.load();
 
-        expect(controller.state, TodayPageState.failedToLoad);
-        expect(controller.keyRefused.value, isTrue);
-        expect(controller.offline, isFalse);
-      });
-    }
+      expect(controller.state, TodayPageState.failedToLoad);
+      expect(controller.signedOut.value, isTrue);
+      expect(controller.offline, isFalse);
+    });
 
-    test('a later failure that is not the key clears the refusal', () async {
+    test('a later failure of another kind clears the signed-out state', () async {
       final fixture = TodayFixture();
       final controller = fixture.put();
       when(() => fixture.metrics.fetchDay(any())).thenThrow(
@@ -135,7 +133,7 @@ void main() {
         ),
       );
       await controller.load();
-      expect(controller.keyRefused.value, isTrue);
+      expect(controller.signedOut.value, isTrue);
 
       when(() => fixture.metrics.fetchDay(any())).thenThrow(
         const ApiException(
@@ -145,7 +143,7 @@ void main() {
       );
       await controller.load();
 
-      expect(controller.keyRefused.value, isFalse);
+      expect(controller.signedOut.value, isFalse);
       expect(controller.status.value, LoadStatus.ready);
       expect(controller.day.value, isNull);
       expect(controller.mainSleep, isNotNull);

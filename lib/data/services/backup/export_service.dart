@@ -10,7 +10,7 @@ import 'package:heliolytics/data/services/api/api_service.dart';
 /// error object returns the bundled `export-job` fixture. Writes never fall
 /// back to a fixture. Every other failure is rethrown unchanged.
 class ExportService extends ApiService {
-  ExportService(super.config, {super.dio, super.policy, super.signer});
+  ExportService(super.server, {super.dio, super.policy});
 
   static const String path = '/api/exports';
   static const String fixture = 'export-job';

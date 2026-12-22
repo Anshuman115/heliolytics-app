@@ -6,10 +6,7 @@ import 'package:dio/dio.dart';
 
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/ist_time.dart';
-import 'package:heliolytics/data/models/api_key.dart';
 import 'package:heliolytics/data/models/ingest_result.dart';
-import 'package:heliolytics/data/models/signed_request.dart';
-import 'package:heliolytics/data/services/api/request_signer.dart';
 import 'package:heliolytics/data/services/strap/fetch/record_types.dart';
 import 'package:heliolytics/data/services/strap/fetch/sync_page_anchor.dart';
 import 'package:heliolytics/data/services/strap/probe/probe_entry.dart';
@@ -22,12 +19,12 @@ import 'package:heliolytics/data/services/sync/sync_payload.dart';
 import 'package:heliolytics/data/services/sync/sync_payload_split.dart';
 
 /// Seeds a local docker backend with one strap dump folder through the real
-/// signed `POST /api/ingest`, using the app's own multipart encoder and signer.
+/// `POST /api/ingest`, using the app's own multipart encoder.
 ///
 /// Usage:
 ///   fvm dart run tool/seed_local_backend.dart \
 ///     --url http://127.0.0.1:18080 \
-///     --key phone.<64 hex> \
+///     --token <device token> \
 ///     [--recordings RawData/DUMPP] [--mac AA:BB:CC:DD:EE:FF]
 ///
 /// The dump folder must hold `manifest.json` (written by the strap dump
@@ -233,7 +230,6 @@ Future<void> main(List<String> args) async {
     payload,
     budgetBytes: encoder.uploadBudget,
   );
-  final key = ApiKey.parsePhone(options.apiKey);
 
   stdout.writeln(
     'Seeding ${rawByCode.length} types in ${parts.length} upload(s) '
@@ -257,20 +253,13 @@ Future<void> main(List<String> args) async {
   );
   for (final (index, part) in parts.indexed) {
     final encoded = await encoder.encode(part);
-    final request = SignedRequest(
-      method: 'POST',
-      uri: options.origin.resolve('/api/ingest'),
-      body: encoded.body,
-      contentType: encoded.contentType,
-    );
-    final headers = RequestSigner().authHeaders(key: key, request: request);
     final response = await dio.requestUri<dynamic>(
-      request.uri,
+      options.origin.resolve('/api/ingest'),
       data: encoded.body,
       options: Options(
         method: 'POST',
         headers: {
-          ...headers,
+          'Authorization': 'Bearer ${options.token}',
           Headers.contentLengthHeader: '${encoded.body.length}',
           Headers.contentTypeHeader: encoded.contentType,
         },
@@ -360,13 +349,13 @@ String _sessionIdFor(String mac, String timestamp) {
 class _Options {
   _Options({
     required this.origin,
-    required this.apiKey,
+    required this.token,
     required this.recordings,
     this.mac,
   });
 
   final Uri origin;
-  final String apiKey;
+  final String token;
   final String recordings;
   final String? mac;
 
@@ -374,8 +363,7 @@ class _Options {
     if (!_loopback(origin)) {
       return 'The backend URL must be a loopback http origin: $origin';
     }
-    final keyError = ApiKey.validatePhone(apiKey);
-    if (keyError != null) return 'The phone API key is invalid: $keyError';
+    if (token.isEmpty) return 'Pass the device token with --token.';
     return null;
   }
 
@@ -385,7 +373,7 @@ class _Options {
 
   static _Options parse(List<String> args) {
     String? url = Platform.environment['HELIOLYTICS_TEST_API_URL'];
-    String? key = Platform.environment['HELIOLYTICS_PHONE_API_KEY'];
+    String? token = Platform.environment['HELIOLYTICS_TEST_TOKEN'];
     String? mac;
     var recordings = 'RawData/DUMPP';
     for (var i = 0; i < args.length; i++) {
@@ -394,8 +382,8 @@ class _Options {
       switch (arg) {
         case '--url':
           url = value();
-        case '--key':
-          key = value();
+        case '--token':
+          token = value();
         case '--recordings':
           recordings = value() ?? recordings;
         case '--mac':
@@ -407,7 +395,7 @@ class _Options {
     final origin = Uri.tryParse(url ?? '');
     return _Options(
       origin: origin ?? Uri(),
-      apiKey: key ?? '',
+      token: token ?? '',
       recordings: recordings,
       mac: mac,
     );

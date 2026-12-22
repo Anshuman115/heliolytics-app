@@ -16,12 +16,12 @@ import 'package:heliolytics/routes/app_routes.dart';
 
 import '../support/getx_test_helpers.dart';
 import '../support/setup_state_support.dart';
-import '../support/test_api_config.dart';
+import '../support/test_server.dart';
 
 /// The service as GetX sees it: a real GetxService (Get runs its lifecycle),
 /// with the network read stubbed out.
 class _StubDailyMetricsService extends DailyMetricsService {
-  _StubDailyMetricsService() : super(testApiConfig);
+  _StubDailyMetricsService() : super(testServer());
 
   final List<String> fetched = [];
 
@@ -34,7 +34,7 @@ class _StubDailyMetricsService extends DailyMetricsService {
 
 /// The notes route as GetX sees it, with the fetch stubbed out.
 class _StubNotesService extends NotesService {
-  _StubNotesService() : super(testApiConfig);
+  _StubNotesService() : super(testServer());
 
   final List<String> fetched = [];
 

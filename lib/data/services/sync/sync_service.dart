@@ -5,7 +5,7 @@ import 'package:heliolytics/data/services/api/api_service.dart';
 import 'package:heliolytics/data/services/sync/cloud_sync_repository.dart';
 
 class SyncService extends ApiService implements CloudSyncRepository {
-  SyncService(super.config, {super.dio, super.policy, super.signer});
+  SyncService(super.server, {super.dio, super.policy});
 
   static const String ingestPath = '/api/ingest';
 
@@ -15,12 +15,12 @@ class SyncService extends ApiService implements CloudSyncRepository {
   Future<SyncCoverage> fetchCoverage() async =>
       SyncCoverage.fromJson(await getJsonObject('/api/metrics/coverage'));
 
-  /// The origin and key fingerprint this service sends to, so a pending
-  /// upload saved by an earlier build is never sent to a new destination.
+  /// The server this service sends to, so a pending upload saved for one is
+  /// never sent to another.
   @override
-  String get destination => demo ? demoDestination : config.destination;
+  String get destination => demo ? demoDestination : server.account;
 
-  /// Sends [request] bytes unchanged, signed against the current config.
+  /// Sends [request] bytes unchanged.
   @override
   Future<IngestResult> uploadPayload(SyncUploadRequest request) async {
     if (demo) {
@@ -28,12 +28,12 @@ class SyncService extends ApiService implements CloudSyncRepository {
       // phone, and a fetched demo session is not left pending.
       return IngestResult(sessionId: request.sessionId, complete: true);
     }
-    final signed = await buildMultipart(
+    final upload = await buildMultipart(
       ingestPath,
       body: request.body,
       contentType: request.contentType,
     );
-    final response = await send(signed);
+    final response = await send(upload);
     if (response.statusCode == 200) {
       final data = decodeJsonObject(ingestPath, response);
       return IngestResult.fromJson(data, expectedSessionId: request.sessionId);

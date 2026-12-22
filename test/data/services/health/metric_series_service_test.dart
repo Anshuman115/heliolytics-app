@@ -4,19 +4,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 
 import 'package:heliolytics/core/day_key.dart';
-import 'package:heliolytics/data/models/api_config.dart';
 import 'package:heliolytics/data/services/api/fixture_store.dart';
-import 'package:heliolytics/data/services/api/request_signer.dart';
 import 'package:heliolytics/data/models/compare_series.dart';
 import 'package:heliolytics/data/models/health_sample.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/models/hr_detail.dart';
 import 'package:heliolytics/data/services/health/metric_series_service.dart';
 
+import '../../../support/test_server.dart';
+
 const _baseUrl = 'https://example.test';
 const _dayKey = '2026-08-01';
-const _apiKey =
-    'phone.000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
 
 typedef _MockedDio = ({Dio dio, DioAdapter adapter});
 
@@ -349,12 +347,8 @@ void main() {
         );
         final service =
             MetricSeriesService(
-                ApiConfig.parse(_baseUrl, _apiKey),
+                testServer(url: _baseUrl),
                 dio: mocked.dio,
-                signer: RequestSigner(
-                  now: () => 1760000000,
-                  nonce: () => '00112233445566778899aabbccddeeff',
-                ),
               )
               ..demo = false
               ..fixturesAllowed = false
@@ -665,12 +659,8 @@ _MockedDio _mockDio() {
 }
 
 MetricSeriesService _service(Dio dio) => MetricSeriesService(
-  ApiConfig.parse(_baseUrl, _apiKey),
+  testServer(url: _baseUrl),
   dio: dio,
-  signer: RequestSigner(
-    now: () => 1760000000,
-    nonce: () => '00112233445566778899aabbccddeeff',
-  ),
 );
 
 class _FailingBundle extends CachingAssetBundle {

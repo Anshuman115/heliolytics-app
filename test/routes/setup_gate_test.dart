@@ -30,17 +30,35 @@ void main() {
   group('setupRedirect', () {
     String? go(
       String loc, {
+      bool connected = true,
       bool onboarded = true,
       bool hasKey = true,
       String? resume,
       String? backTo,
     }) => setupRedirect(
       location: loc,
+      connected: connected,
       onboardingComplete: onboarded,
       hasKey: hasKey,
       coldStartResume: resume,
       backTo: backTo,
     );
+
+    test('a phone with no server goes to Welcome, or to Server when set up', () {
+      expect(
+        go(Routes.home, connected: false, onboarded: false),
+        Routes.intro,
+      );
+      expect(
+        go(Routes.setupAboutYou, connected: false, onboarded: false),
+        Routes.intro,
+      );
+      expect(go(Routes.home, connected: false), Routes.setupServer);
+      for (final page in [Routes.setupServer, Routes.setupPassword]) {
+        expect(go(page, connected: false, onboarded: false), isNull);
+        expect(go(page, hasKey: false), isNull);
+      }
+    });
 
     test('profile setup comes first, allowing intro and about you', () {
       expect(go(Routes.home, onboarded: false), Routes.intro);
@@ -77,12 +95,14 @@ void main() {
   group('cold start resume', () {
     String? go(
       String loc, {
+      bool connected = true,
       bool onboarded = true,
       bool hasKey = true,
       String? resume,
       String? backTo,
     }) => setupRedirect(
       location: loc,
+      connected: connected,
       onboardingComplete: onboarded,
       hasKey: hasKey,
       coldStartResume: resume,

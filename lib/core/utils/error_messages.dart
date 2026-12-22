@@ -3,7 +3,6 @@ import 'package:dio/dio.dart';
 import 'package:heliolytics/core/errors/protocol_exception.dart';
 import 'package:heliolytics/data/services/api/api_endpoint_policy.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
-import 'package:heliolytics/data/models/api_key.dart';
 
 /// What to tell the user about a failure.
 class FriendlyError {
@@ -24,18 +23,16 @@ FriendlyError? friendlyApiError(Object error, {bool offline = false}) {
   if (error is ApiException) {
     return switch (error.type) {
       ApiFailureType.unauthorized => const FriendlyError(
-        'Unauthorized. The phone API key in this build was refused. Check the '
-        'API_KEY in config.json and that this phone\'s clock is correct.',
+        'Signed out. Sign in to your server in You › Server.',
       ),
       ApiFailureType.forbidden => const FriendlyError(
-        'This key cannot write data. Use your phone API key in config.json.',
+        'The server refused this request.',
       ),
       ApiFailureType.notFound => FriendlyError(
-        error.message ??
-            'API endpoint not found. Check API_URL in config.json.',
+        error.message ?? 'The server does not know this request. Update it.',
       ),
       ApiFailureType.redirect => const FriendlyError(
-        'The API endpoint redirected. Check API_URL in config.json.',
+        'The server redirected. Check its address in You › Server.',
       ),
       ApiFailureType.conflict => const FriendlyError(
         'The server already has different data for this session. Fetch a new '
@@ -59,9 +56,6 @@ FriendlyError? friendlyApiError(Object error, {bool offline = false}) {
     };
   }
   if (error is ApiEndpointException) {
-    return FriendlyError(error.message);
-  }
-  if (error is ApiKeyFormatException) {
     return FriendlyError(error.message);
   }
   if (error is ProtocolException) {
@@ -96,13 +90,13 @@ String _noResponseMessage(DioException error, {required bool offline}) =>
         'SSL certificate error. Use https:// with a valid cert.',
       DioExceptionType.cancel => 'Request cancelled.',
       DioExceptionType.badResponse || DioExceptionType.unknown =>
-        'Network error. Check your connection and API_URL in config.json.',
+        'Network error. Check your connection and the server address.',
     };
 
 String _connectionHint(DioException error) {
   final detail = (error.message ?? '').toLowerCase();
   if (detail.contains('failed host lookup') || detail.contains('no address')) {
-    return "Can't resolve API host. Check API_URL in config.json.";
+    return "Can't find the server. Check its address in You › Server.";
   }
-  return "Can't reach the server. Check your internet connection and API_URL in config.json.";
+  return "Can't reach the server. Check your internet connection and that it runs.";
 }

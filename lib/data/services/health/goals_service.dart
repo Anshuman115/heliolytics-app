@@ -8,7 +8,7 @@ import 'package:heliolytics/data/services/api/api_service.dart';
 /// The saved goals, their ranges and the 30-day suggestions from
 /// `GET /api/goals`, and their write.
 class GoalsService extends ApiService {
-  GoalsService(super.config, {super.dio, super.policy, super.signer});
+  GoalsService(super.server, {super.dio, super.policy});
 
   static const String path = '/api/goals';
 

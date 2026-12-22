@@ -29,7 +29,7 @@ import 'package:heliolytics/data/services/health/trends_service.dart';
 import 'package:heliolytics/data/services/profile/profile_service.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/modules/day/controllers/day_controller.dart';
-import '../../../support/test_api_config.dart';
+import '../../../support/test_server.dart';
 import '../../../support/display_prefs.dart';
 
 const _today = '2026-11-30';
@@ -1268,7 +1268,7 @@ void main() {
 
   group('demo data', () {
     test('metrics-hr demo file parses through the real service', () async {
-      final service = MetricSeriesService(testApiConfig)
+      final service = MetricSeriesService(testServer())
         ..demo = true
         ..fixtures = _demoBundle('metrics-hr');
 
@@ -1279,7 +1279,7 @@ void main() {
     });
 
     test('activities demo file parses through the real service', () async {
-      final service = ActivitiesService(testApiConfig)
+      final service = ActivitiesService(testServer())
         ..demo = true
         ..fixtures = _demoBundle('activities');
 
@@ -1302,13 +1302,13 @@ void main() {
       when(
         () => mocks.notesService.fetchDay(todayDayKey()),
       ).thenAnswer((_) async => DayNotes(dayKey: todayDayKey()));
-      final demoMetrics = DailyMetricsService(testApiConfig)
+      final demoMetrics = DailyMetricsService(testServer())
         ..demo = true
         ..fixtures = _demoBundle('daily-metrics');
-      final demoActivities = ActivitiesService(testApiConfig)
+      final demoActivities = ActivitiesService(testServer())
         ..demo = true
         ..fixtures = _demoBundle('activities');
-      final demoSeries = MetricSeriesService(testApiConfig)
+      final demoSeries = MetricSeriesService(testServer())
         ..demo = true
         ..fixtures = _demoBundle('metrics-hr');
       final controller = DayController(
