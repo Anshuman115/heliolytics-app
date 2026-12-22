@@ -111,6 +111,7 @@ class TrendsView extends GetView<TrendsController> {
                       const TrendsPeriodSkeleton()
                     else
                       _PeriodControl(controller: controller),
+                    if (_showsDay(state)) _DayNav(controller: controller),
                     // The metric body grows with text size and with a live
                     // capsule above the tab bar, so it scrolls instead of
                     // overflowing; it is top aligned, so a short body keeps
@@ -140,6 +141,17 @@ class TrendsView extends GetView<TrendsController> {
       );
     });
   }
+
+  /// Whether the frame shows one day: every Day frame, and a metric without
+  /// long ranges, which keeps its day on any period.
+  bool _showsDay(TrendsScreenState state) =>
+      controller.period.value == TrendPeriod.day ||
+      switch (state) {
+        TrendsScreenState.avgHrDisabled ||
+        TrendsScreenState.efficiencyDisabled ||
+        TrendsScreenState.heartRateTrendUnavailable => true,
+        _ => false,
+      };
 
   String _status(TrendsScreenState state) => switch (state) {
     TrendsScreenState.loading => TrendsCopy.loadingStatus,
@@ -304,6 +316,40 @@ class _Arrow extends StatelessWidget {
         ),
         child: Icon(icon, size: TdSize.sp14, color: td.mut),
       ),
+    );
+  }
+}
+
+/// The day every Day frame shows, between the arrows that move it.
+class _DayNav extends StatelessWidget {
+  const _DayNav({required this.controller});
+
+  final TrendsController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final td = context.td;
+    final today = controller.isToday;
+    final stamp = TrendsCopy.dayStamp(controller.dayKey.value);
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        _Arrow(icon: TdIcons.chevronLeft, onTap: controller.previousDay),
+        Text(
+          today ? 'TODAY' : stamp,
+          style: TextStyle(
+            fontFamily: TdFont.fontSans,
+            fontSize: TdSize.fsLabel,
+            fontWeight: TdWeight.fwBold,
+            color: td.ink,
+            letterSpacing: 1,
+          ),
+        ),
+        Opacity(
+          opacity: today ? 0.35 : 1,
+          child: _Arrow(icon: TdIcons.chevronRight, onTap: controller.nextDay),
+        ),
+      ],
     );
   }
 }

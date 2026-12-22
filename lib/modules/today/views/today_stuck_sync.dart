@@ -57,40 +57,34 @@ class TodayStuckTopBar extends StatelessWidget {
               color: td.ink,
             ),
           ),
-          Row(
-            spacing: TdSize.sp12,
-            children: [
-              Icon(TdIcons.bell, size: 17, color: td.ink),
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: onOpenStrap,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: TdSize.sp6,
-                  children: [
-                    if (visual.icon != null)
-                      Icon(visual.icon, size: TdSize.sp14, color: visual.color)
-                    else
-                      Container(
-                        width: TdSize.sp8,
-                        height: TdSize.sp8,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: visual.color,
-                        ),
-                      ),
-                    Text(
-                      visual.label,
-                      style: todaySans(
-                        size: TdSize.fsLabel,
-                        weight: TdWeight.fwMedium,
-                        color: td.ink,
-                      ),
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onOpenStrap,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: TdSize.sp6,
+              children: [
+                if (visual.icon != null)
+                  Icon(visual.icon, size: TdSize.sp18, color: visual.color)
+                else
+                  Container(
+                    width: TdSize.sp8,
+                    height: TdSize.sp8,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: visual.color,
                     ),
-                  ],
+                  ),
+                Text(
+                  visual.label,
+                  style: todaySans(
+                    size: TdSize.fsLabel,
+                    weight: TdWeight.fwMedium,
+                    color: td.ink,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),
@@ -137,15 +131,17 @@ _ChipVisual _chipVisualFor(
     TodayStrapChipState.connected => _ChipVisual(
       TodayCopy.percent(battery),
       td.ink,
+      icon: TdIcons.batteryFor(battery),
     ),
     TodayStrapChipState.lowBattery => _ChipVisual(
       TodayCopy.percent(battery),
       td.ac,
+      icon: TdIcons.batteryFor(battery),
     ),
     TodayStrapChipState.charging => _ChipVisual(
       TodayCopy.chargingPercent(battery),
       td.acx,
-      icon: TdIcons.zap,
+      icon: TdIcons.batteryCharging,
     ),
     TodayStrapChipState.batteryUnknown => _ChipVisual(
       'Connected',

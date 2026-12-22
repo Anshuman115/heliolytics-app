@@ -304,6 +304,33 @@ class TrendsService {
     return stages.where((stage) => stage.kind == SleepStageKind.awake).length;
   }
 
+  /// The night from its session alone, without the 30-day comparison and the
+  /// sleep stress. It shares [sleepDay]'s own request for the session, so a
+  /// page can draw it first. Null when the night has no main session.
+  Future<SleepDaySummary?> sleepSession(String dayKey) async {
+    final sleepDay = await _sleep.fetchDay(dayKey);
+    final main = sleepDay?.main;
+    if (sleepDay == null || main == null) return null;
+    return SleepDaySummary(
+      dayKey: dayKey,
+      score: main.score,
+      totalMins: main.totalMins,
+      awakeMins: main.stagesTruncated ? null : main.wakeMins,
+      wakeEvents: wakeEventsOf(main),
+      naps: sleepDay.naps.length,
+      napSessions: sleepDay.naps,
+      mainSession: main,
+      deepMins: main.deepMins,
+      remMins: main.remMins,
+      lightMins: main.lightMins,
+      startedAt: main.startedAt,
+      endedAt: main.endedAt,
+      stagesTruncated: main.stagesTruncated,
+      stages: main.stages,
+      sleepStress: const StressZoneBreakdown.empty(),
+    );
+  }
+
   /// The Sleep day and Stages partial frames.
   Future<SleepDaySummary> sleepDay(String dayKey) async {
     final previousKey = shiftDayKey(dayKey, -1);

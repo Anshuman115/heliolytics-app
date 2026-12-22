@@ -150,6 +150,7 @@ class NightController extends GetxController {
       unawaited(
         _trends.sleepDay(dayKey).then(read.complete, onError: read.fail),
       );
+      unawaited(_showSession(generation));
       final night = await read.future;
       if (generation != _generation) return;
       if (night.mainSession == null) {
@@ -166,6 +167,20 @@ class NightController extends GetxController {
     } finally {
       read.cancel();
       await notes;
+    }
+  }
+
+  /// Draws the night from its session while the slower reads are still out.
+  /// The full read then replaces it, and reports any failure itself.
+  Future<void> _showSession(int generation) async {
+    try {
+      final night = await _trends.sleepSession(dayKey);
+      if (night == null || generation != _generation) return;
+      if (status.value != LoadStatus.loading) return;
+      summary.value = night;
+      status.value = LoadStatus.ready;
+    } catch (_) {
+      return;
     }
   }
 

@@ -43,7 +43,17 @@ class SyncKindsView extends GetView<SyncKindsController> {
                   onAction: controller.retry,
                 ),
               _HeroRow(controller: controller),
-              _KindsCard(controller: controller),
+              if (controller.uploading)
+                Text(
+                  SyncKindsCopy.uploadingNote,
+                  style: TextStyle(
+                    fontFamily: TdFont.fontSans,
+                    fontSize: TdSize.fsBody,
+                    color: context.td.mut,
+                    height: 1.4,
+                  ),
+                ),
+              if (!controller.resending) _KindsCard(controller: controller),
             ],
           ),
         ),
@@ -63,10 +73,14 @@ class _HeroRow extends StatelessWidget {
     final colors = context.td;
     final state = controller.state;
     final kinds = controller.kinds;
-    final size = state == SyncKindsPageState.failed
+    final uploading = controller.uploading;
+    final size = uploading
+        ? TdSize.fsNum36
+        : state == SyncKindsPageState.failed
         ? TdSize.fsNum52
         : TdSize.fsNum60;
     final chip = switch (state) {
+      SyncKindsPageState.progress when uploading => null,
       SyncKindsPageState.progress => TdPill(
         label: SyncKindsCopy.pullingChip(kinds.current),
         icon: TdIcons.refreshCw,
@@ -82,7 +96,7 @@ class _HeroRow extends StatelessWidget {
       spacing: TdSize.sp10,
       children: [
         Text(
-          SyncKindsCopy.heroCount(kinds),
+          uploading ? SyncKindsCopy.uploading : SyncKindsCopy.heroCount(kinds),
           maxLines: 1,
           style: TextStyle(
             fontFamily: TdFont.fontSans,

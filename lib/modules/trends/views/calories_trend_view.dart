@@ -78,16 +78,6 @@ class CaloriesTrendView extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.end,
           spacing: TdSize.sp4,
           children: [
-            Text(
-              _dayLabel(controller.dayKey.value),
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsXs,
-                fontWeight: TdWeight.fwRegular,
-                color: td.mut,
-                letterSpacing: 1.2,
-              ),
-            ),
             if (loaded)
               Container(
                 padding: const EdgeInsets.symmetric(
@@ -368,11 +358,6 @@ class CaloriesTrendView extends StatelessWidget {
       count++;
     }
     return count == 0 ? null : sum / count;
-  }
-
-  String _dayLabel(String dayKey) {
-    final date = DateFormat('EEE d MMM').format(dayKeyToDate(dayKey));
-    return '‹ ${date.toUpperCase()} ›';
   }
 
   String _shortDate(String dayKey) =>

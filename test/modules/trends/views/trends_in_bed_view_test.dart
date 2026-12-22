@@ -25,7 +25,7 @@ void main() {
     await _pump(tester, TrendPeriod.day);
 
     expect(find.text('TIME IN BED · LAST NIGHT'), findsOneWidget);
-    expect(find.text('‹ MON 30 NOV ›'), findsOneWidget);
+    expect(find.text('TODAY'), findsOneWidget);
     expect(find.text('8.2'), findsOneWidget);
     expect(find.text('95%'), findsNWidgets(2));
     expect(find.text('VS 30-DAY AVERAGE'), findsOneWidget);

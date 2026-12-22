@@ -812,6 +812,14 @@ class TrendsController extends GetxController {
 
   void hideInfoSheet() => infoSheet.value = false;
 
+  Future<void> previousDay() => selectDay(shiftDayKey(dayKey.value, -1));
+
+  /// Moves the page one day forward. Today has no next day, so it stays.
+  Future<void> nextDay() async {
+    if (isToday) return;
+    await selectDay(shiftDayKey(dayKey.value, 1));
+  }
+
   Future<void> selectDay(String value) async {
     if (dayKey.value == value) return;
     dayKey.value = value;

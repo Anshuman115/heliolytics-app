@@ -63,6 +63,7 @@ class YouView extends GetView<YouController> {
       kind: TopBarKind.youSettings,
       title: YouCopy.title,
       status: YouCopy.batteryPercent(controller.batteryPercent.value),
+      statusIcon: TdIcons.batteryFor(controller.batteryPercent.value),
       onSettings: () => Get.toNamed<void>(Routes.settings),
     ),
     if (banner != null) banner,

@@ -96,7 +96,7 @@ class _ChipHome extends StatelessWidget {
               )
             else
               TdTopBar(
-                kind: TopBarKind.todayBell,
+                kind: TopBarKind.tab,
                 title: controller.title,
                 status: controller.offline
                     ? TodayCopy.offline

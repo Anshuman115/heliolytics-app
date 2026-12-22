@@ -26,7 +26,7 @@ void main() {
     await _pump(tester, TrendPeriod.day);
 
     expect(find.text('SLEEP · LAST NIGHT'), findsOneWidget);
-    expect(find.text('‹ MON 30 NOV ›'), findsOneWidget);
+    expect(find.text('TODAY'), findsOneWidget);
     expect(find.text('7.8'), findsOneWidget);
     expect(find.text('86 score'), findsOneWidget);
     expect(find.text('VS 30-DAY AVERAGE'), findsOneWidget);

@@ -148,6 +148,7 @@ class StrapBatteryHero extends StatelessWidget {
                       progress: pct,
                       kind: controller.syncKind ?? kinds.current,
                       kinds: kindsHero,
+                      uploading: controller.uploading,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,

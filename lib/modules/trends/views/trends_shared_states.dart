@@ -364,16 +364,6 @@ class _DayCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             spacing: TdSize.sp2,
             children: [
-              Text(
-                _dayLabel(controller.dayKey.value),
-                style: TextStyle(
-                  fontFamily: TdFont.fontSans,
-                  fontSize: TdSize.fsXs,
-                  fontWeight: TdWeight.fwRegular,
-                  letterSpacing: 1.2,
-                  color: td.mut,
-                ),
-              ),
               if (pill != null)
                 TdPill(
                   label: pill,
@@ -814,8 +804,6 @@ String _statText(TrendsMetric metric, double? value) {
   };
   return value.toStringAsFixed(decimals);
 }
-
-String _dayLabel(String dayKey) => '‹ ${TrendsCopy.dayStamp(dayKey)} ›';
 
 String _rangeLabel(TrendsController controller) {
   final format = DateFormat('d MMM');

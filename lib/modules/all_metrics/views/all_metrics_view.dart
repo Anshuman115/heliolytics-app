@@ -362,6 +362,11 @@ class AllMetricsView extends GetView<AllMetricsController> {
                       ),
                     ),
                 ],
+              )
+            else if (controller.filling.value)
+              Text(
+                AllMetricsCopy.onTheWay,
+                style: _sans(TdSize.fsTitleSm, TdWeight.fwRegular, td.dim),
               ),
             Icon(TdIcons.chevronRight, size: 14, color: td.dim),
           ],

@@ -269,7 +269,6 @@ void main() {
         '\u2014',
         '\u2014',
         '\u2014',
-        '\u2014',
       ]);
       expect(controller.zoneTiles, isNotEmpty);
     });

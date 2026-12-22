@@ -57,6 +57,25 @@ void main() {
         expect(find.text('Cancel sync'), findsNothing);
       });
 
+      testWidgets('a resend says it is uploading and counts no kinds', (
+        tester,
+      ) async {
+        await _pump(
+          tester,
+          SyncKindsFixture(
+            runState: const SyncRunSnapshot(
+              phase: SyncPhase.uploading,
+              progressPct: 80,
+            ),
+          ),
+          mode: mode,
+        );
+
+        expect(find.text('Uploading'), findsOneWidget);
+        expect(find.text('0/16'), findsNothing);
+        expect(find.text(SyncKind.values.first.label), findsNothing);
+      });
+
       testWidgets('while a kind pulls it shows its progress and the chip', (
         tester,
       ) async {

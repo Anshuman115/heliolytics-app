@@ -124,7 +124,9 @@ abstract final class StrapCopy {
     int progress = 0,
     SyncKind? kind,
     bool kinds = false,
+    bool uploading = false,
   }) => switch (state) {
+    StrapPageState.syncing when uploading => 'Uploading',
     StrapPageState.syncing when kinds => syncingKind(kind),
     StrapPageState.preparing => preparing,
     StrapPageState.linkDropped || StrapPageState.syncFailed => syncErrorStatus,
@@ -161,7 +163,9 @@ abstract final class StrapCopy {
     bool kinds = false,
     SyncKindsSnapshot? snapshot,
     bool outOfRange = false,
+    bool uploading = false,
   }) => switch (state) {
+    StrapPageState.syncing when uploading => 'sending to your server',
     StrapPageState.connected => 'in range',
     StrapPageState.readyNeverSynced => 'first sync?',
     StrapPageState.batteryUnknown => 'battery not reported',

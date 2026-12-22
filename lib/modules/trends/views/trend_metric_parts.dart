@@ -966,24 +966,20 @@ class TrendRowsCard extends StatelessWidget {
   }
 }
 
-/// The hero card of the Day frames that draw the value, its date and a
-/// status pill: Avg HR, Efficiency and the sleep rows.
+/// The hero card of the Day frames that draw the value and a status pill: Avg
+/// HR, Efficiency and the sleep rows.
 class TrendDayValueCard extends StatelessWidget {
   const TrendDayValueCard({
     super.key,
     required this.caption,
     required this.value,
     required this.unit,
-    required this.dateText,
     this.statusWord,
   });
 
   final String caption;
   final String value;
   final String unit;
-
-  /// The framed day, e.g. `‹ MON 30 NOV ›`.
-  final String dateText;
 
   /// The pill word, e.g. normal or good. No pill is drawn when null.
   final String? statusWord;
@@ -1051,16 +1047,6 @@ class TrendDayValueCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             spacing: TdSize.sp4,
             children: [
-              Text(
-                dateText,
-                style: TextStyle(
-                  fontFamily: TdFont.fontSans,
-                  fontSize: TdSize.fsXs,
-                  fontWeight: TdWeight.fwRegular,
-                  color: td.mut,
-                  letterSpacing: 1.2,
-                ),
-              ),
               if (word != null)
                 Container(
                   padding: const EdgeInsets.symmetric(

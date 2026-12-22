@@ -25,14 +25,14 @@ void main() {
     await _pump(tester, TrendPeriod.day);
 
     expect(find.text('TRAINING LOAD · TODAY'), findsOneWidget);
-    expect(find.text('‹ MON 30 NOV ›'), findsOneWidget);
+    expect(find.text('TODAY'), findsNWidgets(2));
     expect(find.text('steady'), findsOneWidget);
     expect(find.text('12.4'), findsNWidgets(2));
     expect(find.text('VS 30-DAY AVERAGE'), findsOneWidget);
     expect(find.text('+2.6'), findsOneWidget);
     expect(find.text('TRIMP'), findsNWidgets(2));
     expect(find.text('above your month'), findsOneWidget);
-    expect(find.text('TODAY'), findsOneWidget);
+    expect(find.text('TODAY'), findsNWidgets(2));
     expect(find.text('Steps'), findsOneWidget);
     expect(find.text('11,240'), findsOneWidget);
     expect(find.text('Zones 1-3'), findsOneWidget);

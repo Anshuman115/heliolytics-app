@@ -130,6 +130,11 @@ abstract final class TrendsCopy {
   static String dayName(TrendsController controller) =>
       controller.isToday ? 'TODAY' : dayStamp(controller.dayKey.value);
 
+  /// The night a Day frame shows: last night on the current IST day, else the
+  /// night of the day it is on.
+  static String nightName(TrendsController controller) =>
+      controller.isToday ? 'Last night' : 'That night';
+
   static String dayCaption(String label, TrendsController controller) =>
       '$label · ${dayName(controller)}';
 

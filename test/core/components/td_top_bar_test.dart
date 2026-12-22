@@ -16,7 +16,7 @@ Widget _host(Widget child) => MaterialApp(
 
 void main() {
   group('TdTopBar', () {
-    testWidgets('today edit bell, tag and edit report taps', (tester) async {
+    testWidgets('the Today pill and Edit report taps', (tester) async {
       final calls = <String>[];
       await tester.pumpWidget(
         _host(
@@ -27,19 +27,17 @@ void main() {
               title: 'Mon 30 Nov',
               status: 'Offline',
               statusMuted: true,
-              onBell: () => calls.add('bell'),
-              onTag: () => calls.add('tag'),
+              onToday: () => calls.add('today'),
               onEdit: () => calls.add('edit'),
             ),
           ),
         ),
       );
 
-      await tester.tap(find.byIcon(TdIcons.bell));
-      await tester.tap(find.text('+ tag'));
+      await tester.tap(find.text('Today'));
       await tester.tap(find.text('Edit'));
 
-      expect(calls, ['bell', 'tag', 'edit']);
+      expect(calls, ['today', 'edit']);
     });
 
     testWidgets('the Trends entries are drawn only with their callbacks', (
@@ -96,7 +94,7 @@ void main() {
             width: 328,
             child: Builder(
               builder: (context) => TdTopBar(
-                kind: TopBarKind.todayBell,
+                kind: TopBarKind.tab,
                 title: 'Mon 30 Nov',
                 status: 'Offline',
                 statusColor: context.td.acx,
@@ -121,40 +119,21 @@ void main() {
     });
   });
 
-  componentGolden('td_top_bar', {
-    'kind-tab': () => _bar(TopBarKind.tab, 'Mon 30 Nov', '84%'),
-    'kind-today': () => _bar(TopBarKind.today, 'Mon 30 Nov', '84%'),
-    'kind-trends': () => _bar(TopBarKind.trends, 'Trends', '30 days'),
-    'kind-trends-entries': () =>
-        _bar(TopBarKind.trendsEntries, 'Trends', '30 days'),
-    'kind-today-bell': () => _bar(TopBarKind.todayBell, 'Mon 30 Nov', '84%'),
-    'kind-day-start': () => _bar(TopBarKind.dayStart, 'Mon 30 Nov', '84%'),
-    'kind-evening-plan': () =>
-        _bar(TopBarKind.eveningPlan, 'Mon 30 Nov', '84%'),
-    'kind-today-edit': () =>
-        _bar(TopBarKind.todayEdit, 'Mon 30 Nov', 'Offline', muted: true),
-    'kind-today-bell-edit': () =>
-        _bar(TopBarKind.todayBellEdit, 'Mon 30 Nov', '…', muted: true),
-    'kind-you-settings': () => _bar(TopBarKind.youSettings, 'You', '84%'),
-  });
-
-  openPencilCaptureTests('top-bar', {
-    'kind-tab': () => _bar(TopBarKind.tab, 'Mon 30 Nov', '84%'),
-    'kind-today': () => _bar(TopBarKind.today, 'Mon 30 Nov', '84%'),
-    'kind-trends': () => _bar(TopBarKind.trends, 'Trends', '30 days'),
-    'kind-trends-entries': () =>
-        _bar(TopBarKind.trendsEntries, 'Trends', '30 days'),
-    'kind-today-bell': () => _bar(TopBarKind.todayBell, 'Mon 30 Nov', '84%'),
-    'kind-day-start': () => _bar(TopBarKind.dayStart, 'Mon 30 Nov', '84%'),
-    'kind-evening-plan': () =>
-        _bar(TopBarKind.eveningPlan, 'Mon 30 Nov', '84%'),
-    'kind-today-edit': () =>
-        _bar(TopBarKind.todayEdit, 'Mon 30 Nov', 'Offline', muted: true),
-    'kind-today-bell-edit': () =>
-        _bar(TopBarKind.todayBellEdit, 'Mon 30 Nov', '…', muted: true),
-    'kind-you-settings': () => _bar(TopBarKind.youSettings, 'You', '84%'),
-  });
+  componentGolden('td_top_bar', _kinds);
+  openPencilCaptureTests('top-bar', _kinds);
 }
+
+final Map<String, Widget Function()> _kinds = {
+  'kind-tab': () => _bar(TopBarKind.tab, 'Mon 30 Nov', '84%'),
+  'kind-trends': () => _bar(TopBarKind.trends, 'Trends', '30 days'),
+  'kind-trends-entries': () =>
+      _bar(TopBarKind.trendsEntries, 'Trends', '30 days'),
+  'kind-day-start': () => _bar(TopBarKind.dayStart, 'Mon 30 Nov', '84%'),
+  'kind-evening-plan': () => _bar(TopBarKind.eveningPlan, 'Mon 30 Nov', '84%'),
+  'kind-today-edit': () =>
+      _bar(TopBarKind.todayEdit, 'Mon 30 Nov', 'Offline', muted: true),
+  'kind-you-settings': () => _bar(TopBarKind.youSettings, 'You', '84%'),
+};
 
 Widget _bar(
   TopBarKind kind,

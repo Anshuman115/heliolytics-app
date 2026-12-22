@@ -71,7 +71,24 @@ abstract final class NightCopy {
 
   static String timelineEnds(String time) => 'Timeline ends $time';
 
-  static String napLength(int mins) => '${mins}m';
+  /// `16:59 – 20:11`, both in the clock the user chose.
+  static String napTimes(String from, String to) => '$from \u2013 $to';
+
+  /// `Light 1h 20m · Deep 40m`, the stages the nap has; null when none.
+  static String? napStages({
+    required int light,
+    required int deep,
+    required int rem,
+    required int awake,
+  }) {
+    final parts = [
+      if (light > 0) 'Light ${duration(light)}',
+      if (deep > 0) 'Deep ${duration(deep)}',
+      if (rem > 0) 'REM ${duration(rem)}',
+      if (awake > 0) 'Awake ${duration(awake)}',
+    ];
+    return parts.isEmpty ? null : parts.join(' \u00b7 ');
+  }
 
   static String count(int value) => value.toString();
 }
