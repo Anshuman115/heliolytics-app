@@ -360,7 +360,7 @@ class TodayActivityRow extends StatelessWidget {
 class TodayEmptyActivities extends StatelessWidget {
   const TodayEmptyActivities({super.key, this.onAdd});
 
-  /// The shell's way into the activity tab; null keeps the chip inert.
+  /// Adds an activity; null draws no Add chip.
   final VoidCallback? onAdd;
 
   @override
@@ -393,7 +393,8 @@ class TodayEmptyActivities extends StatelessWidget {
               ],
             ),
           ),
-          TodayInkChip(label: TodayCopy.add, onTap: onAdd),
+          if (onAdd != null)
+            TodayInkChip(label: TodayCopy.add, onTap: onAdd),
         ],
       ),
     );

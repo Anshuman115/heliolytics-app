@@ -30,6 +30,10 @@ abstract final class LiveGlanceCopy {
 
   static const String retry = 'Retry';
 
+  static const String sending = 'Sending…';
+
+  static const String stillNotSaved = 'Could not send. Check your connection';
+
   /// The value a signal tile shows when the workout has no reading.
   static const String dash = '\u2014';
 

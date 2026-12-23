@@ -728,16 +728,6 @@ class BestsRowsCard extends StatelessWidget {
             onTap: onGoals,
             first: true,
           ),
-          const _Row(
-            icon: TdIcons.calendarDays,
-            label: GoalsAndBestsCopy.lastWeek,
-            value: GoalsAndBestsCopy.recap,
-          ),
-          const _Row(
-            icon: TdIcons.sparkles,
-            label: GoalsAndBestsCopy.celebrations,
-            value: GoalsAndBestsCopy.on,
-          ),
         ],
       ),
     );

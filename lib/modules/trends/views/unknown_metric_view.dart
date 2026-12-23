@@ -41,11 +41,6 @@ class TrendsUnknownMetric extends StatelessWidget {
                 title: TrendsCopy.pageTitle,
                 padding: EdgeInsets.zero,
                 onBack: controller.backToTrends,
-                actions: const [
-                  _Entry(icon: TdIcons.layoutGrid),
-                  _Entry(icon: TdIcons.calendarDays),
-                  _Entry(icon: TdIcons.tags, tile: true),
-                ],
               ),
               Expanded(
                 // Short content still fills and centres; a taller one scrolls
@@ -134,28 +129,6 @@ class TrendsUnknownMetric extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _Entry extends StatelessWidget {
-  const _Entry({required this.icon, this.tile = false});
-
-  final IconData icon;
-  final bool tile;
-
-  @override
-  Widget build(BuildContext context) {
-    final td = context.td;
-    return Container(
-      width: tile ? 28 : 30,
-      height: tile ? 28 : 30,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(tile ? TdSize.rTile : TdSize.rPill),
-      ),
-      child: Icon(icon, size: 16, color: td.ink),
     );
   }
 }

@@ -182,6 +182,7 @@ class TodayController extends GetxController {
     required TodayDayKeyService dayKey,
     required ProfileService profile,
     required CheckInsService checkIns,
+    Stream<void>? goalChanges,
     String? initialDayKey,
     DateTime Function()? now,
   }) : _metrics = metrics,
@@ -199,6 +200,7 @@ class TodayController extends GetxController {
        _dayKey = dayKey,
        _profile = profile,
        _checkIns = checkIns,
+       _goalChanges = goalChanges,
        _now = now ?? DateTime.now {
     _lastToday = todayDayKey(now: _now());
     final start = _validDayKey(initialDayKey) ?? _lastToday;
@@ -250,6 +252,7 @@ class TodayController extends GetxController {
   final TodayDayKeyService _dayKey;
   final ProfileService _profile;
   final CheckInsService _checkIns;
+  final Stream<void>? _goalChanges;
   final DateTime Function() _now;
 
   /// The day key of today when the page last looked; a page on that day
@@ -270,6 +273,7 @@ class TodayController extends GetxController {
   StreamSubscription<String>? _activityChanges;
   StreamSubscription<String>? _checkInChanges;
   StreamSubscription<void>? _profileChanges;
+  StreamSubscription<void>? _goalsSaved;
 
   /// True when a confirmed edit queued one reload for this event-loop turn, so
   /// a write that reports twice does not read the day twice.
@@ -424,6 +428,8 @@ class TodayController extends GetxController {
     _profileChanges = _profile.changes.listen(
       (_) => _scheduleReload(allDays: true),
     );
+    // The step goal is drawn from the steps route, so a saved goal reads again.
+    _goalsSaved = _goalChanges?.listen((_) => _scheduleReload());
     unawaited(load());
   }
 
@@ -442,12 +448,14 @@ class TodayController extends GetxController {
     unawaited(_activityChanges?.cancel());
     unawaited(_checkInChanges?.cancel());
     unawaited(_profileChanges?.cancel());
+    unawaited(_goalsSaved?.cancel());
     super.onClose();
   }
 
   /// Reads the page once more when the connection returns to a page that
   /// shows offline or saved data.
   void _onConnectionRegained() {
+    stillOffline.value = false;
     if (_recovering || !(offline || _missedServer)) return;
     _recovering = true;
     unawaited(load().whenComplete(() => _recovering = false));
@@ -542,6 +550,10 @@ class TodayController extends GetxController {
     });
   }
 
+  /// Counts [load] calls, so a row with its own route reads again with the
+  /// page.
+  final RxInt loadCount = 0.obs;
+
   /// Reads the loaded day and everything its cards draw, in parallel. The
   /// body card and the hand note fail on their own; every other failure shows
   /// the page's failed state.
@@ -552,6 +564,7 @@ class TodayController extends GetxController {
   Future<void> load() async {
     final generation = ++_generation;
     _missedServer = false;
+    loadCount.value++;
     await _cache.bindAccount(_metrics.server.account);
     if (generation != _generation) return;
     final keepValues = _holdsConfirmed(dataDayKey);
@@ -722,14 +735,38 @@ class TodayController extends GetxController {
     wearDay.value = null;
   }
 
+  /// True while the offline banner's Retry reads the day.
+  final RxBool retryingOffline = false.obs;
+
+  /// True when the last offline Retry still found no server.
+  final RxBool stillOffline = false.obs;
+
+  /// Retry on the offline banner: busy until the read ends, and a second tap
+  /// meanwhile does nothing.
+  Future<void> retryOffline() async {
+    if (retryingOffline.value) return;
+    retryingOffline.value = true;
+    stillOffline.value = false;
+    try {
+      await load();
+      stillOffline.value = offline;
+    } finally {
+      retryingOffline.value = false;
+    }
+  }
+
   /// Loads only the body card again after its own failure.
   Future<void> retryBody() async {
+    final generation = _generation;
     bodyStatus.value = TodayBodyStatus.loading;
     normal.value = null;
     try {
-      normal.value = await _cards.normal(displayedDayKey);
+      final read = await _cards.normal(displayedDayKey);
+      if (generation != _generation) return;
+      normal.value = read;
       bodyStatus.value = TodayBodyStatus.ready;
     } catch (error) {
+      if (generation != _generation) return;
       AppLogger.instance.log(
         'Today body retry failed',
         tag: 'today',

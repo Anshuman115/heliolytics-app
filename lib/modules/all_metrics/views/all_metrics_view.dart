@@ -93,7 +93,8 @@ class AllMetricsView extends GetView<AllMetricsController> {
               ],
             ),
           ),
-          if (state != AllMetricsPageState.failedToLoad)
+          if (state != AllMetricsPageState.failedToLoad &&
+              controller.query.value.trim().isEmpty)
             TdTap(
               onTap: controller.toggleAllGroups,
               child: Container(

@@ -25,9 +25,14 @@ class GoalsView extends GetView<GoalsController> {
       final off =
           state == GoalsPageState.outOfRange ||
           state == GoalsPageState.saveFailed;
+      final saving = controller.saving.value;
       // A see-through route has no Scaffold: the Material gives its text the
       // theme's style instead of the debug underline.
-      return Material(
+      // While a save runs, back and the scrim keep the sheet up.
+      return TdSheetScope(
+        open: saving,
+        onClose: null,
+        child: Material(
         type: MaterialType.transparency,
         child: DayTone(
           state: off ? TdDayState.off : TdDayState.on,
@@ -40,7 +45,7 @@ class GoalsView extends GetView<GoalsController> {
                 Positioned.fill(
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
-                    onTap: _cancel,
+                    onTap: saving ? null : _cancel,
                     child: ColoredBox(
                       color: context.td.ink.withValues(alpha: 0.45),
                     ),
@@ -52,13 +57,14 @@ class GoalsView extends GetView<GoalsController> {
                     top: false,
                     child: GoalsSheet(
                       controller: controller,
-                      onCancel: _cancel,
+                      onCancel: saving ? null : _cancel,
                     ),
                   ),
                 ),
               ],
             ],
           ),
+        ),
         ),
       );
     });

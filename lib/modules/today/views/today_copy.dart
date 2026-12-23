@@ -51,6 +51,9 @@ abstract final class TodayCopy {
   static const String uploading = 'Uploading your data';
   static const String swipeHeader = 'Swipe header to change day';
   static const String couldNotSync = "Couldn't sync";
+  static const String couldNotReachStrap = "Couldn't reach the strap";
+  static const String trying = 'Trying…';
+  static const String stillOffline = 'Still offline. Showing your saved day.';
 
   /// `Syncing strap · 61%`.
   static String syncingStrap(int percent) =>
@@ -229,7 +232,7 @@ abstract final class TodayCopy {
   static const String windDown = 'WIND DOWN';
   static const String windDownValue = 'Wind down';
   static const String minuteShort = 'min';
-  static const String toLightsOut = 'to lights out';
+  static const String toWindDown = 'to wind down';
   static const String now = 'Now';
   static const String lightsOutNow = 'Lights out now';
   static const String stressToday = 'STRESS TODAY';

@@ -33,9 +33,11 @@ class StrapAlertController extends GetxController {
     required NudgesService nudges,
     required RxString selectedDay,
     required Rxn<DayNotes> notes,
+    RxInt? reloads,
   }) : _nudges = nudges,
        _selectedDay = selectedDay,
-       _notes = notes;
+       _notes = notes,
+       _reloads = reloads;
 
   /// The hand note slot the row carries; all its states share it.
   static const String noteSlot = 'today.strap-alert';
@@ -43,7 +45,9 @@ class StrapAlertController extends GetxController {
   final NudgesService _nudges;
   final Rxn<DayNotes> _notes;
   final RxString _selectedDay;
+  final RxInt? _reloads;
   Worker? _dayChanged;
+  Worker? _reloaded;
   int _generation = 0;
 
   /// The day the row draws.
@@ -111,21 +115,33 @@ class StrapAlertController extends GetxController {
     _dayChanged = ever<String>(_selectedDay, (_) {
       alerts.clear();
       sheetOpen.value = false;
+      status.value = LoadStatus.loading;
       unawaited(load());
     });
+    final reloads = _reloads;
+    if (reloads != null) {
+      // Today read again (a sync, a pull, a resume). A day change already
+      // reads above and is still loading here.
+      _reloaded = ever<int>(reloads, (_) {
+        if (status.value != LoadStatus.loading) unawaited(load());
+      });
+    }
     unawaited(load());
   }
 
   @override
   void onClose() {
     _dayChanged?.dispose();
+    _reloaded?.dispose();
     super.onClose();
   }
 
-  /// Today already reads the hand note. Only fetch the alerts here.
+  /// Today already reads the hand note. Only fetch the alerts here. A read of
+  /// a day already drawn keeps the row on screen.
   Future<void> load() async {
     final generation = ++_generation;
-    status.value = LoadStatus.loading;
+    final drawn = status.value == LoadStatus.ready;
+    if (!drawn) status.value = LoadStatus.loading;
     try {
       final reply = await _nudges.fetchHealthDay(dayKey, allowFixture: false);
       if (generation != _generation) return;
@@ -139,7 +155,7 @@ class StrapAlertController extends GetxController {
         alerts.clear();
         status.value = LoadStatus.ready;
       } else {
-        status.value = LoadStatus.failed;
+        if (!drawn) status.value = LoadStatus.failed;
         AppLogger.instance.log(
           'Today strap alert failed',
           tag: 'today',
@@ -148,7 +164,7 @@ class StrapAlertController extends GetxController {
       }
     } catch (error) {
       if (generation != _generation) return;
-      status.value = LoadStatus.failed;
+      if (!drawn) status.value = LoadStatus.failed;
       AppLogger.instance.log(
         'Today strap alert failed',
         tag: 'today',

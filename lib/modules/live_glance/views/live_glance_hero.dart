@@ -280,7 +280,9 @@ class LiveGlanceHero extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  LiveGlanceCopy.notSavedCheck,
+                  controller.retryFailed.value
+                      ? LiveGlanceCopy.stillNotSaved
+                      : LiveGlanceCopy.notSavedCheck,
                   style: TextStyle(
                     fontFamily: TdFont.fontSans,
                     fontSize: TdSize.fsCaption,
@@ -291,9 +293,11 @@ class LiveGlanceHero extends StatelessWidget {
             ),
           ),
           TdPill(
-            label: LiveGlanceCopy.retry,
+            label: controller.retrying.value
+                ? LiveGlanceCopy.sending
+                : LiveGlanceCopy.retry,
             size: PillSize.compact,
-            onTap: controller.retry,
+            onTap: controller.retrying.value ? null : controller.retry,
           ),
         ],
       ),

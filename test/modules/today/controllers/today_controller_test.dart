@@ -11,6 +11,7 @@ import 'package:heliolytics/core/utils/stress_zones.dart';
 import 'package:heliolytics/data/models/day_bundle.dart';
 import 'package:heliolytics/data/models/day_metric.dart';
 import 'package:heliolytics/data/models/day_notes.dart';
+import 'package:heliolytics/data/models/steps.dart';
 import 'package:heliolytics/data/models/deleted_sleep.dart';
 import 'package:heliolytics/data/models/readiness_components.dart';
 import 'package:heliolytics/data/models/sleep_day.dart';
@@ -2901,5 +2902,40 @@ void main() {
         expect(controller.bluetoothPromptOpen.value, isFalse);
       });
     });
+  });
+
+  test('a saved goal reads the step goal again', () async {
+    final fixture = TodayFixture()
+      ..goalChanges = StreamController<void>.broadcast();
+    addTearDown(fixture.goalChanges!.close);
+    final controller = fixture.put()..onInit();
+    addTearDown(controller.onClose);
+    await pumpEventQueue();
+    expect(controller.stepsGoal, 8000);
+
+    fixture.stepsDay = const StepsDay(dayKey: todayKey, goal: 12000);
+    fixture.goalChanges!.add(null);
+    await pumpEventQueue();
+
+    expect(controller.stepsGoal, 12000);
+  });
+
+  test('a late body retry does not replace the next day', () async {
+    final fixture = TodayFixture()..bodyFail = true;
+    final controller = fixture.put()..onInit();
+    addTearDown(controller.onClose);
+    await pumpEventQueue();
+    final late_ = Completer<YourNormal>();
+    fixture.bodyCompleter = late_;
+    final retry = controller.retryBody();
+    fixture
+      ..bodyCompleter = null
+      ..bodyFail = false;
+    await controller.selectDay(shiftDayKey(todayKey, -1));
+
+    late_.completeError(StateError('old day failed'));
+    await retry;
+
+    expect(controller.bodyStatus.value, TodayBodyStatus.ready);
   });
 }

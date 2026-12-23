@@ -66,7 +66,8 @@ class _HelioShellState extends State<HelioShell> {
           return PopScope(
             canPop: selected == NavTab.today,
             onPopInvokedWithResult: (didPop, _) {
-              if (!didPop) _nav.go(NavTab.today);
+              // Back closes a sheet the tab draws before it leaves the tab.
+              if (!didPop && !_nav.closeTabSheet()) _nav.go(NavTab.today);
             },
             child: SafeArea(
               top: true,

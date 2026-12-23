@@ -9,6 +9,8 @@ import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/nudges.dart';
+import 'package:heliolytics/data/models/trend_summaries.dart';
+import 'package:heliolytics/routes/app_routes.dart';
 import 'package:heliolytics/modules/shell/controllers/shell_nav_controller.dart';
 import 'package:heliolytics/modules/today/controllers/strap_alert_controller.dart';
 import 'package:heliolytics/modules/today/views/strap_alert_copy.dart';
@@ -251,7 +253,13 @@ class _AllAlertsSheet extends StatelessWidget {
               child: Column(
                 children: [
                   for (final alert in controller.alerts)
-                    _AlertRow(alert: alert, onTap: () => _open(alert)),
+                    _AlertRow(
+                      alert: alert,
+                      // A row that leads nowhere draws no chevron.
+                      onTap: onOpenAlert == null && alert.link?.metric == null
+                          ? null
+                          : () => _open(alert),
+                    ),
                 ],
               ),
             ),
@@ -266,7 +274,10 @@ class _AllAlertsSheet extends StatelessWidget {
                   kind: ButtonKind.secondary,
                   height: TdSize.sp40 + TdSize.sp4,
                   radius: TdSize.rXl,
-                  onPressed: () {},
+                  onPressed: () {
+                    controller.closeSheet();
+                    Get.toNamed<void>(Routes.bandAlerts);
+                  },
                 ),
               ),
               SizedBox(
@@ -291,14 +302,13 @@ class _AllAlertsSheet extends StatelessWidget {
       callback(alert);
       return;
     }
-    final link = alert.link;
-    final metric = link?.metric;
-    if (metric == null) return;
+    final link = alert.link!;
     controller.closeSheet();
     Get.find<ShellNavController>().open(
       NavTab.trends,
-      metric: metric,
-      dayKey: link?.dayKey ?? controller.dayKey,
+      metric: link.metric,
+      dayKey: link.dayKey ?? controller.dayKey,
+      period: TrendPeriod.day,
     );
   }
 }
@@ -313,7 +323,7 @@ class _AlertRow extends StatelessWidget {
   static const double _tile = 30;
 
   final Nudge alert;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -367,11 +377,12 @@ class _AlertRow extends StatelessWidget {
                 ],
               ),
             ),
-            Icon(
-              TdIcons.chevronRight,
-              size: TdSize.sp14 + TdSize.sp1,
-              color: td.mut,
-            ),
+            if (onTap != null)
+              Icon(
+                TdIcons.chevronRight,
+                size: TdSize.sp14 + TdSize.sp1,
+                color: td.mut,
+              ),
           ],
         ),
       ),

@@ -37,6 +37,7 @@ import 'package:heliolytics/modules/today/views/today_parts.dart';
 import 'package:heliolytics/modules/today/views/today_sleep_steps.dart';
 import 'package:heliolytics/modules/today/views/today_strap_alert.dart';
 import 'package:heliolytics/modules/today/views/today_stress_card.dart';
+import 'package:heliolytics/data/models/edit_workout_request.dart';
 import 'package:heliolytics/modules/today/views/today_copy.dart';
 import 'package:heliolytics/modules/today/views/today_overlays.dart';
 import 'package:heliolytics/modules/today/views/today_view.dart';
@@ -405,13 +406,13 @@ void main() {
     expect((dot.decoration! as BoxDecoration).color, warning);
   });
 
-  testWidgets('the wind down counts down to lights out', (tester) async {
+  testWidgets('the countdown is to the wind down', (tester) async {
     await _pump(tester, openPencilEveningWindDownSoon());
 
     expect(find.text('WIND DOWN'), findsOneWidget);
     expect(find.text('35'), findsOneWidget);
     expect(find.text('min'), findsOneWidget);
-    expect(find.text('to lights out'), findsOneWidget);
+    expect(find.text('to wind down'), findsOneWidget);
     expect(find.text('Lights out 22:45'), findsOneWidget);
     expect(find.text('wind down'), findsOneWidget);
     expect(find.text('STRESS TODAY'), findsOneWidget);
@@ -480,7 +481,7 @@ void main() {
     expect(find.text('No day data yet.'), findsOneWidget);
     expect(find.text('Plan'), findsOneWidget);
     expect(find.text('No data yet'), findsNothing);
-    expect(find.text('Sync now'), findsNothing);
+    expect(find.text('Sync now'), findsOneWidget);
   });
 
   testWidgets('the evening offline frame shows the saved plan', (tester) async {
@@ -671,7 +672,7 @@ void main() {
   });
 
   testWidgets('a day without a workout offers to add one', (tester) async {
-    await _pump(tester, openPencilNoActivities());
+    await _pump(tester, openPencilNoActivities(), onOpenActivity: () {});
 
     expect(find.text('DAY'), findsOneWidget);
     expect(find.text('No activities'), findsOneWidget);
@@ -1632,5 +1633,163 @@ void main() {
       );
       expect(find.byType(YourWeekCard), findsNothing);
     });
+  });
+
+  testWidgets('a sync that fails on an empty day says so', (tester) async {
+    final fixture = openPencilNoData();
+    await _pump(tester, fixture);
+    when(() => fixture.sync.manualSync()).thenThrow(StateError('strap gone'));
+
+    await tester.tap(find.text(TodayCopy.syncNow));
+    await tester.pumpAndSettle();
+
+    expect(find.text(TodayCopy.couldNotSync), findsOneWidget);
+    expect(find.text(TodayCopy.retryAction), findsOneWidget);
+  });
+
+  testWidgets('offline Retry shows it is trying, then that it is offline', (
+    tester,
+  ) async {
+    final fixture = openPencilOffline();
+    await _pump(tester, fixture);
+    final reply = Completer<DayMetric?>();
+    when(() => fixture.metrics.fetchDay(any())).thenAnswer((_) => reply.future);
+
+    await tester.tap(find.text(TodayCopy.retryAction));
+    await tester.pump();
+    expect(find.text(TodayCopy.trying), findsOneWidget);
+    await tester.tap(find.text(TodayCopy.trying));
+    await tester.pump();
+
+    reply.complete(dayMetric(todayKey));
+    await tester.pumpAndSettle();
+    expect(find.text(TodayCopy.stillOffline), findsOneWidget);
+    expect(find.text(TodayCopy.retryAction), findsOneWidget);
+  });
+
+  testWidgets('a past day that failed to load offers Today', (tester) async {
+    final fixture = openPencilFailedToLoad()
+      ..initialDayKey = shiftDayKey(todayKey, -1);
+    await _pump(tester, fixture);
+
+    // The nav tab reads Today too; the pill is the first, in the top bar.
+    await tester.tap(find.text('Today').first);
+    await tester.pumpAndSettle();
+
+    expect(fixture.controller.selectedDayKey.value, todayKey);
+  });
+
+  testWidgets('an evening without day data syncs by button and by pull', (
+    tester,
+  ) async {
+    final fixture = openPencilEveningNoData();
+    await _pump(tester, fixture);
+
+    await tester.tap(find.text(TodayCopy.syncNow));
+    await tester.pumpAndSettle();
+    await tester.drag(find.text('Quiet tonight'), const Offset(0, 300));
+    await tester.pumpAndSettle();
+
+    verify(() => fixture.sync.manualSync()).called(2);
+  });
+
+  testWidgets('Add on an empty past day adds a workout to that day', (
+    tester,
+  ) async {
+    final fixture = openPencilPastDay()..activities = [];
+    var started = false;
+    Object? request;
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 2000);
+    addTearDown(tester.view.reset);
+    Get.put(fixture.put());
+    addTearDown(() => Get.delete<TodayController>(force: true));
+    await tester.pumpWidget(
+      GetMaterialApp(
+        initialRoute: '/',
+        getPages: [
+          GetPage<void>(
+            name: '/',
+            page: () => themed(
+              TdMode.light,
+              TdDayState.on,
+              TodayView(onOpenActivity: () => started = true),
+            ),
+          ),
+          GetPage<void>(
+            name: Routes.editWorkout,
+            page: () {
+              request = Get.arguments;
+              return const SizedBox();
+            },
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(TodayCopy.add));
+    await tester.pumpAndSettle();
+
+    expect(started, isFalse);
+    expect(
+      (request! as EditWorkoutRequest).dayKey,
+      fixture.controller.displayedDayKey,
+    );
+  });
+
+  testWidgets('a tap outside the calendar closes it', (tester) async {
+    final fixture = openPencilCalendarSheet();
+    await _pump(tester, fixture);
+
+    await tester.tapAt(const Offset(180, 60));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(TodayCalendarSheet), findsNothing);
+  });
+
+  testWidgets('Back closes the alerts sheet, not the app', (tester) async {
+    final fixture = openPencilGoodMorning();
+    Get.put(fixture.put());
+    addTearDown(() => Get.delete<TodayController>(force: true));
+    final nudges = MockNudges();
+    when(() => nudges.fetchHealthDay(any(), allowFixture: false)).thenAnswer(
+      (_) async => Nudges(
+        items: [Nudge(id: 'n', type: 'highStress', at: istAt(11, 0), value: 82)],
+      ),
+    );
+    final alerts = Get.put(
+      StrapAlertController(
+        nudges: nudges,
+        notes: fixture.controller.dayNotes,
+        selectedDay: fixture.controller.selectedDayKey,
+      ),
+    );
+    addTearDown(() => Get.delete<StrapAlertController>(force: true));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: themed(TdMode.light, TdDayState.on, const TodayView()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    alerts.openSheet();
+    await tester.pumpAndSettle();
+    expect(find.text(StrapAlertCopy.done), findsOneWidget);
+
+    await _systemBack(tester);
+
+    expect(find.text(StrapAlertCopy.done), findsNothing);
+    expect(find.byType(TodayView), findsOneWidget);
+  });
+
+  testWidgets('a running workout stays reachable on a stale day', (
+    tester,
+  ) async {
+    final fixture = openPencilStale()
+      ..liveGlance = LiveGlanceFixture.create(recording: glanceRecording());
+    await _pump(tester, fixture);
+    addTearDown(fixture.liveGlance!.dispose);
+
+    expect(find.text('Run \u00b7 24:36'), findsOneWidget);
   });
 }

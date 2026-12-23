@@ -44,7 +44,13 @@ class BadgesView extends GetView<BadgesController> {
     return Obx(() {
       final state = controller.state;
       // The sheets sit outside TdScreen's Scaffold: the Material gives their text the theme's style instead of the debug underline.
-      return Material(
+      final sheet =
+          state == BadgesPageState.badgeSheet ||
+          state == BadgesPageState.lockedSheet;
+      return TdSheetScope(
+        open: sheet,
+        onClose: controller.closeSheet,
+        child: Material(
         type: MaterialType.transparency,
         child: Stack(
           fit: StackFit.expand,
@@ -55,20 +61,19 @@ class BadgesView extends GetView<BadgesController> {
                 child: TdBackBar(
                   title: BadgesCopy.title,
                   padding: EdgeInsets.zero,
-                  actions: [TdIconButton(icon: TdIcons.info, iconSize: 17)],
                 ),
               ),
               padding: TdScreen.screenPadding.copyWith(top: 0),
               bottom: _bottom(context, state),
               child: _body(state),
             ),
-            if (state == BadgesPageState.badgeSheet ||
-                state == BadgesPageState.lockedSheet)
+            if (sheet)
               _BadgeSheet(
                 badge: controller.openBadgeValue!,
                 onClose: controller.closeSheet,
               ),
           ],
+        ),
         ),
       );
     });

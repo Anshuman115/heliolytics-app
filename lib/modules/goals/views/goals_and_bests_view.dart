@@ -26,7 +26,12 @@ class GoalsAndBestsView extends GetView<GoalsAndBestsController> {
           state == GoalsAndBestsPageState.offline;
       final note = _note(state);
       // The sheets sit outside TdScreen's Scaffold: the Material gives their text the theme's style instead of the debug underline.
-      return Material(
+      final about = state == GoalsAndBestsPageState.aboutSheet;
+      final best = controller.bestSheetKind.value != null;
+      return TdSheetScope(
+        open: about || best,
+        onClose: best ? controller.closeBest : controller.closeInfo,
+        child: Material(
         type: MaterialType.transparency,
         child: DayTone(
           state: off ? TdDayState.off : TdDayState.on,
@@ -59,12 +64,11 @@ class GoalsAndBestsView extends GetView<GoalsAndBestsController> {
                   children: _body(state),
                 ),
               ),
-              if (state == GoalsAndBestsPageState.aboutSheet)
-                BestsAboutSheet(onClose: controller.closeInfo),
-              if (controller.bestSheetKind.value != null)
-                BestSheet(controller: controller),
+              if (about) BestsAboutSheet(onClose: controller.closeInfo),
+              if (best) BestSheet(controller: controller),
             ],
           ),
+        ),
         ),
       );
     });

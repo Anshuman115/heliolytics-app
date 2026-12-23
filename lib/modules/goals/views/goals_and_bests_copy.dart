@@ -20,10 +20,6 @@ abstract final class GoalsAndBestsCopy {
   static const String allBadges = 'All badges';
 
   static const String goals = 'Goals';
-  static const String lastWeek = 'Last week';
-  static const String recap = 'Recap';
-  static const String celebrations = 'Celebrations';
-  static const String on = 'On';
   static const String notSet = 'Not set';
 
   static const String noteEmpty = 'everything to go for';

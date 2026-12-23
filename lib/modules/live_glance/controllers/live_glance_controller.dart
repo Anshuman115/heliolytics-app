@@ -193,8 +193,25 @@ class LiveGlanceController extends GetxController {
     await _recorder.stopAtStill();
   }
 
-  /// Sends the finished session again after a failed upload.
-  Future<void> retry() => _recorder.retryUpload();
+  /// True while Retry sends the finished session.
+  final RxBool retrying = false.obs;
+
+  /// True when the last Retry ran and the workout is still not saved.
+  final RxBool retryFailed = false.obs;
+
+  /// Sends the finished session again after a failed upload. A second tap
+  /// while it sends does nothing.
+  Future<void> retry() async {
+    if (retrying.value) return;
+    retrying.value = true;
+    retryFailed.value = false;
+    try {
+      await _recorder.retryUpload();
+      retryFailed.value = notSaved;
+    } finally {
+      retrying.value = false;
+    }
+  }
 
   /// Keeps the workout going after the still question.
   void keepGoing() => _recorder.dismissStill();

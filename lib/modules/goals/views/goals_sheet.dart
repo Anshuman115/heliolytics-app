@@ -21,7 +21,8 @@ class GoalsSheet extends StatelessWidget {
   });
 
   final GoalsController controller;
-  final VoidCallback onCancel;
+  /// Null while a save runs, so Cancel cannot pretend to stop it.
+  final VoidCallback? onCancel;
 
   @override
   Widget build(BuildContext context) {
@@ -405,6 +406,12 @@ class _GoalEditorState extends State<_GoalEditor> {
   final TextEditingController _field = TextEditingController();
   bool _typing = false;
 
+  /// Swaps the large value for the typed field, on the current value.
+  void _type(int? value) {
+    if (value != null) _setField(value);
+    setState(() => _typing = true);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -481,6 +488,7 @@ class _GoalEditorState extends State<_GoalEditor> {
             _TypedField(
               kind: kind,
               field: _field,
+              autofocus: _typing,
               onChanged: (text) {
                 final digits = text.replaceAll(RegExp(r'[^0-9]'), '');
                 if (digits.isEmpty) return;
@@ -496,6 +504,7 @@ class _GoalEditorState extends State<_GoalEditor> {
             _BigStepper(
               value: value == null ? '' : GoalsCopy.value(kind, value),
               onStep: (direction) => controller.step(kind, direction),
+              onType: () => _type(value),
             ),
             if (limit != null && value != null)
               _RangeScale(kind: kind, value: value, limit: limit),
@@ -548,7 +557,10 @@ class _TypedField extends StatelessWidget {
     required this.field,
     required this.onChanged,
     required this.onTap,
+    required this.autofocus,
   });
+
+  final bool autofocus;
 
   final GoalKind kind;
   final TextEditingController field;
@@ -575,6 +587,7 @@ class _TypedField extends StatelessWidget {
                 type: MaterialType.transparency,
                 child: TextField(
                   controller: field,
+                  autofocus: autofocus,
                   onChanged: onChanged,
                   keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -612,10 +625,15 @@ class _TypedField extends StatelessWidget {
 }
 
 class _BigStepper extends StatelessWidget {
-  const _BigStepper({required this.value, required this.onStep});
+  const _BigStepper({
+    required this.value,
+    required this.onStep,
+    required this.onType,
+  });
 
   final String value;
   final void Function(int direction) onStep;
+  final VoidCallback onType;
 
   @override
   Widget build(BuildContext context) {
@@ -626,16 +644,19 @@ class _BigStepper extends StatelessWidget {
         children: [
           _BigStep(icon: TdIcons.minus, onTap: () => onStep(-1)),
           Expanded(
-            child: Text(
-              value,
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsDisplayXs,
-                fontWeight: TdWeight.fwBold,
-                color: colors.ink,
-                height: 51 / TdSize.fsDisplayXs,
+            child: TdTap(
+              onTap: onType,
+              child: Text(
+                value,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                style: TextStyle(
+                  fontFamily: TdFont.fontSans,
+                  fontSize: TdSize.fsDisplayXs,
+                  fontWeight: TdWeight.fwBold,
+                  color: colors.ink,
+                  height: 51 / TdSize.fsDisplayXs,
+                ),
               ),
             ),
           ),

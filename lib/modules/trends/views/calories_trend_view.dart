@@ -177,7 +177,7 @@ class CaloriesTrendView extends StatelessWidget {
             spacing: TdSize.sp6,
             children: [
               _rangeHero(context, trend, sixMonths),
-              _rangeNav(context, trend),
+              TrendPeriodNav(label: trend == null ? '' : _rangeLabel(trend)),
               SizedBox(
                 height: 112,
                 child: _barChart(context, trend, sixMonths),
@@ -292,49 +292,6 @@ class CaloriesTrendView extends StatelessWidget {
       gap: controller.period.value == TrendPeriod.month
           ? TdSize.sp3
           : TdSize.sp6,
-    );
-  }
-
-  Widget _rangeNav(BuildContext context, MetricTrendSummary? trend) {
-    final td = context.td;
-    final arrow = Container(
-      width: TdSize.sp26,
-      height: TdSize.sp26,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: td.well,
-        borderRadius: BorderRadius.circular(TdSize.rToggle),
-      ),
-      child: Icon(TdIcons.chevronLeft, size: TdSize.sp14, color: td.mut),
-    );
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        arrow,
-        Flexible(
-          child: Text(
-            trend == null ? '' : _rangeLabel(trend),
-            maxLines: 1,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsSm,
-              fontWeight: TdWeight.fwMedium,
-              color: td.mut,
-            ),
-          ),
-        ),
-        Container(
-          width: TdSize.sp26,
-          height: TdSize.sp26,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: td.well,
-            borderRadius: BorderRadius.circular(TdSize.rToggle),
-          ),
-          child: Icon(TdIcons.chevronRight, size: TdSize.sp14, color: td.mut),
-        ),
-      ],
     );
   }
 

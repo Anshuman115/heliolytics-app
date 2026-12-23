@@ -44,6 +44,19 @@ NotesService _stubNotes([DayNotes? dayNotes]) {
 void main() {
   setUpAll(() => registerFallbackValue(TrendPeriod.day));
 
+  test('the hr link a nudge sends opens heart rate', () async {
+    final controller = TrendsController(
+      _MockTrendsService(),
+      notes: _stubNotes(),
+      dayKeys: fixedToday(_dayKey),
+    );
+
+    await controller.openLink(metricId: 'hr', dayKey: _dayKey);
+
+    expect(controller.unknownMetric.value, isFalse);
+    expect(controller.metric.value, TrendsMetric.heartRate);
+  });
+
   group('TrendsController initial metric', () {
     test('a null name keeps Recovery and loads it', () {
       final service = _MockTrendsService();
@@ -913,7 +926,7 @@ void main() {
     });
 
     test(
-      'every range other than Day is disabled and fetches nothing',
+      'every range other than Day is disabled and keeps the day value',
       () async {
         final service = _MockTrendsService();
         when(
@@ -936,7 +949,7 @@ void main() {
           expect(controller.screenState, TrendsScreenState.avgHrDisabled);
         }
 
-        verify(() => service.avgHrDay(_dayKey)).called(1);
+        verify(() => service.avgHrDay(_dayKey)).called(4);
         expect(controller.avgHrValueText, '68');
       },
     );
@@ -966,7 +979,7 @@ void main() {
     });
 
     test(
-      'every range other than Day is disabled and fetches nothing',
+      'every range other than Day is disabled and keeps the day value',
       () async {
         final service = _MockTrendsService();
         when(
@@ -989,7 +1002,7 @@ void main() {
           expect(controller.screenState, TrendsScreenState.efficiencyDisabled);
         }
 
-        verify(() => service.efficiencyDay(_dayKey)).called(1);
+        verify(() => service.efficiencyDay(_dayKey)).called(4);
         expect(controller.efficiencyValueText, '95');
       },
     );

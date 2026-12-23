@@ -1,4 +1,5 @@
 // ignore_for_file: deprecated_member_use
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -242,6 +243,25 @@ void main() {
     expect(logged.last.name, contains('sport=run'));
     expect(find.text('live'), findsOneWidget);
     fixture.dispose();
+  });
+
+  testWidgets('Retry shows it is sending, then that it did not send', (
+    tester,
+  ) async {
+    final fixture = LiveGlanceFixture.create(recording: null);
+    fixture.answers.notSaved.value = true;
+    final sent = Completer<void>();
+    when(() => fixture.recorder.retryUpload()).thenAnswer((_) => sent.future);
+    await _pump(tester, fixture);
+
+    await tester.tap(find.text(LiveGlanceCopy.retry));
+    await tester.pump();
+    await tester.tap(find.text(LiveGlanceCopy.sending));
+    sent.complete();
+    await tester.pumpAndSettle();
+
+    expect(find.text(LiveGlanceCopy.stillNotSaved), findsOneWidget);
+    verify(() => fixture.recorder.retryUpload()).called(1);
   });
 }
 

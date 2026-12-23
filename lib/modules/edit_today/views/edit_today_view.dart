@@ -39,7 +39,10 @@ class EditTodayView extends GetView<EditTodayController> {
       final state = controller.pageState;
       // The route has no Scaffold above it: the Material gives the page's text
       // the theme's style instead of the debug underline.
-      return Material(
+      return TdSheetScope(
+        open: state == EditTodayPageState.longPressMenu,
+        onClose: controller.closeMenu,
+        child: Material(
         type: MaterialType.transparency,
         child: Stack(
           fit: StackFit.expand,
@@ -77,6 +80,7 @@ class EditTodayView extends GetView<EditTodayController> {
                 ),
               ),
           ],
+        ),
         ),
       );
     });
@@ -421,7 +425,6 @@ class EditTodayView extends GetView<EditTodayController> {
     final td = context.td;
     final pinned = controller.isPinned(id);
     final full = controller.isFull(id);
-    final showGrip = controller.pinnedCards.length >= TodayLayout.maxPinned;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onLongPress: () => controller.openMenu(id),
@@ -435,12 +438,8 @@ class EditTodayView extends GetView<EditTodayController> {
         child: Row(
           spacing: TdSize.sp10,
           children: [
-            SizedBox(
-              width: 18,
-              child: showGrip
-                  ? Icon(TdIcons.gripVertical, size: 18, color: td.mut)
-                  : null,
-            ),
+            // Only pinned rows drag, so a rest row draws no grip.
+            const SizedBox(width: 18),
             Icon(_cardIcon(id), size: 18, color: td.acx),
             Expanded(
               child: Text(

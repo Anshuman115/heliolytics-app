@@ -356,6 +356,7 @@ class TodayFixture {
   StreamController<String>? activityChanges;
   StreamController<String>? checkInChanges;
   StreamController<void>? profileChanges;
+  StreamController<void>? goalChanges;
   final MockMetrics metrics = MockMetrics();
   final MockSleep sleepService = MockSleep();
   final MockActivities activitiesService = MockActivities();
@@ -564,6 +565,7 @@ class TodayFixture {
       dayKey: dayKeyService,
       profile: profile,
       checkIns: checkIns,
+      goalChanges: goalChanges?.stream,
       initialDayKey: initialDayKey,
       now: () => _now,
     );

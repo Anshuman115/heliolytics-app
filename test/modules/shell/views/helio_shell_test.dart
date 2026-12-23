@@ -24,6 +24,7 @@ import 'package:heliolytics/data/services/health/daily_bundle_cache_storage.dart
 import 'package:heliolytics/data/services/app/today_day_key_service.dart';
 import 'package:heliolytics/data/services/band_alerts/band_alerts_service.dart';
 import 'package:heliolytics/data/services/health/daily_metrics_service.dart';
+import 'package:heliolytics/data/services/health/goals_service.dart';
 import 'package:heliolytics/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/health/nudges_service.dart';
@@ -64,6 +65,7 @@ import 'package:heliolytics/routes/app_routes.dart';
 import '../../../core/support/component_harness.dart';
 import '../../../support/memory_settings.dart';
 import '../../live_glance/live_glance_test_support.dart' show registerLiveGlanceServices;
+import '../../../support/test_server.dart';
 import '../../today/today_test_support.dart';
 import '../../you/you_test_support.dart';
 
@@ -129,6 +131,7 @@ TodayFixture _putServices({DateTime? now, BandAlertsService? bandAlerts}) {
   Get.put<DailyMetricsService>(fixture.metrics);
   Get.put<MetricSeriesService>(series);
   Get.put<SleepService>(fixture.sleepService);
+  Get.put(GoalsService(testServer()));
   Get.put<ActivitiesService>(fixture.activitiesService);
   Get.put<ProfileService>(fixture.profile);
   Get.put(
