@@ -45,7 +45,7 @@ The [browser dashboard](https://dashboard-heliolytics.anshuman115.in) shows the 
 
 ## Privacy
 
-The app talks to your server and to nothing else for your health data. Your server sign-in and strap key are kept in the phone's secure storage. The app only accepts https addresses.
+Your health data goes to your own server. The server sign-in and strap key are kept in the phone's secure storage, and the app only accepts https addresses.
 
 ## Development
 
