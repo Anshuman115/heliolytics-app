@@ -36,7 +36,6 @@ abstract final class HealthMetricsCopy {
   static const int switcherNext = 2;
 
   static const List<String> periods = ['Day', 'W', 'M', '6M', 'Y'];
-  static const int periodSelected = 0;
 
   /// `30 NOV`, a day key as a range's end label; the key itself when it
   /// cannot be read.
@@ -69,6 +68,7 @@ abstract final class HealthMetricsCopy {
       '$withData of $total days';
 
   static const String gapsDays = 'Blank bars are days with no steps counted.';
+  static const String gapsReadings = 'Blank bars are days with no reading.';
   static const String gapsWeeks =
       'Weekly average of the days with steps. Blank bars are weeks with none.';
 

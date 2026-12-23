@@ -7,7 +7,8 @@ import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_tap.dart';
 
-/// A 33 px settings row: an icon, a label, an optional value and a chevron.
+/// A 33 px settings row: an icon, a label, an optional value and, when [onTap]
+/// is set, a chevron.
 ///
 /// A 1 px top divider separates it from the row above; pass [first] for the
 /// first row of a group.
@@ -119,9 +120,10 @@ class TdListRow extends StatelessWidget {
                         color: valueColor ?? colors.mut,
                       ),
                     ),
-                    const SizedBox(width: TdSize.sp10),
+                    if (onTap != null) const SizedBox(width: TdSize.sp10),
                   ],
-                  Icon(TdIcons.chevronRight, size: 14, color: colors.dim),
+                  if (onTap != null)
+                    Icon(TdIcons.chevronRight, size: 14, color: colors.dim),
                 ],
               ),
             ),

@@ -533,7 +533,11 @@ class TimeToRecoverListCard extends StatelessWidget {
     super.key,
     required this.controller,
     required this.showSource,
+    this.openable = true,
   });
+
+  /// False on the saved copy, which cannot open the list.
+  final bool openable;
 
   final TimeToRecoverController controller;
   final bool showSource;
@@ -567,8 +571,8 @@ class TimeToRecoverListCard extends StatelessWidget {
             icon: TdIcons.dumbbell,
             title: TimeToRecoverCopy.recentWorkouts,
             value: controller.workouts.length.toString(),
-            chevron: true,
-            onTap: controller.toggleWorkouts,
+            chevron: openable,
+            onTap: openable ? controller.toggleWorkouts : null,
           ),
         ],
       ),

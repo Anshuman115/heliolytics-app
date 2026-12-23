@@ -1,7 +1,6 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
@@ -13,7 +12,6 @@ import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/vo2_max_day.dart';
 import 'package:heliolytics/modules/health_metrics/controllers/vo2_max_controller.dart';
 import 'package:heliolytics/modules/health_metrics/views/vo2_max_copy.dart';
-import 'package:heliolytics/routes/app_routes.dart';
 
 /// The age scale: the five bands for the user's group, the band the estimate
 /// falls in, and where the number sits against them.
@@ -236,7 +234,11 @@ class Vo2MaxChartCard extends StatelessWidget {
                         color: td.mut,
                       ),
                     ),
-                    Icon(TdIcons.chevronRight, size: TdSize.sp16, color: td.mut),
+                    Icon(
+                      TdIcons.chevronRight,
+                      size: TdSize.sp16,
+                      color: td.mut,
+                    ),
                   ],
                 ),
               ),
@@ -361,7 +363,13 @@ class _Vo2LinePainter extends CustomPainter {
 /// The needs-profile row: the field to add, what it unlocks, and the way to
 /// the profile.
 class Vo2MaxProfileBanner extends StatelessWidget {
-  const Vo2MaxProfileBanner({super.key, required this.field});
+  const Vo2MaxProfileBanner({
+    super.key,
+    required this.field,
+    required this.onOpenProfile,
+  });
+
+  final VoidCallback onOpenProfile;
 
   final Vo2ProfileField field;
 
@@ -425,7 +433,7 @@ class Vo2MaxProfileBanner extends StatelessWidget {
             label: Vo2MaxCopy.profile,
             tone: PillTone.ink,
             size: PillSize.regular,
-            onTap: () => Get.toNamed<void>(Routes.profileEdit),
+            onTap: onOpenProfile,
           ),
         ],
       ),

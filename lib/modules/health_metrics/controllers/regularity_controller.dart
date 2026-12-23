@@ -7,7 +7,6 @@ import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/ist_time.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/core/utils/display_format.dart';
-import 'package:heliolytics/core/widgets/components/td_nav.dart';
 import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/regularity_day.dart';
 import 'package:heliolytics/data/models/year_trend.dart';
@@ -15,7 +14,6 @@ import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/data/services/health/notes_service.dart';
-import 'package:heliolytics/modules/shell/controllers/shell_nav_controller.dart';
 
 /// The Regularity page states OpenPencil draws (`health-metrics/regularity`). OpenPencil
 /// calls the scored state `index`; `Enum.index` owns that name, so here it is
@@ -330,20 +328,6 @@ class RegularityController extends GetxController {
     period.value = next;
     if (next.fromTrend) await _loadTrend();
   }
-
-  /// Opens the Sleep trend on the Trends tab for the page's day.
-  void openSleep() => _openTrend('sleep');
-
-  /// Opens the Stress trend on the Trends tab for the page's day.
-  void openStress() => _openTrend('stress');
-
-  void _openTrend(String metric) => unawaited(
-    Get.find<ShellNavController>().open(
-      NavTab.trends,
-      metric: metric,
-      dayKey: dayKey.value,
-    ),
-  );
 
   void retry() =>
       unawaited(period.value.fromTrend ? _loadTrend(force: true) : load());

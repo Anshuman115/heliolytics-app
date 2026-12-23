@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/td_sheet_scope.dart';
 import 'package:heliolytics/core/widgets/components/td_back_bar.dart';
 import 'package:heliolytics/core/widgets/components/td_dot.dart';
 import 'package:heliolytics/core/widgets/components/td_icon_button.dart';
@@ -27,35 +28,39 @@ class BreathingView extends GetView<BreathingController> {
     return Obx(() {
       final state = controller.pageState;
       // The sheets sit outside TdScreen's Scaffold: the Material gives their text the theme's style instead of the debug underline.
-      return Material(
-        type: MaterialType.transparency,
-        child: Stack(
-          children: [
-            TdScreen(
-              top: Padding(
-                padding: const EdgeInsets.only(top: TdSize.sp18),
-                child: TdBackBar(
-                  title: BreathingCopy.title,
-                  padding: EdgeInsets.zero,
-                  actions: [
-                    TdIconButton(
-                      icon: TdIcons.info,
-                      onPressed: controller.openInfo,
-                    ),
-                  ],
+      return TdSheetScope(
+        open: controller.infoOpen.value,
+        onClose: controller.closeInfo,
+        child: Material(
+          type: MaterialType.transparency,
+          child: Stack(
+            children: [
+              TdScreen(
+                top: Padding(
+                  padding: const EdgeInsets.only(top: TdSize.sp18),
+                  child: TdBackBar(
+                    title: BreathingCopy.title,
+                    padding: EdgeInsets.zero,
+                    actions: [
+                      TdIconButton(
+                        icon: TdIcons.info,
+                        onPressed: controller.openInfo,
+                      ),
+                    ],
+                  ),
                 ),
+                padding: const EdgeInsets.fromLTRB(
+                  TdSize.sp16,
+                  TdSize.sp10,
+                  TdSize.sp16,
+                  TdSize.sp16,
+                ),
+                child: _page(state),
               ),
-              padding: const EdgeInsets.fromLTRB(
-                TdSize.sp16,
-                TdSize.sp10,
-                TdSize.sp16,
-                TdSize.sp16,
-              ),
-              child: _page(state),
-            ),
-            if (controller.infoOpen.value)
-              BreathingInfoSheet(onClose: controller.closeInfo),
-          ],
+              if (controller.infoOpen.value)
+                BreathingInfoSheet(onClose: controller.closeInfo),
+            ],
+          ),
         ),
       );
     });

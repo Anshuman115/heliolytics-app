@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/td_sheet_scope.dart';
 import 'package:heliolytics/core/widgets/components/td_back_bar.dart';
 import 'package:heliolytics/core/widgets/components/td_dot.dart';
 import 'package:heliolytics/core/widgets/components/td_icon_button.dart';
@@ -32,51 +33,57 @@ class CompareView extends GetView<CompareController> {
       final state = controller.pageState;
       final td = context.td;
       // The sheets sit outside TdScreen's Scaffold: the Material gives their text the theme's style instead of the debug underline.
-      return Material(
-        type: MaterialType.transparency,
-        child: Stack(
-          children: [
-            TdScreen(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: TdSize.sp10,
-                children: [
-                  TdBackBar(
-                    title: CompareCopy.title,
-                    padding: EdgeInsets.zero,
-                    actions: [
-                      TdIconButton(
-                        icon: TdIcons.arrowLeftRight,
-                        onPressed: controller.swap,
-                      ),
-                    ],
-                  ),
-                  MetricPeriodControl(
-                    selected: controller.range.value.index,
-                    dayLocked: true,
-                    onChanged: _changeRange,
-                  ),
-                  if (_showsPickers(state))
-                    ComparePickers(
-                      first: CompareCopy.metricName(controller.metricA.value),
-                      second: CompareCopy.metricName(controller.metricB.value),
-                      onTap: controller.openPicker,
+      return TdSheetScope(
+        open: controller.pickerOpen.value,
+        onClose: controller.closePicker,
+        child: Material(
+          type: MaterialType.transparency,
+          child: Stack(
+            children: [
+              TdScreen(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: TdSize.sp10,
+                  children: [
+                    TdBackBar(
+                      title: CompareCopy.title,
+                      padding: EdgeInsets.zero,
+                      actions: [
+                        TdIconButton(
+                          icon: TdIcons.arrowLeftRight,
+                          onPressed: controller.swap,
+                        ),
+                      ],
                     ),
-                  ..._content(state, td.dl),
-                  const Spacer(),
-                  TdNav(
-                    active: NavTab.trends,
-                    onTap: (tab) => Get.find<ShellNavController>().open(tab),
-                  ),
-                ],
+                    MetricPeriodControl(
+                      selected: controller.range.value.index,
+                      dayLocked: true,
+                      onChanged: _changeRange,
+                    ),
+                    if (_showsPickers(state))
+                      ComparePickers(
+                        first: CompareCopy.metricName(controller.metricA.value),
+                        second: CompareCopy.metricName(
+                          controller.metricB.value,
+                        ),
+                        onTap: controller.openPicker,
+                      ),
+                    ..._content(state, td.dl),
+                    const Spacer(),
+                    TdNav(
+                      active: NavTab.trends,
+                      onTap: (tab) => Get.find<ShellNavController>().open(tab),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            if (controller.pickerOpen.value)
-              ComparePickerSheet(
-                controller: controller,
-                side: controller.pickerSide.value,
-              ),
-          ],
+              if (controller.pickerOpen.value)
+                ComparePickerSheet(
+                  controller: controller,
+                  side: controller.pickerSide.value,
+                ),
+            ],
+          ),
         ),
       );
     });

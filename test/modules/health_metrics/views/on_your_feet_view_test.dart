@@ -1,6 +1,8 @@
 // ignore_for_file: deprecated_member_use
 
-
+import 'package:mocktail/mocktail.dart';
+import 'package:heliolytics/modules/health_metrics/views/health_metrics_parts.dart';
+import 'package:heliolytics/core/widgets/components/td_list_row.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -126,5 +128,30 @@ void main() {
     expect(find.text('9h 40m'), findsNothing);
     expect(find.text('Walking'), findsNothing);
     expect(find.text('30 days'), findsOneWidget);
+  });
+
+  testWidgets('the posture rows draw no chevron', (tester) async {
+    await _pump(tester, OnYourFeetFixture.loaded());
+
+    expect(find.byType(TdListRow), findsNWidgets(4));
+    expect(
+      find.descendant(
+        of: find.byType(TdListRow),
+        matching: find.byIcon(TdIcons.chevronRight),
+      ),
+      findsNothing,
+    );
+  });
+
+  testWidgets('a day with nothing recorded can still be left', (tester) async {
+    final fixture = OnYourFeetFixture.noData();
+    await _pump(tester, fixture);
+
+    final nav = tester.getRect(find.byType(HealthMetricsDateNav));
+    await tester.tapAt(Offset(nav.left + 8, nav.center.dy));
+    await tester.pumpAndSettle();
+
+    verify(() => fixture.metrics.fetchOnYourFeet('2026-11-29')).called(1);
+    expect(find.byType(MetricPeriodControl), findsNothing);
   });
 }

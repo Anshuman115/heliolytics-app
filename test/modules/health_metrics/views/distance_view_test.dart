@@ -1,5 +1,12 @@
+import 'package:heliolytics/core/widgets/td_icons.dart';
 // ignore_for_file: deprecated_member_use
 
+import 'package:heliolytics/routes/app_routes.dart';
+import 'package:heliolytics/modules/shell/controllers/shell_nav_controller.dart';
+import 'package:heliolytics/core/theme/td_theme.dart';
+import 'package:heliolytics/core/widgets/components/td_nav.dart';
+import 'package:heliolytics/modules/health_metrics/views/health_metrics_parts.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -14,6 +21,10 @@ import 'package:heliolytics/modules/health_metrics/views/health_metrics_copy.dar
 import '../../../core/support/component_harness.dart';
 import '../../../support/getx_test_helpers.dart';
 import '../health_metrics_test_support.dart';
+
+class _MockShell extends Mock
+    with HealthTestLifecycle
+    implements ShellNavController {}
 
 Future<void> _pump(
   WidgetTester tester,
@@ -178,4 +189,76 @@ void main() {
       expect(find.text(DistanceCopy.caption), findsNothing);
     });
   }
+
+  testWidgets('the W and M tiles draw the days of the range', (tester) async {
+    await _pump(tester, DistanceFixture.dayTotal());
+
+    await tester.tap(find.text('W'));
+    await tester.pumpAndSettle();
+    expect(find.text('DISTANCE · LAST 7 DAYS'), findsOneWidget);
+    expect(find.byType(MetricRangeBarsCard), findsOneWidget);
+
+    await tester.tap(find.text('M'));
+    await tester.pumpAndSettle();
+    expect(find.text('DISTANCE · LAST 30 DAYS'), findsOneWidget);
+    expect(find.text('6M'), findsNothing);
+  });
+
+  testWidgets('steps that answer late still reach the card', (tester) async {
+    await _pump(tester, DistanceFixture.strapOnly());
+    final controller = Get.find<DistanceController>();
+    final steps = controller.steps.value;
+    controller.steps.value = null;
+    await tester.pumpAndSettle();
+    final card = find.textContaining(RegExp(r'^From [\d,]+ steps$'));
+    expect(find.text('From 0 steps'), findsOneWidget);
+
+    controller.steps.value = steps;
+    await tester.pumpAndSettle();
+    expect(find.text('From 0 steps'), findsNothing);
+    expect(card, findsOneWidget);
+  });
+
+  testWidgets('the chips open VO2 max and the Load trend for the day', (
+    tester,
+  ) async {
+    registerFallbackValue(NavTab.today);
+    final shell = _MockShell();
+    when(
+      () => shell.open(
+        any(),
+        metric: any(named: 'metric'),
+        dayKey: any(named: 'dayKey'),
+      ),
+    ).thenAnswer((_) async {});
+    Get.put<ShellNavController>(shell);
+    DistanceFixture.dayTotal().put();
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 760);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: tdTheme(TdMode.light, TdDayState.on),
+        home: const DistanceView(),
+        getPages: [
+          GetPage<void>(
+            name: Routes.healthVo2Max,
+            page: () => Text('vo2 ${Get.parameters[Routes.dayKeyParam]}'),
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byIcon(TdIcons.info), findsNothing);
+
+    await tester.tap(find.text('Load'));
+    await tester.pump();
+    verify(
+      () => shell.open(NavTab.trends, metric: 'load', dayKey: healthDayKey),
+    ).called(1);
+
+    await tester.tap(find.text('VO2 max'));
+    await tester.pumpAndSettle();
+    expect(find.text('vo2 $healthDayKey'), findsOneWidget);
+  });
 }

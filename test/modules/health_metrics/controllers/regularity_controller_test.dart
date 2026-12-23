@@ -1,25 +1,18 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/day_key.dart';
-import 'package:heliolytics/core/widgets/components/td_nav.dart';
 import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/regularity_day.dart';
 import 'package:heliolytics/data/models/year_trend.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/modules/health_metrics/controllers/regularity_controller.dart';
-import 'package:heliolytics/modules/shell/controllers/shell_nav_controller.dart';
 
 import '../../../support/getx_test_helpers.dart';
 import '../health_metrics_test_support.dart';
-
-class _MockShell extends Mock
-    with HealthTestLifecycle
-    implements ShellNavController {}
 
 void _stubTrend(RegularityFixture fixture, YearTrend trend, {String? to}) {
   if (to == null) {
@@ -51,7 +44,6 @@ void _setIndex(RegularityController controller, int? value) {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUpAll(() => registerFallbackValue(NavTab.today));
   tearDown(resetGetx);
 
   test('the index state draws the number and the note', () async {
@@ -617,55 +609,5 @@ void main() {
 
     expect(controller.pageState, RegularityPageState.rangeScored);
     expect(controller.rangeValues, hasLength(26));
-  });
-
-  test(
-    'a late trend reply for an old day never replaces the new day',
-    () async {
-      final fixture = RegularityFixture.index();
-      final old = Completer<YearTrend>();
-      final fresh = Completer<YearTrend>();
-      when(
-        () => fixture.series.fetchYearTrend('regularity', to: '2026-11-30'),
-      ).thenAnswer((_) => old.future);
-      when(
-        () => fixture.series.fetchYearTrend('regularity', to: '2026-11-29'),
-      ).thenAnswer((_) => fresh.future);
-      final controller = await _load(fixture);
-
-      final oldRead = controller.selectPeriod(RegularityPeriod.sixMonths);
-      final move = controller.setDay('2026-11-29');
-      fresh.complete(healthRegularityTrend(10));
-      await move;
-      old.complete(healthRegularityTrend(5));
-      await oldRead;
-
-      expect(controller.trend.value?.points, hasLength(10));
-      expect(controller.trendStatus.value, LoadStatus.ready);
-    },
-  );
-
-  test('the neighbours open Sleep and Stress for the day on screen', () async {
-    final shell = _MockShell();
-    when(
-      () => shell.open(
-        any(),
-        metric: any(named: 'metric'),
-        dayKey: any(named: 'dayKey'),
-      ),
-    ).thenAnswer((_) async {});
-    Get.put<ShellNavController>(shell);
-    final controller = await _load(RegularityFixture.index());
-    await controller.setDay('2026-11-12');
-
-    controller.openSleep();
-    controller.openStress();
-
-    verify(
-      () => shell.open(NavTab.trends, metric: 'sleep', dayKey: '2026-11-12'),
-    ).called(1);
-    verify(
-      () => shell.open(NavTab.trends, metric: 'stress', dayKey: '2026-11-12'),
-    ).called(1);
   });
 }

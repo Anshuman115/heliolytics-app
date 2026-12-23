@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_dot.dart';
+import 'package:heliolytics/core/widgets/components/td_sheet_scope.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/energy.dart';
 import 'package:heliolytics/modules/health_metrics/controllers/energy_controller.dart';
@@ -22,18 +23,23 @@ class EnergyView extends GetView<EnergyController> {
   Widget build(BuildContext context) {
     return Obx(() {
       final state = controller.pageState;
-      return Stack(
-        fit: StackFit.expand,
-        children: [
-          HealthMetricsShell(
-            status: _status(state),
-            statusMuted: _muted(state),
-            switcher: HealthMetricsCopy.energySwitcher,
-            content: _content(context, state),
-          ),
-          if (state == EnergyPageState.breakdown)
-            EnergyBreakdownSheet(controller: controller),
-        ],
+      return TdSheetScope(
+        open: state == EnergyPageState.breakdown,
+        onClose: controller.closeBreakdown,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            HealthMetricsShell(
+              status: _status(state),
+              statusMuted: _muted(state),
+              switcher: HealthMetricsCopy.energySwitcher,
+              dayKey: controller.dayKey.value,
+              content: _content(context, state),
+            ),
+            if (state == EnergyPageState.breakdown)
+              EnergyBreakdownSheet(controller: controller),
+          ],
+        ),
       );
     });
   }
@@ -132,6 +138,9 @@ class EnergyView extends GetView<EnergyController> {
       EnergyPageState.offline => HealthMetricsCopy.energySavedCaption(
         controller.savedCopyClock,
       ),
+      _ when controller.canGoNext => HealthMetricsCopy.energySavedCaption(
+        controller.curveEndsAtClock,
+      ),
       _ => HealthMetricsCopy.energyCaption(controller.curveEndsAtClock),
     };
     final chip = switch (controller.chip) {
@@ -149,7 +158,13 @@ class EnergyView extends GetView<EnergyController> {
     };
     return HealthMetricsHero(
       caption: caption,
-      dayHeader: HealthMetricsCopy.dayHeader(controller.dayLabel),
+      dayHeader: '',
+      trailing: HealthMetricsDateNav(
+        label: controller.dayLabel,
+        onPrevious: controller.previousDay,
+        onNext: controller.nextDay,
+        atEnd: !controller.canGoNext,
+      ),
       value: controller.now?.toString(),
       unit: HealthMetricsCopy.ofHundred,
       chip: state == EnergyPageState.firstNight

@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
-
+import 'package:get/get.dart';
+import 'package:heliolytics/modules/health_metrics/controllers/energy_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -44,7 +45,7 @@ void main() {
     ) async {
       await _pump(tester, EnergyFixture.dayCurve(), mode: mode);
 
-      expect(find.text('ENERGY \u00b7 NOW 18:20'), findsOneWidget);
+      expect(find.text('ENERGY \u00b7 AT 18:20'), findsOneWidget);
       expect(find.text('\u2039 MON 30 NOV \u203A'), findsOneWidget);
       expect(find.text('62'), findsOneWidget);
       expect(find.text('/100'), findsOneWidget);
@@ -154,5 +155,27 @@ void main() {
     expect(find.byType(HealthMetricsChartSkeleton), findsOneWidget);
     expect(find.byType(HealthMetricsDotsSkeleton), findsOneWidget);
     expect(find.text('syncing'), findsOneWidget);
+  });
+
+  testWidgets('Android back closes the breakdown sheet first', (tester) async {
+    await _pump(tester, EnergyFixture.breakdown());
+    final controller = Get.find<EnergyController>();
+    expect(controller.pageState, EnergyPageState.breakdown);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(controller.breakdownOpen.value, isFalse);
+  });
+
+  testWidgets('the date arrow reads the day before', (tester) async {
+    final fixture = EnergyFixture.dayCurve();
+    await _pump(tester, fixture);
+
+    final nav = tester.getRect(find.byType(HealthMetricsDateNav));
+    await tester.tapAt(Offset(nav.left + 8, nav.center.dy));
+    await tester.pumpAndSettle();
+
+    verify(() => fixture.energy.fetchDay('2026-11-29')).called(1);
   });
 }

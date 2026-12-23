@@ -7,9 +7,6 @@ abstract final class Vo2MaxCopy {
   // The metric switcher: this row between its two OpenPencil neighbours.
   static const List<String> switcher = ['Active min', 'VO2 max', 'Distance'];
 
-  /// The period tile this row opens on: the month behind the estimate.
-  static const int periodMonth = 2;
-
   // The hero.
   static const String caption = 'VO2 MAX \u00b7 LATEST';
   static const String unit = 'ml/kg/min';

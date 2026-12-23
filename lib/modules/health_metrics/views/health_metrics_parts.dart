@@ -4,6 +4,7 @@ import 'package:dotted_border/dotted_border.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/td_big_number.dart';
@@ -19,6 +20,7 @@ import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/core/widgets/td_screen.dart';
 import 'package:heliolytics/modules/health_metrics/controllers/metric_band.dart';
 import 'package:heliolytics/modules/health_metrics/views/health_metrics_copy.dart';
+import 'package:heliolytics/modules/health_metrics/views/metric_links.dart';
 import 'package:heliolytics/modules/shell/controllers/shell_nav_controller.dart';
 
 /// The page both health metric rows share: the top bar, the metric switcher,
@@ -29,8 +31,8 @@ class HealthMetricsShell extends StatelessWidget {
     required this.status,
     this.statusMuted = false,
     required this.switcher,
-    this.onSwitch,
-    this.period = const MetricPeriodControl(),
+    required this.dayKey,
+    this.period,
     required this.content,
     this.onInfo,
   });
@@ -42,12 +44,11 @@ class HealthMetricsShell extends StatelessWidget {
 
   final List<String> switcher;
 
-  /// Opens the neighbour a switcher chip or arrow names, by its index in
-  /// [switcher]; null leaves the switcher inert.
-  final ValueChanged<int>? onSwitch;
+  /// The day a switcher chip or arrow opens its neighbour for.
+  final String dayKey;
 
-  /// The period tiles above the row's content.
-  final Widget period;
+  /// The period tiles above the row's content; null draws none.
+  final Widget? period;
 
   final Widget content;
   final VoidCallback? onInfo;
@@ -69,8 +70,8 @@ class HealthMetricsShell extends StatelessWidget {
             statusDotColor: statusMuted ? context.td.dim : null,
             onInfo: onInfo,
           ),
-          MetricSwitcher(labels: switcher, onSelected: onSwitch),
-          period,
+          MetricSwitcher(labels: switcher, dayKey: dayKey),
+          if (period case final tiles?) tiles,
           content,
         ],
       ),
@@ -80,15 +81,14 @@ class HealthMetricsShell extends StatelessWidget {
 
 /// The three metric chips OpenPencil draws between two 28 px arrows. The
 /// arrows and the outer chips open the neighbour on their side; the selected
-/// chip stays where it is. A row that passes no [onSelected] keeps every one
-/// of them inert.
+/// chip stays where it is.
 class MetricSwitcher extends StatelessWidget {
-  const MetricSwitcher({super.key, required this.labels, this.onSelected});
+  const MetricSwitcher({super.key, required this.labels, required this.dayKey});
 
   final List<String> labels;
 
-  /// Called with the neighbour's index in [labels].
-  final ValueChanged<int>? onSelected;
+  /// The day the neighbour opens for.
+  final String dayKey;
 
   @override
   Widget build(BuildContext context) {
@@ -120,10 +120,8 @@ class MetricSwitcher extends StatelessWidget {
     );
   }
 
-  VoidCallback? _opening(int index) {
-    final handler = onSelected;
-    return handler == null ? null : () => handler(index);
-  }
+  VoidCallback _opening(int index) =>
+      () => openMetric(labels[index], dayKey);
 
   Widget _chip(
     BuildContext context,
@@ -185,16 +183,15 @@ class _Arrow extends StatelessWidget {
   }
 }
 
-/// The Day/W/M/6M/Y tiles. A row that passes no [onChanged] keeps every tile
-/// inert; the rows that serve periods pass a [selected] tab and a tap
-/// handler. The Day tile of a row the server has no single day for is drawn
+/// The first [count] of the Day/W/M/6M/Y tiles. The Day tile of a row the server has no single day for is drawn
 /// locked and ignores taps.
 class MetricPeriodControl extends StatelessWidget {
   const MetricPeriodControl({
     super.key,
-    this.selected = HealthMetricsCopy.periodSelected,
+    required this.selected,
+    required this.onChanged,
     this.dayLocked = false,
-    this.onChanged,
+    this.count,
   });
 
   /// The selected tile's index in [HealthMetricsCopy.periods].
@@ -203,8 +200,11 @@ class MetricPeriodControl extends StatelessWidget {
   /// Draws the 10 px lock on the Day tile for a row that only reads one day.
   final bool dayLocked;
 
-  /// Handles a tap on an unlocked tile; null leaves every tile inert.
-  final ValueChanged<int>? onChanged;
+  /// Handles a tap on an unlocked tile.
+  final ValueChanged<int> onChanged;
+
+  /// How many tiles the page can serve, from Day on; null draws all five.
+  final int? count;
 
   @override
   Widget build(BuildContext context) {
@@ -219,7 +219,11 @@ class MetricPeriodControl extends StatelessWidget {
       child: Row(
         spacing: TdSize.sp4,
         children: [
-          for (var index = 0; index < HealthMetricsCopy.periods.length; index++)
+          for (
+            var index = 0;
+            index < (count ?? HealthMetricsCopy.periods.length);
+            index++
+          )
             Expanded(
               child: _tile(context, HealthMetricsCopy.periods[index], index),
             ),
@@ -231,7 +235,6 @@ class MetricPeriodControl extends StatelessWidget {
   Widget _tile(BuildContext context, String label, int index) {
     final td = context.td;
     final isSelected = index == selected;
-    final handler = onChanged;
     final isLocked = dayLocked && index == HealthMetricsCopy.periodDay;
     final text = Text(
       label,
@@ -244,7 +247,7 @@ class MetricPeriodControl extends StatelessWidget {
       ),
     );
     return TdTap(
-      onTap: handler == null || isLocked ? null : () => handler(index),
+      onTap: isLocked ? null : () => onChanged(index),
       child: Container(
         height: TdSize.sp32,
         alignment: Alignment.center,
@@ -327,6 +330,73 @@ class HealthMetricsDateNav extends StatelessWidget {
               ),
             ],
           ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The W or M view of a day page: the mean of the days that have a value and
+/// one bar per day, ending on [endKey].
+class MetricSpanSection extends StatelessWidget {
+  const MetricSpanSection({
+    super.key,
+    required this.label,
+    required this.endKey,
+    required this.days,
+    required this.values,
+    required this.format,
+    required this.unit,
+    required this.icon,
+  });
+
+  final String label;
+  final String endKey;
+  final int days;
+
+  /// The day keys that have a value; a day left out is a gap.
+  final Map<String, double> values;
+
+  final String Function(double) format;
+  final String unit;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final start = shiftDayKey(endKey, 1 - days);
+    final from = HealthMetricsCopy.shortDate(start);
+    final to = HealthMetricsCopy.shortDate(endKey);
+    final bars = [
+      for (var day = 0; day < days; day++) values[shiftDayKey(start, day)],
+    ];
+    final present = bars.whereType<double>().toList();
+    final average = present.isEmpty
+        ? null
+        : present.reduce((a, b) => a + b) / present.length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: TdSize.sp10,
+      children: [
+        HealthMetricsHero(
+          caption:
+              '$label${HealthMetricsCopy.dot}'
+              '${days == 7 ? HealthMetricsCopy.lastSevenDays : HealthMetricsCopy.lastThirtyDays}',
+          dayHeader: HealthMetricsCopy.dateSpan(from, to),
+          value: average == null ? null : format(average),
+          unit: '$unit ${HealthMetricsCopy.avgPerDay}',
+          chip: MetricChipSpec(
+            label: HealthMetricsCopy.daysCount(present.length, days),
+            icon: icon,
+            tone: MetricChipTone.well,
+          ),
+          dashed: average == null,
+        ),
+        MetricRangeBarsCard(
+          caption: HealthMetricsCopy.byDay,
+          values: bars,
+          startLabel: from,
+          endLabel: to,
+          footnote: HealthMetricsCopy.gapsReadings,
         ),
       ],
     );

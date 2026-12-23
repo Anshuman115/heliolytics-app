@@ -9,9 +9,6 @@ abstract final class DistanceCopy {
   // The metric switcher: this row between its two OpenPencil neighbours.
   static const List<String> switcher = ['VO2 max', 'Distance', 'Load'];
 
-  /// The period tile this row opens on: a single day.
-  static const int periodDay = 0;
-
   // The hero.
   static const String label = 'DISTANCE';
   static const String todayLabel = 'TODAY';

@@ -13,6 +13,7 @@ import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/floors_day.dart';
 import 'package:heliolytics/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/data/services/health/notes_service.dart';
+import 'package:heliolytics/modules/health_metrics/controllers/metric_span.dart';
 
 /// The Floors page states OpenPencil draws (`health-metrics/floors`).
 enum FloorsPageState { loading, failed, neverCounted, flatDay, loaded }
@@ -92,6 +93,9 @@ class FloorsController extends GetxController {
 
   final Rx<LoadStatus> status = LoadStatus.loading.obs;
   final Rxn<FloorsDay> floors = Rxn<FloorsDay>();
+
+  /// The range above the page.
+  final Rx<MetricSpan> span = MetricSpan.day.obs;
   final Rxn<DayNotes> dayNotes = Rxn<DayNotes>();
 
   /// The server's hand note for the loaded screen, or null when it has none.
@@ -251,7 +255,11 @@ class FloorsController extends GetxController {
 
   Future<void> previousDay() => setDay(shiftDayKey(dayKey.value, -1));
 
-  Future<void> nextDay() => setDay(shiftDayKey(dayKey.value, 1));
+  /// True while a later day exists; the next arrow stops at today.
+  bool get canGoNext => dayKey.value.compareTo(todayDayKey()) < 0;
+
+  Future<void> nextDay() =>
+      canGoNext ? setDay(shiftDayKey(dayKey.value, 1)) : Future<void>.value();
 
   /// Reads the day's floors and the hand note in parallel. A note failure
   /// leaves the note null.

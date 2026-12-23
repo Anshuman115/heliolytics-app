@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
@@ -38,6 +39,11 @@ class DistanceChartCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The steps and the workout answer after the day, so the card watches them.
+    return Obx(() => _card(context));
+  }
+
+  Widget _card(BuildContext context) {
     final td = context.td;
     final activity = controller.routeActivity;
     return TdCard(

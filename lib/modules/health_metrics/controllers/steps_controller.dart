@@ -9,7 +9,6 @@ import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/ist_time.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/core/utils/display_format.dart';
-import 'package:heliolytics/core/widgets/components/td_nav.dart';
 import 'package:heliolytics/data/models/day_metric.dart';
 import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/steps.dart';
@@ -17,8 +16,6 @@ import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/health/steps_service.dart';
-import 'package:heliolytics/modules/shell/controllers/shell_nav_controller.dart';
-import 'package:heliolytics/routes/app_routes.dart';
 
 /// The Steps page states OpenPencil draws (`health-metrics/steps`), plus
 /// [range] for the W, M, 6M and Y tiles.
@@ -395,19 +392,6 @@ class StepsController extends GetxController {
     period.value = next;
     if (next.fromHistory) await _loadHistory();
   }
-
-  /// Opens the Calories trend on the Trends tab for the page's day.
-  void openCalories() => unawaited(
-    Get.find<ShellNavController>().open(
-      NavTab.trends,
-      metric: 'calories',
-      dayKey: dayKey.value,
-    ),
-  );
-
-  /// Opens the Distance page for the page's day.
-  void openDistance() =>
-      unawaited(Get.toNamed<void>(Routes.distance(dayKey.value)));
 
   /// Reads the day's total, its hourly split and the hand note in parallel.
   /// A note failure leaves the note null.

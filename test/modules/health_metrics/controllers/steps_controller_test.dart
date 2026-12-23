@@ -1,17 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/day_key.dart';
-import 'package:heliolytics/core/widgets/components/td_nav.dart';
 import 'package:heliolytics/data/models/day_metric.dart';
 import 'package:heliolytics/data/models/steps.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/modules/health_metrics/controllers/steps_controller.dart';
-import 'package:heliolytics/modules/shell/controllers/shell_nav_controller.dart';
 
 import '../../../support/getx_test_helpers.dart';
 import '../health_metrics_test_support.dart';
@@ -22,10 +19,6 @@ Future<StepsController> _load(StepsFixture fixture) async {
   await controller.load();
   return controller;
 }
-
-class _MockShell extends Mock
-    with HealthTestLifecycle
-    implements ShellNavController {}
 
 StepsDayTotal _total(String dayKey, int steps) =>
     StepsDayTotal(dayKey: dayKey, steps: steps);
@@ -42,7 +35,6 @@ void _stubHistory(StepsFixture fixture, List<DayMetric> days) {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUpAll(() => registerFallbackValue(NavTab.today));
   tearDown(resetGetx);
 
   test('a day ahead of usual draws the bars and the ahead chip', () async {
@@ -457,25 +449,5 @@ void main() {
 
     await controller.previousDay();
     expect(controller.dayKey.value, shiftDayKey(today, -1));
-  });
-
-  test('the neighbours open for the day on screen', () async {
-    final shell = _MockShell();
-    when(
-      () => shell.open(
-        any(),
-        metric: any(named: 'metric'),
-        dayKey: any(named: 'dayKey'),
-      ),
-    ).thenAnswer((_) async {});
-    Get.put<ShellNavController>(shell);
-    final controller = await _load(StepsFixture.hourlyBars());
-    await controller.setDay('2026-11-12');
-
-    controller.openCalories();
-
-    verify(
-      () => shell.open(NavTab.trends, metric: 'calories', dayKey: '2026-11-12'),
-    ).called(1);
   });
 }

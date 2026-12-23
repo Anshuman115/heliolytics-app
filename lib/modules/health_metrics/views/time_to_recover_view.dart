@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_back_bar.dart';
 import 'package:heliolytics/core/widgets/components/td_hand_note.dart';
+import 'package:heliolytics/core/widgets/components/td_sheet_scope.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/core/widgets/td_screen.dart';
 import 'package:heliolytics/modules/health_metrics/controllers/time_to_recover_controller.dart';
@@ -24,18 +25,24 @@ class TimeToRecoverView extends GetView<TimeToRecoverController> {
   Widget build(BuildContext context) {
     return Obx(() {
       final state = controller.pageState;
-      return TdScreen(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: TdSize.sp10,
-          children: [
-            const TdBackBar(
-              title: TimeToRecoverCopy.title,
-              padding: EdgeInsets.zero,
-            ),
-            ..._content(context, state),
-            const Spacer(),
-          ],
+      final listOpen = state == TimeToRecoverPageState.perWorkout;
+      return TdSheetScope(
+        open: listOpen,
+        onClose: controller.toggleWorkouts,
+        child: TdScreen(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: TdSize.sp10,
+            children: [
+              TdBackBar(
+                title: TimeToRecoverCopy.title,
+                padding: EdgeInsets.zero,
+                onBack: listOpen ? controller.toggleWorkouts : null,
+              ),
+              ..._content(context, state),
+              const Spacer(),
+            ],
+          ),
         ),
       );
     });
@@ -83,6 +90,7 @@ class TimeToRecoverView extends GetView<TimeToRecoverController> {
           child: TimeToRecoverListCard(
             controller: controller,
             showSource: false,
+            openable: false,
           ),
         ),
       ],
