@@ -3,15 +3,12 @@ import 'dart:async';
 import 'package:get/get.dart';
 
 import 'package:heliolytics/core/logging/app_logger.dart';
-import 'package:heliolytics/core/utils/distance_progress.dart';
 import 'package:heliolytics/data/models/sport.dart';
 import 'package:heliolytics/data/models/workout_session.dart';
-import 'package:heliolytics/data/models/workout_setup.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/data/services/workouts/workout_live_glance.dart';
 import 'package:heliolytics/data/services/workouts/workout_recorder_service.dart';
-import 'package:heliolytics/data/services/workouts/workout_setup_storage.dart';
 import 'package:heliolytics/modules/live_glance/views/live_glance_copy.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
@@ -34,13 +31,11 @@ class LiveGlanceController extends GetxController {
   LiveGlanceController({
     required WorkoutRecorderService recorder,
     required LiveHrService liveHr,
-    required WorkoutSetupStorage setupStorage,
     required BandSessionService band,
     WorkoutLiveGlanceService? glance,
     DateTime Function()? now,
   }) : _recorder = recorder,
        _liveHr = liveHr,
-       _setupStorage = setupStorage,
        _band = band,
        _glance = glance,
        _now = now ?? DateTime.now {
@@ -52,14 +47,11 @@ class LiveGlanceController extends GetxController {
 
   final WorkoutRecorderService _recorder;
   final LiveHrService _liveHr;
-  final WorkoutSetupStorage _setupStorage;
   final BandSessionService _band;
   final WorkoutLiveGlanceService? _glance;
   final DateTime Function() _now;
 
   late final Rx<LiveHrState> live;
-
-  final Rxn<WorkoutSetup> _setup = Rxn<WorkoutSetup>();
 
   /// The strap's last battery, drawn beside the live run.
   final RxnInt batteryPercent = RxnInt();
@@ -71,27 +63,16 @@ class LiveGlanceController extends GetxController {
   Worker? _recordingWorker;
   Timer? _ticker;
 
-  /// Bumped when the workout changes or the controller closes, so a pending
-  /// setup read can never publish an older workout's goal.
-  int _setupGeneration = 0;
-
-  /// The workout whose goal was read, by client id.
-  String? _setupLoadedFor;
-
-  /// The workout a setup read is in flight for, by client id.
-  String? _setupReadingFor;
-
   @override
   void onInit() {
     super.onInit();
     _liveWorker = ever(_liveHr.state, (value) => live.value = value);
     _recordingWorker = ever(_recorder.recording, (_) {
-      unawaited(_readSetup());
       _syncTicker();
       unawaited(_syncGlance());
     });
     _syncTicker();
-    unawaited(load());
+    unawaited(_loadBattery());
     final glance = _glance;
     if (glance != null) {
       glance.setActionHandler(_onGlanceAction);
@@ -101,7 +82,6 @@ class LiveGlanceController extends GetxController {
 
   @override
   void onClose() {
-    _setupGeneration++;
     _ticker?.cancel();
     _ticker = null;
     _liveWorker?.dispose();
@@ -109,11 +89,6 @@ class LiveGlanceController extends GetxController {
     _glance?.setActionHandler(null);
     if (!active) unawaited(_glance?.cancel());
     super.onClose();
-  }
-
-  /// Reads the goal the run was started with and the strap's battery.
-  Future<void> load() async {
-    await Future.wait<void>([_readSetup(), _loadBattery()]);
   }
 
   /// True while a workout runs or is paused, without reading the clock.
@@ -185,33 +160,6 @@ class LiveGlanceController extends GetxController {
 
   int? get kcal => _recorder.current?.kcal;
 
-  /// Metres done so far, from steps while the fix is weak or absent.
-  int? get _distanceM {
-    if (!_isDistance) return null;
-    return _recorder.distanceFor(steps: _recorder.needsSteps);
-  }
-
-  /// The distance goal in metres, or null without one.
-  int? get goalDistanceM {
-    if (!_isDistance) return null;
-    return _setup.value?.distanceGoalM;
-  }
-
-  DistanceProgress get _distanceProgress =>
-      DistanceProgress(distanceM: _distanceM, goalM: goalDistanceM);
-
-  /// Whole kilometres done.
-  int get kmDone => _distanceProgress.kmDone;
-
-  /// Whole kilometres in the goal, or null without a distance goal.
-  int? get kmGoal => _distanceProgress.kmGoal;
-
-  /// Metres left of the goal, or null without a distance goal.
-  int? get kmToGoM => _distanceProgress.kmToGoM;
-
-  /// How much of the goal is done, from 0 to 1, or null without a goal.
-  double? get progress => _distanceProgress.progress;
-
   /// Seconds the current pause has lasted, or 0 while running.
   int get pausedSec {
     tick.value;
@@ -238,11 +186,6 @@ class LiveGlanceController extends GetxController {
   /// Resumes the paused workout.
   Future<void> resume() async {
     await _recorder.resume();
-  }
-
-  /// Marks a lap at the current distance.
-  Future<void> lap() async {
-    await _recorder.lap();
   }
 
   /// Ends the workout at the moment the phone last saw movement.
@@ -282,8 +225,6 @@ class LiveGlanceController extends GetxController {
         await pause();
       case WorkoutGlanceAction.resume:
         await resume();
-      case WorkoutGlanceAction.lap:
-        await lap();
       case WorkoutGlanceAction.endAtStill:
         await endAtStill();
       case WorkoutGlanceAction.keepGoing:
@@ -317,51 +258,8 @@ class LiveGlanceController extends GetxController {
       mode: mode,
       sportName: LiveGlanceCopy.sportName(sportId),
       clock: LiveGlanceCopy.clock(elapsedSec),
-      signals: LiveGlanceCopy.signals(
-        paceSecPerKm: paceSecPerKm,
-        bpm: bpm,
-        kmToGoM: null,
-      ),
+      signals: LiveGlanceCopy.signals(paceSecPerKm: paceSecPerKm, bpm: bpm),
     );
-  }
-
-  /// Reads the goal the workout was started with.
-  ///
-  /// The read is keyed by the workout's client id, so a later workout never
-  /// takes an older workout's goal, and two runs of the same sport each read
-  /// their own setup. Only a successful read marks the workout loaded, so a
-  /// failed read is retried on the next recording change.
-  Future<void> _readSetup() async {
-    final value = _recorder.current;
-    if (value == null) {
-      _setupGeneration++;
-      _setupLoadedFor = null;
-      _setupReadingFor = null;
-      _setup.value = null;
-      return;
-    }
-    final id = value.clientId;
-    if (id == _setupLoadedFor) return;
-    if (id == _setupReadingFor) return;
-    final generation = ++_setupGeneration;
-    _setupReadingFor = id;
-    _setupLoadedFor = null;
-    _setup.value = null;
-    try {
-      final setup = await _setupStorage.read(value.session.sportId);
-      if (generation != _setupGeneration) return;
-      _setup.value = setup;
-      _setupLoadedFor = id;
-      _setupReadingFor = null;
-    } catch (error) {
-      if (generation != _setupGeneration) return;
-      _setupReadingFor = null;
-      AppLogger.instance.log(
-        'Live glance setup read failed',
-        tag: 'workouts',
-        error: error,
-      );
-    }
   }
 
   Future<void> _loadBattery() async {

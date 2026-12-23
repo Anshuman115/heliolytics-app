@@ -58,15 +58,15 @@ void main() {
     expect(find.text('5:42'), findsOneWidget);
     expect(find.text('/km'), findsOneWidget);
     expect(find.text('AVG 5:41 /KM'), findsOneWidget);
-    expect(find.text('KM 4 OF 8'), findsOneWidget);
+    expect(find.text('DISTANCE'), findsOneWidget);
     expect(find.text('4.32 km'), findsOneWidget);
     expect(find.text('24:36'), findsOneWidget);
     expect(find.text('Route'), findsOneWidget);
     expect(find.text('GPS from your phone'), findsOneWidget);
     expect(find.text('smooth'), findsOneWidget);
-    expect(find.text('Lap'), findsOneWidget);
     expect(find.text('Pause'), findsOneWidget);
-    expect(find.text('Hold to stop'), findsOneWidget);
+    expect(find.text('Stop'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('the paused frame counts the pause and shows the drop', (
@@ -94,7 +94,7 @@ void main() {
     expect(find.text('118 · down 34'), findsOneWidget);
     expect(find.text('breathe'), findsOneWidget);
     expect(find.text('Resume'), findsOneWidget);
-    expect(find.text('Hold to end'), findsOneWidget);
+    expect(find.text('Stop'), findsOneWidget);
     expect(find.text('PACE NOW'), findsNothing);
   });
 
@@ -116,39 +116,34 @@ void main() {
     expect(find.text('Pause'), findsOneWidget);
   });
 
-  testWidgets('marking a lap draws the pauses card and the toast', (
-    tester,
-  ) async {
-    await _pump(
-      tester,
-      LiveDistanceFixture.create(),
-      setup: (fixture) async {
-        await fixture.controller.lap();
-      },
-    );
+  testWidgets('one tap on Stop asks, and Keep going goes on', (tester) async {
+    final fixture = LiveDistanceFixture.create();
+    await _pump(tester, fixture);
 
-    expect(find.text('LAPS'), findsOneWidget);
-    expect(find.text('Lap 4 marked · 1:00'), findsOneWidget);
-    expect(find.text('Lap 2'), findsOneWidget);
-    expect(find.text('Lap 4'), findsOneWidget);
-    expect(find.text('Route'), findsNothing);
+    await tester.tap(find.text('Stop'));
+    await tester.pumpAndSettle();
+    expect(find.text('End run?'), findsOneWidget);
+    expect(find.text('24:36 so far, still recording'), findsOneWidget);
+    expect(fixture.recorder.isRunning, isTrue);
+
+    await tester.tap(find.text('Keep going'));
+    await tester.pumpAndSettle();
+    expect(find.text('End run?'), findsNothing);
+    expect(fixture.recorder.isRunning, isTrue);
   });
 
-  testWidgets('holding to stop draws the filling stop bar', (tester) async {
-    await _pump(
-      tester,
-      LiveDistanceFixture.create(),
-      setup: (fixture) async {
-        await fixture.controller.beginHold();
-        fixture.controller.holdProgress.value = 0.6;
-      },
-    );
+  testWidgets('End workout ends the run', (tester) async {
+    final opened = <String>[];
+    final fixture = LiveDistanceFixture.create(openSummary: opened.add);
+    await _pump(tester, fixture);
 
-    expect(find.text('Let go to keep running'), findsOneWidget);
-    expect(find.text('Ending run'), findsOneWidget);
-    expect(find.text('Hold 1 s'), findsOneWidget);
-    expect(find.text('60%'), findsOneWidget);
-    expect(find.text('REC'), findsOneWidget);
+    await tester.tap(find.text('Stop'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('End workout'));
+    await tester.pumpAndSettle();
+
+    expect(fixture.recorder.isRunning, isFalse);
+    expect(opened, [fixture.recorder.clientId]);
   });
 
   testWidgets('a weak fix draws the banner and the steps estimate', (
@@ -263,7 +258,7 @@ void main() {
     expect(find.text('Time'), findsOneWidget);
     expect(find.text('4.32'), findsOneWidget);
     expect(find.text('Route'), findsNothing);
-    expect(find.text('Lap'), findsOneWidget);
+    expect(find.text('Stop'), findsOneWidget);
   });
 
   testWidgets('location off draws the permission strip and the steps note', (

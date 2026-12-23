@@ -8,7 +8,6 @@ import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/utils/sport_display.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/sport.dart';
-import 'package:heliolytics/data/models/workout_setup.dart';
 import 'package:heliolytics/modules/workouts/views/ready_header.dart';
 import 'package:heliolytics/modules/workouts/views/sport_usual_card.dart';
 
@@ -55,9 +54,7 @@ void main() {
     testWidgets('the Ready header draws the shared icon for $id', (
       tester,
     ) async {
-      final controller = ReadyHarness(
-        storedSetup: WorkoutSetup.defaultsFor(sport),
-      ).controller(sport: sport, now: DateTime.utc(2026, 12, 11, 12));
+      final controller = ReadyHarness().controller(sport: sport);
       Get.put(controller);
       await _pump(tester, Scaffold(body: ReadyHeader(controller: controller)));
 

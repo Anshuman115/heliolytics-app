@@ -25,8 +25,6 @@ class LiveModesHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    final state = controller.state;
-    final accent = LiveModesCopy.chipIsAccent(state, paused: paused);
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         TdSize.sp2,
@@ -87,9 +85,9 @@ class LiveModesHeader extends StatelessWidget {
             ),
           ),
           TdPill(
-            label: LiveModesCopy.chip(state, paused: paused),
-            tone: accent ? PillTone.accent : PillTone.well,
-            dotColor: accent ? colors.onac : colors.mut,
+            label: paused ? LiveModesCopy.pausedChip : LiveModesCopy.rec,
+            tone: paused ? PillTone.well : PillTone.accent,
+            dotColor: paused ? colors.mut : colors.onac,
           ),
         ],
       ),

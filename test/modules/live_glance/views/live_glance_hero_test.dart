@@ -67,17 +67,13 @@ void main() {
     expect(find.text(LiveGlanceCopy.backToWorkout), findsNothing);
   });
 
-  testWidgets('recording draws the run, clock, goal and signals', (
-    tester,
-  ) async {
+  testWidgets('recording draws the run, clock and signals', (tester) async {
     final fixture = LiveGlanceFixture.create(recording: glanceRecording());
     await _pump(tester, fixture);
 
     expect(fixture.controller.state, LiveGlanceState.recording);
     expect(find.text('Run'), findsOneWidget);
     expect(find.text('24:36'), findsOneWidget);
-    expect(find.text('KM 4 OF 8'), findsOneWidget);
-    expect(find.text('3.7 km to go'), findsOneWidget);
     expect(find.text('5:42'), findsOneWidget);
     expect(find.text('148'), findsOneWidget);
     expect(find.text('238'), findsOneWidget);
@@ -128,7 +124,7 @@ void main() {
     expect(find.text('live'), findsOneWidget);
   });
 
-  testWidgets('a modes session hides the km row and the pace', (tester) async {
+  testWidgets('a modes session draws a dash for pace', (tester) async {
     final fixture = LiveGlanceFixture.create(
       recording: glanceRecording(
         sportId: 'strength',
@@ -139,8 +135,6 @@ void main() {
     );
     await _pump(tester, fixture);
 
-    expect(find.textContaining('KM'), findsNothing);
-    expect(find.textContaining(LiveGlanceCopy.toGo), findsNothing);
     expect(find.text(LiveGlanceCopy.paceLabel), findsOneWidget);
     expect(find.text(LiveGlanceCopy.dash), findsOneWidget);
   });

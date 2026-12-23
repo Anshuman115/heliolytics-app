@@ -12,6 +12,6 @@ void main() {
 
   screenCaptureTests('workouts/live-modes', {
     for (final stem in liveModesStems)
-      stem: () => LiveModesSceneView(liveModesScenes()[stem]!),
+      stem: () => LiveModesSceneView(liveModesScene(stem)),
   });
 }

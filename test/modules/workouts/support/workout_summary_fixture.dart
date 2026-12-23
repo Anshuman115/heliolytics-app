@@ -280,7 +280,6 @@ WorkoutRecording workoutSummaryLocalRecording() {
     avgPaceSecPerKm: 423,
     avgBpm: 148,
     kcal: 412,
-    startBpm: 140,
     peakBpm: 176,
     zoneMinutes: const [3, 9, 16, 10, 3],
     zoneSeconds: const [185, 545, 965, 605, 185],
@@ -302,6 +301,7 @@ class WorkoutSummaryHarness {
     this.detailGate,
     this.localClientId,
     WorkoutRecording? recording,
+    bool notSaved = true,
     this.uploadFails = false,
     this.servedId = workoutSummaryId,
   }) : detail = detail ?? workoutSummaryDetail(),
@@ -321,7 +321,7 @@ class WorkoutSummaryHarness {
         now: workoutSummaryNow,
       );
       recorder.recording.value = recording ?? workoutSummaryLocalRecording();
-      recorder.notSaved.value = true;
+      recorder.notSaved.value = notSaved;
       this.recorder = recorder;
     }
     when(() => readActivities.fetchDetail(any())).thenAnswer((_) async {
@@ -403,6 +403,7 @@ class WorkoutSummaryHarness {
   /// A harness whose summary shows the phone's copy of [recording].
   static WorkoutSummaryHarness local({
     WorkoutRecording? recording,
+    bool notSaved = true,
     Map<String, String>? notes,
     bool uploadFails = false,
     String servedId = workoutSummaryId,
@@ -412,6 +413,7 @@ class WorkoutSummaryHarness {
     return WorkoutSummaryHarness(
       localClientId: local.clientId,
       recording: local,
+      notSaved: notSaved,
       notes: notes,
       uploadFails: uploadFails,
       servedId: servedId,

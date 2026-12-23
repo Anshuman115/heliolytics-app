@@ -18,18 +18,16 @@ void main() {
 
     expect(stats.peakBpm, isNull);
     expect(stats.avgBpm, isNull);
-    expect(stats.startBpm, isNull);
     expect(stats.kcal, isNull);
     expect(stats.zoneSeconds, [0, 0, 0, 0, 0]);
   });
 
-  test('the peak, average and start come from the readings', () {
+  test('the peak and average come from the readings', () {
     final stats = WorkoutHrStats.from(
       samples: [_at(0, 100), _at(1, 180), _at(2, 140)],
       zones: _zones,
     );
 
-    expect(stats.startBpm, 100);
     expect(stats.peakBpm, 180);
     expect(stats.avgBpm, 140);
   });

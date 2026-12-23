@@ -47,24 +47,6 @@ void main() {
           'paceSecPerKm': 348,
           'elapsedSec': 432,
           'steps': 3020,
-          'plan': {'sets': 3, 'reps': 10, 'restSec': 90},
-          'events': [
-            {
-              'type': 'set',
-              'n': 1,
-              'reps': 10,
-              'kg': 40,
-              'durationSec': 48,
-              'at': '2026-12-06T18:02:00Z',
-            },
-          ],
-          'peakHrByRound': [
-            {'round': 1, 'bpm': 162},
-          ],
-          'effort': 7,
-          'laps': [
-            {'n': 1, 'at': '2026-12-06T17:36:00Z', 'distanceM': 1000},
-          ],
           'pauses': <Object>[],
           'gps': [
             {
@@ -89,19 +71,6 @@ void main() {
       expect(stored.paceSecPerKm, 348);
       expect(stored.elapsedSec, 432);
       expect(stored.steps, 3020);
-      expect(stored.plan?.sets, 3);
-      expect(stored.plan?.reps, 10);
-      expect(stored.plan?.restSec, 90);
-      expect(stored.events.single.type, WorkoutEventType.set);
-      expect(stored.events.single.reps, 10);
-      expect(stored.events.single.kg, 40);
-      expect(stored.events.single.durationSec, 48);
-      expect(stored.events.single.at, DateTime.utc(2026, 12, 6, 18, 2));
-      expect(stored.peakHrByRound.single.round, 1);
-      expect(stored.peakHrByRound.single.bpm, 162);
-      expect(stored.effort, 7);
-      expect(stored.laps.single.n, 1);
-      expect(stored.laps.single.distanceM, 1000);
       expect(stored.pauses, isEmpty);
       expect(stored.gps.single.accM, 6);
     });

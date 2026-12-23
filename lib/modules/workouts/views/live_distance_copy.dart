@@ -31,8 +31,7 @@ abstract final class LiveDistanceCopy {
   static const String almostThere = 'almost there';
   static const String phoneCantSeeYou = "phone can't see you";
 
-  static const String kmCaption = 'KM';
-  static const String of = 'OF';
+  static const String distanceCaption = 'DISTANCE';
   static const String kmUnit = 'km';
   static const String approx = '\u2248';
 
@@ -65,23 +64,9 @@ abstract final class LiveDistanceCopy {
   static const String kmLabel = 'Km';
   static const String empty = '\u2014';
 
-  static const String lapLabel = 'Lap';
-  static const String pause = 'Pause';
-  static const String resume = 'Resume';
-  static const String holdToStop = 'Hold to stop';
-  static const String holdToEnd = 'Hold to end';
-  static const String letGo = 'Let go to keep running';
-  static const String holdOneSecond = 'Hold 1 s';
-  static const String endingRun = 'Ending run';
-  static const String marked = 'marked';
-
-  static const String laps = 'LAPS';
-  static const String lap = 'Lap';
-
   static const String looksLikeYouStopped = 'Looks like you stopped';
   static const String stillSince = 'Still since';
   static const String endAt = 'End at';
-  static const String keepGoing = 'Keep going';
 
   static const String strap = 'Strap';
   static const String gps = 'GPS';
@@ -147,20 +132,12 @@ abstract final class LiveDistanceCopy {
               'down $dropBpm';
   }
 
-  static String kmCaptionText(int done, int goal) =>
-      '$kmCaption $done $of $goal';
-
   static String distanceText(int? metres, {required bool approximate}) {
     if (metres == null) return empty;
     final km = metres / 1000;
     final value = approximate ? km.toStringAsFixed(1) : km.toStringAsFixed(2);
     return approximate ? '$approx $value $kmUnit' : '$value $kmUnit';
   }
-
-  static String lapMarked(int number, int seconds) =>
-      '$lap $number $marked$separator${clock(seconds)}';
-
-  static String lapName(int number) => '$lap $number';
 
   static String stillSinceText(DateTime at) =>
       '$stillSince ${formatChartTime(at)}';

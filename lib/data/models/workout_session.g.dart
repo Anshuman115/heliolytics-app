@@ -6,72 +6,6 @@ part of 'workout_session.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-WorkoutSessionPlan _$WorkoutSessionPlanFromJson(Map<String, dynamic> json) =>
-    WorkoutSessionPlan(
-      sets: (json['sets'] as num?)?.toInt(),
-      reps: (json['reps'] as num?)?.toInt(),
-      restSec: (json['restSec'] as num?)?.toInt(),
-      exercise: json['exercise'] as String?,
-    );
-
-Map<String, dynamic> _$WorkoutSessionPlanToJson(WorkoutSessionPlan instance) =>
-    <String, dynamic>{
-      'sets': ?instance.sets,
-      'reps': ?instance.reps,
-      'restSec': ?instance.restSec,
-      'exercise': ?instance.exercise,
-    };
-
-WorkoutSessionEvent _$WorkoutSessionEventFromJson(Map<String, dynamic> json) =>
-    WorkoutSessionEvent(
-      type: WorkoutEventType.fromWire(json['type']),
-      n: (json['n'] as num).toInt(),
-      at: const UtcDateTimeConverter().fromJson(json['at'] as String),
-      reps: (json['reps'] as num?)?.toInt(),
-      kg: (json['kg'] as num?)?.toInt(),
-      durationSec: (json['durationSec'] as num?)?.toInt(),
-    );
-
-Map<String, dynamic> _$WorkoutSessionEventToJson(
-  WorkoutSessionEvent instance,
-) => <String, dynamic>{
-  'type': _$WorkoutEventTypeEnumMap[instance.type]!,
-  'n': instance.n,
-  'at': const UtcDateTimeConverter().toJson(instance.at),
-  'reps': ?instance.reps,
-  'kg': ?instance.kg,
-  'durationSec': ?instance.durationSec,
-};
-
-const _$WorkoutEventTypeEnumMap = {
-  WorkoutEventType.set: 'set',
-  WorkoutEventType.rep: 'rep',
-  WorkoutEventType.round: 'round',
-  WorkoutEventType.period: 'period',
-};
-
-WorkoutRoundPeak _$WorkoutRoundPeakFromJson(Map<String, dynamic> json) =>
-    WorkoutRoundPeak(
-      round: (json['round'] as num).toInt(),
-      bpm: (json['bpm'] as num).toInt(),
-    );
-
-Map<String, dynamic> _$WorkoutRoundPeakToJson(WorkoutRoundPeak instance) =>
-    <String, dynamic>{'round': instance.round, 'bpm': instance.bpm};
-
-WorkoutLap _$WorkoutLapFromJson(Map<String, dynamic> json) => WorkoutLap(
-  n: (json['n'] as num).toInt(),
-  at: const UtcDateTimeConverter().fromJson(json['at'] as String),
-  distanceM: (json['distanceM'] as num?)?.toInt(),
-);
-
-Map<String, dynamic> _$WorkoutLapToJson(WorkoutLap instance) =>
-    <String, dynamic>{
-      'n': instance.n,
-      'at': const UtcDateTimeConverter().toJson(instance.at),
-      'distanceM': ?instance.distanceM,
-    };
-
 WorkoutPause _$WorkoutPauseFromJson(Map<String, dynamic> json) => WorkoutPause(
   startedAt: const UtcDateTimeConverter().fromJson(json['startedAt'] as String),
   endedAt: _$JsonConverterFromJson<String, DateTime>(
@@ -150,25 +84,6 @@ WorkoutSession _$WorkoutSessionFromJson(
   paceSecPerKm: (json['paceSecPerKm'] as num?)?.toInt(),
   elapsedSec: (json['elapsedSec'] as num?)?.toInt(),
   steps: (json['steps'] as num?)?.toInt(),
-  plan: json['plan'] == null
-      ? null
-      : WorkoutSessionPlan.fromJson(json['plan'] as Map<String, dynamic>),
-  events:
-      (json['events'] as List<dynamic>?)
-          ?.map((e) => WorkoutSessionEvent.fromJson(e as Map<String, dynamic>))
-          .toList() ??
-      [],
-  peakHrByRound:
-      (json['peakHrByRound'] as List<dynamic>?)
-          ?.map((e) => WorkoutRoundPeak.fromJson(e as Map<String, dynamic>))
-          .toList() ??
-      [],
-  effort: (json['effort'] as num?)?.toInt(),
-  laps:
-      (json['laps'] as List<dynamic>?)
-          ?.map((e) => WorkoutLap.fromJson(e as Map<String, dynamic>))
-          .toList() ??
-      [],
   pauses:
       (json['pauses'] as List<dynamic>?)
           ?.map((e) => WorkoutPause.fromJson(e as Map<String, dynamic>))
@@ -201,11 +116,6 @@ Map<String, dynamic> _$WorkoutSessionToJson(WorkoutSession instance) =>
       'paceSecPerKm': ?instance.paceSecPerKm,
       'elapsedSec': ?instance.elapsedSec,
       'steps': ?instance.steps,
-      'plan': ?instance.plan?.toJson(),
-      'events': instance.events.map((e) => e.toJson()).toList(),
-      'peakHrByRound': instance.peakHrByRound.map((e) => e.toJson()).toList(),
-      'effort': ?instance.effort,
-      'laps': instance.laps.map((e) => e.toJson()).toList(),
       'pauses': instance.pauses.map((e) => e.toJson()).toList(),
       'gps': instance.gps.map((e) => e.toJson()).toList(),
       'hrSamples': instance.hrSamples.map((e) => e.toJson()).toList(),

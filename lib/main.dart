@@ -109,7 +109,6 @@ import 'package:heliolytics/data/services/notifications/notification_permission.
 import 'package:heliolytics/data/services/notifications/wind_down_delivery_service.dart';
 import 'package:heliolytics/data/services/workouts/sport_history_storage.dart';
 import 'package:heliolytics/data/services/workouts/workout_live_glance.dart';
-import 'package:heliolytics/data/services/workouts/workout_plans_service.dart';
 import 'package:heliolytics/data/services/health/hr_zones_service.dart';
 import 'package:heliolytics/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/data/services/workouts/workout_session_storage.dart';
@@ -317,7 +316,6 @@ Future<void> main() async {
   Get.put(FeedbackService(server), permanent: true);
   Get.put(ImportService(server), permanent: true);
   Get.put(BackupCapabilitiesService(server), permanent: true);
-  Get.put(WorkoutPlansService(server), permanent: true);
   Get.put(ZeppSignInService(server), permanent: true);
   Get.put(HealthMetricsService(server), permanent: true);
   Get.put(

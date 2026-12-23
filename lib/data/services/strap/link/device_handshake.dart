@@ -36,6 +36,12 @@ class DeviceHandshake {
   int? sequence;
   Completer<Uint8List?>? _authInfoWaiter;
 
+  /// True once a reply to another app's handshake arrived. Every app on the
+  /// phone shares one Bluetooth link to the strap, so the Zepp app connecting
+  /// at the same moment gets its replies delivered here too, and the strap
+  /// then refuses a proof made with the right key.
+  bool _crossed = false;
+
   /// Why the handshake failed; set just before [onFailure] runs.
   BandFailure? failure;
 
@@ -124,6 +130,11 @@ class DeviceHandshake {
   }
 
   void _handlePubKeyReply(int status, Uint8List p) {
+    final priv = _priv;
+    if (priv == null || sessionKey != null) {
+      _ignoreForeign('pub-key');
+      return;
+    }
     if (status != 0x01) {
       failure = _classify(status);
       _fail('pub-key reply status=0x${status.toRadixString(16)}');
@@ -136,7 +147,7 @@ class DeviceHandshake {
     }
     final random = Uint8List.fromList(p.sublist(3, 19));
     final remotePub = Uint8List.fromList(p.sublist(19, 67));
-    final shared = PairingCurveB163.generateShared(_priv!, remotePub);
+    final shared = PairingCurveB163.generateShared(priv, remotePub);
     sequence = ByteData.sublistView(shared, 0, 4).getUint32(0, Endian.little);
     final session = Uint8List(16);
     for (var i = 0; i < 16; i++) {
@@ -155,18 +166,28 @@ class DeviceHandshake {
   }
 
   void _handleSessionReply(int status) {
-    if (status == 0x25) {
-      failure = BandFailure.keyRejected;
-      _fail('wrong auth key');
+    if (sessionKey == null) {
+      _ignoreForeign('session');
       return;
     }
     if (status != 0x01) {
-      failure = _classify(status);
-      _fail('session reply status=0x${status.toRadixString(16)}');
+      final reason = _classify(status);
+      final crossed = _crossed && reason == BandFailure.keyRejected;
+      // Not proof of a wrong key: a protocol failure is tried again.
+      failure = crossed ? BandFailure.protocol : reason;
+      _fail(
+        'session reply status=0x${status.toRadixString(16)}'
+        '${crossed ? ' after a crossed handshake' : ''}',
+      );
       return;
     }
     log?.call('auth: SUCCESS');
     onSuccess?.call();
+  }
+
+  void _ignoreForeign(String kind) {
+    _crossed = true;
+    log?.call('auth: ignored a $kind reply to another handshake');
   }
 
   /// Maps a non-success auth reply status; unknown statuses are protocol.

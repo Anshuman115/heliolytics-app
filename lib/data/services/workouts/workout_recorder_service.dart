@@ -38,19 +38,17 @@ class WorkoutRecording {
     required this.avgPaceSecPerKm,
     required this.avgBpm,
     required this.kcal,
-    this.startBpm,
     this.peakBpm,
     this.zoneMinutes = const <int>[],
     this.zoneSeconds = const <int>[],
     this.outdoor = true,
-    this.exercise,
     this.body,
   });
 
   final WorkoutSession session;
 
-  /// The maximum heart rate, zone starts and revision the workout started
-  /// with. They stay the same for the whole workout, whatever the profile
+  /// The maximum heart rate, zone starts and revision read when the workout
+  /// started. They stay the same for the whole workout, whatever the profile
   /// does meanwhile.
   final HrZoneProfile zones;
 
@@ -74,9 +72,6 @@ class WorkoutRecording {
   final int? avgBpm;
   final int? kcal;
 
-  /// The heart rate when the workout started, for the drop since then.
-  final int? startBpm;
-
   /// The workout's peak heart rate so far.
   final int? peakBpm;
 
@@ -90,9 +85,6 @@ class WorkoutRecording {
   /// records from steps only and never asks for location.
   final bool outdoor;
 
-  /// The exercise the demo strength plan runs.
-  final String? exercise;
-
   /// What the energy estimate knows about the person, read when the workout
   /// started; null when the profile lacks weight, sex or age.
   final WorkoutBody? body;
@@ -102,6 +94,8 @@ class WorkoutRecording {
 
   WorkoutRecording copyWith({
     WorkoutSession? session,
+    HrZoneProfile? zones,
+    WorkoutBody? body,
     int? gpsAccuracyM,
     bool? findingGps,
     DateTime? stillSince,
@@ -110,7 +104,7 @@ class WorkoutRecording {
     int? avgPaceSecPerKm,
   }) => WorkoutRecording(
     session: session ?? this.session,
-    zones: zones,
+    zones: zones ?? this.zones,
     gpsAccuracyM: gpsAccuracyM ?? this.gpsAccuracyM,
     findingGps: findingGps ?? this.findingGps,
     autoPauseAfter: autoPauseAfter,
@@ -121,13 +115,11 @@ class WorkoutRecording {
     avgPaceSecPerKm: avgPaceSecPerKm ?? this.avgPaceSecPerKm,
     avgBpm: avgBpm,
     kcal: kcal,
-    startBpm: startBpm,
     peakBpm: peakBpm,
     zoneMinutes: zoneMinutes,
     zoneSeconds: zoneSeconds,
     outdoor: outdoor,
-    exercise: exercise,
-    body: body,
+    body: body ?? this.body,
   );
 
   /// A copy whose heart-rate figures are [stats].
@@ -143,12 +135,10 @@ class WorkoutRecording {
     avgPaceSecPerKm: avgPaceSecPerKm,
     avgBpm: stats.avgBpm,
     kcal: stats.kcal,
-    startBpm: stats.startBpm,
     peakBpm: stats.peakBpm,
     zoneMinutes: stats.zoneMinutes,
     zoneSeconds: stats.zoneSeconds,
     outdoor: outdoor,
-    exercise: exercise,
     body: body,
   );
 
@@ -167,7 +157,6 @@ class WorkoutRecording {
     'estimateDistanceM': estimateDistanceM,
     'estimatePaceSecPerKm': estimatePaceSecPerKm,
     'avgPaceSecPerKm': ?avgPaceSecPerKm,
-    'exercise': ?exercise,
   };
 
   /// Restores a recording from [toJson] and its stored [readings].
@@ -200,13 +189,16 @@ class WorkoutRecording {
       avgPaceSecPerKm: json['avgPaceSecPerKm'] as int?,
       avgBpm: null,
       kcal: null,
-      exercise: json['exercise'] as String?,
     );
   }
 }
 
-/// Runs the phone side of a live workout: start, pause, resume, lap and stop,
-/// and the readings they carry.
+/// Runs the phone side of a live workout: start, pause, resume and stop, and
+/// the readings they carry.
+///
+/// Every action changes the workout on the phone at once. Nothing the user
+/// taps waits for the network: the profile is read, and the workout uploaded,
+/// in the background.
 ///
 /// The heart rate comes from the strap: one valid reading a second (30 to 230
 /// bpm) while the workout records, none while it is paused. The peak, average,
@@ -251,6 +243,15 @@ class WorkoutRecorderService extends GetxService {
   /// workout is still going.
   static const Duration defaultAutoPauseAfter = Duration(minutes: 8);
 
+  /// How long to wait before each try to get the strap heart rate back after
+  /// a dropout. The last wait repeats for as long as the workout runs.
+  static const List<Duration> reconnectWaits = [
+    Duration(seconds: 5),
+    Duration(seconds: 10),
+    Duration(seconds: 20),
+    Duration(seconds: 30),
+  ];
+
   final WorkoutSessionService _uploader;
   final HrZonesService _hrZones;
   final WorkoutSessionStorage? _storage;
@@ -282,8 +283,18 @@ class WorkoutRecorderService extends GetxService {
   /// every live screen stops asking. Cleared by the next [start].
   final RxBool stillDismissed = false.obs;
 
+  /// The newest finished workout the server has stored, with the id it gave.
+  /// The summary moves from the phone's copy to the server's on this.
+  final Rxn<({String clientId, String serverId})> landed =
+      Rxn<({String clientId, String serverId})>();
+
   Worker? _liveWorker;
   Worker? _connectivityWorker;
+  Timer? _reconnect;
+  int _reconnectTries = 0;
+
+  /// The newest [start], done once its sensors run.
+  Future<WorkoutRecording>? _starting;
 
   /// Moves on every change to the recording; an upload that finished for an
   /// older revision does not mark the newer copy as sent.
@@ -306,6 +317,7 @@ class WorkoutRecorderService extends GetxService {
   @override
   void onClose() {
     unawaited(_stopSensors());
+    _cancelReconnect();
     _liveWorker?.dispose();
     _connectivityWorker?.dispose();
     super.onClose();
@@ -334,6 +346,7 @@ class WorkoutRecorderService extends GetxService {
   Future<void> discard(String clientId) async {
     final value = recording.value;
     if (value != null && value.clientId == clientId) {
+      _cancelReconnect();
       await _stopSensors();
       recording.value = null;
       _activeClientId = null;
@@ -379,46 +392,38 @@ class WorkoutRecorderService extends GetxService {
   /// Attaches to the workout already running for [sportId], or starts one.
   ///
   /// The live pages and the capsule share one workout: reopening a live screen
-  /// while a workout runs keeps its start time, laps, pauses and client id.
+  /// while a workout runs keeps its start time, pauses and client id.
   Future<WorkoutRecording> startOrAttach(
     String sportId, {
     bool outdoor = true,
   }) async {
     final value = recording.value;
-    if (value != null &&
-        value.session.sportId == sportId &&
-        value.outdoor == outdoor &&
-        value.session.state != WorkoutSessionState.finished) {
-      return value;
+    if (value != null && isRunning && value.session.sportId == sportId) {
+      // A start may still be waiting on a permission prompt.
+      await _starting;
+      return recording.value ?? value;
     }
     return start(sportId, outdoor: outdoor);
   }
 
   /// Starts a workout for [sportId].
   ///
-  /// The maximum heart rate and zone starts are resolved now and stay the same
-  /// for the whole workout. A GPS sport with [outdoor] asks for location once
-  /// and starts finding a fix; a denial keeps the workout on the steps
-  /// estimate. A GPS sport with [outdoor] false records steps only and never
-  /// asks for location.
-  Future<WorkoutRecording> start(
+  /// The workout is recording before this first waits for anything: it opens on
+  /// the zones already on the phone, and [_readProfile] replaces them once when
+  /// the profile arrives. A GPS sport with [outdoor] asks for location once and
+  /// starts finding a fix; a denial keeps the workout on the steps estimate. A
+  /// GPS sport with [outdoor] false records steps only and never asks for
+  /// location. A workout still running is ended first, so it is kept.
+  Future<WorkoutRecording> start(String sportId, {bool outdoor = true}) =>
+      _starting = _start(sportId, outdoor: outdoor);
+
+  Future<WorkoutRecording> _start(
     String sportId, {
-    bool outdoor = true,
+    required bool outdoor,
   }) async {
-    final value = await _empty(sportId, outdoor: outdoor);
-    final gps = (sportById(sportId)?.gps ?? false) && outdoor;
-    return _begin(value, gps: gps);
-  }
-
-  /// True when this recording should use GPS: a GPS sport recorded outdoors.
-  bool _usesGps(WorkoutRecording value) =>
-      value.outdoor && (sportById(value.session.sportId)?.gps ?? false);
-
-  Future<WorkoutRecording> _begin(
-    WorkoutRecording value, {
-    required bool gps,
-  }) async {
-    await _stopSensors();
+    if (isRunning) unawaited(stop());
+    final stopping = _stopSensors();
+    _cancelReconnect();
     _track = WorkoutTrackEngine();
     _stepCounter = WorkoutStepCounter();
     _latestHr = null;
@@ -427,32 +432,56 @@ class WorkoutRecorderService extends GetxService {
     notSaved.value = false;
     _revision = 0;
     _uploadedRevision = 0;
-    _activeClientId = value.clientId;
-    var next = gps ? value.copyWith(findingGps: true) : value;
-    recording.value = next;
-    if (gps) {
-      final allowed = await _ensureGpsPermission();
-      if (!allowed) {
-        _track.setFinding(false);
-        next = next.copyWith(findingGps: false, gpsAccuracyM: null);
-        recording.value = next;
-      } else {
-        _listenPositions();
-      }
-    }
-    await _listenSteps();
-    await _storage?.setActive(next.clientId);
-    _persistMeta(recording.value ?? next);
+    final value = _empty(sportId, outdoor: outdoor);
+    final id = value.clientId;
+    _activeClientId = id;
+    recording.value = value;
     _ensureMonitoring();
-    return recording.value ?? next;
+    unawaited(_readProfile(id));
+    await _storage?.setActive(id);
+    _persistMeta(recording.value ?? value);
+    await stopping;
+    await _startSensors(id);
+    return recording.value ?? value;
   }
 
-  Future<WorkoutRecording> _empty(
-    String sportId, {
-    required bool outdoor,
-  }) async {
-    final zones = await _hrZones.resolve();
-    final body = await _readBody();
+  /// True when this recording should use GPS: a GPS sport recorded outdoors.
+  bool _usesGps(WorkoutRecording value) =>
+      value.outdoor && (sportById(value.session.sportId)?.gps ?? false);
+
+  /// True while [clientId] is the current workout and it is recording.
+  bool _isRecording(String clientId) {
+    final value = recording.value;
+    return value != null &&
+        value.clientId == clientId &&
+        value.session.state == WorkoutSessionState.recording;
+  }
+
+  /// Reads the zones and the body for the workout that just started, and
+  /// puts them on it if it still runs.
+  Future<void> _readProfile(String clientId) async {
+    final (zones, body) = await (_readZones(), _readBody()).wait;
+    final value = recording.value;
+    if (value == null || value.clientId != clientId || !isRunning) return;
+    _emit(value.copyWith(zones: zones, body: body));
+  }
+
+  /// The profile's zones; null when they cannot be read, so the workout keeps
+  /// the ones it opened on.
+  Future<HrZoneProfile?> _readZones() async {
+    try {
+      return await _hrZones.resolve();
+    } catch (error) {
+      AppLogger.instance.log(
+        'Workout zones read failed',
+        tag: 'workouts',
+        error: error,
+      );
+      return null;
+    }
+  }
+
+  WorkoutRecording _empty(String sportId, {required bool outdoor}) {
     final session = WorkoutSession(
       sportId: sportId,
       sportFamily: WorkoutSportFamily.forSport(
@@ -464,11 +493,10 @@ class WorkoutRecorderService extends GetxService {
     );
     return WorkoutRecording(
       session: session,
-      zones: zones,
-      body: body,
+      zones: _hrZones.onPhone,
       outdoor: outdoor,
       gpsAccuracyM: null,
-      findingGps: false,
+      findingGps: outdoor && (sportById(sportId)?.gps ?? false),
       autoPauseAfter: defaultAutoPauseAfter,
       stillSince: null,
       estimateDistanceM: 0,
@@ -532,7 +560,7 @@ class WorkoutRecorderService extends GetxService {
       );
       allowed = false;
     }
-    if (!allowed || _activeClientId != clientId || _stepSub != null) return;
+    if (!allowed || !_isRecording(clientId) || _stepSub != null) return;
     final generation = _sensorGeneration;
     try {
       _stepSub = _stepSource.steps().listen(
@@ -576,40 +604,42 @@ class WorkoutRecorderService extends GetxService {
     _stepCounter.resetBaseline();
   }
 
-  Future<void> _resumeSensors() async {
-    final value = recording.value;
-    if (value == null || !isRunning) return;
-    if (value.session.state != WorkoutSessionState.recording) return;
-    _activeClientId = value.clientId;
-    if (_usesGps(value)) {
-      final allowed = await _ensureGpsPermission();
-      if (!allowed || recording.value?.clientId != value.clientId) return;
-      if (value.session.gps.isEmpty && value.gpsAccuracyM == null) {
-        _track.setFinding(true);
-        final next = value.copyWith(findingGps: true);
-        recording.value = next;
-        _persistMeta(next);
-      }
-      _listenPositions();
+  /// Listens to GPS, when the workout uses it, and to steps.
+  Future<void> _startSensors(String clientId) async {
+    if (!_isRecording(clientId)) return;
+    if (_usesGps(recording.value!)) await _startGps(clientId);
+    if (_isRecording(clientId)) await _listenSteps();
+  }
+
+  /// Asks for location and starts finding a fix. The permission prompt can
+  /// stay open for a while, so the workout is read again after it.
+  Future<void> _startGps(String clientId) async {
+    final allowed = await _ensureGpsPermission();
+    if (!_isRecording(clientId)) return;
+    final value = recording.value!;
+    if (!allowed) {
+      _setFinding(value, false);
+      return;
     }
-    await _listenSteps();
+    if (value.session.gps.isEmpty && value.gpsAccuracyM == null) {
+      _setFinding(value, true);
+    }
+    _listenPositions();
+  }
+
+  void _setFinding(WorkoutRecording value, bool finding) {
+    _track.setFinding(finding);
+    final next = value.copyWith(findingGps: finding);
+    recording.value = next;
+    _persistMeta(next);
   }
 
   /// Starts GPS tracking after the user grants location permission.
   Future<void> startGpsTracking() async {
     final value = recording.value;
-    if (value == null || !isRunning) return;
-    if (!_usesGps(value)) return;
-    _activeClientId = value.clientId;
-    final allowed = await _ensureGpsPermission();
-    if (!allowed || recording.value?.clientId != value.clientId) return;
-    if (value.session.gps.isEmpty && value.gpsAccuracyM == null) {
-      _track.setFinding(true);
-      final next = value.copyWith(findingGps: true);
-      recording.value = next;
-      _persistMeta(next);
-    }
-    _listenPositions();
+    if (value == null || !_usesGps(value)) return;
+    if (!_isRecording(value.clientId)) return;
+    await _startGps(value.clientId);
   }
 
   Future<void> _onPosition(
@@ -742,8 +772,8 @@ class WorkoutRecorderService extends GetxService {
       ],
     );
     final emitted = _emit(value.copyWith(session: next));
+    unawaited(push());
     await _pauseSensors();
-    await push();
     return emitted;
   }
 
@@ -766,31 +796,11 @@ class WorkoutRecorderService extends GetxService {
     );
     _track.markMoved(now);
     final emitted = _emit(
-      value.copyWith(session: next, stillSince: now),
+      // Only a route shows movement, so only a route can look still.
+      value.copyWith(session: next, stillSince: _usesGps(value) ? now : null),
     );
-    await push();
-    await _resumeSensors();
-    return emitted;
-  }
-
-  /// Marks a lap at the current distance.
-  Future<WorkoutRecording?> lap() async {
-    final value = recording.value;
-    if (value == null) return null;
-    final session = value.session;
-    if (session.state != WorkoutSessionState.recording) return value;
-    final now = _now();
-    final lap = WorkoutLap(
-      n: session.laps.length + 1,
-      at: now,
-      distanceM: session.distanceM,
-    );
-    final next = session.copyWith(
-      laps: [...session.laps, lap],
-      elapsedSec: _elapsed(now, session),
-    );
-    final emitted = _emit(value.copyWith(session: next));
-    await push();
+    unawaited(push());
+    await _startSensors(value.clientId);
     return emitted;
   }
 
@@ -825,46 +835,10 @@ class WorkoutRecorderService extends GetxService {
   /// Ends the workout at the moment the phone last saw movement.
   Future<WorkoutRecording?> stopAtStill() => stop(at: current?.stillSince);
 
-  /// Sets the plan the running session follows, keeping every live value.
-  Future<WorkoutRecording?> setPlan(WorkoutSessionPlan? plan) async {
-    final value = recording.value;
-    if (value == null) return null;
-    return _emit(value.copyWith(session: value.session.copyWith(plan: plan)));
-  }
-
-  /// Records one set, rep, round or period mark at [at], or now, and numbers
-  /// it after the marks of the same kind.
-  Future<WorkoutRecording?> mark(
-    WorkoutEventType type, {
-    int? reps,
-    int? kg,
-    int? durationSec,
-    DateTime? at,
-  }) async {
-    final value = recording.value;
-    if (value == null) return null;
-    final session = value.session;
-    if (session.state != WorkoutSessionState.recording) return value;
-    final now = at ?? _now();
-    final n = session.events.where((event) => event.type == type).length + 1;
-    final event = WorkoutSessionEvent(
-      type: type,
-      n: n,
-      at: now,
-      reps: reps,
-      kg: kg,
-      durationSec: durationSec,
-    );
-    final next = session.copyWith(
-      events: [...session.events, event],
-      elapsedSec: _elapsed(now, session),
-    );
-    final emitted = _emit(value.copyWith(session: next));
-    await push();
-    return emitted;
-  }
-
   /// Ends the workout at [at], or now, closing any open pause.
+  ///
+  /// Returns once the finished workout is kept on the phone. The upload runs
+  /// in the background; [landed] or [notSaved] reports how it went.
   Future<WorkoutRecording?> stop({DateTime? at}) async {
     final value = recording.value;
     if (value == null) return null;
@@ -883,12 +857,12 @@ class WorkoutRecorderService extends GetxService {
       elapsedSec: _elapsed(now, stopped),
     );
     final emitted = _emit(value.copyWith(session: next));
-    final stopping = _stopSensors();
+    _cancelReconnect();
+    unawaited(_stopSensors());
     _activeClientId = null;
-    await _storage?.setActive(null);
     unawaited(_liveHr?.stopMonitoring());
-    await push();
-    await stopping;
+    unawaited(push());
+    await _storage?.setActive(null);
     return emitted;
   }
 
@@ -932,10 +906,8 @@ class WorkoutRecorderService extends GetxService {
             ..restore(restored.session.steps ?? 0);
           final samples = restored.session.hrSamples;
           _latestHr = samples.isEmpty ? null : samples.last.hr;
-          if (restored.session.state == WorkoutSessionState.recording) {
-            await _resumeSensors();
-          }
           _ensureMonitoring();
+          await _startSensors(restored.clientId);
         }
       }
     }
@@ -980,14 +952,21 @@ class WorkoutRecorderService extends GetxService {
     try {
       final stored = await _uploader.upsert(clientId, session);
       _activities?.markChanged(dayKeyFor(istWallClock(session.startedAt)));
-      if (current) {
+      if (current && this.clientId == clientId) {
         notSaved.value = false;
         _uploadedRevision = math.max(_uploadedRevision, revision);
         _keepServerId(clientId, stored.id);
       }
       await _afterUpload(clientId, session, current: current);
+      final serverId = stored.id;
+      if (session.state == WorkoutSessionState.finished &&
+          serverId != null &&
+          serverId.isNotEmpty) {
+        landed.value = (clientId: clientId, serverId: serverId);
+      }
     } catch (error) {
-      if (current) notSaved.value = true;
+      // Another workout may have started while this one uploaded.
+      if (current && this.clientId == clientId) notSaved.value = true;
       AppLogger.instance.log(
         'Live workout upload failed',
         tag: 'workouts',
@@ -1068,15 +1047,42 @@ class WorkoutRecorderService extends GetxService {
     final bpm = state.bpm;
     final at = state.sampledAt;
     if (state.isLive && bpm != null && at != null) {
+      _cancelReconnect();
       unawaited(recordHrSample(at, bpm));
       return;
     }
-    // Something else stopped the strap run, for example the Ready page
-    // closing: a running workout needs it again. A failed start or a lost
-    // link carries a message and is left alone.
-    if (state.phase == LiveHrPhase.idle && state.errorMessage == null) {
-      _ensureMonitoring();
+    if (state.phase != LiveHrPhase.idle) {
+      _reconnect?.cancel();
+      _reconnect = null;
+      return;
     }
+    // Something else stopped the strap run, for example the Ready page
+    // closing: a running workout needs it again at once. A failed start or a
+    // lost link carries a message: the strap needs a moment first.
+    if (state.errorMessage == null) {
+      _ensureMonitoring();
+    } else {
+      _scheduleReconnect();
+    }
+  }
+
+  void _scheduleReconnect() {
+    if (!isRunning || _reconnect != null) return;
+    final wait = reconnectWaits[math.min(
+      _reconnectTries,
+      reconnectWaits.length - 1,
+    )];
+    _reconnectTries++;
+    _reconnect = Timer(wait, () {
+      _reconnect = null;
+      _ensureMonitoring();
+    });
+  }
+
+  void _cancelReconnect() {
+    _reconnect?.cancel();
+    _reconnect = null;
+    _reconnectTries = 0;
   }
 
   /// Keeps the strap heart rate running for as long as a workout does.

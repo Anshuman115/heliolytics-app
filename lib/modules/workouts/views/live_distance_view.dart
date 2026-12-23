@@ -5,21 +5,18 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_banner.dart';
-import 'package:heliolytics/core/widgets/components/td_toast.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/core/widgets/td_screen.dart';
 import 'package:heliolytics/modules/workouts/controllers/live_distance_controller.dart';
-import 'package:heliolytics/modules/workouts/views/live_distance_controls.dart';
+import 'package:heliolytics/modules/workouts/views/live_distance_card.dart';
 import 'package:heliolytics/modules/workouts/views/live_distance_copy.dart';
 import 'package:heliolytics/modules/workouts/views/live_distance_finding_card.dart';
 import 'package:heliolytics/modules/workouts/views/live_distance_header.dart';
 import 'package:heliolytics/modules/workouts/views/live_distance_hero.dart';
-import 'package:heliolytics/modules/workouts/views/live_distance_hold_bar.dart';
-import 'package:heliolytics/modules/workouts/views/live_distance_laps.dart';
 import 'package:heliolytics/modules/workouts/views/live_distance_map.dart';
-import 'package:heliolytics/modules/workouts/views/live_distance_progress.dart';
 import 'package:heliolytics/modules/workouts/views/live_distance_signals.dart';
-import 'package:heliolytics/modules/workouts/views/live_distance_stop_sheet.dart';
+import 'package:heliolytics/modules/workouts/views/workout_live_controls.dart';
+import 'package:heliolytics/modules/workouts/views/workout_stop_sheet.dart';
 
 /// The Live · distance screen: the workout as the phone records it.
 class LiveDistanceView extends GetView<LiveDistanceController> {
@@ -30,23 +27,21 @@ class LiveDistanceView extends GetView<LiveDistanceController> {
     return Obx(() {
       final state = controller.state;
       final banner = _banner(state);
+      final stillSince = controller.stillSince;
       // The sheets sit outside TdScreen's Scaffold: the Material gives their text the theme's style instead of the debug underline.
       return Material(
         type: MaterialType.transparency,
         child: Stack(
           children: [
             TdScreen(
-              bottom: state == LiveDistanceState.holdToStop
-                  ? LiveDistanceHoldBar(controller: controller)
-                  : Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: TdSize.sp10,
-                      children: [
-                        if (state == LiveDistanceState.lapMarked) _lapToast(),
-                        LiveDistanceControls(controller: controller),
-                      ],
-                    ),
+              bottom: WorkoutLiveControls(
+                paused:
+                    state == LiveDistanceState.paused ||
+                    state == LiveDistanceState.autoPaused,
+                onPause: controller.pause,
+                onResume: controller.resume,
+                onStop: controller.askEnd,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: TdSize.sp10,
@@ -54,10 +49,8 @@ class LiveDistanceView extends GetView<LiveDistanceController> {
                   LiveDistanceHeader(controller: controller),
                   if (banner != null) banner,
                   LiveDistanceHero(controller: controller),
-                  if (_showProgress(state))
-                    LiveDistanceProgress(controller: controller),
-                  if (state == LiveDistanceState.lapMarked)
-                    LiveDistanceLaps(controller: controller),
+                  if (_showDistance(state))
+                    LiveDistanceCard(controller: controller),
                   if (state == LiveDistanceState.mapView)
                     LiveDistanceMapCard(controller: controller),
                   if (state == LiveDistanceState.findingGps)
@@ -72,8 +65,24 @@ class LiveDistanceView extends GetView<LiveDistanceController> {
                 ],
               ),
             ),
-            if (state == LiveDistanceState.autoPaused)
-              LiveDistanceStopSheet(controller: controller),
+            if (controller.endAsked.value)
+              WorkoutStopSheet.end(
+                sportName: controller.sport.name,
+                elapsedSec: controller.elapsedSec,
+                paused: state == LiveDistanceState.paused,
+                onEnd: controller.stop,
+                onKeepGoing: controller.cancelEnd,
+              )
+            else if (state == LiveDistanceState.autoPaused &&
+                stillSince != null)
+              WorkoutStopSheet(
+                title: LiveDistanceCopy.looksLikeYouStopped,
+                subtitle: LiveDistanceCopy.stillSinceText(stillSince),
+                note: controller.note,
+                endLabel: LiveDistanceCopy.endAtButton(stillSince),
+                onEnd: controller.endAtStill,
+                onKeepGoing: controller.keepGoing,
+              ),
           ],
         ),
       );
@@ -116,11 +125,10 @@ class LiveDistanceView extends GetView<LiveDistanceController> {
     _ => null,
   };
 
-  bool _showProgress(LiveDistanceState state) =>
+  bool _showDistance(LiveDistanceState state) =>
       state != LiveDistanceState.findingGps &&
       state != LiveDistanceState.mapView &&
-      controller.distanceM != null &&
-      controller.kmGoal > 0;
+      controller.distanceM != null;
 
   bool _showSignals(LiveDistanceState state) =>
       state != LiveDistanceState.mapView &&
@@ -129,19 +137,9 @@ class LiveDistanceView extends GetView<LiveDistanceController> {
   bool _showMapHint(LiveDistanceState state) => switch (state) {
     LiveDistanceState.recording ||
     LiveDistanceState.paused ||
-    LiveDistanceState.holdToStop ||
     LiveDistanceState.gpsWeak ||
     LiveDistanceState.offline ||
     LiveDistanceState.notSaved => true,
     _ => false,
   };
-
-  Widget _lapToast() => TdToast(
-    icon: TdIcons.flag,
-    label: LiveDistanceCopy.lapMarked(
-      controller.laps.length,
-      controller.latestLapSec ?? 0,
-    ),
-    size: TdToastSize.card,
-  );
 }

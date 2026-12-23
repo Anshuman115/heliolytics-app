@@ -15,36 +15,6 @@ void main() {
       paceSecPerKm: 348,
       elapsedSec: 432,
       steps: 3020,
-      plan: const WorkoutSessionPlan(
-        sets: 3,
-        reps: 10,
-        restSec: 90,
-        exercise: 'Bench press',
-      ),
-      events: [
-        WorkoutSessionEvent(
-          type: WorkoutEventType.set,
-          n: 1,
-          at: DateTime.utc(2026, 12, 6, 18, 2),
-          reps: 10,
-          kg: 40,
-          durationSec: 48,
-        ),
-        WorkoutSessionEvent(
-          type: WorkoutEventType.round,
-          n: 2,
-          at: DateTime.utc(2026, 12, 6, 18, 5),
-        ),
-      ],
-      peakHrByRound: const [WorkoutRoundPeak(round: 1, bpm: 162)],
-      effort: 3,
-      laps: [
-        WorkoutLap(
-          n: 1,
-          at: DateTime.utc(2026, 12, 6, 17, 36),
-          distanceM: 1000,
-        ),
-      ],
       pauses: [
         WorkoutPause(
           startedAt: DateTime.utc(2026, 12, 6, 17, 40),
@@ -59,6 +29,12 @@ void main() {
           accM: 6,
           hr: 148,
           distanceM: 1240,
+        ),
+      ],
+      hrSamples: [
+        WorkoutHrSample(
+          at: DateTime.utc(2026, 12, 6, 17, 31, 6),
+          hr: 148,
         ),
       ],
     );
@@ -85,53 +61,9 @@ void main() {
     expect(json['distanceM'], isNull);
     expect(json['elapsedSec'], isNull);
     expect(json['steps'], isNull);
-    expect(json['plan'], isNull);
-    expect(json['effort'], isNull);
-    expect(json['events'], isEmpty);
-    expect(json['peakHrByRound'], isEmpty);
-    expect(json['laps'], isEmpty);
     expect(json['pauses'], isEmpty);
     expect(json['gps'], isEmpty);
-  });
-
-  test('the request body carries the plan, the events and the peaks', () {
-    final session = WorkoutSession(
-      id: 'act_01K',
-      sportId: 'strength',
-      sportFamily: WorkoutSportFamily.strength,
-      state: WorkoutSessionState.recording,
-      startedAt: DateTime.utc(2026, 12, 6, 18, 0),
-      plan: const WorkoutSessionPlan(sets: 3, reps: 10, restSec: 90),
-      events: [
-        WorkoutSessionEvent(
-          type: WorkoutEventType.set,
-          n: 1,
-          at: DateTime.utc(2026, 12, 6, 18, 2),
-          reps: 10,
-          kg: 40,
-        ),
-      ],
-      peakHrByRound: const [WorkoutRoundPeak(round: 1, bpm: 162)],
-      effort: 7,
-    );
-
-    final body = session.toRequestJson('w_01K');
-
-    expect(body['sportFamily'], 'strength');
-    expect(body['plan'], {'sets': 3, 'reps': 10, 'restSec': 90});
-    expect(body['events'], [
-      {
-        'type': 'set',
-        'n': 1,
-        'at': '2026-12-06T18:02:00.000Z',
-        'reps': 10,
-        'kg': 40,
-      },
-    ]);
-    expect(body['peakHrByRound'], [
-      {'round': 1, 'bpm': 162},
-    ]);
-    expect(body['effort'], 7);
+    expect(json['hrSamples'], isEmpty);
   });
 
   test(
@@ -162,7 +94,6 @@ void main() {
       expect(body.containsKey('gps'), isFalse);
       expect(body['state'], 'finished');
       expect(body['endedAt'], '2026-12-06T18:02:00.000Z');
-      expect(body['events'], isEmpty);
       expect(body['samples'], [
         {
           'ts': '2026-12-06T17:31:05.000Z',
@@ -221,5 +152,60 @@ void main() {
 
     expect(copy.hrSamples.single.hr, 140);
     expect(copy.hrSamples.single.at, DateTime.utc(2026, 12, 6, 17, 31, 6));
+  });
+
+  test('a stored session carrying the old workout fields still parses', () {
+    final stored = WorkoutSession.fromJson({
+      'id': 'act_01K',
+      'sportId': 'run',
+      'sportFamily': 'distance',
+      'state': 'paused',
+      'startedAt': '2026-12-06T17:31:00.000Z',
+      'endedAt': '2026-12-06T17:52:00.000Z',
+      'distanceM': 1240,
+      'paceSecPerKm': 348,
+      'elapsedSec': 432,
+      'steps': 3020,
+      'plan': {'sets': 3, 'reps': 10, 'restSec': 90, 'exercise': 'Bench press'},
+      'events': [
+        {
+          'type': 'set',
+          'n': 1,
+          'at': '2026-12-06T18:02:00.000Z',
+          'reps': 10,
+          'kg': 40,
+          'durationSec': 48,
+        },
+      ],
+      'peakHrByRound': [
+        {'round': 1, 'bpm': 162},
+      ],
+      'effort': 3,
+      'laps': [
+        {'n': 1, 'at': '2026-12-06T17:36:00.000Z', 'distanceM': 1000},
+      ],
+      'pauses': <Object>[],
+      'gps': [
+        {
+          'ts': '2026-12-06T17:31:05.000Z',
+          'lat': 12.9716,
+          'lng': 77.5946,
+          'accM': 6,
+        },
+      ],
+    });
+
+    expect(stored.id, 'act_01K');
+    expect(stored.sportId, 'run');
+    expect(stored.sportFamily, WorkoutSportFamily.distance);
+    expect(stored.state, WorkoutSessionState.paused);
+    expect(stored.startedAt, DateTime.utc(2026, 12, 6, 17, 31));
+    expect(stored.endedAt, DateTime.utc(2026, 12, 6, 17, 52));
+    expect(stored.distanceM, 1240);
+    expect(stored.paceSecPerKm, 348);
+    expect(stored.elapsedSec, 432);
+    expect(stored.steps, 3020);
+    expect(stored.pauses, isEmpty);
+    expect(stored.gps.single.accM, 6);
   });
 }

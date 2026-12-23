@@ -6,7 +6,7 @@ import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 
 /// The toast densities: the 42 px master, the 35 px strap row and the 40 px
-/// in-screen notice the live workout draws above its controls.
+/// in-screen notice.
 enum TdToastSize { regular, compact, card }
 
 /// A dark pill above the nav with an optional icon and a label. Visual only.

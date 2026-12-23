@@ -8,13 +8,12 @@ import 'package:heliolytics/core/logging/app_logger.dart';
 enum WorkoutGlanceMode { recording, paused, stillQuestion }
 
 /// What a tap on the glance's actions asks the recorder to do.
-enum WorkoutGlanceAction { pause, resume, lap, endAtStill, keepGoing }
+enum WorkoutGlanceAction { pause, resume, endAtStill, keepGoing }
 
 extension WorkoutGlanceActionWire on WorkoutGlanceAction {
   String get id => switch (this) {
     WorkoutGlanceAction.pause => 'pause',
     WorkoutGlanceAction.resume => 'resume',
-    WorkoutGlanceAction.lap => 'lap',
     WorkoutGlanceAction.endAtStill => 'end_at_still',
     WorkoutGlanceAction.keepGoing => 'keep_going',
   };
@@ -22,7 +21,6 @@ extension WorkoutGlanceActionWire on WorkoutGlanceAction {
   static WorkoutGlanceAction? fromId(String? raw) => switch (raw) {
     'pause' => WorkoutGlanceAction.pause,
     'resume' => WorkoutGlanceAction.resume,
-    'lap' => WorkoutGlanceAction.lap,
     'end_at_still' => WorkoutGlanceAction.endAtStill,
     'keep_going' => WorkoutGlanceAction.keepGoing,
     _ => null,
@@ -48,8 +46,8 @@ class WorkoutGlanceSnapshot {
 /// and its actions.
 ///
 /// This runs beside geolocator's Android foreground notification, which keeps
-/// the location stream alive with the screen off but cannot carry Pause and
-/// Lap actions. The two notifications are separate on purpose: geolocator
+/// the location stream alive with the screen off but cannot carry a Pause
+/// action. The two notifications are separate on purpose: geolocator
 /// owns the location foreground service, and this one owns the actions.
 abstract interface class WorkoutLiveGlanceService {
   Future<void> initialize();
@@ -103,7 +101,6 @@ class LocalWorkoutGlance implements WorkoutLiveGlanceService {
                 actions: [
                   DarwinNotificationAction.plain('pause', 'Pause'),
                   DarwinNotificationAction.plain('resume', 'Resume'),
-                  DarwinNotificationAction.plain('lap', 'Lap'),
                   DarwinNotificationAction.plain('end_at_still', 'End'),
                   DarwinNotificationAction.plain('keep_going', 'Keep going'),
                 ],
@@ -141,11 +138,9 @@ class LocalWorkoutGlance implements WorkoutLiveGlanceService {
       final actions = switch (snapshot.mode) {
         WorkoutGlanceMode.recording => const [
           AndroidNotificationAction('pause', 'Pause'),
-          AndroidNotificationAction('lap', 'Lap'),
         ],
         WorkoutGlanceMode.paused => const [
           AndroidNotificationAction('resume', 'Resume'),
-          AndroidNotificationAction('lap', 'Lap'),
         ],
         WorkoutGlanceMode.stillQuestion => const [
           AndroidNotificationAction('end_at_still', 'End'),

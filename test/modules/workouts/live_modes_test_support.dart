@@ -4,7 +4,6 @@ import 'package:mocktail/mocktail.dart';
 import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/sport.dart';
 import 'package:heliolytics/data/models/workout_session.dart';
-import 'package:heliolytics/data/models/workout_setup.dart';
 import 'package:heliolytics/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/modules/workouts/controllers/live_modes_controller.dart';
@@ -15,14 +14,8 @@ import 'live_distance_test_support.dart';
 DayNotes liveModesNotes() => const DayNotes(
   dayKey: '2026-12-11',
   notes: {
-    'workouts.live-modes.00-run-intervals': 'hold it',
-    'workouts.live-modes.01-indoor-cardio': 'in the zone',
-    'workouts.live-modes.02-strength-rest-timer': 'breathe',
-    'workouts.live-modes.04-hiit-timer': 'last push',
-    'workouts.live-modes.06-games-periods': 'in it',
     'workouts.live-modes.07-strap-away': 'fills in later',
-    'workouts.live-modes.08-strength-set-clock': 'steady',
-    'workouts.live-modes.09-mind-and-body-lit': 'settling',
+    'workouts.live-modes.10-free': 'in it',
   },
 );
 
@@ -34,7 +27,6 @@ class LiveModesFixture {
     required this.liveHr,
     required this.uploader,
     required this.band,
-    required this.setupStorage,
     required this.notes,
     required this.recorder,
     required this.controller,
@@ -45,16 +37,14 @@ class LiveModesFixture {
   final MockLiveHrService liveHr;
   final MockWorkoutSessionService uploader;
   final MockBandSessionService band;
-  final MockWorkoutSetupStorage setupStorage;
   final MockNotesService notes;
   final WorkoutRecorderService recorder;
   final LiveModesController controller;
 
   static LiveModesFixture create({
-    String sportId = 'strength',
+    String sportId = 'badminton',
     WorkoutSeed? fixture,
     bool startFails = false,
-    WorkoutSetup? setup,
     int? bpm = 152,
     LiveHrPhase phase = LiveHrPhase.fresh,
     List<LiveHrSample> samples = const [],
@@ -63,12 +53,11 @@ class LiveModesFixture {
     bool notesFail = false,
     bool batteryFails = false,
     TestClock? clock,
-    void Function(String id, {bool local})? openSummary,
+    void Function(String clientId)? openSummary,
   }) {
     final liveHr = MockLiveHrService();
     final uploader = MockWorkoutSessionService();
     final band = MockBandSessionService();
-    final setupStorage = MockWorkoutSetupStorage();
     final notes = MockNotesService();
     final time = clock ?? TestClock();
     final live = Rx<LiveHrState>(
@@ -93,10 +82,6 @@ class LiveModesFixture {
       if (batteryFails) throw StateError('battery unavailable');
       return 84;
     });
-    when(() => setupStorage.read(any())).thenAnswer((_) async {
-      final sport = sportById(sportId)!;
-      return setup ?? WorkoutSetup.defaultsFor(sport);
-    });
     when(() => notes.fetchDay(any())).thenAnswer((_) async {
       if (notesFail) throw StateError('notes unavailable');
       return dayNotes ?? liveModesNotes();
@@ -113,7 +98,6 @@ class LiveModesFixture {
       recorder: recorder,
       liveHr: liveHr,
       band: band,
-      setupStorage: setupStorage,
       notes: notes,
       now: () => time.now,
       openSummary: openSummary,
@@ -125,7 +109,6 @@ class LiveModesFixture {
       liveHr: liveHr,
       uploader: uploader,
       band: band,
-      setupStorage: setupStorage,
       notes: notes,
       recorder: recorder,
       controller: controller,

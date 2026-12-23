@@ -14,11 +14,10 @@ import 'package:heliolytics/routes/app_routes.dart';
 ///
 /// It draws nothing without a live workout, and its own gap to the tab bar,
 /// because the bar itself must not shrink while no workout records. While a
-/// workout records it shows the sport and clock, the pace, heart rate and
-/// kilometres left, and a pause action, and the goal bar fills along the
-/// bottom. While paused it shows how long the pause has lasted and a resume
-/// action. While the phone asks whether the workout is still going it shows
-/// the question with end and keep going.
+/// workout records it shows the sport and clock, the pace and heart rate, and
+/// a pause action. While paused it shows how long the pause has lasted and a
+/// resume action. While the phone asks whether the workout is still going it
+/// shows the question with end and keep going.
 class LiveGlanceCapsule extends GetView<LiveGlanceController> {
   const LiveGlanceCapsule({super.key, this.gap = TdSize.sp10});
 
@@ -34,7 +33,6 @@ class LiveGlanceCapsule extends GetView<LiveGlanceController> {
   static const double _dotSize = TdSize.sp10;
   static const double _pauseSize = TdSize.sp40;
   static const double _actionHeight = 36;
-  static const double _barHeight = TdSize.sp4;
 
   @override
   Widget build(BuildContext context) {
@@ -67,14 +65,7 @@ class LiveGlanceCapsule extends GetView<LiveGlanceController> {
               color: td.ink,
               child: SizedBox(
                 height: height,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _row(context, state),
-                    if (state != LiveGlanceState.stillQuestion)
-                      _goalBar(context),
-                  ],
-                ),
+                child: _row(context, state),
               ),
             ),
           ),
@@ -120,7 +111,6 @@ class LiveGlanceCapsule extends GetView<LiveGlanceController> {
               subtitle: LiveGlanceCopy.signals(
                 paceSecPerKm: controller.paceSecPerKm,
                 bpm: controller.bpm,
-                kmToGoM: controller.kmToGoM,
               ),
             ),
           ),
@@ -244,24 +234,6 @@ class LiveGlanceCapsule extends GetView<LiveGlanceController> {
               ),
             ),
           ),
-        ),
-      ),
-    );
-  }
-
-  /// The goal bar along the bottom, drawn only for a workout with a distance
-  /// goal.
-  Widget _goalBar(BuildContext context) {
-    final done = controller.progress;
-    if (done == null) return const SizedBox.shrink();
-    return SizedBox(
-      height: _barHeight,
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: FractionallySizedBox(
-          widthFactor: done,
-          heightFactor: 1,
-          child: ColoredBox(color: context.td.ac),
         ),
       ),
     );

@@ -32,6 +32,7 @@ MockHrZonesService resolvedHrZones([
 ]) {
   final zones = MockHrZonesService();
   when(() => zones.current).thenReturn(Rxn<HrZoneProfile>(profile));
+  when(() => zones.onPhone).thenReturn(profile);
   when(zones.resolve).thenAnswer((_) async => profile);
   return zones;
 }

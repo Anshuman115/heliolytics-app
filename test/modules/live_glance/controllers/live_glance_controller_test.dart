@@ -1,12 +1,10 @@
-import 'dart:async';
-
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/data/models/sport.dart';
 import 'package:heliolytics/data/models/workout_session.dart';
-import 'package:heliolytics/data/models/workout_setup.dart';
+import 'package:heliolytics/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/modules/live_glance/controllers/live_glance_controller.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
@@ -73,104 +71,15 @@ void main() {
     });
   });
 
-  group('load', () {
-    test('reads the goal and the strap battery', () async {
+  group('battery', () {
+    test('reads the strap battery', () async {
       final harness = LiveGlanceFixture.create(recording: glanceRecording());
-
-      await harness.controller.load();
-
-      verify(() => harness.setupStorage.read('run')).called(1);
-      expect(harness.controller.batteryPercent.value, 84);
-      expect(harness.controller.kmGoal, 8);
-    });
-
-    test('a failed setup read leaves the glance without a goal', () async {
-      final harness = LiveGlanceFixture.create(
-        recording: glanceRecording(),
-        setupReadFails: true,
-      );
-
-      await harness.controller.load();
-
-      expect(harness.controller.kmGoal, isNull);
-      expect(harness.controller.progress, isNull);
-      expect(harness.controller.batteryPercent.value, 84);
-    });
-
-    test('a late read of the old workout cannot set the goal', () async {
-      final harness = LiveGlanceFixture.create(recording: glanceRecording());
-      final runRead = Completer<WorkoutSetup?>();
-      final walkRead = Completer<WorkoutSetup?>();
-      when(
-        () => harness.setupStorage.read('run'),
-      ).thenAnswer((_) => runRead.future);
-      when(
-        () => harness.setupStorage.read('walk'),
-      ).thenAnswer((_) => walkRead.future);
-
-      final firstLoad = harness.controller.load();
-      harness.recording.value = glanceRecording(
-        sportId: 'walk',
-        elapsedSec: 1400,
-      );
-      final secondLoad = harness.controller.load();
-
-      expect(harness.controller.kmGoal, isNull);
-
-      walkRead.complete(
-        const WorkoutSetup(goal: DistanceGoal.distance, distanceM: 8000),
-      );
-      await secondLoad;
-      expect(harness.controller.kmGoal, 8);
-
-      runRead.complete(
-        const WorkoutSetup(goal: DistanceGoal.distance, distanceM: 5000),
-      );
-      await firstLoad;
-
-      expect(harness.controller.kmGoal, 8);
-    });
-
-    test('a second run of the same sport reads its own goal', () async {
-      final harness = LiveGlanceFixture.create(recording: glanceRecording());
-      var reads = 0;
-      when(() => harness.setupStorage.read('run')).thenAnswer((_) async {
-        reads++;
-        return reads == 1
-            ? const WorkoutSetup(goal: DistanceGoal.distance, distanceM: 5000)
-            : const WorkoutSetup(goal: DistanceGoal.distance, distanceM: 8000);
-      });
-
-      await harness.controller.load();
-      expect(harness.controller.kmGoal, 5);
-
-      harness.recording.value = glanceRecording(elapsedSec: 1300);
-      await harness.controller.load();
-
-      expect(harness.controller.kmGoal, 8);
-      verify(() => harness.setupStorage.read('run')).called(2);
-    });
-
-    test('a failed read is retried on the next recording change', () async {
-      final harness = LiveGlanceFixture.create(recording: glanceRecording());
-      var fail = true;
-      when(() => harness.setupStorage.read('run')).thenAnswer((_) async {
-        if (fail) throw StateError('storage unavailable');
-        return const WorkoutSetup(goal: DistanceGoal.distance, distanceM: 8000);
-      });
       harness.init();
       addTearDown(harness.dispose);
-      await Future<void>.delayed(Duration.zero);
 
-      expect(harness.controller.kmGoal, isNull);
+      await pumpEventQueue();
 
-      fail = false;
-      harness.recording.value = glanceRecording(
-        state: WorkoutSessionState.paused,
-      );
-      await Future<void>.delayed(Duration.zero);
-
-      expect(harness.controller.kmGoal, 8);
+      expect(harness.controller.batteryPercent.value, 84);
     });
 
     test('a missing battery is left out', () async {
@@ -178,17 +87,18 @@ void main() {
         recording: glanceRecording(),
         battery: null,
       );
+      harness.init();
+      addTearDown(harness.dispose);
 
-      await harness.controller.load();
+      await pumpEventQueue();
 
       expect(harness.controller.batteryPercent.value, isNull);
     });
   });
 
   group('getters', () {
-    test('a distance run draws the live numbers', () async {
+    test('a distance run draws the live numbers', () {
       final harness = LiveGlanceFixture.create(recording: glanceRecording());
-      await harness.controller.load();
       final controller = harness.controller;
 
       expect(controller.sportId, 'run');
@@ -199,16 +109,12 @@ void main() {
       expect(controller.bpm, 152);
       expect(controller.avgBpm, 148);
       expect(controller.kcal, 238);
-      expect(controller.kmDone, 4);
-      expect(controller.kmGoal, 8);
-      expect(controller.kmToGoM, 3680);
-      expect(controller.progress, closeTo(0.54, 0.0001));
       expect(controller.pausedSec, 0);
       expect(controller.startedAt, isNotNull);
       expect(controller.stillSince, isNotNull);
     });
 
-    test('a modes workout draws no pace and no km goal', () async {
+    test('a modes workout draws no pace', () {
       final harness = LiveGlanceFixture.create(
         recording: glanceRecording(
           sportId: 'strength',
@@ -217,30 +123,11 @@ void main() {
           paceSecPerKm: null,
         ),
       );
-      await harness.controller.load();
       final controller = harness.controller;
 
       expect(controller.family, SportFamily.strengthIntervals);
       expect(controller.liveRoute, Routes.workoutLiveModes);
       expect(controller.paceSecPerKm, isNull);
-      expect(controller.kmGoal, isNull);
-      expect(controller.kmToGoM, isNull);
-      expect(controller.progress, isNull);
-      expect(controller.kmDone, 0);
-    });
-
-    test('a run without a distance goal has no goal numbers', () async {
-      final harness = LiveGlanceFixture.create(
-        recording: glanceRecording(),
-        setup: const WorkoutSetup(goal: DistanceGoal.none),
-      );
-      await harness.controller.load();
-      final controller = harness.controller;
-
-      expect(controller.kmGoal, isNull);
-      expect(controller.kmToGoM, isNull);
-      expect(controller.progress, isNull);
-      expect(controller.kmDone, 4);
     });
 
     test('no live heart rate leaves bpm empty', () {
@@ -251,15 +138,26 @@ void main() {
       expect(harness.controller.bpm, isNull);
     });
 
-    test('a weak fix takes distance and pace from steps', () async {
+    test('a stale heart rate leaves bpm empty', () async {
+      final harness = LiveGlanceFixture.create(recording: glanceRecording());
+      harness.init();
+      addTearDown(harness.dispose);
+      expect(harness.controller.bpm, 152);
+
+      harness.live.value = const LiveHrState(
+        phase: LiveHrPhase.stale,
+        bpm: 152,
+      );
+      await pumpEventQueue();
+
+      expect(harness.controller.bpm, isNull);
+    });
+
+    test('a weak fix takes pace from steps', () {
       final harness = LiveGlanceFixture.create(
         recording: glanceRecording(gpsAccuracyM: 40),
       );
-      await harness.controller.load();
-      final controller = harness.controller;
-
-      expect(controller.paceSecPerKm, 350);
-      expect(controller.kmDone, 4);
+      expect(harness.controller.paceSecPerKm, 350);
     });
 
     test('finding a fix also takes pace from steps', () {
@@ -267,17 +165,6 @@ void main() {
         recording: glanceRecording(gpsAccuracyM: null, findingGps: true),
       );
       expect(harness.controller.paceSecPerKm, 350);
-    });
-
-    test('a run past the goal stops at zero left and full progress', () async {
-      final harness = LiveGlanceFixture.create(
-        recording: glanceRecording(distanceM: 8200),
-      );
-      await harness.controller.load();
-      final controller = harness.controller;
-
-      expect(controller.kmToGoM, 0);
-      expect(controller.progress, 1.0);
     });
 
     test('elapsed follows the recorder while recording', () {
@@ -316,9 +203,8 @@ void main() {
       expect(controller.elapsedSec, 0);
       expect(controller.paceSecPerKm, isNull);
       expect(controller.bpm, isNull);
-      expect(controller.kmDone, 0);
-      expect(controller.kmGoal, isNull);
-      expect(controller.progress, isNull);
+      expect(controller.avgBpm, isNull);
+      expect(controller.kcal, isNull);
       expect(controller.pausedSec, 0);
       expect(controller.stillSince, isNull);
     });
@@ -339,14 +225,6 @@ void main() {
       await harness.controller.resume();
 
       verify(() => harness.recorder.resume()).called(1);
-    });
-
-    test('lap reaches the recorder', () async {
-      final harness = LiveGlanceFixture.create(recording: glanceRecording());
-
-      await harness.controller.lap();
-
-      verify(() => harness.recorder.lap()).called(1);
     });
 
     test('end at still reaches the recorder', () async {

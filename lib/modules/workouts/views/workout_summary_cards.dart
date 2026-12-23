@@ -62,8 +62,10 @@ class WorkoutSummaryContent extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp8,
       children: [
-        if (state == WorkoutSummaryState.notSaved) ...[
-          WorkoutNotSavedBanner(onRetry: controller.retryUpload),
+        if (state == WorkoutSummaryState.saving ||
+            state == WorkoutSummaryState.notSaved) ...[
+          if (state == WorkoutSummaryState.notSaved)
+            WorkoutNotSavedBanner(onRetry: controller.retryUpload),
           WorkoutSummaryHeader(
             title: controller.sportName,
             span: _span(controller),
@@ -121,6 +123,7 @@ class WorkoutSummaryContent extends StatelessWidget {
             WorkoutSummaryState.loading ||
             WorkoutSummaryState.failed ||
             WorkoutSummaryState.offline ||
+            WorkoutSummaryState.saving ||
             WorkoutSummaryState.notSaved ||
             WorkoutSummaryState.noHrReadings => const SizedBox.shrink(),
           },

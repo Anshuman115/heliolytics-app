@@ -42,15 +42,11 @@ class WorkoutBody {
 /// The heart-rate figures of a workout, worked out from its readings alone.
 class WorkoutHrStats {
   const WorkoutHrStats({
-    this.startBpm,
     this.peakBpm,
     this.avgBpm,
     this.kcal,
     this.zoneSeconds = const [0, 0, 0, 0, 0],
   });
-
-  /// The first reading.
-  final int? startBpm;
 
   /// The highest reading of the workout. It is not the maximum heart rate the
   /// zones use.
@@ -120,7 +116,6 @@ class WorkoutHrStats {
       }
     }
     return WorkoutHrStats(
-      startBpm: samples.first.hr,
       peakBpm: peak,
       avgBpm: (sum / samples.length).round(),
       kcal: body == null ? null : kcal.round(),

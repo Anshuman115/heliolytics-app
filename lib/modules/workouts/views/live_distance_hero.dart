@@ -208,8 +208,7 @@ class LiveDistanceHero extends StatelessWidget {
   );
 
   String? _note(LiveDistanceState state) => switch (state) {
-    LiveDistanceState.recording ||
-    LiveDistanceState.holdToStop => controller.note,
+    LiveDistanceState.recording => controller.note,
     LiveDistanceState.paused => LiveDistanceCopy.breathe,
     LiveDistanceState.gpsWeak => LiveDistanceCopy.weakGpsNote,
     LiveDistanceState.findingGps => LiveDistanceCopy.almostThere,
