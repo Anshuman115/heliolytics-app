@@ -29,6 +29,7 @@ class SleepPlanWakeSheet extends StatelessWidget {
   Widget _sheet(BuildContext context) {
     final td = context.td;
     final draft = _draftTime(controller);
+    final saving = controller.saving.value;
     return Stack(
       children: [
         Positioned.fill(
@@ -102,8 +103,10 @@ class SleepPlanWakeSheet extends StatelessWidget {
                     ),
                     Expanded(
                       child: _SheetButton(
-                        label: SleepPlanCopy.save,
-                        icon: TdIcons.check,
+                        label: saving
+                            ? SleepPlanCopy.saving
+                            : SleepPlanCopy.save,
+                        icon: saving ? TdIcons.loader : TdIcons.check,
                         fill: td.ac,
                         color: td.onac,
                         onTap: controller.canSave
@@ -311,11 +314,16 @@ class SleepPlanNeedSheet extends StatelessWidget {
   /// value, the scale and Save redraw as the need changes.
   Widget _sheet(BuildContext context) {
     final td = context.td;
+    final draft = controller.draftNeedMin.value;
+    final ageDefault = controller.ageDefaultMin;
+    // The age default is the server's to count: it is known only while the
+    // profile's need comes from the age.
+    final shown = draft ?? ageDefault;
+    final isAge = draft == null || draft == ageDefault;
     final need =
-        controller.draftNeedMin.value ??
-        controller.needMin ??
-        SleepPlanController.fallbackNeedMin;
+        shown ?? controller.needMin ?? SleepPlanController.fallbackNeedMin;
     final step = _stepIndex(need);
+    final saving = controller.saving.value;
     return Stack(
       children: [
         Positioned.fill(
@@ -365,11 +373,15 @@ class SleepPlanNeedSheet extends StatelessWidget {
                       Expanded(
                         child: Center(
                           child: Text(
-                            SleepPlanCopy.hoursMinutes(need),
+                            shown == null
+                                ? SleepPlanCopy.fromYourAgeChip
+                                : SleepPlanCopy.hoursMinutes(shown),
                             style: _sans(
-                              size: TdSize.fsNum48,
+                              size: shown == null
+                                  ? TdSize.fsValue
+                                  : TdSize.fsNum48,
                               weight: TdWeight.fwBold,
-                              height: 48 / TdSize.fsNum48,
+                              height: shown == null ? null : 48 / TdSize.fsNum48,
                             ),
                           ),
                         ),
@@ -398,10 +410,12 @@ class SleepPlanNeedSheet extends StatelessWidget {
                           onTap: () =>
                               controller.selectNeed(_needStepsMin[index]),
                           child: Container(
-                            width: index == step ? 10 : 8,
+                            width: index == step && shown != null ? 10 : 8,
                             height: _tickHeight(index),
                             decoration: BoxDecoration(
-                              color: index == step ? td.ac : td.well,
+                              color: index == step && shown != null
+                                  ? td.ac
+                                  : td.well,
                               borderRadius: BorderRadius.circular(TdSize.rXs),
                             ),
                           ),
@@ -423,12 +437,14 @@ class SleepPlanNeedSheet extends StatelessWidget {
                 Row(
                   spacing: TdSize.sp8,
                   children: [
-                    const TdPill(
-                      label: SleepPlanCopy.fromYourAgeChip,
-                      icon: TdIcons.cake,
-                      tone: PillTone.well,
-                      onTap: null,
-                    ),
+                    // A note on where the shown need comes from, not a button.
+                    if (isAge && shown != null) ...[
+                      Icon(TdIcons.cake, size: 16, color: td.mut),
+                      Text(
+                        SleepPlanCopy.fromYourAgeChip,
+                        style: _sans(color: td.mut),
+                      ),
+                    ],
                     TdPill(
                       label: SleepPlanCopy.useAgeDefault,
                       icon: TdIcons.rotateCcw,
@@ -450,8 +466,10 @@ class SleepPlanNeedSheet extends StatelessWidget {
                     ),
                     Expanded(
                       child: _SheetButton(
-                        label: SleepPlanCopy.save,
-                        icon: TdIcons.check,
+                        label: saving
+                            ? SleepPlanCopy.saving
+                            : SleepPlanCopy.save,
+                        icon: saving ? TdIcons.loader : TdIcons.check,
                         fill: td.ac,
                         color: td.onac,
                         onTap: controller.canSave

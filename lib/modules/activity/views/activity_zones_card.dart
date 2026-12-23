@@ -11,7 +11,15 @@ import 'package:heliolytics/modules/activity/views/activity_parts.dart';
 /// The zone split: the caption with its Edit entry, then two rows of three
 /// tiles, each tile the zone's share, its bpm range and its minutes.
 class ActivityZonesCard extends StatelessWidget {
-  const ActivityZonesCard({super.key, required this.tiles, this.empty});
+  const ActivityZonesCard({
+    super.key,
+    required this.tiles,
+    required this.onEdit,
+    this.empty,
+  });
+
+  /// Opens the heart-rate zones.
+  final VoidCallback onEdit;
 
   final List<ActivityZoneTile> tiles;
 
@@ -41,7 +49,7 @@ class ActivityZonesCard extends StatelessWidget {
                 letterSpacing: 1,
               ),
             ),
-            const TdPill(label: 'Edit', tone: PillTone.well),
+            TdPill(label: 'Edit', tone: PillTone.well, onTap: onEdit),
           ],
         ),
         if (empty != null)

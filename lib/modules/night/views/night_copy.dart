@@ -34,7 +34,9 @@ abstract final class NightCopy {
 
   static const String napHead = 'NAPS';
 
-  static const String notWorn = 'Not worn';
+  static const String noSleep = 'No sleep';
+  static const String notYet = 'Not yet';
+  static const String showsAfterWake = 'Shows after you wake.';
   static const String noNightSleep = 'No night sleep recorded';
   static const String noRecord = 'No sleep recorded this night.';
   static const String wearTonight = 'Wear it tonight';
@@ -43,7 +45,6 @@ abstract final class NightCopy {
   static const String couldNotLoad = "Couldn't load this night";
   static const String retry = 'Retry';
   static const String nothingToShow = 'Nothing to show.';
-  static const String notWornNote = 'strap stayed on the desk';
   static const String errorNote = 'check your connection';
 
   static const String dash = '\u2014';

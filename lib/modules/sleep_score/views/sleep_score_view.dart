@@ -31,11 +31,17 @@ class SleepScoreView extends GetView<SleepScoreController> {
       final on =
           state == SleepScorePageState.loading ||
           controller.band == ReadinessBand.good;
-      return TdScreen(
+      final page = TdScreen(
         child: DayTone(
           state: on ? TdDayState.on : TdDayState.off,
           child: _page(context, state),
         ),
+      );
+      // Back closes the factor detail before it leaves the page.
+      return TdSheetScope(
+        open: state == SleepScorePageState.detail,
+        onClose: controller.closeDetail,
+        child: page,
       );
     });
   }

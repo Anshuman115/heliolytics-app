@@ -290,6 +290,10 @@ class SleepPlanController extends GetxController {
   /// Where the profile says the need came from, such as `age`.
   String? get needSource => profile.value?.sleepNeedSource;
 
+  /// The need the age gives, while the profile's need is that one.
+  int? get ageDefaultMin =>
+      needSource == 'age' ? profile.value?.sleepNeedMin : null;
+
   /// The age the profile's birth date gives on the shown day.
   int? get ageYears {
     final birth = profile.value?.birthDate;

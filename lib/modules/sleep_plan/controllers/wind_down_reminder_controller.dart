@@ -84,6 +84,16 @@ class WindDownReminderController extends GetxController {
   /// Counts lead taps so an older save's reply cannot replace a newer one.
   int _leadWrite = 0;
 
+  /// A lead save is running.
+  final RxBool leadSaving = false.obs;
+
+  /// The lead whose save failed, or null.
+  final RxnInt failedLeadMin = RxnInt();
+
+  /// The strap test buzz is running, or its last run failed.
+  final RxBool testing = false.obs;
+  final RxBool testFailed = false.obs;
+
   /// The plan the reminder counts back from.
   final Rxn<SleepPlan> plan = Rxn<SleepPlan>();
 
@@ -201,6 +211,14 @@ class WindDownReminderController extends GetxController {
     await _settings.setEnabled(value);
   }
 
+  /// A lead is saved on the plan, so it needs wake times and nights.
+  bool get canSetLead {
+    final current = plan.value;
+    return current?.wakeWeekday != null &&
+        current?.wakeWeekend != null &&
+        current?.daysMask != null;
+  }
+
   /// Stores the lead on the server sleep plan and reports the plan change.
   Future<void> setLeadMin(int minutes) async {
     _clearSaved();
@@ -215,6 +233,8 @@ class WindDownReminderController extends GetxController {
         daysMask == null) {
       return;
     }
+    failedLeadMin.value = null;
+    leadSaving.value = true;
     try {
       final saved = await _sleep.savePlan(
         SleepPlanUpdate(
@@ -228,18 +248,15 @@ class WindDownReminderController extends GetxController {
       if (write != _leadWrite) return;
       plan.value = saved;
       _sleep.markChanged(_today());
-    } on ApiException catch (error) {
-      AppLogger.instance.log(
-        'Wind down lead save failed',
-        tag: 'wind_down',
-        error: error,
-      );
     } catch (error) {
       AppLogger.instance.log(
         'Wind down lead save failed',
         tag: 'wind_down',
         error: error,
       );
+      if (write == _leadWrite) failedLeadMin.value = minutes;
+    } finally {
+      if (write == _leadWrite) leadSaving.value = false;
     }
   }
 
@@ -256,6 +273,7 @@ class WindDownReminderController extends GetxController {
   /// Opens the pattern sheet on the stored pattern.
   void openPatternSheet() {
     draftPattern.value = pattern.value;
+    testFailed.value = false;
     patternSheetOpen.value = true;
     _clearSaved();
   }
@@ -264,6 +282,7 @@ class WindDownReminderController extends GetxController {
 
   void selectPattern(WindDownPattern value) {
     draftPattern.value = value;
+    testFailed.value = false;
     _clearSaved();
   }
 
@@ -282,9 +301,11 @@ class WindDownReminderController extends GetxController {
 
   /// Plays the chosen pattern once on the strap.
   Future<void> testBuzz() async {
-    if (!strapConnected) return;
+    if (!strapConnected || testing.value) return;
     final buzz = VibrationPattern.forBuzz(draftPattern.value.barMs);
     if (buzz == null) return;
+    testing.value = true;
+    testFailed.value = false;
     try {
       await _band.withLink(
         BandSessionOp.motorProof,
@@ -297,7 +318,19 @@ class WindDownReminderController extends GetxController {
         tag: 'wind_down',
         error: error,
       );
+      testFailed.value = true;
+    } finally {
+      testing.value = false;
     }
+  }
+
+  /// Reads the notification switch again, as after a visit to the phone's
+  /// settings.
+  Future<void> refreshPermission() async {
+    final granted = await _readPermissionGranted();
+    if (granted == notificationsGranted.value) return;
+    notificationsGranted.value = granted;
+    unawaited(_delivery.sync());
   }
 
   /// Asks the phone for notification permission and reads the answer again.

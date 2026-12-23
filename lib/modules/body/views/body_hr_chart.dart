@@ -13,6 +13,7 @@ class BodyHrChart extends StatelessWidget {
     super.key,
     required this.values,
     required this.height,
+    this.positions,
     this.accent = false,
     this.labels = false,
     this.maxLabel,
@@ -21,6 +22,10 @@ class BodyHrChart extends StatelessWidget {
   });
 
   final List<int> values;
+
+  /// Where each value sits across the width, from 0 to 1. Null spreads them
+  /// evenly.
+  final List<double>? positions;
   final double height;
   final bool accent;
   final bool labels;
@@ -29,6 +34,16 @@ class BodyHrChart extends StatelessWidget {
 
   /// Reports the sample index under a tap on the day's chart.
   final ValueChanged<int>? onTapIndex;
+
+  int _nearest(double ratio) {
+    final at = positions;
+    if (at == null) return (ratio * (values.length - 1)).round();
+    var best = 0;
+    for (var i = 1; i < at.length; i++) {
+      if ((at[i] - ratio).abs() < (at[best] - ratio).abs()) best = i;
+    }
+    return best;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -46,6 +61,7 @@ class BodyHrChart extends StatelessWidget {
               CustomPaint(
                 painter: _TracePainter(
                   values: values,
+                  positions: positions,
                   line: accent ? colors.ac : colors.dg,
                   labelColor: colors.mut,
                   maxLabel: labels ? maxLabel : null,
@@ -63,11 +79,11 @@ class BodyHrChart extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, constraints) => GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTapDown: (details) {
+          onTapUp: (details) {
             final width = constraints.maxWidth;
             if (width <= 0 || values.isEmpty) return;
             final ratio = (details.localPosition.dx / width).clamp(0.0, 1.0);
-            onTap((ratio * (values.length - 1)).round());
+            onTap(_nearest(ratio));
           },
           child: chart,
         ),
@@ -81,11 +97,13 @@ class _TracePainter extends CustomPainter {
     required this.values,
     required this.line,
     required this.labelColor,
+    this.positions,
     this.maxLabel,
     this.minLabel,
   });
 
   final List<int> values;
+  final List<double>? positions;
   final Color line;
   final Color labelColor;
   final String? maxLabel;
@@ -104,7 +122,10 @@ class _TracePainter extends CustomPainter {
     final padding = TdSize.sp6;
     final usable = size.height - padding * 2;
     Offset point(int index) {
-      final x = values.length == 1
+      final at = positions;
+      final x = at != null
+          ? size.width * at[index]
+          : values.length == 1
           ? size.width / 2
           : size.width * index / (values.length - 1);
       final ratio = span == 0 ? 0.5 : (values[index] - low) / span;
@@ -163,6 +184,7 @@ class _TracePainter extends CustomPainter {
   @override
   bool shouldRepaint(_TracePainter oldDelegate) =>
       oldDelegate.values != values ||
+      oldDelegate.positions != positions ||
       oldDelegate.line != line ||
       oldDelegate.maxLabel != maxLabel ||
       oldDelegate.minLabel != minLabel;

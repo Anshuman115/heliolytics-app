@@ -2,10 +2,10 @@
 
 import 'package:flutter/material.dart';
 
+import 'package:heliolytics/core/sync/manual_sync_prompt.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
-import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/body/controllers/body_controller.dart';
 import 'package:heliolytics/modules/body/views/body_copy.dart';
 
@@ -91,9 +91,9 @@ class BodyEmptyDay extends StatelessWidget {
           ),
           SizedBox(
             width: width,
-            child: TdButton(
+            child: ManualSyncButton(
+              sync: controller.manualSync,
               label: BodyCopy.syncNow,
-              icon: TdIcons.refreshCw,
               onPressed: controller.syncNow,
             ),
           ),

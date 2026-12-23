@@ -2,9 +2,12 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
+import 'package:heliolytics/modules/sleep_edit/controllers/adjust_sleep_controller.dart';
+import 'package:heliolytics/modules/sleep_edit/views/sleep_edit_copy.dart';
 import 'package:heliolytics/modules/sleep_edit/views/adjust_sleep_view.dart';
 
 import '../../../core/support/component_harness.dart';
@@ -165,5 +168,36 @@ void main() {
 
     expect(find.text('7h 46m'), findsNothing);
     expect(find.text('DRAG THE ENDS'), findsNothing);
+  });
+
+  testWidgets('a stepper at the strap time is off, not silently ignored', (
+    tester,
+  ) async {
+    await _pump(tester, AdjustSleepFixture.trimBar());
+    TdTap stepper(String label) => tester.widget<TdTap>(
+      find.byWidgetPredicate((w) => w is TdTap && w.label == label),
+    );
+
+    expect(stepper(SleepEditCopy.earlier('BED')).onTap, isNull);
+    expect(stepper(SleepEditCopy.later('BED')).onTap, isNotNull);
+  });
+
+  testWidgets('Save says Saving while the write runs', (tester) async {
+    final fixture = AdjustSleepFixture.trimming();
+    await _pump(tester, fixture);
+    final controller = Get.find<AdjustSleepController>();
+    controller.saving.value = true;
+    await tester.pump();
+
+    expect(find.text(SleepEditCopy.saving), findsOneWidget);
+  });
+
+  testWidgets('leaving with moved handles asks first', (tester) async {
+    await _pump(tester, AdjustSleepFixture.trimming());
+
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Discard changes?'), findsOneWidget);
   });
 }

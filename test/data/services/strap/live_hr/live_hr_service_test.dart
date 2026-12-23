@@ -384,6 +384,23 @@ void main() {
       verifyNever(() => link.stopLiveHeartRate());
     });
   });
+
+  test('Start live restarts a run that went stale', () {
+    fakeAsync((async) {
+      final service = _newService(band, async);
+      _start(service, async);
+      bpm.add(72);
+      async.flushMicrotasks();
+      async.elapse(const Duration(seconds: 10));
+      expect(service.state.value.isStale, isTrue);
+
+      _start(service, async);
+
+      expect(service.state.value.phase, LiveHrPhase.waiting);
+      verify(() => lease.release()).called(1);
+      verify(() => band.open(BandSessionOp.liveHr)).called(2);
+    });
+  });
 }
 
 void _stubLease(

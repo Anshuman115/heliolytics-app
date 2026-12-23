@@ -146,11 +146,11 @@ void main() {
       expect(find.text('22:58'), findsNothing);
     });
 
-    testWidgets('a night without a session asks for the strap', (tester) async {
+    testWidgets('a night without a session does not claim the strap was off', (tester) async {
       await _pump(tester, NightFixture.notWorn(), mode: mode);
 
       expect(find.text('Tue 1 Dec'), findsOneWidget);
-      expect(find.text('Not worn'), findsOneWidget);
+      expect(find.text('No sleep'), findsOneWidget);
       expect(find.text('No sleep recorded this night.'), findsOneWidget);
       expect(find.text('Wear it tonight'), findsNothing);
       expect(find.byIcon(TdIcons.moon), findsNothing);
@@ -158,7 +158,6 @@ void main() {
       expect(find.text('Wakes'), findsOneWidget);
       expect(find.text('Naps'), findsOneWidget);
       expect(find.text('\u2014'), findsNWidgets(3));
-      expect(find.text('strap stayed on the desk'), findsOneWidget);
       expect(find.text('SLEEP CYCLE'), findsNothing);
       expect(find.text('Vitals'), findsNothing);
     });
@@ -278,6 +277,5 @@ void main() {
     expect(find.text('42m'), findsOneWidget);
     expect(find.text('No night sleep recorded'), findsOneWidget);
     expect(find.text('Not worn'), findsNothing);
-    expect(find.text('strap stayed on the desk'), findsNothing);
   });
 }

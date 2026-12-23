@@ -7,8 +7,8 @@ import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 
-/// The page's top row: the back button, the title, the share entry and, on a
-/// workout, the edit entry.
+/// The page's top row: the back button, the title and, on a workout, the edit
+/// entry.
 class ActivityBar extends StatelessWidget {
   const ActivityBar({
     super.key,
@@ -32,7 +32,6 @@ class ActivityBar extends StatelessWidget {
       title: 'Activity',
       onBack: onBack,
       actions: [
-        const TdIconButton(icon: TdIcons.share2),
         if (showEdit)
           TdTap(
             onTap: onEdit,

@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
-import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/recovery/controllers/recovery_controller.dart';
 
@@ -48,11 +47,10 @@ class RecoveryStrapReadCard extends StatelessWidget {
           horizontal: TdSize.sp20,
         ),
         decoration: card,
-        child: const TdListRow(
+        child: const _ScoreRow(
           icon: TdIcons.gauge,
           label: "Strap's read",
           value: 'Not yet',
-          first: true,
         ),
       );
     }
@@ -139,37 +137,10 @@ class RecoveryStrapReadCard extends StatelessWidget {
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Icon(
-                        _icons[scores[i].name] ?? TdIcons.activity,
-                        size: 17,
-                        color: td.acx,
-                      ),
-                      const SizedBox(width: TdSize.sp10),
-                      Text(
-                        _labels[scores[i].name] ?? scores[i].name,
-                        style: TextStyle(
-                          fontFamily: TdFont.fontSans,
-                          fontSize: TdSize.fsBody,
-                          fontWeight: TdWeight.fwMedium,
-                          color: td.ink,
-                        ),
-                      ),
-                      const Spacer(),
-                      Text(
-                        scores[i].value ?? '\u2014',
-                        style: TextStyle(
-                          fontFamily: TdFont.fontSans,
-                          fontSize: TdSize.fsCaption,
-                          fontWeight: TdWeight.fwRegular,
-                          color: td.mut,
-                        ),
-                      ),
-                      const SizedBox(width: TdSize.sp10),
-                      Icon(TdIcons.chevronRight, size: 14, color: td.dim),
-                    ],
+                  _ScoreRow(
+                    icon: _icons[scores[i].name] ?? TdIcons.activity,
+                    label: _labels[scores[i].name] ?? scores[i].name,
+                    value: scores[i].value ?? '\u2014',
                   ),
                   if (i < scores.length - 1)
                     Positioned(
@@ -215,5 +186,51 @@ class RecoveryStrapReadCard extends StatelessWidget {
       if (read?.sleepRhrBpm != null) 'RHR ${read!.sleepRhrBpm}',
     ];
     return parts.isEmpty ? null : parts.join(' · ');
+  }
+}
+
+/// One 33 px row of the block: an icon, a label and its value.
+class _ScoreRow extends StatelessWidget {
+  const _ScoreRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final td = context.td;
+    return SizedBox(
+      height: 33,
+      child: Row(
+        children: [
+          Icon(icon, size: 17, color: td.acx),
+          const SizedBox(width: TdSize.sp10),
+          Text(
+            label,
+            style: TextStyle(
+              fontFamily: TdFont.fontSans,
+              fontSize: TdSize.fsBody,
+              fontWeight: TdWeight.fwMedium,
+              color: td.ink,
+            ),
+          ),
+          const Spacer(),
+          Text(
+            value,
+            style: TextStyle(
+              fontFamily: TdFont.fontSans,
+              fontSize: TdSize.fsCaption,
+              fontWeight: TdWeight.fwRegular,
+              color: td.mut,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

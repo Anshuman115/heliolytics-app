@@ -8,9 +8,10 @@ import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/body/controllers/body_controller.dart';
+import 'package:heliolytics/routes/app_routes.dart';
 
-/// The Body page's header: back, the day title, the calendar button and the
-/// Energy and VO2 max entries.
+/// The Body page's header: back, the day title and the Energy and VO2 max
+/// entries.
 class BodyHeader extends StatelessWidget {
   const BodyHeader({super.key, required this.controller});
 
@@ -83,54 +84,53 @@ class BodyHeader extends StatelessWidget {
               ],
             ),
           ),
-          Container(
-            width: 34,
-            height: 34,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: colors.card,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(TdIcons.calendar, size: 16, color: colors.ink),
+          _Entry(
+            label: 'Energy',
+            onTap: () => Get.toNamed<void>(Routes.energy(controller.dayKey)),
           ),
-          const _Entry(label: 'Energy'),
-          const _Entry(label: 'VO2 max'),
+          _Entry(
+            label: 'VO2 max',
+            onTap: () => Get.toNamed<void>(Routes.vo2Max(controller.dayKey)),
+          ),
         ],
       ),
     );
   }
 }
 
-/// A compact OpenPencil entry pill. Energy and VO2 max pages are not built yet, so
-/// the pills are drawn without a destination.
+/// A compact OpenPencil entry pill.
 class _Entry extends StatelessWidget {
-  const _Entry({required this.label});
+  const _Entry({required this.label, required this.onTap});
 
   final String label;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: TdSize.sp5,
-        vertical: TdSize.sp6,
-      ),
-      decoration: BoxDecoration(
-        color: colors.well,
-        borderRadius: BorderRadius.circular(TdSize.rPill),
-      ),
-      child: Text(
-        label,
-        maxLines: 1,
-        softWrap: false,
-        overflow: TextOverflow.visible,
-        style: TextStyle(
-          fontFamily: TdFont.fontSans,
-          fontSize: TdSize.fsSm,
-          fontWeight: TdWeight.fwBold,
-          color: colors.ink,
-          height: 15 / TdSize.fsSm,
+    return TdTap(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: TdSize.sp5,
+          vertical: TdSize.sp6,
+        ),
+        decoration: BoxDecoration(
+          color: colors.well,
+          borderRadius: BorderRadius.circular(TdSize.rPill),
+        ),
+        child: Text(
+          label,
+          maxLines: 1,
+          softWrap: false,
+          overflow: TextOverflow.visible,
+          style: TextStyle(
+            fontFamily: TdFont.fontSans,
+            fontSize: TdSize.fsSm,
+            fontWeight: TdWeight.fwBold,
+            color: colors.ink,
+            height: 15 / TdSize.fsSm,
+          ),
         ),
       ),
     );

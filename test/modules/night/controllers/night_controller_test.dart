@@ -18,6 +18,19 @@ import '../night_test_support.dart';
 void main() {
   setUp(Get.reset);
 
+  test('a missing night is ahead only today and before the waking hours', () {
+    bool aheadAt(DateTime now) {
+      final controller = NightFixture.notWorn().put(now: now);
+      Get.delete<NightController>();
+      return controller.nightAhead;
+    }
+
+    // 04:20, 05:00 and the next day, in IST.
+    expect(aheadAt(DateTime.utc(2026, 11, 30, 22, 50)), isTrue);
+    expect(aheadAt(DateTime.utc(2026, 11, 30, 23, 30)), isFalse);
+    expect(aheadAt(DateTime.utc(2026, 12, 1, 22, 50)), isFalse);
+  });
+
   group('the change stream', () {
     test('reloads only for its own day', () async {
       final feed = StreamController<String>.broadcast();

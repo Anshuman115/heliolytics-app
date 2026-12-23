@@ -124,6 +124,10 @@ class BodyController extends GetxController {
   final Rxn<DayNotes> dayNotes = Rxn<DayNotes>();
   final Rxn<HrDetail> detail = Rxn<HrDetail>();
   final RxBool detailMode = false.obs;
+
+  /// The second-by-second window is being read, or its read failed.
+  final RxBool detailLoading = false.obs;
+  final RxBool detailFailed = false.obs;
   final Rx<LiveHrState> live = Rx<LiveHrState>(const LiveHrState());
   final RxnString strapSuffix = RxnString();
   final Rxn<DateTime> syncedAt = Rxn<DateTime>();
@@ -169,6 +173,8 @@ class BodyController extends GetxController {
     dayNotes.value = null;
     detail.value = null;
     detailMode.value = false;
+    detailLoading.value = false;
+    detailFailed.value = false;
     _detailFrom = null;
     final generation = ++_loadGeneration;
     final detailGeneration = ++_hrGeneration;
@@ -215,14 +221,10 @@ class BodyController extends GetxController {
   }
 
   /// Connects the strap, then reloads the day whatever the run reports.
-  Future<void> syncNow() async {
-    try {
-      await runManualSyncPromptingBluetooth(_sync);
-    } catch (error) {
-      AppLogger.instance.log('Body sync failed', tag: 'body', error: error);
-    }
-    await load();
-  }
+  Future<void> syncNow() => manualSync.run(load);
+
+  /// The busy and failure state of "Sync now".
+  late final ManualSync manualSync = ManualSync(_sync);
 
   /// Starts the live heart-rate run, or retries after a failed start.
   void startLive() => unawaited(_liveHr.startMonitoring());
@@ -240,6 +242,9 @@ class BodyController extends GetxController {
     _detailFrom = start;
     await _loadDetail();
   }
+
+  /// Reads the window again after a failed read.
+  Future<void> retryDetail() => _loadDetail();
 
   /// Returns to the day's minute chart.
   Future<void> closeDetail() async {
@@ -269,7 +274,11 @@ class BodyController extends GetxController {
     if (day.value == null) return BodyPageState.emptyDay;
     if (detailMode.value) {
       final window = detail.value?.secondBySecond;
-      if (window == null || window.points.isEmpty) {
+      // While a read runs or after it failed, a held window is another one.
+      if (detailLoading.value ||
+          detailFailed.value ||
+          window == null ||
+          window.points.isEmpty) {
         return BodyPageState.noSecondBySecondData;
       }
       return BodyPageState.hrDetail;
@@ -498,6 +507,8 @@ class BodyController extends GetxController {
   Future<void> _loadDetail() async {
     final from = _detailFrom;
     final generation = ++_hrGeneration;
+    detailLoading.value = true;
+    detailFailed.value = false;
     try {
       final payload = await _series.fetchHrDetail(
         dayKey,
@@ -506,12 +517,12 @@ class BodyController extends GetxController {
       );
       if (generation != _hrGeneration) return;
       detail.value = payload;
-    } on ApiException {
+    } catch (error) {
       if (generation != _hrGeneration) return;
-      // OpenPencil draws no failed state for the detail window; stay on the day.
-      detailMode.value = false;
-      _detailFrom = null;
+      AppLogger.instance.log('Body detail failed', tag: 'body', error: error);
+      detailFailed.value = true;
     }
+    detailLoading.value = false;
   }
 
   Future<String?> _readStrapSuffix() async {

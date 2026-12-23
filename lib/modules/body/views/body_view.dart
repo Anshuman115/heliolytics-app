@@ -85,7 +85,7 @@ class BodyView extends GetView<BodyController> {
       ],
       if (state == BodyPageState.startFailed ||
           state == BodyPageState.strapLost)
-        BodyToast(state: state),
+        BodyToast(state: state, reason: controller.live.value.errorMessage),
       if (state == BodyPageState.spotReadings ||
           state == BodyPageState.noSpotReadings)
         BodySpotCard(

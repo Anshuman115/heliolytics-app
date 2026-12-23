@@ -331,4 +331,18 @@ void main() {
 
     expect(controller.detail.value?.latest?.bpm, 70);
   });
+
+  test('a failed window read stays in detail and says so', () async {
+    final fixture = BodyFixture()..hrDetail();
+    final controller = fixture.put();
+    await pumpEventQueue();
+    fixture.failWindow();
+
+    await controller.openDetailAt(_at(10, 20));
+
+    expect(controller.detailMode.value, isTrue);
+    expect(controller.detailFailed.value, isTrue);
+    expect(controller.detailLoading.value, isFalse);
+    expect(controller.pageState, BodyPageState.noSecondBySecondData);
+  });
 }

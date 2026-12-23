@@ -628,7 +628,7 @@ void main() {
 
     expect(find.text('Not yet'), findsOneWidget);
     expect(find.text('Shows after you wake'), findsOneWidget);
-    expect(find.text('Not worn'), findsNothing);
+    expect(find.text('No sleep'), findsNothing);
   });
 
   testWidgets('after 05:00 with no sync since, the night is not yet', (
@@ -642,7 +642,7 @@ void main() {
     );
 
     expect(find.text('Not yet'), findsOneWidget);
-    expect(find.text('Not worn'), findsNothing);
+    expect(find.text('No sleep'), findsNothing);
   });
 
   testWidgets('a night without a session says so on the sleep card', (
@@ -651,7 +651,7 @@ void main() {
     await _pump(tester, openPencilNoSleep());
 
     expect(find.text('\u2014'), findsOneWidget);
-    expect(find.text('Not worn'), findsOneWidget);
+    expect(find.text('No sleep'), findsOneWidget);
     expect(find.text('No session'), findsOneWidget);
     expect(find.text('7h 46m'), findsNothing);
     expect(find.text('22:58 \u2013 06:44'), findsNothing);
@@ -668,7 +668,7 @@ void main() {
     );
 
     expect(find.text('No night sleep'), findsOneWidget);
-    expect(find.text('Not worn'), findsNothing);
+    expect(find.text('No sleep'), findsNothing);
   });
 
   testWidgets('a day without a workout offers to add one', (tester) async {
@@ -1026,7 +1026,7 @@ void main() {
     await _pumpRouted(tester, fixture);
 
     expect(find.text(TodayCopy.sleepDeleted), findsOneWidget);
-    expect(find.text(TodayCopy.notWorn), findsNothing);
+    expect(find.text(TodayCopy.noSleep), findsNothing);
     expect(find.text(TodayCopy.noSession), findsNothing);
 
     await tester.ensureVisible(find.byType(TodaySleepSteps));
@@ -1042,12 +1042,12 @@ void main() {
   ) async {
     await _pumpRouted(tester, openPencilNoSleep());
 
-    expect(find.text(TodayCopy.notWorn), findsOneWidget);
+    expect(find.text(TodayCopy.noSleep), findsOneWidget);
     expect(find.text(TodayCopy.sleepDeleted), findsNothing);
 
     await tester.ensureVisible(find.byType(TodaySleepSteps));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(TodayCopy.notWorn));
+    await tester.tap(find.text(TodayCopy.noSleep));
     await tester.pumpAndSettle();
 
     expect(Get.currentRoute, Routes.night(todayKey));

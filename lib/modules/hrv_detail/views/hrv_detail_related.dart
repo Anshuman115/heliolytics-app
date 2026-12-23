@@ -21,7 +21,10 @@ class HrvRelatedRows extends StatelessWidget {
   final HrvDetailController controller;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Obx(() => _card(context));
+
+  /// The Rx reads sit inside this Obx, so a late reply redraws the card.
+  Widget _card(BuildContext context) {
     final colors = context.td;
     final state = controller.pageState;
     final dayKey = controller.selectedDayKey.value;

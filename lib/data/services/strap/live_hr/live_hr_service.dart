@@ -6,6 +6,11 @@ import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
 
+/// The reasons of a start and a link that failed without one of their own.
+const String liveHrStartFailedMessage = 'Live heart rate could not start.';
+const String liveHrLostMessage =
+    'Strap disconnected. Live heart rate stopped.';
+
 /// A live sample older than this is no longer labelled live.
 const Duration liveHrFreshnessLimit = Duration(seconds: 10);
 
@@ -119,15 +124,23 @@ class LiveHrService extends GetxService {
     }
   }
 
-  /// Starts a run. Calling it while a run is starting, waiting, fresh or stale
-  /// does nothing.
+  /// Starts a run. Calling it while a run is starting, waiting or fresh does
+  /// nothing. A stale run has stopped hearing the strap, so it is ended and a
+  /// new one is started.
   Future<void> startMonitoring() async {
-    if (state.value.isMonitoring) return;
+    final stale = state.value.isStale;
+    if (state.value.isMonitoring && !stale) return;
 
+    // Stopping bumps the run and publishes idle before its first await.
+    final stopped = stale ? stopMonitoring() : null;
     final run = ++_run;
     _publish(const LiveHrState(phase: LiveHrPhase.starting));
     BandLease? lease;
     try {
+      if (stopped != null) {
+        await stopped;
+        if (run != _run) return;
+      }
       final opened = await _band.open(BandSessionOp.liveHr);
       lease = opened;
       if (run != _run) {
@@ -162,7 +175,7 @@ class LiveHrService extends GetxService {
         _publish(
           const LiveHrState(
             phase: LiveHrPhase.idle,
-            errorMessage: 'Live heart rate could not start.',
+            errorMessage: liveHrStartFailedMessage,
           ),
         );
       }
@@ -236,7 +249,7 @@ class LiveHrService extends GetxService {
     lease.release();
     state.value = const LiveHrState(
       phase: LiveHrPhase.idle,
-      errorMessage: 'Strap disconnected. Live heart rate stopped.',
+      errorMessage: liveHrLostMessage,
     );
     // The link is already down, so this cancels the stream without a write.
     unawaited(lease.link.stopLiveHeartRate());

@@ -1,8 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/utils/stress_zones.dart';
+import 'package:heliolytics/core/widgets/components/td_nav.dart';
 import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/health_sample.dart';
 import 'package:heliolytics/data/models/trend_summaries.dart';
@@ -12,6 +14,7 @@ import 'package:heliolytics/data/services/health/trends_service.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/data/services/sync/sync_run.dart';
+import 'package:heliolytics/modules/shell/controllers/shell_nav_controller.dart';
 import 'package:heliolytics/modules/stress/controllers/stress_controller.dart';
 
 class _MockTrends extends Mock implements TrendsService {}
@@ -47,6 +50,14 @@ StressDaySummary _summary({
     wholeDay: StressZoneBreakdown.fromSamples(samples),
     duringSleep: StressZoneBreakdown.fromSamples(samples.take(sleep).toList()),
   );
+}
+
+class _MockNav extends Mock implements ShellNavController {
+  @override
+  final onStart = InternalFinalCallback<void>(callback: () {});
+
+  @override
+  final onDelete = InternalFinalCallback<void>(callback: () {});
 }
 
 void main() {
@@ -230,5 +241,24 @@ void main() {
 
     expect(high.latestValue, 85);
     expect(high.latestZone, StressZone.high);
+  });
+
+  test('See trends keeps the day on screen', () {
+    final nav = _MockNav();
+    when(
+      () => nav.open(
+        NavTab.trends,
+        metric: 'stress',
+        dayKey: _dayKey,
+      ),
+    ).thenAnswer((_) async {});
+    Get.put<ShellNavController>(nav);
+    addTearDown(Get.reset);
+
+    newController().openTrends();
+
+    verify(
+      () => nav.open(NavTab.trends, metric: 'stress', dayKey: _dayKey),
+    ).called(1);
   });
 }

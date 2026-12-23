@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/day_key.dart';
+import 'package:heliolytics/core/ist_time.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/deleted_sleep.dart';
@@ -260,6 +261,15 @@ class NightController extends GetxController {
     if (data.napSessions.isNotEmpty) return NightPageState.withNaps;
     if ((data.wakeEvents ?? 0) >= 3) return NightPageState.brokenNight;
     return NightPageState.goodNight;
+  }
+
+  /// True while this night may still be running: today, before the waking
+  /// hours. A missing night then has not ended yet.
+  bool get nightAhead {
+    final now = _now();
+    final wall = istWallClock(now);
+    return dayKey == todayDayKey(now: now) &&
+        wall.hour * 60 + wall.minute < wakingStartMin;
   }
 
   /// Whether the day still reads as a good day: a broken night and a failed

@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
@@ -8,6 +9,7 @@ import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/day/controllers/day_controller.dart';
 import 'package:heliolytics/modules/day/views/day_bars.dart';
+import 'package:heliolytics/routes/app_routes.dart';
 
 /// The load hero: the 30-day comparison, the baseline and the recover entry.
 /// The needs-profile variant replaces the number and chart with the profile
@@ -123,28 +125,34 @@ class _ProfileHero extends StatelessWidget {
               const _Baseline(value: null),
             ],
           ),
-          Container(
-            height: TdSize.sp40,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: colors.ac,
-              borderRadius: BorderRadius.circular(TdSize.rTile),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: TdSize.sp8,
-              children: [
-                Icon(TdIcons.user, size: TdSize.sp18, color: colors.onac),
-                Text(
-                  'Open profile',
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsTitleSm,
-                    fontWeight: TdWeight.fwBold,
-                    color: colors.onac,
+          TdTap(
+            onTap: () async {
+              await Get.toNamed<void>(Routes.profileEdit);
+              await controller.load();
+            },
+            child: Container(
+              height: TdSize.sp40,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: colors.ac,
+                borderRadius: BorderRadius.circular(TdSize.rTile),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: TdSize.sp8,
+                children: [
+                  Icon(TdIcons.user, size: TdSize.sp18, color: colors.onac),
+                  Text(
+                    'Open profile',
+                    style: TextStyle(
+                      fontFamily: TdFont.fontSans,
+                      fontSize: TdSize.fsTitleSm,
+                      fontWeight: TdWeight.fwBold,
+                      color: colors.onac,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
           Text(

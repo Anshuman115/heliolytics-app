@@ -295,6 +295,9 @@ class AdjustSleepController extends GetxController {
       startDraftMin.value != _servedStartMin ||
       endDraftMin.value != _servedEndMin;
 
+  /// True while leaving the page would throw away moved handles.
+  bool get dirty => status.value == LoadStatus.ready && changedFromServed;
+
   /// Save is offered only for a valid pair inside the strap's original times
   /// that differs from the times the server serves now and has not just been
   /// saved. On a trimmed night the strap's own times differ from the served

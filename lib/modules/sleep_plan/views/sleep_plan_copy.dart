@@ -23,6 +23,7 @@ abstract final class SleepPlanCopy {
   static const String sleepNeed = 'SLEEP NEED';
   static const String cancel = 'Cancel';
   static const String save = 'Save';
+  static const String saving = 'Saving';
   static const String fromYourAgeChip = 'From your age';
   static const String useAgeDefault = 'Use age default';
   static const String learningYourNeed = 'Learning your need';

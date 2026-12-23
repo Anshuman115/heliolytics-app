@@ -15,6 +15,7 @@ import 'package:heliolytics/data/models/recovery_baseline.dart';
 import 'package:heliolytics/data/models/strap_readiness.dart';
 import 'package:heliolytics/data/models/verdict.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
+import 'package:heliolytics/data/services/sync/sync_run.dart';
 import 'package:heliolytics/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/modules/recovery/controllers/recovery_controller.dart';
@@ -22,6 +23,7 @@ import 'package:heliolytics/modules/recovery/views/recovery_view.dart';
 
 import '../../../core/support/component_harness.dart';
 import '../../../support/getx_test_helpers.dart';
+import '../../../support/sync_runs_mock.dart';
 import '../recovery_test_support.dart';
 
 class _MockDailyMetricsService extends Mock implements DailyMetricsService {}
@@ -113,10 +115,12 @@ void main() {
 
   late _MockDailyMetricsService service;
   late _MockNotesService notes;
+  late SyncRunsMock sync;
 
   setUp(() {
     service = _MockDailyMetricsService();
     notes = _MockNotesService();
+    sync = SyncRunsMock();
     when(
       () => notes.fetchDay(any()),
     ).thenAnswer((_) async => recoveryNotes(recoveryHighNote));
@@ -150,6 +154,7 @@ void main() {
     final controller = RecoveryController(
       service,
       notes: notes,
+      sync: sync,
       dayKey: _dayKey,
     );
     Get.put<RecoveryController>(controller);
@@ -381,7 +386,12 @@ void main() {
     final pending = Completer<DayMetric?>();
     when(() => service.fetchDay(any())).thenAnswer((_) => pending.future);
     Get.put<RecoveryController>(
-      RecoveryController(service, notes: notes, dayKey: _dayKey),
+      RecoveryController(
+        service,
+        notes: notes,
+        sync: SyncRunsMock(),
+        dayKey: _dayKey,
+      ),
     );
     await show(tester);
 
@@ -418,5 +428,24 @@ void main() {
 
     expect(find.text("Strap's read"), findsNothing);
     expect(find.text("STRAP'S READ"), findsNothing);
+  });
+
+  testWidgets('Sync now syncs the strap and says why it failed', (
+    tester,
+  ) async {
+    when(
+      () => sync.manualSync(),
+    ).thenAnswer((_) async => const SyncFailed('Strap not found'));
+    final controller = put(
+      () => _day(readinessStatus: null, baseline: null, strap: null),
+    );
+    await controller.load();
+    await show(tester);
+
+    await tester.tap(find.text('Sync now'));
+    await tester.pumpAndSettle();
+
+    verify(() => sync.manualSync()).called(1);
+    expect(find.text('Strap not found'), findsOneWidget);
   });
 }

@@ -29,7 +29,11 @@ class SleepPlanView extends GetView<SleepPlanController> {
           controller.saveFailed.value;
       // The sheets sit outside TdScreen's Scaffold: the Material gives their
       // text the theme's style instead of the debug underline.
-      return Material(
+      final sheet =
+          state == SleepPlanPageState.editWake ||
+          state == SleepPlanPageState.editNeed;
+      final saving = controller.saving.value;
+      final page = Material(
         type: MaterialType.transparency,
         child: DayTone(
           state: warning ? TdDayState.off : TdDayState.on,
@@ -40,9 +44,30 @@ class SleepPlanView extends GetView<SleepPlanController> {
                 SleepPlanWakeSheet(controller: controller),
               if (state == SleepPlanPageState.editNeed)
                 SleepPlanNeedSheet(controller: controller),
+              // A sheet shows its own busy Save; a day chip and Retry have none.
+              if (saving && !sheet)
+                const Positioned(
+                  left: TdSize.sp16,
+                  right: TdSize.sp16,
+                  bottom: TdSize.sp16,
+                  child: TdToast(
+                    icon: TdIcons.loader,
+                    label: SleepPlanCopy.saving,
+                  ),
+                ),
             ],
           ),
         ),
+      );
+      // Back closes the open sheet first, and waits while it saves.
+      return TdSheetScope(
+        open: sheet,
+        onClose: saving
+            ? null
+            : state == SleepPlanPageState.editWake
+            ? controller.closeEditWake
+            : controller.closeEditNeed,
+        child: page,
       );
     });
   }
@@ -253,7 +278,10 @@ class _NotSetPage extends StatelessWidget {
   final SleepPlanController controller;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Obx(() => _page(context));
+
+  /// The Rx reads sit inside this Obx, so a late reply redraws it.
+  Widget _page(BuildContext context) {
     final note = controller.note;
     final failed = controller.saveFailed.value;
     return _PageBody(
@@ -279,7 +307,10 @@ class _LearningPage extends StatelessWidget {
   final SleepPlanController controller;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Obx(() => _page(context));
+
+  /// The Rx reads sit inside this Obx, so a late reply redraws it.
+  Widget _page(BuildContext context) {
     final note = controller.note;
     final failed = controller.saveFailed.value;
     return _PageBody(
@@ -339,7 +370,10 @@ class _PlanCard extends StatelessWidget {
   final SleepPlanController controller;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Obx(() => _card(context));
+
+  /// The Rx reads sit inside this Obx, so a late reply redraws it.
+  Widget _card(BuildContext context) {
     final target = controller.targetMin;
     final goal = controller.targetSource == SleepTargetSource.goal;
     return TdCard(
@@ -353,13 +387,14 @@ class _PlanCard extends StatelessWidget {
                 ? SleepPlanCopy.missing
                 : SleepPlanCopy.hoursMinutes(target),
             pill: goal ? SleepPlanCopy.goal : null,
-            onTap: controller.openEditNeed,
+            // Edits wait on a saved copy, as the offline banner says.
+            onTap: controller.offline ? null : controller.openEditNeed,
           ),
           _PlanRow(
             icon: TdIcons.alarmClock,
             label: SleepPlanCopy.wake,
             value: controller.tonightWake ?? SleepPlanCopy.missing,
-            onTap: controller.openEditWake,
+            onTap: controller.offline ? null : controller.openEditWake,
           ),
           _PlanRow(
             icon: TdIcons.sunset,
@@ -445,7 +480,10 @@ class _PlanRow extends StatelessWidget {
               style: _sans(size: TdSize.fsBodyLg, weight: TdWeight.fwBold),
             ),
             const SizedBox(width: TdSize.sp10),
-            Icon(TdIcons.chevronRight, size: 16, color: td.dim),
+            if (onTap == null)
+              const SizedBox(width: 16)
+            else
+              Icon(TdIcons.chevronRight, size: 16, color: td.dim),
           ],
         ),
       ),
@@ -459,7 +497,10 @@ class _WakeTimesCard extends StatelessWidget {
   final SleepPlanController controller;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Obx(() => _card(context));
+
+  /// The Rx reads sit inside this Obx, so a late reply redraws it.
+  Widget _card(BuildContext context) {
     final days = controller.planDays;
     return TdCard(
       padding: const EdgeInsets.fromLTRB(
@@ -505,7 +546,9 @@ class _WakeTimesCard extends StatelessWidget {
                 _DayChip(
                   letter: SleepPlanCopy.dayLetters[index],
                   on: index < days.length ? days[index] : false,
-                  onTap: () => controller.toggleNight(index),
+                  onTap: controller.canSave
+                      ? () => controller.toggleNight(index)
+                      : null,
                 ),
             ],
           ),
@@ -570,7 +613,7 @@ class _DayChip extends StatelessWidget {
 
   final String letter;
   final bool on;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -589,11 +632,11 @@ class _DayChip extends StatelessWidget {
       ),
     );
     return Semantics(
-      button: true,
+      button: onTap != null,
       toggled: on,
       child: TdTap(
         onTap: onTap,
-        child: chip,
+        child: Opacity(opacity: onTap == null ? 0.55 : 1, child: chip),
       ),
     );
   }
@@ -699,7 +742,10 @@ class _PreviewCard extends StatelessWidget {
   final SleepPlanController controller;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Obx(() => _card(context));
+
+  /// The Rx reads sit inside this Obx, so a late reply redraws it.
+  Widget _card(BuildContext context) {
     final td = context.td;
     final need = controller.needMin;
     return TdCard(
@@ -839,7 +885,10 @@ class _LearningCard extends StatelessWidget {
   final SleepPlanController controller;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Obx(() => _card(context));
+
+  /// The Rx reads sit inside this Obx, so a late reply redraws it.
+  Widget _card(BuildContext context) {
     final td = context.td;
     final grid = controller.learningGrid;
     final today = controller.learningTodayCell;
@@ -918,7 +967,10 @@ class _EstimateCard extends StatelessWidget {
   final SleepPlanController controller;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Obx(() => _card(context));
+
+  /// The Rx reads sit inside this Obx, so a late reply redraws it.
+  Widget _card(BuildContext context) {
     final need = controller.needMin;
     return TdCard(
       padding: const EdgeInsets.fromLTRB(

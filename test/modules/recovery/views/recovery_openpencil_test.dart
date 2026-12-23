@@ -19,6 +19,7 @@ import 'package:heliolytics/modules/recovery/controllers/recovery_controller.dar
 import 'package:heliolytics/modules/recovery/views/recovery_view.dart';
 
 import '../../../core/support/screen_harness.dart';
+import '../../../support/sync_runs_mock.dart';
 import '../recovery_test_support.dart';
 
 class _MockDailyMetricsService extends Mock implements DailyMetricsService {}
@@ -28,7 +29,12 @@ class _MockNotesService extends Mock implements NotesService {}
 /// A loaded page whose strap block is still reading, the second OpenPencil row's
 /// loading frame. The controller itself only reports loading on a first load.
 class _StrapLoadingController extends RecoveryController {
-  _StrapLoadingController(super.metrics, {required super.notes, super.dayKey});
+  _StrapLoadingController(
+    super.metrics, {
+    required super.notes,
+    required super.sync,
+    super.dayKey,
+  });
 
   @override
   StrapReadState get strapState => StrapReadState.loading;
@@ -171,8 +177,18 @@ Widget _page(
     () => notes.fetchDay(any()),
   ).thenAnswer((_) => Completer<DayNotes>().future);
   final controller = strapLoading
-      ? _StrapLoadingController(service, notes: notes, dayKey: dayKey)
-      : RecoveryController(service, notes: notes, dayKey: dayKey);
+      ? _StrapLoadingController(
+          service,
+          notes: notes,
+          sync: SyncRunsMock(),
+          dayKey: dayKey,
+        )
+      : RecoveryController(
+          service,
+          notes: notes,
+          sync: SyncRunsMock(),
+          dayKey: dayKey,
+        );
   Get.put<RecoveryController>(controller);
   controller.status.value = status;
   controller.day.value = day;

@@ -222,7 +222,6 @@ class TodayController extends GetxController {
   static const int stepDayCount = 7;
 
   /// The morning check-in runs from 05:00 to 12:00 local.
-  static const int wakingStartMin = 5 * 60;
   static const int wakingEndMin = 12 * 60;
 
   /// The readiness contributors the Recovery card explains; `3 signals`

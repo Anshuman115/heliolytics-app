@@ -165,7 +165,7 @@ class _SleepCard extends StatelessWidget {
                       ? TodayCopy.sleepNotYet
                       : napOnly
                       ? TodayCopy.noNightSleep
-                      : TodayCopy.notWorn)
+                      : TodayCopy.noSleep)
                 : TodayCopy.sleepDuration(night.totalMins),
             style: todaySans(
               size: TdSize.fsH3,

@@ -43,7 +43,11 @@ class NightEmpty extends StatelessWidget {
           fit: BoxFit.scaleDown,
           alignment: AlignmentDirectional.centerStart,
           child: Text(
-            napOnly ? NightCopy.noNightSleep : NightCopy.notWorn,
+            controller.nightAhead
+                ? NightCopy.notYet
+                : napOnly
+                ? NightCopy.noNightSleep
+                : NightCopy.noSleep,
             maxLines: 1,
             softWrap: false,
             style: nightSans(
@@ -56,9 +60,11 @@ class NightEmpty extends StatelessWidget {
           ),
         ),
         const NightDashes(count: 12, height: 8, radius: TdSize.rXs),
-        if (!napOnly)
+        if (!napOnly || controller.nightAhead)
           Text(
-            NightCopy.noRecord,
+            controller.nightAhead
+                ? NightCopy.showsAfterWake
+                : NightCopy.noRecord,
             maxLines: 1,
             softWrap: false,
             style: nightSans(

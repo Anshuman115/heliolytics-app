@@ -410,6 +410,12 @@ class ActivityController extends GetxController {
     );
   }
 
+  /// Opens the heart-rate zones, then reads the page again with them.
+  Future<void> editZones() async {
+    await Get.toNamed<void>(Routes.hrZones);
+    await load();
+  }
+
   /// Closes the page: back where it came from, or the day it belongs to.
   void close() {
     if (Get.key.currentState?.canPop() ?? false) {

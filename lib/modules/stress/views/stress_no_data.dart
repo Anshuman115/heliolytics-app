@@ -4,10 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import 'package:heliolytics/core/day_key.dart';
+import 'package:heliolytics/core/sync/manual_sync_prompt.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
-import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/stress/controllers/stress_controller.dart';
 import 'package:heliolytics/modules/stress/views/stress_copy.dart';
 
@@ -94,9 +94,9 @@ class StressNoData extends StatelessWidget {
               ),
             ],
           ),
-          TdButton(
+          ManualSyncButton(
+            sync: controller.manualSync,
             label: StressCopy.syncNow,
-            icon: TdIcons.refreshCw,
             onPressed: controller.syncNow,
           ),
         ],

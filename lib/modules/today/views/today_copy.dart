@@ -31,7 +31,7 @@ abstract final class TodayCopy {
   static const String retryAction = 'Retry';
   static const String sync = 'Sync';
   static const String done = 'Done';
-  static const String notWorn = 'Not worn';
+  static const String noSleep = 'No sleep';
   static const String noNightSleep = 'No night sleep';
   static const String noSession = 'No session';
   static const String sleepDeleted = 'Sleep deleted';

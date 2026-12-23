@@ -27,6 +27,9 @@ abstract final class SleepEditCopy {
   static const String useStrapTimes = "Use the strap's times";
   static const String cancel = 'Cancel';
   static const String save = 'Save';
+  static const String saving = 'Saving';
+  static String earlier(String end) => '$end earlier';
+  static String later(String end) => '$end later';
   static const String retry = 'Retry';
   static const String wakeBeforeBed = 'Wake is before bed';
   static const String upBeforeBed = 'Up is before bed';
@@ -44,6 +47,8 @@ abstract final class SleepEditCopy {
   static const String heartRateStays = 'Heart rate stays';
   static String restoreForDays(int days) => 'Restore for $days days';
   static const String delete = 'Delete';
+  static const String deleting = 'Deleting';
+  static const String nightDidNotArrive = "The night didn't arrive.";
   static const String couldNotDelete = "Couldn't delete";
   static const String noCloudNothingChanged = 'No cloud. Nothing changed.';
   static const String tryAgain = 'Try again';
@@ -59,6 +64,7 @@ abstract final class SleepEditCopy {
   static const String nothingDeleted = 'Nothing deleted';
   static const String waitsHere = 'Deleted sleep waits here 7 days.';
   static const String restore = 'Restore';
+  static const String restoring = 'Restoring';
   static const String restored = 'Sleep restored';
   static const String couldNotRestore = "Couldn't restore";
   static const String nothingChanged = 'Nothing changed.';

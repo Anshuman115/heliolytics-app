@@ -406,7 +406,7 @@ class NightFixture {
   final SyncRunsMock sync = SyncRunsMock();
 
   /// Registers the controller and returns it.
-  NightController put() {
+  NightController put({DateTime? now}) {
     if (notesFail) {
       when(() => _notes.fetchDay(dayKey)).thenAnswer(
         (_) async => throw const ApiException(
@@ -460,7 +460,7 @@ class NightFixture {
       notes: _notes,
       sleep: _sleep,
       sync: sync,
-      now: () => _nov(30, 12),
+      now: () => now ?? _nov(30, 12),
       timeout: timeout ?? const Duration(seconds: 15),
     );
     Get.put(controller);

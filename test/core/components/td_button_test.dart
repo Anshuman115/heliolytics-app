@@ -10,17 +10,23 @@ import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 
 import '../support/component_harness.dart';
 
+void _noop() {}
+
 void main() {
   componentGolden('td_button', {
     'primary icon no': () =>
-        const SizedBox(width: 240, child: TdButton(label: 'Save')),
+        const SizedBox(width: 240, child: TdButton(label: 'Save', onPressed: _noop)),
     'primary icon yes': () => const SizedBox(
       width: 240,
-      child: TdButton(label: 'Save', icon: TdIcons.check),
+      child: TdButton(label: 'Save', icon: TdIcons.check, onPressed: _noop),
     ),
     'secondary icon no': () => const SizedBox(
       width: 240,
-      child: TdButton(label: 'Save', kind: ButtonKind.secondary),
+      child: TdButton(
+        label: 'Save',
+        kind: ButtonKind.secondary,
+        onPressed: _noop,
+      ),
     ),
     'secondary icon yes': () => const SizedBox(
       width: 240,
@@ -28,20 +34,25 @@ void main() {
         label: 'Save',
         icon: TdIcons.check,
         kind: ButtonKind.secondary,
+        onPressed: _noop,
       ),
     ),
   });
 
   openPencilCaptureTests('button', {
     'style-primary-icon-no': () =>
-        const SizedBox(width: 240, child: TdButton(label: 'Save')),
+        const SizedBox(width: 240, child: TdButton(label: 'Save', onPressed: _noop)),
     'style-primary-icon-yes': () => const SizedBox(
       width: 240,
-      child: TdButton(label: 'Save', icon: TdIcons.check),
+      child: TdButton(label: 'Save', icon: TdIcons.check, onPressed: _noop),
     ),
     'style-secondary-icon-no': () => const SizedBox(
       width: 240,
-      child: TdButton(label: 'Save', kind: ButtonKind.secondary),
+      child: TdButton(
+        label: 'Save',
+        kind: ButtonKind.secondary,
+        onPressed: _noop,
+      ),
     ),
     'style-secondary-icon-yes': () => const SizedBox(
       width: 240,
@@ -49,6 +60,7 @@ void main() {
         label: 'Save',
         icon: TdIcons.check,
         kind: ButtonKind.secondary,
+        onPressed: _noop,
       ),
     ),
   });

@@ -74,16 +74,7 @@ class NightView extends GetView<NightController> {
             ? null
             : NightCopy.count(controller.naps),
       ),
-      if (controller.napSessions.isNotEmpty)
-        NightNaps(controller: controller)
-      else
-        const SizedBox(
-          height: 30,
-          child: Align(
-            alignment: Alignment.centerRight,
-            child: TdHandNote(NightCopy.notWornNote),
-          ),
-        ),
+      if (controller.napSessions.isNotEmpty) NightNaps(controller: controller),
     ],
   );
 

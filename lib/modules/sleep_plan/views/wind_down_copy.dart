@@ -24,6 +24,14 @@ abstract final class WindDownCopy {
   static const String sheetCaption = 'STRAP PATTERN';
   static const String test = 'Test';
   static const String save = 'Save';
+  static const String testing = 'Testing';
+  static const String testFailed = 'Failed. Retry';
+  static const String saving = 'Saving';
+  static const String leadNotSaved = "Couldn't save lead time";
+  static const String planNotLoaded = "Couldn't load your plan";
+  static const String tryAgain = 'Try again.';
+  static const String retry = 'Retry';
+  static const String needWake = 'set a wake time first';
   static const String noteOff = '45 min to unwind';
   static const String noteBlocked = 'strap buzz still works';
   static const String noteDisconnected = 'strap buzz waits';

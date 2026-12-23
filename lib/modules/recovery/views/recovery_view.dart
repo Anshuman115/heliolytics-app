@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:get/get.dart';
 
+import 'package:heliolytics/core/sync/manual_sync_prompt.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
@@ -84,7 +85,11 @@ class RecoveryView extends GetView<RecoveryController> {
         ];
       case RecoveryState.nothingStored:
         return [
-          _EmptyCard(date: date, onSync: c.load),
+          _EmptyCard(
+            date: date,
+            sync: c.manualSync,
+            onSync: c.syncNow,
+          ),
           const _HandNoteRow(RecoveryCopy.nothingToScore),
         ];
       case RecoveryState.calibrating:
@@ -135,11 +140,11 @@ class RecoveryView extends GetView<RecoveryController> {
                 : '${c.baselineNightsScored} nights',
           ),
           const _StatusCard(text: 'No overnight HRV this night.'),
-          TdButton(
+          ManualSyncButton(
+            sync: c.manualSync,
             label: 'Sync again',
-            icon: TdIcons.refreshCw,
             kind: ButtonKind.secondary,
-            onPressed: c.load,
+            onPressed: c.syncNow,
           ),
         ];
       case RecoveryState.scored:
@@ -940,9 +945,14 @@ class _ErrorStatusCard extends StatelessWidget {
 }
 
 class _EmptyCard extends StatelessWidget {
-  const _EmptyCard({required this.date, required this.onSync});
+  const _EmptyCard({
+    required this.date,
+    required this.sync,
+    required this.onSync,
+  });
 
   final String date;
+  final ManualSync sync;
   final VoidCallback onSync;
 
   @override
@@ -976,7 +986,7 @@ class _EmptyCard extends StatelessWidget {
           'No metrics for this day.',
           style: _sans(size: TdSize.fsLabel, color: td.mut),
         ),
-        TdButton(label: 'Sync now', icon: TdIcons.refreshCw, onPressed: onSync),
+        ManualSyncButton(sync: sync, label: 'Sync now', onPressed: onSync),
       ],
     );
   }
