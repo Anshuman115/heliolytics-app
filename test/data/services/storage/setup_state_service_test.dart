@@ -57,6 +57,32 @@ void main() {
     );
   });
 
+  test('a Back press left over from setup does not reopen it', () {
+    final visited = <String>[];
+    final done = SetupStateService(
+      server: testServer(),
+      profiles: UserProfileStorage(testSettings),
+      auth: AuthKeyStorage(store: store, settings: testSettings),
+      band: BandSessionService(
+        session: session,
+        auth: AuthKeyStorage(store: store, settings: testSettings),
+        radio: FakeBandRadio(),
+        scanner: FakeBandScanner(),
+      ),
+      strapState: cleanerFor(
+        AuthKeyStorage(store: store, settings: testSettings),
+        testSettings,
+      ),
+      onboardingDone: true,
+      hasKey: true,
+      goTo: visited.add,
+    )..backTo = '/setup/scan';
+
+    done.serverConnected();
+
+    expect(visited, ['/']);
+  });
+
   test('saveAuthKey stores the key and disconnects the strap link', () async {
     await service.saveAuthKey(_key);
 

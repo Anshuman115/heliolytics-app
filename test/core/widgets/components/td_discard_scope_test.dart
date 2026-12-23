@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
-import 'package:heliolytics/core/widgets/components/td_discard_scope.dart';
 
 import '../../support/component_harness.dart';
 

@@ -42,6 +42,11 @@ class AppearanceController extends GetxController {
   /// True after a choice was stored, until the next change.
   final RxBool saved = false.obs;
 
+  /// True when the last choice could not be stored, until the next change.
+  final RxBool saveFailed = false.obs;
+
+  Future<void> Function()? _lastWrite;
+
   Rx<NumberStyle> get numberStyle => _numberStyle.style;
 
   Rx<ThemeMode> get themeMode => _theme.mode;
@@ -61,16 +66,7 @@ class AppearanceController extends GetxController {
     section.value = AppearanceSection.numbers;
     saved.value = false;
     if (_numberStyle.style.value == value) return;
-    try {
-      await _numberStyle.setStyle(value);
-      saved.value = true;
-    } catch (error) {
-      AppLogger.instance.log(
-        'Appearance save failed',
-        tag: 'appearance',
-        error: error,
-      );
-    }
+    await _store(() => _numberStyle.setStyle(value));
   }
 
   /// Stores the theme choice and reports the save.
@@ -78,10 +74,23 @@ class AppearanceController extends GetxController {
     section.value = AppearanceSection.theme;
     saved.value = false;
     if (_theme.mode.value == value) return;
+    await _store(() => _theme.setMode(value));
+  }
+
+  /// Stores the choice that failed again.
+  Future<void> retry() async {
+    final write = _lastWrite;
+    if (saveFailed.value && write != null) await _store(write);
+  }
+
+  Future<void> _store(Future<void> Function() write) async {
+    _lastWrite = write;
+    saveFailed.value = false;
     try {
-      await _theme.setMode(value);
+      await write();
       saved.value = true;
     } catch (error) {
+      saveFailed.value = true;
       AppLogger.instance.log(
         'Appearance save failed',
         tag: 'appearance',

@@ -27,6 +27,8 @@ abstract final class ProfileEditCopy {
   static const String savedOnDevice = 'Saved on device';
   static const String cloudSaveFailed = 'Cloud save failed';
   static const String retry = 'Retry';
+  static const String notSaved = 'Not saved';
+  static const String phoneSaveFailed = 'This phone could not store it';
 
   static const String offlineTitle = "You're offline";
   static const String offlineSub = 'Showing saved copy';

@@ -177,6 +177,23 @@ void main() {
       expect(tester.widget<TextField>(input).focusNode!.hasFocus, isTrue);
     });
   }
+
+  testWidgets('a profile the phone cannot store says so', (tester) async {
+    final services = SetupTestServices();
+    addTearDown(services.dispose);
+    when(
+      () => services.setup.saveProfile(any()),
+    ).thenThrow(StateError('full'));
+    await _pump(tester, services.create());
+
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('This phone could not save it. Tap Continue again.'),
+      findsOneWidget,
+    );
+  });
 }
 
 Future<void> _pump(

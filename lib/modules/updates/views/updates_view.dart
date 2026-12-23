@@ -14,7 +14,7 @@ import 'package:heliolytics/modules/updates/views/updates_dots.dart';
 import 'package:heliolytics/modules/updates/views/updates_hero.dart';
 import 'package:heliolytics/modules/updates/views/updates_notes_card.dart';
 import 'package:heliolytics/modules/updates/views/updates_progress_card.dart';
-import 'package:heliolytics/modules/updates/views/updates_switch_card.dart';
+import 'package:heliolytics/modules/updates/views/updates_releases_card.dart';
 
 /// You & settings › Updates: one screen for all nine states OpenPencil draws.
 class UpdatesView extends GetView<UpdatesController> {
@@ -48,6 +48,7 @@ class UpdatesView extends GetView<UpdatesController> {
       children: [
         if (state == UpdatesState.failed) _failureBanner(),
         if (state == UpdatesState.offline) _offlineBanner(),
+        if (state == UpdatesState.checkFailed) _checkFailedBanner(),
         _hero(state),
         _card(state),
         const Spacer(),
@@ -63,6 +64,17 @@ class UpdatesView extends GetView<UpdatesController> {
       icon: TdIcons.triangleAlert,
       title: UpdatesCopy.failureTitle(failure),
       subtitle: UpdatesCopy.failureLine(failure),
+      actionLabel: UpdatesCopy.retry,
+      onAction: controller.retry,
+      size: TdBannerSize.problem,
+    );
+  }
+
+  Widget _checkFailedBanner() {
+    return TdBanner(
+      icon: TdIcons.triangleAlert,
+      title: UpdatesCopy.checkFailedTitle,
+      subtitle: UpdatesCopy.checkFailedLine,
       actionLabel: UpdatesCopy.retry,
       onAction: controller.retry,
       size: TdBannerSize.problem,
@@ -145,6 +157,14 @@ class UpdatesView extends GetView<UpdatesController> {
         chip: UpdatesCopy.uncheckedChip,
         chipTone: PillTone.well,
       ),
+      UpdatesState.checkFailed || UpdatesState.notServed => UpdatesHero(
+        word: '${UpdatesCopy.vPrefix}$installed',
+        sub: state == UpdatesState.notServed
+            ? UpdatesCopy.notServed
+            : UpdatesCopy.nothingChecked,
+        chip: UpdatesCopy.uncheckedChip,
+        chipTone: PillTone.well,
+      ),
       UpdatesState.waitsForWorkout => UpdatesHero(
         word: '${UpdatesCopy.vPrefix}$_releaseVersion',
         sub: UpdatesCopy.workoutRecording,
@@ -163,13 +183,13 @@ class UpdatesView extends GetView<UpdatesController> {
   Widget _card(UpdatesState state) {
     final version = _releaseVersion;
     return switch (state) {
-      UpdatesState.upToDate || UpdatesState.offline => UpdatesSwitchCard(
-        daily: controller.daily,
-        onDailyChanged: controller.setDaily,
-        onReleasePage: controller.pageUrl == null
-            ? null
-            : controller.openReleasePage,
-      ),
+      UpdatesState.upToDate ||
+      UpdatesState.offline ||
+      UpdatesState.checkFailed ||
+      UpdatesState.notServed =>
+        controller.pageUrl == null
+            ? const SizedBox.shrink()
+            : UpdatesReleasesCard(onReleasePage: controller.openReleasePage),
       UpdatesState.available ||
       UpdatesState.waitsForWorkout => UpdatesNotesCard(
         version: version,
@@ -213,7 +233,9 @@ class UpdatesView extends GetView<UpdatesController> {
   List<Widget> _actions(UpdatesState state) {
     final size = controller.sizeBytes;
     return switch (state) {
-      UpdatesState.upToDate || UpdatesState.checking => [
+      UpdatesState.upToDate ||
+      UpdatesState.checking ||
+      UpdatesState.notServed => [
         TdButton(
           label: UpdatesCopy.checkNow,
           icon: TdIcons.refreshCw,
@@ -264,7 +286,7 @@ class UpdatesView extends GetView<UpdatesController> {
             onPressed: controller.openReleasePage,
           ),
       ],
-      UpdatesState.offline => [
+      UpdatesState.offline || UpdatesState.checkFailed => [
         TdButton(
           label: UpdatesCopy.tryAgain,
           icon: TdIcons.refreshCw,

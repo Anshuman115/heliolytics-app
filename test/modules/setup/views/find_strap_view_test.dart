@@ -234,6 +234,31 @@ void main() {
     expect(tester.widget<TdButton>(find.byType(TdButton)).disabled, isFalse);
   });
 
+  testWidgets('a tapped strap row is the one Connect takes', (tester) async {
+    final services = start();
+    final controller = services.stagedFindStrap();
+    controller.devices.assignAll([
+      ..._devices,
+      const ScanDevice(
+        id: 'AA:BB:CC:DD:00:01',
+        name: 'Helio Strap ..0001',
+        rssi: -70,
+        isStrap: true,
+        near: false,
+      ),
+    ]);
+    controller.state.value = FindStrapState.results;
+    await _pump(tester, controller);
+
+    expect(find.text('Two straps, two strangers.'), findsOneWidget);
+    expect(controller.strap!.id, 'AA:BB:CC:DD:A3:F2');
+
+    await tester.tap(find.text('Helio Strap ..0001'));
+    await tester.pumpAndSettle();
+
+    expect(controller.strap!.id, 'AA:BB:CC:DD:00:01');
+  });
+
   testWidgets('a finished scan lists the strap and Connect saves it', (
     tester,
   ) async {
@@ -264,6 +289,22 @@ void main() {
     ).called(1);
     expect(Get.currentRoute, Routes.setupConnect);
     expect(find.text('connect step'), findsOneWidget);
+  });
+
+  testWidgets('a strap the phone cannot save says so', (tester) async {
+    final services = start();
+    when(
+      () => services.band.pairWith(any(), name: any(named: 'name')),
+    ).thenThrow(StateError('full'));
+    final controller = services.stagedFindStrap();
+    controller.devices.assignAll(_devices);
+    controller.state.value = FindStrapState.results;
+    await _pump(tester, controller);
+
+    await tester.tap(find.text('Connect'));
+    await tester.pumpAndSettle();
+
+    expect(find.text("Couldn't save the strap"), findsOneWidget);
   });
 }
 

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'dart:async';
 
 import 'package:dio/dio.dart';
@@ -94,6 +96,41 @@ void main() {
         expect(error, isA<DioException>());
         expect((error as DioException).type, type);
       }
+    });
+
+    test('only uploads and exports get the long time limits', () async {
+      final mocked = _mockDio();
+      mocked.dio.options
+        ..sendTimeout = const Duration(seconds: 30)
+        ..receiveTimeout = const Duration(seconds: 30);
+      final limits = <String, Duration?>{};
+      mocked.dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) {
+            limits[options.uri.path] = options.receiveTimeout;
+            handler.resolve(
+              Response<dynamic>(
+                requestOptions: options,
+                statusCode: 200,
+                data: '{}',
+              ),
+            );
+          },
+        ),
+      );
+      final service = _service(mocked.dio);
+
+      await service.getJsonObject('/api/profile');
+      await service.send(
+        await service.buildMultipart(
+          '/api/ingest',
+          body: Uint8List(1),
+          contentType: 'multipart/form-data; boundary=x',
+        ),
+      );
+
+      expect(limits['/api/profile'], const Duration(seconds: 30));
+      expect(limits['/api/ingest'], const Duration(minutes: 2));
     });
 
     test('propagates offline errors', () async {

@@ -54,15 +54,30 @@ class FindStrapController extends GetxController {
   StreamSubscription<List<BandScanHit>>? _hits;
   bool _scanning = false;
 
-  /// The strongest strap in the current list, or null when only other
-  /// watches answered.
+  /// The strap row the person tapped; null leaves the strongest one chosen.
+  final _chosenId = RxnString();
+
+  /// True while the chosen strap is being saved.
+  final saving = false.obs;
+
+  /// True when the last save failed.
+  final saveFailed = false.obs;
+
+  /// The chosen strap, else the strongest one in the current list, or null
+  /// when only other watches answered.
   ScanDevice? get strap {
+    final chosen = _chosenId.value;
     ScanDevice? best;
     for (final device in devices) {
       if (!device.isStrap) continue;
+      if (device.id == chosen) return device;
       if (best == null || device.rssi > best.rssi) best = device;
     }
     return best;
+  }
+
+  void choose(ScanDevice device) {
+    if (device.isStrap) _chosenId.value = device.id;
   }
 
   @override
@@ -128,11 +143,13 @@ class FindStrapController extends GetxController {
     ]);
   }
 
-  /// Saves the strongest strap for the connect step. Returns false when no
-  /// strap answered or the save failed.
+  /// Saves [strap] for the connect step. Returns false when no strap
+  /// answered, a save is already running or the save failed.
   Future<bool> pickStrap() async {
     final chosen = strap;
-    if (chosen == null) return false;
+    if (chosen == null || saving.value) return false;
+    saving.value = true;
+    saveFailed.value = false;
     try {
       await _band.pairWith(chosen.id, name: chosen.name);
       return true;
@@ -142,7 +159,10 @@ class FindStrapController extends GetxController {
         tag: 'setup',
         error: error,
       );
+      saveFailed.value = true;
       return false;
+    } finally {
+      saving.value = false;
     }
   }
 }

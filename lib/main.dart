@@ -379,9 +379,12 @@ Future<void> main() async {
   // A workout the app was killed in the middle of comes back, and workouts
   // the server never got are sent again.
   unawaited(recorder.restore());
-  // A profile saved in setup while the server was unreachable never reached
-  // it; send the phone copy once per start.
+  // An edit the server never accepted is sent again, as is the phone copy to
+  // a server that has no profile.
   unawaited(profileService.uploadPhoneProfile());
+  ever(Get.find<ConnectivityState>().offline, (offline) {
+    if (!offline) unawaited(profileService.uploadPhoneProfile());
+  });
   Get.put(userProfile, permanent: true);
   Get.put(await AppVersionService().init(), permanent: true);
   Get.put(SportHistoryStorage(settings), permanent: true);

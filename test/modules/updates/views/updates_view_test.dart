@@ -59,8 +59,7 @@ void main() {
       expect(find.text('v1.0.2'), findsOneWidget);
       expect(find.text('Up to date'), findsOneWidget);
       expect(find.text('Checked just now'), findsOneWidget);
-      expect(find.text('Check every day'), findsOneWidget);
-      expect(find.text('Tells you about new versions'), findsOneWidget);
+      expect(find.text('Check every day'), findsNothing);
       expect(find.text("you're current"), findsOneWidget);
       expect(find.text('Check now'), findsOneWidget);
       expect(find.text('All releases'), findsOneWidget);
@@ -171,7 +170,7 @@ void main() {
       expect(find.text('Retry'), findsOneWidget);
       expect(find.text('Unchecked'), findsOneWidget);
       expect(find.text('Checked just now'), findsOneWidget);
-      expect(find.text('Check every day'), findsOneWidget);
+      expect(find.text('Check every day'), findsNothing);
       expect(find.text('All releases'), findsOneWidget);
       expect(find.text('Try again'), findsOneWidget);
     });
@@ -198,16 +197,6 @@ void main() {
       expect(find.text('Later'), findsOneWidget);
     });
   }
-
-  testWidgets('the daily switch stores the choice', (tester) async {
-    final fixture = await _pump(tester, '00-up-to-date');
-    expect(fixture.controller.daily, isTrue);
-
-    await tester.tap(find.byType(TdToggle));
-    await tester.pumpAndSettle();
-
-    expect(fixture.controller.daily, isFalse);
-  });
 
   testWidgets('Cancel stops the download and offers the install again', (
     tester,

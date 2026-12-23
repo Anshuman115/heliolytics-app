@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
@@ -28,7 +29,10 @@ class HelpView extends GetView<HelpController> {
       final _ = controller.attachLog.value;
       final _ = controller.sending.value;
       final state = controller.state;
-      return Stack(
+      // Android back steps through the frames; during a send it leaves.
+      final leaves =
+          state == HelpState.readTheDots || state == HelpState.sending;
+      final page = Stack(
         children: [
           TdScreen(
             bottom: _bottom(state),
@@ -38,9 +42,7 @@ class HelpView extends GetView<HelpController> {
               children: [
                 TdBackBar(
                   title: _titleFor(state),
-                  onBack: controller.state == HelpState.readTheDots
-                      ? () => Get.back<void>()
-                      : controller.back,
+                  onBack: leaves ? Get.back<void> : controller.back,
                 ),
                 Expanded(child: _body(state)),
               ],
@@ -55,6 +57,7 @@ class HelpView extends GetView<HelpController> {
             ),
         ],
       );
+      return TdSheetScope(open: !leaves, onClose: controller.back, child: page);
     });
   }
 
@@ -89,13 +92,14 @@ class HelpView extends GetView<HelpController> {
     HelpState.feedbackForm || HelpState.sending => TdButton(
       label: HelpCopy.send,
       icon: TdIcons.sendHorizontal,
-      disabled: !controller.canSend || controller.sending.value,
-      onPressed: controller.send,
+      disabled: !controller.canSend,
+      onPressed: controller.canSend ? controller.send : null,
     ),
     HelpState.sendFailed => TdButton(
       label: HelpCopy.tryAgain,
       icon: TdIcons.refreshCw,
-      onPressed: controller.retry,
+      disabled: !controller.canSend,
+      onPressed: controller.canSend ? controller.send : null,
     ),
     HelpState.readTheDots || HelpState.faqList => null,
   };
@@ -450,36 +454,11 @@ class _FaqList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.td;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp10,
       children: [
-        const _Hero(word: HelpCopy.faqTitle, chipLabel: HelpCopy.answersChip),
-        Container(
-          height: 46,
-          padding: const EdgeInsets.symmetric(horizontal: TdSize.sp16),
-          decoration: BoxDecoration(
-            color: colors.well,
-            borderRadius: BorderRadius.circular(TdSize.rXl),
-          ),
-          child: Row(
-            spacing: TdSize.sp10,
-            children: [
-              Icon(TdIcons.search, size: 18, color: colors.mut),
-              Text(
-                HelpCopy.searchHint,
-                style: TextStyle(
-                  fontFamily: TdFont.fontSans,
-                  fontSize: TdSize.fsBodyLg,
-                  fontWeight: TdWeight.fwRegular,
-                  color: colors.dim,
-                  height: 19 / TdSize.fsBodyLg,
-                ),
-              ),
-            ],
-          ),
-        ),
+        _Hero(word: HelpCopy.faqTitle, chipLabel: HelpCopy.answersChip),
         _Card(
           padding: const EdgeInsets.symmetric(
             vertical: TdSize.sp4,
@@ -686,7 +665,7 @@ class _FeedbackFormState extends State<_FeedbackForm> {
             title: HelpCopy.failedWord,
             subtitle: HelpCopy.failedSub,
             actionLabel: HelpCopy.retry,
-            onAction: controller.retry,
+            onAction: controller.send,
             size: TdBannerSize.problem,
           ),
         const _Hero(word: HelpCopy.formWord, sub: HelpCopy.formSub),
@@ -739,6 +718,11 @@ class _FeedbackFormState extends State<_FeedbackForm> {
                     isDense: true,
                     contentPadding: EdgeInsets.zero,
                   ),
+                  inputFormatters: [
+                    LengthLimitingTextInputFormatter(
+                      HelpController.maxTextLength,
+                    ),
+                  ],
                   onChanged: controller.setText,
                 ),
               ),

@@ -33,7 +33,13 @@ class FindStrapView extends GetView<FindStrapController> {
           FindStrapState.noneFound => const ['No straps', 'in range'],
           FindStrapState.scanFailed => const ['Scan', 'failed'],
         },
-        body: _FindStrapBody(state: state, devices: controller.devices),
+        body: _FindStrapBody(
+          state: state,
+          devices: controller.devices,
+          selectedId: controller.strap?.id,
+          saveFailed: controller.saveFailed.value,
+          onChoose: controller.choose,
+        ),
         action: SetupCta(
           action: _action(state),
           footer: state == FindStrapState.results
@@ -56,10 +62,10 @@ class FindStrapView extends GetView<FindStrapController> {
       disabled: true,
     ),
     FindStrapState.results => TdButton.setup(
-      label: 'Connect',
-      icon: TdIcons.watch,
+      label: controller.saving.value ? 'Saving…' : 'Connect',
+      icon: controller.saving.value ? TdIcons.loader : TdIcons.watch,
       disabled: controller.strap == null,
-      onPressed: controller.strap == null
+      onPressed: controller.strap == null || controller.saving.value
           ? null
           : () => unawaited(_pickAndOpen()),
     ),
@@ -77,10 +83,47 @@ class FindStrapView extends GetView<FindStrapController> {
 }
 
 class _FindStrapBody extends StatelessWidget {
-  const _FindStrapBody({required this.state, required this.devices});
+  const _FindStrapBody({
+    required this.state,
+    required this.devices,
+    required this.selectedId,
+    required this.saveFailed,
+    required this.onChoose,
+  });
 
   final FindStrapState state;
   final List<ScanDevice> devices;
+  final String? selectedId;
+  final bool saveFailed;
+  final ValueChanged<ScanDevice> onChoose;
+
+  static const List<String> _numbers = [
+    'No',
+    'One',
+    'Two',
+    'Three',
+    'Four',
+    'Five',
+    'Six',
+    'Seven',
+    'Eight',
+    'Nine',
+  ];
+
+  static String _count(int count) =>
+      count < _numbers.length ? _numbers[count] : '$count';
+
+  int get _straps => devices.where((device) => device.isStrap).length;
+
+  /// Such as `One strap, two strangers.`, counted from the list.
+  String get _summary {
+    final straps = _straps;
+    final others = devices.length - straps;
+    final found = '${_count(straps)} ${straps == 1 ? 'strap' : 'straps'}';
+    if (others == 0) return '$found.';
+    final word = others == 1 ? 'stranger' : 'strangers';
+    return '$found, ${_count(others).toLowerCase()} $word.';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -122,7 +165,13 @@ class _FindStrapBody extends StatelessWidget {
         if (scanning) subtitle('Bluetooth on · searching'),
         if (scanningAgain) subtitle('Looking once more…'),
         if (noneFound) subtitle('Bring it closer, then rescan.'),
-        if (results) subtitle('One strap, two strangers.'),
+        if (results) subtitle(_summary),
+        if (results && saveFailed)
+          const SetupBanner(
+            icon: TdIcons.circleAlert,
+            title: "Couldn't save the strap",
+            subtitle: 'Tap Connect to try again.',
+          ),
         if (scanFailed)
           const SetupBanner(
             icon: TdIcons.circleAlert,
@@ -130,7 +179,12 @@ class _FindStrapBody extends StatelessWidget {
             subtitle: 'Turn Bluetooth on, then retry.',
           ),
         if (results || scanningAgain)
-          _DeviceList(devices: devices, gap: results ? TdSize.sp2 : 0),
+          _DeviceList(
+            devices: devices,
+            gap: results ? TdSize.sp2 : 0,
+            selectedId: selectedId,
+            onChoose: onChoose,
+          ),
         if (scanning || scanningAgain) const SetupSkeleton(bars: 3),
         if (noneFound || scanFailed)
           SetupStatusCard(
@@ -146,7 +200,11 @@ class _FindStrapBody extends StatelessWidget {
           switch (state) {
             FindStrapState.scanning => 'keep it close',
             FindStrapState.scanningAgain => 'keep it close',
-            FindStrapState.results => "that's the one",
+            FindStrapState.results => switch (_straps) {
+              0 => 'no strap yet',
+              1 => "that's the one",
+              _ => 'pick yours',
+            },
             FindStrapState.noneFound => 'wake it with a tap',
             FindStrapState.scanFailed => 'radio first, scan second',
           },
@@ -159,24 +217,41 @@ class _FindStrapBody extends StatelessWidget {
 }
 
 class _DeviceList extends StatelessWidget {
-  const _DeviceList({required this.devices, required this.gap});
+  const _DeviceList({
+    required this.devices,
+    required this.gap,
+    required this.selectedId,
+    required this.onChoose,
+  });
 
   final List<ScanDevice> devices;
   final double gap;
+  final String? selectedId;
+  final ValueChanged<ScanDevice> onChoose;
 
   @override
   Widget build(BuildContext context) {
     return Column(
       spacing: gap,
-      children: [for (final device in devices) _DeviceRow(device: device)],
+      children: [
+        for (final device in devices)
+          TdTap(
+            onTap: device.isStrap ? () => onChoose(device) : null,
+            child: _DeviceRow(
+              device: device,
+              selected: device.id == selectedId,
+            ),
+          ),
+      ],
     );
   }
 }
 
 class _DeviceRow extends StatelessWidget {
-  const _DeviceRow({required this.device});
+  const _DeviceRow({required this.device, required this.selected});
 
   final ScanDevice device;
+  final bool selected;
 
   @override
   Widget build(BuildContext context) {
@@ -191,7 +266,7 @@ class _DeviceRow extends StatelessWidget {
       decoration: BoxDecoration(
         color: device.isStrap ? colors.card : null,
         borderRadius: BorderRadius.circular(TdSize.rXl),
-        border: device.isStrap ? Border.all(color: colors.ac) : null,
+        border: selected ? Border.all(color: colors.ac) : null,
       ),
       child: Row(
         spacing: TdSize.sp12,

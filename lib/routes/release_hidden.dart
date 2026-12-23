@@ -3,8 +3,9 @@ import 'package:flutter/foundation.dart';
 import 'package:heliolytics/core/build_config.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
-/// Screens that only a fixture can fill: HR alerts has no strap protocol yet.
-const Set<String> _fixtureOnly = {Routes.strapHrAlerts};
+/// Screens that only a fixture can fill: HR alerts has no strap protocol yet,
+/// and Backup has no phone capabilities outside demo.
+const Set<String> _fixtureOnly = {Routes.strapHrAlerts, Routes.backup};
 
 bool _debug = debugBuild;
 

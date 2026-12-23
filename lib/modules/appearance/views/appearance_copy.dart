@@ -4,6 +4,10 @@ import 'package:flutter/material.dart' show ThemeMode;
 abstract final class AppearanceCopy {
   static const String title = 'Appearance';
 
+  static const String notSaved = 'Not saved';
+  static const String notSavedSub = 'This phone could not store it';
+  static const String retry = 'Retry';
+
   static const String numbersCaption = 'NUMBERS';
   static const String themeCaption = 'THEME';
   static const String numbersChip = 'numbers';

@@ -34,7 +34,22 @@ class SettingsHubView extends GetView<SettingsHubController> {
                 onAction: controller.load,
                 size: TdBannerSize.problem,
               ),
-            SettingsHubHero(state: state, fixCount: controller.fixCount),
+            if (state == SettingsHubPageState.warning &&
+                controller.preferencesFailed)
+              TdBanner(
+                icon: TdIcons.cloudOff,
+                title: SettingsHubCopy.loadFailedTitle,
+                subtitle: SettingsHubCopy.subPreferences,
+                actionLabel: SettingsHubCopy.retry,
+                onAction: controller.load,
+                size: TdBannerSize.problem,
+              ),
+            SettingsHubHero(
+              state: state,
+              fixCount: controller.fixCount,
+              preferencesFailed: controller.preferencesFailed,
+              hasFolder: controller.backupStatus?.hasFolder ?? false,
+            ),
             SettingsHubCard(controller: controller, state: state),
             const Spacer(),
             TdHandNote(_note(state)),

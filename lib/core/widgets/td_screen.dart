@@ -58,36 +58,35 @@ class TdScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: colors.bg,
       resizeToAvoidBottomInset: true,
+      // [bottom] sits in the body, which shrinks for the keyboard; a
+      // bottomNavigationBar would stay behind it.
       body: SafeArea(
-        child: top == null
+        child: top == null && bottom == null
             ? _scroll(context)
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Padding(
-                    padding: EdgeInsets.only(
-                      left: padding.left,
-                      right: padding.right,
+                  if (top case final top?)
+                    Padding(
+                      padding: EdgeInsets.only(
+                        left: padding.left,
+                        right: padding.right,
+                      ),
+                      child: top,
                     ),
-                    child: top,
-                  ),
                   Expanded(child: _scroll(context)),
+                  if (bottom case final bottom?)
+                    Padding(
+                      padding: EdgeInsets.only(
+                        left: padding.left,
+                        right: padding.right,
+                        bottom: padding.bottom,
+                      ),
+                      child: bottom,
+                    ),
                 ],
               ),
       ),
-      bottomNavigationBar: bottom == null
-          ? null
-          : SafeArea(
-              top: false,
-              child: Padding(
-                padding: EdgeInsets.only(
-                  left: padding.left,
-                  right: padding.right,
-                  bottom: padding.bottom,
-                ),
-                child: bottom,
-              ),
-            ),
     );
   }
 }

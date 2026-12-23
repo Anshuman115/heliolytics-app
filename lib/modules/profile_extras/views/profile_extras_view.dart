@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
@@ -45,11 +46,16 @@ class ProfileExtrasView extends GetView<ProfileExtrasController> {
         final saved = state == ProfileExtrasState.saved;
         final saving = state == ProfileExtrasState.saving;
         final enabled = controller.canSave && !saved;
-        return Column(
+        final page = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: TdSize.sp10,
           children: [
-            const TdBackBar(title: ProfileExtrasCopy.title),
+            Builder(
+              builder: (context) => TdBackBar(
+                title: ProfileExtrasCopy.title,
+                onBack: () => TdDiscardScope.leave(context),
+              ),
+            ),
             if (state == ProfileExtrasState.offline)
               TdBanner(
                 icon: TdIcons.cloudOff,
@@ -63,7 +69,9 @@ class ProfileExtrasView extends GetView<ProfileExtrasController> {
               TdBanner(
                 icon: TdIcons.cloudOff,
                 title: ProfileExtrasCopy.failedTitle,
-                subtitle: ProfileExtrasCopy.failedSub,
+                subtitle:
+                    controller.saveError.value?.message ??
+                    ProfileExtrasCopy.failedSub,
                 actionLabel: ProfileExtrasCopy.retry,
                 onAction: controller.retry,
                 size: TdBannerSize.problem,
@@ -91,8 +99,18 @@ class ProfileExtrasView extends GetView<ProfileExtrasController> {
               fraction: controller.needFraction,
               isDefault: controller.needIsDefault,
               loading: loading,
-              onDecrease: controller.decreaseNeed,
-              onIncrease: controller.increaseNeed,
+              onDecrease:
+                  loading ||
+                      controller.needMin <=
+                          ProfileExtrasController.needMinMinutes
+                  ? null
+                  : controller.decreaseNeed,
+              onIncrease:
+                  loading ||
+                      controller.needMin >=
+                          ProfileExtrasController.needMaxMinutes
+                  ? null
+                  : controller.increaseNeed,
               onUseDefault: controller.useDefault,
             ),
             const Spacer(),
@@ -112,6 +130,12 @@ class ProfileExtrasView extends GetView<ProfileExtrasController> {
               onPressed: controller.save,
             ),
           ],
+        );
+        return TdDiscardScope(
+          dirty:
+              controller.loadStatus.value == LoadStatus.ready &&
+              controller.isDirty,
+          child: page,
         );
       }),
     );

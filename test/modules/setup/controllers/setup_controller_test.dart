@@ -7,8 +7,7 @@ import 'package:heliolytics/data/models/user_profile.dart';
 import 'package:heliolytics/data/services/profile/profile_service.dart';
 import 'package:heliolytics/modules/setup/controllers/setup_controller.dart';
 
-import '../../../support/setup_state_support.dart'
-    show MockSetupStateService;
+import '../../../support/setup_state_support.dart' show MockSetupStateService;
 
 class _MockProfileService extends Mock implements ProfileService {
   @override
@@ -28,7 +27,10 @@ void main() {
     setup = MockSetupStateService();
     profile = _MockProfileService();
     when(() => setup.readProfile()).thenAnswer((_) async => null);
-    when(() => profile.submitProfile(any())).thenAnswer((_) async {});
+    when(
+      () => profile.submitProfile(any(), edited: any(named: 'edited')),
+    ).thenAnswer((_) async {});
+    when(() => profile.serverProfile()).thenAnswer((_) async => null);
     Get.put<ProfileService>(profile);
   });
 
@@ -129,7 +131,9 @@ void main() {
       expect(saved.sex, UserProfile.female);
       expect(saved.heightCm, 171.5);
       expect(saved.weightKg, 62);
-      verify(() => profile.submitProfile(any())).called(1);
+      verify(
+        () => profile.submitProfile(any(), edited: any(named: 'edited')),
+      ).called(1);
     });
 
     test('can be skipped: Continue saves an empty profile', () async {
@@ -147,6 +151,46 @@ void main() {
       expect(saved.sex, isNull);
       expect(saved.heightCm, isNull);
       expect(saved.weightKg, isNull);
+    });
+
+    test("the server's profile wins over an old phone copy", () async {
+      when(
+        () => setup.readProfile(),
+      ).thenAnswer((_) async => const UserProfile(name: 'Old'));
+      when(
+        () => profile.serverProfile(),
+      ).thenAnswer((_) async => const UserProfile(name: 'New', weightKg: 70));
+      when(() => setup.saveProfile(any())).thenAnswer((_) async {});
+      final c = controller();
+      await c.load();
+
+      expect(c.name.value, 'New');
+      expect(await c.continueAboutYou(), isTrue);
+      await Future<void>.delayed(Duration.zero);
+
+      verifyNever(
+        () => profile.submitProfile(any(), edited: any(named: 'edited')),
+      );
+    });
+
+    test('a profile typed here is sent to a server that has one', () async {
+      when(
+        () => profile.serverProfile(),
+      ).thenAnswer((_) async => const UserProfile(name: 'New', weightKg: 70));
+      when(() => setup.saveProfile(any())).thenAnswer((_) async {});
+      final c = controller();
+      await c.load();
+      c.setName('Typed');
+
+      expect(await c.continueAboutYou(), isTrue);
+
+      final sent =
+          verify(
+                () => profile.submitProfile(captureAny(), edited: {'name'}),
+              ).captured.single
+              as UserProfile;
+      expect(sent.name, 'Typed');
+      expect(sent.weightKg, 70);
     });
 
     test('a failed profile read shows the empty state', () async {

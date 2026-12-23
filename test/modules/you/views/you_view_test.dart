@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/theme/td_theme.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
@@ -432,4 +433,18 @@ void main() {
     expect(find.text(YouCopy.profileDidNotLoad), findsNothing);
     expect(find.text('Anshu'), findsOneWidget);
   });
+  testWidgets('a profile still loading is not offered to be added', (
+    tester,
+  ) async {
+    final fixture = YouFixture.loaded();
+    final controller = await _pump(tester, fixture);
+
+    controller.profile.value = null;
+    controller.profileStatus.value = LoadStatus.loading;
+    await tester.pump();
+
+    expect(find.text(YouCopy.addDetails), findsNothing);
+    expect(find.text(YouCopy.add), findsNothing);
+  });
 }
+

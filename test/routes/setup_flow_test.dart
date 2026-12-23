@@ -152,7 +152,12 @@ void main() {
       expect(await profiles.isOnboardingComplete(), isTrue);
       expect(Get.currentRoute, Routes.auth);
       expect(find.text('Enter your'), findsOneWidget);
-      verify(() => services.profileService.submitProfile(any())).called(1);
+      verify(
+        () => services.profileService.submitProfile(
+          any(),
+          edited: any(named: 'edited'),
+        ),
+      ).called(1);
     },
   );
 

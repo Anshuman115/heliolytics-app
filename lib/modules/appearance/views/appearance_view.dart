@@ -28,6 +28,15 @@ class AppearanceView extends GetView<AppearanceController> {
           spacing: TdSize.sp10,
           children: [
             const TdBackBar(title: AppearanceCopy.title),
+            if (controller.saveFailed.value)
+              TdBanner(
+                icon: TdIcons.triangleAlert,
+                title: AppearanceCopy.notSaved,
+                subtitle: AppearanceCopy.notSavedSub,
+                actionLabel: AppearanceCopy.retry,
+                onAction: controller.retry,
+                size: TdBannerSize.problem,
+              ),
             AppearanceHero(controller: controller),
             AppearanceNumbersCard(controller: controller),
             AppearanceThemeCard(controller: controller),

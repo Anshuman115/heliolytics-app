@@ -61,7 +61,9 @@ class PreferencesView extends GetView<PreferencesController> {
               TdBanner(
                 icon: TdIcons.cloudOff,
                 title: PreferencesCopy.failedTitle,
-                subtitle: PreferencesCopy.failedSub,
+                subtitle:
+                    controller.saveError.value?.message ??
+                    PreferencesCopy.failedSub,
                 actionLabel: PreferencesCopy.retry,
                 onAction: controller.retry,
                 size: TdBannerSize.problem,
@@ -69,7 +71,7 @@ class PreferencesView extends GetView<PreferencesController> {
             PreferencesHero(controller: controller, state: state),
             if (state == PreferencesPageState.weekStart)
               PreferencesWeekStrip(controller: controller),
-            PreferencesChoicesCard(controller: controller, loading: loading),
+            _choices(state, loading),
             PreferencesRowsCard(controller: controller, loading: loading),
             const Spacer(),
             if (state == PreferencesPageState.saved) ...[
@@ -84,5 +86,16 @@ class PreferencesView extends GetView<PreferencesController> {
         );
       }),
     );
+  }
+
+  /// The chips, faded and deaf while the page shows the saved copy, which
+  /// cannot be saved.
+  Widget _choices(PreferencesPageState state, bool loading) {
+    final card = PreferencesChoicesCard(
+      controller: controller,
+      loading: loading,
+    );
+    if (state != PreferencesPageState.offline) return card;
+    return IgnorePointer(child: Opacity(opacity: 0.45, child: card));
   }
 }

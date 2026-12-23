@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -12,6 +13,7 @@ import 'package:heliolytics/core/theme/td_theme.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/data/models/user_profile.dart';
 import 'package:heliolytics/data/models/user_profile_details.dart';
+import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/profile/profile_service.dart';
 import 'package:heliolytics/modules/profile_edit/controllers/profile_edit_controller.dart';
@@ -173,6 +175,25 @@ void main() {
     expect(find.text(ProfileEditCopy.savedToast), findsNothing);
   });
 
+  testWidgets('a refused save shows the reason the server gave', (
+    tester,
+  ) async {
+    final fixture = ProfileEditFixture.filled();
+    await _pump(tester, fixture);
+    when(() => fixture.profile.submitProfile(any())).thenThrow(
+      const ApiException(
+        type: ApiFailureType.clientError,
+        path: ProfileService.profilePath,
+        message: 'Weight is out of range.',
+      ),
+    );
+
+    await tester.tap(find.text(ProfileEditCopy.save));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Weight is out of range.'), findsOneWidget);
+  });
+
   testWidgets('a successful save draws the OpenPencil toast', (tester) async {
     await _pump(tester, ProfileEditFixture.filled());
 
@@ -300,5 +321,41 @@ void main() {
     expect(controller.state, ProfileEditState.filled);
     expect(find.text(ProfileEditCopy.loadFailed), findsNothing);
     expect(find.text('Anshu Tripathy'), findsOneWidget);
+  });
+
+  testWidgets('Back with edits asks before dropping them', (tester) async {
+    final controller = await _pump(tester, ProfileEditFixture.filled());
+    controller.setName('Anshuman');
+    await tester.pump();
+
+    await tester.tap(find.byIcon(TdIcons.chevronLeft));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Discard changes?'), findsOneWidget);
+  });
+
+  testWidgets('a form with an issue draws Save without an action', (
+    tester,
+  ) async {
+    final controller = await _pump(tester, ProfileEditFixture.filled());
+    controller.setHeight('25');
+    await tester.pump();
+
+    expect(tester.widget<TdButton>(find.byType(TdButton)).onPressed, isNull);
+  });
+
+  testWidgets('a loading form takes no typing and Name ends on Done', (
+    tester,
+  ) async {
+    await _pump(tester, ProfileEditFixture.loading());
+
+    await tester.tap(find.byType(TextField).first, warnIfMissed: false);
+    await tester.pump();
+
+    expect(tester.testTextInput.isVisible, isFalse);
+    expect(
+      tester.widget<TextField>(find.byType(TextField).first).textInputAction,
+      TextInputAction.done,
+    );
   });
 }

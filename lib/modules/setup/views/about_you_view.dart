@@ -59,7 +59,13 @@ class AboutYouView extends GetView<SetupController> {
                 ? null
                 : () => unawaited(controller.continueAboutYou()),
           ),
-          footer: error ? const _ErrorFooter() : null,
+          footer: error
+              ? const _ErrorFooter()
+              : controller.aboutYouSaveFailed.value
+              ? const _ErrorFooter(
+                  'This phone could not save it. Tap Continue again.',
+                )
+              : null,
         ),
       );
     });
@@ -105,7 +111,9 @@ class _SkipNote extends StatelessWidget {
 }
 
 class _ErrorFooter extends StatelessWidget {
-  const _ErrorFooter();
+  const _ErrorFooter([this.text = 'Fix the errors to continue.']);
+
+  final String text;
 
   @override
   Widget build(BuildContext context) {
@@ -113,7 +121,7 @@ class _ErrorFooter extends StatelessWidget {
     return SizedBox(
       width: double.infinity,
       child: Text(
-        'Fix the errors to continue.',
+        text,
         textAlign: TextAlign.center,
         style: TextStyle(
           fontFamily: TdFont.fontSans,

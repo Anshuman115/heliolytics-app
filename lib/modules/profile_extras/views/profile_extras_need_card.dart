@@ -33,8 +33,9 @@ class ProfileExtrasNeedCard extends StatelessWidget {
   /// Whether the need follows the age default.
   final bool isDefault;
   final bool loading;
-  final VoidCallback onDecrease;
-  final VoidCallback onIncrease;
+  /// Null at the end of the range, which draws the button disabled.
+  final VoidCallback? onDecrease;
+  final VoidCallback? onIncrease;
   final VoidCallback onUseDefault;
 
   @override

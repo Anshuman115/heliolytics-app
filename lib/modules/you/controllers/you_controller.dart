@@ -291,6 +291,10 @@ class YouController extends GetxController {
   /// True when the profile read failed and the profile card says so.
   bool get profileFailed => profileStatus.value == LoadStatus.failed;
 
+  /// True until the first profile read answers.
+  bool get profileLoading =>
+      profile.value == null && profileStatus.value == LoadStatus.loading;
+
   /// The profile hero's name; null until the profile has one.
   String? get name => profile.value?.name;
 

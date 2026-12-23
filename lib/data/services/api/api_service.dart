@@ -157,6 +157,14 @@ class ApiService extends GetxService {
     return response;
   }
 
+  /// Uploads and exports move large bodies, so they alone may outlast the 30
+  /// second limits every other call has.
+  static const List<String> _bulkRoutes = [
+    '/api/ingest',
+    '/api/imports',
+    '/api/exports',
+  ];
+
   Future<Response<dynamic>> _dispatch(ApiRequest request) async {
     if (demo) {
       AppLogger.instance.log('demo: ${request.method} ${request.uri.path}');
@@ -175,6 +183,7 @@ class ApiService extends GetxService {
     if (request.contentType.isNotEmpty) {
       headers[Headers.contentTypeHeader] = request.contentType;
     }
+    final bulk = _bulkRoutes.any(request.uri.path.contains);
     try {
       final response = await _dio.requestUri<dynamic>(
         request.uri,
@@ -186,8 +195,8 @@ class ApiService extends GetxService {
           receiveDataWhenStatusError: true,
           responseType: ResponseType.plain,
           validateStatus: (_) => true,
-          sendTimeout: const Duration(minutes: 10),
-          receiveTimeout: const Duration(minutes: 2),
+          sendTimeout: bulk ? const Duration(minutes: 10) : null,
+          receiveTimeout: bulk ? const Duration(minutes: 2) : null,
         ),
       );
       if (response.statusCode == 401) server.expire(token);
