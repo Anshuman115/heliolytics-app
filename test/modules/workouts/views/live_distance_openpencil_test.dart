@@ -55,8 +55,6 @@ void main() {
   setUpAll(() => registerFallbackValue(liveFallbackSession()));
 
   screenCaptureTests('workouts/live-distance', {
-    '00-recording': () =>
-        _LiveScene(LiveDistanceFixture.create(clock: _clock())),
     '01-paused': () => _LiveScene(
       LiveDistanceFixture.create(clock: _clock()),
       setup: (fixture) async {
@@ -68,22 +66,6 @@ void main() {
           sampledAt: fixture.clock.now,
         );
         fixture.clock.advance(const Duration(seconds: 84));
-      },
-    ),
-    '02-lap-marked': () => _LiveScene(
-      LiveDistanceFixture.create(
-        clock: _clock(),
-        fixture: recordingFixture(elapsedSec: 1416, lapSecs: const [482, 471]),
-      ),
-      setup: (fixture) async {
-        await fixture.controller.lap();
-      },
-    ),
-    '03-hold-to-stop': () => _LiveScene(
-      LiveDistanceFixture.create(clock: _clock()),
-      setup: (fixture) async {
-        await fixture.controller.beginHold();
-        fixture.controller.holdProgress.value = 0.6;
       },
     ),
     '04-gps-weak': () => _LiveScene(
@@ -115,5 +97,6 @@ void main() {
     '10-location-off': () => _LiveScene(
       LiveDistanceFixture.create(clock: _clock(), locationAllowed: false),
     ),
+    '11-free': () => _LiveScene(LiveDistanceFixture.create(clock: _clock())),
   });
 }

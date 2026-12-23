@@ -9,13 +9,12 @@ import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/health/activities_service.dart';
 import 'package:heliolytics/data/services/health/hr_zones_service.dart';
-import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/modules/workouts/bindings/ready_binding.dart';
 import 'package:heliolytics/modules/workouts/views/ready_view.dart';
-import 'package:heliolytics/data/services/workouts/workout_plans_service.dart';
+import 'package:heliolytics/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/data/services/workouts/workout_setup_storage.dart';
 
 import '../../../core/support/component_harness.dart';
@@ -66,9 +65,8 @@ Future<_Rig> _openReady(WidgetTester tester, {int failConnects = 0}) async {
 
   final harness = ReadyHarness();
   Get.put<ActivitiesService>(harness.readActivities);
-  Get.put<WorkoutPlansService>(harness.readPlans);
+  Get.put<WorkoutRecorderService>(harness.recorder);
   Get.put<WorkoutSetupStorage>(harness.storage);
-  Get.put<NotesService>(harness.readNotes);
   Get.put<ConnectivityState>(harness.connectivity);
   Get.put<HrZonesService>(harness.hrZones);
   Get.put<BandSessionService>(band);

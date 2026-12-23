@@ -55,14 +55,8 @@ class WorkoutSeed {
     required this.kcal,
     required this.avgHr,
     required this.steps,
-    required this.lapSecs,
-    required this.startBpm,
     required this.peakBpm,
     required this.zoneMinutes,
-    required this.exercise,
-    required this.events,
-    required this.peakHrByRound,
-    required this.effort,
   });
 
   final int accuracyM;
@@ -75,14 +69,8 @@ class WorkoutSeed {
   final int kcal;
   final int avgHr;
   final int steps;
-  final List<int> lapSecs;
-  final int? startBpm;
   final int? peakBpm;
   final List<int> zoneMinutes;
-  final String? exercise;
-  final List<Map<String, Object?>> events;
-  final List<Map<String, Object?>> peakHrByRound;
-  final int? effort;
 }
 
 WorkoutSeed recordingFixture({
@@ -96,14 +84,8 @@ WorkoutSeed recordingFixture({
   int kcal = 238,
   int avgHr = 148,
   int steps = 3020,
-  List<int> lapSecs = const [482, 471, 463],
-  int? startBpm = 76,
   int? peakBpm = 176,
   List<int> zoneMinutes = const [1, 3, 12, 7, 2],
-  String? exercise = 'Bench press',
-  List<Map<String, Object?>> events = _modeEvents,
-  List<Map<String, Object?>> peakHrByRound = _roundPeaks,
-  int? effort = 3,
 }) => WorkoutSeed(
   accuracyM: accuracyM,
   finding: finding,
@@ -115,34 +97,9 @@ WorkoutSeed recordingFixture({
   kcal: kcal,
   avgHr: avgHr,
   steps: steps,
-  lapSecs: lapSecs,
-  startBpm: startBpm,
   peakBpm: peakBpm,
   zoneMinutes: zoneMinutes,
-  exercise: exercise,
-  events: events,
-  peakHrByRound: peakHrByRound,
-  effort: effort,
 );
-
-const List<Map<String, Object?>> _modeEvents = [
-  {'type': 'rep', 'n': 1, 'atSec': 420},
-  {'type': 'rep', 'n': 2, 'atSec': 840},
-  {'type': 'set', 'n': 1, 'reps': 10, 'kg': 60, 'durationSec': 48, 'atSec': 48},
-  {'type': 'set', 'n': 2, 'reps': 9, 'kg': 60, 'durationSec': 52, 'atSec': 226},
-  {'type': 'round', 'n': 1, 'atSec': 300},
-  {'type': 'round', 'n': 2, 'atSec': 600},
-  {'type': 'round', 'n': 3, 'atSec': 900},
-  {'type': 'round', 'n': 4, 'atSec': 1200},
-  {'type': 'period', 'n': 1, 'atSec': 0},
-];
-
-const List<Map<String, Object?>> _roundPeaks = [
-  {'round': 1, 'bpm': 162},
-  {'round': 2, 'bpm': 168},
-  {'round': 3, 'bpm': 172},
-  {'round': 4, 'bpm': 176},
-];
 
 class _NoopPositionSource implements WorkoutPositionSource {
   @override
@@ -209,29 +166,6 @@ class SeededRecorder extends WorkoutRecorderService {
       paceSecPerKm: finding ? null : seed.paceSecPerKm,
       elapsedSec: elapsed,
       steps: finding ? null : seed.steps,
-      events: [
-        for (final event in seed.events)
-          if ((event['atSec'] as int) <= elapsed)
-            WorkoutSessionEvent(
-              type: WorkoutEventType.fromWire(event['type']),
-              n: event['n'] as int,
-              at: startedAt.add(Duration(seconds: event['atSec'] as int)),
-              reps: event['reps'] as int?,
-              kg: event['kg'] as int?,
-              durationSec: event['durationSec'] as int?,
-            ),
-      ],
-      peakHrByRound: [
-        for (final peak in seed.peakHrByRound)
-          WorkoutRoundPeak(
-            round: peak['round'] as int,
-            bpm: peak['bpm'] as int,
-          ),
-      ],
-      effort: seed.effort,
-      laps: finding
-          ? const <WorkoutLap>[]
-          : _seedLaps(seed.lapSecs, startedAt),
       gps: finding ? const <WorkoutTrackPoint>[] : _seedTrack(startedAt, seed),
     );
     final recording = WorkoutRecording(
@@ -249,24 +183,12 @@ class SeededRecorder extends WorkoutRecorderService {
       avgPaceSecPerKm: finding ? null : seed.avgPaceSecPerKm,
       avgBpm: finding ? 141 : seed.avgHr,
       kcal: finding ? null : seed.kcal,
-      startBpm: seed.startBpm,
       peakBpm: seed.peakBpm,
       zoneMinutes: seed.zoneMinutes,
       outdoor: outdoor,
-      exercise: seed.exercise,
     );
     this.recording.value = recording;
     return recording;
-  }
-
-  static List<WorkoutLap> _seedLaps(List<int> secs, DateTime startedAt) {
-    final laps = <WorkoutLap>[];
-    var at = startedAt;
-    for (var index = 0; index < secs.length; index++) {
-      at = at.add(Duration(seconds: secs[index]));
-      laps.add(WorkoutLap(n: index + 1, at: at));
-    }
-    return laps;
   }
 
   static List<WorkoutTrackPoint> _seedTrack(DateTime startedAt, WorkoutSeed seed) {
@@ -410,7 +332,7 @@ class LiveDistanceFixture {
     WorkoutSetup? setup,
     DayNotes? dayNotes,
     bool uploadFails = false,
-    void Function(String id, {bool local})? openSummary,
+    void Function(String clientId)? openSummary,
     bool requestLocationAllowed = true,
     Future<bool> Function()? requestLocationPermission,
   }) {
@@ -437,13 +359,7 @@ class LiveDistanceFixture {
     });
     when(() => band.savedBattery()).thenAnswer((_) async => 84);
     when(() => setupStorage.read(any())).thenAnswer(
-      (_) async =>
-          setup ??
-          const WorkoutSetup(
-            goal: DistanceGoal.distance,
-            distanceM: 8000,
-            outdoor: true,
-          ),
+      (_) async => setup ?? const WorkoutSetup(outdoor: true),
     );
     when(() => connectivity.offline).thenReturn(offlineState);
     when(
@@ -496,7 +412,6 @@ DayNotes livedistanceNotes() => const DayNotes(
   notes: {
     'workouts.live-distance.00-recording': 'smooth',
     'workouts.live-distance.01-paused': 'breathe',
-    'workouts.live-distance.03-hold-to-stop': 'smooth',
     'workouts.live-distance.04-gps-weak': 'weak GPS',
     'workouts.live-distance.05-looks-like-you-stopped':
         'near resting heart rate',

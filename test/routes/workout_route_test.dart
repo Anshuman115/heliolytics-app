@@ -9,12 +9,10 @@ import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/data/models/sport.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/health/activities_service.dart';
-import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/health/hr_zones_service.dart';
-import 'package:heliolytics/data/services/profile/profile_service.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/strap/live_hr/live_hr_service.dart';
-import 'package:heliolytics/data/services/workouts/workout_plans_service.dart';
+import 'package:heliolytics/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/data/services/workouts/workout_setup_storage.dart';
 import 'package:heliolytics/modules/workouts/controllers/ready_controller.dart';
 import 'package:heliolytics/modules/workouts/views/ready_view.dart';
@@ -36,13 +34,11 @@ void main() {
     Get.put(setupStateFor(), permanent: true);
     harness = ReadyHarness();
     Get.put<ActivitiesService>(harness.readActivities);
-    Get.put<WorkoutPlansService>(harness.readPlans);
+    Get.put<WorkoutRecorderService>(harness.recorder);
     Get.put<WorkoutSetupStorage>(harness.storage);
-    Get.put<NotesService>(harness.readNotes);
     Get.put<LiveHrService>(harness.liveHr);
     Get.put<BandSessionService>(harness.band);
     Get.put<ConnectivityState>(harness.connectivity);
-    Get.put<ProfileService>(harness.readProfile);
     Get.put<HrZonesService>(harness.hrZones);
   }
 
@@ -86,7 +82,7 @@ void main() {
     expect(find.text('Start rowing'), findsOneWidget);
   });
 
-  testWidgets('the start button opens the live route for the sport', (
+  testWidgets('Start records on the tap and leaves the setup pages', (
     tester,
   ) async {
     start();
@@ -115,7 +111,16 @@ void main() {
 
     expect(find.text('live stub'), findsOneWidget);
     expect(Get.parameters[Routes.sportParam], 'run');
-    expect(harness.savedSetup, isNotNull);
+    expect(harness.savedSetup?.outdoor, isTrue);
+    expect(harness.recorder.isRunning, isTrue);
+    expect(harness.recorder.session?.sportId, 'run');
+
+    // Minimising shows the first page, not Ready with its Start again.
+    Get.back<void>();
+    await tester.pumpAndSettle();
+    expect(find.text('start'), findsOneWidget);
+    expect(find.byType(ReadyView), findsNothing);
+    expect(harness.recorder.isRunning, isTrue);
   });
 
   testWidgets('a sport that is not a distance one opens the modes route', (
@@ -147,7 +152,7 @@ void main() {
 
     expect(find.text('modes stub'), findsOneWidget);
     expect(Get.parameters[Routes.sportParam], 'rowing_machine');
-    expect(harness.savedSetup, isNotNull);
+    expect(harness.recorder.session?.sportId, 'rowing_machine');
   });
 
   testWidgets('the sport pill opens the chooser in change mode', (

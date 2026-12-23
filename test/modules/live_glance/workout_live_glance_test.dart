@@ -1,6 +1,7 @@
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:heliolytics/data/models/workout_session.dart';
 import 'package:heliolytics/data/services/workouts/workout_live_glance.dart';
@@ -91,7 +92,7 @@ const WorkoutGlanceSnapshot _recordingSnapshot = WorkoutGlanceSnapshot(
 
 void main() {
   group('LocalWorkoutGlance', () {
-    test('shows one ongoing notification with Pause and Lap actions', () async {
+    test('shows one ongoing notification with the Pause action', () async {
       final plugin = FakeNotificationsPlugin();
       final glance = LocalWorkoutGlance(plugin: plugin);
 
@@ -106,7 +107,19 @@ void main() {
       expect(android.autoCancel, isFalse);
       expect(android.silent, isTrue);
       expect(android.importance, Importance.low);
-      expect(android.actions!.map((action) => action.title), ['Pause', 'Lap']);
+      expect(android.actions!.map((action) => action.title), ['Pause']);
+    });
+
+    test('a stored lap action from an older version is ignored', () async {
+      SharedPreferences.setMockInitialValues({
+        LocalWorkoutGlance.pendingKey: 'lap',
+      });
+      final plugin = FakeNotificationsPlugin();
+      final glance = LocalWorkoutGlance(plugin: plugin);
+
+      expect(await glance.consumePending(), isNull);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString(LocalWorkoutGlance.pendingKey), isNull);
     });
 
     test('a foreground action tap reaches the registered handler', () async {
@@ -129,7 +142,7 @@ void main() {
       expect(received, WorkoutGlanceAction.pause);
     });
 
-    test('paused shows Resume and Lap', () async {
+    test('paused shows only Resume', () async {
       final plugin = FakeNotificationsPlugin();
       final glance = LocalWorkoutGlance(plugin: plugin);
 
@@ -144,7 +157,7 @@ void main() {
 
       expect(
         plugin.shownDetails!.android!.actions!.map((action) => action.title),
-        ['Resume', 'Lap'],
+        ['Resume'],
       );
     });
 
@@ -179,7 +192,7 @@ void main() {
       fixture.dispose();
     });
 
-    test('notification actions pause and mark a lap', () async {
+    test('notification actions pause and resume', () async {
       final glance = FakeGlanceService();
       final fixture = LiveGlanceFixture.create(
         recording: glanceRecording(),
@@ -190,14 +203,14 @@ void main() {
 
       await glance.handler!(WorkoutGlanceAction.pause);
       verify(() => fixture.recorder.pause()).called(1);
-      await glance.handler!(WorkoutGlanceAction.lap);
-      verify(() => fixture.recorder.lap()).called(1);
+      await glance.handler!(WorkoutGlanceAction.resume);
+      verify(() => fixture.recorder.resume()).called(1);
       fixture.dispose();
     });
 
     test('pending action on launch is applied once', () async {
       final glance = FakeGlanceService()
-        ..pending = WorkoutGlanceAction.lap;
+        ..pending = WorkoutGlanceAction.pause;
       final fixture = LiveGlanceFixture.create(
         recording: glanceRecording(),
         glance: glance,
@@ -205,7 +218,7 @@ void main() {
       fixture.init();
       await pumpEventQueue();
 
-      verify(() => fixture.recorder.lap()).called(1);
+      verify(() => fixture.recorder.pause()).called(1);
       expect(glance.pending, isNull);
       fixture.dispose();
     });

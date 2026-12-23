@@ -3,11 +3,10 @@ import 'package:get/get.dart';
 import 'package:heliolytics/data/models/sport.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/health/activities_service.dart';
-import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/health/hr_zones_service.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/strap/live_hr/live_hr_service.dart';
-import 'package:heliolytics/data/services/workouts/workout_plans_service.dart';
+import 'package:heliolytics/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/data/services/workouts/workout_setup_storage.dart';
 import 'package:heliolytics/modules/workouts/controllers/ready_controller.dart';
 
@@ -22,9 +21,8 @@ class ReadyBinding extends Bindings {
       () => ReadyController(
         sport: sportById(id) ?? sportById('run')!,
         activities: Get.find<ActivitiesService>(),
-        plans: Get.find<WorkoutPlansService>(),
+        recorder: Get.find<WorkoutRecorderService>(),
         setupStorage: Get.find<WorkoutSetupStorage>(),
-        notes: Get.find<NotesService>(),
         liveHr: Get.find<LiveHrService>(),
         band: Get.find<BandSessionService>(),
         connectivity: Get.find<ConnectivityState>(),

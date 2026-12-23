@@ -108,6 +108,7 @@ class WorkoutSummaryView extends GetView<WorkoutSummaryController> {
     WorkoutSummaryState.hiitRounds ||
     WorkoutSummaryState.timeToRecover ||
     WorkoutSummaryState.offline ||
+    WorkoutSummaryState.saving ||
     WorkoutSummaryState.notSaved ||
     WorkoutSummaryState.loadInfo => WorkoutSummaryCopy.titleDone,
     _ => WorkoutSummaryCopy.title,
@@ -129,6 +130,7 @@ class WorkoutSummaryView extends GetView<WorkoutSummaryController> {
       WorkoutSummaryState.hiitRounds ||
       WorkoutSummaryState.timeToRecover ||
       WorkoutSummaryState.offline ||
+      WorkoutSummaryState.saving ||
       WorkoutSummaryState.notSaved => Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,

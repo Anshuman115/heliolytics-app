@@ -4,28 +4,63 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/utils/formatters.dart';
 import 'package:heliolytics/core/widgets/components/td_button.dart';
 import 'package:heliolytics/core/widgets/components/td_grab_handle.dart';
 import 'package:heliolytics/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
-import 'package:heliolytics/modules/workouts/controllers/live_distance_controller.dart';
-import 'package:heliolytics/modules/workouts/views/live_distance_copy.dart';
 
-/// The auto-pause sheet: the scrim, the still time and the two ways out.
-class LiveDistanceStopSheet extends StatelessWidget {
-  const LiveDistanceStopSheet({super.key, required this.controller});
+/// The question a live workout asks before it ends: end it, or keep going.
+///
+/// It covers the live page, which keeps recording under it. A tap on the
+/// scrim keeps going.
+class WorkoutStopSheet extends StatelessWidget {
+  const WorkoutStopSheet({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    required this.endLabel,
+    required this.onEnd,
+    required this.onKeepGoing,
+    this.note,
+  });
 
-  final LiveDistanceController controller;
+  /// The question after a tap on Stop.
+  WorkoutStopSheet.end({
+    super.key,
+    required String sportName,
+    required int elapsedSec,
+    required bool paused,
+    required this.onEnd,
+    required this.onKeepGoing,
+  }) : title = 'End ${sportName.toLowerCase()}?',
+       subtitle =
+           '${formatClockDuration(elapsedSec)} so far, '
+           '${paused ? 'paused' : 'still recording'}',
+       endLabel = 'End workout',
+       note = null;
+
+  static const String keepGoing = 'Keep going';
+
+  final String title;
+  final String subtitle;
+  final String endLabel;
+  final String? note;
+  final VoidCallback onEnd;
+  final VoidCallback onKeepGoing;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    final stillSince = controller.stillSince;
-    final note = controller.note;
+    final note = this.note;
     return Stack(
       children: [
         Positioned.fill(
-          child: ColoredBox(color: colors.ink.withValues(alpha: 0.45)),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onKeepGoing,
+            child: ColoredBox(color: colors.ink.withValues(alpha: 0.45)),
+          ),
         ),
         Align(
           alignment: Alignment.bottomCenter,
@@ -70,7 +105,7 @@ class LiveDistanceStopSheet extends StatelessWidget {
                         spacing: TdSize.sp2,
                         children: [
                           Text(
-                            LiveDistanceCopy.looksLikeYouStopped,
+                            title,
                             maxLines: 1,
                             softWrap: false,
                             overflow: TextOverflow.ellipsis,
@@ -82,17 +117,16 @@ class LiveDistanceStopSheet extends StatelessWidget {
                               height: 24 / TdSize.fsValue,
                             ),
                           ),
-                          if (stillSince != null)
-                            Text(
-                              LiveDistanceCopy.stillSinceText(stillSince),
-                              style: TextStyle(
-                                fontFamily: TdFont.fontSans,
-                                fontSize: TdSize.fsLabel,
-                                fontWeight: TdWeight.fwRegular,
-                                color: colors.mut,
-                                height: 17 / TdSize.fsLabel,
-                              ),
+                          Text(
+                            subtitle,
+                            style: TextStyle(
+                              fontFamily: TdFont.fontSans,
+                              fontSize: TdSize.fsLabel,
+                              fontWeight: TdWeight.fwRegular,
+                              color: colors.mut,
+                              height: 17 / TdSize.fsLabel,
                             ),
+                          ),
                         ],
                       ),
                     ),
@@ -100,19 +134,17 @@ class LiveDistanceStopSheet extends StatelessWidget {
                 ),
                 if (note != null)
                   TdHandNote(note, size: TdHandNoteSize.compact),
-                const SizedBox(height: 4),
+                const SizedBox(height: TdSize.sp4),
                 TdButton(
-                  label: stillSince == null
-                      ? LiveDistanceCopy.holdToEnd
-                      : LiveDistanceCopy.endAtButton(stillSince),
+                  label: endLabel,
                   icon: TdIcons.square,
-                  onPressed: stillSince == null ? null : controller.endAtStill,
+                  onPressed: onEnd,
                 ),
                 TdButton(
-                  label: LiveDistanceCopy.keepGoing,
+                  label: keepGoing,
                   icon: TdIcons.play,
                   kind: ButtonKind.secondary,
-                  onPressed: controller.keepGoing,
+                  onPressed: onKeepGoing,
                 ),
               ],
             ),

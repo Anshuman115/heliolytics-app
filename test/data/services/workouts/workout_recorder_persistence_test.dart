@@ -112,15 +112,12 @@ void main() {
 
       expect(session.startedAt, clock.now);
       expect(session.elapsedSec, 0);
-      expect(session.events, isEmpty);
-      expect(session.laps, isEmpty);
       expect(session.gps, isEmpty);
       expect(session.hrSamples, isEmpty);
       expect(recording.peakBpm, isNull);
       expect(recording.avgBpm, isNull);
       expect(recording.kcal, isNull);
       expect(recording.zoneMinutes, [0, 0, 0, 0, 0]);
-      expect(recording.exercise, isNull);
       expect(recording.stillSince, isNull);
     });
 
@@ -160,7 +157,6 @@ void main() {
 
         final recording = rig.recorder.current!;
         expect(recording.session.hrSamples, hasLength(20));
-        expect(recording.startBpm, 100);
         expect(recording.peakBpm, 150);
         expect(recording.avgBpm, 125);
       },
@@ -277,7 +273,7 @@ void main() {
       },
     );
 
-    test('a failed strap start is not retried', () async {
+    test('a failed strap start is not retried at once', () async {
       final rig = _Rig(box, clock: TestClock());
       await rig.recorder.start(_strength);
       clearInteractions(rig.liveHr);
@@ -299,7 +295,7 @@ void main() {
 
   group('restore after the app is killed', () {
     test(
-      'the session returns with its readings, pauses, laps and zones',
+      'the session returns with its readings, pauses and zones',
       () async {
         final clock = TestClock();
         final first = _Rig(
@@ -319,7 +315,6 @@ void main() {
         clock.advance(const Duration(seconds: 20));
         await first.recorder.resume();
         await first.beat(30, 150);
-        await first.recorder.mark(WorkoutEventType.set, reps: 8, kg: 40);
         final before = first.recorder.current!;
         await pumpEventQueue();
 
@@ -342,7 +337,6 @@ void main() {
         );
         expect(restored.session.pauses, hasLength(1));
         expect(restored.session.pauses.single.endedAt, isNotNull);
-        expect(restored.session.events.single.reps, 8);
         expect(restored.zones.maxHr, 186);
         expect(restored.zones.zoneStartsPct, [55, 65, 75, 85, 95]);
         expect(restored.zones.revision, 3);
@@ -423,7 +417,8 @@ void main() {
       final started = await rig.recorder.start(_strength);
       await rig.beat(5, 140);
 
-      await rig.recorder.lap();
+      await rig.recorder.pause();
+      await pumpEventQueue();
       expect(rig.recorder.notSaved.value, isTrue);
       await rig.recorder.retryUpload();
       expect(rig.recorder.notSaved.value, isTrue);
@@ -444,6 +439,7 @@ void main() {
       await rig.beat(3, 140);
 
       await rig.recorder.pause();
+      await pumpEventQueue();
 
       final session = verify(
         () => rig.uploader.upsert(any(), captureAny()),
@@ -468,7 +464,8 @@ void main() {
       final rig = _Rig(box, clock: clock, uploader: uploader);
       await rig.recorder.start(_strength);
 
-      await rig.recorder.lap();
+      await rig.recorder.pause();
+      await pumpEventQueue();
 
       expect(rig.recorder.session?.id, 'act_77');
       await pumpEventQueue();
@@ -483,6 +480,7 @@ void main() {
       final started = await rig.recorder.start(_strength);
 
       await rig.recorder.stop();
+      await pumpEventQueue();
 
       expect(box.get('meta:${started.clientId}'), isNull);
       expect(box.get('active'), isNull);
@@ -563,7 +561,8 @@ void main() {
         connectivity: connectivity,
       );
       await rig.recorder.start(_strength);
-      await rig.recorder.lap();
+      await rig.recorder.pause();
+      await pumpEventQueue();
       expect(rig.recorder.notSaved.value, isTrue);
 
       offline = false;

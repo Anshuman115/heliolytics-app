@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -65,15 +67,10 @@ void main() {
       expect(controller.gpsAccuracyM, 4);
       expect(controller.gpsWeak, isFalse);
       expect(controller.usesSteps, isFalse);
-      expect(controller.kmDone, 4);
-      expect(controller.kmGoal, 8);
-      expect(controller.goalDistanceM, 8000);
       expect(controller.batteryPercent.value, 84);
       expect(controller.offline, isFalse);
       expect(controller.notSaved.value, isFalse);
       expect(controller.stillSec, 482);
-      expect(controller.laps, hasLength(3));
-      expect(controller.latestLapSec, 463);
       expect(controller.note, 'smooth');
       expect(controller.noteSlot, 'workouts.live-distance.00-recording');
     });
@@ -123,8 +120,7 @@ void main() {
         await harness.controller.load();
 
         expect(harness.controller.status.value, LoadStatus.ready);
-        expect(harness.controller.setup.value.distanceM, 5000);
-        expect(harness.controller.kmGoal, 5);
+        expect(harness.controller.setup.value.outdoor, isTrue);
       },
     );
 
@@ -162,7 +158,6 @@ void main() {
       final harness = await _loaded();
       final first = harness.controller;
       harness.clock.advance(const Duration(seconds: 60));
-      await first.lap();
       await first.pause();
       final startedAt = first.startedAt;
       final clientId = first.clientId;
@@ -180,11 +175,11 @@ void main() {
         requestLocationPermission: () async => true,
       );
       await reopened.load();
+      await pumpEventQueue();
 
       expect(reopened.startedAt, startedAt);
       expect(reopened.clientId, clientId);
       expect(reopened.sessionState, WorkoutSessionState.paused);
-      expect(reopened.laps, hasLength(first.laps.length));
       expect(reopened.session!.pauses, hasLength(1));
       expect(reopened.status.value, LoadStatus.ready);
 
@@ -215,6 +210,7 @@ void main() {
     test('uploads the pause', () async {
       final harness = await _loaded();
       await harness.controller.pause();
+      await pumpEventQueue();
 
       final sessions = verify(
         () => harness.uploader.upsert(any(), captureAny()),
@@ -254,77 +250,46 @@ void main() {
     });
   });
 
-  group('laps', () {
-    test('marks a lap and shows the lap frame with its length', () async {
+  group('stop', () {
+    test('Stop asks first and the workout keeps recording', () async {
       final harness = await _loaded();
-      harness.clock.advance(const Duration(seconds: 120));
-      await harness.controller.lap();
+      harness.controller.askEnd();
+      harness.clock.advance(const Duration(seconds: 10));
 
-      expect(harness.controller.state, LiveDistanceState.lapMarked);
-      expect(harness.controller.session?.laps, hasLength(4));
-      expect(harness.controller.latestLapSec, 180);
-      expect(harness.controller.lapTimes.last, (n: 4, sec: 180));
-      expect(harness.controller.note, isNull);
-
-      final sessions = verify(
-        () => harness.uploader.upsert(any(), captureAny()),
-      ).captured.cast<WorkoutSession>();
-      expect(sessions.last.laps, hasLength(4));
-    });
-
-    test('the lap frame gives way to a pause', () async {
-      final harness = await _loaded();
-      await harness.controller.lap();
-      expect(harness.controller.state, LiveDistanceState.lapMarked);
-
-      await harness.controller.pause();
-      expect(harness.controller.state, LiveDistanceState.paused);
-    });
-  });
-
-  group('hold to stop', () {
-    test('holding shows the stop frame', () async {
-      final harness = await _loaded();
-      await harness.controller.beginHold();
-
-      expect(harness.controller.state, LiveDistanceState.holdToStop);
-      expect(harness.controller.note, 'smooth');
-      expect(harness.controller.holdProgress.value, 0);
-    });
-
-    test('releasing before one second keeps the workout running', () async {
-      final harness = await _loaded();
-      await harness.controller.beginHold();
-      harness.clock.advance(const Duration(milliseconds: 900));
-      final ended = await harness.controller.updateHold();
-      expect(ended, isFalse);
-      expect(harness.controller.holdProgress.value, closeTo(0.9, 0.001));
-
-      harness.controller.cancelHold();
-      expect(harness.controller.holdActive.value, isFalse);
-      expect(harness.controller.holdProgress.value, 0);
-      expect(harness.controller.state, LiveDistanceState.recording);
+      expect(harness.controller.endAsked.value, isTrue);
       expect(harness.controller.sessionState, WorkoutSessionState.recording);
-      verify(() => harness.uploader.upsert(any(), any())).called(1);
+      expect(harness.controller.elapsedSec, 1486);
+
+      harness.controller.cancelEnd();
+      expect(harness.controller.endAsked.value, isFalse);
+      expect(harness.controller.sessionState, WorkoutSessionState.recording);
     });
 
-    test('holding for one second ends and uploads the workout', () async {
-      final harness = await _loaded();
-      harness.clock.advance(const Duration(seconds: 120));
-      await harness.controller.beginHold();
-      harness.clock.advance(const Duration(seconds: 1));
-      final ended = await harness.controller.updateHold();
+    test('ending opens the summary while the upload still runs', () async {
+      final opened = <String>[];
+      final harness = LiveDistanceFixture.create(openSummary: opened.add);
+      await harness.controller.load();
+      final clientId = harness.controller.clientId;
+      final upload = Completer<WorkoutSession>();
+      when(
+        () => harness.uploader.upsert(any(), any()),
+      ).thenAnswer((_) => upload.future);
 
-      expect(ended, isTrue);
+      await harness.controller.stop();
+
       expect(harness.controller.sessionState, WorkoutSessionState.finished);
       expect(harness.controller.session?.endedAt, harness.clock.now);
-      expect(harness.controller.holdActive.value, isFalse);
-      expect(harness.controller.holdProgress.value, 1);
+      expect(opened, [clientId]);
+    });
 
-      final sessions = verify(
-        () => harness.uploader.upsert(any(), captureAny()),
-      ).captured.cast<WorkoutSession>();
-      expect(sessions.last.state, WorkoutSessionState.finished);
+    test('a second tap on End opens the summary once', () async {
+      final opened = <String>[];
+      final harness = LiveDistanceFixture.create(openSummary: opened.add);
+      await harness.controller.load();
+
+      await Future.wait([harness.controller.stop(), harness.controller.stop()]);
+
+      expect(opened, hasLength(1));
     });
   });
 
@@ -359,82 +324,12 @@ void main() {
           () => harness.uploader.upsert(any(), any()),
         ).thenThrow(_uploadFailure());
         await harness.controller.pause();
+        await pumpEventQueue();
 
         expect(harness.controller.state, LiveDistanceState.paused);
         expect(harness.controller.notSaved.value, isTrue);
       },
     );
-  });
-
-  group('summary after ending', () {
-    test('a saved finished workout opens its summary', () async {
-      String? opened;
-      bool? openedLocal;
-      final harness = LiveDistanceFixture.create(
-        openSummary: (id, {bool local = false}) {
-          opened = id;
-          openedLocal = local;
-        },
-      );
-      await harness.controller.load();
-      when(() => harness.uploader.upsert(any(), any())).thenAnswer((
-        invocation,
-      ) async {
-        final session =
-            invocation.positionalArguments[1] as WorkoutSession;
-        return session.copyWith(id: 'act_saved');
-      });
-
-      await harness.controller.stop();
-
-      expect(harness.controller.sessionState, WorkoutSessionState.finished);
-      expect(opened, 'act_saved');
-      expect(openedLocal, isFalse);
-    });
-
-    test('an end at still on a saved workout opens its summary', () async {
-      String? opened;
-      bool? openedLocal;
-      final harness = LiveDistanceFixture.create(
-        bpm: 96,
-        openSummary: (id, {bool local = false}) {
-          opened = id;
-          openedLocal = local;
-        },
-      );
-      await harness.controller.load();
-      when(() => harness.uploader.upsert(any(), any())).thenAnswer((
-        invocation,
-      ) async {
-        final session =
-            invocation.positionalArguments[1] as WorkoutSession;
-        return session.copyWith(id: 'act_saved');
-      });
-
-      await harness.controller.endAtStill();
-
-      expect(opened, 'act_saved');
-      expect(openedLocal, isFalse);
-    });
-
-    test('an unsaved workout opens the phone copy', () async {
-      String? opened;
-      bool? openedLocal;
-      final harness = LiveDistanceFixture.create(
-        uploadFails: true,
-        openSummary: (id, {bool local = false}) {
-          opened = id;
-          openedLocal = local;
-        },
-      );
-      await harness.controller.load();
-
-      await harness.controller.stop();
-
-      expect(harness.controller.notSaved.value, isTrue);
-      expect(opened, harness.recorder.clientId);
-      expect(openedLocal, isTrue);
-    });
   });
 
   group('GPS', () {
@@ -471,7 +366,6 @@ void main() {
       expect(harness.controller.steps, isNull);
       expect(harness.controller.kcal, isNull);
       expect(harness.controller.averageBpm, 141);
-      expect(harness.controller.laps, isEmpty);
       expect(harness.controller.note, isNull);
     });
   });
@@ -507,11 +401,7 @@ void main() {
     test('outdoor off never asks for location and draws step distance', () async {
       var requests = 0;
       final harness = await _loaded(
-        setup: const WorkoutSetup(
-          goal: DistanceGoal.distance,
-          distanceM: 8000,
-          outdoor: false,
-        ),
+        setup: const WorkoutSetup(outdoor: false),
         requestLocationPermission: () async {
           requests++;
           return true;
@@ -568,9 +458,15 @@ void main() {
     });
 
     test('end at still stops the workout where movement stopped', () async {
-      final harness = await _loaded(bpm: 96);
+      final opened = <String>[];
+      final harness = LiveDistanceFixture.create(
+        bpm: 96,
+        openSummary: opened.add,
+      );
+      await harness.controller.load();
       await harness.controller.endAtStill();
 
+      expect(opened, [harness.controller.clientId]);
       expect(harness.controller.sessionState, WorkoutSessionState.finished);
       expect(
         harness.controller.session?.endedAt,
@@ -592,16 +488,6 @@ void main() {
   });
 
   group('priority', () {
-    test('a hold outranks the paused frame', () async {
-      final harness = await _loaded();
-      await harness.controller.pause();
-      await harness.controller.beginHold();
-
-      expect(harness.controller.state, LiveDistanceState.holdToStop);
-      harness.controller.cancelHold();
-      expect(harness.controller.state, LiveDistanceState.paused);
-    });
-
     test('offline outranks notSaved', () async {
       final harness = LiveDistanceFixture.create(offline: true);
       when(

@@ -7,12 +7,17 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/td_card.dart';
 import 'package:heliolytics/core/widgets/components/td_pill.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/modules/workouts/controllers/live_modes_controller.dart';
 import 'package:heliolytics/modules/workouts/views/live_modes_copy.dart';
-import 'package:heliolytics/modules/workouts/views/live_modes_sections.dart';
+
+const EdgeInsets _cardPadding = EdgeInsets.symmetric(
+  horizontal: TdSize.sp20,
+  vertical: TdSize.sp14,
+);
 
 /// The strap away strip: what is missing and the way to retry it.
 class LiveModesStrapStrip extends StatelessWidget {
@@ -100,7 +105,8 @@ class LiveModesHeartWaiting extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return LiveModesCard(
+    return TdCard(
+      padding: _cardPadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp12,
@@ -162,8 +168,8 @@ class LiveModesHeart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return LiveModesCard(
-      gap: TdSize.sp10,
+    return TdCard(
+      padding: _cardPadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp12,
@@ -181,6 +187,7 @@ class LiveModesHeart extends StatelessWidget {
           ),
           Container(
             height: 90,
+            padding: const EdgeInsets.all(TdSize.sp8),
             decoration: BoxDecoration(
               color: colors.well,
               borderRadius: BorderRadius.circular(TdSize.rTile),
@@ -188,7 +195,7 @@ class LiveModesHeart extends StatelessWidget {
             child: CustomPaint(
               painter: _HeartLine(
                 samples: controller.recentSamples,
-                color: colors.ac,
+                color: colors.acx,
               ),
             ),
           ),
@@ -226,7 +233,8 @@ class _HeartLine extends CustomPainter {
       Paint()
         ..color = color
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
+        ..strokeWidth = 3
+        ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round,
     );
   }

@@ -39,7 +39,7 @@ const _legacy = <String, String>{
   strapNameStorageKey: 'HELIO',
   strapBatteryStorageKey: '84',
   strapLastFetchStorageKey: '2026-12-14T06:30:00.000Z',
-  'heliolytics.workout_setup.run': '{"goal":"distance"}',
+  'heliolytics.workout_setup.run': '{"goal":"distance","outdoor":true}',
   // The Cloud API origin and key of builds before config.json.
   'api_base_url': 'https://api.example.com',
   'api_key': 'phone.old',
@@ -84,8 +84,8 @@ void main() {
       expect(await auth.readBattery(), 84);
       expect(await auth.readLastFetchAt(), DateTime.utc(2026, 12, 14, 6, 30));
       expect(
-        (await WorkoutSetupStorage(settings).read('run'))?.goal.name,
-        'distance',
+        (await WorkoutSetupStorage(settings).read('run'))?.outdoor,
+        isTrue,
       );
     },
   );

@@ -179,6 +179,7 @@ void main() {
       await rig.feedPosition(const Duration(seconds: 5), 12.9710, 77.5940);
       await rig.feedPosition(const Duration(seconds: 15), 12.9720, 77.5940);
       await rig.recorder.pause();
+      await pumpEventQueue();
 
       final session = verify(
         () => rig.uploader.upsert(any(), captureAny()),
@@ -210,6 +211,7 @@ void main() {
         );
       }
       await rig.recorder.pause();
+      await pumpEventQueue();
 
       final session = verify(
         () => rig.uploader.upsert(any(), captureAny()),
@@ -232,11 +234,7 @@ void main() {
       final notes = MockNotesService();
       final band = MockBandSessionService();
       when(() => setupStorage.read(any())).thenAnswer(
-        (_) async => const WorkoutSetup(
-          goal: DistanceGoal.distance,
-          distanceM: 8000,
-          outdoor: true,
-        ),
+        (_) async => const WorkoutSetup(outdoor: true),
       );
       when(() => connectivity.offline).thenReturn(RxBool(false));
       when(() => notes.fetchDay(any())).thenAnswer(
