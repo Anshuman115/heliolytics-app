@@ -229,9 +229,17 @@ class _MetricSwitcher extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          _Arrow(icon: TdIcons.chevronLeft, onTap: () => _step(-1)),
+          _Arrow(
+            icon: TdIcons.chevronLeft,
+            label: TrendsCopy.previousMetric,
+            onTap: () => _step(-1),
+          ),
           for (final (metric, label) in chips) _chip(context, metric, label),
-          _Arrow(icon: TdIcons.chevronRight, onTap: () => _step(1)),
+          _Arrow(
+            icon: TdIcons.chevronRight,
+            label: TrendsCopy.nextMetric,
+            onTap: () => _step(1),
+          ),
         ],
       ),
     );
@@ -294,15 +302,21 @@ class _MetricSwitcher extends StatelessWidget {
 }
 
 class _Arrow extends StatelessWidget {
-  const _Arrow({required this.icon, required this.onTap});
+  const _Arrow({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
 
   final IconData icon;
+  final String label;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final td = context.td;
     return TdTap(
+      label: label,
       onTap: onTap,
       child: Container(
         width: TdSize.sp28,
@@ -332,7 +346,11 @@ class _DayNav extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        _Arrow(icon: TdIcons.chevronLeft, onTap: controller.previousDay),
+        _Arrow(
+          icon: TdIcons.chevronLeft,
+          label: TrendsCopy.previousDay,
+          onTap: controller.previousDay,
+        ),
         Text(
           today ? 'TODAY' : stamp,
           style: TextStyle(
@@ -345,7 +363,11 @@ class _DayNav extends StatelessWidget {
         ),
         Opacity(
           opacity: today ? 0.35 : 1,
-          child: _Arrow(icon: TdIcons.chevronRight, onTap: controller.nextDay),
+          child: _Arrow(
+            icon: TdIcons.chevronRight,
+            label: TrendsCopy.nextDay,
+            onTap: controller.nextDay,
+          ),
         ),
       ],
     );

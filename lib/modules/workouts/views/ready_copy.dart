@@ -9,6 +9,7 @@ import 'package:heliolytics/modules/workouts/controllers/ready_controller.dart';
 
 /// The words the Ready screen puts around its numbers.
 abstract final class ReadyCopy {
+  static const String back = 'Back';
   static const String separator = ' \u00b7 ';
 
   static const String time = 'TIME';

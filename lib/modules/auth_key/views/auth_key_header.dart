@@ -27,6 +27,7 @@ class AuthKeyHeader extends StatelessWidget {
         children: [
           TdIconButton(
             icon: TdIcons.chevronLeft,
+            label: AuthKeyCopy.back,
             onPressed: () => TdDiscardScope.leave(context),
           ),
           Expanded(

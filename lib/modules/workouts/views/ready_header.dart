@@ -27,7 +27,11 @@ class ReadyHeader extends StatelessWidget {
       child: Row(
         spacing: TdSize.sp8,
         children: [
-          TdIconButton(icon: TdIcons.chevronLeft, onPressed: Get.back<void>),
+          TdIconButton(
+            icon: TdIcons.chevronLeft,
+            label: ReadyCopy.back,
+            onPressed: Get.back<void>,
+          ),
           _SportPill(sport: controller.sport, onTap: _changeSport),
           const Spacer(),
           _StrapStatus(controller: controller),

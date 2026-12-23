@@ -134,6 +134,7 @@ class _WeekPicker extends StatelessWidget {
       spacing: TdSize.sp6,
       children: [
         TdTap(
+          label: YourWeekCopy.previousWeek,
           onTap: () => controller.selectDay(
             shiftDayKey(controller.weekStart, -YourWeekController.weekDays),
           ),
@@ -148,6 +149,7 @@ class _WeekPicker extends StatelessWidget {
           ),
         ),
         TdTap(
+          label: YourWeekCopy.nextWeek,
           onTap: thisWeek
               ? null
               : () => controller.selectDay(

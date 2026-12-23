@@ -2,6 +2,10 @@ import 'package:heliolytics/data/services/strap/auth/auth_key_validator.dart';
 
 /// The words the Auth key screen puts around its key.
 abstract final class AuthKeyCopy {
+  static const String back = 'Back';
+  static const String clearKey = 'Clear key';
+  static const String showKey = 'Show key';
+  static const String hideKey = 'Hide key';
   static const String title = 'Auth key';
   static const String caption = 'AMAZFIT AUTH KEY';
   static const String note = 'stored on this device';

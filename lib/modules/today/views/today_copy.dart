@@ -7,6 +7,8 @@ import 'package:heliolytics/data/services/sync/sync_run.dart';
 
 /// The words the Today screen puts around its numbers.
 abstract final class TodayCopy {
+  static const String previousMonth = 'Previous month';
+  static const String nextMonth = 'Next month';
   static const String recovery = 'RECOVERY';
   static const String sleep = 'SLEEP';
   static const String stepsCaption = 'STEPS';

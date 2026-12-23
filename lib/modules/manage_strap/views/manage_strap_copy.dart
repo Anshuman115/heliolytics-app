@@ -4,6 +4,7 @@ import 'package:heliolytics/modules/manage_strap/controllers/manage_strap_contro
 /// The words the Manage strap page puts around its values. Every line here is
 /// text OpenPencil draws as fixed copy; values come from the controller.
 abstract final class ManageStrapCopy {
+  static const String close = 'Close';
   static const String moveClose = 'Move close, then connect.';
   static const String connecting = 'Connecting…';
   static const String pairing = 'Pairing…';

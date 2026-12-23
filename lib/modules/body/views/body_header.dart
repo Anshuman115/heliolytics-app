@@ -8,6 +8,7 @@ import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/body/controllers/body_controller.dart';
+import 'package:heliolytics/modules/body/views/body_copy.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
 /// The Body page's header: back, the day title and the Energy and VO2 max
@@ -34,6 +35,7 @@ class BodyHeader extends StatelessWidget {
         spacing: TdSize.sp10,
         children: [
           TdTap(
+            label: BodyCopy.back,
             onTap: Get.back<void>,
             child: Container(
               width: 34,

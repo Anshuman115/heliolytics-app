@@ -1,5 +1,7 @@
 /// The words the Night screen puts around its numbers.
 abstract final class NightCopy {
+  static const String adjustSleep = 'Adjust sleep';
+  static const String deleteSleep = 'Delete sleep';
   static const String title = 'Night';
   static const String caption = 'SLEEP';
   static const String slept = 'SLEPT';

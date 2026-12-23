@@ -713,6 +713,7 @@ class TrendsMetricInfoSheet extends StatelessWidget {
                     ),
                     const Spacer(),
                     TdTap(
+                      label: TrendsCopy.close,
                       onTap: controller.hideInfoSheet,
                       child: Container(
                         width: 32,

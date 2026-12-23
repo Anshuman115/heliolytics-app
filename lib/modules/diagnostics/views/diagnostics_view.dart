@@ -41,8 +41,10 @@ class DiagnosticsView extends GetView<DiagnosticsController> {
                 actions: [
                   Tooltip(
                     message: DiagnosticsCopy.logsActionTooltip,
+                    excludeFromSemantics: true,
                     child: TdIconButton(
                       icon: TdIcons.scrollText,
+                      label: DiagnosticsCopy.logsActionTooltip,
                       onPressed: () => Get.toNamed<void>(Routes.settingsLogs),
                     ),
                   ),

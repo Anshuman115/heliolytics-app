@@ -48,6 +48,7 @@ class CallBuzzView extends GetView<PhoneAlertOptionsController> {
                   PhoneAlertHeader(
                     title: PhoneAlertOptionsCopy.callBuzz,
                     actionIcon: TdIcons.phone,
+                    actionLabel: PhoneAlertOptionsCopy.buzzPatterns,
                     onAction: () => Get.toNamed<void>(Routes.buzzPatterns),
                   ),
                   if (blocked)

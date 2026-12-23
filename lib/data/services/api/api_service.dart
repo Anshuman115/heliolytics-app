@@ -228,7 +228,7 @@ class ApiService extends GetxService {
       }
       return Map<String, dynamic>.from(raw);
     } catch (error) {
-      throw ApiException.malformed(path: path, cause: error);
+      throw _unreadable(path, error);
     }
   }
 
@@ -254,8 +254,14 @@ class ApiService extends GetxService {
     } on ApiException {
       rethrow;
     } catch (error) {
-      throw ApiException.malformed(path: path, cause: error);
+      throw _unreadable(path, error);
     }
+  }
+
+  /// Logged here, since pages show the same words for every failed read.
+  ApiException _unreadable(String path, Object cause) {
+    AppLogger.instance.log('Unreadable reply from $path', error: cause);
+    return ApiException.malformed(path: path, cause: cause);
   }
 
   /// Fixtures for routes the server does not serve yet. Tests replace this.

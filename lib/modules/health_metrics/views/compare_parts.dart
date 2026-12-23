@@ -420,6 +420,7 @@ class _ComparePickerSheetState extends State<ComparePickerSheet> {
                             ),
                           ),
                           TdTap(
+                            label: HealthMetricsCopy.close,
                             onTap: controller.closePicker,
                             child: Container(
                               width: 32,

@@ -89,6 +89,7 @@ class EnergyBreakdownSheet extends StatelessWidget {
                   ),
                 ),
                 TdTap(
+                  label: HealthMetricsCopy.close,
                   onTap: controller.closeBreakdown,
                   child: Container(
                     width: 32,

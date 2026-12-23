@@ -28,7 +28,11 @@ class ZeppCloseBar extends StatelessWidget {
       child: Row(
         spacing: TdSize.sp10,
         children: [
-          TdIconButton(icon: TdIcons.x, onPressed: onClose),
+          TdIconButton(
+            icon: TdIcons.x,
+            label: ZeppSignInCopy.close,
+            onPressed: onClose,
+          ),
           Expanded(
             child: Text(
               ZeppSignInCopy.title,
@@ -216,6 +220,9 @@ class ZeppFormCard extends StatelessWidget {
             error: wrongPassword,
             trailing: TdTap(
               key: eyeKey,
+              label: obscured
+                  ? ZeppSignInCopy.showPassword
+                  : ZeppSignInCopy.hidePassword,
               onTap: onToggleObscured,
               child: Icon(
                 obscured ? TdIcons.eye : TdIcons.eyeOff,
@@ -411,6 +418,9 @@ class ZeppDetailsCard extends StatelessWidget {
                       ),
                       TdTap(
                         key: eyeKey,
+                        label: revealed
+                            ? ZeppSignInCopy.hideKey
+                            : ZeppSignInCopy.showKey,
                         onTap: onToggleKey,
                         child: Icon(
                           revealed ? TdIcons.eyeOff : TdIcons.eye,

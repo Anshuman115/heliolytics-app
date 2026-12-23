@@ -9,6 +9,7 @@ import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/day/controllers/day_controller.dart';
 import 'package:heliolytics/modules/day/views/day_bars.dart';
+import 'package:heliolytics/modules/day/views/day_copy.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
 /// The load hero: the 30-day comparison, the baseline and the recover entry.
@@ -199,6 +200,7 @@ class DayHeroCaption extends StatelessWidget {
         if (chip != null) chip!,
         const Spacer(),
         TdTap(
+          label: DayCopy.aboutStrain,
           onTap: onInfo,
           child: Icon(TdIcons.info, size: TdSize.sp14, color: colors.mut),
         ),

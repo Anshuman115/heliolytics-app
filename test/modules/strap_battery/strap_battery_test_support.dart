@@ -75,8 +75,6 @@ BatteryHistory openPencilHistory({
   List<int> levels = openPencilLevels,
   DateTime? lastFull,
 }) => BatteryHistory(
-  from: '2026-11-28',
-  to: '2026-12-11',
   points: [
     for (var i = 0; i < levels.length; i++)
       BatteryHistoryPoint(
@@ -110,7 +108,7 @@ void _registerFallbacks() {
   registerFallbackValue(const Duration(seconds: 1));
   registerFallbackValue(BandSessionOp.none);
   registerFallbackValue(
-    const BatteryHistory(from: '2026-01-01', to: '2026-01-14'),
+    const BatteryHistory(),
   );
   registerFallbackValue(const StrapBatteryReminder());
 }

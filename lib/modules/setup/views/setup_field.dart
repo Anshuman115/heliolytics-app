@@ -149,6 +149,7 @@ class SetupFieldState extends State<SetupField> {
                 child: TdIconButton(
                   icon: obscured ? TdIcons.eye : TdIcons.eyeOff,
                   kind: IconButtonKind.well,
+                  label: '${obscured ? 'Show' : 'Hide'} ${widget.label}',
                   onPressed: widget.onToggleObscured,
                 ),
               ),

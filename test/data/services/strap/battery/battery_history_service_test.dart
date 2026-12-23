@@ -26,8 +26,6 @@ void main() {
           '$_baseUrl/api/battery-history?from=$_from&to=$_to',
           (server) {
             server.reply(200, {
-              'from': _from,
-              'to': _to,
               'points': [
                 {
                   'at': '2026-11-29T18:00:00Z',
@@ -112,8 +110,6 @@ void main() {
   group('BatteryHistory', () {
     test('round-trips through JSON keeping the null fields out', () {
       final history = BatteryHistory(
-        from: _from,
-        to: _to,
         points: [
           BatteryHistoryPoint(at: DateTime.utc(2026, 11, 30, 18), level: 84),
         ],

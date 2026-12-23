@@ -6,6 +6,7 @@ import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_card.dart';
 import 'package:heliolytics/core/widgets/components/td_tap.dart';
+import 'package:heliolytics/modules/workouts/views/workout_summary_copy.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 
 /// A card of the Workout summary: the card fill, its radius, padding and gap.
@@ -176,6 +177,7 @@ class WorkoutInfoButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return TdTap(
+      label: WorkoutSummaryCopy.aboutLoad,
       onTap: onTap,
       child: SizedBox(
         width: TdSize.sp15,

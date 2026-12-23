@@ -2,6 +2,7 @@ import 'package:heliolytics/modules/band_alert_patterns/controllers/band_alert_p
 
 /// The words the pattern pages put around the typed steps.
 abstract final class BandAlertPatternsCopy {
+  static const String removeStep = 'Remove step';
   static const String failedCaption = 'PATTERN';
   static const String failedTitle = 'Not loaded';
   static const String failedMessage = "The pattern didn't load.";

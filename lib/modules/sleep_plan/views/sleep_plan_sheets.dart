@@ -407,6 +407,9 @@ class SleepPlanNeedSheet extends StatelessWidget {
                     children: [
                       for (var index = 0; index < _needStepsMin.length; index++)
                         TdTap(
+                          label: SleepPlanCopy.hoursMinutes(
+                            _needStepsMin[index],
+                          ),
                           onTap: () =>
                               controller.selectNeed(_needStepsMin[index]),
                           child: Container(

@@ -14,11 +14,13 @@ class PhoneAlertHeader extends StatelessWidget {
     super.key,
     required this.title,
     this.actionIcon,
+    this.actionLabel,
     this.onAction,
   });
 
   final String title;
   final IconData? actionIcon;
+  final String? actionLabel;
   final VoidCallback? onAction;
 
   @override
@@ -28,7 +30,12 @@ class PhoneAlertHeader extends StatelessWidget {
       onBack: () => TdDiscardScope.leave(context),
       actions: [
         if (onAction case final action?)
-          TdIconButton(icon: actionIcon!, iconSize: 17, onPressed: action),
+          TdIconButton(
+            icon: actionIcon!,
+            iconSize: 17,
+            label: actionLabel,
+            onPressed: action,
+          ),
       ],
     );
   }

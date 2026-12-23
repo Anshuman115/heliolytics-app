@@ -36,7 +36,12 @@ class WorkoutSummaryBar extends StatelessWidget {
       onBack: onBack,
       actions: [
         if (showEdit)
-          TdIconButton(icon: TdIcons.pencil, iconSize: 17, onPressed: onEdit),
+          TdIconButton(
+            icon: TdIcons.pencil,
+            iconSize: 17,
+            label: WorkoutSummaryCopy.editWorkout,
+            onPressed: onEdit,
+          ),
       ],
     );
   }

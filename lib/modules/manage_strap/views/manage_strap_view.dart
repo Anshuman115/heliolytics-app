@@ -1017,6 +1017,7 @@ class _SheetHead extends StatelessWidget {
               kind: IconButtonKind.well,
               size: 30,
               iconSize: 15,
+              label: ManageStrapCopy.close,
               onPressed: onClose,
             ),
         ],

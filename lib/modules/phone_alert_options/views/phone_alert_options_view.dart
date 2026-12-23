@@ -50,6 +50,7 @@ class PhoneAlertOptionsView extends GetView<PhoneAlertOptionsController> {
                   PhoneAlertHeader(
                     title: PhoneAlertOptionsCopy.alertOptions,
                     actionIcon: TdIcons.bell,
+                    actionLabel: PhoneAlertOptionsCopy.callBuzz,
                     onAction: () => Get.toNamed<void>(Routes.callBuzz),
                   ),
                   if (state == PhoneAlertPageState.phoneAccessBlocked)

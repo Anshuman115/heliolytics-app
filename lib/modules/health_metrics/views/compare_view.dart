@@ -51,6 +51,7 @@ class CompareView extends GetView<CompareController> {
                       actions: [
                         TdIconButton(
                           icon: TdIcons.arrowLeftRight,
+                          label: CompareCopy.swap,
                           onPressed: controller.swap,
                         ),
                       ],

@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
+import 'package:heliolytics/modules/body/views/body_copy.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 
 /// A smooth heart-rate line inside the OpenPencil's rounded well. The accent variant
@@ -77,15 +78,18 @@ class BodyHrChart extends StatelessWidget {
     return SizedBox(
       height: height,
       child: LayoutBuilder(
-        builder: (context, constraints) => GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapUp: (details) {
-            final width = constraints.maxWidth;
-            if (width <= 0 || values.isEmpty) return;
-            final ratio = (details.localPosition.dx / width).clamp(0.0, 1.0);
-            onTap(_nearest(ratio));
-          },
-          child: chart,
+        builder: (context, constraints) => Semantics(
+          label: BodyCopy.heartRateChart,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapUp: (details) {
+              final width = constraints.maxWidth;
+              if (width <= 0 || values.isEmpty) return;
+              final ratio = (details.localPosition.dx / width).clamp(0.0, 1.0);
+              onTap(_nearest(ratio));
+            },
+            child: chart,
+          ),
         ),
       ),
     );

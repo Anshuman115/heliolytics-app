@@ -808,6 +808,7 @@ class _EditSheetState extends State<_EditSheet> {
                       ),
                       const Spacer(),
                       TdTap(
+                        label: StrapAlarmsCopy.close,
                         onTap: saving ? null : controller.closeAlarm,
                         child: Icon(TdIcons.x, size: 18, color: colors.mut),
                       ),

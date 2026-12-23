@@ -49,16 +49,12 @@ class BatteryHistoryPoint {
 @JsonSerializable()
 class BatteryHistory {
   const BatteryHistory({
-    required this.from,
-    required this.to,
     this.points = const <BatteryHistoryPoint>[],
     this.drainPerDayPct,
     this.charges14,
     this.lastFullChargeAt,
   });
 
-  final String from;
-  final String to;
   final List<BatteryHistoryPoint> points;
 
   /// Percent lost per day over the window; null when the server cannot say.

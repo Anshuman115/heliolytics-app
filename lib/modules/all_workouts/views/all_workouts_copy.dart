@@ -11,6 +11,7 @@ import 'package:heliolytics/modules/all_workouts/controllers/all_workouts_contro
 
 /// The words, icons and number formats of the All workouts frames.
 abstract final class AllWorkoutsCopy {
+  static const String addWorkout = 'Add workout';
   static const String title = 'Workouts';
   static const String recordedCaption = 'RECORDED \u00b7 30 DAYS';
   static const String workouts = 'workouts';

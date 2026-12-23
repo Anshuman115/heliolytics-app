@@ -3,6 +3,10 @@ import 'package:heliolytics/modules/all_metrics/controllers/all_metrics_controll
 
 /// The words the All metrics screen puts around its numbers.
 abstract final class AllMetricsCopy {
+  static const String back = 'Back';
+  static const String toggleGroups = 'Open or close all groups';
+  static const String shift = 'Shift';
+  static const String deleteLetter = 'Delete letter';
   static const String title = 'All metrics';
 
   /// In place of a value that is still being read.

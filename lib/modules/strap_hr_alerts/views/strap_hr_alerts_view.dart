@@ -1111,6 +1111,7 @@ class _IntervalSheet extends StatelessWidget {
                       ),
                       const Spacer(),
                       TdTap(
+                        label: StrapHrAlertsCopy.close,
                         onTap: controller.closeInterval,
                         child: Icon(TdIcons.x, size: 18, color: colors.mut),
                       ),

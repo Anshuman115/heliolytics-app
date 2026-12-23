@@ -23,6 +23,7 @@ class StrapHeader extends StatelessWidget {
       actions: [
         TdIconButton(
           icon: TdIcons.bluetooth,
+          label: StrapCopy.connectStrap,
           onPressed: () => Get.toNamed<void>(SetupWizard.first),
         ),
       ],

@@ -6,6 +6,12 @@ import 'package:heliolytics/core/day_key.dart';
 /// rows. OpenPencil's frames for `health-metrics/energy` and `health-metrics/steps`
 /// carry the text; the controllers carry the numbers and the rules.
 abstract final class HealthMetricsCopy {
+  static const String back = 'Back';
+  static const String close = 'Close';
+  static const String previousDayLabel = 'Previous day';
+  static const String nextDayLabel = 'Next day';
+  static const String previousMetric = 'Previous metric';
+  static const String nextMetric = 'Next metric';
   static const String pageTitle = 'Trends';
 
   /// The dot the captions and the day header join their parts with.

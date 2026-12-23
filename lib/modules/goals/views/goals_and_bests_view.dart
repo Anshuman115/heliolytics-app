@@ -51,6 +51,7 @@ class GoalsAndBestsView extends GetView<GoalsAndBestsController> {
                       TdIconButton(
                         icon: TdIcons.info,
                         iconSize: 17,
+                        label: GoalsAndBestsCopy.about,
                         onPressed: controller.openInfo,
                       ),
                     ],

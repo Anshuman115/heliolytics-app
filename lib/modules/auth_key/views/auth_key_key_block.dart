@@ -166,6 +166,7 @@ class _AuthKeyKeyBlockState extends State<AuthKeyKeyBlock> {
                     icon: TdIcons.x,
                     kind: IconButtonKind.well,
                     size: _headHeight,
+                    label: AuthKeyCopy.clearKey,
                     onPressed: _clear,
                   ),
                   const SizedBox(width: TdSize.sp6),
@@ -175,6 +176,7 @@ class _AuthKeyKeyBlockState extends State<AuthKeyKeyBlock> {
                     icon: masked ? TdIcons.eye : TdIcons.eyeOff,
                     kind: IconButtonKind.well,
                     size: _headHeight,
+                    label: masked ? AuthKeyCopy.showKey : AuthKeyCopy.hideKey,
                     onPressed: _toggleMasked,
                   ),
               ],
@@ -216,6 +218,7 @@ class _AuthKeyKeyBlockState extends State<AuthKeyKeyBlock> {
               ),
               const Spacer(),
               TdTap(
+                label: masked ? AuthKeyCopy.showKey : AuthKeyCopy.hideKey,
                 onTap: _toggleMasked,
                 child: Icon(
                   masked ? TdIcons.eye : TdIcons.eyeOff,

@@ -50,6 +50,7 @@ class BandAlertsView extends GetView<BandAlertsController> {
                         icon: TdIcons.slidersHorizontal,
                         size: 32,
                         iconSize: 16,
+                        label: BandAlertsCopy.alertOptions,
                         onPressed: () =>
                             Get.toNamed<void>(Routes.phoneAlertOptions),
                       ),

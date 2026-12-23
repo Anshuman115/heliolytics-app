@@ -327,6 +327,7 @@ class _BadgeChip extends StatelessWidget {
     final state = badge.chipState;
     if (justEarned) {
       return _TapTarget(
+        label: badge.name,
         onTap: onTap,
         child: Container(
           width: 40,
@@ -356,6 +357,7 @@ class _BadgeChip extends StatelessWidget {
       BadgeChipState.locked => colors.dim,
     };
     return _TapTarget(
+      label: badge.name,
       onTap: onTap,
       child: SizedBox(
         width: 40,
@@ -384,13 +386,15 @@ class _BadgeChip extends StatelessWidget {
 }
 
 class _TapTarget extends StatelessWidget {
-  const _TapTarget({required this.onTap, required this.child});
+  const _TapTarget({required this.onTap, required this.child, this.label});
 
+  final String? label;
   final VoidCallback onTap;
   final Widget child;
 
   @override
   Widget build(BuildContext context) => TdTap(
+    label: label,
     onTap: onTap,
     child: child,
   );

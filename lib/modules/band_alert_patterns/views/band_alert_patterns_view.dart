@@ -547,6 +547,7 @@ class _PairRow extends StatelessWidget {
           ),
         ),
         TdTap(
+          label: BandAlertPatternsCopy.removeStep,
           onTap: () => controller.removePair(index),
           child: Container(
             width: 24,

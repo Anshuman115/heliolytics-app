@@ -38,6 +38,7 @@ class AllWorkoutsView extends GetView<AllWorkoutsController> {
                 TdIconButton(
                   icon: TdIcons.plus,
                   iconSize: 17,
+                  label: AllWorkoutsCopy.addWorkout,
                   onPressed: _addWorkout,
                 ),
               ],

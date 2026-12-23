@@ -8,6 +8,7 @@ import 'package:heliolytics/modules/strap/controllers/strap_controller.dart';
 
 /// The words the Strap screen puts around its numbers.
 abstract final class StrapCopy {
+  static const String connectStrap = 'Connect a strap';
   static const String title = 'Strap';
   static const String separator = ' \u00b7 ';
   static const String dash = '\u2014';

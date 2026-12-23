@@ -3,6 +3,7 @@ import 'package:heliolytics/modules/workouts/controllers/live_modes_controller.d
 
 /// The words the Live · modes screen puts around its numbers.
 abstract final class LiveModesCopy {
+  static const String back = 'Back';
   static const String separator = ' \u00b7 ';
   static const String percent = '%';
 

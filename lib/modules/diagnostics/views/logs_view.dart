@@ -171,8 +171,10 @@ class _Header extends StatelessWidget {
               ),
             Tooltip(
               message: LogsCopy.trashTooltip,
+              excludeFromSemantics: true,
               child: TdIconButton(
                 icon: TdIcons.trash2,
+                label: LogsCopy.trashTooltip,
                 onPressed: clearing || exporting
                     ? null
                     : () => controller.clear(),

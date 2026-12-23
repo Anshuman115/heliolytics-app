@@ -44,6 +44,7 @@ class NightHeader extends StatelessWidget {
       actions: [
         if (id != null) ...[
           TdTap(
+            label: NightCopy.adjustSleep,
             onTap: () => _openAdjust(id),
             child: Container(
               width: TdSize.sp32,
@@ -61,6 +62,7 @@ class NightHeader extends StatelessWidget {
             ),
           ),
           TdTap(
+            label: NightCopy.deleteSleep,
             onTap: () => _openDelete(id),
             child: Container(
               width: TdSize.sp32,

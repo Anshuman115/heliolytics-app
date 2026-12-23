@@ -90,6 +90,7 @@ class HeartPointsSourcesSheet extends StatelessWidget {
                   ),
                 ),
                 TdTap(
+                  label: HealthMetricsCopy.close,
                   onTap: controller.closeSources,
                   child: Container(
                     width: TdSize.sp32,

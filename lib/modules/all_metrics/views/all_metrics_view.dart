@@ -65,6 +65,7 @@ class AllMetricsView extends GetView<AllMetricsController> {
         spacing: TdSize.sp10,
         children: [
           TdTap(
+            label: AllMetricsCopy.back,
             onTap: _goBack,
             child: Container(
               width: TdSize.sp32 + TdSize.sp4,
@@ -96,6 +97,7 @@ class AllMetricsView extends GetView<AllMetricsController> {
           if (state != AllMetricsPageState.failedToLoad &&
               controller.query.value.trim().isEmpty)
             TdTap(
+              label: AllMetricsCopy.toggleGroups,
               onTap: controller.toggleAllGroups,
               child: Container(
                 width: TdSize.sp32 + TdSize.sp4,
@@ -206,6 +208,7 @@ class AllMetricsView extends GetView<AllMetricsController> {
             ),
             if (typed)
               TdTap(
+                label: AllMetricsCopy.clearSearch,
                 onTap: controller.clearQuery,
                 child: Container(
                   width: TdSize.sp22,
@@ -834,6 +837,7 @@ class _AllMetricsKeyboardState extends State<_AllMetricsKeyboard> {
             children: [
               _wideKey(
                 width: TdSize.sp40 + TdSize.sp2,
+                label: AllMetricsCopy.shift,
                 fill: _shift ? td.card : td.well,
                 onTap: () => setState(() => _shift = !_shift),
                 child: Icon(TdIcons.arrowBigUp, size: 16, color: td.ink),
@@ -843,6 +847,7 @@ class _AllMetricsKeyboardState extends State<_AllMetricsKeyboard> {
               _wideKey(
                 width: TdSize.sp40 + TdSize.sp2,
                 fill: td.well,
+                label: AllMetricsCopy.deleteLetter,
                 onTap: controller.backspace,
                 child: Icon(TdIcons.delete, size: 16, color: td.ink),
               ),
@@ -902,7 +907,9 @@ class _AllMetricsKeyboardState extends State<_AllMetricsKeyboard> {
     required Color fill,
     required Widget child,
     VoidCallback? onTap,
+    String? label,
   }) => TdTap(
+    label: label,
     onTap: onTap,
     child: Container(
       width: width,

@@ -105,6 +105,7 @@ class _SportSearchFieldState extends State<SportSearchField> {
           ),
           if (active)
             TdTap(
+              label: SportChooserCopy.clearSearch,
               onTap: _clear,
               child: Container(
                 width: 26,

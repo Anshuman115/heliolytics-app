@@ -39,6 +39,7 @@ class LiveDistanceHeader extends StatelessWidget {
         spacing: TdSize.sp10,
         children: [
           TdTap(
+            label: LiveDistanceCopy.back,
             onTap: Get.back<void>,
             child: Container(
               width: 36,

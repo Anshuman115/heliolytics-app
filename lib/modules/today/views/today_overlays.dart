@@ -76,6 +76,7 @@ class TodayCalendarSheet extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   TdTap(
+                    label: TodayCopy.previousMonth,
                     onTap: controller.showPreviousMonth,
                     child: Icon(
                       TdIcons.chevronLeft,
@@ -95,6 +96,7 @@ class TodayCalendarSheet extends StatelessWidget {
                     ),
                   ),
                   TdTap(
+                    label: TodayCopy.nextMonth,
                     onTap: controller.canShowNextMonth
                         ? controller.showNextMonth
                         : null,

@@ -3,6 +3,7 @@ import 'package:heliolytics/data/models/sport.dart';
 
 /// The words the sport chooser puts around its sports.
 abstract final class SportChooserCopy {
+  static const String clearSearch = 'Clear search';
   static const String startTitle = 'Start a workout';
   static const String changeTitle = 'Change sport';
   static const String strapReady = 'Strap ready';

@@ -67,6 +67,7 @@ class StressInfoSheet extends StatelessWidget {
                         ),
                       ),
                       TdTap(
+                        label: StressCopy.close,
                         onTap: onClose,
                         child: Container(
                           width: 30,

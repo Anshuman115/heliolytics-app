@@ -37,6 +37,7 @@ class LiveModesHeader extends StatelessWidget {
         spacing: TdSize.sp10,
         children: [
           TdTap(
+            label: LiveModesCopy.back,
             onTap: Get.back<void>,
             child: Container(
               width: 36,

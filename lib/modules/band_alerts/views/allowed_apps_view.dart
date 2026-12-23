@@ -263,6 +263,7 @@ class _AppRow extends StatelessWidget {
               ),
             ),
             TdTap(
+              label: BandAlertsCopy.chooseBuzz,
               onTap: onWaveTap,
               child: Container(
                 width: TdSize.sp32 - TdSize.sp2,

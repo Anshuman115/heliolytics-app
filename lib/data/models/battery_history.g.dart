@@ -27,8 +27,6 @@ Map<String, dynamic> _$BatteryHistoryPointToJson(
 
 BatteryHistory _$BatteryHistoryFromJson(Map<String, dynamic> json) =>
     BatteryHistory(
-      from: json['from'] as String,
-      to: json['to'] as String,
       points:
           (json['points'] as List<dynamic>?)
               ?.map(
@@ -46,8 +44,6 @@ BatteryHistory _$BatteryHistoryFromJson(Map<String, dynamic> json) =>
 
 Map<String, dynamic> _$BatteryHistoryToJson(BatteryHistory instance) =>
     <String, dynamic>{
-      'from': instance.from,
-      'to': instance.to,
       'points': instance.points.map((e) => e.toJson()).toList(),
       'drainPerDayPct': ?instance.drainPerDayPct,
       'charges14': ?instance.charges14,

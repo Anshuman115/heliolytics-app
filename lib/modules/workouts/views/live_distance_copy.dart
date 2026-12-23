@@ -6,6 +6,7 @@ import 'package:heliolytics/modules/workouts/controllers/live_distance_controlle
 
 /// The words the Live · distance screen puts around its numbers.
 abstract final class LiveDistanceCopy {
+  static const String back = 'Back';
   static const String separator = ' \u00b7 ';
   static const String percent = '%';
 

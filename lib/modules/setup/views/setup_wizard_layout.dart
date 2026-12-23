@@ -190,6 +190,7 @@ class _WizardHeader extends StatelessWidget {
                           child: FittedBox(
                             child: TdIconButton(
                               icon: TdIcons.chevronLeft,
+                              label: 'Back',
                               onPressed: back,
                             ),
                           ),

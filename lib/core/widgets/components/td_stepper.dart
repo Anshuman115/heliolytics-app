@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
+import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/core/widgets/components/td_tap.dart';
 
 /// One plus or minus button of a stepper: an icon on a filled square or
@@ -43,6 +44,7 @@ class TdStepper extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     final button = TdTap(
+      label: icon == TdIcons.minus ? 'Less' : 'More',
       onTap: onTap,
       child: Container(
         width: size,

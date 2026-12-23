@@ -10,6 +10,7 @@ import 'package:heliolytics/modules/health_metrics/views/health_metrics_copy.dar
 /// `health-metrics/compare` carry the text; the controller carries the numbers
 /// and the rules.
 abstract final class CompareCopy {
+  static const String swap = 'Swap metrics';
   static const String title = 'Compare';
 
   /// The hero caption over a live count.

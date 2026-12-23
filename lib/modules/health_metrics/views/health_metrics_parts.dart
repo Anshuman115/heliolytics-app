@@ -100,6 +100,7 @@ class MetricSwitcher extends StatelessWidget {
         children: [
           _Arrow(
             icon: TdIcons.chevronLeft,
+            label: HealthMetricsCopy.previousMetric,
             onTap: _opening(HealthMetricsCopy.switcherPrevious),
           ),
           for (var index = 0; index < labels.length; index++)
@@ -113,6 +114,7 @@ class MetricSwitcher extends StatelessWidget {
             ),
           _Arrow(
             icon: TdIcons.chevronRight,
+            label: HealthMetricsCopy.nextMetric,
             onTap: _opening(HealthMetricsCopy.switcherNext),
           ),
         ],
@@ -159,15 +161,17 @@ class MetricSwitcher extends StatelessWidget {
 }
 
 class _Arrow extends StatelessWidget {
-  const _Arrow({required this.icon, this.onTap});
+  const _Arrow({required this.icon, required this.label, this.onTap});
 
   final IconData icon;
+  final String label;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final td = context.td;
     return TdTap(
+      label: label,
       onTap: onTap,
       child: Container(
         width: TdSize.sp28,
@@ -317,15 +321,23 @@ class HealthMetricsDateNav extends StatelessWidget {
           child: Row(
             children: [
               Expanded(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: onPrevious,
+                child: Semantics(
+                  button: true,
+                  label: HealthMetricsCopy.previousDayLabel,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: onPrevious,
+                  ),
                 ),
               ),
               Expanded(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: atEnd ? null : onNext,
+                child: Semantics(
+                  button: atEnd ? null : true,
+                  label: atEnd ? null : HealthMetricsCopy.nextDayLabel,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: atEnd ? null : onNext,
+                  ),
                 ),
               ),
             ],

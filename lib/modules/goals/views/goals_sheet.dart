@@ -677,6 +677,7 @@ class _BigStep extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     return TdTap(
+      label: icon == TdIcons.minus ? GoalsCopy.less : GoalsCopy.more,
       onTap: onTap,
       child: Container(
         width: 44,

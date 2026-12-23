@@ -229,6 +229,7 @@ class _EditButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     return TdTap(
+      label: YouCopy.editProfile,
       onTap: onTap,
       child: Container(
         width: YouProfileHero._editSize,

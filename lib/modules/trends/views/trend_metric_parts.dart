@@ -11,6 +11,7 @@ import 'package:heliolytics/core/widgets/components/td_dot.dart';
 import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/trend_bands.dart';
+import 'package:heliolytics/modules/trends/views/trends_copy.dart';
 import 'package:heliolytics/data/models/trend_metric_summaries.dart';
 
 /// The hero at the top of a metric frame: a caption, an optional Today chip,
@@ -424,6 +425,7 @@ class TrendPeriodNav extends StatelessWidget {
         else
           TdTap(
             key: previousKey,
+            label: TrendsCopy.previousPeriod,
             onTap: onPrevious,
             child: Container(
               width: TdSize.sp26,
@@ -458,6 +460,7 @@ class TrendPeriodNav extends StatelessWidget {
         else
           TdTap(
             key: nextKey,
+            label: TrendsCopy.nextPeriod,
             onTap: onNext,
             child: Container(
               width: TdSize.sp26,

@@ -4,6 +4,8 @@ import 'package:heliolytics/data/models/goals.dart';
 
 /// The words the Goals sheet draws around its values.
 abstract final class GoalsCopy {
+  static const String less = 'Less';
+  static const String more = 'More';
   static const String title = 'Goals';
   static const String suggestedFromMonth = 'Suggested from your last 30 days';
   static const String cancel = 'Cancel';

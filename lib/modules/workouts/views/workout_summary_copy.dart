@@ -7,6 +7,8 @@ import 'package:heliolytics/core/utils/formatters.dart';
 
 /// The words and number formats of the Workout summary frames.
 abstract final class WorkoutSummaryCopy {
+  static const String aboutLoad = 'About training load';
+  static const String editWorkout = 'Edit workout';
   static const String title = 'Workout';
   static const String titleDone = 'Workout done';
   static const String dash = '--';

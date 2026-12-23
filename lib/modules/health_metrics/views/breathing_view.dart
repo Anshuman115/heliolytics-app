@@ -44,6 +44,7 @@ class BreathingView extends GetView<BreathingController> {
                     actions: [
                       TdIconButton(
                         icon: TdIcons.info,
+                        label: BreathingCopy.about,
                         onPressed: controller.openInfo,
                       ),
                     ],

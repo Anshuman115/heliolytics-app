@@ -6,6 +6,7 @@ import 'package:heliolytics/modules/band_alerts/controllers/band_alerts_controll
 
 /// The words the Band alerts and Allowed apps pages put around their rows.
 abstract final class BandAlertsCopy {
+  static const String chooseBuzz = 'Choose buzz pattern';
   static const String title = 'Band alerts';
   static const String appsTitle = 'Allowed apps';
   static const String alertOptions = 'Alert options';

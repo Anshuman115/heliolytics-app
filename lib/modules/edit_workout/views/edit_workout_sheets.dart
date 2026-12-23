@@ -93,6 +93,7 @@ class EditWorkoutSheetHeader extends StatelessWidget {
           ),
         ),
         TdTap(
+          label: icon == TdIcons.x ? EditWorkoutCopy.close : null,
           onTap: onTap,
           child: Icon(icon, size: 16, color: colors.mut),
         ),

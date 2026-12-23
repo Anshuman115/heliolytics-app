@@ -35,7 +35,11 @@ class HrvDetailHeader extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.center,
         spacing: TdSize.sp10,
         children: [
-          TdIconButton(icon: TdIcons.chevronLeft, onPressed: Get.back<void>),
+          TdIconButton(
+            icon: TdIcons.chevronLeft,
+            label: HrvDetailCopy.back,
+            onPressed: Get.back<void>,
+          ),
           Expanded(
             child: Text(
               HrvDetailCopy.title,

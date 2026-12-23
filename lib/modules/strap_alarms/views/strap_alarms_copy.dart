@@ -7,6 +7,7 @@ import 'package:heliolytics/data/models/strap_alarm.dart';
 
 /// The words the Alarms page puts around its numbers.
 abstract final class StrapAlarmsCopy {
+  static const String close = 'Close';
   static const String title = 'Alarms';
   static const String onTheStrap = 'ON THE STRAP';
   static const String readJustNow = 'Read just now';

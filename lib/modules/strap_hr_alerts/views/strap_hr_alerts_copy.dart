@@ -4,6 +4,7 @@ import 'package:heliolytics/data/models/strap_hr_alerts.dart';
 
 /// The words the Heart-rate alerts page puts around its numbers.
 abstract final class StrapHrAlertsCopy {
+  static const String close = 'Close';
   static const String title = 'Heart-rate alerts';
   static const String bpm = 'bpm';
   static const String buzzOutsideBand = 'buzz outside band';

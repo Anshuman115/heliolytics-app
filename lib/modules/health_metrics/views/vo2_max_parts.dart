@@ -11,6 +11,7 @@ import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/vo2_max_day.dart';
 import 'package:heliolytics/modules/health_metrics/controllers/vo2_max_controller.dart';
+import 'package:heliolytics/modules/health_metrics/views/health_metrics_copy.dart';
 import 'package:heliolytics/modules/health_metrics/views/vo2_max_copy.dart';
 
 /// The age scale: the five bands for the user's group, the band the estimate
@@ -515,6 +516,7 @@ class Vo2MaxSourcesSheet extends StatelessWidget {
                 ),
               ),
               TdTap(
+                label: HealthMetricsCopy.close,
                 onTap: controller.closeSourceSheet,
                 child: Container(
                   width: TdSize.sp32,

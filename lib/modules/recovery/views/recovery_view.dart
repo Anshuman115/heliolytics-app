@@ -13,6 +13,7 @@ import 'package:heliolytics/data/models/verdict.dart';
 import 'package:heliolytics/modules/recovery/controllers/recovery_controller.dart';
 import 'package:heliolytics/modules/recovery/views/recovery_copy.dart';
 import 'package:heliolytics/modules/recovery/views/recovery_strap_read.dart';
+import 'package:heliolytics/modules/health_metrics/views/recovery_contributors_copy.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
 /// The Recovery page of one day: our score and what built it, the 30-day
@@ -39,6 +40,7 @@ class RecoveryView extends GetView<RecoveryController> {
               title: _title,
               actions: [
                 TdTap(
+                  label: RecoveryContributorsCopy.title,
                   onTap: () => Get.toNamed<void>(
                     Routes.recoveryContributors(controller.dayKey),
                   ),

@@ -500,6 +500,7 @@ class _SheetHead extends StatelessWidget {
           ),
           const Spacer(),
           TdTap(
+            label: HrZonesCopy.close,
             onTap: onClose,
             child: Icon(TdIcons.x, size: 16, color: colors.mut),
           ),

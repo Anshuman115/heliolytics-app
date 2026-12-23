@@ -34,6 +34,7 @@ class StressHeader extends StatelessWidget {
         children: [
           _CircleButton(
             icon: TdIcons.chevronLeft,
+            label: StressCopy.back,
             size: 17,
             onTap: Get.back<void>,
           ),
@@ -73,6 +74,7 @@ class StressHeader extends StatelessWidget {
           ),
           _CircleButton(
             icon: TdIcons.info,
+            label: StressCopy.about,
             size: 16,
             onTap: controller.openInfo,
           ),
@@ -86,10 +88,12 @@ class _CircleButton extends StatelessWidget {
   const _CircleButton({
     required this.icon,
     required this.size,
+    required this.label,
     required this.onTap,
   });
 
   final IconData icon;
+  final String label;
   final double size;
   final VoidCallback onTap;
 
@@ -97,6 +101,7 @@ class _CircleButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     return TdTap(
+      label: label,
       onTap: onTap,
       child: Container(
         width: 34,
