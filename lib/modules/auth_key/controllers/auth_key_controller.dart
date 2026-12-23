@@ -135,8 +135,7 @@ class AuthKeyController extends GetxController {
   String _line(String chunk) =>
       showsPlainKey ? chunk : List.filled(chunk.length, bullet).join();
 
-  /// Save is offered while a key is on screen, and never twice at once. OpenPencil
-  /// draws it enabled for an invalid draft; the tap then shows the error.
+  /// A key is on screen and no save runs.
   bool get canSave => hasKey && saveStatus.value != AuthKeySaveStatus.saving;
 
   /// Save can go ahead: a full key with no problem.

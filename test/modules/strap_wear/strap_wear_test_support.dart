@@ -26,6 +26,8 @@ mixin _ServiceLifecycle {
   final onDelete = InternalFinalCallback<void>(callback: () {});
 }
 
+class MockLease extends Mock implements BandLease {}
+
 class MockBand extends Mock
     with _ServiceLifecycle
     implements BandSessionService {}
@@ -138,10 +140,9 @@ class StrapWearFixture {
     _registerFallbacks();
     when(() => band.snapshot).thenReturn(bandRx);
     when(() => band.batteryStatus).thenReturn(batteryRx);
-    when(() => band.startScan(window: any(named: 'window'))).thenAnswer((
-      call,
-    ) async {
+    when(() => band.open(any())).thenAnswer((_) async {
       scans++;
+      return MockLease();
     });
     when(() => band.withLink<void>(any(), any())).thenAnswer((call) async {
       final body =
@@ -165,7 +166,7 @@ class StrapWearFixture {
     when(() => permission.isGranted()).thenAnswer((_) async => grantedValue);
     when(() => permission.request()).thenAnswer((_) async {
       permissionRequests++;
-      grantedValue = true;
+      grantedValue = grantOnRequest;
     });
     when(() => findService.finding).thenReturn(findingRx);
     when(() => findService.failure).thenReturn(Rxn<FindDeviceFailure>());
@@ -245,6 +246,11 @@ class StrapWearFixture {
   int findCalls = 0;
   final RxBool findingRx = false.obs;
   int permissionRequests = 0;
+
+  /// What a permission request leaves granted, and whether Android still asks.
+  bool grantOnRequest = true;
+  bool blocked = false;
+  int settingsOpened = 0;
   final List<bool> reminderCalls = [];
   Completer<WearSegmentsDay>? todayCompleter;
   Completer<WearSegmentsRange>? weekCompleter;
@@ -261,6 +267,8 @@ class StrapWearFixture {
       permission: permission,
       find: findService,
       now: () => wearNow,
+      notificationsBlocked: () async => blocked,
+      openSettings: () async => settingsOpened++,
     );
     Get.put(controller);
     return controller;

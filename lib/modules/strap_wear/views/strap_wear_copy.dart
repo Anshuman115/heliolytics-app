@@ -1,9 +1,27 @@
 // ignore_for_file: deprecated_member_use
 
+import 'package:heliolytics/data/services/strap/band_session_service.dart';
+import 'package:heliolytics/data/services/strap/off_body/strap_off_body_service.dart';
+import 'package:heliolytics/data/services/strap/vibration/find_device_service.dart';
 import 'package:heliolytics/modules/strap_wear/controllers/strap_wear_controller.dart';
 
 /// The words the Wear page puts around its numbers.
 abstract final class StrapWearCopy {
+  static const String retrying = 'Retrying…';
+  static const String connecting = 'Connecting…';
+  static const String stop = 'Stop';
+
+  static String reminderFailed(Object error) => switch (error) {
+    BandUnavailable(:final message) => "Couldn't change. $message",
+    StrapSwitchUnsupported() => "Couldn't change. $error",
+    _ => "Couldn't change. The strap did not accept it.",
+  };
+
+  static String findFailed(FindDeviceFailure failure) => switch (failure) {
+    FindDeviceFailure.notSupported => "This strap can't buzz.",
+    FindDeviceFailure.startFailed => "Couldn't buzz the strap.",
+    FindDeviceFailure.stopFailed => "Couldn't stop the buzz.",
+  };
   static const String title = 'Wear';
   static const String wearCaps = 'WEAR';
   static const String dash = '\u2014';

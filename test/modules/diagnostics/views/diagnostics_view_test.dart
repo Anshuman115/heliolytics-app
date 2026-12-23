@@ -263,4 +263,23 @@ void main() {
       await tester.pumpAndSettle();
     });
   }
+
+  testWidgets('the pills beside a dump run their test', (tester) async {
+    final fixture = DiagnosticsFixture()..dumpGate = Completer();
+    final controller = (await tester.runAsync(() => fixture.loaded()))!;
+    await _pump(tester, controller);
+    await tester.ensureVisible(find.text('Start dump'));
+    await tester.tap(find.text('Start dump'));
+    await tester.pump();
+    fixture.dumpGate!.complete(dumpResult());
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Find'));
+    await tester.tap(find.text('Find'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(fixture.findStarts, 1);
+    expect(find.text('Stop'), findsOneWidget);
+  });
 }

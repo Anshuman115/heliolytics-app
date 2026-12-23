@@ -302,6 +302,23 @@ void main() {
       },
     );
 
+    test('Cancel stops the reconnect after a restart', () async {
+      final fixture = StrapActionsFixture();
+      final controller = await fixture.putAndLoad();
+      var opens = 0;
+      when(() => fixture.band.open(any())).thenAnswer((_) async {
+        opens++;
+        await controller.disconnect();
+        throw StateError('open');
+      });
+
+      await controller.restart();
+
+      expect(opens, 1);
+      expect(controller.restartReconnecting.value, isFalse);
+      expect(controller.connectFailed.value, isFalse);
+    });
+
     test(
       'a lost answer says the outcome is unknown and never resends',
       () async {

@@ -845,6 +845,52 @@ void main() {
       verify(() => fixture.sync.retryLastUpload()).called(1);
     });
 
+    test('a refused upload says why', () async {
+      final fixture = StrapFixture(initialHasPendingUpload: true);
+      when(() => fixture.sync.retryLastUpload()).thenAnswer(
+        (_) async => const SyncFailed('Waiting for Wi-Fi.'),
+      );
+      final controller = await fixture.putAndLoad();
+
+      await controller.retryUpload();
+
+      expect(controller.refusal.value, 'Waiting for Wi-Fi.');
+    });
+
+    test('read again names what holds the strap', () async {
+      final fixture = StrapFixture(
+        bandState: const BandSessionSnapshot(
+          linkState: BandLinkState.connected,
+          activeOp: BandSessionOp.dump,
+        ),
+      );
+      final controller = await fixture.putAndLoad();
+      clearInteractions(fixture.health);
+
+      await controller.readAgain();
+
+      expect(controller.refusal.value, isNotNull);
+      verifyNever(() => fixture.health.load());
+    });
+
+    test('a settings failure ends once the settings read again', () async {
+      final fixture = StrapFixture(
+        runState: stopped(
+          const SyncFailed(
+            'Settings failed',
+            cause: SyncFailureCause.strapSettings,
+          ),
+        ),
+      );
+      final controller = await fixture.putAndLoad();
+      expect(controller.state, StrapPageState.settingsFailed);
+
+      fixture.healthRx.value = healthReady(reported: 85, choice: 85);
+      await pumpEventQueue();
+
+      expect(controller.state, StrapPageState.connected);
+    });
+
     test('read again asks the settings service', () async {
       final fixture = StrapFixture(bandState: unlinked);
       final controller = await fixture.putAndLoad();

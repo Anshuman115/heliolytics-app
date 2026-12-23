@@ -418,7 +418,7 @@ void main() {
           isA<BandUnavailable>().having(
             (e) => e.message,
             'message',
-            'Turn off band alerts before syncing',
+            'Strap busy (band alerts)',
           ),
         ),
       );
@@ -633,6 +633,23 @@ void main() {
         return rig;
       }
 
+      test('a drop with both running: live HR and alerts both come back', () async {
+        final rig = await _Rig.create(enabled: true);
+        final live = await rig.band.open(BandSessionOp.liveHr);
+
+        rig.session.failure = BandFailure.unreachable;
+        await rig.session.current!.disconnect();
+        live.release();
+        await settle();
+        rig.session.strapReturns();
+        await settle();
+        await rig.band.open(BandSessionOp.liveHr);
+
+        expect(rig.state.runtime, BandAlertsRuntime.forwarding);
+        expect(rig.band.snapshot.value.liveHr, isTrue);
+        expect(rig.session.connects, 1);
+      });
+
       test('the strap coming back resumes forwarding by itself', () async {
         final rig = await lost();
         await rig.band.onAppPaused();
@@ -743,18 +760,18 @@ void main() {
         expect(calls, isNot(contains('stopForegroundService')));
       });
 
-      test('live HR takes the strap and alerts resume after it', () async {
+      test('alerts and live HR both come back after a drop', () async {
         final rig = await lost();
         rig.session.failure = null;
 
         final lease = await rig.band.open(BandSessionOp.liveHr);
         await settle();
-        expect(rig.activeOp, BandSessionOp.liveHr);
-        expect(rig.state.runtime, BandAlertsRuntime.waitingForStrap);
+        expect(rig.activeOp, BandSessionOp.bandAlerts);
+        expect(rig.band.snapshot.value.liveHr, isTrue);
+        expect(rig.state.runtime, BandAlertsRuntime.forwarding);
 
         lease.release();
         await settle();
-        expect(rig.activeOp, BandSessionOp.bandAlerts);
         expect(rig.state.runtime, BandAlertsRuntime.forwarding);
       });
 
@@ -842,6 +859,22 @@ void main() {
       expect(link.callEnds, 1);
       expect(rig.enabledStored, isFalse);
       expect(rig.state.runtime, BandAlertsRuntime.off);
+    });
+
+    test('a resume rereads permissions while alerts are off', () async {
+      final rig = await _Rig.create();
+      rig.permissions.readiness = const BandAlertsReadiness(
+        notificationListenerGranted: true,
+        phoneStateGranted: true,
+        postNotificationsGranted: true,
+      );
+      await rig.service.onAppResumed();
+      expect(rig.state.readiness.postNotificationsGranted, isTrue);
+      rig.permissions.readiness = const BandAlertsReadiness();
+
+      await rig.service.onAppResumed();
+
+      expect(rig.state.readiness.postNotificationsGranted, isFalse);
     });
 
     test('a revoked permission stops forwarding, a restore resumes once',

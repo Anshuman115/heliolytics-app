@@ -35,7 +35,6 @@ class BuzzPatternsView extends GetView<PhoneAlertOptionsController> {
                 children: [
                   const PhoneAlertHeader(
                     title: PhoneAlertOptionsCopy.buzzPatterns,
-                    actionIcon: TdIcons.bell,
                   ),
                   if (loading)
                     const _PatternsLoading()

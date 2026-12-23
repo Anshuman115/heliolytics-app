@@ -866,7 +866,7 @@ void main() {
 
       final alerts = await h.band.open(BandSessionOp.bandAlerts);
       await h.service.connect();
-      expect(h.service.lastError.value, 'Turn off band alerts before syncing');
+      expect(h.service.lastError.value, 'Strap busy (band alerts)');
       alerts.release();
 
       expect(h.repository.requests, isEmpty);

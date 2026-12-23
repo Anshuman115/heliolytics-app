@@ -92,7 +92,10 @@ class _StrapViewState extends State<StrapView> with WidgetsBindingObserver {
                   StrapBatteryHero(controller: controller),
                   StrapPrimaryControl(controller: controller),
                   StrapActionRow(controller: controller),
-                  StrapSpo2Card(controller: controller),
+                  StrapSpo2Card(
+                    controller: controller,
+                    locked: controller.settingsLocked,
+                  ),
                   if (toast != null)
                     SizedBox(height: 35, child: Center(child: toast)),
                   StrapSecondaryRow(controller: controller),

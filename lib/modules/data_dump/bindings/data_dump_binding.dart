@@ -1,6 +1,7 @@
 import 'package:get/get.dart';
 
 import 'package:heliolytics/data/services/app/app_version_service.dart';
+import 'package:heliolytics/data/services/band_alerts/band_alerts_service.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/strap/dump/strap_dump_service.dart';
 import 'package:heliolytics/modules/data_dump/controllers/data_dump_controller.dart';
@@ -20,6 +21,7 @@ class DataDumpBinding extends Bindings {
         dump: StrapDumpService(
           band: Get.find<BandSessionService>(),
           appVersion: () => Get.find<AppVersionService>().label,
+          alerts: Get.find<BandAlertsService>(),
         ),
       ),
     );

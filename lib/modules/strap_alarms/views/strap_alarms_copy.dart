@@ -53,6 +53,7 @@ abstract final class StrapAlarmsCopy {
   static const String saving = 'Saving\u2026';
   static const String retry = 'Retry';
   static const String deleteAlarm = 'Delete alarm';
+  static const String notSaved = 'Not saved';
   static const String strapDidNotAnswer = "Strap didn't answer.";
   static const String colon = ':';
 

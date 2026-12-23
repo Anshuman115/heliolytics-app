@@ -66,7 +66,7 @@ class DiagnosticsView extends GetView<DiagnosticsController> {
                 ),
               _Hero(state: state, controller: controller),
               if (controller.dumpState.value != null)
-                const _ToolPills()
+                _ToolPills(controller: controller)
               else
                 _Tools(controller: controller),
               _DumpCard(controller: controller),
@@ -336,43 +336,79 @@ class _ToolCard extends StatelessWidget {
 
 /// The collapsed find and pattern pills the dump states draw.
 class _ToolPills extends StatelessWidget {
-  const _ToolPills();
+  const _ToolPills({required this.controller});
+
+  final DiagnosticsController controller;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    Widget pill(IconData icon, String label) => Container(
-      padding: const EdgeInsets.symmetric(
-        vertical: TdSize.sp7,
-        horizontal: TdSize.sp11,
-      ),
-      decoration: BoxDecoration(
-        color: colors.well,
-        borderRadius: BorderRadius.circular(TdSize.rPill),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: TdSize.sp6,
-        children: [
-          Icon(icon, size: 13, color: colors.acx),
-          Text(
-            label,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsCaption,
-              fontWeight: TdWeight.fwSemibold,
-              color: colors.mut,
-              height: 14 / TdSize.fsCaption,
-            ),
+    final dumping = controller.dumpBusy;
+    Widget pill(IconData icon, String label, VoidCallback? onTap) => TdTap(
+      onTap: onTap,
+      child: Opacity(
+        opacity: onTap == null ? 0.45 : 1,
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+            vertical: TdSize.sp7,
+            horizontal: TdSize.sp11,
           ),
-        ],
+          decoration: BoxDecoration(
+            color: colors.well,
+            borderRadius: BorderRadius.circular(TdSize.rPill),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: TdSize.sp6,
+            children: [
+              Icon(icon, size: 13, color: colors.acx),
+              Text(
+                label,
+                style: TextStyle(
+                  fontFamily: TdFont.fontSans,
+                  fontSize: TdSize.fsCaption,
+                  fontWeight: TdWeight.fwSemibold,
+                  color: colors.mut,
+                  height: 14 / TdSize.fsCaption,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
+    // The dump keeps the hero, so each pill says how its own test went.
+    final find = switch (controller.findState.value) {
+      DiagnosticsPageState.findConnecting => DiagnosticsCopy.pillConnecting,
+      DiagnosticsPageState.findBuzzing => DiagnosticsCopy.pillStop,
+      DiagnosticsPageState.findError => DiagnosticsCopy.pillFindFailed,
+      _ => 'Find',
+    };
+    final pattern = switch (controller.patternState.value) {
+      DiagnosticsPageState.patternBuzzing => DiagnosticsCopy.pillBuzzing,
+      DiagnosticsPageState.patternError => DiagnosticsCopy.pillPatternFailed,
+      _ => 'Pattern',
+    };
     return Row(
       spacing: TdSize.sp8,
       children: [
-        pill(TdIcons.vibrate, 'Find'),
-        pill(TdIcons.audioWaveform, 'Pattern'),
+        pill(
+          TdIcons.vibrate,
+          find,
+          dumping ||
+                  controller.patternBusy ||
+                  controller.findState.value ==
+                      DiagnosticsPageState.findConnecting
+              ? null
+              : () => unawaited(controller.buzzFind()),
+        ),
+        pill(
+          TdIcons.audioWaveform,
+          pattern,
+          dumping || controller.busy
+              ? null
+              : () => unawaited(controller.buzzPattern()),
+        ),
       ],
     );
   }

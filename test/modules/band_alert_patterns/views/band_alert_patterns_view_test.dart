@@ -361,4 +361,16 @@ void main() {
       expect(find.text('one quiet nudge'), findsOneWidget);
     });
   });
+
+  testWidgets('a failed save says so', (tester) async {
+    final fixture = PatternFixture()..saveGate = Completer<void>();
+    final controller = await pumpPattern(tester, fixture, edit: editWhatsApp);
+
+    final save = controller.save();
+    fixture.saveGate!.completeError(StateError('x'));
+    await save;
+    await tester.pump();
+
+    expect(find.text("Couldn't save pattern"), findsOneWidget);
+  });
 }

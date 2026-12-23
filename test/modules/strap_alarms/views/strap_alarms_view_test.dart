@@ -256,6 +256,33 @@ void main() {
     await tester.pumpAndSettle();
     expect(fixture.strap.writes, hasLength(before + 1));
     expect(find.text("Strap didn't answer."), findsNothing);
+    expect(find.text('Cancel'), findsNothing);
+  });
+
+  testWidgets('a failed switch on the list says so and Retry resends', (
+    tester,
+  ) async {
+    final fixture = AlarmsFixture()..strap.writeStatus = 2;
+    await _pump(tester, fixture);
+    await tester.tap(find.byType(TdToggle).first);
+    await tester.pumpAndSettle();
+    expect(find.text('Not saved'), findsOneWidget);
+
+    fixture.strap.writeStatus = 1;
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(find.text('Not saved'), findsNothing);
+  });
+
+  testWidgets('Android back closes the alarm sheet', (tester) async {
+    final fixture = await _pump(tester, AlarmsFixture());
+    fixture.controller.openAlarm();
+    await tester.pumpAndSettle();
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(fixture.controller.alarmSheetOpen.value, isFalse);
   });
 
   testWidgets('Try again after a failed read reads again', (tester) async {

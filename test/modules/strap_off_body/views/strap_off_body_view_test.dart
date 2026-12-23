@@ -1,5 +1,6 @@
 // ignore_for_file: deprecated_member_use
 
+import 'package:heliolytics/core/widgets/components/components.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -170,5 +171,23 @@ void main() {
     await tester.tap(find.text('Allow'));
     await tester.pumpAndSettle();
     expect(fixture.controller.state, StrapOffBodyPageState.on);
+  });
+
+  testWidgets('a failed read offers Try again and no switches', (tester) async {
+    final fixture = OffBodyFixture(readError: StateError('x'));
+    await _pump(tester, fixture);
+    await tester.pump();
+
+    expect(find.text('Not loaded'), findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
+    expect(find.byType(TdToggle), findsNothing);
+  });
+
+  test('a refusal for good opens settings', () async {
+    final fixture = OffBodyFixture(notesOn: false)..blocked = true;
+
+    await fixture.controller.allowNotifications();
+
+    expect(fixture.settingsOpened, 1);
   });
 }

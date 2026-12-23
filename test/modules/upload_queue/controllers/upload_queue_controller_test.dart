@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:get/get.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -139,6 +140,26 @@ void main() {
         controller.rows.map((row) => row.status),
         everyElement(UploadNightStatus.waiting),
       );
+    });
+
+    test('only a refusal by the server reads as cloud rejected', () async {
+      final refused = await UploadQueueFixture(
+        summary: waiting,
+        run: failedRun,
+      ).putLoaded();
+      expect(refused.sendError, isNull);
+      Get.reset();
+
+      final unreached = await UploadQueueFixture(
+        summary: waiting,
+        run: const SyncRunSnapshot(
+          outcome: SyncFailed(
+            'Request timed out. Check your connection.',
+            hasPendingUpload: true,
+          ),
+        ),
+      ).putLoaded();
+      expect(unreached.sendError, 'Request timed out. Check your connection.');
     });
 
     test('an upload held by the upload choices did not fail', () async {

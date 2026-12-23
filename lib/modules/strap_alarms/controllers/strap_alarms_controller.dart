@@ -64,6 +64,10 @@ class StrapAlarmsController extends GetxController {
   /// True when the last write failed; the list keeps what the strap said.
   final RxBool saveFailed = false.obs;
 
+  /// Why the failed write was refused, when the strap was never asked; null
+  /// when it did not answer.
+  String? saveError;
+
   /// True after a write lands, until the toast is dismissed or a new action.
   final RxBool saved = false.obs;
 
@@ -216,16 +220,28 @@ class StrapAlarmsController extends GetxController {
   /// when it is null.
   void openAlarm({int? index}) {
     saved.value = false;
+    clearSaveFailure();
     editingIndex.value = index;
     alarmSheetOpen.value = true;
   }
 
   /// Closes the edit sheet.
-  void closeAlarm() => alarmSheetOpen.value = false;
+  void closeAlarm() {
+    clearSaveFailure();
+    alarmSheetOpen.value = false;
+  }
+
+  /// Forgets the failed write: the values it would resend are no longer the
+  /// ones on screen.
+  void clearSaveFailure() {
+    saveFailed.value = false;
+    _failedWrite = null;
+  }
 
   /// Opens the delete all confirmation.
   void askDeleteAll() {
     saved.value = false;
+    clearSaveFailure();
     deleteAllConfirm.value = true;
   }
 
@@ -286,6 +302,7 @@ class StrapAlarmsController extends GetxController {
       return true;
     } catch (error) {
       AppLogger.instance.log('Alarms save failed', tag: _logTag, error: error);
+      saveError = error is BandUnavailable ? error.message : null;
       saveFailed.value = true;
       _failedWrite = write;
       return false;

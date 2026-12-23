@@ -133,6 +133,10 @@ class BandSessionService extends GetxService {
   /// when it does or after its own timeout.
   final List<Completer<void>> _opWaiters = <Completer<void>>[];
 
+  /// Completes when the operation now talking to the strap is done; null
+  /// while none is.
+  Future<void>? _turn;
+
   /// What the current link was connected with, so a re-pair is not served by
   /// a link to the old strap.
   ({BandLink link, String mac, Uint8List key})? _binding;
@@ -258,15 +262,62 @@ class BandSessionService extends GetxService {
     }
   }
 
+  /// Runs [body] as the one operation talking to the strap, after those that
+  /// asked before it. For the holder of the band alerts lease, which keeps the
+  /// link without a turn of its own and takes one only to set the strap up.
+  Future<T> inTurn<T>(Future<T> Function() body) async {
+    final release = await _takeTurn();
+    try {
+      return await body();
+    } finally {
+      release();
+    }
+  }
+
+  /// Queues for the strap; the result gives the turn back.
+  Future<void Function()> _takeTurn() async {
+    final before = _turn;
+    final done = Completer<void>();
+    _turn = done.future;
+    if (before != null) await before;
+    return () {
+      done.complete();
+      if (identical(_turn, done.future)) _turn = null;
+    };
+  }
+
+  Future<BandUnavailable?>? _userConnect;
+
+  /// Connects to the paired strap for a Scan or Connect control; the link
+  /// stays up. Null once connected, else why not: [BandUnavailable.failure] is
+  /// null when another operation holds the strap. A call while one runs
+  /// returns that one.
+  Future<BandUnavailable?> connectStrap() => _userConnect ??= () async {
+    try {
+      (await open(BandSessionOp.strapConfig)).release();
+      return null;
+    } on BandUnavailable catch (error) {
+      return error;
+    } finally {
+      _userConnect = null;
+    }
+  }();
+
   /// Takes the operation lock for [op], connects, and returns the lease.
   ///
   /// Throws [BandUnavailable] when another operation holds the link or the
   /// strap cannot be reached.
   Future<BandLease> open(BandSessionOp op) async {
     final holder = _state.activeOp;
+    final live = op == BandSessionOp.liveHr;
     final shared = op.canShareLinkHeldBy(holder);
     void releaseLock() {
-      if (shared || isClosed || _state.activeOp != op) return;
+      if (shared || isClosed) return;
+      if (live) {
+        _state = _state.copyWith(liveHr: false);
+        return;
+      }
+      if (_state.activeOp != op) return;
       try {
         _state = _state.copyWith(activeOp: BandSessionOp.none);
       } finally {
@@ -275,11 +326,29 @@ class BandSessionService extends GetxService {
       }
     }
 
+    // A sync or a raw dump reads the strap for minutes over the channels live
+    // HR streams on, so neither runs beside it.
+    if (_state.liveHr &&
+        (live || op == BandSessionOp.sync || op == BandSessionOp.dump)) {
+      throw BandUnavailable(
+        blockedReason(op, BandSessionOp.liveHr)!,
+        heldBy: BandSessionOp.liveHr,
+      );
+    }
     if (!shared) {
-      final blocked = blockedReason(op, holder);
+      // Live HR runs beside every operation but these.
+      final blocked =
+          !live ||
+              holder == BandSessionOp.sync ||
+              holder == BandSessionOp.dump ||
+              holder == BandSessionOp.restart
+          ? blockedReason(op, holder)
+          : null;
       if (blocked != null) throw BandUnavailable(blocked, heldBy: holder);
       try {
-        _state = _state.copyWith(activeOp: op);
+        _state = live
+            ? _state.copyWith(liveHr: true)
+            : _state.copyWith(activeOp: op);
       } catch (_) {
         // A throwing snapshot observer must not leave the lock held by a
         // lease nobody owns. The value is stored before observers run.
@@ -290,10 +359,23 @@ class BandSessionService extends GetxService {
       }
     }
 
-    try {
-      return BandLease._(op, await _ensureConnected(), releaseLock);
-    } catch (_) {
+    // The band alerts and live HR leases last for hours and take a turn only
+    // for their own writes; a restart ends the sync it interrupts. None of
+    // them waits for a turn here.
+    final turn = op == BandSessionOp.bandAlerts ||
+            live ||
+            (shared && holder == BandSessionOp.sync)
+        ? null
+        : await _takeTurn();
+    void release() {
+      turn?.call();
       releaseLock();
+    }
+
+    try {
+      return BandLease._(op, await _ensureConnected(), release);
+    } catch (_) {
+      release();
       rethrow;
     }
   }
@@ -713,7 +795,7 @@ class BandSessionService extends GetxService {
       _liveActivityNotifyingLink = null;
       await link.setLiveActivityNotifications(false);
     }
-    if (_state.activeOp != BandSessionOp.none) return;
+    if (_state.activeOp != BandSessionOp.none || _state.liveHr) return;
     // Band alerts still want the strap, so keep what is looking for it.
     if (_strapWait != null) return;
     await _disconnectLink();

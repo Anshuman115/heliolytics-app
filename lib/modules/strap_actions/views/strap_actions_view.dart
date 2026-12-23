@@ -30,6 +30,12 @@ class StrapActionsView extends GetView<StrapActionsController> {
     return Obx(() {
       final state = controller.state;
       final dialog = controller.dialog.value;
+      final notice = controller.notice.value;
+      final disconnected =
+          !controller.strapConnected &&
+          state != StrapActionsPageState.restarting &&
+          state != StrapActionsPageState.reconnecting;
+      final connectError = disconnected ? controller.connectError.value : null;
       final off =
           _offTone.contains(state) ||
           dialog == StrapActionsPageState.forgetConfirm;
@@ -44,7 +50,13 @@ class StrapActionsView extends GetView<StrapActionsController> {
                 spacing: TdSize.sp12,
                 children: [
                   const StrapHeader(title: StrapActionsCopy.title),
-                  if (state == StrapActionsPageState.strapNotConnected)
+                  if (connectError != null)
+                    TdBanner(
+                      icon: TdIcons.bluetoothOff,
+                      title: StrapActionsCopy.connectFailed,
+                      subtitle: connectError,
+                    )
+                  else if (state == StrapActionsPageState.strapNotConnected)
                     const TdBanner(
                       icon: TdIcons.bluetoothOff,
                       title: StrapActionsCopy.outOfRange,
@@ -71,7 +83,7 @@ class StrapActionsView extends GetView<StrapActionsController> {
                       onPressed: () =>
                           unawaited(controller.refreshAfterRestart()),
                     ),
-                  if (state == StrapActionsPageState.strapNotConnected)
+                  if (disconnected)
                     TdButton(
                       label: StrapActionsCopy.connect,
                       icon: TdIcons.bluetooth,
@@ -102,11 +114,37 @@ class StrapActionsView extends GetView<StrapActionsController> {
                 controller: controller,
                 kind: dialog,
               ),
+            if (_noticeText(notice) case final text?)
+              Positioned(
+                left: TdSize.sp16 + TdSize.sp20,
+                right: TdSize.sp16 + TdSize.sp20,
+                top: 80,
+                child: TdTap(
+                  onTap: controller.clearNotice,
+                  child: SizedBox(
+                    height: 46,
+                    child: TdToast(
+                      icon: TdIcons.triangleAlert,
+                      label: text,
+                      size: TdToastSize.card,
+                    ),
+                  ),
+                ),
+              ),
           ],
         ),
       );
     });
   }
+
+  /// The failure toast a notice draws; the restart and connect failures have
+  /// their own toast and banner.
+  String? _noticeText(StrapActionsNotice? notice) => switch (notice) {
+    StrapActionsNotice.disconnectFailed => StrapActionsCopy.disconnectFailed,
+    StrapActionsNotice.forgetFailed => StrapActionsCopy.forgetFailed,
+    StrapActionsNotice.linkFailed => StrapActionsCopy.linkFailed,
+    _ => null,
+  };
 
   /// The toast a state draws at the foot of the page.
   (IconData, String)? _toast(
@@ -427,6 +465,10 @@ class _ActionsCard extends StatelessWidget {
             title: StrapActionsCopy.restartStrap,
             sub: controller.restartSupported.value == false
                 ? StrapActionsCopy.restartNotSupported
+                : !controller.strapConnected
+                ? StrapActionsCopy.connectFirst
+                : controller.probeFailed.value
+                ? StrapActionsCopy.restartUnread
                 : null,
             enabled: canAct && controller.restartSupported.value == true,
             onTap: controller.openRestartConfirm,
@@ -635,11 +677,14 @@ class _Dialog extends StatelessWidget {
                       ),
                     ),
                     Expanded(
-                      child: TdButton(
-                        label: action,
-                        icon: icon,
-                        onPressed: () => unawaited(_confirm()),
-                      ),
+                      child: Obx(() {
+                        final busy = controller.writing.value;
+                        return TdButton(
+                          label: action,
+                          icon: busy ? TdIcons.loader : icon,
+                          onPressed: busy ? null : () => unawaited(_confirm()),
+                        );
+                      }),
                     ),
                   ],
                 ),

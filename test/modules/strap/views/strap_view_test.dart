@@ -799,4 +799,32 @@ void main() {
 
     verify(() => fixture.auth.hasKey()).called(1);
   });
+
+  testWidgets('Upload is off with nothing waiting', (tester) async {
+    await _pump(tester, _connected());
+
+    await tester.tap(find.text('Upload'));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester
+          .widget<TdButton>(find.widgetWithText(TdButton, 'Upload'))
+          .onPressed,
+      isNull,
+    );
+  });
+
+  testWidgets('a failed settings write shows its cause', (tester) async {
+    await _pump(
+      tester,
+      StrapFixture(
+        healthState: const StrapHealthConfigState(
+          phase: StrapHealthConfigPhase.error,
+          error: 'Could not save the health setting.',
+        ),
+      ),
+    );
+
+    expect(find.text('Could not save the health setting.'), findsOneWidget);
+  });
 }

@@ -33,6 +33,13 @@ class TdNav extends StatelessWidget {
     NavTab.you => TdIcons.user,
   };
 
+  /// What a screen reader calls each icon.
+  static String _nameFor(NavTab tab) => switch (tab) {
+    NavTab.today => 'Today',
+    NavTab.trends => 'Trends',
+    NavTab.you => 'You',
+  };
+
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
@@ -45,6 +52,9 @@ class TdNav extends StatelessWidget {
           for (final tab in NavTab.values)
             TdTap(
               onTap: onTap == null ? null : () => onTap!(tab),
+              label: tab == active
+                  ? '${_nameFor(tab)}, selected'
+                  : _nameFor(tab),
               child: Container(
                 width: _tabWidth,
                 height: _tabHeight,

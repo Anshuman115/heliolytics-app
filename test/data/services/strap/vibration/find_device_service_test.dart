@@ -223,4 +223,27 @@ void main() {
       expect(f.sent, [0x03]);
     });
   });
+
+  test('a start that has to connect first keeps showing finding', () {
+    fakeAsync((async) {
+      final f = _Fixture()..snapshot.value = const BandSessionSnapshot();
+      when(() => f.band.withLink<void>(any(), any())).thenAnswer((call) async {
+        f.snapshot.value = const BandSessionSnapshot(
+          linkState: BandLinkState.connecting,
+        );
+        f.snapshot.value = _connected;
+        final body =
+            call.positionalArguments[1] as Future<void> Function(BandLink);
+        await body(f.link);
+      });
+      async.flushMicrotasks();
+
+      f.service.start();
+      async.flushMicrotasks();
+
+      expect(f.service.finding.value, isTrue);
+      f.service.stop();
+      async.flushMicrotasks();
+    });
+  });
 }

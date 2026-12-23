@@ -11,6 +11,7 @@ import 'package:heliolytics/data/models/phone_alert_options.dart';
 import 'package:heliolytics/modules/phone_alert_options/controllers/phone_alert_options_controller.dart';
 import 'package:heliolytics/modules/phone_alert_options/views/phone_alert_options_copy.dart';
 import 'package:heliolytics/modules/phone_alert_options/views/phone_alert_header.dart';
+import 'package:heliolytics/modules/strap_wear/views/on_resume.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
 /// Strap › Phone alert options › Call buzz: incoming calls, the buzz style
@@ -19,7 +20,10 @@ class CallBuzzView extends GetView<PhoneAlertOptionsController> {
   const CallBuzzView({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      OnResume(onResume: controller.refreshAccess, child: _page(context));
+
+  Widget _page(BuildContext context) {
     return Obx(() {
       final state = controller.pageState;
       final blocked = state == PhoneAlertPageState.phoneAccessBlocked;
@@ -202,11 +206,15 @@ class _IncomingCard extends StatelessWidget {
                   ],
                 ),
               ),
-              TdToggle(
-                value: !blocked,
-                onChanged: blocked
-                    ? (_) => controller.requestAccess()
-                    : (_) => controller.requestAccess(),
+              Obx(
+                () => TdToggle(
+                  value: controller.forwardCalls,
+                  onChanged:
+                      controller.forwardCallsReady &&
+                          !controller.forwarding.value
+                      ? controller.setForwardCalls
+                      : null,
+                ),
               ),
             ],
           ),

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:get/get.dart';
 
 import 'package:heliolytics/core/logging/app_logger.dart';
+import 'package:heliolytics/core/utils/strap_label.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/strap/link/band_scanner.dart';
 import 'package:heliolytics/data/services/strap/link/strap_proximity.dart';
@@ -42,9 +43,6 @@ class FindStrapController extends GetxController {
   final Duration scanWindow;
 
   final BandSessionService _band;
-
-  /// A name containing this marks the strap; OpenPencil badges it `STRAP`.
-  static const String _strapNameMark = 'helio';
 
   final state = FindStrapState.scanning.obs;
   final devices = <ScanDevice>[].obs;
@@ -137,7 +135,7 @@ class FindStrapController extends GetxController {
           id: hit.id,
           name: hit.name,
           rssi: hit.rssi,
-          isStrap: hit.name.toLowerCase().contains(_strapNameMark),
+          isStrap: isStrapName(hit.name),
           near: _proximity.stateOf(hit.id) == StrapProximity.near,
         ),
     ]);

@@ -1,5 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
+import 'package:mocktail/mocktail.dart';
+import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -326,7 +328,7 @@ void main() {
     expect(find.text('Find'), findsOneWidget);
     await tester.tap(find.text('Find'));
     await tester.pump();
-    await tester.tap(find.text('Find'));
+    await tester.tap(find.text('Stop'));
     await tester.pump();
     expect(fixture.findCalls, 1);
     fixture.findGate!.complete();
@@ -341,5 +343,32 @@ void main() {
     await tester.pumpAndSettle();
     expect(fixture.scans, 1);
     expect(find.text('Strap not connected'), findsOneWidget);
+  });
+
+  testWidgets('a reminder the strap refuses says why', (tester) async {
+    final fixture = StrapWearFixture();
+    when(
+      () => fixture.offBodyService.setBuzz(any()),
+    ).thenAnswer((_) async => throw const BandUnavailable('Turn Bluetooth on'));
+    await _pump(tester, fixture);
+    final controller = Get.find<StrapWearController>();
+
+    await controller.setReminderEnabled(false);
+    await tester.pump();
+
+    expect(find.text("Couldn't change. Turn Bluetooth on"), findsOneWidget);
+  });
+
+  testWidgets('Allow opens settings once Android stops asking', (tester) async {
+    final fixture = StrapWearFixture(granted: false)
+      ..blocked = true
+      ..grantOnRequest = false;
+    await _pump(tester, fixture);
+
+    await tester.tap(find.text('Allow'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(fixture.settingsOpened, 1);
   });
 }

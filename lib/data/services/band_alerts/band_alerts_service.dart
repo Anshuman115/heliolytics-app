@@ -292,9 +292,10 @@ class BandAlertsService extends GetxService implements StrapYielder {
   /// Called when the app returns to the foreground. Rechecks permissions, then
   /// makes at most one activation attempt for this event.
   Future<void> onAppResumed() => _serial(() async {
-    if (!_state.config.enabled) return;
+    // Read while off too: the page shows what was granted in settings.
     await refreshReadiness();
     final config = _state.config;
+    if (!config.enabled) return;
     if (!_permissionsAllow(config, _state.readiness)) {
       await _stopRuntime(endCall: true);
       _setRuntime(BandAlertsRuntime.actionNeeded);
@@ -321,15 +322,16 @@ class BandAlertsService extends GetxService implements StrapYielder {
   }
 
   Future<T> _paused<T>(Future<T> Function() op) async {
-    if (_lease == null) return op();
-    _log('band alerts paused for sync');
+    // Live HR refuses [op], so there is nothing to pause for.
+    if (_lease == null || _band.snapshot.value.liveHr) return op();
+    _log('band alerts paused');
     await _releaseStrap(endCall: true);
     _setRuntime(BandAlertsRuntime.busy);
     try {
       return await op();
     } finally {
       await _reconcile(_state.config, _state.readiness);
-      _log('band alerts resumed after sync: ${_state.runtime.name}');
+      _log('band alerts resumed: ${_state.runtime.name}');
     }
   }
 
@@ -413,7 +415,9 @@ class BandAlertsService extends GetxService implements StrapYielder {
     final link = _lease!.link;
     final NotificationCaps caps;
     try {
-      caps = await _strapInit.run(link, forwardCalls: config.forwardCalls);
+      caps = await _band.inTurn(
+        () => _strapInit.run(link, forwardCalls: config.forwardCalls),
+      );
     } catch (e) {
       _log('✗ band alerts init failed: $e');
       if (link.wentSilent) {
@@ -448,7 +452,7 @@ class BandAlertsService extends GetxService implements StrapYielder {
           ? 'Ready — add apps to allowlist for message alerts'
           : 'Ready — listening ($apps app${apps == 1 ? '' : 's'})',
     );
-    _log('band alerts active — sync and live HR blocked');
+    _log('band alerts active');
     return (runtime: BandAlertsRuntime.forwarding, message: null);
   }
 
@@ -528,6 +532,7 @@ class BandAlertsService extends GetxService implements StrapYielder {
         final holder = e.heldBy;
         final brief =
             holder == BandSessionOp.strapConfig ||
+            holder == BandSessionOp.alarms ||
             holder == BandSessionOp.wearCheck;
         if (e.failure != null || !brief || attempt == 3) rethrow;
         await _band.waitWhileHeldBy(holder!);

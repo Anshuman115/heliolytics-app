@@ -28,6 +28,13 @@ abstract final class StrapActionsCopy {
   static const String forgetSub = 'Removes its key from this phone';
   static const String forgetKeeps = 'Forget keeps your health data.';
 
+  static const String connectFailed = "Couldn't connect";
+  static const String disconnectFailed = "Couldn't disconnect";
+  static const String forgetFailed = "Couldn't forget strap";
+  static const String linkFailed = "Couldn't change the link";
+  static const String connectFirst = 'Connect the strap first';
+  static const String restartUnread = "Couldn't check this strap";
+
   static const String cancel = 'Cancel';
   static const String connect = 'Connect';
 

@@ -1,10 +1,12 @@
 import 'dart:async';
 
 import 'package:get/get.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/ist_time.dart';
+import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/core/utils/strap_label.dart';
 import 'package:heliolytics/data/models/strap_off_body_reminder.dart';
 import 'package:heliolytics/data/models/wear_segments.dart';
@@ -12,6 +14,7 @@ import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/notifications/notification_permission.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
+import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/data/services/strap/off_body/strap_off_body_service.dart';
 import 'package:heliolytics/data/services/strap/vibration/find_device_service.dart';
 import 'package:heliolytics/data/services/strap/wear/wear_segments_service.dart';
@@ -65,7 +68,14 @@ class StrapWearController extends GetxController {
     required NotificationPermission permission,
     FindDeviceService? find,
     DateTime Function()? now,
+    Future<bool> Function()? notificationsBlocked,
+    Future<void> Function()? openSettings,
   }) : _band = band,
+       _blocked =
+           notificationsBlocked ??
+           (() async =>
+               !await Permission.notification.shouldShowRequestRationale),
+       _openSettings = openSettings ?? openAppSettings,
        _wear = wear,
        _auth = auth,
        _connectivity = connectivity,
@@ -86,6 +96,31 @@ class StrapWearController extends GetxController {
   final NotificationPermission _permission;
   final FindDeviceService? _find;
   final DateTime Function() _now;
+
+  /// After a refused request, true when Android will not ask again.
+  final Future<bool> Function() _blocked;
+  final Future<void> Function() _openSettings;
+
+  /// True while a retry of today's read runs.
+  final RxBool retrying = false.obs;
+
+  /// True while a connect from the banner runs.
+  final RxBool connecting = false.obs;
+
+  /// Why the last connect from the banner failed.
+  final RxnString connectError = RxnString();
+
+  /// True while the reminder switch is being written.
+  final RxBool reminderSaving = false.obs;
+
+  /// Why the last reminder write failed.
+  final Rxn<Object> reminderError = Rxn<Object>();
+
+  /// Whether the Find buzz runs.
+  bool get finding => _find?.finding.value ?? false;
+
+  /// Why the last Find command failed.
+  FindDeviceFailure? get findFailure => _find?.failure.value;
 
   final List<StreamSubscription<Object?>> _subscriptions = [];
 
@@ -386,7 +421,9 @@ class StrapWearController extends GetxController {
     if (open != null) return open;
     final generation = ++_generation;
     final todayKey = todayDayKey(now: _now());
+    retrying.value = true;
     final call = _readToday(generation, todayKey).whenComplete(() {
+      retrying.value = false;
       if (generation != _generation) return;
       _inFlight = null;
       status.value = LoadStatus.ready;
@@ -396,8 +433,8 @@ class StrapWearController extends GetxController {
     return call;
   }
 
-  /// Starts a scan for the strap, then re-reads today's segments. A second
-  /// call while one is open returns the open one.
+  /// Connects to the strap, then re-reads today's segments. A second call
+  /// while one is open returns the open one; a failure sets [connectError].
   Future<void> scanStrap() {
     final open = _inFlight;
     if (open != null) return open;
@@ -413,13 +450,28 @@ class StrapWearController extends GetxController {
   }
 
   Future<void> _scanStrap(int generation) async {
-    await _band.startScan(window: const Duration(seconds: 10));
-    if (generation != _generation) return;
-    await _readToday(generation, todayDayKey(now: _now()));
+    connecting.value = true;
+    connectError.value = null;
+    try {
+      (await _band.open(BandSessionOp.strapConfig)).release();
+      if (generation != _generation) return;
+      await _readToday(generation, todayDayKey(now: _now()));
+    } on BandUnavailable catch (error) {
+      connectError.value = error.message;
+    } catch (error) {
+      AppLogger.instance.log(
+        'Wear connect failed',
+        tag: 'strap-wear',
+        error: error,
+      );
+      connectError.value = bandFailureMessage(BandFailure.unreachable);
+    } finally {
+      connecting.value = false;
+    }
   }
 
-  /// Starts the Find buzz, or stops it while it runs. The service keeps the
-  /// failure; the banner stays and tapping Find again retries.
+  /// Starts the Find buzz, or stops it while it runs. The banner shows the
+  /// service's failure and tapping Find again retries.
   Future<void> buzzFind() {
     final service = _find;
     if (service == null) return Future<void>.value();
@@ -442,9 +494,23 @@ class StrapWearController extends GetxController {
     try {
       await _permission.request();
       notificationsGranted.value = await _permission.isGranted();
-    } catch (_) {
+      if (!notificationsGranted.value && await _blocked()) {
+        await _openSettings();
+      }
+    } catch (error) {
       // The banner stays until the phone reports the permission.
+      AppLogger.instance.log(
+        'Wear allow failed',
+        tag: 'strap-wear',
+        error: error,
+      );
     }
+    update();
+  }
+
+  /// Reads the notification permission again after the app returns.
+  Future<void> refreshPermission() async {
+    await _readPermission();
     update();
   }
 
@@ -454,15 +520,21 @@ class StrapWearController extends GetxController {
     final open = _toggleInFlight;
     if (open != null) return open;
     final previous = reminder.value;
+    reminderSaving.value = true;
+    reminderError.value = null;
     final call = _offBody
         .setBuzz(on)
         .then((value) {
           reminder.value = value;
         })
-        .catchError((Object _) {
+        .catchError((Object error) {
           reminder.value = previous;
+          reminderError.value = error;
         })
-        .whenComplete(() => _toggleInFlight = null);
+        .whenComplete(() {
+          reminderSaving.value = false;
+          _toggleInFlight = null;
+        });
     _toggleInFlight = call;
     return call;
   }

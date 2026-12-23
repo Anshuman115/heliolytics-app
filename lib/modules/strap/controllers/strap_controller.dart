@@ -15,6 +15,7 @@ import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/strap/health_config/strap_health_config.dart';
 import 'package:heliolytics/data/services/strap/link/band_radio.dart';
+import 'package:heliolytics/data/services/strap/link/band_session_lock.dart';
 import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/data/services/strap/strap_health_config_service.dart';
 import 'package:heliolytics/data/services/strap/vibration/find_device_service.dart';
@@ -148,6 +149,13 @@ class StrapController extends GetxController {
   /// The sync progress seen before the last run stopped; null until one runs.
   int? _lastRunningProgress;
 
+  /// The failed run whose strap settings were read again since; it no longer
+  /// describes the strap.
+  SyncRunOutcome? _settingsReadSince;
+
+  /// Why the last Upload or Read again did nothing; null when it acted.
+  final RxnString refusal = RxnString();
+
   final Rx<LoadStatus> loadStatus = LoadStatus.loading.obs;
   final RxBool hasKey = true.obs;
   final RxBool hasMac = true.obs;
@@ -254,7 +262,11 @@ class StrapController extends GetxController {
         bluetoothState.value == BandRadioState.ready &&
         outcome is SyncFailed &&
         outcome.cause == SyncFailureCause.bluetoothOff;
-    if (outcome is SyncFailed && !radioBack) {
+    final settingsBack =
+        outcome is SyncFailed &&
+        outcome.cause == SyncFailureCause.strapSettings &&
+        identical(outcome, _settingsReadSince);
+    if (outcome is SyncFailed && !radioBack && !settingsBack) {
       switch (outcome.cause) {
         case SyncFailureCause.bandBusy:
           return StrapPageState.strapBusy;
@@ -500,6 +512,13 @@ class StrapController extends GetxController {
   /// The server's note for this row, or null when it has none.
   String? get note => dayNotes.value?.text(noteSlot);
 
+  /// True while a sync, a connect or a settings read or write is running, when
+  /// a change to the strap's settings would be dropped.
+  bool get settingsLocked =>
+      healthState.isBusy ||
+      _sync.run.value.isRunning ||
+      _band.snapshot.value.isConnecting;
+
   /// Runs the one manual sync policy: a delta is always checked, a running
   /// operation is joined, and Bluetooth off is explained.
   Future<void> syncNow() => _run(_sync.manualSync);
@@ -509,7 +528,14 @@ class StrapController extends GetxController {
   Future<void> turnBluetoothOn() => _run(_sync.turnBluetoothOnAndSync);
 
   /// Sends the held upload again, without the strap.
-  Future<void> retryUpload() => _run(_sync.retryLastUpload);
+  Future<void> retryUpload() => _run(() async {
+    final outcome = await _sync.retryLastUpload();
+    // A refusal is not published on the run, so the page says it here.
+    if (outcome is SyncFailed && !identical(outcome, lastOutcome)) {
+      refusal.value = outcome.message;
+    }
+    return outcome;
+  });
 
   /// Saves and applies the all-day SpO2 choice.
   Future<void> setAllDay(bool on) => _health.setAllDay(on);
@@ -519,6 +545,15 @@ class StrapController extends GetxController {
 
   /// Re-reads the strap's health settings; may connect the strap.
   Future<void> readAgain() async {
+    refusal.value = null;
+    final holder = _band.snapshot.value.activeOp;
+    if (!BandSessionOp.strapConfig.canShareLinkHeldBy(holder)) {
+      final reason = blockedReason(BandSessionOp.strapConfig, holder);
+      if (reason != null) {
+        refusal.value = reason;
+        return;
+      }
+    }
     await _guard('Strap health read failed', () => _health.load());
     await _readBattery();
     update();
@@ -544,6 +579,7 @@ class StrapController extends GetxController {
   Future<void> retryStatus() => load();
 
   Future<void> _run(Future<SyncRunOutcome> Function() action) async {
+    refusal.value = null;
     await _guard('Strap sync failed', action);
     await _readBluetooth();
     await _readBattery();
@@ -645,6 +681,9 @@ class StrapController extends GetxController {
 
   void _onHealth(StrapHealthConfigState next) {
     if (next.config != null) _lastConfig = next.config;
+    if (next.phase == StrapHealthConfigPhase.ready) {
+      _settingsReadSince = lastOutcome;
+    }
     update();
   }
 

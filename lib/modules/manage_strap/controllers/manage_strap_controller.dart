@@ -12,7 +12,10 @@ import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/strap/firmware/strap_firmware_service.dart';
 import 'package:heliolytics/data/services/strap/link/band_scanner.dart';
+import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/data/services/strap/link/strap_proximity.dart';
+import 'package:heliolytics/routes/app_routes.dart';
+import 'package:heliolytics/routes/release_hidden.dart';
 
 /// The Manage strap states OpenPencil draws. The sheet states come first, then the
 /// firmware flow, then the page states.
@@ -75,8 +78,12 @@ class ManageStrapController extends GetxController {
     required StrapFirmwareService firmware,
     required SetupStateService setupState,
     DateTime Function()? now,
+    void Function()? openConnect,
     this.scanWindow = const Duration(seconds: 15),
   }) : _band = band,
+       _openConnect =
+           openConnect ??
+           (() => unawaited(Get.toNamed<void>(Routes.setupConnect))),
        _auth = auth,
        _connectivity = connectivity,
        _firmwareService = firmware,
@@ -93,6 +100,9 @@ class ManageStrapController extends GetxController {
   final StrapFirmwareService _firmwareService;
   final DateTime Function() _now;
   final SetupStateService _setupState;
+
+  /// Opens setup's Connect step, the next step after a strap is picked.
+  final void Function() _openConnect;
 
   /// How long one pair-another discovery window stays open. OpenPencil gives no
   /// duration; this matches the setup find-strap window.
@@ -146,6 +156,25 @@ class ManageStrapController extends GetxController {
   /// Set when the last pair attempt failed.
   final RxBool pairFailed = false.obs;
 
+  /// The strap being paired; null when no pairing runs.
+  final RxnString pairingId = RxnString();
+
+  /// True while the pair-another window is open.
+  final RxBool scanning = false.obs;
+
+  /// Why the last pair-another scan could not run.
+  final Rxn<Object> scanError = Rxn<Object>();
+
+  /// True while a connect from the strap-away banner runs.
+  final RxBool connecting = false.obs;
+
+  /// Why the last connect from the banner failed.
+  final RxnString connectError = RxnString();
+
+  /// True while a forget runs, and after one failed.
+  final RxBool forgetting = false.obs;
+  final RxBool forgetFailed = false.obs;
+
   /// Set when the last firmware check failed.
   final RxBool firmwareCheckFailed = false.obs;
 
@@ -157,7 +186,6 @@ class ManageStrapController extends GetxController {
   final _proximity = StrapProximityTracker();
   final Map<String, BandScanHit> _heard = <String, BandScanHit>{};
   StreamSubscription<List<BandScanHit>>? _scanHits;
-  bool _scanning = false;
 
   Future<void>? _loading;
   Future<void>? _renameInFlight;
@@ -199,8 +227,9 @@ class ManageStrapController extends GetxController {
   /// 1. the rename sheet is saving, 2. it failed, 3. it is open,
   /// 4. the forget sheet is open, 5. the pair sheet is open,
   /// 6. the firmware is installing, 7. the install failed, 8. it finished,
-  /// 9. a check is running, 10. the phone is offline,
-  /// 11. the strap link is not connected, 12. a rename just saved,
+  /// 9. a check is running, 10. a rename just saved,
+  /// 11. the phone is offline (not in release, which checks no firmware),
+  /// 12. the strap link is not connected,
   /// 13. an update is offered and the level is below [updateMinLevel],
   /// 14. an update is offered, 15. a check found nothing new,
   /// 16. the details page.
@@ -226,9 +255,9 @@ class ManageStrapController extends GetxController {
       case FirmwarePhase.idle:
         break;
     }
-    if (offline) return ManageStrapState.offline;
-    if (!strapConnected) return ManageStrapState.strapAway;
     if (justRenamed.value) return ManageStrapState.renamed;
+    if (offline && !releaseHiddenControls) return ManageStrapState.offline;
+    if (!strapConnected) return ManageStrapState.strapAway;
     final value = firmware.value;
     if (firmwareChecked.value && value != null) {
       if (value.hasUpdate) {
@@ -334,6 +363,7 @@ class ManageStrapController extends GetxController {
   void dismissRenamed() => justRenamed.value = false;
 
   void openForget() {
+    forgetFailed.value = false;
     forgetOpen.value = true;
     justRenamed.value = false;
   }
@@ -343,8 +373,8 @@ class ManageStrapController extends GetxController {
   /// Forgets the strap through [SetupStateService.forgetStrap], which drops
   /// the link, deletes the key, address and name and re-reads the key status;
   /// the setup gate then moves the app to the Auth key step. A second tap
-  /// while one runs returns the open call. A failure is logged and keeps the
-  /// sheet open, so the same button tries again.
+  /// while one runs returns the open call. A failure sets [forgetFailed] and
+  /// keeps the sheet open, so the same button tries again.
   Future<void> confirmForget() {
     final open = _forgetInFlight;
     if (open != null) return open;
@@ -357,40 +387,53 @@ class ManageStrapController extends GetxController {
   }
 
   Future<void> _forget() async {
+    forgetting.value = true;
+    forgetFailed.value = false;
     try {
       await _setupState.forgetStrap();
+      forgetOpen.value = false;
     } catch (error) {
       AppLogger.instance.log(
         'Forget strap failed',
         tag: 'manage-strap',
         error: error,
       );
-      return;
+      forgetFailed.value = true;
+    } finally {
+      forgetting.value = false;
     }
-    forgetOpen.value = false;
   }
 
-  /// Looks for the paired strap again after it went out of range. A second
-  /// call while one runs returns the open one; a failure is logged and the
-  /// page keeps the strap-away state.
+  /// Connects to the paired strap again after it went out of range. A second
+  /// call while one runs returns the open one; a failure sets [connectError].
   Future<void> scanStrap() {
     final open = _scanStrapInFlight;
     if (open != null) return open;
     late final Future<void> call;
-    call = _band
-        .startScan(window: scanWindow)
-        .catchError((Object error) {
-          AppLogger.instance.log(
-            'Strap scan failed',
-            tag: 'manage-strap',
-            error: error,
-          );
-        })
-        .whenComplete(() {
-          if (identical(_scanStrapInFlight, call)) _scanStrapInFlight = null;
-        });
+    call = _connect().whenComplete(() {
+      if (identical(_scanStrapInFlight, call)) _scanStrapInFlight = null;
+    });
     _scanStrapInFlight = call;
     return call;
+  }
+
+  Future<void> _connect() async {
+    connecting.value = true;
+    connectError.value = null;
+    try {
+      (await _band.open(BandSessionOp.strapConfig)).release();
+    } on BandUnavailable catch (error) {
+      connectError.value = error.message;
+    } catch (error) {
+      AppLogger.instance.log(
+        'Strap connect failed',
+        tag: 'manage-strap',
+        error: error,
+      );
+      connectError.value = bandFailureMessage(BandFailure.unreachable);
+    } finally {
+      connecting.value = false;
+    }
   }
 
   /// Starts looking for another strap. A second call while scanning returns
@@ -403,25 +446,33 @@ class ManageStrapController extends GetxController {
     candidates.clear();
     _heard.clear();
     _scanHits ??= _band.scanResults.listen(_collect);
-    await _scan();
+    await scanAgain();
   }
 
-  Future<void> _scan() async {
-    if (_scanning) return;
-    _scanning = true;
+  /// Runs one more window in the open pair sheet; also the first one.
+  Future<void> scanAgain() async {
+    if (scanning.value) return;
+    scanning.value = true;
+    pairFailed.value = false;
+    scanError.value = null;
     try {
       await _band.startScan(window: scanWindow);
-    } catch (_) {
-      pairFailed.value = true;
+    } catch (error) {
+      AppLogger.instance.log(
+        'Pair scan failed',
+        tag: 'manage-strap',
+        error: error,
+      );
+      scanError.value = error;
     } finally {
-      _scanning = false;
+      scanning.value = false;
     }
   }
 
   void _collect(List<BandScanHit> hits) {
     if (!pairOpen.value) return;
     for (final hit in hits) {
-      if (hit.name.trim().isEmpty) continue;
+      if (!isStrapName(hit.name)) continue;
       _heard[hit.id] = hit;
       _proximity.add(hit.id, hit.rssi);
     }
@@ -438,11 +489,14 @@ class ManageStrapController extends GetxController {
     ]);
   }
 
-  /// Saves [candidate] as the paired strap and closes the sheet. A second tap
-  /// while one save is open returns the open one; a failure keeps scanning.
+  /// Saves [candidate] as the paired strap, closes the sheet and opens the
+  /// Connect step. A second tap while one save is open returns the open one; a
+  /// failure keeps the sheet.
   Future<void> pairWith(PairCandidate candidate) {
     final open = _pairInFlight;
     if (open != null) return open;
+    pairingId.value = candidate.id;
+    pairFailed.value = false;
     final call = _band
         .pairWith(candidate.id, name: candidate.name)
         .then((_) async {
@@ -451,12 +505,16 @@ class ManageStrapController extends GetxController {
           strapName.value = candidate.name;
           strapMac.value = candidate.id;
           update();
+          _openConnect();
         })
         .catchError((Object _) {
           pairFailed.value = true;
           update();
         })
-        .whenComplete(() => _pairInFlight = null);
+        .whenComplete(() {
+          pairingId.value = null;
+          _pairInFlight = null;
+        });
     _pairInFlight = call;
     return call;
   }
@@ -464,7 +522,7 @@ class ManageStrapController extends GetxController {
   /// Stops scanning and closes the pair sheet.
   Future<void> stopPair() async {
     pairOpen.value = false;
-    _scanning = false;
+    scanning.value = false;
     await _scanHits?.cancel();
     _scanHits = null;
     try {

@@ -255,6 +255,110 @@ void main() {
     expect(service.snapshot.value.activeOp, BandSessionOp.bandAlerts);
   });
 
+  test('short operations share the alerts link one at a time', () async {
+    final (service, _) = await _service();
+    await service.open(BandSessionOp.bandAlerts);
+    final gate = Completer<void>();
+    final order = <String>[];
+
+    final settings = service.withLink(BandSessionOp.strapConfig, (link) async {
+      order.add('settings starts');
+      await gate.future;
+      order.add('settings ends');
+    });
+    final alarms = service.withLink(BandSessionOp.alarms, (link) async {
+      order.add('alarms');
+    });
+    await _settle();
+    expect(order, ['settings starts']);
+
+    gate.complete();
+    await Future.wait([settings, alarms]);
+
+    expect(order, ['settings starts', 'settings ends', 'alarms']);
+    expect(service.snapshot.value.activeOp, BandSessionOp.bandAlerts);
+  });
+
+  test('a sync waits for the shared operation alerts let in', () async {
+    final (service, _) = await _service();
+    final alerts = await service.open(BandSessionOp.bandAlerts);
+    final shared = await service.open(BandSessionOp.alarms);
+    alerts.release();
+
+    var syncing = false;
+    final sync = service.open(BandSessionOp.sync).then((_) => syncing = true);
+    await _settle();
+    expect(syncing, isFalse);
+
+    shared.release();
+    await sync;
+    expect(syncing, isTrue);
+  });
+
+  test('connectStrap says what holds the strap, else connects', () async {
+    final (service, session) = await _service();
+    final sync = await service.open(BandSessionOp.sync);
+
+    final busy = await service.connectStrap();
+    expect(busy?.heldBy, BandSessionOp.sync);
+    expect(busy?.failure, isNull);
+
+    sync.release();
+    expect(await service.connectStrap(), isNull);
+    expect(service.snapshot.value.isConnected, isTrue);
+    expect(service.snapshot.value.activeOp, BandSessionOp.none);
+
+    await service.disconnect();
+    session.failure = BandFailure.unreachable;
+    expect(
+      (await service.connectStrap())?.failure,
+      BandFailure.unreachable,
+    );
+  });
+
+  for (final aloneFirst in [true, false]) {
+    final order = aloneFirst ? 'live HR first' : 'alerts first';
+    test('live HR and alerts share the link, $order', () async {
+      final (service, session) = await _service();
+      final ops = [BandSessionOp.liveHr, BandSessionOp.bandAlerts];
+      final leases = {
+        for (final op in aloneFirst ? ops : ops.reversed)
+          op: await service.open(op),
+      };
+      expect(session.connects, 1);
+      expect(service.snapshot.value.activeOp, BandSessionOp.bandAlerts);
+      expect(service.snapshot.value.liveHr, isTrue);
+
+      // Short operations keep working beside live HR.
+      await service.withLink(BandSessionOp.strapConfig, (_) async {});
+
+      Matcher refusal = throwsA(
+        isA<BandUnavailable>()
+            .having((e) => e.heldBy, 'heldBy', BandSessionOp.liveHr)
+            .having((e) => e.message, 'message', 'Stop live HR before syncing'),
+      );
+      await expectLater(service.open(BandSessionOp.sync), refusal);
+
+      // Stopping one leaves the other.
+      leases[BandSessionOp.bandAlerts]!.release();
+      expect(service.snapshot.value.liveHr, isTrue);
+      expect(service.snapshot.value.isConnected, isTrue);
+      await expectLater(service.open(BandSessionOp.sync), refusal);
+
+      leases[BandSessionOp.liveHr]!.release();
+      (await service.open(BandSessionOp.sync)).release();
+    });
+  }
+
+  test('a pause keeps the link live HR is using', () async {
+    final (service, _) = await _service();
+    await service.open(BandSessionOp.liveHr);
+
+    await service.onAppPaused();
+
+    expect(service.snapshot.value.isConnected, isTrue);
+  });
+
   test('a test vibration is refused while sync holds the strap', () async {
     final (service, _) = await _service();
     await service.open(BandSessionOp.sync);
@@ -913,7 +1017,7 @@ void main() {
 
     test('an operation takes the strap; the wait ends after it', () async {
       await startWait();
-      final opened = rig.service.open(BandSessionOp.liveHr);
+      final opened = rig.service.open(BandSessionOp.sync);
       await _settle();
       expect(rig.links.first.disconnects, greaterThan(0));
       expect(rig.links, hasLength(2));

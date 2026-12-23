@@ -19,6 +19,8 @@ import 'package:heliolytics/modules/phone_alert_options/controllers/phone_alert_
 
 import '../../../support/getx_test_helpers.dart';
 import '../../../support/memory_settings.dart';
+import '../phone_alert_options_test_support.dart'
+    show FakePhoneAccess, MockBandAlertsService, bandAlertsMock;
 
 class MockPhoneAlertOptionsService extends Mock
     implements PhoneAlertOptionsService {}
@@ -64,6 +66,8 @@ void main() {
   late MockVibrationPatternService patterns;
   late MockSetupPermissions permissions;
   late ConnectivityState connectivity;
+  late MockBandAlertsService alerts;
+  late FakePhoneAccess phoneAccess;
   late Rx<BandSessionSnapshot> snapshot;
 
   setUpAll(() {
@@ -81,6 +85,8 @@ void main() {
     patterns = MockVibrationPatternService();
     permissions = MockSetupPermissions();
     connectivity = ConnectivityState();
+    alerts = bandAlertsMock();
+    phoneAccess = FakePhoneAccess(SetupPermissionStatus.granted);
     snapshot = Rx(
       const BandSessionSnapshot(linkState: BandLinkState.connected),
     );
@@ -90,11 +96,7 @@ void main() {
       return inv.positionalArguments.first as PhoneAlertOptions;
     });
     when(() => band.snapshot).thenAnswer((_) => snapshot);
-    when(
-      () => permissions.nearbyStatus(),
-    ).thenAnswer((_) async => SetupPermissionStatus.granted);
     when(() => permissions.openSettings()).thenAnswer((_) async {});
-    when(() => permissions.requestNearby()).thenAnswer((_) async {});
   });
 
   tearDown(resetGetx);
@@ -105,6 +107,8 @@ void main() {
     patterns: patterns,
     permissions: permissions,
     connectivity: connectivity,
+    alerts: alerts,
+    phoneAccess: phoneAccess,
   );
 
   Future<PhoneAlertOptionsController> loaded() async {
@@ -133,9 +137,7 @@ void main() {
     });
 
     test('phone access blocked wins over editing', () async {
-      when(
-        () => permissions.nearbyStatus(),
-      ).thenAnswer((_) async => SetupPermissionStatus.blocked);
+      phoneAccess.current = SetupPermissionStatus.blocked;
       final controller = await loaded();
 
       expect(controller.pageState, PhoneAlertPageState.phoneAccessBlocked);
@@ -349,6 +351,8 @@ void main() {
         patterns: patterns,
         permissions: permissions,
         connectivity: connectivity,
+        alerts: alerts,
+        phoneAccess: phoneAccess,
       );
       await controller.load();
 

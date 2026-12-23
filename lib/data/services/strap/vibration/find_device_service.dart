@@ -32,8 +32,12 @@ class FindDeviceService {
     this.maxRun = findDeviceMaxRun,
     this.ackTimeout = findDeviceAckTimeout,
   }) : _band = band {
+    // Only a drop ends a run: a start on a strap that is not connected yet
+    // publishes "not connected" while it opens the link.
+    var connected = _band.snapshot.value.isConnected;
     _linkWatch = _band.snapshot.listen((state) {
-      if (!state.isConnected) _clear();
+      if (connected && !state.isConnected) _clear();
+      connected = state.isConnected;
     });
   }
 

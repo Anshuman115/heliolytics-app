@@ -523,4 +523,25 @@ void main() {
       await tester.pumpAndSettle();
     });
   });
+
+  testWidgets('a failed Connect names the cause', (tester) async {
+    final fixture = _fixture(band: const BandSessionSnapshot())
+      ..openFails = true;
+    final controller = await _pump(tester, fixture);
+
+    await controller.connect();
+    await tester.pump();
+
+    expect(find.text("Couldn't connect"), findsOneWidget);
+  });
+
+  testWidgets('Connect stays offered after a failed restart', (tester) async {
+    await _pump(
+      tester,
+      _fixture(band: const BandSessionSnapshot()),
+      before: (controller) => controller.restartFailed.value = true,
+    );
+
+    expect(find.text('Connect'), findsOneWidget);
+  });
 }

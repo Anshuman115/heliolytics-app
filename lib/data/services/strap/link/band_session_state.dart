@@ -59,12 +59,21 @@ enum BandSessionOp {
   restart,
   wearCheck;
 
-  /// Band alerts keep the strap connected for the whole session, so a test
-  /// vibration and the minute wear query (settings endpoint 0x000a, which
-  /// band alerts never use) may use the link while [holder] is band alerts.
-  /// A restart uses the link of a running sync, which the restart ends.
+  /// Live HR runs beside band alerts and the short operations without taking
+  /// the lock: [BandSessionSnapshot.liveHr] shows it.
+  ///
+  /// Band alerts keep the strap connected for the whole session, so a short
+  /// operation (test vibration, wear query, health settings, alarms, restart)
+  /// uses their link while [holder] is band alerts; the session service gives
+  /// those operations the link one at a time. A restart also uses the link of
+  /// a running sync, which the restart ends.
   bool canShareLinkHeldBy(BandSessionOp holder) =>
-      (holder == bandAlerts && (this == motorProof || this == wearCheck)) ||
+      (holder == bandAlerts &&
+          (this == motorProof ||
+              this == wearCheck ||
+              this == strapConfig ||
+              this == alarms ||
+              this == restart)) ||
       (this == restart && holder == sync);
 }
 
@@ -91,6 +100,9 @@ String bandFailureMessage(BandFailure failure) => switch (failure) {
 class BandSessionSnapshot {
   final BandLinkState linkState;
   final BandSessionOp activeOp;
+
+  /// True while live HR uses the link, whoever holds [activeOp].
+  final bool liveHr;
   final String? errorMessage;
 
   /// Why the link is in error; null after an explicit disconnect.
@@ -99,6 +111,7 @@ class BandSessionSnapshot {
   const BandSessionSnapshot({
     this.linkState = BandLinkState.disconnected,
     this.activeOp = BandSessionOp.none,
+    this.liveHr = false,
     this.errorMessage,
     this.failure,
   });
@@ -109,12 +122,14 @@ class BandSessionSnapshot {
   BandSessionSnapshot copyWith({
     BandLinkState? linkState,
     BandSessionOp? activeOp,
+    bool? liveHr,
     String? errorMessage,
     BandFailure? failure,
     bool clearError = false,
   }) => BandSessionSnapshot(
     linkState: linkState ?? this.linkState,
     activeOp: activeOp ?? this.activeOp,
+    liveHr: liveHr ?? this.liveHr,
     errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
     failure: clearError ? null : (failure ?? this.failure),
   );

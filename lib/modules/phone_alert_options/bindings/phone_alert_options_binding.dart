@@ -2,6 +2,7 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
+import 'package:heliolytics/data/services/band_alerts/band_alerts_service.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/strap/phone_alert_options_service.dart';
 import 'package:heliolytics/data/services/strap/vibration/vibration_pattern_service.dart';
@@ -25,6 +26,7 @@ class PhoneAlertOptionsBinding extends Bindings {
         ),
         permissions: Get.find<SetupPermissions>(),
         connectivity: Get.find<ConnectivityState>(),
+        alerts: Get.find<BandAlertsService>(),
       ),
     );
   }

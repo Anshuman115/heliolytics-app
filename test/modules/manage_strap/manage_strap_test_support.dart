@@ -19,6 +19,8 @@ mixin _ServiceLifecycle {
   final onDelete = InternalFinalCallback<void>(callback: () {});
 }
 
+class MockLease extends Mock implements BandLease {}
+
 class MockBand extends Mock
     with _ServiceLifecycle
     implements BandSessionService {}
@@ -36,6 +38,7 @@ class MockFirmware extends Mock
 /// Registers the values mocktail needs for `any()` matchers.
 void registerManageStrapFallbacks() {
   registerFallbackValue(const Duration(seconds: 1));
+  registerFallbackValue(BandSessionOp.none);
 }
 
 /// 14:30 IST on 11 December 2026.
@@ -81,6 +84,11 @@ class ManageStrapHarness {
       call,
     ) async {
       scanStarts++;
+      await scanGate?.future;
+    });
+    when(() => band.open(any())).thenAnswer((_) async {
+      connects++;
+      return MockLease();
     });
     when(() => band.stopScan()).thenAnswer((_) async {
       scanStops++;
@@ -153,6 +161,10 @@ class ManageStrapHarness {
   final List<({String mac, String? name})> pairCalls =
       <({String mac, String? name})>[];
   int scanStarts = 0;
+  int connects = 0;
+
+  /// Holds a scan window open; without it a scan ends at once.
+  Completer<void>? scanGate;
   int scanStops = 0;
   int installCalls = 0;
   int forgetCalls = 0;

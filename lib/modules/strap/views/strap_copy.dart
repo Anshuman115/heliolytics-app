@@ -315,8 +315,9 @@ abstract final class StrapCopy {
     StrapPageState state,
     StrapHealthCaption caption,
     int choice,
-    int? reported,
-  ) => switch (caption) {
+    int? reported, [
+    String? error,
+  ]) => switch (caption) {
     _ when state == StrapPageState.statusUnavailable => strapSettingsUnknown,
     StrapHealthCaption.neverRead => settingsNotReadYet,
     StrapHealthCaption.reading => null,
@@ -326,7 +327,7 @@ abstract final class StrapCopy {
     StrapHealthCaption.mismatch =>
       'You $choice${separator}strap ${reported ?? choice}',
     StrapHealthCaption.strapUnknown => strapReportsNothing,
-    StrapHealthCaption.failed => couldNotReadSettings,
+    StrapHealthCaption.failed => error ?? couldNotReadSettings,
   };
 
   /// `HELIO ..A3F2`, from the saved name and the last four MAC digits.

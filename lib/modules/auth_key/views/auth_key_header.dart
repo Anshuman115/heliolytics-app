@@ -1,7 +1,6 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
@@ -28,7 +27,7 @@ class AuthKeyHeader extends StatelessWidget {
         children: [
           TdIconButton(
             icon: TdIcons.chevronLeft,
-            onPressed: () => Get.back<void>(),
+            onPressed: () => TdDiscardScope.leave(context),
           ),
           Expanded(
             child: Text(

@@ -14,6 +14,7 @@ import 'package:heliolytics/data/services/strap/fetch/record_types.dart';
 import 'package:heliolytics/data/services/strap/fetch/sync_page_anchor.dart';
 import 'package:heliolytics/data/services/strap/link/band_link.dart';
 import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
+import 'package:heliolytics/data/services/strap/link/strap_yielder.dart';
 import 'package:heliolytics/data/services/strap/probe/probe_entry.dart';
 import 'package:heliolytics/data/services/sync/dump_entry.dart';
 import 'package:heliolytics/data/services/sync/dump_status.dart';
@@ -199,17 +200,22 @@ class StrapDumpService {
   StrapDumpService({
     required BandSessionService band,
     required String Function() appVersion,
+    StrapYielder? alerts,
     Future<Directory> Function()? documentsDir,
     DateTime Function()? now,
     void Function(String)? log,
   }) : _band = band,
        _appVersion = appVersion,
+       _alerts = alerts,
        _documentsDir = documentsDir ?? getApplicationDocumentsDirectory,
        _now = now ?? DateTime.now,
        _log = log;
 
   final BandSessionService _band;
   final String Function() _appVersion;
+
+  /// Band alerts, which pause while a dump reads.
+  final StrapYielder? _alerts;
   final Future<Directory> Function() _documentsDir;
   final DateTime Function() _now;
   final void Function(String)? _log;
@@ -226,8 +232,11 @@ class StrapDumpService {
   Future<DumpResult> run({void Function(DumpProgress progress)? onProgress}) {
     final flag = _StopFlag();
     _active = flag;
-    return _band
-        .withLink(BandSessionOp.dump, (link) => _dump(link, flag, onProgress))
+    Future<DumpResult> read() => _band.withLink(
+      BandSessionOp.dump,
+      (link) => _dump(link, flag, onProgress),
+    );
+    return (_alerts?.yieldFor(read) ?? read())
         .whenComplete(() {
           if (identical(_active, flag)) _active = null;
         });

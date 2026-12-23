@@ -59,12 +59,12 @@ void main() {
       clearInteractions(harness.liveHr);
 
       // Its own failed start must not start it again.
-      for (final op in [
-        BandSessionOp.liveHr,
-        BandSessionOp.none,
-        BandSessionOp.sync,
+      for (final next in const [
+        BandSessionSnapshot(liveHr: true),
+        BandSessionSnapshot(),
+        BandSessionSnapshot(activeOp: BandSessionOp.sync),
       ]) {
-        harness.snapshot.value = BandSessionSnapshot(activeOp: op);
+        harness.snapshot.value = next;
       }
       await pumpEventQueue();
       verifyNever(harness.liveHr.startMonitoring);

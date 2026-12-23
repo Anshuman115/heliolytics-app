@@ -857,13 +857,15 @@ class SyncOrchestratorService extends GetxService {
     }
   }
 
-  /// True when an automatic run would be refused: some operation holds the
-  /// strap, other than band alerts that can pause for it now.
-  bool get _strapBusy => switch (_band.snapshot.value.activeOp) {
-    BandSessionOp.none => false,
-    BandSessionOp.bandAlerts => !(_alerts?.canYieldNow ?? false),
-    _ => true,
-  };
+  /// True when an automatic run would be refused: live HR is running, or some
+  /// operation holds the strap other than band alerts that can pause now.
+  bool get _strapBusy =>
+      _band.snapshot.value.liveHr ||
+      switch (_band.snapshot.value.activeOp) {
+        BandSessionOp.none => false,
+        BandSessionOp.bandAlerts => !(_alerts?.canYieldNow ?? false),
+        _ => true,
+      };
 
   /// Runs the strap part of a sync with band alerts paused, when they are on.
   Future<T> _withAlertsPaused<T>(Future<T> Function() op) =>

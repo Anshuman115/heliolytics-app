@@ -94,7 +94,7 @@ void main() {
 
     expect(find.text('Needs 32 characters (got 16).'), findsOneWidget);
     expect(find.text('a3f29c41\nd77b02e8'), findsOneWidget);
-    expect(_saveDisabled(tester), isFalse);
+    expect(_saveDisabled(tester), isTrue);
   });
 
   testWidgets('a non hex key names the allowed characters', (tester) async {
@@ -408,5 +408,18 @@ void main() {
 
       verify(() => fixture.setup.saveAuthKey(authKeyValue)).called(1);
     });
+  });
+
+  testWidgets('leaving with a typed key asks before dropping it', (
+    tester,
+  ) async {
+    await _pump(tester, AuthKeyFixture.empty());
+    await tester.enterText(find.byKey(AuthKeyKeyBlock.inputKey), authKeyValue);
+    await tester.pump();
+
+    await tester.tap(find.byIcon(TdIcons.chevronLeft));
+    await tester.pumpAndSettle();
+
+    expect(find.text(TdDiscardScope.title), findsOneWidget);
   });
 }

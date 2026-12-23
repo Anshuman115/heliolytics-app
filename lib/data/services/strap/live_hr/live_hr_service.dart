@@ -147,9 +147,11 @@ class LiveHrService extends GetxService {
         _release(opened);
         return;
       }
-      final bpm = await opened.link.startLiveHeartRate();
+      // A turn for the start writes only: the run lasts for hours, and other
+      // operations use the link meanwhile.
+      final bpm = await _band.inTurn(opened.link.startLiveHeartRate);
       if (run != _run) {
-        await opened.link.stopLiveHeartRate();
+        await _band.inTurn(opened.link.stopLiveHeartRate);
         _release(opened);
         return;
       }
@@ -228,7 +230,7 @@ class LiveHrService extends GetxService {
     state.value = const LiveHrState();
     if (lease != null) {
       try {
-        await lease.link.stopLiveHeartRate();
+        await _band.inTurn(lease.link.stopLiveHeartRate);
       } catch (e) {
         _log('stop failed: $e');
       }

@@ -24,9 +24,21 @@ class AuthKeySettingsView extends GetView<AuthKeyController> {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
+    return Obx(
+      () => TdDiscardScope(
+        dirty:
+            controller.draft.value.isNotEmpty &&
+            controller.draft.value != controller.savedKey.value,
+        child: _screen(context, colors),
+      ),
+    );
+  }
+
+  Widget _screen(BuildContext context, TdColors colors) {
     return TdScreen(
       child: Obx(() {
         final state = controller.state;
+        final saving = state == AuthKeyPageState.saving;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: TdSize.sp10,
@@ -62,13 +74,9 @@ class AuthKeySettingsView extends GetView<AuthKeyController> {
                 size: TdBannerSize.problemCard,
               ),
             TdButton(
-              label: state == AuthKeyPageState.saving
-                  ? AuthKeyCopy.saving
-                  : AuthKeyCopy.save,
-              icon: state == AuthKeyPageState.saving
-                  ? TdIcons.loader
-                  : TdIcons.check,
-              disabled: state == AuthKeyPageState.empty,
+              label: saving ? AuthKeyCopy.saving : AuthKeyCopy.save,
+              icon: saving ? TdIcons.loader : TdIcons.check,
+              disabled: !saving && !controller.canCommit,
               onPressed: () {
                 FocusManager.instance.primaryFocus?.unfocus();
                 unawaited(controller.save());

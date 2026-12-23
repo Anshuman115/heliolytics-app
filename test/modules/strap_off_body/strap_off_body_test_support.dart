@@ -108,6 +108,10 @@ class OffBodyFixture {
   StrapOffBodyReminder reminder;
   late StrapOffBodyReminder current = reminder;
   Object? readError;
+
+  /// Android no longer asks for notifications.
+  bool blocked = false;
+  int settingsOpened = 0;
   Object? writeError;
   bool notes;
   int fetchCalls = 0;
@@ -125,6 +129,8 @@ class OffBodyFixture {
     notifications: notifications,
     band: band,
     sync: sync,
+    notificationsBlocked: () async => blocked,
+    openSettings: () async => settingsOpened++,
   );
 
   /// Registers the controller the way the binding does.

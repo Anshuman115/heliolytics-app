@@ -7,12 +7,6 @@ String? blockedReason(BandSessionOp requested, BandSessionOp holder) {
   if (holder == requested) {
     return 'Wait for the current ${_label(requested)} operation to finish';
   }
-  if (requested == BandSessionOp.sync && holder == BandSessionOp.bandAlerts) {
-    return 'Turn off band alerts before syncing';
-  }
-  if (requested == BandSessionOp.liveHr && holder == BandSessionOp.bandAlerts) {
-    return 'Turn off band alerts before live HR';
-  }
   if (requested == BandSessionOp.sync && holder == BandSessionOp.liveHr) {
     return 'Stop live HR before syncing';
   }

@@ -51,11 +51,10 @@ abstract final class PhoneAlertOptionsCopy {
   static const String customPattern = 'Custom pattern';
 
   static const String save = 'Save';
-  static const String saveOnPhone = 'Save on phone';
   static const String retrySave = 'Retry save';
   static const String testNow = 'Test now';
 
-  static const String savedToast = 'Quiet hours saved';
+  static const String savedToast = 'Saved';
   static const String couldNotSaveToast = "Couldn't save";
   static const String buzzDidNotPlayToast = "Couldn't buzz";
 
@@ -70,7 +69,7 @@ abstract final class PhoneAlertOptionsCopy {
   static const String openSettings = 'Open settings';
 
   static const String offlineTitle = "You're offline";
-  static const String offlineLine = "Saves when you're back.";
+  static const String offlineLine = 'Saving still works.';
 
   /// `8h 30m`, the quiet length above the quiet card.
   static String quietLength(int minutes) {

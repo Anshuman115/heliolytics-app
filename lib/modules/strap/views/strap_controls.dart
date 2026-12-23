@@ -73,7 +73,7 @@ class StrapActionRow extends StatelessWidget {
         controller.state == StrapPageState.connecting ||
         controller.state == StrapPageState.syncing ||
         controller.state == StrapPageState.preparing;
-    return Row(
+    final row = Row(
       spacing: TdSize.sp8,
       children: [
         Expanded(
@@ -83,7 +83,9 @@ class StrapActionRow extends StatelessWidget {
             kind: ButtonKind.secondary,
             disabled: busy,
             height: 50,
-            onPressed: controller.retryUpload,
+            onPressed: controller.hasPendingUpload
+                ? controller.retryUpload
+                : null,
           ),
         ),
         Expanded(
@@ -98,6 +100,22 @@ class StrapActionRow extends StatelessWidget {
         ),
       ],
     );
+    return Obx(() {
+      final refusal = controller.refusal.value;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: TdSize.sp8,
+        children: [
+          row,
+          if (refusal != null)
+            Text(
+              refusal,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: context.td.mut, fontSize: TdSize.fsXs),
+            ),
+        ],
+      );
+    });
   }
 }
 
@@ -129,7 +147,9 @@ class StrapSecondaryRow extends StatelessWidget {
                   icon: TdIcons.rotateCw,
                   kind: ButtonKind.secondary,
                   height: 46,
-                  onPressed: controller.readAgain,
+                  onPressed: controller.settingsLocked
+                      ? null
+                      : controller.readAgain,
                 ),
               ),
               Expanded(

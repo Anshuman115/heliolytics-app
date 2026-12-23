@@ -2,6 +2,11 @@ import 'package:heliolytics/modules/band_alert_patterns/controllers/band_alert_p
 
 /// The words the pattern pages put around the typed steps.
 abstract final class BandAlertPatternsCopy {
+  static const String failedCaption = 'PATTERN';
+  static const String failedTitle = 'Not loaded';
+  static const String failedMessage = "The pattern didn't load.";
+  static const String retry = 'Try again';
+  static const String toastSaveFailed = "Couldn't save pattern";
   static const String whatsAppTitle = 'WhatsApp';
   static const String callTitle = 'Calls';
   static const String heroFix = 'Fix';

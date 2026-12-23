@@ -11,6 +11,7 @@ import 'package:heliolytics/data/models/phone_alert_options.dart';
 import 'package:heliolytics/modules/phone_alert_options/controllers/phone_alert_options_controller.dart';
 import 'package:heliolytics/modules/phone_alert_options/views/phone_alert_options_copy.dart';
 import 'package:heliolytics/modules/phone_alert_options/views/phone_alert_header.dart';
+import 'package:heliolytics/modules/strap_wear/views/on_resume.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
 /// Strap › Phone alert options: quiet hours, the calls switch and the entries
@@ -19,7 +20,14 @@ class PhoneAlertOptionsView extends GetView<PhoneAlertOptionsController> {
   const PhoneAlertOptionsView({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => OnResume(
+    onResume: controller.refreshAccess,
+    child: Obx(
+      () => TdDiscardScope(dirty: controller.dirty, child: _page()),
+    ),
+  );
+
+  Widget _page() {
     return Obx(() {
       final state = controller.pageState;
       final off =
@@ -521,14 +529,10 @@ class _SaveButton extends StatelessWidget {
     final invalid = state == PhoneAlertPageState.quietWindowInvalid;
     final offline = state == PhoneAlertPageState.offline;
     final failed = state == PhoneAlertPageState.saveFailed;
-    final label = offline
-        ? PhoneAlertOptionsCopy.saveOnPhone
-        : (failed
-              ? PhoneAlertOptionsCopy.retrySave
-              : PhoneAlertOptionsCopy.save);
-    final icon = offline
-        ? TdIcons.smartphone
-        : (failed ? TdIcons.refreshCw : TdIcons.check);
+    final label = failed
+        ? PhoneAlertOptionsCopy.retrySave
+        : PhoneAlertOptionsCopy.save;
+    final icon = failed ? TdIcons.refreshCw : TdIcons.check;
     if (invalid) {
       return Opacity(
         opacity: 0.5,

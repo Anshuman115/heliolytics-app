@@ -54,7 +54,20 @@ class StrapAlarmsView extends GetView<StrapAlarmsController> {
                         actionLabel: StrapAlarmsCopy.tryAgain,
                         onAction: controller.load,
                       ),
-                    if (state == StrapAlarmsPageState.strapOffline)
+                    if (state == StrapAlarmsPageState.saveFailed && !sheet)
+                      TdBanner(
+                        icon: TdIcons.triangleAlert,
+                        title: StrapAlarmsCopy.notSaved,
+                        subtitle:
+                            controller.saveError ??
+                            StrapAlarmsCopy.strapDidNotAnswer,
+                        actionLabel: StrapAlarmsCopy.retry,
+                        onAction: () => unawaited(controller.retrySave()),
+                      ),
+                    if (state == StrapAlarmsPageState.strapOffline ||
+                        state == StrapAlarmsPageState.saveFailed &&
+                            !sheet &&
+                            !controller.strapConnected)
                       TdBanner(
                         icon: TdIcons.bluetoothOff,
                         title: StrapAlarmsCopy.disconnectedTitle,
@@ -149,6 +162,7 @@ class StrapAlarmsView extends GetView<StrapAlarmsController> {
     final reading = state == StrapAlarmsPageState.reading;
     final empty = state == StrapAlarmsPageState.empty;
     final failed = state == StrapAlarmsPageState.readFailed;
+    final saving = state == StrapAlarmsPageState.saving;
     if (failed) {
       return TdButton(
         label: StrapAlarmsCopy.tryAgain,
@@ -165,8 +179,8 @@ class StrapAlarmsView extends GetView<StrapAlarmsController> {
             child: TdButton(
               label: StrapAlarmsCopy.addAlarm,
               icon: TdIcons.plus,
-              disabled: offline || reading,
-              onPressed: offline || reading
+              disabled: offline || reading || saving,
+              onPressed: offline || reading || saving
                   ? null
                   : () => controller.openAlarm(),
             ),
@@ -179,7 +193,7 @@ class StrapAlarmsView extends GetView<StrapAlarmsController> {
               label: StrapAlarmsCopy.deleteAll,
               icon: TdIcons.trash2,
               kind: ButtonKind.secondary,
-              onPressed: offline || reading || empty
+              onPressed: offline || reading || empty || saving
                   ? null
                   : controller.askDeleteAll,
             ),
@@ -385,6 +399,9 @@ class _Card extends StatelessWidget {
     final failed = state == StrapAlarmsPageState.readFailed;
     final empty = state == StrapAlarmsPageState.empty;
     final offline = state == StrapAlarmsPageState.strapOffline;
+    // A write is running, or the strap is not there to take one.
+    final locked =
+        state == StrapAlarmsPageState.saving || !controller.strapConnected;
     return TdCard(
       padding: const EdgeInsets.fromLTRB(
         TdSize.sp20,
@@ -455,11 +472,11 @@ class _Card extends StatelessWidget {
                     state == StrapAlarmsPageState.saved &&
                     slot.index == controller.lastSavedIndex.value,
                 dimmed: offline,
-                enabled: !offline,
-                onToggle: offline
+                enabled: !locked,
+                onToggle: locked
                     ? null
                     : () => unawaited(controller.toggleAlarm(slot)),
-                onTap: offline
+                onTap: locked
                     ? null
                     : () => controller.openAlarm(index: slot.index),
               ),
@@ -469,6 +486,7 @@ class _Card extends StatelessWidget {
   }
 
   String _headRight() => switch (state) {
+    StrapAlarmsPageState.saving => StrapAlarmsCopy.saving,
     StrapAlarmsPageState.reading => StrapAlarmsCopy.reading,
     StrapAlarmsPageState.readFailed => StrapAlarmsCopy.notRead,
     StrapAlarmsPageState.saved =>
@@ -742,8 +760,9 @@ class _EditSheetState extends State<_EditSheet> {
         : controller.alarms
               .where((row) => row.index == editingIndex)
               .firstOrNull;
-    return PopScope(
-      canPop: false,
+    return TdSheetScope(
+      open: true,
+      onClose: saving ? null : controller.closeAlarm,
       child: Stack(
         fit: StackFit.expand,
         children: [
@@ -810,7 +829,7 @@ class _EditSheetState extends State<_EditSheet> {
                             for (var step = -1; step <= 1; step++)
                               (_hour + step + 24) % 24,
                           ],
-                          onPick: (value) => setState(() => _hour = value),
+                          onPick: (value) => _edit(() => _hour = value),
                         ),
                         Text(
                           StrapAlarmsCopy.colon,
@@ -826,7 +845,7 @@ class _EditSheetState extends State<_EditSheet> {
                             for (var step = -1; step <= 1; step++)
                               (_minute + step * 5 + 60) % 60,
                           ],
-                          onPick: (value) => setState(() => _minute = value),
+                          onPick: (value) => _edit(() => _minute = value),
                         ),
                       ],
                     ),
@@ -861,7 +880,7 @@ class _EditSheetState extends State<_EditSheet> {
                         TdTap(
                           onTap: saving
                               ? null
-                              : () => setState(
+                              : () => _edit(
                                   () => _days[index] = !_days[index],
                                 ),
                           child: Container(
@@ -896,7 +915,8 @@ class _EditSheetState extends State<_EditSheet> {
                         ),
                         Expanded(
                           child: Text(
-                            StrapAlarmsCopy.strapDidNotAnswer,
+                            controller.saveError ??
+                                StrapAlarmsCopy.strapDidNotAnswer,
                             style: _sans(
                               size: TdSize.fsLabel,
                               weight: TdWeight.fwBold,
@@ -930,8 +950,7 @@ class _EditSheetState extends State<_EditSheet> {
                             ? TdButton(
                                 label: StrapAlarmsCopy.retry,
                                 icon: TdIcons.refreshCw,
-                                onPressed: () =>
-                                    unawaited(controller.retrySave()),
+                                onPressed: () => unawaited(_retry()),
                               )
                             : TdButton(
                                 label: StrapAlarmsCopy.save,
@@ -968,6 +987,18 @@ class _EditSheetState extends State<_EditSheet> {
         ],
       ),
     );
+  }
+
+  /// A change after a failed write is saved as shown, not as it was sent.
+  void _edit(VoidCallback change) {
+    widget.controller.clearSaveFailure();
+    setState(change);
+  }
+
+  Future<void> _retry() async {
+    final controller = widget.controller;
+    final ok = await controller.retrySave();
+    if (ok && mounted) controller.closeAlarm();
   }
 
   Future<void> _save() async {
@@ -1036,7 +1067,10 @@ class _DeleteAllDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return Stack(
+    return TdSheetScope(
+      open: true,
+      onClose: controller.cancelDeleteAll,
+      child: Stack(
       fit: StackFit.expand,
       children: [
         Positioned.fill(
@@ -1111,6 +1145,7 @@ class _DeleteAllDialog extends StatelessWidget {
           ),
         ),
       ],
+      ),
     );
   }
 }

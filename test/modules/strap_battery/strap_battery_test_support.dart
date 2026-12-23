@@ -24,6 +24,8 @@ mixin _ServiceLifecycle {
   final onDelete = InternalFinalCallback<void>(callback: () {});
 }
 
+class MockLease extends Mock implements BandLease {}
+
 class MockBand extends Mock
     with _ServiceLifecycle
     implements BandSessionService {}
@@ -105,6 +107,7 @@ void _registerFallbacks() {
   if (_fallbacksRegistered) return;
   _fallbacksRegistered = true;
   registerFallbackValue(const Duration(seconds: 1));
+  registerFallbackValue(BandSessionOp.none);
   registerFallbackValue(
     const BatteryHistory(from: '2026-01-01', to: '2026-01-14'),
   );
@@ -146,11 +149,9 @@ class StrapBatteryFixture {
     _registerFallbacks();
     when(() => band.snapshot).thenReturn(bandRx);
     when(() => band.batteryStatus).thenReturn(batteryRx);
-    when(() => band.startScan(window: any(named: 'window'))).thenAnswer((
-      call,
-    ) async {
+    when(() => band.open(any())).thenAnswer((_) async {
       scans++;
-      return;
+      return MockLease();
     });
     when(() => auth.readBattery()).thenAnswer((_) async => savedLevel);
     when(() => auth.readLastFetchAt()).thenAnswer((_) async => syncedAtValue);

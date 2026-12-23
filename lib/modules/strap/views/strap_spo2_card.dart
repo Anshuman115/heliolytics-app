@@ -16,9 +16,17 @@ import 'package:heliolytics/modules/strap/views/strap_copy.dart';
 /// The SpO2 settings card: all-day toggle, low-alert segment and the caption
 /// for what the strap reported.
 class StrapSpo2Card extends StatelessWidget {
-  const StrapSpo2Card({super.key, required this.controller});
+  const StrapSpo2Card({
+    super.key,
+    required this.controller,
+    required this.locked,
+  });
 
   final StrapController controller;
+
+  /// True while a change would be dropped: see
+  /// [StrapController.settingsLocked].
+  final bool locked;
 
   @override
   Widget build(BuildContext context) {
@@ -32,6 +40,7 @@ class StrapSpo2Card extends StatelessWidget {
       captionKind,
       controller.lowAlertChoice,
       controller.lowAlertReported,
+      controller.healthState.error,
     );
     final icon = _captionIcon(state, captionKind);
     return TdCard(
@@ -85,7 +94,7 @@ class StrapSpo2Card extends StatelessWidget {
                 else
                   TdToggle(
                     value: controller.allDayChoice,
-                    onChanged: controller.setAllDay,
+                    onChanged: locked ? null : controller.setAllDay,
                   ),
               ],
             ),
@@ -124,7 +133,11 @@ class StrapSpo2Card extends StatelessWidget {
           if (loading)
             const TdSkeleton(height: 36, radius: TdSize.rTile)
           else
-            _Segment(controller: controller, dimmed: applying),
+            _Segment(
+              controller: controller,
+              dimmed: applying,
+              locked: locked,
+            ),
           if (!controller.kindsHero) ...[
             if (loading)
               const SizedBox(
@@ -132,8 +145,8 @@ class StrapSpo2Card extends StatelessWidget {
                 child: TdSkeleton(height: 9, radius: TdSize.rPill),
               )
             else
-              SizedBox(
-                height: 14,
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 14),
                 child: caption == null
                     ? const SizedBox.shrink()
                     : Row(
@@ -144,7 +157,8 @@ class StrapSpo2Card extends StatelessWidget {
                           Expanded(
                             child: Text(
                               caption,
-                              maxLines: 1,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontFamily: TdFont.fontSans,
                                 fontSize: TdSize.fsCaption,
@@ -183,9 +197,14 @@ class StrapSpo2Card extends StatelessWidget {
 }
 
 class _Segment extends StatelessWidget {
-  const _Segment({required this.controller, required this.dimmed});
+  const _Segment({
+    required this.controller,
+    required this.dimmed,
+    required this.locked,
+  });
 
   final StrapController controller;
+  final bool locked;
 
   /// True while a write is in flight, when OpenPencil fades the chosen value.
   final bool dimmed;
@@ -209,7 +228,7 @@ class _Segment extends StatelessWidget {
                 label: StrapCopy.thresholdChoice(value),
                 selected: value == controller.lowAlertSelected,
                 dimmed: dimmed,
-                onTap: value == controller.lowAlertSelected
+                onTap: locked || value == controller.lowAlertSelected
                     ? null
                     : () => controller.setLowAlert(value),
               ),

@@ -1,5 +1,8 @@
 // ignore_for_file: deprecated_member_use
 
+import 'package:heliolytics/core/widgets/components/td_icon_button.dart';
+import 'package:heliolytics/data/services/setup/setup_permissions.dart';
+import 'package:heliolytics/core/widgets/components/td_toggle.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -161,10 +164,10 @@ void main() {
         await Get.find<PhoneAlertOptionsController>().save();
         await tester.pumpAndSettle();
 
-        expect(find.text('Quiet hours saved'), findsOneWidget);
+        expect(find.text('Saved'), findsOneWidget);
       });
 
-      testWidgets('offline shows the banner and Save on phone', (tester) async {
+      testWidgets('offline shows the banner and saving stays offered', (tester) async {
         await _pumpOptions(
           tester,
           PhoneAlertFixture(offline: true),
@@ -173,8 +176,8 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text("You're offline"), findsOneWidget);
-        expect(find.text("Saves when you're back."), findsOneWidget);
-        expect(find.text('Save on phone'), findsOneWidget);
+        expect(find.text('Saving still works.'), findsOneWidget);
+        expect(find.text('Save'), findsOneWidget);
       });
 
       testWidgets('save failed shows Retry save and the toast', (tester) async {
@@ -392,5 +395,44 @@ void main() {
     await tester.pump();
 
     verify(() => fixture.permissions.openSettings()).called(1);
+  });
+
+  testWidgets('the calls switch shows and changes call forwarding', (
+    tester,
+  ) async {
+    final fixture = PhoneAlertFixture(forwardCalls: false);
+    await _pumpCallBuzz(tester, fixture);
+    await tester.pumpAndSettle();
+    final toggle = find.byType(TdToggle).first;
+    expect(tester.widget<TdToggle>(toggle).value, isFalse);
+
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+
+    verify(() => fixture.alerts.setForwardCalls(true)).called(1);
+    expect(tester.widget<TdToggle>(toggle).value, isTrue);
+  });
+
+  testWidgets('a permission granted in settings clears the banner on resume', (
+    tester,
+  ) async {
+    final fixture = PhoneAlertFixture(blocked: true);
+    await _pumpCallBuzz(tester, fixture);
+    await tester.pumpAndSettle();
+    expect(find.text('Phone access blocked'), findsOneWidget);
+
+    fixture.phoneAccess.current = SetupPermissionStatus.granted;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Phone access blocked'), findsNothing);
+  });
+
+  testWidgets('the patterns header draws no action', (tester) async {
+    await _pumpPatterns(tester, PhoneAlertFixture(), mode: TdMode.light);
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithIcon(TdIconButton, TdIcons.bell), findsNothing);
   });
 }
