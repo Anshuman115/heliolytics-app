@@ -1,75 +1,78 @@
-# Heliolytics App
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/images/wordmark-white.svg">
+    <img src=".github/images/wordmark-black.svg" alt="Heliolytics" width="340">
+  </picture>
+</p>
 
-Flutter phone client for a personal wearable-health system. It pairs with a strap,
-uploads raw bytes to your Go server and displays the parsed results.
+<h3 align="center">The Android app for your Amazfit Helio Strap and your own server</h3>
 
-## How the product fits together
+<p align="center">
+  <a href="https://github.com/Anshuman115/heliolytics-app/releases/latest/download/heliolytics.apk"><b>Download the APK</b></a> ·
+  <a href="https://heliolytics.anshuman115.in">Website</a> ·
+  <a href="https://heliolytics.anshuman115.in/self-hosting/">Setup guide</a>
+</p>
 
-| Repo | Responsibility |
-|---|---|
-| heliolytics-app | Bluetooth, onboarding, sync, mobile screens |
-| heliolytics | Historical health parsing, storage, summaries and API |
-| heliolytics-web | Server-side metric reads and browser dashboard |
+![Today, a night's sleep, a year of recovery and a live run, with sample data](.github/images/app.webp)
 
-The app fetches twelve band data types. Go owns their historical health parsing.
-Flutter decodes transport framing and expands API responses for display; it does
-not calculate the backend recovery score, readiness components or training load.
+## What it does
 
-## What you can use
+Heliolytics reads your Helio Strap over Bluetooth and sends the data to a [server you run](https://github.com/Anshuman115/heliolytics). The server works out the numbers, and the app shows them.
 
-- Home: sleep, recovery and training-load rings, daily insight, activities and up to eight health tiles.
-- Health: baseline, live HR access, stress and metric detail views.
-- Activity: recorded workouts, heuristic auto-detected activities and detail charts with HR zones.
-- More: device status, cloud settings, alerts, diagnostics, logs and About.
-- Setup: profile, Bluetooth permissions, scan, auth key, connection and backfill choice.
-
-Sleep detail opens from Home or the metric route. `SleepHubScreen` exists in source
-but is not a tab in the current shell. AI, journaling and configurable personal
-goals are not implemented.
-
-## Your server
-
-The app works with one Heliolytics server, which you run yourself. Setup asks for its
-URL and your password; You › Server changes them later.
-
-- Sign-in returns a token for this phone, kept in platform secure storage. Every
-  request sends it as `Authorization: Bearer`.
-- When the server signs the phone out, the app asks for the password again. Saved
-  data stays readable and uploads wait on the phone.
-- Saved data belongs to the server, not to its URL, so a new address keeps it.
-- Only HTTPS works. Debug builds also accept `http://` on a loopback host.
-
-## Local storage
-
-The server token, the strap auth key and the strap address use platform secure
-storage. The profile and the app's settings use shared preferences. Closed-day server responses are
-cached in Hive. Session metadata and diagnostic logs also remain on-device;
-user-triggered raw dumps are separate files.
+- **Today:** recovery, sleep, steps, body signals, stress and your workouts on one screen.
+- **Night:** sleep stages, naps and your sleep score. You can correct a night the strap got wrong.
+- **Trends:** any metric by day, week, month or year.
+- **Workouts:** record a run with GPS and live heart rate, a gym session with sets, or intervals.
+- **Strap:** battery, alarms, phone alerts and find my strap.
+- **Offline:** days you have opened stay on the phone, and new data waits until your server is back.
 
 ## Install
 
-Download `heliolytics.apk` from the [latest release](https://github.com/Anshuman115/heliolytics-app/releases/latest)
-on your Android phone and open it.
+1. [Set up your server](https://heliolytics.anshuman115.in/self-hosting/). The app does not work without one.
+2. Download [heliolytics.apk](https://github.com/Anshuman115/heliolytics-app/releases/latest/download/heliolytics.apk) on your Android phone and open it.
+3. Enter your server address and password.
+4. Add your strap's 32-character key, then pair the strap. Close the Zepp app first, because the strap talks to one app at a time.
 
-## Build
+The first sync can take up to 30 minutes. Later ones only fetch what is new.
 
-Use the Flutter version in `.github/workflows/ci.yml` and a connected device:
+To update, install the new APK over the old one. Uninstalling first deletes anything that has not been uploaded.
+
+## On a bigger screen
+
+The [browser dashboard](https://dashboard-heliolytics.anshuman115.in) shows the same data. Sign in with the same address and password, or look at the [demo](https://dashboard-heliolytics.anshuman115.in/demo/).
+
+<a href="https://dashboard-heliolytics.anshuman115.in/demo/"><img src=".github/images/dashboard.webp" alt="The Heliolytics browser dashboard with sample data"></a>
+
+## Privacy
+
+Your health data goes to your own server. The server sign-in and strap key are kept in the phone's secure storage, and the app only accepts https addresses.
+
+## Development
+
+The app is written in Flutter. `.fvmrc` has the version.
 
 ```sh
 flutter pub get
 flutter run
 ```
 
-For a local server, run `adb reverse tcp:8080 tcp:8080` and enter `http://127.0.0.1:8080`
-as the server URL. `tool/integration.sh` runs the app's services against a local backend.
+To use a server on your computer, run `adb reverse tcp:8080 tcp:8080` and enter `http://127.0.0.1:8080` in a debug build. `tool/integration.sh` tests the app against a local server.
 
-## Release
+<details>
+<summary>Making a release</summary>
 
 1. Raise `version` in `pubspec.yaml` and merge to `main`.
 2. Tag `main` with the same version, for example `v1.0.3`, and push the tag.
 
-The release workflow builds and publishes the APK. It needs two repository secrets:
-`ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD`, for a PKCS12 keystore with
-the key alias `heliolytics`. Back the keystore up: without it, no phone can update.
+GitHub Actions then builds and publishes the APK. It needs two repository secrets, `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD`, for a PKCS12 keystore with the key alias `heliolytics`. Back up the keystore: without it, no phone can update.
 
-[Apache License 2.0](LICENSE).
+</details>
+
+## The other repositories
+
+- [heliolytics](https://github.com/Anshuman115/heliolytics): the server
+- [heliolytics-web](https://github.com/Anshuman115/heliolytics-web): the website and the dashboard
+
+## License
+
+[Apache 2.0](LICENSE). Heliolytics is an independent project and is not affiliated with Amazfit or Zepp.
