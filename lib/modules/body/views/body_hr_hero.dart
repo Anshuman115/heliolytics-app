@@ -209,8 +209,7 @@ class _Chip extends StatelessWidget {
         colors.ink,
       ),
     };
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: state == BodyPageState.live || state == BodyPageState.connecting
           ? null
           : controller.startLive,

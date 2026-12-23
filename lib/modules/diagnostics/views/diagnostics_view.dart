@@ -258,8 +258,7 @@ class _ToolCard extends StatelessWidget {
     final colors = context.td;
     final ink = colors.ink;
     final mut = colors.mut;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.all(TdSize.sp11),

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 
 /// One Preferences group: the caps caption with its right-hand value, then
 /// the segmented chips OpenPencil draws.
@@ -71,8 +72,7 @@ class PreferencesGroup extends StatelessWidget {
             children: [
               for (var i = 0; i < labels.length; i++)
                 Expanded(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
+                  child: TdTap(
                     onTap: () => onSelect(i),
                     child: Container(
                       height: 36,

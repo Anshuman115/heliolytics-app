@@ -85,8 +85,7 @@ class ManageStrapView extends GetView<ManageStrapController> {
                       ],
                       const Spacer(),
                       if (state == ManageStrapState.done)
-                        GestureDetector(
-                          behavior: HitTestBehavior.opaque,
+                        TdTap(
                           onTap: controller.dismissUpdate,
                           child: const TdToast(
                             icon: TdIcons.check,
@@ -94,8 +93,7 @@ class ManageStrapView extends GetView<ManageStrapController> {
                           ),
                         )
                       else if (state == ManageStrapState.renamed)
-                        GestureDetector(
-                          behavior: HitTestBehavior.opaque,
+                        TdTap(
                           onTap: controller.dismissRenamed,
                           child: const TdToast(
                             icon: TdIcons.check,
@@ -556,8 +554,7 @@ class _DetailRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: Container(
         height: height,

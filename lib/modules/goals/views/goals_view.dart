@@ -71,8 +71,7 @@ class GoalsView extends GetView<GoalsController> {
       bottom: TdSize.sp16 + 54 + TdSize.sp12,
       child: _ClosesAfter(
         onClose: _cancel,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
+        child: TdTap(
           onTap: _cancel,
           child: const TdToast(
             icon: TdIcons.check,

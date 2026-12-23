@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 
 /// The Top bar layouts.
 enum TopBarKind {
@@ -119,6 +120,7 @@ class TdTopBar extends StatelessWidget {
       _tap(
         previous,
         Icon(TdIcons.chevronLeft, size: _dayArrowSize, color: colors.mut),
+        label: 'Previous day',
       ),
       text,
       _tap(
@@ -128,6 +130,7 @@ class TdTopBar extends StatelessWidget {
           size: _dayArrowSize,
           color: onNextDay == null ? colors.dim : colors.mut,
         ),
+        label: 'Next day',
       ),
     ], TdSize.sp6);
   }
@@ -141,7 +144,7 @@ class TdTopBar extends StatelessWidget {
       ], TdSize.sp10),
       TopBarKind.trends => _row([
         status,
-        _tap(onInfo, Icon(TdIcons.info, size: _iconSize, color: colors.mut)),
+        if (onInfo != null) _info(colors),
       ], TdSize.sp6),
       // Every entry of this kind is drawn only with its callback, so the bar
       // never shows an icon that does nothing.
@@ -150,6 +153,7 @@ class TdTopBar extends StatelessWidget {
           _entry(
             colors,
             icon: TdIcons.calendarDays,
+            label: 'Recaps',
             size: 30,
             radius: TdSize.rPill,
             onTap: onRecaps,
@@ -158,17 +162,18 @@ class TdTopBar extends StatelessWidget {
           _entry(
             colors,
             icon: TdIcons.layoutGrid,
+            label: 'All metrics',
             size: 30,
             radius: TdSize.rPill,
             onTap: onBoard,
           ),
         status,
-        if (onInfo != null)
-          _tap(onInfo, Icon(TdIcons.info, size: _iconSize, color: colors.mut)),
+        if (onInfo != null) _info(colors),
         if (onTagInsights != null)
           _entry(
             colors,
             icon: TdIcons.tags,
+            label: 'Tag insights',
             size: 28,
             radius: TdSize.rTile,
             onTap: onTagInsights,
@@ -209,6 +214,7 @@ class TdTopBar extends StatelessWidget {
         _entry(
           colors,
           icon: TdIcons.settings,
+          label: 'Settings',
           size: 32,
           radius: TdSize.rXl,
           onTap: onSettings,
@@ -272,9 +278,16 @@ class TdTopBar extends StatelessWidget {
     ),
   );
 
+  Widget _info(TdColors colors) => _tap(
+    onInfo,
+    Icon(TdIcons.info, size: _iconSize, color: colors.mut),
+    label: 'About this page',
+  );
+
   Widget _entry(
     TdColors colors, {
     required IconData icon,
+    required String label,
     required double size,
     required double radius,
     VoidCallback? onTap,
@@ -290,6 +303,7 @@ class TdTopBar extends StatelessWidget {
       ),
       child: Icon(icon, size: _iconSize, color: colors.ink),
     ),
+    label: label,
   );
 
   Widget _pill(
@@ -321,9 +335,6 @@ class TdTopBar extends StatelessWidget {
     ),
   );
 
-  Widget _tap(VoidCallback? onTap, Widget child) => GestureDetector(
-    behavior: HitTestBehavior.opaque,
-    onTap: onTap,
-    child: child,
-  );
+  Widget _tap(VoidCallback? onTap, Widget child, {String? label}) =>
+      TdTap(label: label, onTap: onTap, child: child);
 }

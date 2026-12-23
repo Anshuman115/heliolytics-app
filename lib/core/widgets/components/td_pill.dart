@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 
 /// The three pill colour treatments.
 enum PillTone { accent, well, ink }
@@ -111,8 +112,7 @@ class TdPill extends StatelessWidget {
       PillSize.status => TdSize.sp13 / TdSize.fsXs,
       PillSize.hero => 17 / TdSize.fsTitle,
     };
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: Container(
         padding: EdgeInsets.symmetric(

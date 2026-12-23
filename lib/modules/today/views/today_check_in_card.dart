@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/today/controllers/check_in_controller.dart';
 import 'package:heliolytics/modules/today/views/today_check_in_copy.dart';
@@ -192,8 +193,7 @@ class _Choice extends StatelessWidget {
         : waiting
         ? td.acx
         : td.dl;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: SizedBox(
         width: TdSize.sp40 + TdSize.sp8,
@@ -256,8 +256,7 @@ class _CheckInChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: Container(
         height: height,

@@ -457,14 +457,12 @@ class _BestTile extends StatelessWidget {
       ),
     );
     if (set) {
-      return GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      return TdTap(
         onTap: onTap,
         child: tile,
       );
     }
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: TdDashed(
         color: colors.df,
@@ -675,8 +673,7 @@ class BadgesCard extends StatelessWidget {
               controller.badgesTotal,
             ),
           ),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          TdTap(
             onTap: onAllBadges,
             child: SizedBox(
               height: 18,
@@ -765,8 +762,7 @@ class _Row extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: Container(
         height: 44,
@@ -867,8 +863,7 @@ class OfflineBanner extends StatelessWidget {
               ],
             ),
           ),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          TdTap(
             onTap: controller.load,
             child: Container(
               padding: const EdgeInsets.symmetric(

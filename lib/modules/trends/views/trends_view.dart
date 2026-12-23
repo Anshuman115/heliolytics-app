@@ -255,8 +255,7 @@ class _MetricSwitcher extends StatelessWidget {
   Widget _chip(BuildContext context, TrendsMetric? metric, String label) {
     final td = context.td;
     final selected = metric != null && controller.metric.value == metric;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: metric == null
           ? null
           : () {
@@ -303,8 +302,7 @@ class _Arrow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: Container(
         width: TdSize.sp28,
@@ -411,8 +409,7 @@ class _PeriodControl extends StatelessWidget {
         : _offRanges
         ? period == TrendPeriod.day
         : current == period;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       // A day-only metric draws Day as the selected period even when a range
       // was tapped, since the range tiles are off. A minute-only metric draws
       // the ranges locked instead. Day stays tappable so the frame can return
@@ -456,8 +453,7 @@ class _PeriodControl extends StatelessWidget {
     final available = controller.metric.value.hasYear;
     final selected = controller.isYearFrame;
     final off = _offRanges || !available;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: available && !selected
           ? () => controller.selectPeriod(TrendPeriod.year)
           : null,

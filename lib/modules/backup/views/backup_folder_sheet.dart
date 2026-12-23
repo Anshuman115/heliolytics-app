@@ -21,8 +21,7 @@ class BackupFolderSheet extends StatelessWidget {
     return Stack(
       children: [
         Positioned.fill(
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          child: TdTap(
             onTap: controller.cancelFolderPicker,
             child: Container(color: colors.ink.withValues(alpha: 0.45)),
           ),

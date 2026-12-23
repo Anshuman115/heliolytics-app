@@ -6,6 +6,7 @@ import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/utils/stress_zones.dart';
 import 'package:heliolytics/core/widgets/components/td_card.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/modules/stress/views/stress_copy.dart';
 
 /// One zone split card, used for During sleep and Whole day: a title row, a
@@ -147,8 +148,7 @@ class _Head extends StatelessWidget {
           ],
         ),
         if (action != null)
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          TdTap(
             onTap: onAction,
             child: Row(
               mainAxisSize: MainAxisSize.min,

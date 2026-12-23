@@ -80,8 +80,7 @@ class BackupSwitchCard extends StatelessWidget {
               ],
             ),
           ),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          TdTap(
             onTap: controller.openFolderPicker,
             child: SizedBox(
               height: 59,

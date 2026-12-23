@@ -149,8 +149,7 @@ class _Targets extends StatelessWidget {
         children: [
           for (final target in WakeTarget.values)
             Expanded(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
+              child: TdTap(
                 onTap: () => controller.selectWakeTarget(target),
                 child: Container(
                   height: 32,
@@ -260,8 +259,7 @@ class _Wheel extends StatelessWidget {
     return Column(
       children: [
         for (var index = 0; index < values.length; index++)
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          TdTap(
             onTap: () => onPick(values[index]),
             child: Container(
               height: 40,
@@ -396,8 +394,7 @@ class SleepPlanNeedSheet extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       for (var index = 0; index < _needStepsMin.length; index++)
-                        GestureDetector(
-                          behavior: HitTestBehavior.opaque,
+                        TdTap(
                           onTap: () =>
                               controller.selectNeed(_needStepsMin[index]),
                           child: Container(
@@ -524,8 +521,7 @@ class _SheetButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: Container(
         height: 48,

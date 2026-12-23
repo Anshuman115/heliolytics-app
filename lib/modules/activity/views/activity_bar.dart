@@ -34,8 +34,7 @@ class ActivityBar extends StatelessWidget {
       actions: [
         const TdIconButton(icon: TdIcons.share2),
         if (showEdit)
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          TdTap(
             onTap: onEdit,
             child: Container(
               width: TdSize.sp32,

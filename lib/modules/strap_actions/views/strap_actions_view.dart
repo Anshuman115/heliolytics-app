@@ -338,8 +338,7 @@ class _LinkCard extends StatelessWidget {
             icon: TdIcons.link,
             onPressed: () => unawaited(controller.setBackgroundLinked(true)),
           ),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          TdTap(
             onTap: () => unawaited(controller.openBatterySettings()),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -471,8 +470,7 @@ class _Row extends StatelessWidget {
     final colors = context.td;
     return Opacity(
       opacity: enabled ? 1 : 0.4,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      child: TdTap(
         onTap: enabled ? onTap : null,
         child: Container(
           height: 60,

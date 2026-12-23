@@ -215,8 +215,7 @@ class _AuthKeyKeyBlockState extends State<AuthKeyKeyBlock> {
                 icon: TdIcons.check,
               ),
               const Spacer(),
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
+              TdTap(
                 onTap: _toggleMasked,
                 child: Icon(
                   masked ? TdIcons.eye : TdIcons.eyeOff,
@@ -226,9 +225,8 @@ class _AuthKeyKeyBlockState extends State<AuthKeyKeyBlock> {
               ),
             ],
           ),
-          GestureDetector(
+          TdTap(
             key: AuthKeyKeyBlock.maskedTapKey,
-            behavior: HitTestBehavior.opaque,
             onTap: _beginEdit,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -265,8 +263,7 @@ class _AuthKeyKeyBlockState extends State<AuthKeyKeyBlock> {
     );
     return SizedBox(
       height: _emptyHeight,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      child: TdTap(
         onTap: () => _focus.requestFocus(),
         child: DecoratedBox(
           decoration: BoxDecoration(
@@ -319,9 +316,8 @@ class _AuthKeyKeyBlockState extends State<AuthKeyKeyBlock> {
       );
     } else {
       final plain = controller.showsPlainKey;
-      body = GestureDetector(
+      body = TdTap(
         key: plain ? null : AuthKeyKeyBlock.maskedTapKey,
-        behavior: HitTestBehavior.opaque,
         onTap: _beginEdit,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

@@ -100,8 +100,7 @@ class TodayHero extends StatelessWidget {
         if (tap == null)
           sections
         else
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          TdTap(
             onTap: tap,
             child: sections,
           ),

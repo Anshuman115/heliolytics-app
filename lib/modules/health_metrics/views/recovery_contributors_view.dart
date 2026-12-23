@@ -9,6 +9,7 @@ import 'package:heliolytics/core/widgets/components/td_back_bar.dart';
 import 'package:heliolytics/core/widgets/components/td_card.dart';
 import 'package:heliolytics/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/core/widgets/components/td_pill.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/components/td_verdict.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/core/widgets/td_screen.dart';
@@ -226,8 +227,7 @@ class _ContributorsCard extends StatelessWidget {
         : row.isLearning
         ? RecoveryContributorsCopy.learning(row.n ?? 0, 7)
         : RecoveryContributorsCopy.noReading;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: reading ? () => controller.openDetail(row.name) : null,
       child: Container(
         height: 49,
@@ -679,8 +679,7 @@ class _RelatedCard extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           for (var index = 0; index < rows.length; index++)
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
+            TdTap(
               onTap: rows[index].name == 'sleep'
                   ? controller.openSleep
                   : controller.openRestingHr,

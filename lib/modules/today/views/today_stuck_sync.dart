@@ -57,8 +57,7 @@ class TodayStuckTopBar extends StatelessWidget {
               color: td.ink,
             ),
           ),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          TdTap(
             onTap: onOpenStrap,
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -336,8 +335,7 @@ class _SyncNowAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(
@@ -540,8 +538,7 @@ class _LastNightRow extends StatelessWidget {
     );
     final tap = onTap;
     if (tap == null) return row;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: tap,
       child: row,
     );

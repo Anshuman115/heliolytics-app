@@ -52,8 +52,7 @@ class HrZonesView extends GetView<HrZonesController> {
             ),
             if (overlay)
               Positioned.fill(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
+                child: TdTap(
                   onTap: () {
                     if (controller.saving.value) return;
                     if (edgeZone != null) {
@@ -95,8 +94,7 @@ class HrZonesView extends GetView<HrZonesController> {
                 left: TdSize.sp16,
                 right: TdSize.sp16,
                 bottom: TdSize.sp32,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
+                child: TdTap(
                   onTap: controller.dismissSaved,
                   child: TdToast(
                     icon: TdIcons.check,

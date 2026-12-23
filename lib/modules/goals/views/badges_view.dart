@@ -94,8 +94,7 @@ class BadgesView extends GetView<BadgesController> {
       children: [
         if (justEarned.isNotEmpty) const TdHandNote(BadgesCopy.noteJustEarned),
         if (controller.showToast && toast != null)
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          TdTap(
             onTap: controller.dismissToast,
             child: TdToast(
               icon: TdIcons.award,
@@ -386,8 +385,7 @@ class _TapTarget extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
-    behavior: HitTestBehavior.opaque,
+  Widget build(BuildContext context) => TdTap(
     onTap: onTap,
     child: child,
   );

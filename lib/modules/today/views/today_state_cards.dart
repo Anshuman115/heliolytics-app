@@ -74,8 +74,7 @@ class TodayNoticeStrip extends StatelessWidget {
                 ],
               ),
             ),
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
+            TdTap(
               onTap: onAction,
               child: Container(
                 padding: const EdgeInsets.symmetric(

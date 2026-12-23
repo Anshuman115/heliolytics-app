@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 
 /// A 42 x 26 switch with a 20 px knob.
 ///
@@ -19,8 +20,7 @@ class TdToggle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onChanged == null ? null : () => onChanged!(!value),
       child: Container(
         width: 42,

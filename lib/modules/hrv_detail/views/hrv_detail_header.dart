@@ -119,8 +119,7 @@ class _Day extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     final date = dayKeyToDate(dayKey);
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: Column(
         spacing: TdSize.sp4,
@@ -209,8 +208,7 @@ class HrvPeriodBar extends StatelessWidget {
         children: [
           for (final (index, label) in HrvDetailCopy.periods.indexed)
             Expanded(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
+              child: TdTap(
                 onTap: index == 0 ? null : () => _open(_periods[index - 1]),
                 child: Container(
                   height: TdSize.sp32,

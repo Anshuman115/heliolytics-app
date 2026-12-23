@@ -92,8 +92,7 @@ class EditWorkoutSheetHeader extends StatelessWidget {
             ),
           ),
         ),
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
+        TdTap(
           onTap: onTap,
           child: Icon(icon, size: 16, color: colors.mut),
         ),
@@ -589,8 +588,7 @@ class _SportPickerSheet extends StatelessWidget {
                 itemCount: sportCatalog.length,
                 itemBuilder: (context, index) {
                   final sport = sportCatalog[index];
-                  return GestureDetector(
-                    behavior: HitTestBehavior.opaque,
+                  return TdTap(
                     onTap: () => Navigator.of(context).pop(sport.id),
                     child: SizedBox(
                       height: 48,
@@ -645,8 +643,7 @@ class _AddRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: Container(
         height: 44,
@@ -1029,8 +1026,7 @@ class _InkActionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    final button = GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    final button = TdTap(
       onTap: disabled ? null : onTap,
       child: Container(
         width: double.infinity,

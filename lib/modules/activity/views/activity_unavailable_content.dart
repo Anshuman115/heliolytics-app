@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_hand_note.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/activity/controllers/activity_controller.dart';
 import 'package:heliolytics/modules/activity/views/activity_copy.dart';
@@ -77,8 +78,7 @@ class _BackPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onPressed,
       child: Container(
         padding: const EdgeInsets.symmetric(

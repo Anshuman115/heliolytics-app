@@ -37,8 +37,7 @@ class RecoveryView extends GetView<RecoveryController> {
             TdBackBar(
               title: _title,
               actions: [
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
+                TdTap(
                   onTap: () => Get.toNamed<void>(
                     Routes.recoveryContributors(controller.dayKey),
                   ),
@@ -381,8 +380,7 @@ class _ProblemBanner extends StatelessWidget {
               ],
             ),
           ),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          TdTap(
             onTap: onRetry,
             child: Container(
               padding: const EdgeInsets.symmetric(

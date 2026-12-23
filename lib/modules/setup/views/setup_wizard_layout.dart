@@ -177,8 +177,7 @@ class _WizardHeader extends StatelessWidget {
               children: [
                 // The 30 px button sits in a 48 px tap area, Android's minimum.
                 MergeSemantics(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
+                  child: TdTap(
                     onTap: back,
                     child: SizedBox(
                       width: 48,

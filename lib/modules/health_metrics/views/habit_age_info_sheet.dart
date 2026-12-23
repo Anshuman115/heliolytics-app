@@ -66,8 +66,7 @@ class HabitAgeInfoSheet extends StatelessWidget {
                           ),
                         ),
                       ),
-                      GestureDetector(
-                        behavior: HitTestBehavior.opaque,
+                      TdTap(
                         onTap: onClose,
                         child: Icon(TdIcons.x, size: 18, color: td.mut),
                       ),

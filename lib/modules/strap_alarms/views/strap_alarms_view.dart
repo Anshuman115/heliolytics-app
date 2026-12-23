@@ -105,8 +105,7 @@ class StrapAlarmsView extends GetView<StrapAlarmsController> {
                   left: TdSize.sp16 + TdSize.sp20,
                   right: TdSize.sp16 + TdSize.sp20,
                   bottom: 98,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
+                  child: TdTap(
                     onTap: controller.dismissSaved,
                     child: const SizedBox(
                       height: 46,
@@ -504,8 +503,7 @@ class _AlarmRow extends StatelessWidget {
     final off = !slot.enabled;
     return Opacity(
       opacity: dimmed ? 0.45 : 1,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      child: TdTap(
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: TdSize.sp12),
@@ -790,8 +788,7 @@ class _EditSheetState extends State<_EditSheet> {
                         ),
                       ),
                       const Spacer(),
-                      GestureDetector(
-                        behavior: HitTestBehavior.opaque,
+                      TdTap(
                         onTap: saving ? null : controller.closeAlarm,
                         child: Icon(TdIcons.x, size: 18, color: colors.mut),
                       ),
@@ -861,8 +858,7 @@ class _EditSheetState extends State<_EditSheet> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       for (var index = 0; index < 7; index++)
-                        GestureDetector(
-                          behavior: HitTestBehavior.opaque,
+                        TdTap(
                           onTap: saving
                               ? null
                               : () => setState(
@@ -946,8 +942,7 @@ class _EditSheetState extends State<_EditSheet> {
                     ],
                   ),
                   if (slot != null)
-                    GestureDetector(
-                      behavior: HitTestBehavior.opaque,
+                    TdTap(
                       onTap: saving ? null : () => unawaited(_delete(slot)),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -1008,8 +1003,7 @@ class _TimeWheel extends StatelessWidget {
       child: Column(
         children: [
           for (var index = 0; index < values.length; index++)
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
+            TdTap(
               onTap: () => onPick(values[index]),
               child: Container(
                 height: index == 1 ? 56 : 31,

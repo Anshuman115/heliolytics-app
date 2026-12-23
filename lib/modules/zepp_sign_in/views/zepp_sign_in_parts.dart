@@ -214,9 +214,8 @@ class ZeppFormCard extends StatelessWidget {
             icon: TdIcons.lock,
             enabled: enabled,
             error: wrongPassword,
-            trailing: GestureDetector(
+            trailing: TdTap(
               key: eyeKey,
-              behavior: HitTestBehavior.opaque,
               onTap: onToggleObscured,
               child: Icon(
                 obscured ? TdIcons.eye : TdIcons.eyeOff,
@@ -410,9 +409,8 @@ class ZeppDetailsCard extends StatelessWidget {
                       Flexible(
                         child: _valueText(colors, value, letterSpacing: 1),
                       ),
-                      GestureDetector(
+                      TdTap(
                         key: eyeKey,
-                        behavior: HitTestBehavior.opaque,
                         onTap: onToggleKey,
                         child: Icon(
                           revealed ? TdIcons.eyeOff : TdIcons.eye,

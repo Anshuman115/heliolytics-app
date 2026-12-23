@@ -49,8 +49,7 @@ class DataExportCustomSheet extends StatelessWidget {
     return Stack(
       children: [
         Positioned.fill(
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          child: TdTap(
             onTap: controller.closeCustomRange,
             child: Container(color: colors.ink.withValues(alpha: 0.45)),
           ),
@@ -194,8 +193,7 @@ class _DateField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.only(bottom: TdSize.sp6),

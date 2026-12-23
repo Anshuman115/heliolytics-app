@@ -70,8 +70,7 @@ class TodayPartialDayStrip extends StatelessWidget {
                 ],
               ),
             ),
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
+            TdTap(
               onTap: controller.showPartialDaySheet,
               child: Container(
                 padding: const EdgeInsets.symmetric(

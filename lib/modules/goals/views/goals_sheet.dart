@@ -229,8 +229,7 @@ class _GoalRow extends StatelessWidget {
         children: [
           Icon(_icon(kind), size: 20, color: colors.acx),
           Expanded(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
+            child: TdTap(
               onTap: () => controller.openEditor(kind),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -364,8 +363,7 @@ class _UseChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(
@@ -560,8 +558,7 @@ class _TypedField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: Container(
         height: 56,
@@ -658,8 +655,7 @@ class _BigStep extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: Container(
         width: 44,
@@ -810,8 +806,7 @@ class _Problem extends StatelessWidget {
               ],
             ),
           ),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          TdTap(
             onTap: controller.retrySave,
             child: Container(
               padding: const EdgeInsets.symmetric(

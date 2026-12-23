@@ -444,9 +444,8 @@ class _Row extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          GestureDetector(
+          TdTap(
             key: ValueKey('log-row-$key'),
-            behavior: HitTestBehavior.opaque,
             onTap: () => controller.toggleExpanded(record),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: TdSize.sp9),

@@ -7,6 +7,7 @@ import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/utils/display_format.dart';
 import 'package:heliolytics/core/widgets/components/td_card.dart';
 import 'package:heliolytics/core/widgets/components/td_pill.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/workout_session.dart';
 import 'package:heliolytics/modules/workouts/controllers/live_distance_controller.dart';
@@ -28,8 +29,7 @@ class LiveDistanceMapHint extends StatelessWidget {
       LiveDistanceState.offline => LiveDistanceCopy.mapTilesOffline,
       _ => LiveDistanceCopy.gpsFromPhone,
     };
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: controller.toggleMap,
       child: TdCard(
         height: 80,

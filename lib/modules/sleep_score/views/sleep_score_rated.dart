@@ -156,8 +156,7 @@ class _Factor extends StatelessWidget {
     final td = context.td;
     final rating = factor.rating;
     final meter = _MeterSpec.of(factor, controller.awakeThresholds);
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: () => controller.openDetail(factor.key),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

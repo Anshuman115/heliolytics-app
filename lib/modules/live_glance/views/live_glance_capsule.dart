@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/live_glance/controllers/live_glance_controller.dart';
 import 'package:heliolytics/modules/live_glance/views/live_glance_copy.dart';
@@ -114,8 +115,7 @@ class LiveGlanceCapsule extends GetView<LiveGlanceController> {
               ),
             ),
           ),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          TdTap(
             onTap: controller.pause,
             child: Container(
               width: _pauseSize,
@@ -346,8 +346,7 @@ class _CapsuleButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: Container(
         height: LiveGlanceCapsule._actionHeight,

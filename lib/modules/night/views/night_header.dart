@@ -46,8 +46,7 @@ class NightHeader extends StatelessWidget {
     return TdBackBar(
       title: NightCopy.title,
       actions: [
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
+        TdTap(
           onTap: () => _openAdjust(context),
           child: Container(
             width: TdSize.sp32,
@@ -65,8 +64,7 @@ class NightHeader extends StatelessWidget {
           ),
         ),
         if (hasSession)
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          TdTap(
             onTap: () => _openDelete(context),
             child: Container(
               width: TdSize.sp32,

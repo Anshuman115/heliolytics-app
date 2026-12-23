@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 
 /// Icon button variants: the raised card, the dark ink fill and the quiet
 /// well pill the auth key eye toggle draws.
@@ -16,6 +17,7 @@ class TdIconButton extends StatelessWidget {
     required this.icon,
     this.kind = IconButtonKind.card,
     this.onPressed,
+    this.label,
     this.size = 36,
     this.iconSize,
   });
@@ -23,6 +25,9 @@ class TdIconButton extends StatelessWidget {
   final IconData icon;
   final IconButtonKind kind;
   final VoidCallback? onPressed;
+
+  /// What a screen reader calls the button.
+  final String? label;
 
   /// The square's side; OpenPencil draws 36 except the 34 px eye toggle.
   final double size;
@@ -35,8 +40,8 @@ class TdIconButton extends StatelessWidget {
     final colors = context.td;
     final card = kind == IconButtonKind.card;
     final well = kind == IconButtonKind.well;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
+      label: label,
       onTap: onPressed,
       child: Container(
         width: size,

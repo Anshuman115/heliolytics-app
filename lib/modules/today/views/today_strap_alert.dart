@@ -134,8 +134,7 @@ class StrapAlertCard extends StatelessWidget {
         ),
       );
       if (!hasAlerts) return card;
-      return GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      return TdTap(
         onTap: controller.openSheet,
         child: card,
       );
@@ -322,8 +321,7 @@ class _AlertRow extends StatelessWidget {
     final state =
         StrapAlertController.stateForKind(alert.type) ??
         StrapAlertState.noneToday;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: SizedBox(
         height: _height,

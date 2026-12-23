@@ -6,6 +6,7 @@ import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/utils/formatters.dart';
 import 'package:heliolytics/core/widgets/components/td_skeleton.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/sleep_day.dart';
 import 'package:heliolytics/modules/today/controllers/today_controller.dart';
@@ -56,8 +57,7 @@ class TodaySleepSteps extends StatelessWidget {
         children: [
           if (showSleep)
             Expanded(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
+              child: TdTap(
                 onTap: onOpenSleep,
                 child: _SleepCard(
                   session: controller.mainSleep,
@@ -71,8 +71,7 @@ class TodaySleepSteps extends StatelessWidget {
             ),
           if (showSteps)
             Expanded(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
+              child: TdTap(
                 onTap: onOpenSteps,
                 child: _StepsCard(
                   bars: controller.stepBars,

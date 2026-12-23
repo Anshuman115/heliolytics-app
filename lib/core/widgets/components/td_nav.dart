@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 
 /// The three destinations of the bottom nav.
 enum NavTab { today, trends, you }
@@ -42,8 +43,7 @@ class TdNav extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           for (final tab in NavTab.values)
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
+            TdTap(
               onTap: onTap == null ? null : () => onTap!(tab),
               child: Container(
                 width: _tabWidth,

@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/body/controllers/body_controller.dart';
 
@@ -31,8 +32,7 @@ class BodyHeader extends StatelessWidget {
         child: Row(
         spacing: TdSize.sp10,
         children: [
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          TdTap(
             onTap: Get.back<void>,
             child: Container(
               width: 34,

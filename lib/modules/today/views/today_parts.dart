@@ -186,8 +186,7 @@ class TodayInkChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: Container(
         padding: roomy
@@ -349,8 +348,7 @@ class TodayActivityRow extends StatelessWidget {
     );
     final tap = onTap;
     if (tap == null) return row;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: tap,
       child: row,
     );
@@ -456,8 +454,7 @@ class TodayAllHiddenCard extends StatelessWidget {
                 style: todaySans(size: TdSize.fsLabel, color: td.mut),
               ),
               const SizedBox(height: TdSize.sp10),
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
+              TdTap(
                 onTap: onShowCards,
                 child: Container(
                   height: TdSize.sp40 + TdSize.sp8,

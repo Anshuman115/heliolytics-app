@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_card.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/heart_points_day.dart';
 import 'package:heliolytics/modules/health_metrics/controllers/heart_points_controller.dart';
@@ -88,8 +89,7 @@ class HeartPointsSourcesSheet extends StatelessWidget {
                     ),
                   ),
                 ),
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
+                TdTap(
                   onTap: controller.closeSources,
                   child: Container(
                     width: TdSize.sp32,
@@ -117,8 +117,7 @@ class HeartPointsSourcesSheet extends StatelessWidget {
             icon: TdIcons.calendarDays,
             label: HealthMetricsCopy.aimEveryWeek(controller.aim),
           ),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          TdTap(
             onTap: controller.closeSources,
             child: Container(
               height: 48,

@@ -66,8 +66,7 @@ class StressInfoSheet extends StatelessWidget {
                           height: 24 / TdSize.fsValue,
                         ),
                       ),
-                      GestureDetector(
-                        behavior: HitTestBehavior.opaque,
+                      TdTap(
                         onTap: onClose,
                         child: Container(
                           width: 30,

@@ -287,8 +287,7 @@ class _StyleCard extends StatelessWidget {
     required VoidCallback onTap,
   }) {
     final colors = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: Container(
         height: 28,
@@ -379,8 +378,7 @@ class _LengthRow extends StatelessWidget {
       CallBuzzLength.fifteen => 64.0,
       CallBuzzLength.untilAnswered => 70.0,
     };
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: SizedBox(
         height: 46,

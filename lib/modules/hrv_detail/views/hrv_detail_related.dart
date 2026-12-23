@@ -122,8 +122,7 @@ class _Row extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     final shown = value ?? HrvDetailCopy.emDash;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: Opacity(
         opacity: opacity,

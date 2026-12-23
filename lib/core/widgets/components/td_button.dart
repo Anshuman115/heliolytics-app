@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_spinning.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 
 /// Button variants: the accent primary and the quiet secondary.
@@ -63,8 +64,7 @@ class TdButton extends StatelessWidget {
     final content = disabled
         ? colors.dim
         : (primary ? colors.onac : colors.ink);
-    final button = GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    final button = TdTap(
       onTap: disabled || dimmed ? null : onPressed,
       child: Container(
         width: double.infinity,

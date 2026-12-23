@@ -7,6 +7,7 @@ import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_card.dart';
 import 'package:heliolytics/core/widgets/components/td_pill.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/services/sync/sync_kinds.dart';
 import 'package:heliolytics/modules/strap/controllers/strap_controller.dart';
@@ -196,8 +197,7 @@ class StrapBatteryHero extends StatelessWidget {
                       height: 14 / TdSize.fsCaption,
                     ),
                   ),
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
+                  TdTap(
                     onTap: () => Get.toNamed<void>(Routes.syncKinds),
                     child: Row(
                       spacing: TdSize.sp2,

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 
 /// The two fills of a round live control button.
 enum RoundControlFill { accent, ink }
@@ -39,8 +40,7 @@ class TdRoundControl extends StatelessWidget {
       RoundControlFill.accent => (colors.ac, colors.onac),
       RoundControlFill.ink => (colors.ink, colors.bg),
     };
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: SizedBox(
         width: 92,

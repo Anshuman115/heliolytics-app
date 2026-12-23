@@ -169,15 +169,13 @@ class SetupFieldState extends State<SetupField> {
     );
     final onTap = widget.onTap;
     if (onTap != null) {
-      return GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      return TdTap(
         onTap: onTap,
         child: IgnorePointer(child: field),
       );
     }
     return MergeSemantics(
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      child: TdTap(
         onTap: _focus.requestFocus,
         child: field,
       ),

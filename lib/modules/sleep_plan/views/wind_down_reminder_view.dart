@@ -269,8 +269,7 @@ class _BuzzRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: SizedBox(
         height: height,
@@ -379,8 +378,7 @@ class _LeadCard extends StatelessWidget {
               children: [
                 for (final lead in controller.leadOptionsMin)
                   Expanded(
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
+                    child: TdTap(
                       onTap: () => controller.setLeadMin(lead),
                       child: Container(
                         height: 32,

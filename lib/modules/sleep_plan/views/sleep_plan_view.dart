@@ -417,8 +417,7 @@ class _PlanRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: Container(
         height: pill == null ? 44 : 51,
@@ -592,8 +591,7 @@ class _DayChip extends StatelessWidget {
     return Semantics(
       button: true,
       toggled: on,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      child: TdTap(
         onTap: onTap,
         child: chip,
       ),
@@ -1104,8 +1102,7 @@ class _PrimaryButton extends StatelessWidget {
     final td = context.td;
     final background = fill ?? td.ac;
     final foreground = color ?? td.onac;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: Container(
         height: 48,

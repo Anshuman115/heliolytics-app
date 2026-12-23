@@ -77,6 +77,7 @@ import 'package:heliolytics/core/build_config.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/core/theme/td_theme.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/data/services/health/activities_service.dart';
 import 'package:heliolytics/data/services/health/check_ins_service.dart';
 import 'package:heliolytics/data/services/health/all_metrics_service.dart';
@@ -492,7 +493,7 @@ GetMaterialApp buildApp({required ThemeMode themeMode, Widget? home}) {
       textHeightBehavior: const TextHeightBehavior(
         leadingDistribution: TextLeadingDistribution.even,
       ),
-      child: child!,
+      child: TdTapScope(child: child!),
     ),
     theme: themes.light,
     darkTheme: themes.dark,

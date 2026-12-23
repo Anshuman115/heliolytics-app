@@ -8,6 +8,7 @@ import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/td_big_number.dart';
 import 'package:heliolytics/core/widgets/components/td_card.dart';
 import 'package:heliolytics/core/widgets/components/td_dot.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/trend_bands.dart';
 import 'package:heliolytics/data/models/trend_metric_summaries.dart';
@@ -421,9 +422,8 @@ class TrendPeriodNav extends StatelessWidget {
         if (!paged)
           const SizedBox(width: TdSize.sp26)
         else
-          GestureDetector(
+          TdTap(
             key: previousKey,
-            behavior: HitTestBehavior.opaque,
             onTap: onPrevious,
             child: Container(
               width: TdSize.sp26,
@@ -456,9 +456,8 @@ class TrendPeriodNav extends StatelessWidget {
         if (!paged)
           const SizedBox(width: TdSize.sp26)
         else
-          GestureDetector(
+          TdTap(
             key: nextKey,
-            behavior: HitTestBehavior.opaque,
             onTap: onNext,
             child: Container(
               width: TdSize.sp26,

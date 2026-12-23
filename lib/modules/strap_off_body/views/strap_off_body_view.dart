@@ -84,8 +84,7 @@ class StrapOffBodyView extends GetView<StrapOffBodyController> {
                 left: TdSize.sp16 + TdSize.sp20,
                 right: TdSize.sp16 + TdSize.sp20,
                 bottom: 24,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
+                child: TdTap(
                   onTap: controller.dismissSaved,
                   child: const SizedBox(
                     height: 46,
@@ -102,8 +101,7 @@ class StrapOffBodyView extends GetView<StrapOffBodyController> {
                 left: TdSize.sp16 + TdSize.sp20,
                 right: TdSize.sp16 + TdSize.sp20,
                 bottom: 24,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
+                child: TdTap(
                   onTap: controller.dismissSaved,
                   child: const SizedBox(
                     height: 46,
@@ -120,8 +118,7 @@ class StrapOffBodyView extends GetView<StrapOffBodyController> {
                 left: TdSize.sp16 + TdSize.sp20,
                 right: TdSize.sp16 + TdSize.sp20,
                 bottom: 24,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
+                child: TdTap(
                   onTap: controller.dismissSaved,
                   child: const SizedBox(
                     height: 46,

@@ -8,6 +8,7 @@ import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_card.dart';
 import 'package:heliolytics/core/widgets/components/td_pill.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/vo2_max_day.dart';
 import 'package:heliolytics/modules/health_metrics/controllers/vo2_max_controller.dart';
@@ -205,8 +206,7 @@ class Vo2MaxChartCard extends StatelessWidget {
             ],
           ),
           if (controller.sources.isNotEmpty)
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
+            TdTap(
               onTap: onSources,
               child: Container(
                 padding: const EdgeInsets.symmetric(vertical: TdSize.sp12),
@@ -506,8 +506,7 @@ class Vo2MaxSourcesSheet extends StatelessWidget {
                   color: td.ink,
                 ),
               ),
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
+              TdTap(
                 onTap: controller.closeSourceSheet,
                 child: Container(
                   width: TdSize.sp32,
@@ -536,8 +535,7 @@ class Vo2MaxSourcesSheet extends StatelessWidget {
           ),
           _label(context, TdIcons.heartPulse, Vo2MaxCopy.heartRateAgainstPace),
           _label(context, TdIcons.smartphone, Vo2MaxCopy.paceNeedsGps),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          TdTap(
             onTap: controller.closeSourceSheet,
             child: Container(
               height: 48,

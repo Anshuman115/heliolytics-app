@@ -7,6 +7,7 @@ import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/utils/sport_display.dart';
 import 'package:heliolytics/core/widgets/components/td_card.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/activity_metric.dart';
 import 'package:heliolytics/modules/all_workouts/controllers/all_workouts_controller.dart';
@@ -58,8 +59,7 @@ class _WorkoutRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     final id = activity.id;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: id == null
           ? null
           : () => Get.toNamed<void>(Routes.workoutSummary(id)),

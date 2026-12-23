@@ -712,8 +712,7 @@ class TrendsMetricInfoSheet extends StatelessWidget {
                       ),
                     ),
                     const Spacer(),
-                    GestureDetector(
-                      behavior: HitTestBehavior.opaque,
+                    TdTap(
                       onTap: controller.hideInfoSheet,
                       child: Container(
                         width: 32,

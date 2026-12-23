@@ -190,8 +190,7 @@ class DayHeroCaption extends StatelessWidget {
         ),
         if (chip != null) chip!,
         const Spacer(),
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
+        TdTap(
           onTap: onInfo,
           child: Icon(TdIcons.info, size: TdSize.sp14, color: colors.mut),
         ),

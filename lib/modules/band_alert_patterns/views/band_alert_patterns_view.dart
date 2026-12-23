@@ -12,6 +12,7 @@ import 'package:heliolytics/core/widgets/components/td_card.dart';
 import 'package:heliolytics/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/core/widgets/components/td_legend.dart';
 import 'package:heliolytics/core/widgets/components/td_pill.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/components/td_toast.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/core/widgets/td_screen.dart';
@@ -426,8 +427,7 @@ class _PairsCard extends StatelessWidget {
           ),
           for (var i = 0; i < controller.pairCount; i++)
             _PairRow(controller: controller, index: i),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          TdTap(
             onTap: dimmed ? null : controller.addPair,
             child: Container(
               height: 32,
@@ -506,8 +506,7 @@ class _PairRow extends StatelessWidget {
             label: BandAlertPatternsCopy.off,
           ),
         ),
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
+        TdTap(
           onTap: () => controller.removePair(index),
           child: Container(
             width: 24,

@@ -291,9 +291,8 @@ class _AlarmPicker extends StatelessWidget {
             ),
           ),
           for (final alarm in controller.alarms)
-            GestureDetector(
+            TdTap(
               key: ValueKey<String>('wake-alarm-${alarm.index}'),
-              behavior: HitTestBehavior.opaque,
               onTap: () => controller.select(alarm),
               child: SizedBox(
                 height: 36,

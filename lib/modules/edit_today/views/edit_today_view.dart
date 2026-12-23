@@ -112,8 +112,7 @@ class EditTodayView extends GetView<EditTodayController> {
 
   Widget _editRow(BuildContext context) => Align(
     alignment: Alignment.center,
-    child: GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    child: TdTap(
       onTap: controller.startEdit,
       child: Container(
         padding: const EdgeInsets.symmetric(
@@ -252,8 +251,7 @@ class EditTodayView extends GetView<EditTodayController> {
             style: _sans(TdSize.fsTitle, TdWeight.fwBold, td.ink),
           ),
         ),
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
+        TdTap(
           onTap: () {
             controller.cancel();
             onClose?.call();
@@ -487,8 +485,7 @@ class EditTodayView extends GetView<EditTodayController> {
     IconData? icon,
     required Color color,
     VoidCallback? onTap,
-  }) => GestureDetector(
-    behavior: HitTestBehavior.opaque,
+  }) => TdTap(
     onTap: onTap,
     child: Container(
       padding: const EdgeInsets.symmetric(
@@ -558,8 +555,7 @@ class EditTodayView extends GetView<EditTodayController> {
     Color? fill,
   }) {
     final td = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: Container(
         height: TdSize.sp40 + TdSize.sp4,

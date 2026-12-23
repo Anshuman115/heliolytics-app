@@ -60,8 +60,7 @@ class UploadQueueView extends GetView<UploadQueueController> {
               if (state == UploadQueueState.sent ||
                   (state == UploadQueueState.blocked &&
                       controller.sentNights.value != null))
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
+                TdTap(
                   onTap: controller.dismissSent,
                   child: TdToast(
                     icon: TdIcons.check,

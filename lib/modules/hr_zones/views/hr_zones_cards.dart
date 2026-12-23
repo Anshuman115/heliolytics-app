@@ -376,8 +376,7 @@ class HrZonesZoneRow extends StatelessWidget {
       _ => colors.ac,
     };
     final range = endBpm == null ? '$startBpm+' : '$startBpm\u2013$endBpm';
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: Container(
         height: 48,

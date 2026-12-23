@@ -13,6 +13,7 @@ import 'package:heliolytics/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/core/widgets/components/td_nav.dart';
 import 'package:heliolytics/core/widgets/components/td_pill.dart';
 import 'package:heliolytics/core/widgets/components/td_skeleton.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/components/td_top_bar.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/core/widgets/td_screen.dart';
@@ -131,8 +132,7 @@ class MetricSwitcher extends StatelessWidget {
     VoidCallback? onTap,
   ) {
     final td = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: Container(
         height: 31,
@@ -169,8 +169,7 @@ class _Arrow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: Container(
         width: TdSize.sp28,
@@ -244,8 +243,7 @@ class MetricPeriodControl extends StatelessWidget {
         color: isSelected ? td.card : td.mut,
       ),
     );
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: handler == null || isLocked ? null : () => handler(index),
       child: Container(
         height: TdSize.sp32,
@@ -890,8 +888,7 @@ class HealthMetricsBanner extends StatelessWidget {
             ),
           ),
           if (prominent)
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
+            TdTap(
               onTap: onRetry,
               child: Container(
                 padding: const EdgeInsets.symmetric(

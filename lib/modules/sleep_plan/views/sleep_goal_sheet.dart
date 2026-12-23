@@ -317,8 +317,7 @@ class _Wheel extends StatelessWidget {
       child: Column(
         children: [
           for (var index = 0; index < stops.length; index++)
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
+            TdTap(
               onTap: () => onStop(index),
               child: Container(
                 height: 40,

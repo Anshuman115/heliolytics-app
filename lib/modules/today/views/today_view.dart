@@ -112,8 +112,7 @@ class TodayView extends GetView<TodayController> {
   );
 
   /// Wraps [child] so a tap opens its page.
-  Widget _opens(Widget child, VoidCallback onTap) => GestureDetector(
-    behavior: HitTestBehavior.opaque,
+  Widget _opens(Widget child, VoidCallback onTap) => TdTap(
     onTap: onTap,
     child: child,
   );

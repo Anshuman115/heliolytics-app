@@ -542,8 +542,7 @@ class _CallPatternRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: () => Get.toNamed<void>(
         Routes.bandAlertCallPattern,
         arguments: PatternSlot.call,
@@ -642,8 +641,7 @@ class _AllowedAppsCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp10,
       children: [
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
+        TdTap(
           onTap: () => Get.toNamed<void>(Routes.allowedApps),
           child: TdCard(
             padding: const EdgeInsets.symmetric(
