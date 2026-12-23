@@ -277,6 +277,8 @@ class WorkoutSummaryController extends GetxController {
           !recorder.notSaved.value;
       return saving ? WorkoutSummaryState.saving : WorkoutSummaryState.notSaved;
     }
+    // Asked for by the user, so it shows over a saved or offline copy too.
+    if (loadInfoOpen.value) return WorkoutSummaryState.loadInfo;
     if (status.value == LoadStatus.failed) {
       return _connectivity.offline.value
           ? WorkoutSummaryState.offline
@@ -285,7 +287,6 @@ class WorkoutSummaryController extends GetxController {
     if (_connectivity.offline.value && loaded.id == _serverId) {
       return WorkoutSummaryState.offline;
     }
-    if (loadInfoOpen.value) return WorkoutSummaryState.loadInfo;
     if (timeToRecoverOpen.value) return WorkoutSummaryState.timeToRecover;
     if (loaded.avgHr == null && loaded.maxHr == null && loaded.zones.isEmpty) {
       return WorkoutSummaryState.noHrReadings;
@@ -432,6 +433,12 @@ class WorkoutSummaryController extends GetxController {
     if (recorder.clientId != localClientId) return;
     await recorder.retryUpload();
   }
+
+  /// True while a retry of the upload is running.
+  bool get retrying => _recorder?.retrying.value ?? false;
+
+  /// Why the newest retry failed, or null.
+  Object? get retryError => _recorder?.retryError.value;
 
   /// Opens the Load info sheet.
   void openLoadInfo() => loadInfoOpen.value = true;

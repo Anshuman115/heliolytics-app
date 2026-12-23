@@ -173,20 +173,6 @@ class LiveDistanceMapCard extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   _MapPanel(controller: controller),
-                  Container(
-                    width: 44,
-                    height: 44,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: colors.card,
-                      borderRadius: BorderRadius.circular(TdSize.rPill),
-                    ),
-                    child: Icon(
-                      TdIcons.locateFixed,
-                      size: 20,
-                      color: colors.ink,
-                    ),
-                  ),
                 ],
               ),
             ),

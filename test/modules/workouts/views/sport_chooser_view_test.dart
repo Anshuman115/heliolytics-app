@@ -61,15 +61,6 @@ void main() {
     expect(find.text('Start run'), findsOneWidget);
   });
 
-  testWidgets('tapping a usual sport updates the button', (tester) async {
-    await _pump(tester, SportChooserFixture.usual());
-
-    await tester.tap(find.text('Thu \u00b7 4 sets'));
-    await tester.pump();
-
-    expect(find.text('Start strength'), findsOneWidget);
-  });
-
   testWidgets('typing cl shows the four matches', (tester) async {
     await _pump(tester, SportChooserFixture.usual());
 

@@ -11,8 +11,10 @@ import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/sport.dart';
 import 'package:heliolytics/modules/workouts/controllers/sport_chooser_controller.dart';
 import 'package:heliolytics/modules/workouts/views/sport_chooser_copy.dart';
+import 'package:heliolytics/modules/workouts/views/sport_chooser_cta.dart';
 
-/// The usual sports: the big one with its last workout and two one-tap tiles.
+/// The usual sports: the big one with its last workout and two tiles, each
+/// opening Ready at once.
 class SportUsualCard extends StatelessWidget {
   const SportUsualCard({super.key, required this.controller});
 
@@ -76,7 +78,7 @@ class _MainUsual extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     return TdTap(
-      onTap: () => controller.select(item.sport),
+      onTap: () => _open(controller, item.sport),
       child: Row(
         spacing: TdSize.sp12,
         children: [
@@ -144,7 +146,7 @@ class _MiniUsual extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     return TdTap(
-      onTap: () => controller.select(item.sport),
+      onTap: () => _open(controller, item.sport),
       child: Container(
         height: 48,
         padding: const EdgeInsets.fromLTRB(
@@ -212,6 +214,12 @@ class _MiniUsual extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A usual row's chevron or play mark: choose it and open its Ready page.
+void _open(SportChooserController controller, Sport sport) {
+  controller.select(sport);
+  openReady(sport);
 }
 
 /// The weekday and summary OpenPencil puts under a usual sport.

@@ -99,7 +99,8 @@ void main() {
       await screen.controller.load();
       screen.controller.openEdgeSheet(2);
 
-      for (var i = 0; i < 5; i++) {
+      // One percent of 186 a step: 130, 132, 133, 135.
+      for (var i = 0; i < 3; i++) {
         screen.controller.stepEndsAt(1);
       }
       expect(screen.controller.draftEndBpm, 135);
@@ -123,6 +124,26 @@ void main() {
       expect(screen.controller.pageState, HrZonesPageState.saved);
     });
 
+    test('what a step shows is what is saved and shown again', () async {
+      final screen = HrZonesScreen(
+        profile: const HrZoneProfile(
+          maxHr: 190,
+          source: MaxHrSource.age,
+          fromServer: true,
+        ),
+      );
+      await screen.controller.load();
+      screen.controller.openEdgeSheet(2);
+      final before = screen.controller.draftStartBpm!;
+
+      screen.controller.stepStartsAt(1);
+      final shown = screen.controller.draftStartBpm!;
+      await screen.controller.saveEdgeDraft();
+
+      expect(shown, greaterThan(before));
+      expect(screen.controller.profile.value!.model.startBpm(2), shown);
+    });
+
     test('a 4xx keeps the draft and shows the server message', () async {
       final screen = HrZonesScreen(
         saveError: const ApiException(
@@ -142,7 +163,7 @@ void main() {
       expect(ok, isFalse);
       expect(screen.controller.pageState, HrZonesPageState.saveFailed);
       expect(screen.controller.editingZone.value, 3);
-      expect(screen.controller.draftStartBpm, 132);
+      expect(screen.controller.draftStartBpm, 133);
       expect(
         screen.controller.saveErrorMessage,
         'Zone starts must be at least 2 bpm apart',

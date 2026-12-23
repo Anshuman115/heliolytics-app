@@ -6,7 +6,6 @@ import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_card.dart';
 import 'package:heliolytics/core/widgets/components/td_dot.dart';
-import 'package:heliolytics/core/widgets/components/td_pill.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/workouts/views/live_distance_copy.dart';
 
@@ -40,9 +39,15 @@ class LiveDistanceFindingCard extends StatelessWidget {
                   height: 14 / TdSize.fsCaption,
                 ),
               ),
-              const TdPill(
-                label: LiveDistanceCopy.useSteps,
-                tone: PillTone.well,
+              Text(
+                LiveDistanceCopy.useSteps,
+                style: TextStyle(
+                  fontFamily: TdFont.fontSans,
+                  fontSize: TdSize.fsSm,
+                  fontWeight: TdWeight.fwRegular,
+                  color: colors.mut,
+                  height: 15 / TdSize.fsSm,
+                ),
               ),
             ],
           ),

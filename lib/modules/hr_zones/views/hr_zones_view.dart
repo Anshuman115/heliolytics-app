@@ -28,7 +28,15 @@ class HrZonesView extends GetView<HrZonesController> {
       final maxOpen = controller.maxSheetOpen.value;
       final resetOpen = controller.resetConfirmOpen.value;
       final overlay = edgeZone != null || maxOpen || resetOpen;
-      return Material(
+      final saving = controller.saving.value;
+      final VoidCallback? closeOverlay = saving
+          ? null
+          : edgeZone != null
+          ? controller.closeEdgeSheet
+          : maxOpen
+          ? controller.closeMaxSheet
+          : controller.cancelResetConfirm;
+      final page = Material(
         type: MaterialType.transparency,
         child: Stack(
           fit: StackFit.expand,
@@ -53,16 +61,7 @@ class HrZonesView extends GetView<HrZonesController> {
             if (overlay)
               Positioned.fill(
                 child: TdTap(
-                  onTap: () {
-                    if (controller.saving.value) return;
-                    if (edgeZone != null) {
-                      controller.closeEdgeSheet();
-                    } else if (maxOpen) {
-                      controller.closeMaxSheet();
-                    } else {
-                      controller.cancelResetConfirm();
-                    }
-                  },
+                  onTap: closeOverlay,
                   child: ColoredBox(
                     color: colors.ink.withValues(alpha: hrZonesScrimAlpha),
                   ),
@@ -94,18 +93,22 @@ class HrZonesView extends GetView<HrZonesController> {
                 left: TdSize.sp16,
                 right: TdSize.sp16,
                 bottom: TdSize.sp32,
-                child: TdTap(
-                  onTap: controller.dismissSaved,
-                  child: TdToast(
-                    icon: TdIcons.check,
-                    iconColor: colors.acx,
-                    label: HrZonesCopy.savedToast,
+                child: _DismissesAfter(
+                  onDismiss: controller.dismissSaved,
+                  child: TdTap(
+                    onTap: controller.dismissSaved,
+                    child: TdToast(
+                      icon: TdIcons.check,
+                      iconColor: colors.acx,
+                      label: HrZonesCopy.savedToast,
+                    ),
                   ),
                 ),
               ),
           ],
         ),
       );
+      return TdSheetScope(open: overlay, onClose: closeOverlay, child: page);
     });
   }
 
@@ -121,7 +124,17 @@ class HrZonesView extends GetView<HrZonesController> {
           profile: loaded,
           onSetMax: controller.openMaxSheet,
           onLearnAgain: () => unawaited(controller.learnAgain()),
+          learning: controller.learning.value,
         ),
+        // A failure with no sheet or dialog up is Learn it again's.
+        if (controller.saveFailed.value &&
+            controller.editingZone.value == null &&
+            !controller.maxSheetOpen.value &&
+            !controller.resetConfirmOpen.value)
+          HrZonesSaveFailedBanner(
+            message: controller.saveErrorMessage,
+            onRetry: () => unawaited(controller.learnAgain()),
+          ),
         HrZonesZonesCard(
           model: loaded.model,
           startsPct: loaded.zoneStartsPct,
@@ -319,4 +332,36 @@ class _HrZonesLoadError extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Hides the saved toast a few seconds after it shows.
+class _DismissesAfter extends StatefulWidget {
+  const _DismissesAfter({required this.onDismiss, required this.child});
+
+  static const Duration delay = Duration(seconds: 4);
+
+  final VoidCallback onDismiss;
+  final Widget child;
+
+  @override
+  State<_DismissesAfter> createState() => _DismissesAfterState();
+}
+
+class _DismissesAfterState extends State<_DismissesAfter> {
+  late final Timer _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer(_DismissesAfter.delay, widget.onDismiss);
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

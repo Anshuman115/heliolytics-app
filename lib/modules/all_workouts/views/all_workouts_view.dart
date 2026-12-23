@@ -70,7 +70,11 @@ class AllWorkoutsView extends GetView<AllWorkoutsController> {
         AllWorkoutsHero(controller: controller),
         AllWorkoutsFilters(controller: controller),
         if (state == AllWorkoutsState.empty)
-          AllWorkoutsEmpty(onStart: _startWorkout, onAdd: _addWorkout)
+          AllWorkoutsEmpty(
+            title: AllWorkoutsCopy.emptyTitle(controller.filter.value),
+            onStart: _startWorkout,
+            onAdd: _addWorkout,
+          )
         else
           AllWorkoutsList(controller: controller),
       ],

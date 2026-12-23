@@ -213,7 +213,9 @@ class EditWorkoutTrimFacts extends StatelessWidget {
   final EditWorkoutController controller;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Obx(_facts);
+
+  Widget _facts() {
     final recordedStart = controller.recordedStart.value;
     final recordedEnd = controller.recordedEnd.value;
     final start = controller.start.value;
@@ -365,7 +367,9 @@ class EditWorkoutTrimHint extends StatelessWidget {
   final EditWorkoutController controller;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Obx(() => _hint(context));
+
+  Widget _hint(BuildContext context) {
     if (controller.dragging.value == null) {
       return Text(
         EditWorkoutCopy.dragHint,
@@ -903,18 +907,32 @@ class EditWorkoutSavedToast extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
+    final undoing = controller.undoing.value;
+    final failed = controller.undoFailed.value;
+    Widget pill(String label, VoidCallback onTap) => TdPill(
+      label: label,
+      fillColor: colors.bg,
+      labelColor: colors.ink,
+      onTap: onTap,
+    );
     return TdToast(
-      icon: TdIcons.check,
+      icon: failed ? TdIcons.triangleAlert : TdIcons.check,
       iconColor: colors.acx,
-      label: controller.savedMessage.value ?? '',
-      action: controller.canUndo
-          ? TdPill(
-              label: EditWorkoutCopy.undo,
-              fillColor: colors.bg,
-              labelColor: colors.ink,
-              onTap: onUndo,
+      label: undoing
+          ? EditWorkoutCopy.undoing
+          : (failed
+                ? EditWorkoutCopy.couldNotUndo
+                : controller.savedMessage.value ?? ''),
+      action: failed && !undoing
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: TdSize.sp8,
+              children: [
+                pill(EditWorkoutCopy.retry, onUndo),
+                pill(EditWorkoutCopy.close, controller.close),
+              ],
             )
-          : null,
+          : (controller.canUndo ? pill(EditWorkoutCopy.undo, onUndo) : null),
     );
   }
 }

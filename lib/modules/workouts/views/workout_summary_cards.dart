@@ -1,6 +1,9 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
@@ -16,6 +19,7 @@ import 'package:heliolytics/modules/workouts/views/workout_summary_charts.dart';
 import 'package:heliolytics/modules/workouts/views/workout_summary_copy.dart';
 import 'package:heliolytics/modules/workouts/views/workout_summary_hero.dart';
 import 'package:heliolytics/modules/workouts/views/workout_summary_parts.dart';
+import 'package:heliolytics/routes/app_routes.dart';
 
 /// The calories tile: an estimate carries `~380` over `est.`.
 WorkoutStat _kcalStat(WorkoutSummaryController controller) => WorkoutStat(
@@ -66,7 +70,13 @@ class WorkoutSummaryContent extends StatelessWidget {
         if (state == WorkoutSummaryState.saving ||
             state == WorkoutSummaryState.notSaved) ...[
           if (state == WorkoutSummaryState.notSaved)
-            WorkoutNotSavedBanner(onRetry: controller.retryUpload),
+            Obx(
+              () => WorkoutNotSavedBanner(
+                onRetry: controller.retryUpload,
+                retrying: controller.retrying,
+                error: controller.retryError,
+              ),
+            ),
           WorkoutSummaryHeader(
             title: controller.sportName,
             span: _span(controller),
@@ -272,10 +282,7 @@ class WorkoutDropCard extends StatelessWidget {
     return WorkoutCard(
       gap: TdSize.sp6,
       children: [
-        const WorkoutCardHead(
-          caption: WorkoutSummaryCopy.heartRateDrop,
-          trailing: WorkoutInfoButton(),
-        ),
+        const WorkoutCardHead(caption: WorkoutSummaryCopy.heartRateDrop),
         if (drop == null)
           const WorkoutPlaceholder(
             icon: TdIcons.heartOff,
@@ -390,14 +397,14 @@ class WorkoutLoadCard extends StatelessWidget {
     final load = controller.trainingLoad;
     final usual = controller.loadUsual;
     if (load == null) {
-      return const WorkoutCard(
+      return WorkoutCard(
         gap: TdSize.sp6,
         children: [
           WorkoutCardHead(
             caption: WorkoutSummaryCopy.load,
-            trailing: WorkoutInfoButton(),
+            trailing: WorkoutInfoButton(onTap: controller.openLoadInfo),
           ),
-          WorkoutPlaceholder(
+          const WorkoutPlaceholder(
             icon: TdIcons.heartOff,
             text: WorkoutSummaryCopy.notEnoughHeartRate,
           ),
@@ -558,9 +565,12 @@ class WorkoutZonesCard extends StatelessWidget {
     return WorkoutCard(
       gap: TdSize.sp5,
       children: [
-        const WorkoutCardHead(
+        WorkoutCardHead(
           caption: WorkoutSummaryCopy.timeInZones,
-          trailing: WorkoutLink(label: WorkoutSummaryCopy.editZones),
+          trailing: WorkoutLink(
+            label: WorkoutSummaryCopy.editZones,
+            onTap: () => unawaited(Get.toNamed<void>(Routes.hrZones)),
+          ),
         ),
         for (var zone = 5; zone >= 1; zone--)
           _ZoneRow(zone: zone, seconds: byZone[zone] ?? 0, highest: highest),

@@ -8,6 +8,7 @@ import 'package:get/get.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_pill.dart';
+import 'package:heliolytics/core/widgets/components/td_sheet_scope.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/core/widgets/td_screen.dart';
 import 'package:heliolytics/data/models/workout_session.dart';
@@ -36,7 +37,8 @@ class LiveModesView extends GetView<LiveModesController> {
   Widget _body() {
     final paused = controller.sessionState == WorkoutSessionState.paused;
     // The sheet sits outside TdScreen's Scaffold: the Material gives its text the theme's style instead of the debug underline.
-    return Material(
+    final ending = controller.endAsked.value;
+    final page = Material(
       type: MaterialType.transparency,
       child: Stack(
         children: [
@@ -49,7 +51,7 @@ class LiveModesView extends GetView<LiveModesController> {
             ),
             child: _page(paused),
           ),
-          if (controller.endAsked.value)
+          if (ending)
             WorkoutStopSheet.end(
               sportName: controller.sport.name,
               elapsedSec: controller.elapsedSec ?? 0,
@@ -59,6 +61,11 @@ class LiveModesView extends GetView<LiveModesController> {
             ),
         ],
       ),
+    );
+    return TdSheetScope(
+      open: ending,
+      onClose: controller.keepGoing,
+      child: page,
     );
   }
 

@@ -5,6 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/components.dart';
+import 'package:heliolytics/core/widgets/td_icons.dart';
+import 'package:heliolytics/data/models/workout_setup.dart';
 import 'package:heliolytics/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/modules/workouts/views/live_distance_view.dart';
 
@@ -199,7 +202,7 @@ void main() {
       ),
     );
 
-    expect(find.text('AUTO-PAUSED'), findsOneWidget);
+    expect(find.text('STANDING STILL'), findsOneWidget);
     expect(find.text('Looks like you stopped'), findsOneWidget);
     expect(find.text('STILL FOR'), findsOneWidget);
     expect(find.text('8:02'), findsOneWidget);
@@ -246,6 +249,11 @@ void main() {
     expect(find.text('DISTANCE WAITS FOR GPS'), findsOneWidget);
     expect(find.text('FINDING GPS'), findsOneWidget);
     expect(find.text('Use steps'), findsOneWidget);
+    // Nothing to tap, so it is not drawn as a button.
+    expect(
+      find.ancestor(of: find.text('Use steps'), matching: find.byType(TdPill)),
+      findsNothing,
+    );
     expect(find.text('Phone near open sky'), findsOneWidget);
     expect(find.text('almost there'), findsOneWidget);
     expect(find.text('0:42'), findsWidgets);
@@ -297,5 +305,64 @@ void main() {
     expect(find.text('Turn on'), findsOneWidget);
     expect(find.text("phone can't see you"), findsOneWidget);
     expect(find.text('Strap 84% · no location'), findsOneWidget);
+  });
+
+  testWidgets('the route opens while paused', (tester) async {
+    await _pump(
+      tester,
+      LiveDistanceFixture.create(),
+      setup: (fixture) => fixture.controller.pause(),
+    );
+
+    await tester.tap(find.text('Route'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Route only'), findsOneWidget);
+    // The painted route has nothing to recentre.
+    expect(find.byIcon(TdIcons.locateFixed), findsNothing);
+  });
+
+  testWidgets('Outdoor off draws no route card', (tester) async {
+    await _pump(
+      tester,
+      LiveDistanceFixture.create(setup: const WorkoutSetup(outdoor: false)),
+    );
+
+    expect(find.text('GPS from your phone'), findsNothing);
+  });
+
+  testWidgets('a failed Retry says why', (tester) async {
+    await _pump(tester, LiveDistanceFixture.create(uploadFails: true));
+    expect(find.text('Still recording'), findsOneWidget);
+
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+
+    expect(find.text("Can't reach the server"), findsOneWidget);
+  });
+
+  testWidgets('back closes the end question, not the page', (tester) async {
+    final fixture = LiveDistanceFixture.create();
+    await _pump(tester, fixture);
+    await tester.tap(find.text('Stop'));
+    await tester.pumpAndSettle();
+    expect(fixture.controller.endAsked.value, isTrue);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(fixture.controller.endAsked.value, isFalse);
+    expect(find.byType(LiveDistanceView), findsOneWidget);
+  });
+
+  testWidgets('a refused strap says why there is no heart rate', (tester) async {
+    final fixture = LiveDistanceFixture.create();
+    await _pump(tester, fixture);
+
+    fixture.live.value = const LiveHrState(errorMessage: 'Strap busy syncing');
+    await tester.pumpAndSettle();
+
+    expect(find.text('No heart rate'), findsOneWidget);
+    expect(find.text('Strap busy syncing'), findsOneWidget);
   });
 }

@@ -5,6 +5,7 @@ abstract final class HrZonesCopy {
   static const String bpm = 'bpm';
   static const String setMax = 'Set max';
   static const String learnAgain = 'Learn it again';
+  static const String learning = 'Learning\u2026';
 
   static const String zonesCaption = 'ZONES';
   static const String tapToMoveEdges = 'Tap to move edges';

@@ -26,6 +26,7 @@ abstract final class LiveModesCopy {
   static const String strapNotConnected = 'Strap not connected';
   static const String recordingGoesOn = 'Recording goes on';
   static const String retry = 'Retry';
+  static const String connecting = 'Connecting\u2026';
   static const String heartRatePaused = 'HEART RATE PAUSED';
   static const String missedMinutes = 'Missed minutes sync from strap';
 

@@ -14,6 +14,7 @@ import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/data/services/workouts/workout_location_permission.dart';
+import 'package:heliolytics/data/services/workouts/strap_release.dart';
 import 'package:heliolytics/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/data/services/workouts/workout_setup_storage.dart';
 import 'package:heliolytics/routes/app_routes.dart';
@@ -121,7 +122,9 @@ class LiveDistanceController extends GetxController {
   final tick = 0.obs;
 
   Worker? _liveWorker;
+  Worker? _strapWorker;
   Worker? _endWorker;
+  Worker? _positionWorker;
   int? _bpmBeforePause;
 
   /// The workout this page shows while it has not ended it itself.
@@ -131,7 +134,13 @@ class LiveDistanceController extends GetxController {
   void onInit() {
     super.onInit();
     _liveWorker = ever(_liveHr.state, (value) => live.value = value);
+    _strapWorker = onStrapReleased(_band, () {
+      if (!isClosed) unawaited(startLive());
+    });
     _endWorker = ever(_recorder.recording, _onRecording);
+    _positionWorker = ever(_recorder.positionFailed, (failed) {
+      if (failed) unawaited(_loadLocationPermission());
+    });
     // Built lazily inside a build: wait for it to finish before the strap
     // state writes that notify other widgets.
     unawaited(
@@ -145,7 +154,9 @@ class LiveDistanceController extends GetxController {
   @override
   void onClose() {
     _liveWorker?.dispose();
+    _strapWorker?.dispose();
     _endWorker?.dispose();
+    _positionWorker?.dispose();
     // A running workout keeps its strap heart rate after the page closes.
     if (!_recorder.isRunning) unawaited(_liveHr.stopMonitoring());
     super.onClose();
@@ -255,6 +266,10 @@ class LiveDistanceController extends GetxController {
 
   int? get steps => session?.steps;
 
+  /// Why the strap sends no heart rate, or null while it does or may yet.
+  String? get heartRateReason =>
+      live.value.isMonitoring ? null : live.value.errorMessage;
+
   /// The newest strap heart rate, kept after it ages.
   int? get bpm => live.value.bpm;
 
@@ -270,9 +285,11 @@ class LiveDistanceController extends GetxController {
 
   bool get findingGps => _recorder.current?.findingGps ?? false;
 
+  /// True when this workout records a route: a GPS sport with Outdoor on.
+  bool get usesRoute => sport.gps && setup.value.outdoor;
+
   /// True when the sport records a route and location permission is denied.
-  bool get locationOff =>
-      sport.gps && setup.value.outdoor && !locationGranted.value;
+  bool get locationOff => usesRoute && !locationGranted.value;
 
   /// True when the latest fix is worse than [weakAccuracyM].
   bool get gpsWeak => _recorder.weakFix;
@@ -382,6 +399,21 @@ class LiveDistanceController extends GetxController {
 
   void toggleMap() => mapOpen.value = !mapOpen.value;
 
+  /// True while a retry of a failed upload is running.
+  bool get retrying => _recorder.retrying.value;
+
+  /// Why the newest retry failed, or null.
+  Object? get retryError => _recorder.retryError.value;
+
+  /// Reads location again after the user may have changed it in settings, and
+  /// starts GPS when it is on again.
+  Future<void> recheckLocation() async {
+    await _loadLocationPermission();
+    if (!isClosed && locationGranted.value) {
+      await _recorder.startGpsTracking();
+    }
+  }
+
   /// Requests the location permission the recording needs and starts the GPS
   /// source once it is granted.
   Future<void> requestLocation() async {
@@ -463,12 +495,12 @@ class LiveDistanceController extends GetxController {
     }
   }
 
-  static const WorkoutLocationPermission _locationPermission =
+  static const PlatformWorkoutLocationPermission _locationPermission =
       PlatformWorkoutLocationPermission();
 
   static Future<bool> _defaultLocationAllowed() =>
-      _locationPermission.isAllowed();
+      _locationPermission.isUsable();
 
   static Future<bool> _defaultRequestLocationPermission() =>
-      _locationPermission.request();
+      _locationPermission.turnOn();
 }

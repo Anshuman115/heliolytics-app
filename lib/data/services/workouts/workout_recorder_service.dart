@@ -282,6 +282,18 @@ class WorkoutRecorderService extends GetxService {
   /// True while the server holds an older copy than the phone.
   final RxBool notSaved = false.obs;
 
+  /// True while a retry the user asked for is uploading.
+  final RxBool retrying = false.obs;
+
+  /// Why the newest [retryUpload] failed; null while one runs and once one
+  /// lands.
+  final Rxn<Object> retryError = Rxn<Object>();
+  Object? _uploadError;
+
+  /// True after the GPS stream failed, as when the phone's Location is turned
+  /// off. The next [startGpsTracking] opens a new stream.
+  final RxBool positionFailed = false.obs;
+
   /// True once the user kept the workout going after the still question, so
   /// every live screen stops asking. Cleared by the next [start].
   final RxBool stillDismissed = false.obs;
@@ -536,8 +548,12 @@ class WorkoutRecorderService extends GetxService {
     final generation = _sensorGeneration;
     try {
       _positionSub = _positionSource.positions().listen(
-        (position) => unawaited(_onPosition(position, generation, clientId)),
+        (position) {
+          positionFailed.value = false;
+          unawaited(_onPosition(position, generation, clientId));
+        },
         onError: (Object error, StackTrace stack) {
+          if (generation == _sensorGeneration) positionFailed.value = true;
           AppLogger.instance.log(
             'Workout location stream failed',
             tag: 'workouts',
@@ -596,6 +612,7 @@ class WorkoutRecorderService extends GetxService {
     _sensorGeneration++;
     final position = _positionSub;
     _positionSub = null;
+    positionFailed.value = false;
     final steps = _stepSub;
     _stepSub = null;
     await position?.cancel();
@@ -632,6 +649,13 @@ class WorkoutRecorderService extends GetxService {
     }
     if (value.session.gps.isEmpty && value.gpsAccuracyM == null) {
       _setFinding(value, true);
+    }
+    if (positionFailed.value) {
+      final failed = _positionSub;
+      _positionSub = null;
+      positionFailed.value = false;
+      await failed?.cancel();
+      if (!_isRecording(clientId)) return;
     }
     _listenPositions();
   }
@@ -889,8 +913,19 @@ class WorkoutRecorderService extends GetxService {
     await _upload(value.clientId, value.session, _revision, current: true);
   }
 
-  /// Sends the current session again after a failed upload.
-  Future<void> retryUpload() => push();
+  /// Sends the current session again after a failed upload. Calls while one
+  /// is running do nothing; [retryError] says why it failed.
+  Future<void> retryUpload() async {
+    if (retrying.value) return;
+    retrying.value = true;
+    retryError.value = null;
+    try {
+      await push();
+      if (notSaved.value) retryError.value = _uploadError;
+    } finally {
+      retrying.value = false;
+    }
+  }
 
   /// Restores the workout that was running when the app was killed and sends
   /// every workout the server does not have yet. Call it once at startup.
@@ -1004,6 +1039,7 @@ class WorkoutRecorderService extends GetxService {
         landed.value = (clientId: clientId, serverId: serverId);
       }
     } catch (error) {
+      _uploadError = error;
       // Another workout may have started while this one uploaded.
       if (current && this.clientId == clientId) notSaved.value = true;
       AppLogger.instance.log(

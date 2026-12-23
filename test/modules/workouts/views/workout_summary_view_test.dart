@@ -2,13 +2,16 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:heliolytics/core/theme/td_theme.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/activity_detail.dart';
 import 'package:heliolytics/modules/workouts/views/workout_summary_states.dart';
 import 'package:heliolytics/modules/workouts/views/workout_summary_view.dart';
+import 'package:heliolytics/routes/app_routes.dart';
 
 import '../../../core/support/component_harness.dart';
 import '../../../support/display_prefs.dart';
@@ -395,7 +398,36 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Not saved yet'), findsOneWidget);
+    expect(find.text("Can't reach the server"), findsOneWidget);
     expect(find.text('6.0'), findsOneWidget);
     verifyNever(() => scene.harness.readActivities.fetchDetail(any()));
+  });
+
+  testWidgets('Edit zones opens the Heart zones page', (tester) async {
+    WorkoutSummaryScene.run().put();
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 760);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: tdTheme(TdMode.light, TdDayState.on),
+        home: const WorkoutSummaryView(),
+        getPages: [
+          GetPage<void>(
+            name: Routes.hrZones,
+            page: () => const Text('zones stub'),
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byIcon(TdIcons.share2), findsNothing);
+
+    await tester.ensureVisible(find.text('Edit zones'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit zones'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('zones stub'), findsOneWidget);
   });
 }

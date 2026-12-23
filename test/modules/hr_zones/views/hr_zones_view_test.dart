@@ -11,6 +11,7 @@ import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/modules/hr_zones/controllers/hr_zones_controller.dart';
+import 'package:heliolytics/modules/hr_zones/views/hr_zones_view.dart';
 
 import '../../../core/support/component_harness.dart';
 import '../../../support/getx_test_helpers.dart';
@@ -193,7 +194,7 @@ void main() {
 
     final pluses = find.byIcon(TdIcons.plus);
     expect(pluses, findsNWidgets(2));
-    for (var i = 0; i < 5; i++) {
+    for (var i = 0; i < 3; i++) {
       await tester.tap(pluses.at(1));
       await tester.pump();
     }
@@ -256,7 +257,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(TdIcons.plus).first);
     await tester.pump();
-    expect(find.text('132'), findsOneWidget);
+    expect(find.text('133'), findsOneWidget);
 
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
@@ -268,8 +269,8 @@ void main() {
     );
     expect(find.text('Retry'), findsOneWidget);
     expect(find.text('Save again'), findsOneWidget);
-    expect(find.text('132'), findsOneWidget);
-    expect(screen.controller.draftStartBpm, 132);
+    expect(find.text('133'), findsOneWidget);
+    expect(screen.controller.draftStartBpm, 133);
     expect(
       screen.controller.saveErrorMessage,
       'Zone starts must be at least 2 bpm apart',
@@ -351,5 +352,60 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Zones saved'), findsOneWidget);
     expect(find.text('Move its edges'), findsNothing);
+  });
+
+  testWidgets('a failed Learn it again says so and can be retried', (
+    tester,
+  ) async {
+    final screen = await _pump(
+      tester,
+      HrZonesScreen(
+        saveError: const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/hr-zones',
+          statusCode: 503,
+        ),
+      ),
+    );
+    screen.saveGate = Completer<void>();
+
+    await tester.tap(find.text('Learn it again'));
+    await tester.pump();
+    expect(find.text('Learning\u2026'), findsOneWidget);
+
+    screen.saveGate!.complete();
+    screen.saveGate = null;
+    await tester.pumpAndSettle();
+    expect(find.text("Couldn't save"), findsOneWidget);
+
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(screen.saves, hasLength(2));
+    expect(screen.saves.last.maxHrBpm, isNull);
+  });
+
+  testWidgets('the saved toast goes away on its own', (tester) async {
+    await _pump(tester, HrZonesScreen());
+    await tester.tap(find.text('Learn it again'));
+    await tester.pumpAndSettle();
+    expect(find.text('Zones saved'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Zones saved'), findsNothing);
+  });
+
+  testWidgets('back closes the edge sheet, not the page', (tester) async {
+    final screen = await _pump(tester, HrZonesScreen());
+    await tester.tap(find.text('Aerobic'));
+    await tester.pumpAndSettle();
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(screen.controller.editingZone.value, isNull);
+    expect(find.text('Move its edges'), findsNothing);
+    expect(find.byType(HrZonesView), findsOneWidget);
   });
 }

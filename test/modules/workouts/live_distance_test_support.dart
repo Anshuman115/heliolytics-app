@@ -11,6 +11,7 @@ import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/health/hr_zones_service.dart';
 import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
+import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/data/services/workouts/workout_session_service.dart';
@@ -253,6 +254,7 @@ class FakeWorkoutPositionSource implements WorkoutPositionSource {
   Future<void> stop() async {}
 
   void add(WorkoutPosition position) => _controller.add(position);
+  void fail(Object error) => _controller.addError(error);
 
   Future<void> dispose() => _controller.close();
 }
@@ -339,6 +341,7 @@ class LiveDistanceFixture {
     final liveHr = MockLiveHrService();
     final uploader = MockWorkoutSessionService();
     final band = MockBandSessionService();
+    when(() => band.snapshot).thenReturn(const BandSessionSnapshot().obs);
     final setupStorage = MockWorkoutSetupStorage();
     final connectivity = MockConnectivityState();
     final notes = MockNotesService();

@@ -99,8 +99,10 @@ class AllWorkoutsEmpty extends StatelessWidget {
     super.key,
     required this.onStart,
     required this.onAdd,
+    required this.title,
   });
 
+  final String title;
   final VoidCallback onStart;
   final VoidCallback onAdd;
 
@@ -135,7 +137,7 @@ class AllWorkoutsEmpty extends StatelessWidget {
                 ),
               ),
               Text(
-                AllWorkoutsCopy.emptyTitle,
+                title,
                 style: TextStyle(
                   fontFamily: TdFont.fontHand,
                   fontSize: TdSize.fsHand,

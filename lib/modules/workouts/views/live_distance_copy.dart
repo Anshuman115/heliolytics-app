@@ -1,5 +1,6 @@
 import 'package:heliolytics/core/utils/display_format.dart';
 import 'package:heliolytics/core/utils/formatters.dart';
+import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/workouts/workout_track_math.dart';
 import 'package:heliolytics/modules/workouts/controllers/live_distance_controller.dart';
 
@@ -10,7 +11,7 @@ abstract final class LiveDistanceCopy {
 
   static const String rec = 'REC';
   static const String pausedChip = 'PAUSED';
-  static const String autoPausedChip = 'AUTO-PAUSED';
+  static const String autoPausedChip = 'STANDING STILL';
   static const String starting = 'STARTING';
 
   static const String paceNow = 'PACE NOW';
@@ -43,6 +44,14 @@ abstract final class LiveDistanceCopy {
   static const String notSavedTitle = 'Not saved yet';
   static const String notSavedBody = 'Still recording';
   static const String retry = 'Retry';
+  static const String saving = 'Saving\u2026';
+  static const String noHeartRateTitle = 'No heart rate';
+
+  /// The not saved line after a retry failed.
+  static String retryFailed(Object error) =>
+      error is ApiException && error.statusCode != null
+      ? "The server didn't take it"
+      : "Can't reach the server";
   static const String locationOffTitle = 'Location is off';
   static const String locationOffBody = 'Distance from steps';
   static const String turnOn = 'Turn on';

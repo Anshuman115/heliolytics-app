@@ -140,6 +140,18 @@ void main() {
       expect(harness.controller.liveBpm, isNull);
       expect(harness.controller.zone, isNull);
     });
+
+    test('Retry restarts a stale run', () async {
+      final harness = await _loaded(phase: LiveHrPhase.stale);
+      clearInteractions(harness.liveHr);
+
+      await harness.controller.retryLive();
+
+      verifyInOrder([
+        () => harness.liveHr.stopMonitoring(),
+        () => harness.liveHr.startMonitoring(),
+      ]);
+    });
   });
 
   group('stop', () {

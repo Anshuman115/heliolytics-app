@@ -240,6 +240,17 @@ void main() {
     expect(find.text('RECORDED \u00b7 30 DAYS'), findsOneWidget);
   });
 
+  testWidgets('a sport with no rows says so, not that there are none at all', (
+    tester,
+  ) async {
+    await _pump(tester, activities: MockAllWorkoutsActivities());
+
+    await tester.tap(find.text('Yoga'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('No yoga in 30 days'), findsOneWidget);
+  });
+
   testWidgets('empty draws the empty card and opens the sport chooser', (
     tester,
   ) async {

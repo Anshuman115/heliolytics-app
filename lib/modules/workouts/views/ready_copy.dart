@@ -30,6 +30,17 @@ abstract final class ReadyCopy {
   static const String lastTimeFailed = "Last time didn't load";
   static const String lastTimeFailedSub = 'You can still start';
   static const String retry = 'Retry';
+  static const String connecting = 'Connecting\u2026';
+  static const String endRunningBody = 'It is saved before the new one starts.';
+  static const String goToWorkout = 'Go to workout';
+  static const String endIt = 'End it';
+
+  static String endRunningTitle(Sport running) {
+    final name = running.name == running.name.toUpperCase()
+        ? running.name
+        : running.name.toLowerCase();
+    return 'End your $name?';
+  }
   static const String offline = "You're offline";
   static const String offlineSub = 'Saved on phone, uploads later';
   static const String locationOffTitle = 'Location is off';

@@ -73,6 +73,24 @@ void main() {
   setUpAll(() => registerFallbackValue(liveFallbackSession()));
 
   group('GPS fixes', () {
+    test('a failed stream is reported and opened again on request', () async {
+      final rig = _Rig();
+      await rig.recorder.start('run');
+      expect(rig.positions.positionSubscriptions, 1);
+
+      rig.positions.fail(StateError('location off'));
+      await _flush();
+      expect(rig.recorder.positionFailed.value, isTrue);
+      expect(rig.recorder.isRunning, isTrue);
+
+      await rig.recorder.startGpsTracking();
+      expect(rig.positions.positionSubscriptions, 2);
+      expect(rig.recorder.positionFailed.value, isFalse);
+
+      await rig.feedPosition(const Duration(seconds: 5), 12.9710, 77.5940);
+      expect(rig.recorder.session?.gps, hasLength(1));
+    });
+
     test('a fed position track records distance, pace and route points', () async {
       final rig = _Rig();
       await rig.recorder.start('run');

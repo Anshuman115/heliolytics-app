@@ -15,6 +15,7 @@ import 'package:heliolytics/data/services/health/hr_zones_service.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/data/services/workouts/workout_location_permission.dart';
+import 'package:heliolytics/data/services/workouts/strap_release.dart';
 import 'package:heliolytics/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/data/services/workouts/workout_setup_storage.dart';
 import 'package:heliolytics/routes/app_routes.dart';
@@ -23,8 +24,8 @@ import 'package:heliolytics/routes/app_routes.dart';
 ///
 /// 1. [loading] while the last workout is still loading.
 /// 2. [error] when that load failed.
-/// 3. [offline] while the screen shows a saved copy.
-/// 4. [locationOff] when an outdoor sport has no location permission.
+/// 3. [locationOff] when an outdoor sport has no location permission.
+/// 4. [offline] while the screen shows a saved copy.
 /// 5. [strapNotConnected] when live heart rate is not running.
 /// 6. [strapBatteryLow] when the connected strap reports 20 % or less and is
 ///    not charging.
@@ -32,8 +33,8 @@ import 'package:heliolytics/routes/app_routes.dart';
 enum ReadyPageState {
   loading,
   error,
-  offline,
   locationOff,
+  offline,
   strapNotConnected,
   strapBatteryLow,
   free,
@@ -101,7 +102,11 @@ class ReadyController extends GetxController {
   final batteryCharging = false.obs;
   final locationGranted = true.obs;
 
+  /// True while a Connect the user tapped is running.
+  final connecting = false.obs;
+
   Worker? _liveWorker;
+  Worker? _strapWorker;
   Worker? _batteryWorker;
 
   @override
@@ -109,6 +114,9 @@ class ReadyController extends GetxController {
     super.onInit();
     live.value = _liveHr.state.value;
     _liveWorker = ever(_liveHr.state, (value) => live.value = value);
+    _strapWorker = onStrapReleased(_band, () {
+      if (!isClosed) unawaited(startLive());
+    });
     _batteryWorker = ever(_band.batteryStatus, _applyBatteryStatus);
     _applyBatteryStatus(_band.batteryStatus.value);
     // The page builds this controller lazily, inside a build. Strap state
@@ -125,6 +133,7 @@ class ReadyController extends GetxController {
   @override
   void onClose() {
     _liveWorker?.dispose();
+    _strapWorker?.dispose();
     _batteryWorker?.dispose();
     // A running workout keeps its strap heart rate after the page closes.
     if (!_recorder.isRunning) unawaited(_liveHr.stopMonitoring());
@@ -141,6 +150,18 @@ class ReadyController extends GetxController {
         tag: 'workouts',
         error: error,
       );
+    }
+  }
+
+  /// The banner's Connect: live heart rate again, busy until it has started
+  /// or failed.
+  Future<void> connect() async {
+    if (connecting.value) return;
+    connecting.value = true;
+    try {
+      await startLive();
+    } finally {
+      connecting.value = false;
     }
   }
 
@@ -180,6 +201,9 @@ class ReadyController extends GetxController {
     }
   }
 
+  /// Reads location again, after the user may have changed it in settings.
+  Future<void> recheckLocation() => _loadLocationPermission();
+
   /// Requests the location permission the Outdoor toggle needs.
   Future<void> requestLocation() async {
     try {
@@ -200,8 +224,8 @@ class ReadyController extends GetxController {
       return ReadyPageState.loading;
     }
     if (lastTimeStatus.value == LoadStatus.failed) return ReadyPageState.error;
-    if (_connectivity.offline.value) return ReadyPageState.offline;
     if (locationOff) return ReadyPageState.locationOff;
+    if (_connectivity.offline.value) return ReadyPageState.offline;
     if (!strapConnected) return ReadyPageState.strapNotConnected;
     if (batteryLow) return ReadyPageState.strapBatteryLow;
     return ReadyPageState.free;
@@ -214,7 +238,7 @@ class ReadyController extends GetxController {
   bool get locationOff => usesLocation && !locationGranted.value;
 
   /// True while live heart rate holds the strap link.
-  bool get strapConnected => live.value.isMonitoring;
+  bool get strapConnected => !connecting.value && live.value.isMonitoring;
 
   /// True when the connected strap is at 20 % or lower and not charging.
   bool get batteryLow {
@@ -266,6 +290,23 @@ class ReadyController extends GetxController {
     await _loadLocationPermission();
   }
 
+  /// The sport of another workout that is still running, which [beginWorkout]
+  /// would end; null when there is none.
+  Sport? get runningOther {
+    final id = _recorder.session?.sportId;
+    if (!_recorder.isRunning || id == null || id == sport.id) return null;
+    return sportById(id) ?? sportById('free_training');
+  }
+
+  /// Opens the live screen of the [running] workout.
+  void openRunning(Sport running) => _openLive(running);
+
+  /// Ends and saves the running workout, then starts this one.
+  Future<void> endRunningAndBegin() async {
+    await _recorder.stop();
+    if (!isClosed) beginWorkout();
+  }
+
   /// Starts recording on the tap, then opens the live screen.
   ///
   /// The setup pages leave the stack, so minimising the live screen shows the
@@ -273,14 +314,16 @@ class ReadyController extends GetxController {
   void beginWorkout() {
     unawaited(_startRecording());
     unawaited(_saveSetup());
-    unawaited(
-      Get.offNamedUntil<void>(
-        Routes.liveFor(sport.family),
-        (route) => route.isFirst,
-        parameters: {Routes.sportParam: sport.id},
-      ),
-    );
+    _openLive(sport);
   }
+
+  void _openLive(Sport target) => unawaited(
+    Get.offNamedUntil<void>(
+      Routes.liveFor(target.family),
+      (route) => route.isFirst,
+      parameters: {Routes.sportParam: target.id},
+    ),
+  );
 
   Future<void> _startRecording() async {
     try {
@@ -363,12 +406,12 @@ class ReadyController extends GetxController {
     }
   }
 
-  static const WorkoutLocationPermission _locationPermission =
+  static const PlatformWorkoutLocationPermission _locationPermission =
       PlatformWorkoutLocationPermission();
 
   static Future<bool> _defaultLocationAllowed() =>
-      _locationPermission.isAllowed();
+      _locationPermission.isUsable();
 
   static Future<bool> _defaultRequestLocationPermission() =>
-      _locationPermission.request();
+      _locationPermission.turnOn();
 }

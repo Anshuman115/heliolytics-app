@@ -4,6 +4,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/sport.dart';
 import 'package:heliolytics/data/models/workout_session.dart';
+import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/modules/workouts/controllers/live_modes_controller.dart';
@@ -58,6 +59,7 @@ class LiveModesFixture {
     final liveHr = MockLiveHrService();
     final uploader = MockWorkoutSessionService();
     final band = MockBandSessionService();
+    when(() => band.snapshot).thenReturn(const BandSessionSnapshot().obs);
     final notes = MockNotesService();
     final time = clock ?? TestClock();
     final live = Rx<LiveHrState>(
