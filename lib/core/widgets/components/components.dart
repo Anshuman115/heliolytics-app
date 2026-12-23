@@ -26,6 +26,7 @@ export 'td_verdict.dart';
 export 'td_back_bar.dart';
 export 'td_card.dart';
 export 'td_dashed.dart';
+export 'td_discard_scope.dart';
 export 'td_legend.dart';
 export 'td_stepper.dart';
 export 'td_switch_row.dart';

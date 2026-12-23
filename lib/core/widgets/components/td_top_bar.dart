@@ -245,11 +245,7 @@ class TdTopBar extends StatelessWidget {
     ], TdSize.sp6);
     final tap = onStatus;
     if (tap == null) return line;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: tap,
-      child: line,
-    );
+    return TdTap(onTap: tap, child: line);
   }
 
   Widget _row(List<Widget> children, double gap) => Row(

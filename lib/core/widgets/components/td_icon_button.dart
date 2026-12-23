@@ -49,7 +49,9 @@ class TdIconButton extends StatelessWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: card ? colors.card : (well ? colors.well : colors.ink),
-          borderRadius: BorderRadius.circular(well ? TdSize.rPill : TdSize.rButton),
+          borderRadius: BorderRadius.circular(
+            well ? TdSize.rPill : TdSize.rButton,
+          ),
         ),
         child: Icon(
           icon,

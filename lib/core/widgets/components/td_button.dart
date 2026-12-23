@@ -50,6 +50,8 @@ class TdButton extends StatelessWidget {
   final double radius;
 
   /// Draws the OpenPencil disabled treatment: a `well` fill with `dim` content.
+  /// A button with no [onPressed] is drawn so too, unless it shows a loader:
+  /// a control that cannot act never looks as if it could.
   final bool disabled;
 
   /// Draws the OpenPencil offline treatment: the button as it looks enabled, at 40 %
@@ -60,6 +62,9 @@ class TdButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
+    final disabled =
+        this.disabled ||
+        (onPressed == null && !dimmed && icon != TdIcons.loader);
     final primary = kind == ButtonKind.primary && !disabled;
     final content = disabled
         ? colors.dim
