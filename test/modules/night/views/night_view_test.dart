@@ -119,9 +119,9 @@ void main() {
 
       expect(find.text('86'), findsOneWidget);
       expect(find.text('NAPS'), findsOneWidget);
-      expect(find.text('14:05'), findsOneWidget);
+      expect(find.text('14:05 \u2013 14:47'), findsOneWidget);
       expect(find.text('42m'), findsOneWidget);
-      expect(find.text('16:20'), findsOneWidget);
+      expect(find.text('16:20 \u2013 16:55'), findsOneWidget);
       expect(find.text('35m'), findsOneWidget);
     });
 

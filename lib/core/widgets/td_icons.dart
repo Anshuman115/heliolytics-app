@@ -31,6 +31,14 @@ abstract final class TdIcons {
   static const IconData batteryLow = LucideIcons.batteryLow;
   static const IconData batteryMedium = LucideIcons.batteryMedium;
   static const IconData batteryWarning = LucideIcons.batteryWarning;
+
+  /// The battery drawn for a strap level in per cent; empty when unknown.
+  static IconData batteryFor(int? percent) => switch (percent) {
+    null => battery,
+    <= 20 => batteryLow,
+    < 70 => batteryMedium,
+    _ => batteryFull,
+  };
   static const IconData bed = LucideIcons.bed;
   static const IconData bell = LucideIcons.bell;
   static const IconData bellOff = LucideIcons.bellOff;

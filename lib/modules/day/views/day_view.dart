@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
+import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/day/controllers/day_controller.dart';
 import 'package:heliolytics/modules/day/views/day_copy.dart';
 import 'package:heliolytics/modules/day/views/day_error_content.dart';
@@ -41,6 +42,9 @@ class DayView extends GetView<DayController> {
                     status: _statusText(controller),
                     onStart: _openStart,
                     statusMuted: controller.statusKind == DayStatusKind.syncing,
+                    statusIcon: controller.statusKind == DayStatusKind.battery
+                        ? TdIcons.batteryFor(controller.batteryPercent.value)
+                        : null,
                     statusDotColor: switch (controller.pageState) {
                       DayPageState.loading => colors.dim,
                       DayPageState.error => colors.ac,

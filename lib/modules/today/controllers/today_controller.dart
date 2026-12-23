@@ -215,8 +215,8 @@ class TodayController extends GetxController {
   /// The stress strip's bars, ending at the latest reading's hour.
   static const int stressBarCount = 14;
 
-  /// The days the load bars cover, the selected day last.
-  static const int loadDayCount = 7;
+  /// The days the step bars cover, the selected day last.
+  static const int stepDayCount = 7;
 
   /// The morning check-in runs from 05:00 to 12:00 local.
   static const int wakingStartMin = 5 * 60;
@@ -1081,13 +1081,13 @@ class TodayController extends GetxController {
   /// card explains.
   int get signalTotal => readinessSignalNames.length;
 
-  /// One `trainingLoad` per day ending on the shown day, the shown day last.
-  List<double?> get loadBars {
+  /// One step count per day ending on the shown day, the shown day last.
+  List<int?> get stepBars {
     final byKey = {for (final entry in history) entry.dayKey: entry};
     final end = displayedDayKey;
     return [
-      for (var index = loadDayCount - 1; index >= 0; index--)
-        byKey[shiftDayKey(end, -index)]?.trainingLoad,
+      for (var index = stepDayCount - 1; index >= 0; index--)
+        byKey[shiftDayKey(end, -index)]?.steps,
     ];
   }
 
@@ -1283,7 +1283,14 @@ class TodayController extends GetxController {
   final syncPull = 0.0.obs;
 
   /// Pull depth that arms the release, in logical pixels.
-  static const double pullSyncThreshold = 56;
+  static const double pullSyncThreshold = 120;
+
+  /// Pull depth before the page shows anything, so a small drag at the top of
+  /// the page is not answered.
+  static const double pullShowThreshold = 40;
+
+  /// True once a pull is deep enough to draw.
+  bool get pullShowing => syncPull.value >= pullShowThreshold;
 
   /// True once a pull has gone deep enough for a release to sync.
   bool get pullArmed => syncPull.value >= pullSyncThreshold;
@@ -1291,8 +1298,11 @@ class TodayController extends GetxController {
   /// Adds to the pull while the finger moves down.
   void addSyncPull(double delta) {
     if (delta <= 0) return;
-    syncPull.value = (syncPull.value + delta).clamp(0.0, 120.0);
+    syncPull.value = (syncPull.value + delta).clamp(0.0, 160.0);
   }
+
+  /// Drops a pull the finger took back up.
+  void cancelSyncPull() => syncPull.value = 0;
 
   /// Ends a pull: past the threshold it syncs, otherwise the page springs
   /// back. A run already going keeps going and nothing starts twice.
@@ -1384,8 +1394,14 @@ class TodayController extends GetxController {
   List<WearSegment> get partialSegments =>
       wearDay.value?.segments ?? const <WearSegment>[];
 
+  /// Recorded minutes the strap was off or charging before a day is called
+  /// partial.
+  static const int partialUnwornMin = 30;
+
   /// True when today is served as partial with worn minutes below the served
-  /// threshold. A day with no usable minute is empty, not partial.
+  /// threshold and the strap really was off for a while. Early in the day
+  /// every day is below the threshold, so that alone says nothing. A day with
+  /// no usable minute is empty, not partial.
   bool get showPartialDay {
     if (!isTodaySelected) return false;
     final day = wearDay.value;
@@ -1393,19 +1409,19 @@ class TodayController extends GetxController {
     final worn = day.wornMin;
     final threshold = day.thresholdMin;
     if (worn == null || threshold == null) return false;
+    final span = partialSpanMin;
+    if (span == null || span - worn < partialUnwornMin) return false;
     return worn < threshold;
   }
 
-  /// Minutes from the first segment's start to the current wall clock, or to
-  /// the last segment's end on another day.
+  /// Minutes from the first segment's start to the last segment's end. The
+  /// time after it is still on the strap, so nothing is known about it yet.
   int? get partialSpanMin {
     final segments = partialSegments;
     if (segments.isEmpty) return null;
     final start = _clockMinutes(segments.first.start);
     if (start == null) return null;
-    final end = isTodaySelected
-        ? _wallMinutes
-        : _clockMinutes(segments.last.end);
+    final end = _clockMinutes(segments.last.end);
     if (end == null) return null;
     final span = end - start;
     return span < 0 ? 0 : span;
@@ -1473,9 +1489,11 @@ class TodayController extends GetxController {
   static const int syncDotCount = sync_kinds.syncDotCount;
 
   /// Filled leading dots of [syncDotCount]: the run's kind position of its
-  /// total, the same rule the Strap card uses.
+  /// total, the same rule the Strap card uses. An upload reads nothing more
+  /// from the strap, so every dot is filled.
   int get syncDots {
     final run = _sync.run.value;
+    if (run.isUploading) return syncDotCount;
     return sync_kinds.syncDotsFor(run.kindPosition, run.kindTotal);
   }
 

@@ -25,7 +25,7 @@ void main() {
     await _pump(tester);
 
     expect(find.text('AVG HR · TODAY'), findsOneWidget);
-    expect(find.text('‹ MON 30 NOV ›'), findsOneWidget);
+    expect(find.text('TODAY'), findsOneWidget);
     expect(find.text('normal'), findsOneWidget);
     expect(find.text('68'), findsNWidgets(2));
     expect(find.text('bpm'), findsOneWidget);
@@ -51,7 +51,7 @@ void main() {
 
     expect(find.text('W / M / 6M are off for this metric'), findsOneWidget);
     expect(find.text('AVG HR · TODAY'), findsOneWidget);
-    expect(find.text('‹ MON 30 NOV ›'), findsOneWidget);
+    expect(find.text('TODAY'), findsOneWidget);
     expect(find.text('normal'), findsOneWidget);
     expect(find.text('LONG-RANGE TREND'), findsOneWidget);
     expect(find.text('No long-range trend'), findsOneWidget);

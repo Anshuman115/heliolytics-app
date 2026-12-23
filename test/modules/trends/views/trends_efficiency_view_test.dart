@@ -24,7 +24,7 @@ void main() {
     await _pump(tester);
 
     expect(find.text('EFFICIENCY · LAST NIGHT'), findsOneWidget);
-    expect(find.text('‹ MON 30 NOV ›'), findsOneWidget);
+    expect(find.text('TODAY'), findsOneWidget);
     expect(find.text('good'), findsOneWidget);
     expect(find.text('95'), findsOneWidget);
     expect(find.text('%'), findsOneWidget);
@@ -49,7 +49,7 @@ void main() {
 
     expect(find.text('W / M / 6M are off for this metric'), findsOneWidget);
     expect(find.text('EFFICIENCY · LAST NIGHT'), findsOneWidget);
-    expect(find.text('‹ MON 30 NOV ›'), findsOneWidget);
+    expect(find.text('TODAY'), findsOneWidget);
     expect(find.text('good'), findsOneWidget);
     expect(find.text('LONG-RANGE TREND'), findsOneWidget);
     expect(find.text('No long-range trend'), findsOneWidget);

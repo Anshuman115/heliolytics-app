@@ -336,8 +336,9 @@ class ActivityController extends GetxController {
   bool get hasKeyStats =>
       maxHr != null || minHr != null || calories != null || steps != null;
 
-  /// The four key stat tiles in OpenPencil order. A missing value draws as a dash
-  /// with no unit line.
+  /// The key stat tiles. A missing heart rate or calorie value draws as a dash
+  /// with no unit line; the steps tile is left out when the strap counted none
+  /// for the sport.
   List<ActivityStat> get stats => [
     ActivityStat(
       name: 'max_hr',
@@ -350,7 +351,8 @@ class ActivityController extends GetxController {
       unit: minHr == null ? null : 'bpm',
     ),
     ActivityStat(name: 'kcal', value: _number(calories) ?? _dash),
-    ActivityStat(name: 'steps', value: _number(steps) ?? _dash),
+    if (_number(steps) case final steps?)
+      ActivityStat(name: 'steps', value: steps),
   ];
 
   /// The six zone tiles, ascending; empty until the detail arrives.

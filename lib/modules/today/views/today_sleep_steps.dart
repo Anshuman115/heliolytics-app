@@ -12,17 +12,17 @@ import 'package:heliolytics/modules/today/controllers/today_controller.dart';
 import 'package:heliolytics/modules/today/views/today_copy.dart';
 import 'package:heliolytics/modules/today/views/today_parts.dart';
 
-/// The sleep and load cards side by side: the night's score, length and stage
-/// strip next to the week's load bars and today's steps.
-class TodaySleepLoad extends StatelessWidget {
-  const TodaySleepLoad({
+/// The sleep and steps cards side by side: the night's score, length and
+/// stage strip next to the day's steps and the week's step bars.
+class TodaySleepSteps extends StatelessWidget {
+  const TodaySleepSteps({
     super.key,
     required this.controller,
     this.dimmed = false,
     this.showSleep = true,
-    this.showLoad = true,
+    this.showSteps = true,
     required this.onOpenSleep,
-    required this.onOpenLoad,
+    required this.onOpenSteps,
   });
 
   final TodayController controller;
@@ -31,8 +31,8 @@ class TodaySleepLoad extends StatelessWidget {
   /// list when the night was deleted.
   final VoidCallback onOpenSleep;
 
-  /// Opens the page behind the load half: Steps.
-  final VoidCallback onOpenLoad;
+  /// Opens the Steps page.
+  final VoidCallback onOpenSteps;
 
   /// Draws the pair for a day the page cannot vouch for: the numbers keep
   /// their place and lose their ink.
@@ -41,8 +41,8 @@ class TodaySleepLoad extends StatelessWidget {
   /// Whether the layout still shows the sleep card.
   final bool showSleep;
 
-  /// Whether the layout still shows the load card.
-  final bool showLoad;
+  /// Whether the layout still shows the steps card.
+  final bool showSteps;
 
   @override
   Widget build(BuildContext context) =>
@@ -68,14 +68,14 @@ class TodaySleepLoad extends StatelessWidget {
                 ),
               ),
             ),
-          if (showLoad)
+          if (showSteps)
             Expanded(
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTap: onOpenLoad,
-                child: _LoadCard(
-                  bars: controller.loadBars,
-                  value: controller.trainingLoad,
+                onTap: onOpenSteps,
+                child: _StepsCard(
+                  bars: controller.stepBars,
+                  goal: controller.stepsGoal,
                   steps: controller.steps,
                   dimmed: dimmed,
                 ),
@@ -208,10 +208,10 @@ class _SleepCard extends StatelessWidget {
   }
 }
 
-class _LoadCard extends StatelessWidget {
-  const _LoadCard({
+class _StepsCard extends StatelessWidget {
+  const _StepsCard({
     required this.bars,
-    required this.value,
+    required this.goal,
     required this.steps,
     required this.dimmed,
   });
@@ -219,30 +219,26 @@ class _LoadCard extends StatelessWidget {
   static const double _height =
       TdSize.sp64 + TdSize.sp40 + TdSize.sp15 + TdSize.sp6;
 
-  final List<double?> bars;
-  final double? value;
+  /// One step count per day of the week that ends on the shown day.
+  final List<int?> bars;
+  final int? goal;
   final int? steps;
   final bool dimmed;
 
-  /// Bar height per unit of training load, as OpenPencil draws the 7-day strip: the
-  /// tallest bar stops at 20 inside the 22 high track.
-  static const double _heightPerLoad = 1.6;
   static const double _minHeight = TdSize.sp4;
   static const double _maxHeight = TdSize.sp20;
 
   @override
   Widget build(BuildContext context) {
     final td = context.td;
+    var most = 1;
+    for (final bar in bars) {
+      if (bar != null && bar > most) most = bar;
+    }
     final heights = [
       for (final bar in bars)
-        bar == null
-            ? _minHeight
-            : (bar * _heightPerLoad).clamp(_minHeight, _maxHeight),
+        ((bar ?? 0) / most * _maxHeight).clamp(_minHeight, _maxHeight),
     ];
-    final tallest = heights.isEmpty
-        ? _minHeight
-        : heights.reduce((a, b) => a > b ? a : b);
-    final highlighted = heights.indexOf(tallest);
     return TodayCard(
       minHeight: _height,
       padding: const EdgeInsets.symmetric(
@@ -255,33 +251,19 @@ class _LoadCard extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            const TodayCaption(TodayCopy.load),
-            Icon(TdIcons.trendingUp, size: TdSize.sp13, color: td.acx),
+            const TodayCaption(TodayCopy.stepsCaption),
+            Icon(TdIcons.footprints, size: TdSize.sp13, color: td.acx),
           ],
         ),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          spacing: TdSize.sp4,
-          children: [
-            Text(
-              TodayCopy.stepsValue(steps),
-              style: todaySans(
-                size: TdSize.fsH3,
-                weight: TdWeight.fwBold,
-                color: dimmed ? td.dim : td.ink,
-                letterSpacing: -0.6,
-                height: 1,
-              ),
-            ),
-            Text(
-              TodayCopy.stepsUnit,
-              style: todaySans(
-                size: TdSize.fsMicro,
-                color: td.mut,
-                height: 1.6,
-              ),
-            ),
-          ],
+        Text(
+          TodayCopy.stepsValue(steps),
+          style: todaySans(
+            size: TdSize.fsH3,
+            weight: TdWeight.fwBold,
+            color: dimmed ? td.dim : td.ink,
+            letterSpacing: -0.6,
+            height: 1,
+          ),
         ),
         SizedBox(
           height: TdSize.sp22,
@@ -294,12 +276,11 @@ class _LoadCard extends StatelessWidget {
                   child: Container(
                     height: heights[i],
                     decoration: BoxDecoration(
-                      color:
-                          !dimmed && i == highlighted && tallest >= TdSize.sp14
+                      color: bars[i] == null
+                          ? td.dl
+                          : !dimmed && i == heights.length - 1
                           ? td.ac
-                          : heights[i] >= TdSize.sp11
-                          ? td.df
-                          : td.dl,
+                          : td.df,
                       borderRadius: BorderRadius.circular(TdSize.rBar),
                     ),
                   ),
@@ -308,7 +289,7 @@ class _LoadCard extends StatelessWidget {
           ),
         ),
         Text(
-          TodayCopy.loadLine(value),
+          TodayCopy.stepsLine(steps, goal),
           style: todaySans(size: TdSize.fsTiny, color: td.mut),
         ),
       ],

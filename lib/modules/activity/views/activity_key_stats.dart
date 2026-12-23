@@ -8,8 +8,8 @@ import 'package:heliolytics/core/widgets/components/td_card.dart';
 import 'package:heliolytics/modules/activity/controllers/activity_controller.dart';
 import 'package:heliolytics/modules/activity/views/activity_parts.dart';
 
-/// The four key stat tiles: max and min heart rate with their unit, calories
-/// and steps.
+/// The key stat tiles: max and min heart rate with their unit, calories and,
+/// when the workout has them, steps.
 class ActivityKeyStats extends StatelessWidget {
   const ActivityKeyStats({super.key, required this.stats});
 

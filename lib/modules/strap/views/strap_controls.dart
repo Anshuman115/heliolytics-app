@@ -350,6 +350,7 @@ class StrapFooterNote extends StatelessWidget {
       kinds: controller.kindsHero,
       snapshot: controller.kinds,
       outOfRange: controller.outOfRange,
+      uploading: controller.uploading,
     );
     if (note == null) return const SizedBox.shrink();
     return Center(child: TdHandNote(note, size: TdHandNoteSize.h2));

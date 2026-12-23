@@ -1,7 +1,9 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:dio/io.dart';
 import 'package:get/get.dart' hide Response;
 
 import 'package:heliolytics/data/services/api/api_endpoint_policy.dart';
@@ -28,13 +30,24 @@ class ApiService extends GetxService {
   final Dio _dio;
   final ApiEndpointPolicy _policy;
 
-  static Dio _defaultDio() => Dio(
-    BaseOptions(
-      connectTimeout: const Duration(seconds: 15),
-      receiveTimeout: const Duration(seconds: 30),
-      sendTimeout: const Duration(seconds: 30),
-    ),
-  )..interceptors.add(AppLogger.instance.httpLogInterceptor);
+  static Dio _defaultDio() =>
+      Dio(
+          BaseOptions(
+            connectTimeout: const Duration(seconds: 15),
+            receiveTimeout: const Duration(seconds: 30),
+            sendTimeout: const Duration(seconds: 30),
+          ),
+        )
+        ..httpClientAdapter = _adapter
+        ..interceptors.add(AppLogger.instance.httpLogInterceptor);
+
+  /// One connection pool for every service, kept open for a minute after the
+  /// last request. With a pool per service and Dart's 15 seconds, most page
+  /// opens paid for new secure connections before reading anything.
+  static final IOHttpClientAdapter _adapter = IOHttpClientAdapter(
+    createHttpClient: () =>
+        HttpClient()..idleTimeout = const Duration(minutes: 1),
+  );
 
   /// Adds the saved-copy interceptors of the app-wide [ConnectivityState],
   /// which main.dart registers with the Hive store. They run inside Dio, after

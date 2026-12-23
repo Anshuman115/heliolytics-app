@@ -39,7 +39,7 @@ abstract final class EditTodayCopy {
 
   static String cardLabel(TodayCardId id) => switch (id) {
     TodayCardId.sleep => 'Sleep',
-    TodayCardId.load => 'Load',
+    TodayCardId.load => 'Steps',
     TodayCardId.body => 'Body',
     TodayCardId.day => 'Day',
     TodayCardId.stress => 'Stress',

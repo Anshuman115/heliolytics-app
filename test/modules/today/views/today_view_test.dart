@@ -34,7 +34,7 @@ import 'package:heliolytics/modules/today/views/today_body_card.dart';
 import 'package:heliolytics/modules/today/views/today_check_in_card.dart';
 import 'package:heliolytics/modules/today/views/today_hero.dart';
 import 'package:heliolytics/modules/today/views/today_parts.dart';
-import 'package:heliolytics/modules/today/views/today_sleep_load.dart';
+import 'package:heliolytics/modules/today/views/today_sleep_steps.dart';
 import 'package:heliolytics/modules/today/views/today_strap_alert.dart';
 import 'package:heliolytics/modules/today/views/today_stress_card.dart';
 import 'package:heliolytics/modules/today/views/today_copy.dart';
@@ -186,10 +186,9 @@ void main() {
     expect(find.text('86'), findsOneWidget);
     expect(find.text('7h 46m'), findsOneWidget);
     expect(find.text('22:58 \u2013 06:44'), findsOneWidget);
-    expect(find.text('LOAD'), findsOneWidget);
+    expect(find.text('STEPS'), findsOneWidget);
     expect(find.text('11,240'), findsOneWidget);
-    expect(find.text('steps'), findsOneWidget);
-    expect(find.text('12.4 TRIMP'), findsOneWidget);
+    expect(find.textContaining('TRIMP'), findsNothing);
     expect(find.text('BODY'), findsOneWidget);
     expect(find.text('All normal'), findsOneWidget);
     expect(find.text('52'), findsOneWidget);
@@ -255,7 +254,7 @@ void main() {
     expect(find.text('RECOVERY'), findsOneWidget);
     expect(find.text('syncing'), findsOneWidget);
     expect(find.text('SLEEP'), findsNothing);
-    expect(find.text('LOAD'), findsNothing);
+    expect(find.text('STEPS'), findsNothing);
     expect(find.text('BODY'), findsOneWidget);
     expect(find.text('Loading'), findsOneWidget);
     expect(find.text('STRESS'), findsNothing);
@@ -790,7 +789,6 @@ void main() {
 
     expect(find.text('December 2026'), findsNothing);
     expect(find.text('Future days disabled'), findsNothing);
-    expect(find.text('+ tag'), findsOneWidget);
   });
 
   testWidgets('the Bluetooth dialog closes with Later', (tester) async {
@@ -799,13 +797,11 @@ void main() {
     expect(find.text('Bluetooth is off'), findsOneWidget);
     expect(find.text('Turn on Bluetooth to sync.'), findsOneWidget);
     expect(find.text('Turn on'), findsOneWidget);
-    expect(find.text('+ tag'), findsNothing);
 
     await tester.tap(find.text('Later'));
     await tester.pumpAndSettle();
 
     expect(find.text('Bluetooth is off'), findsNothing);
-    expect(find.text('+ tag'), findsOneWidget);
   });
 
   testWidgets('the system back closes the calendar sheet', (tester) async {
@@ -817,7 +813,6 @@ void main() {
 
     expect(find.text('December 2026'), findsNothing);
     expect(find.text('Future days disabled'), findsNothing);
-    expect(find.text('+ tag'), findsOneWidget);
   });
 
   testWidgets('the system back closes the Bluetooth dialog', (tester) async {
@@ -828,7 +823,6 @@ void main() {
     await _systemBack(tester);
 
     expect(find.text('Bluetooth is off'), findsNothing);
-    expect(find.text('+ tag'), findsOneWidget);
   });
 
   testWidgets('the body card shows its own skeleton while it loads', (
@@ -966,12 +960,12 @@ void main() {
   ) async {
     await _pumpRouted(tester, openPencilGoodMorning());
 
-    await tester.ensureVisible(find.byType(TodaySleepLoad));
+    await tester.ensureVisible(find.byType(TodaySleepSteps));
     await tester.pumpAndSettle();
     await tester.tap(
       find
           .descendant(
-            of: find.byType(TodaySleepLoad),
+            of: find.byType(TodaySleepSteps),
             matching: find.byType(Text),
           )
           .first,
@@ -981,17 +975,17 @@ void main() {
     expect(Get.currentRoute, Routes.night(todayKey));
   });
 
-  testWidgets('the load half opens the steps page, not the night', (
+  testWidgets('the steps half opens the steps page, not the night', (
     tester,
   ) async {
     await _pumpRouted(tester, openPencilGoodMorning());
 
-    await tester.ensureVisible(find.byType(TodaySleepLoad));
+    await tester.ensureVisible(find.byType(TodaySleepSteps));
     await tester.pumpAndSettle();
     await tester.tap(
       find.descendant(
-        of: find.byType(TodaySleepLoad),
-        matching: find.text(TodayCopy.stepsUnit),
+        of: find.byType(TodaySleepSteps),
+        matching: find.text(TodayCopy.stepsCaption),
       ),
     );
     await tester.pumpAndSettle();
@@ -1020,7 +1014,7 @@ void main() {
     expect(find.text(TodayCopy.notWorn), findsNothing);
     expect(find.text(TodayCopy.noSession), findsNothing);
 
-    await tester.ensureVisible(find.byType(TodaySleepLoad));
+    await tester.ensureVisible(find.byType(TodaySleepSteps));
     await tester.pumpAndSettle();
     await tester.tap(find.text(TodayCopy.sleepDeleted));
     await tester.pumpAndSettle();
@@ -1036,7 +1030,7 @@ void main() {
     expect(find.text(TodayCopy.notWorn), findsOneWidget);
     expect(find.text(TodayCopy.sleepDeleted), findsNothing);
 
-    await tester.ensureVisible(find.byType(TodaySleepLoad));
+    await tester.ensureVisible(find.byType(TodaySleepSteps));
     await tester.pumpAndSettle();
     await tester.tap(find.text(TodayCopy.notWorn));
     await tester.pumpAndSettle();
@@ -1108,7 +1102,7 @@ void main() {
   Future<void> pull(WidgetTester tester, TodayFixture fixture) async {
     final content = find.byType(SingleChildScrollView).first;
     final gesture = await tester.startGesture(tester.getCenter(content));
-    for (var step = 0; step < 4; step++) {
+    for (var step = 0; step < 6; step++) {
       await gesture.moveBy(const Offset(0, 30));
       await tester.pump();
     }
@@ -1162,6 +1156,35 @@ void main() {
 
     expect(controller.selectedDayKey.value, todayKey);
     expect(controller.headerSwipe.value, 0);
+  });
+
+  testWidgets('a slight drag shows nothing and a pull taken back is dropped', (
+    tester,
+  ) async {
+    final fixture = TodayFixture();
+    await _pump(tester, fixture, size: const Size(360, 420));
+    final content = find.byType(SingleChildScrollView).first;
+    final gesture = await tester.startGesture(tester.getCenter(content));
+    await gesture.moveBy(const Offset(0, 30));
+    await gesture.moveBy(const Offset(0, 30));
+    await tester.pump();
+    expect(find.text(TodayCopy.keepPulling), findsNothing);
+
+    await gesture.moveBy(const Offset(0, 40));
+    await tester.pump();
+    expect(find.text(TodayCopy.keepPulling), findsOneWidget);
+    expect(find.text(TodayCopy.releaseToSync), findsNothing);
+
+    await gesture.moveBy(const Offset(0, 60));
+    await tester.pump();
+    expect(find.text(TodayCopy.releaseToSync), findsOneWidget);
+
+    await gesture.moveBy(const Offset(0, -20));
+    await tester.pump();
+    expect(find.text(TodayCopy.releaseToSync), findsNothing);
+    await gesture.up();
+    await tester.pump();
+    verifyNever(() => fixture.sync.manualSync());
   });
 
   testWidgets('two pull releases start one sync', (tester) async {

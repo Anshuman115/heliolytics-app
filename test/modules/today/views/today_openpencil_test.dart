@@ -233,7 +233,7 @@ void main() {
   // export's theme metadata says off: the frame itself uses the on palette.
   screenCaptureTests('today/gestures', dayState: TdDayState.on, {
     '00-swipe-header': () => _gesture(swipe: 60),
-    '01-pull-to-sync': () => _gesture(pull: 60),
+    '01-pull-to-sync': () => _gesture(pull: TodayController.pullSyncThreshold),
     '04-pull-syncing': () => _gesture(
       run: const SyncRunSnapshot(phase: SyncPhase.fetching, progressPct: 61),
     ),

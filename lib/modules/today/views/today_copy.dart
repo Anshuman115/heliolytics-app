@@ -9,7 +9,7 @@ import 'package:heliolytics/data/services/sync/sync_run.dart';
 abstract final class TodayCopy {
   static const String recovery = 'RECOVERY';
   static const String sleep = 'SLEEP';
-  static const String load = 'LOAD';
+  static const String stepsCaption = 'STEPS';
   static const String body = 'BODY';
   static const String stress = 'STRESS';
   static const String day = 'DAY';
@@ -22,7 +22,6 @@ abstract final class TodayCopy {
   static const String low = 'Low';
   static const String allNormal = 'All normal';
 
-  static const String tag = '+ tag';
   static const String edit = 'Edit';
   static const String allHidden = 'All hidden';
   static const String onlyRecoveryShows = 'Only Recovery shows.';
@@ -47,6 +46,8 @@ abstract final class TodayCopy {
 
   // The pull, swipe and sync lines.
   static const String releaseToSync = 'Release to sync';
+  static const String keepPulling = 'Keep pulling to sync';
+  static const String uploading = 'Uploading your data';
   static const String swipeHeader = 'Swipe header to change day';
   static const String couldNotSync = "Couldn't sync";
 
@@ -58,6 +59,7 @@ abstract final class TodayCopy {
   /// in the list and the pages the strap confirmed. Before a kind is reached
   /// the line falls back to the run's own percentage.
   static String syncingRun(SyncRunSnapshot run) {
+    if (run.isUploading) return uploading;
     final kind = run.kind;
     if (kind == null) return syncingStrap(run.progressPct);
     final head =
@@ -68,8 +70,11 @@ abstract final class TodayCopy {
 
   /// `12 pages` in place of a percentage, or the percentage before a kind is
   /// reached. A total is not known during a read, so pages are the real unit.
-  static String syncingUnits(SyncRunSnapshot run) =>
-      run.kind == null ? '${run.progressPct}$percentSuffix' : pages(run.pages);
+  static String syncingUnits(SyncRunSnapshot run) => run.isUploading
+      ? 'uploading'
+      : run.kind == null
+      ? '${run.progressPct}$percentSuffix'
+      : pages(run.pages);
 
   /// `1 page` or `12 pages`.
   static String pages(int count) => count == 1 ? '1 page' : '$count pages';
@@ -175,10 +180,14 @@ abstract final class TodayCopy {
   /// The Load card's headline: the day's steps, or the dash.
   static String stepsValue(int? value) =>
       value == null ? dash : formatStepCount(value);
-  static const String stepsUnit = 'steps';
 
-  /// The Load card's small line: the training load with its unit.
-  static String loadLine(double? value) => '${formatLoad(value)} $trimp';
+  /// The Steps card's small line: `42% of 8,000`, or what the bars show when
+  /// the day has no goal or no count.
+  static String stepsLine(int? steps, int? goal) {
+    if (steps == null || goal == null || goal <= 0) return 'last 7 days';
+    return '${(steps * 100 / goal).round()}$percentSuffix of '
+        '${formatStepCount(goal)}';
+  }
 
   /// `6.0 km` under ten kilometres, `12 km` from there up; `mi` when the
   /// owner chose miles.

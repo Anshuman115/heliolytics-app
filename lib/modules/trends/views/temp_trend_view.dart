@@ -68,7 +68,10 @@ class TempTrendView extends StatelessWidget {
         _minuteCard(context, day),
         TrendRowsCard(
           rows: [
-            ('Last night', '${controller.tempLastNightText} °C'),
+            (
+              TrendsCopy.nightName(controller),
+              '${controller.tempLastNightText} °C',
+            ),
             ('Baseline', '${controller.tempBaselineText} °C'),
             ('In range', '${controller.tempInRangeText} nights'),
           ],
@@ -139,16 +142,6 @@ class TempTrendView extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             spacing: TdSize.sp4,
             children: [
-              Text(
-                _dayLabel(controller.dayKey.value),
-                style: TextStyle(
-                  fontFamily: TdFont.fontSans,
-                  fontSize: TdSize.fsXs,
-                  fontWeight: TdWeight.fwRegular,
-                  color: td.mut,
-                  letterSpacing: 1.2,
-                ),
-              ),
               if (band != null)
                 Container(
                   padding: const EdgeInsets.symmetric(
@@ -407,11 +400,6 @@ class TempTrendView extends StatelessWidget {
     for (var index = 0; index < points.length; index++)
       TrendChartPoint(x: index.toDouble(), value: points[index].value),
   ];
-
-  String _dayLabel(String dayKey) {
-    final date = DateFormat('EEE d MMM').format(dayKeyToDate(dayKey));
-    return '‹ ${date.toUpperCase()} ›';
-  }
 
   String _shortDate(String dayKey) =>
       DateFormat('d MMM').format(dayKeyToDate(dayKey));

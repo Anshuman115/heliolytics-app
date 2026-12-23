@@ -8,6 +8,10 @@ abstract final class SyncKindsCopy {
   static const String title = 'Sync details';
   static const String retry = 'Retry';
   static const String failed = 'Failed';
+  static const String uploading = 'Uploading';
+  static const String uploadingNote =
+      'Sending the data saved on this phone to your server. '
+      'The strap is not being read.';
   static const String dash = '\u2014';
   static const String separator = ' \u00b7 ';
 

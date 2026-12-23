@@ -461,6 +461,9 @@ class StrapController extends GetxController {
   /// How far the current run has got, 0 to 100.
   int get syncProgressPct => _sync.run.value.progressPct;
 
+  /// True while the run only sends data to the server.
+  bool get uploading => _sync.run.value.isUploading;
+
   /// The remaining whole minutes, or null before five per cent or when idle.
   int? get syncEstimateMinutes {
     final run = _sync.run.value;

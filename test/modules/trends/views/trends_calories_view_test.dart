@@ -25,14 +25,14 @@ void main() {
     await _pump(tester, TrendPeriod.day);
 
     expect(find.text('WORKOUT KCAL · TODAY'), findsOneWidget);
-    expect(find.text('‹ MON 30 NOV ›'), findsOneWidget);
+    expect(find.text('TODAY'), findsNWidgets(2));
     expect(find.text('2 sessions'), findsOneWidget);
     expect(find.text('540'), findsOneWidget);
     expect(find.text('kcal'), findsWidgets);
     expect(find.text('VS 30-DAY AVERAGE'), findsOneWidget);
     expect(find.text('+128'), findsOneWidget);
     expect(find.text('above your month'), findsOneWidget);
-    expect(find.text('TODAY'), findsOneWidget);
+    expect(find.text('TODAY'), findsNWidgets(2));
     expect(find.text('Running'), findsOneWidget);
     expect(find.text('412 kcal'), findsOneWidget);
     expect(find.text('Yoga'), findsOneWidget);

@@ -6,17 +6,14 @@ import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 
-/// The ten Top bar layouts OpenPencil draws.
+/// The Top bar layouts.
 enum TopBarKind {
   tab,
-  today,
   trends,
   trendsEntries,
-  todayBell,
   dayStart,
   eveningPlan,
   todayEdit,
-  todayBellEdit,
   youSettings,
 }
 
@@ -33,10 +30,10 @@ class TdTopBar extends StatelessWidget {
     this.statusMuted = false,
     this.statusDotColor,
     this.statusColor,
-    this.onBell,
+    this.statusIcon,
+    this.onToday,
     this.onStart,
     this.onPlan,
-    this.onTag,
     this.onEdit,
     this.onSettings,
     this.onRecaps,
@@ -70,10 +67,14 @@ class TdTopBar extends StatelessWidget {
   /// battery edges. Null keeps it `ink`.
   final Color? statusColor;
 
-  final VoidCallback? onBell;
+  /// Replaces the sync dot, e.g. the battery beside the strap's level.
+  final IconData? statusIcon;
+
+  /// Draws the Today pill before the status; set only on another day.
+  final VoidCallback? onToday;
+
   final VoidCallback? onStart;
   final VoidCallback? onPlan;
-  final VoidCallback? onTag;
   final VoidCallback? onEdit;
   final VoidCallback? onSettings;
   final VoidCallback? onRecaps;
@@ -134,11 +135,10 @@ class TdTopBar extends StatelessWidget {
   Widget _rightGroup(TdColors colors) {
     final status = _statusLine(colors);
     return switch (kind) {
-      TopBarKind.tab => status,
-      TopBarKind.today => _row([
-        _tap(onBell, Icon(TdIcons.bell, size: 17, color: colors.ink)),
+      TopBarKind.tab => _row([
+        if (onToday != null) _todayPill(colors),
         status,
-      ], TdSize.sp12),
+      ], TdSize.sp10),
       TopBarKind.trends => _row([
         status,
         _tap(onInfo, Icon(TdIcons.info, size: _iconSize, color: colors.mut)),
@@ -174,16 +174,6 @@ class TdTopBar extends StatelessWidget {
             onTap: onTagInsights,
           ),
       ], TdSize.sp6),
-      TopBarKind.todayBell => _row([
-        _entry(
-          colors,
-          icon: TdIcons.bell,
-          size: 32,
-          radius: TdSize.rXl,
-          onTap: onBell,
-        ),
-        status,
-      ], TdSize.sp6),
       TopBarKind.dayStart => _row([
         _pill(
           colors,
@@ -195,13 +185,6 @@ class TdTopBar extends StatelessWidget {
         status,
       ], TdSize.sp6),
       TopBarKind.eveningPlan => _row([
-        _entry(
-          colors,
-          icon: TdIcons.bell,
-          size: 32,
-          radius: TdSize.rXl,
-          onTap: onBell,
-        ),
         status,
         _pill(
           colors,
@@ -212,37 +195,7 @@ class TdTopBar extends StatelessWidget {
         ),
       ], TdSize.sp6),
       TopBarKind.todayEdit => _row([
-        _entry(
-          colors,
-          icon: TdIcons.bell,
-          size: 32,
-          radius: TdSize.rXl,
-          onTap: onBell,
-        ),
-        status,
-        _pill(
-          colors,
-          label: '+ tag',
-          fill: colors.well,
-          color: colors.ink,
-          onTap: onTag,
-        ),
-        _pill(
-          colors,
-          label: 'Edit',
-          fill: colors.well,
-          color: colors.ink,
-          onTap: onEdit,
-        ),
-      ], TdSize.sp6),
-      TopBarKind.todayBellEdit => _row([
-        _entry(
-          colors,
-          icon: TdIcons.bell,
-          size: 32,
-          radius: TdSize.rXl,
-          onTap: onBell,
-        ),
+        if (onToday != null) _todayPill(colors),
         status,
         _pill(
           colors,
@@ -265,9 +218,25 @@ class TdTopBar extends StatelessWidget {
     };
   }
 
-  /// The sync dot and its label; a tap when the page gives the chip one.
+  Widget _todayPill(TdColors colors) => _pill(
+    colors,
+    label: 'Today',
+    fill: colors.well,
+    color: colors.ink,
+    onTap: onToday,
+  );
+
+  /// The sync dot or icon and its label; a tap when the page gives the chip
+  /// one.
   Widget _statusLine(TdColors colors) {
-    final line = _row([_dot(colors), _statusText(colors)], TdSize.sp6);
+    final icon = statusIcon;
+    final line = _row([
+      if (icon == null)
+        _dot(colors)
+      else
+        Icon(icon, size: 18, color: statusColor ?? colors.ink),
+      _statusText(colors),
+    ], TdSize.sp6);
     final tap = onStatus;
     if (tap == null) return line;
     return GestureDetector(

@@ -553,14 +553,19 @@ void main() {
       expect(controller.state, TodayPageState.goodMorning);
     });
 
-    test('7 load bars end on the shown day', () async {
+    test('7 step bars end on the shown day', () async {
       final fixture = TodayFixture();
       final controller = fixture.put();
 
       await controller.load();
 
-      expect(controller.loadBars, hasLength(TodayController.loadDayCount));
-      expect(controller.loadBars.last, 12.4);
+      expect(controller.stepBars, hasLength(TodayController.stepDayCount));
+      expect(
+        controller.stepBars.last,
+        controller.history
+            .firstWhere((day) => day.dayKey == controller.displayedDayKey)
+            .steps,
+      );
     });
 
     test('not synced days count whole days', () async {
@@ -1654,6 +1659,24 @@ void main() {
 
       await controller.load();
 
+      expect(controller.showPartialDay, isFalse);
+    });
+
+    test('time after the last sync does not count as not worn', () async {
+      final fixture = TodayFixture()
+        ..now = istAt(1, 41)
+        ..wear = const WearSegmentsDay(
+          dayKey: todayKey,
+          wornMin: 20,
+          partial: true,
+          thresholdMin: 600,
+          segments: [WearSegment(start: '00:00', end: '00:20', state: 'worn')],
+        );
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.partialSpanMin, 20);
       expect(controller.showPartialDay, isFalse);
     });
 

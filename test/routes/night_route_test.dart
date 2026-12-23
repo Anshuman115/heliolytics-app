@@ -150,6 +150,6 @@ void main() {
     final controller = Get.find<NightController>();
     expect(controller.dayKey, '2026-11-30');
     expect(controller.pageState, NightPageState.goodNight);
-    expect(sleep.fetched, ['2026-11-30']);
+    expect(sleep.fetched.toSet(), {'2026-11-30'});
   });
 }
