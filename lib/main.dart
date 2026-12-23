@@ -178,13 +178,19 @@ Future<void> main() async {
     ),
     permanent: true,
   );
+  final phoneAlertOptions = Get.put(
+    PhoneAlertOptionsService(settings),
+    permanent: true,
+  );
   final bandAlerts = Get.put(
     BandAlertsService(
       band: band,
       prefs: BandAlertsPrefsStorage(settings),
       appPatterns: BandAlertsAppPatterns(
         BandAlertsAppPatternsStorage(settings),
+        fallback: () => phoneAlertOptions.current.appBuzz?.pattern,
       ),
+      phoneOptions: phoneAlertOptions,
       callPattern: BandAlertsCallPattern(
         BandAlertsCallPatternStorage(settings),
       ),
@@ -262,10 +268,6 @@ Future<void> main() async {
       transitions: WearTransitionLog(settings),
       notifier: LocalOffBodyNotifier(),
     ),
-    permanent: true,
-  );
-  Get.put(
-    PhoneAlertOptionsService(Get.find<ApiService>(), settings),
     permanent: true,
   );
   Get.put(DailyMetricsService(server), permanent: true);

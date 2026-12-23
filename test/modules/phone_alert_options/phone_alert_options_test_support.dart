@@ -8,7 +8,6 @@ import 'package:mocktail/mocktail.dart';
 import 'package:heliolytics/data/models/phone_alert_options.dart';
 import 'package:heliolytics/data/models/vibration_pattern.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
-import 'package:heliolytics/data/services/band_alerts/band_alerts_service.dart';
 import 'package:heliolytics/data/services/setup/setup_permissions.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/strap/link/band_link.dart';
@@ -25,12 +24,6 @@ mixin _ServiceLifecycle {
 class MockPhoneAlertOptionsService extends Mock
     with _ServiceLifecycle
     implements PhoneAlertOptionsService {}
-
-class MockBandAlertsService extends Mock
-    with _ServiceLifecycle
-    implements BandAlertsService {}
-
-class MockBandAlertsCallPattern extends Mock implements BandAlertsCallPattern {}
 
 class MockBandSessionService extends Mock
     with _ServiceLifecycle
@@ -112,9 +105,6 @@ class PhoneAlertFixture {
       saves++;
       return inv.positionalArguments.first as PhoneAlertOptions;
     });
-    when(() => alerts.callPattern).thenReturn(callPattern);
-    when(() => alerts.setForwardCalls(any())).thenAnswer((_) async {});
-    when(() => callPattern.setPattern(any())).thenAnswer((_) async {});
     when(() => band.snapshot).thenAnswer((_) => snapshot);
     when(() => band.withLink<void>(any(), any())).thenAnswer((inv) async {
       final body =
@@ -145,8 +135,6 @@ class PhoneAlertFixture {
   late final Rx<BandSessionSnapshot> snapshot;
 
   final MockPhoneAlertOptionsService options = MockPhoneAlertOptionsService();
-  final MockBandAlertsService alerts = MockBandAlertsService();
-  final MockBandAlertsCallPattern callPattern = MockBandAlertsCallPattern();
   final MockBandSessionService band = MockBandSessionService();
   final MockVibrationPatternService patterns = MockVibrationPatternService();
   final MockSetupPermissions permissions = MockSetupPermissions();
@@ -158,7 +146,6 @@ class PhoneAlertFixture {
 
   PhoneAlertOptionsController controller() => PhoneAlertOptionsController(
     options: options,
-    alerts: alerts,
     band: band,
     patterns: patterns,
     permissions: permissions,
@@ -174,7 +161,6 @@ class PhoneAlertFixture {
   /// Puts the mocked services the binding finds, without a controller.
   void putServicesOnly() {
     Get.put<PhoneAlertOptionsService>(options);
-    Get.put<BandAlertsService>(alerts);
     Get.put<BandSessionService>(band);
     Get.put<SetupPermissions>(permissions);
     Get.put(connectivity);

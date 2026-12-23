@@ -1,7 +1,5 @@
 // ignore_for_file: deprecated_member_use
 
-import 'dart:async';
-
 import 'package:dotted_border/dotted_border.dart';
 
 import 'package:flutter/material.dart';
@@ -21,6 +19,7 @@ import 'package:heliolytics/modules/workouts/views/live_modes_signals.dart';
 import 'package:heliolytics/modules/workouts/views/live_modes_strap.dart';
 import 'package:heliolytics/modules/workouts/views/workout_live_controls.dart';
 import 'package:heliolytics/modules/workouts/views/workout_stop_sheet.dart';
+import 'package:heliolytics/modules/workouts/views/workout_ticker.dart';
 
 /// The Live · modes screen: a workout in progress of any sport but distance.
 class LiveModesView extends GetView<LiveModesController> {
@@ -28,7 +27,11 @@ class LiveModesView extends GetView<LiveModesController> {
 
   @override
   Widget build(BuildContext context) =>
-      _Ticker(controller: controller, child: Obx(_body));
+      WorkoutTicker(
+        tick: controller.tick,
+        interval: LiveModesController.tickInterval,
+        child: Obx(_body),
+      );
 
   Widget _body() {
     final paused = controller.sessionState == WorkoutSessionState.paused;
@@ -93,39 +96,6 @@ class LiveModesView extends GetView<LiveModesController> {
       ],
     );
   }
-}
-
-/// Rebuilds the page once a second, so the clock moves.
-class _Ticker extends StatefulWidget {
-  const _Ticker({required this.controller, required this.child});
-
-  final LiveModesController controller;
-  final Widget child;
-
-  @override
-  State<_Ticker> createState() => _TickerState();
-}
-
-class _TickerState extends State<_Ticker> {
-  Timer? _timer;
-
-  @override
-  void initState() {
-    super.initState();
-    _timer = Timer.periodic(
-      LiveModesController.tickInterval,
-      (_) => widget.controller.tick.value++,
-    );
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => widget.child;
 }
 
 /// The strap away chip: no reading, drawn in the dim colour.

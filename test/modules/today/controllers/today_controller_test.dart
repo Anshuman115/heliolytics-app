@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
@@ -20,6 +21,7 @@ import 'package:heliolytics/data/models/wear_segments.dart';
 import 'package:heliolytics/data/models/verdict.dart';
 import 'package:heliolytics/data/models/your_normal.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
+import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/strap/link/band_radio.dart';
 import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/data/services/sync/sync_kinds.dart';
@@ -1914,6 +1916,73 @@ void main() {
         );
       await low.put().load();
       expect(low.controller.strapChipState, TodayStrapChipState.lowBattery);
+    });
+
+    test('the battery and its low banner follow the strap', () async {
+      final live = Rxn<StrapBatteryStatus>();
+      final fixture = TodayFixture()..battery = 84;
+      final controller = fixture.put();
+      when(() => fixture.band.batteryStatus).thenReturn(live);
+      controller.onInit();
+      addTearDown(controller.onClose);
+      await pumpEventQueue();
+      expect(controller.batteryPercent.value, 84);
+
+      live.value = const StrapBatteryStatus(flags: 0, level: 9);
+
+      expect(controller.batteryPercent.value, 9);
+      expect(controller.batteryLow, isTrue);
+    });
+
+    test('an upload held by the upload choices is not a failed sync', () async {
+      final fixture = TodayFixture()
+        ..syncRun = Rx(
+          const SyncRunSnapshot(
+            outcome: SyncFailed('held', hasPendingUpload: true, held: true),
+          ),
+        );
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.syncFailed, isNull);
+    });
+
+    test('a returned connection reloads a page of saved data once, and the '
+        'saved replies are not written back', () async {
+      final changes = StreamController<List<ConnectivityResult>>.broadcast();
+      addTearDown(changes.close);
+      var reads = 0;
+      var online = false;
+      final fixture = TodayFixture()
+        ..connectivity = ConnectivityState(changes: changes.stream);
+      fixture.metric = (key) {
+        reads++;
+        if (online) {
+          fixture.connectivity.markNetworkReply();
+        } else {
+          fixture.connectivity.markSavedCopy(DateTime.utc(2026, 12, 9, reads));
+        }
+        return defaultDayMetric(key);
+      };
+      final controller = fixture.put();
+      controller.onInit();
+      addTearDown(controller.onClose);
+      await pumpEventQueue();
+      expect(controller.offline, isTrue);
+      verifyNever(
+        () => fixture.cache.write(any(), any(), savedAt: any(named: 'savedAt')),
+      );
+      clearInteractions(fixture.metrics);
+
+      online = true;
+      changes.add([ConnectivityResult.wifi]);
+      await pumpEventQueue();
+      changes.add([ConnectivityResult.mobile]);
+      await pumpEventQueue();
+
+      verify(() => fixture.metrics.fetchDay(todayKey)).called(1);
+      expect(controller.offline, isFalse);
     });
 
     test('strap chip: charging and battery unknown', () async {

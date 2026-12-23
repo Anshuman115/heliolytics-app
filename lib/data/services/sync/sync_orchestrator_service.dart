@@ -170,6 +170,7 @@ class SyncOrchestratorService extends GetxService {
   set _pending(PendingUpload? value) {
     _held = value;
     if (value == null) {
+      _hold = null;
       _sendSentBytes = 0;
       _sendTotalBytes = 0;
       _cancelRetryTimer();
@@ -206,6 +207,14 @@ class SyncOrchestratorService extends GetxService {
   /// True while an automatic resend is being decided or sent, so a timer or
   /// connection wake-up never starts a second one.
   bool _autoResending = false;
+
+  /// Why the pending upload waits by the owner's choices; null when it was
+  /// not held. A send clears it.
+  UploadHold? _hold;
+
+  /// The one in-flight automatic request. A second cold-start or resume call
+  /// joins it, and completes only when it does.
+  Future<void>? _autoConnecting;
 
   /// Set once the service is closed; nothing is armed or sent after it.
   bool _closed = false;
@@ -292,6 +301,13 @@ class SyncOrchestratorService extends GetxService {
 
   /// True while a blocked upload's bytes are kept on the phone.
   bool get hasBlockedUpload => _blocked.isNotEmpty;
+
+  /// True while the pending upload waits because of the upload choices, not
+  /// because anything failed.
+  bool get uploadHeld => uploadHold != null;
+
+  /// Which upload choice the pending upload waits for; null when none.
+  UploadHold? get uploadHold => _held == null ? null : _hold;
 
   /// Loads what was saved before the app last stopped, once: the last sync of
   /// each kind, then the pending upload. The saved bytes and session id are
@@ -491,7 +507,9 @@ class SyncOrchestratorService extends GetxService {
   }
 
   void _onConnectionChanged(UploadConnection? connection) {
-    if (connection == null || _held == null || nextUploadTryAt.value == null) {
+    if (connection == null || _held == null) return;
+    // Only a failed send and a Wi-Fi hold wait for the connection.
+    if (nextUploadTryAt.value == null && _hold != UploadHold.waitingForWifi) {
       return;
     }
     _wake();
@@ -508,7 +526,9 @@ class SyncOrchestratorService extends GetxService {
       !_closed &&
       !_running &&
       _held != null &&
-      (!wakeup || nextUploadTryAt.value != null);
+      (!wakeup ||
+          nextUploadTryAt.value != null ||
+          _hold == UploadHold.waitingForWifi);
 
   /// A paired strap, with its key, and no first-time setup under way.
   Future<bool> _autoEligible() async =>
@@ -521,7 +541,8 @@ class SyncOrchestratorService extends GetxService {
   /// connection. Every gate is read again after the reads that awaited, so a
   /// manual send, a clear or a close in between is never overtaken. A hold
   /// arms nothing: the next start-up or connection change tries again.
-  /// [wakeup] is a timer or connection wake-up, which needs a saved wait.
+  /// [wakeup] is a timer or connection wake-up, which needs a saved wait or
+  /// an upload held for Wi-Fi.
   Future<void> _autoResend({bool wakeup = false}) async {
     if (_autoResending) return;
     _autoResending = true;
@@ -535,7 +556,9 @@ class SyncOrchestratorService extends GetxService {
         _armRetryTimer();
         return;
       }
-      if (await _automaticHold() != null) {
+      final hold = await _automaticHold();
+      if (hold != null) {
+        _hold = hold;
         syncLog('Auto-sync skipped: the saved upload waits (upload choices)');
         return;
       }
@@ -732,7 +755,10 @@ class SyncOrchestratorService extends GetxService {
   /// same checks and never reading the strap. The strap is
   /// read only by a later auto-sync, once that upload is confirmed or
   /// dropped, and only when the last fetch is older than the cooldown.
-  Future<void> scheduleAutoConnect() async {
+  Future<void> scheduleAutoConnect() => _autoConnecting ??= _autoConnect()
+      .whenComplete(() => _autoConnecting = null);
+
+  Future<void> _autoConnect() async {
     await restorePending();
     if (_closed || _running) return;
     if (_pending != null) {
@@ -890,6 +916,7 @@ class SyncOrchestratorService extends GetxService {
 
   /// Records a held send without touching the active run's snapshot.
   SyncRunOutcome _refuseHeld(UploadHold hold) {
+    _hold = hold;
     final outcome = _holdFailure(hold, const {});
     syncLog('✗ ${outcome.message}');
     _state = outcome.message;
@@ -1162,7 +1189,10 @@ class SyncOrchestratorService extends GetxService {
     // An automatic sync keeps what it fetched, saved, when the upload choices
     // say it must wait; the owner sends it with Upload now.
     final hold = automatic ? await _automaticHold() : null;
-    if (hold != null) return _holdFailure(hold, missing);
+    if (hold != null) {
+      _hold = hold;
+      return _holdFailure(hold, missing);
+    }
     try {
       return await _uploadAll();
     } catch (e) {
@@ -1211,6 +1241,7 @@ class SyncOrchestratorService extends GetxService {
     var storedRows = 0;
     final totalParts = 1 + _queue.length;
     var acceptedParts = 0;
+    _hold = null;
     _sendSentBytes = 0;
     _sendTotalBytes = pendingSummary.value.bytes;
     _relink = _RelinkTally();

@@ -8,6 +8,7 @@ import 'package:heliolytics/core/widgets/components/td_banner.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/core/widgets/td_screen.dart';
 import 'package:heliolytics/modules/workouts/controllers/live_distance_controller.dart';
+import 'package:heliolytics/modules/workouts/controllers/live_modes_controller.dart';
 import 'package:heliolytics/modules/workouts/views/live_distance_card.dart';
 import 'package:heliolytics/modules/workouts/views/live_distance_copy.dart';
 import 'package:heliolytics/modules/workouts/views/live_distance_finding_card.dart';
@@ -17,14 +18,17 @@ import 'package:heliolytics/modules/workouts/views/live_distance_map.dart';
 import 'package:heliolytics/modules/workouts/views/live_distance_signals.dart';
 import 'package:heliolytics/modules/workouts/views/workout_live_controls.dart';
 import 'package:heliolytics/modules/workouts/views/workout_stop_sheet.dart';
+import 'package:heliolytics/modules/workouts/views/workout_ticker.dart';
 
 /// The Live · distance screen: the workout as the phone records it.
 class LiveDistanceView extends GetView<LiveDistanceController> {
   const LiveDistanceView({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return Obx(() {
+  Widget build(BuildContext context) => WorkoutTicker(
+    tick: controller.tick,
+    interval: LiveModesController.tickInterval,
+    child: Obx(() {
       final state = controller.state;
       final banner = _banner(state);
       final stillSince = controller.stillSince;
@@ -86,8 +90,8 @@ class LiveDistanceView extends GetView<LiveDistanceController> {
           ],
         ),
       );
-    });
-  }
+    }),
+  );
 
   Widget? _banner(LiveDistanceState state) => switch (state) {
     LiveDistanceState.gpsWeak => const TdBanner(

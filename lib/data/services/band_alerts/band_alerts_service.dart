@@ -16,6 +16,7 @@ import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/data/services/strap/link/strap_yielder.dart';
+import 'package:heliolytics/data/services/strap/phone_alert_options_service.dart';
 import 'package:heliolytics/data/models/vibration_pattern.dart';
 
 class BandAlertsState {
@@ -61,9 +62,13 @@ class BandAlertsState {
 /// Per-app vibration patterns for band alerts. Loads on the first [start],
 /// [patternFor] or [setPattern], never on construction.
 class BandAlertsAppPatterns {
-  BandAlertsAppPatterns(this._storage);
+  BandAlertsAppPatterns(this._storage, {this.fallback});
 
   final BandAlertsAppPatternsStorage _storage;
+
+  /// The buzz for an app with no pattern of its own, read on each use; the
+  /// strap's app alert default when null.
+  final VibrationPattern? Function()? fallback;
   final Rx<Map<String, VibrationPattern>> patterns =
       Rx<Map<String, VibrationPattern>>(const <String, VibrationPattern>{});
   bool _started = false;
@@ -93,7 +98,9 @@ class BandAlertsAppPatterns {
 
   VibrationPattern patternFor(String packageId) {
     start();
-    return patterns.value[packageId] ?? VibrationSlot.appAlerts.defaultPattern;
+    return patterns.value[packageId] ??
+        fallback?.call() ??
+        VibrationSlot.appAlerts.defaultPattern;
   }
 
   Future<void> setPattern(String packageId, VibrationPattern pattern) async {
@@ -160,13 +167,16 @@ typedef _Activation = ({BandAlertsRuntime runtime, String? message});
 ///
 /// The saved [BandAlertsConfig.enabled] is the user's intent: only an explicit
 /// [setEnabled] changes it. Every failure stops forwarding and leaves the
-/// intent alone. A sync takes the strap through [yieldFor].
+/// intent alone. A strap that is lost, out of range or busy is waited for
+/// through [BandSessionService.waitForStrap] with the foreground service left
+/// running. A sync takes the strap through [yieldFor].
 class BandAlertsService extends GetxService implements StrapYielder {
   BandAlertsService({
     required BandSessionService band,
     required BandAlertsPrefsStorage prefs,
     required this.appPatterns,
     required this.callPattern,
+    required this.phoneOptions,
     BandAlertsPermissions? permissions,
     BandAlertsInitService? strapInit,
   }) : _band = band,
@@ -180,6 +190,7 @@ class BandAlertsService extends GetxService implements StrapYielder {
   final BandAlertsInitService _strapInit;
   final BandAlertsAppPatterns appPatterns;
   final BandAlertsCallPattern callPattern;
+  final PhoneAlertOptionsService phoneOptions;
 
   final Rx<BandAlertsState> alerts = Rx<BandAlertsState>(
     const BandAlertsState(),
@@ -191,6 +202,10 @@ class BandAlertsService extends GetxService implements StrapYielder {
   BandLease? _lease;
   BandAlertsForwarder? _forwarder;
   bool _foregroundStarted = false;
+
+  /// Identifies the open strap wait; null while none is open. A wait that
+  /// ends after it was replaced or stopped changes nothing.
+  Object? _strapWait;
 
   /// Tail of the strap-touching operations, which run one at a time so a
   /// superseded setup can never act after a newer one.
@@ -289,7 +304,7 @@ class BandAlertsService extends GetxService implements StrapYielder {
     await _reconcile(config, _state.readiness);
   });
 
-  /// A sync may take the strap unless a call is buzzing on it.
+  /// A sync may take the strap unless a call is ringing.
   @override
   bool get canYieldNow => !(_forwarder?.inCall ?? false);
 
@@ -372,17 +387,26 @@ class BandAlertsService extends GetxService implements StrapYielder {
   /// Holds the band lease for as long as alerts are on. Calling it again while
   /// active re-runs strap setup for the changed [config] on the same lease and
   /// keeps the running forwarder, so a ringing call keeps buzzing.
+  ///
+  /// The foreground service starts first: Android refuses it once the app is
+  /// in the background, and a strap out of range takes a minute to report.
   Future<_Activation> _activate(BandAlertsConfig config) async {
+    final blocked = await _startForeground();
+    if (blocked != null) return blocked;
+
     if (_lease == null) {
       try {
         final lease = await _openLease();
         _lease = lease;
         lease.onLost(() => _onLinkLost(lease));
+        await _stopWaiting();
       } on BandUnavailable catch (e) {
-        if (e.failure == null) {
-          return (runtime: BandAlertsRuntime.busy, message: e.message);
-        }
-        return (runtime: BandAlertsRuntime.waitingForStrap, message: e.message);
+        return _waitForStrap((
+          runtime: e.failure == null
+              ? BandAlertsRuntime.busy
+              : BandAlertsRuntime.waitingForStrap,
+          message: e.message,
+        ));
       }
     }
 
@@ -392,6 +416,10 @@ class BandAlertsService extends GetxService implements StrapYielder {
       caps = await _strapInit.run(link, forwardCalls: config.forwardCalls);
     } catch (e) {
       _log('✗ band alerts init failed: $e');
+      if (link.wentSilent) {
+        await _releaseStrap(endCall: true);
+        return _waitForStrap(_strapLost);
+      }
       await _stopRuntime(endCall: true);
       return (
         runtime: BandAlertsRuntime.actionNeeded,
@@ -409,21 +437,10 @@ class BandAlertsService extends GetxService implements StrapYielder {
         setStatus: _setForwardStatus,
         appPattern: (pkg) => appPatterns.patternFor(pkg),
         callPattern: () => callPattern.current,
+        readOptions: () => phoneOptions.current,
       )..start();
     }
-
-    try {
-      await BandAlertsPlatform.startForeground();
-      _foregroundStarted = true;
-    } catch (e) {
-      _log('✗ notification service start failed: $e');
-      await _stopRuntime(endCall: true);
-      return (
-        runtime: BandAlertsRuntime.actionNeeded,
-        message:
-            'Android blocked the band alerts service. Keep the app open, then retry.',
-      );
-    }
+    await BandAlertsPlatform.setStrapConnected(true);
 
     final apps = config.allowedPackages.length;
     _setForwardStatus(
@@ -433,6 +450,72 @@ class BandAlertsService extends GetxService implements StrapYielder {
     );
     _log('band alerts active — sync and live HR blocked');
     return (runtime: BandAlertsRuntime.forwarding, message: null);
+  }
+
+  /// Starts the foreground service; the result is null, or what to show when
+  /// Android refused it.
+  Future<_Activation?> _startForeground() async {
+    try {
+      await BandAlertsPlatform.startForeground();
+      _foregroundStarted = true;
+      return null;
+    } catch (e) {
+      _log('✗ notification service start failed: $e');
+      await _stopRuntime(endCall: true);
+      return (
+        runtime: BandAlertsRuntime.actionNeeded,
+        message:
+            'Android blocked the band alerts service. Keep the app open, then retry.',
+      );
+    }
+  }
+
+  _Activation get _strapLost => (
+    runtime: BandAlertsRuntime.waitingForStrap,
+    message: _band.canWaitForStrap
+        ? 'Strap disconnected. Alerts resume when it is in range.'
+        : 'Strap disconnected. Retry when it is in range.',
+  );
+
+  /// Leaves the strap to the band service's wait, with the foreground service
+  /// still running, and returns [waiting] to show meanwhile. Stops everything
+  /// when the band service would not wait: no strap, a rejected key or an
+  /// owner's disconnect.
+  Future<_Activation> _waitForStrap(_Activation waiting) async {
+    if (!_band.canWaitForStrap) {
+      await _stopRuntime();
+      return waiting;
+    }
+    if (_strapWait == null) {
+      final wait = _strapWait = Object();
+      unawaited(
+        _band.waitForStrap(_log).then((back) => _onWaitEnded(wait, back)),
+      );
+    }
+    await BandAlertsPlatform.setStrapConnected(false);
+    return waiting;
+  }
+
+  Future<void> _onWaitEnded(Object wait, bool back) => _serial(() async {
+    if (!identical(_strapWait, wait)) return;
+    _strapWait = null;
+    if (!back) {
+      await _stopRuntime();
+      _setRuntime(
+        BandAlertsRuntime.waitingForStrap,
+        error: _band.snapshot.value.errorMessage,
+      );
+      return;
+    }
+    await refreshReadiness();
+    await _reconcile(_state.config, _state.readiness);
+    _log('band alerts after strap wait: ${_state.runtime.name}');
+  });
+
+  Future<void> _stopWaiting() async {
+    if (_strapWait == null) return;
+    _strapWait = null;
+    await _band.stopWaitingForStrap();
   }
 
   /// Opens the alerts lease, waiting out the short strap reads that hold the
@@ -467,6 +550,7 @@ class BandAlertsService extends GetxService implements StrapYielder {
   /// Stops everything runtime-side and leaves the saved choice alone. The
   /// forwarder stops (and its writes finish) before the lease is released.
   Future<void> _stopRuntime({bool endCall = false}) async {
+    await _stopWaiting();
     await _releaseStrap(endCall: endCall);
     if (_foregroundStarted) {
       _foregroundStarted = false;
@@ -485,11 +569,9 @@ class BandAlertsService extends GetxService implements StrapYielder {
 
   Future<void> _onLinkLost(BandLease lease) => _serial(() async {
     if (!identical(_lease, lease)) return;
-    await _stopRuntime();
-    _setRuntime(
-      BandAlertsRuntime.waitingForStrap,
-      error: 'Strap disconnected. Retry when it is in range.',
-    );
-    _log('band alerts waiting for strap');
+    await _releaseStrap(endCall: false);
+    final result = await _waitForStrap(_strapLost);
+    _setRuntime(result.runtime, error: result.message);
+    _log('band alerts lost the strap: ${result.runtime.name}');
   });
 }

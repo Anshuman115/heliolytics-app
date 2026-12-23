@@ -41,6 +41,10 @@ class MainActivity : FlutterFragmentActivity() {
                         BandAlertsForegroundService.stop(this)
                         result.success(null)
                     }
+                    "setStrapConnected" -> {
+                        BandAlertsForegroundService.setStrapConnected(call.arguments == true)
+                        result.success(null)
+                    }
                     "getBluetoothAdapterName" -> {
                         result.success(readBluetoothAdapterName())
                     }

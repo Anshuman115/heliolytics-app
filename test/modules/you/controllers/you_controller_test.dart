@@ -6,6 +6,7 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/data/models/band_alerts_runtime.dart';
+import 'package:heliolytics/data/models/strap_battery_status.dart';
 import 'package:heliolytics/data/models/user_profile_details.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/band_alerts/band_alerts_service.dart';
@@ -445,6 +446,46 @@ void main() {
       },
     );
 
+    test('the battery follows the strap, and a failed upload does not move the '
+        'last sync', () async {
+      final fixture = YouFixture.loaded();
+      final controller = fixture.build()..onInit();
+      addTearDown(controller.onClose);
+      when(
+        () => fixture.mocks.auth.readLastFetchAt(),
+      ).thenAnswer((_) async => DateTime.utc(2026, 12, 11, 9));
+      await pumpEventQueue();
+
+      fixture.batteryStatus.value = const StrapBatteryStatus(
+        flags: 0,
+        level: 12,
+      );
+      await pumpEventQueue();
+      fixture.run.value = const SyncRunSnapshot(
+        outcome: SyncFailed('Server busy', hasPendingUpload: true),
+      );
+      await pumpEventQueue();
+
+      expect(controller.batteryPercent.value, 12);
+      expect(controller.syncedAt.value, DateTime.utc(2026, 12, 11, 5, 49));
+    });
+
+    test('alerts never turned on ask for no setup', () async {
+      final controller = YouFixture(
+        band: const BandAlertsState(
+          config: youAlertsOff,
+          readiness: youAlertsGatesClosed,
+          runtime: BandAlertsRuntime.off,
+          isLoading: false,
+        ),
+      ).build();
+
+      await controller.load();
+
+      expect(controller.bandAlertsStatus, YouBandAlertsStatus.off);
+      expect(controller.pageState, isNot(YouPageState.bandSetup));
+    });
+
     test('a failing phone store leaves the strap values null', () async {
       final controller = YouFixture(deviceFails: true).build();
 
@@ -453,7 +494,6 @@ void main() {
       expect(controller.strapName.value, isNull);
       expect(controller.strapSuffix.value, isNull);
       expect(controller.batteryPercent.value, isNull);
-      expect(controller.syncedAt.value, isNull);
       expect(controller.authKeySaved.value, isNull);
       expect(controller.pageState, YouPageState.bandForwarding);
     });
@@ -699,9 +739,7 @@ void main() {
         when(
           () => fixture.mocks.auth.readBattery(),
         ).thenAnswer((_) async => 28);
-        when(
-          () => fixture.mocks.auth.readLastFetchAt(),
-        ).thenAnswer((_) async => syncedAt);
+        fixture.lastSyncDone.value = syncedAt;
         fixture.run.value = const SyncRunSnapshot(outcome: SyncAccepted());
         await pumpEventQueue();
 
@@ -724,9 +762,7 @@ void main() {
         when(
           () => fixture.mocks.auth.readBattery(),
         ).thenAnswer((_) async => 28);
-        when(
-          () => fixture.mocks.auth.readLastFetchAt(),
-        ).thenAnswer((_) async => syncedAt);
+        fixture.lastSyncDone.value = syncedAt;
         fixture.run.value = const SyncRunSnapshot(outcome: SyncNothingNew());
         await pumpEventQueue();
 

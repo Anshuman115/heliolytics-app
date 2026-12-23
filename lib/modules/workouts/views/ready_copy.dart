@@ -1,8 +1,10 @@
 import 'package:intl/intl.dart';
 
+import 'package:heliolytics/core/utils/display_format.dart';
 import 'package:heliolytics/core/ist_time.dart';
 import 'package:heliolytics/core/utils/formatters.dart';
 import 'package:heliolytics/data/models/sport.dart';
+import 'package:heliolytics/data/services/workouts/workout_track_math.dart';
 import 'package:heliolytics/modules/workouts/controllers/ready_controller.dart';
 
 /// The words the Ready screen puts around its numbers.
@@ -61,7 +63,7 @@ abstract final class ReadyCopy {
   ) => switch (figure) {
     LastTimeFigure.time => _clock(controller.lastDurationSec),
     LastTimeFigure.distance => _km(controller.lastDistanceM),
-    LastTimeFigure.pace => _clock(controller.lastPaceSecPerKm),
+    LastTimeFigure.pace => _pace(controller.lastPaceSecPerKm),
     LastTimeFigure.averageBpm => controller.lastAverageBpm?.toString(),
     LastTimeFigure.peakBpm => controller.lastPeakBpm?.toString(),
     LastTimeFigure.calories => controller.lastCalories?.toString(),
@@ -102,6 +104,9 @@ abstract final class ReadyCopy {
   static String? _clock(int? seconds) =>
       seconds == null ? null : formatClockDuration(seconds);
 
+  static String? _pace(int? secPerKm) =>
+      secPerKm == null ? null : _clock(paceInChosenUnit(secPerKm));
+
   static String? _km(double? meters) =>
-      meters == null ? null : '${(meters / 1000).toStringAsFixed(1)} km';
+      meters == null ? null : displayDistance(meters);
 }

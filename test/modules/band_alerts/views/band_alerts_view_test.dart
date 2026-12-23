@@ -69,7 +69,7 @@ void main() {
   });
 
   group('Band alerts', () {
-    testWidgets('a build outside debug draws no Phone alert options entry', (
+    testWidgets('a build outside debug draws the Phone alert options entry', (
       tester,
     ) async {
       debugSetRelease(true);
@@ -81,7 +81,7 @@ void main() {
       );
 
       expect(find.byIcon(TdIcons.bell), findsOneWidget);
-      expect(find.byIcon(TdIcons.slidersHorizontal), findsNothing);
+      expect(find.byIcon(TdIcons.slidersHorizontal), findsOneWidget);
     });
 
     testWidgets('bootstrapping shows the reading skeleton', (tester) async {

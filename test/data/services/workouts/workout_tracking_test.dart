@@ -224,6 +224,30 @@ void main() {
     });
   });
 
+  group('pause', () {
+    test('ground covered while paused adds no distance', () async {
+      final rig = _Rig();
+      await rig.recorder.start('run');
+      await rig.feedPosition(Duration.zero, 12.9710, 77.5940);
+      await rig.feedPosition(const Duration(seconds: 10), 12.9720, 77.5940);
+      final before = rig.recorder.session!.distanceM!;
+
+      rig.clock.advance(const Duration(seconds: 20));
+      await rig.recorder.pause();
+      rig.clock.advance(const Duration(seconds: 300));
+      await rig.recorder.resume();
+      // About 500 m north of where the pause began.
+      await rig.feedPosition(const Duration(seconds: 321), 12.9765, 77.5940);
+
+      expect(rig.recorder.session!.distanceM, before);
+      expect(rig.recorder.session!.gps.last.distanceM, before);
+
+      await rig.feedPosition(const Duration(seconds: 331), 12.9775, 77.5940);
+
+      expect(rig.recorder.session!.distanceM, closeTo(before + 111, 2));
+    });
+  });
+
   group('controller states', () {
     test('location denied shows the location-off state and steps distance', () async {
       final positions = FakeWorkoutPositionSource(permissionGranted: false);

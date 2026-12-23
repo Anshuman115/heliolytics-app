@@ -10,6 +10,7 @@ import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/deleted_sleep.dart';
 import 'package:heliolytics/data/models/sleep_day.dart';
 import 'package:heliolytics/data/models/trend_summaries.dart';
+import 'package:heliolytics/data/services/sync/sync_run.dart';
 import 'package:heliolytics/modules/night/controllers/night_controller.dart';
 
 import '../night_test_support.dart';
@@ -35,29 +36,31 @@ void main() {
       expect(fixture.loadCount, base + 1);
     });
 
-    test('an older reload that answers last does not replace the newer night',
-        () async {
-      final fixture = NightFixture.good();
-      final controller = fixture.put();
-      await pumpEventQueue();
-      final older = Completer<SleepDaySummary>();
-      final newer = Completer<SleepDaySummary>();
-      final answers = [older.future, newer.future];
-      when(
-        () => fixture.trends.sleepDay(nightDayKey),
-      ).thenAnswer((_) => answers.removeAt(0));
-      const newerNight = SleepDaySummary(dayKey: nightDayKey);
+    test(
+      'an older reload that answers last does not replace the newer night',
+      () async {
+        final fixture = NightFixture.good();
+        final controller = fixture.put();
+        await pumpEventQueue();
+        final older = Completer<SleepDaySummary>();
+        final newer = Completer<SleepDaySummary>();
+        final answers = [older.future, newer.future];
+        when(
+          () => fixture.trends.sleepDay(nightDayKey),
+        ).thenAnswer((_) => answers.removeAt(0));
+        const newerNight = SleepDaySummary(dayKey: nightDayKey);
 
-      final first = controller.load();
-      final second = controller.load();
-      newer.complete(newerNight);
-      await second;
-      older.complete(NightFixture.good().summary!);
-      await first;
+        final first = controller.load();
+        final second = controller.load();
+        newer.complete(newerNight);
+        await second;
+        older.complete(NightFixture.good().summary!);
+        await first;
 
-      expect(controller.summary.value, same(newerNight));
-      expect(controller.status.value, LoadStatus.ready);
-    });
+        expect(controller.summary.value, same(newerNight));
+        expect(controller.status.value, LoadStatus.ready);
+      },
+    );
 
     test('an older reply cannot cancel the newer load timeout', () {
       fakeAsync((async) {
@@ -276,10 +279,7 @@ void main() {
       expect(times, hasLength(4));
       expect(times.first, controller.startedAt);
       expect(times.last, controller.endedAt);
-      expect(
-        times[1].difference(times[0]),
-        times[3].difference(times[2]),
-      );
+      expect(times[1].difference(times[0]), times[3].difference(times[2]));
     });
 
     test('ends the clocks at the last stage of a cut night', () async {
@@ -339,6 +339,87 @@ void main() {
       await controller.load();
       expect(controller.dayKey, brokenDayKey);
       expect(controller.title, 'Thu 3 Dec');
+    });
+  });
+
+  group('a sync run', () {
+    const empty = SleepDaySummary(dayKey: nightDayKey);
+
+    /// A page that loaded as not worn, before the night was uploaded.
+    Future<(NightFixture, NightController)> drawn() async {
+      final fixture = NightFixture.good();
+      final controller = fixture.put();
+      await pumpEventQueue();
+      when(
+        () => fixture.trends.sleepDay(nightDayKey),
+      ).thenAnswer((_) async => empty);
+      await controller.load();
+      clearInteractions(fixture.trends);
+      when(
+        () => fixture.trends.sleepDay(nightDayKey),
+      ).thenAnswer((_) async => NightFixture.good().summary!);
+      return (fixture, controller);
+    }
+
+    test('that uploads reads the night once, with no loading state', () async {
+      final (fixture, controller) = await drawn();
+      expect(controller.pageState, NightPageState.notWorn);
+      final seen = <LoadStatus>[];
+      final watching = ever<LoadStatus>(controller.status, seen.add);
+      addTearDown(watching.dispose);
+
+      fixture.sync.end(const SyncAccepted());
+      await pumpEventQueue();
+
+      expect(controller.pageState, NightPageState.goodNight);
+      expect(seen, isEmpty);
+      verify(() => fixture.trends.sleepDay(nightDayKey)).called(1);
+    });
+
+    test('that fails reads nothing', () async {
+      final (fixture, controller) = await drawn();
+
+      fixture.sync.end(const SyncFailed('Stopped'));
+      await pumpEventQueue();
+
+      verifyNever(() => fixture.trends.sleepDay(nightDayKey));
+      expect(controller.pageState, NightPageState.notWorn);
+    });
+
+    test('keeps the shown night when the read after it fails', () async {
+      final fixture = NightFixture.good();
+      final controller = fixture.put();
+      await pumpEventQueue();
+      when(
+        () => fixture.trends.sleepDay(nightDayKey),
+      ).thenAnswer((_) async => throw StateError('down'));
+
+      fixture.sync.end(const SyncAccepted());
+      await pumpEventQueue();
+
+      expect(controller.pageState, NightPageState.goodNight);
+    });
+
+    test('an older load cannot replace the read after it', () async {
+      final fixture = NightFixture.good();
+      final controller = fixture.put();
+      await pumpEventQueue();
+      final older = Completer<SleepDaySummary>();
+      final answers = <Future<SleepDaySummary>>[
+        older.future,
+        Future.value(NightFixture.good().summary!),
+      ];
+      when(
+        () => fixture.trends.sleepDay(nightDayKey),
+      ).thenAnswer((_) => answers.removeAt(0));
+
+      final first = controller.load();
+      fixture.sync.end(const SyncAccepted());
+      await pumpEventQueue();
+      older.complete(empty);
+      await first;
+
+      expect(controller.pageState, NightPageState.goodNight);
     });
   });
 }

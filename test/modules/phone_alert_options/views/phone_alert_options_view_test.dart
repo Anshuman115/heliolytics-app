@@ -111,7 +111,7 @@ void main() {
         expect(find.text('Quiet hours'), findsOneWidget);
         expect(find.text('22:30'), findsOneWidget);
         expect(find.text('07:00'), findsOneWidget);
-        expect(find.text('Follows Do Not Disturb.'), findsOneWidget);
+        expect(find.textContaining('Do Not Disturb'), findsNothing);
         expect(find.text('Save'), findsOneWidget);
       });
 

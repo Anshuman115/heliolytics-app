@@ -141,6 +141,21 @@ void main() {
       );
     });
 
+    test('an upload held by the upload choices did not fail', () async {
+      final controller = await UploadQueueFixture(
+        summary: waiting,
+        run: const SyncRunSnapshot(
+          outcome: SyncFailed(
+            'Sync after upload is off',
+            held: true,
+            hasPendingUpload: true,
+          ),
+        ),
+      ).putLoaded();
+
+      expect(controller.state, UploadQueueState.threeWaiting);
+      expect(controller.failedCount, 0);
+    });
     test('a failure with nothing held is not the failed state', () async {
       final controller = await UploadQueueFixture(run: failedRun).putLoaded();
 

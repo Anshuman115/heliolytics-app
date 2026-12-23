@@ -11,12 +11,7 @@ import '../support/test_server.dart';
 void main() {
   tearDown(() => debugSetRelease(false));
 
-  const fixtureOnly = [
-    Routes.strapHrAlerts,
-    Routes.strapOffBody,
-    Routes.strapActions,
-    Routes.phoneAlertOptions,
-  ];
+  const fixtureOnly = [Routes.strapHrAlerts];
 
   test(
     'fixtures and the hidden screens follow the one debug build predicate',
@@ -41,6 +36,11 @@ void main() {
         Routes.manageStrap,
         Routes.strapAlarms,
         Routes.sleepWakeBuzz,
+        Routes.phoneAlertOptions,
+        Routes.callBuzz,
+        Routes.buzzPatterns,
+        Routes.strapOffBody,
+        Routes.strapActions,
       ]),
     );
   });

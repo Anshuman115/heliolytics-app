@@ -7,7 +7,6 @@ import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/data/models/phone_alert_options.dart';
 import 'package:heliolytics/data/models/vibration_pattern.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
-import 'package:heliolytics/data/services/band_alerts/band_alerts_service.dart';
 import 'package:heliolytics/data/services/setup/setup_permissions.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
@@ -55,20 +54,17 @@ enum PhoneAlertPageState {
 class PhoneAlertOptionsController extends GetxController {
   PhoneAlertOptionsController({
     required PhoneAlertOptionsService options,
-    required BandAlertsService alerts,
     required BandSessionService band,
     required VibrationPatternService patterns,
     required SetupPermissions permissions,
     required ConnectivityState connectivity,
   }) : _options = options,
-       _alerts = alerts,
        _band = band,
        _patterns = patterns,
        _permissions = permissions,
        _connectivity = connectivity;
 
   final PhoneAlertOptionsService _options;
-  final BandAlertsService _alerts;
   final BandSessionService _band;
   final VibrationPatternService _patterns;
   final SetupPermissions _permissions;
@@ -139,7 +135,7 @@ class PhoneAlertOptionsController extends GetxController {
     unawaited(load());
   }
 
-  /// Reads the options, the call access state and the current call pattern.
+  /// Reads the options and the call access state.
   Future<void> load() async {
     final generation = ++_loadGeneration;
     status.value = LoadStatus.loading;
@@ -202,22 +198,11 @@ class PhoneAlertOptionsController extends GetxController {
     return PhoneAlertPageState.editing;
   }
 
-  /// Minutes from midnight for a local `HH:MM`, or null when it is not one.
-  static int? minutesOf(String hhmm) {
-    final parts = hhmm.split(':');
-    if (parts.length != 2) return null;
-    final hour = int.tryParse(parts[0]);
-    final minute = int.tryParse(parts[1]);
-    if (hour == null || minute == null) return null;
-    if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
-    return hour * 60 + minute;
-  }
-
   /// The quiet length in minutes from [quietFrom] to [quietTo], wrapping past
   /// midnight; zero when either time is unreadable or they are equal.
   int get quietMinutes {
-    final from = minutesOf(quietFrom.value);
-    final to = minutesOf(quietTo.value);
+    final from = QuietHours.minutesOf(quietFrom.value);
+    final to = QuietHours.minutesOf(quietTo.value);
     if (from == null || to == null) return 0;
     final span = (to - from) % (24 * 60);
     return span;
@@ -234,8 +219,8 @@ class PhoneAlertOptionsController extends GetxController {
 
   /// The 24 hour dots, [on] for the hours inside the quiet range.
   List<bool> get quietHourDots {
-    final from = minutesOf(quietFrom.value);
-    final to = minutesOf(quietTo.value);
+    final from = QuietHours.minutesOf(quietFrom.value);
+    final to = QuietHours.minutesOf(quietTo.value);
     if (!quietOn.value || from == null || to == null || from == to) {
       return List<bool>.filled(24, false);
     }
@@ -249,19 +234,9 @@ class PhoneAlertOptionsController extends GetxController {
     ];
   }
 
-  /// The pattern for [preset] from the capability steps; the custom steps
-  /// when it is custom. Null when the steps are not a valid pattern.
-  VibrationPattern? patternFor(AppBuzzPreset preset) {
-    if (preset == AppBuzzPreset.custom) {
-      final on = options.value?.appBuzz?.customOnMs;
-      final off = options.value?.appBuzz?.customOffMs;
-      if (on == null || off == null) return null;
-      return VibrationPattern.tryFrom([on, off]);
-    }
-    final steps = options.value?.appBuzz?.presets?[preset.wireName];
-    if (steps == null) return null;
-    return VibrationPattern.forBuzz(steps);
-  }
+  /// The pattern [preset] buzzes; null when the steps are not a valid pattern.
+  VibrationPattern? patternFor(AppBuzzPreset preset) =>
+      options.value?.appBuzz?.patternFor(preset);
 
   /// The pattern the test now button buzzes.
   VibrationPattern? get testPattern {
@@ -287,13 +262,12 @@ class PhoneAlertOptionsController extends GetxController {
     _clearReports();
   }
 
-  /// Turns the calls switch on or off, saving it to band alerts.
+  /// Sets whether quiet hours quiet calls too, and saves it at once.
   Future<void> setCallsToo(bool value) {
     if (callsToo.value == value) return Future.value();
     callsToo.value = value;
     _clearReports();
     return _saving(() async {
-      await _alerts.setForwardCalls(value);
       await _options.save(PhoneAlertOptions(callsToo: value));
     });
   }
@@ -327,8 +301,6 @@ class PhoneAlertOptionsController extends GetxController {
     if (open != null) return open;
     if (!canSave) return Future.value();
     final call = _saving(() async {
-      final preset = appBuzz.value;
-      final pattern = preset == null ? null : patternFor(preset);
       await _options.save(
         PhoneAlertOptions(
           quietHours: QuietHours(
@@ -340,12 +312,9 @@ class PhoneAlertOptionsController extends GetxController {
             length: callBuzz.value?.wireName,
             pulsed: callPulsed.value,
           ),
-          appBuzz: AppBuzz(preset: preset?.wireName),
+          appBuzz: AppBuzz(preset: appBuzz.value?.wireName),
         ),
       );
-      if (pattern != null) {
-        await _alerts.callPattern.setPattern(pattern);
-      }
     });
     _saveInFlight = call.whenComplete(() => _saveInFlight = null);
     return _saveInFlight!;

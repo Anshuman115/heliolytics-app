@@ -35,8 +35,10 @@ void main() {
     resetGetx();
   });
 
-  const hidden = ['HR alerts', 'Off-body', 'Actions'];
+  const hidden = ['HR alerts'];
   const kept = [
+    'Off-body',
+    'Actions',
     'Battery',
     'Wear',
     'Manage',

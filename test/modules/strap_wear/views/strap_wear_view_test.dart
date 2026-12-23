@@ -309,14 +309,13 @@ void main() {
     expect(fixture.reminderCalls, [false]);
   });
 
-  testWidgets('a build outside debug draws no off-body reminder row', (
+  testWidgets('a build outside debug keeps the off-body reminder row', (
     tester,
   ) async {
     debugSetRelease(true);
     await _pump(tester, StrapWearFixture());
 
-    expect(find.text('TODAY'), findsOneWidget);
-    expect(find.text('Off-body reminder'), findsNothing);
+    expect(find.text('Off-body reminder'), findsOneWidget);
   });
 
   testWidgets('find starts once and a second tap stops it', (tester) async {

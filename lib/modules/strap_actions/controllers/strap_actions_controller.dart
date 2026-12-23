@@ -42,8 +42,8 @@ enum StrapActionsNotice {
 /// link and an on-demand connect.
 ///
 /// The link and the saved strap details come from the services in main.dart.
-/// The background link and the reconnect count come from the
-/// `strap-actions-background` capability until the phone has a real source.
+/// The background link comes from the `strap-actions-background` capability
+/// until the phone has a real source, and is read only while it is shown.
 /// [restart] writes General key `0x2D` once, through the restart service,
 /// then waits for a new session.
 class StrapActionsController extends GetxController {
@@ -217,8 +217,8 @@ class StrapActionsController extends GetxController {
     ]);
   }
 
-  /// Reads the strap label, battery, last sync, background link and link
-  /// state. A reply from an older load never replaces a newer one.
+  /// Reads the strap label, battery, last sync, the shown background link and
+  /// link state. A reply from an older load never replaces a newer one.
   Future<void> load() {
     final generation = ++_generation;
     status.value = LoadStatus.loading;
@@ -234,7 +234,11 @@ class StrapActionsController extends GetxController {
     try {
       final (identity, backgroundValue, _) = await (
         _readIdentity(),
-        _background.fetch(),
+        // Only sample data fills the background link, so a build that hides it
+        // never reads it.
+        backgroundLinkShown
+            ? _background.fetch()
+            : Future<StrapActionsBackground?>.value(),
         // The page's first build creates this controller; the probe takes the
         // strap lease, which rebuilds watchers, so it starts after the build.
         Future.microtask(_probeRestart),

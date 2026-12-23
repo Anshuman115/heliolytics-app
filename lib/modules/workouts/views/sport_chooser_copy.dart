@@ -1,3 +1,4 @@
+import 'package:heliolytics/core/utils/display_format.dart';
 import 'package:heliolytics/data/models/sport.dart';
 
 /// The words the sport chooser puts around its sports.
@@ -55,7 +56,8 @@ abstract final class SportChooserCopy {
   static String sportsCount(int count) =>
       count == 1 ? '1 sport' : '$count sports';
 
-  static String kmIn(String km, String duration) => '$km km in $duration';
+  static String distanceIn(double metres, String duration) =>
+      '${displayDistance(metres)} in $duration';
 
   static String sets(int count) => '$count sets';
 

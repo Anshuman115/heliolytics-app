@@ -6,9 +6,10 @@ import 'package:get/get.dart';
 import 'package:heliolytics/data/services/app/today_day_key_service.dart';
 import 'package:heliolytics/data/services/band_alerts/band_alerts_service.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
+import 'package:heliolytics/data/services/sync/sync_orchestrator_service.dart';
 
-/// Reconnects the strap on resume, takes today's day key again, and releases
-/// the strap on pause.
+/// Reconnects the strap on resume, takes today's day key again, runs the
+/// automatic sync, and releases the strap on pause.
 class AppLifecycleScope extends StatefulWidget {
   final Widget child;
 
@@ -43,6 +44,9 @@ class _AppLifecycleScopeState extends State<AppLifecycleScope>
         unawaited(alerts.onAppResumed());
         // A suspended app can sleep through midnight; take the day again.
         Get.find<TodayDayKeyService>().refresh();
+        // The cooldown, busy and setup guards are the service's own, and
+        // alerts holding the strap step aside for the run.
+        unawaited(Get.find<SyncOrchestratorService>().scheduleAutoConnect());
       case AppLifecycleState.paused:
       case AppLifecycleState.detached:
         unawaited(band.onAppPaused());

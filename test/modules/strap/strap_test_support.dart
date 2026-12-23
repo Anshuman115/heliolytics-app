@@ -5,6 +5,7 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/strap_alarm.dart';
+import 'package:heliolytics/data/models/strap_battery_status.dart';
 import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/strap/alarms/strap_alarm_service.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
@@ -114,13 +115,13 @@ class StrapFixture {
     bool initialHasKey = true,
     bool initialHasMac = true,
     bool initialHasPendingUpload = false,
+    bool initialUploadHeld = false,
     bool initialAutomaticConnectBlocked = false,
     String? initialStrapName = 'HELIO',
     String? initialStrapMac = 'AA:BB:CC:DD:A3:F2',
     String? initialNote,
     bool initialIdentityFails = false,
     bool initialBatteryFails = false,
-    bool initialLastSyncFails = false,
     bool initialNotesFail = false,
     bool initialHealthLoadFails = false,
     SyncKindsSnapshot? kindsState,
@@ -133,17 +134,17 @@ class StrapFixture {
          healthState ?? healthPhase(StrapHealthConfigPhase.idle),
        ),
        battery = initialBattery,
-       lastSyncAt = initialLastSyncAt,
+       lastSyncDoneRx = Rxn<DateTime>(initialLastSyncAt),
        hasKey = initialHasKey,
        hasMac = initialHasMac,
        hasPendingUpload = initialHasPendingUpload,
+       uploadHeld = initialUploadHeld,
        automaticConnectBlocked = initialAutomaticConnectBlocked,
        strapName = initialStrapName,
        strapMac = initialStrapMac,
        note = initialNote,
        identityFails = initialIdentityFails,
        batteryFails = initialBatteryFails,
-       lastSyncFails = initialLastSyncFails,
        notesFail = initialNotesFail,
        healthLoadFails = initialHealthLoadFails {
     when(() => band.snapshot).thenReturn(bandRx);
@@ -162,6 +163,8 @@ class StrapFixture {
     when(() => sync.kinds).thenReturn(kindsRx);
     when(() => sync.lastSyncDone).thenReturn(lastSyncDoneRx);
     when(() => sync.hasPendingUpload).thenReturn(hasPendingUpload);
+    when(() => sync.uploadHeld).thenReturn(uploadHeld);
+    when(() => band.batteryStatus).thenReturn(batteryStatusRx);
     when(() => health.state).thenReturn(healthRx);
     when(() => auth.hasKey()).thenAnswer((_) async => hasKey);
     when(() => auth.hasMac()).thenAnswer((_) async => hasMac);
@@ -172,9 +175,7 @@ class StrapFixture {
     when(() => auth.readBattery()).thenAnswer(
       (_) async => batteryFails ? throw StateError('battery') : battery,
     );
-    when(() => auth.readLastFetchAt()).thenAnswer(
-      (_) async => lastSyncFails ? throw StateError('last sync') : lastSyncAt,
-    );
+
     when(() => notes.fetchDay(strapDayKey)).thenAnswer((_) async {
       if (notesFail) throw StateError('notes');
       return DayNotes(
@@ -232,21 +233,23 @@ class StrapFixture {
   final Rx<SyncKindsSnapshot> kindsRx;
 
   /// When the last full sync finished; null before one did.
-  final Rxn<DateTime> lastSyncDoneRx = Rxn<DateTime>();
+  final Rxn<DateTime> lastSyncDoneRx;
   final Rx<StrapHealthConfigState> healthRx;
 
+  /// What the connected strap reports; null with no live reading.
+  final Rxn<StrapBatteryStatus> batteryStatusRx = Rxn<StrapBatteryStatus>();
+
   int? battery;
-  DateTime? lastSyncAt;
   bool hasKey;
   bool hasMac;
   bool hasPendingUpload;
+  bool uploadHeld;
   bool automaticConnectBlocked;
   String? strapName;
   String? strapMac;
   String? note;
   bool identityFails;
   bool batteryFails;
-  bool lastSyncFails;
   bool notesFail;
   bool healthLoadFails;
 

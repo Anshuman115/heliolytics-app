@@ -8,6 +8,7 @@ import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/utils/sport_display.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
+import 'package:heliolytics/data/services/workouts/workout_track_math.dart';
 import 'package:heliolytics/modules/live_glance/controllers/live_glance_controller.dart';
 import 'package:heliolytics/modules/live_glance/views/live_glance_copy.dart';
 import 'package:heliolytics/routes/app_routes.dart';
@@ -188,7 +189,10 @@ class LiveGlanceHero extends StatelessWidget {
         Expanded(
           child: _Signal(
             label: LiveGlanceCopy.paceLabel,
-            value: _clockOrDash(controller.paceSecPerKm),
+            value: _clockOrDash(switch (controller.paceSecPerKm) {
+              null => null,
+              final pace => paceInChosenUnit(pace),
+            }),
           ),
         ),
         Expanded(

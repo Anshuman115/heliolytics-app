@@ -63,10 +63,10 @@ class _StrapViewState extends State<StrapView> with WidgetsBindingObserver {
   }
 
   /// A timer can stall while the app sleeps, so coming back reads the clock
-  /// and the last sync again.
+  /// again.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) unawaited(controller.onResumed());
+    if (state == AppLifecycleState.resumed) controller.tick();
   }
 
   @override

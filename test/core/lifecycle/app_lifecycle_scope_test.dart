@@ -7,6 +7,7 @@ import 'package:heliolytics/core/lifecycle/app_lifecycle_scope.dart';
 import 'package:heliolytics/data/services/app/today_day_key_service.dart';
 import 'package:heliolytics/data/services/band_alerts/band_alerts_service.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
+import 'package:heliolytics/data/services/sync/sync_orchestrator_service.dart';
 
 import '../../support/getx_test_helpers.dart';
 
@@ -18,6 +19,13 @@ class _MockBand extends Mock implements BandSessionService {
 }
 
 class _MockAlerts extends Mock implements BandAlertsService {
+  @override
+  final onStart = InternalFinalCallback<void>(callback: () {});
+  @override
+  final onDelete = InternalFinalCallback<void>(callback: () {});
+}
+
+class _MockSync extends Mock implements SyncOrchestratorService {
   @override
   final onStart = InternalFinalCallback<void>(callback: () {});
   @override
@@ -37,8 +45,11 @@ void main() {
     when(alerts.onAppResumed).thenAnswer((_) async {});
     var now = DateTime.utc(2026, 12, 11, 18);
     final day = TodayDayKeyService(now: () => now);
+    final sync = _MockSync();
+    when(sync.scheduleAutoConnect).thenAnswer((_) async {});
     Get.put<BandSessionService>(band);
     Get.put<BandAlertsService>(alerts);
+    Get.put<SyncOrchestratorService>(sync);
     Get.put<TodayDayKeyService>(day);
     addTearDown(day.onClose);
     await tester.pumpWidget(const AppLifecycleScope(child: SizedBox()));
@@ -46,8 +57,10 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
     now = DateTime.utc(2026, 12, 11, 19);
     expect(day.today.value, '2026-12-11');
+    verifyNever(sync.scheduleAutoConnect);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
 
     expect(day.today.value, '2026-12-12');
+    verify(sync.scheduleAutoConnect).called(1);
   });
 }

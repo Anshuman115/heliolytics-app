@@ -6,6 +6,7 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/data/models/day_notes.dart';
+import 'package:heliolytics/data/models/strap_battery_status.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/strap/health_config/strap_health_config.dart';
 import 'package:heliolytics/data/services/strap/link/band_radio.dart';
@@ -69,6 +70,62 @@ void main() {
       final controller = await fixture.putAndLoad();
 
       expect(controller.state, StrapPageState.uploadComplete);
+    });
+
+    test('upload complete ends after a minute or when the link drops', () async {
+      for (final (ago, link) in [
+        (const Duration(minutes: 5), linked),
+        (Duration.zero, unlinked),
+      ]) {
+        final controller = await StrapFixture(
+          bandState: link,
+          runState: stopped(const SyncAccepted()),
+          initialLastSyncAt: strapNow.subtract(ago),
+          healthState: healthReady(reported: 85, choice: 85),
+        ).putAndLoad();
+
+        expect(controller.state, isNot(StrapPageState.uploadComplete));
+        Get.reset();
+      }
+    });
+
+    test('an old Bluetooth refusal gives way once the radio is on', () async {
+      final controller = await StrapFixture(
+        runState: stopped(
+          const SyncFailed('off', cause: SyncFailureCause.bluetoothOff),
+        ),
+        initialLastSyncAt: strapNow,
+        healthState: healthReady(reported: 85, choice: 85),
+      ).putAndLoad();
+
+      expect(controller.state, StrapPageState.connected);
+    });
+
+    test('an upload held by the upload choices waits, with or without the run '
+        'that held it, and claims no lost network', () async {
+      for (final run in [
+        stopped(
+          const SyncFailed('held', hasPendingUpload: true, held: true),
+        ),
+        const SyncRunSnapshot(),
+      ]) {
+        final controller = await StrapFixture(
+          runState: run,
+          initialHasPendingUpload: true,
+          initialUploadHeld: true,
+          initialLastSyncAt: strapNow,
+        ).putAndLoad();
+
+        expect(controller.state, StrapPageState.uploadWaiting);
+        expect(
+          StrapCopy.uploadWaitingLine(
+            controller.kinds,
+            held: controller.uploadHeld,
+          ),
+          isNot(contains('No internet')),
+        );
+        Get.reset();
+      }
     });
 
     test('nothing new is not upload complete', () async {
@@ -609,16 +666,29 @@ void main() {
       expect(controller.state, StrapPageState.batteryUnknown);
     });
 
-    test('a last-sync failure leaves the time unknown', () async {
-      final fixture = StrapFixture(
-        bandState: unlinked,
-        initialLastSyncFails: true,
-      );
+    test('a fetch whose upload failed is not the last sync', () async {
+      final fixture = StrapFixture(bandState: unlinked);
+      when(
+        () => fixture.auth.readLastFetchAt(),
+      ).thenAnswer((_) async => strapNow);
 
       final controller = await fixture.putAndLoad();
 
       expect(controller.lastSyncAt.value, isNull);
       expect(controller.state, StrapPageState.readyNeverSynced);
+    });
+
+    test('the battery follows the strap', () async {
+      final fixture = StrapFixture(initialBattery: 84);
+      final controller = await fixture.putAndLoad();
+
+      fixture.batteryStatusRx.value = const StrapBatteryStatus(
+        flags: 0,
+        level: 12,
+      );
+      await pumpEventQueue();
+
+      expect(controller.batteryPercent.value, 12);
     });
 
     test('a health read failure does not fail the page', () async {
@@ -688,7 +758,7 @@ void main() {
       expect(controller.state, StrapPageState.readyNeverSynced);
 
       fixture.battery = 61;
-      fixture.lastSyncAt = strapNow;
+      fixture.lastSyncDoneRx.value = strapNow;
       await controller.syncNow();
 
       verify(() => fixture.sync.manualSync()).called(1);
@@ -932,10 +1002,12 @@ void main() {
     });
 
     test('an accepted run with kinds is done and draws the dots', () async {
-      final controller = await load(
-        run: stopped(const SyncAccepted()),
-        kinds: kindsWith(done: SyncKind.values),
-      );
+      final controller = await StrapFixture(
+        runState: stopped(const SyncAccepted()),
+        kindsState: kindsWith(done: SyncKind.values),
+        initialLastSyncAt: strapNow,
+        healthState: healthReady(reported: 85, choice: 85),
+      ).putAndLoad();
 
       expect(controller.state, StrapPageState.uploadComplete);
       expect(controller.kindsHero, isTrue);
@@ -1171,7 +1243,7 @@ void main() {
   });
 
   group('the relative sync time', () {
-    test('resume reads the clock and the last sync again', () async {
+    test('a resume reads the clock again', () async {
       var now = strapNow;
       final fixture = StrapFixture(
         initialLastSyncAt: strapNow.subtract(const Duration(minutes: 19)),
@@ -1181,8 +1253,8 @@ void main() {
       expect(controller.syncedAgo, const Duration(minutes: 19));
 
       now = strapNow.add(const Duration(hours: 2));
-      fixture.lastSyncAt = now.subtract(const Duration(minutes: 3));
-      await controller.onResumed();
+      fixture.lastSyncDoneRx.value = now.subtract(const Duration(minutes: 3));
+      controller.tick();
 
       expect(controller.clock.value, now);
       expect(controller.syncedAgo, const Duration(minutes: 3));
@@ -1197,7 +1269,7 @@ void main() {
       final controller = await fixture.putAndLoad(now: () => now);
 
       now = strapNow.add(const Duration(minutes: 5));
-      fixture.lastSyncAt = now;
+      fixture.lastSyncDoneRx.value = now;
       fixture.runRx.value = stopped(const SyncAccepted());
       await pumpEventQueue();
 

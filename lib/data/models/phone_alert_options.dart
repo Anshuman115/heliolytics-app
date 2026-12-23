@@ -1,13 +1,14 @@
 import 'package:json_annotation/json_annotation.dart';
 
+import 'package:heliolytics/data/models/vibration_pattern.dart';
+
 part 'phone_alert_options.g.dart';
 
 /// The phone settings behind Strap › Phone alert options: quiet hours, whether
 /// calls are quieted too, the call buzz length and the app buzz pattern.
 ///
-/// The app has no settings source for most of these yet, so the
-/// `strap-phone-alert-options` capability supplies the values and
-/// `PhoneAlertOptionsStorage` keeps the ones the owner saves.
+/// `PhoneAlertOptionsService` holds the defaults and keeps the choices the owner
+/// saves.
 @JsonSerializable()
 class PhoneAlertOptions {
   const PhoneAlertOptions({
@@ -57,6 +58,29 @@ class QuietHours {
   @JsonKey(includeIfNull: false)
   final String? to;
 
+  /// Minutes from midnight for a local `HH:MM`, or null when it is not one.
+  static int? minutesOf(String hhmm) {
+    final parts = hhmm.split(':');
+    if (parts.length != 2) return null;
+    final hour = int.tryParse(parts[0]);
+    final minute = int.tryParse(parts[1]);
+    if (hour == null || minute == null) return null;
+    if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
+    return hour * 60 + minute;
+  }
+
+  /// Whether the wall clock [local] is inside the window while quiet hours are
+  /// on: start inclusive, end exclusive, wrapping past midnight. Equal ends
+  /// are an empty window.
+  bool contains(DateTime local) {
+    final start = minutesOf(from ?? '');
+    final end = minutesOf(to ?? '');
+    if (enabled != true || start == null || end == null) return false;
+    final minute = local.hour * 60 + local.minute;
+    const day = 24 * 60;
+    return (minute - start) % day < (end - start) % day;
+  }
+
   factory QuietHours.fromJson(Map<String, dynamic> json) =>
       _$QuietHoursFromJson(json);
 
@@ -91,8 +115,8 @@ class AppBuzz {
   @JsonKey(includeIfNull: false)
   final String? preset;
 
-  /// The on and off steps of each preset, by wire name. Read from the
-  /// capability; never a saved choice.
+  /// The on and off steps of each preset, by wire name. From the defaults;
+  /// never a saved choice.
   @JsonKey(includeIfNull: false)
   final Map<String, List<int>>? presets;
 
@@ -103,6 +127,32 @@ class AppBuzz {
   /// The custom pattern's off step in milliseconds.
   @JsonKey(includeIfNull: false)
   final int? customOffMs;
+
+  /// Closes a preset that ends on a buzz. It is only a pause after the last
+  /// pulse, and a pattern saved per app may not hold a zero step.
+  static const int trailingOffMs = 600;
+
+  /// [preset] as a pattern, from [presets] or the custom steps. Null when the
+  /// steps are missing or not a valid pattern.
+  VibrationPattern? patternFor(AppBuzzPreset preset) {
+    if (preset == AppBuzzPreset.custom) {
+      final on = customOnMs;
+      final off = customOffMs;
+      if (on == null || off == null) return null;
+      return VibrationPattern.tryFrom([on, off]);
+    }
+    final steps = presets?[preset.wireName];
+    if (steps == null) return null;
+    return VibrationPattern.tryFrom(
+      steps.length.isOdd ? [...steps, trailingOffMs] : steps,
+    );
+  }
+
+  /// The chosen preset as a pattern, or null when none is usable.
+  VibrationPattern? get pattern {
+    final chosen = AppBuzzPreset.tryFromWireName(preset);
+    return chosen == null ? null : patternFor(chosen);
+  }
 
   factory AppBuzz.fromJson(Map<String, dynamic> json) =>
       _$AppBuzzFromJson(json);

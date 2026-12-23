@@ -23,7 +23,7 @@ class LiveDistanceSignals extends StatelessWidget {
               label: LiveDistanceCopy.paceLabel,
               tone: SignalTone.missing,
             ),
-            const TdSignal(
+            TdSignal(
               label: LiveDistanceCopy.kmLabel,
               tone: SignalTone.missing,
             ),

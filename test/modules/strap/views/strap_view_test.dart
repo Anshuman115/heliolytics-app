@@ -716,7 +716,7 @@ void main() {
 
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
     now = strapNow.add(const Duration(hours: 2));
-    fixture.lastSyncAt = now.subtract(const Duration(minutes: 7));
+    fixture.lastSyncDoneRx.value = now.subtract(const Duration(minutes: 7));
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
 

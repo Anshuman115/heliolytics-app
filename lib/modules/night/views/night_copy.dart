@@ -35,6 +35,7 @@ abstract final class NightCopy {
   static const String napHead = 'NAPS';
 
   static const String notWorn = 'Not worn';
+  static const String noNightSleep = 'No night sleep recorded';
   static const String noRecord = 'No sleep recorded this night.';
   static const String wearTonight = 'Wear it tonight';
   static const String noTimeline = 'No stage timeline';

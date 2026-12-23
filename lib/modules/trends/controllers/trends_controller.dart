@@ -1133,12 +1133,12 @@ class TrendsController extends GetxController {
   String get recoveryBaselineText =>
       _number(recoveryDay.value?.baselineAverage, 0);
 
-  String get hrvValueText => _number(recoveryDay.value?.hrv.value, 1);
+  String get hrvValueText => _number(recoveryDay.value?.hrv.value, 0);
 
   String get hrvDeltaText => _deltaText(recoveryDay.value?.hrv.delta);
 
   String get restingHrValueText =>
-      _number(recoveryDay.value?.restingHr.value, 1);
+      _number(recoveryDay.value?.restingHr.value, 0);
 
   String get restingHrDeltaText =>
       _deltaText(recoveryDay.value?.restingHr.delta);
@@ -1295,7 +1295,7 @@ class TrendsController extends GetxController {
 
   // Stress day.
 
-  String get stressValueText => _number(stressDay.value?.average, 1);
+  String get stressValueText => _number(stressDay.value?.average, 0);
 
   String get stressWholeDayLowText =>
       _minutesText(stressDay.value?.wholeDay, StressZone.low);
@@ -1310,7 +1310,7 @@ class TrendsController extends GetxController {
 
   String get stressAverageText => _number(stressTrend.value?.average, 1);
 
-  String get stressTodayValueText => _number(stressTrend.value?.today, 1);
+  String get stressTodayValueText => _number(stressTrend.value?.today, 0);
 
   String get stressLowText => _countText(stressTrend.value?.lowDays);
 

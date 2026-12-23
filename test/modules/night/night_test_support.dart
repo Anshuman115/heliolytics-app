@@ -14,6 +14,8 @@ import 'package:heliolytics/data/services/health/sleep_service.dart';
 import 'package:heliolytics/data/services/health/trends_service.dart';
 import 'package:heliolytics/modules/night/controllers/night_controller.dart';
 
+import '../../support/sync_runs_mock.dart';
+
 /// The night the fixtures read: Monday 30 November 2026.
 const String nightDayKey = '2026-11-30';
 
@@ -400,6 +402,9 @@ class NightFixture {
 
   SleepService get sleep => _sleep;
 
+  /// The sync runs a test ends.
+  final SyncRunsMock sync = SyncRunsMock();
+
   /// Registers the controller and returns it.
   NightController put() {
     if (notesFail) {
@@ -414,9 +419,9 @@ class NightFixture {
         () => _notes.fetchDay(dayKey),
       ).thenAnswer((_) async => nightNotes(note));
     }
-    when(() => _sleep.changes).thenAnswer(
-      (_) => changeFeed?.stream ?? const Stream<String>.empty(),
-    );
+    when(
+      () => _sleep.changes,
+    ).thenAnswer((_) => changeFeed?.stream ?? const Stream<String>.empty());
     when(() => _sleep.fetchDeleted()).thenAnswer(
       (_) async => deleted
           ? DeletedSleepList(
@@ -454,6 +459,7 @@ class NightFixture {
       trends: _trends,
       notes: _notes,
       sleep: _sleep,
+      sync: sync,
       now: () => _nov(30, 12),
       timeout: timeout ?? const Duration(seconds: 15),
     );

@@ -7,6 +7,7 @@ import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
+import 'package:heliolytics/data/models/phone_alert_options.dart';
 import 'package:heliolytics/modules/phone_alert_options/controllers/phone_alert_options_controller.dart';
 import 'package:heliolytics/modules/phone_alert_options/views/phone_alert_options_copy.dart';
 import 'package:heliolytics/modules/phone_alert_options/views/phone_alert_header.dart';
@@ -68,7 +69,10 @@ class PhoneAlertOptionsView extends GetView<PhoneAlertOptionsController> {
                       opacity: controller.quietOn.value ? 1 : 0.45,
                       child: _CallsCard(controller: controller),
                     ),
-                    _FinePrint(controller: controller, state: state),
+                    if (controller.quietOn.value &&
+                        (controller.sameStartAndEnd ||
+                            controller.callsToo.value))
+                      _FinePrint(controller: controller),
                     const Spacer(),
                     _SaveButton(controller: controller, state: state),
                   ],
@@ -277,7 +281,7 @@ class _QuietCard extends StatelessWidget {
     final current = isFrom
         ? controller.quietFrom.value
         : controller.quietTo.value;
-    final minutes = PhoneAlertOptionsController.minutesOf(current) ?? 0;
+    final minutes = QuietHours.minutesOf(current) ?? 0;
     final picked = await showTimePicker(
       context: context,
       initialTime: TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60),
@@ -481,27 +485,19 @@ class _CallsCard extends StatelessWidget {
 }
 
 class _FinePrint extends StatelessWidget {
-  const _FinePrint({required this.controller, required this.state});
+  const _FinePrint({required this.controller});
 
   final PhoneAlertOptionsController controller;
-  final PhoneAlertPageState state;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    final String text;
-    if (!controller.quietOn.value) {
-      text = PhoneAlertOptionsCopy.followsDoNotDisturb;
-    } else if (controller.sameStartAndEnd) {
-      text = PhoneAlertOptionsCopy.callsStillBuzzLine;
-    } else if (controller.callsToo.value) {
-      text = PhoneAlertOptionsCopy.callsSilentLine(
-        controller.quietFrom.value,
-        controller.quietTo.value,
-      );
-    } else {
-      text = PhoneAlertOptionsCopy.followsDoNotDisturb;
-    }
+    final text = controller.sameStartAndEnd
+        ? PhoneAlertOptionsCopy.callsStillBuzzLine
+        : PhoneAlertOptionsCopy.callsSilentLine(
+            controller.quietFrom.value,
+            controller.quietTo.value,
+          );
     return Text(
       text,
       style: TextStyle(

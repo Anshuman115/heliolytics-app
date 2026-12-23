@@ -128,6 +128,19 @@ void main() {
   });
 
   group('load', () {
+    test('a hidden background link never reads the sample', () async {
+      StrapActionsController.backgroundLinkShown = false;
+      final fixture = StrapActionsFixture(
+        backgroundFails: true,
+        initialLastSyncAt: actionsNow,
+      );
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.status.value, LoadStatus.ready);
+      expect(controller.strapLabel.value, 'HELIO ..A3F2');
+      verifyNever(() => fixture.background.fetch());
+    });
+
     test(
       'keeps the last values and reports failed when a read throws',
       () async {

@@ -20,6 +20,7 @@ import 'package:heliolytics/data/models/sleep_plan.dart';
 import 'package:heliolytics/data/models/today_layout.dart';
 import 'package:heliolytics/data/models/sport.dart';
 import 'package:heliolytics/data/models/steps.dart';
+import 'package:heliolytics/data/models/strap_battery_status.dart';
 import 'package:heliolytics/data/models/trend_summaries.dart';
 import 'package:heliolytics/data/models/verdict.dart';
 import 'package:heliolytics/data/models/wear_segments.dart';
@@ -256,6 +257,15 @@ class TodayController extends GetxController {
   late String _lastToday;
   Worker? _newDay;
   Worker? _syncEnded;
+  Worker? _liveBattery;
+  StreamSubscription<void>? _regained;
+
+  /// True when the last load could not read the day from the server, so the
+  /// page shows saved data or its failed state.
+  bool _missedServer = false;
+
+  /// True while the reload for a returned connection runs.
+  bool _recovering = false;
   StreamSubscription<String>? _sleepChanges;
   StreamSubscription<String>? _activityChanges;
   StreamSubscription<String>? _checkInChanges;
@@ -400,6 +410,12 @@ class TodayController extends GetxController {
     _startClock();
     _newDay = ever<String>(_dayKey.today, _onNewDay);
     _syncEnded = ever<SyncRunSnapshot>(_sync.run, _onSyncRun);
+    _liveBattery = ever<StrapBatteryStatus?>(_band.batteryStatus, (status) {
+      if (status != null) batteryPercent.value = status.level;
+    });
+    _regained = _connectivity.connectionRegained.listen(
+      (_) => _onConnectionRegained(),
+    );
     _sleepChanges = _sleep.changes.listen(_onSleepChanged);
     _activityChanges = _activities.changes.listen(_onActivityChanged);
     _checkInChanges = _checkIns.changes.listen(_onCheckInChanged);
@@ -416,6 +432,8 @@ class TodayController extends GetxController {
     _closed = true;
     _newDay?.dispose();
     _syncEnded?.dispose();
+    _liveBattery?.dispose();
+    unawaited(_regained?.cancel());
     _generation++;
     _clockTimer?.cancel();
     _clockTimer = null;
@@ -425,6 +443,14 @@ class TodayController extends GetxController {
     unawaited(_checkInChanges?.cancel());
     unawaited(_profileChanges?.cancel());
     super.onClose();
+  }
+
+  /// Reads the page once more when the connection returns to a page that
+  /// shows offline or saved data.
+  void _onConnectionRegained() {
+    if (_recovering || !(offline || _missedServer)) return;
+    _recovering = true;
+    unawaited(load().whenComplete(() => _recovering = false));
   }
 
   /// Sleep on a day the page draws changed: drop its saved bundle and read
@@ -525,6 +551,7 @@ class TodayController extends GetxController {
   /// screen and swaps each one in as its read confirms.
   Future<void> load() async {
     final generation = ++_generation;
+    _missedServer = false;
     await _cache.bindAccount(_metrics.server.account);
     if (generation != _generation) return;
     final keepValues = _holdsConfirmed(dataDayKey);
@@ -1136,6 +1163,10 @@ class TodayController extends GetxController {
 
   SleepSession? get mainSleep => sleep.value?.main;
 
+  /// True when the day has a nap but no night: the strap was worn.
+  bool get napOnly =>
+      mainSleep == null && (sleep.value?.naps.isNotEmpty ?? false);
+
   /// True when the day has no main sleep because the user deleted it.
   bool get sleepDeleted => mainSleep == null && deletedSleep.value != null;
 
@@ -1501,12 +1532,16 @@ class TodayController extends GetxController {
   /// be reached is outOfRange; every other failure is other. A run that threw
   /// before the service published an outcome is other too. A refusal because
   /// Bluetooth is off is not a failed sync: the header chip says so alone.
+  /// Neither is an upload held by the upload choices.
   TodaySyncFailure? get syncFailed {
     final outcome = _sync.run.value.outcome;
     if (outcome is! SyncFailed) {
       return _syncThrew.value ? TodaySyncFailure.other : null;
     }
-    if (outcome.cause == SyncFailureCause.bluetoothOff) return null;
+    // A held upload waits by the owner's choice; nothing failed.
+    if (outcome.held || outcome.cause == SyncFailureCause.bluetoothOff) {
+      return null;
+    }
     final failure = _band.snapshot.value.failure;
     if (failure == BandFailure.unreachable || failure == BandFailure.linkLost) {
       return TodaySyncFailure.outOfRange;
@@ -1640,12 +1675,26 @@ class TodayController extends GetxController {
     if (finalDay && savedDay != null && savedDay.isFinalFor(dayKey)) {
       return savedDay.bundle;
     }
+    // A reply served from the phone succeeds like a server one. Its save time
+    // is announced, even when a later network reply clears the flag again.
+    var savedReply = false;
+    final savedReplies = _connectivity.savedCopyAt.listen((at) {
+      if (at != null) savedReply = true;
+    });
     final dayRead = _readPart(() => _metrics.fetchDay(dayKey));
     final sleepRead = _readPart(() => _sleep.fetchDay(dayKey));
     final activitiesRead = _readPart(() => _activities.fetchDay(dayKey));
     final day = await dayRead;
     final sleep = await sleepRead;
     final activities = await activitiesRead;
+    unawaited(savedReplies.cancel());
+    final confirmed =
+        !savedReply &&
+        !offline &&
+        day.error == null &&
+        sleep.error == null &&
+        activities.error == null;
+    if (generation == _generation) _missedServer = !confirmed;
     // A signed-out phone needs a sign-in, not a day to paper over.
     for (final error in [day.error, sleep.error, activities.error]) {
       if (error is ApiException &&
@@ -1668,10 +1717,9 @@ class TodayController extends GetxController {
           : saved?.activities ?? const [],
     );
     // A newer load owns the page; a late older response never overwrites the
-    // saved copy. A part that failed is not written as if it were confirmed.
-    final complete =
-        day.error == null && sleep.error == null && activities.error == null;
-    if (complete && generation == _generation) {
+    // saved copy. A part that failed or came from a saved reply is not written
+    // as if it were confirmed.
+    if (confirmed && generation == _generation) {
       await _cache.write(dayKey, bundle, savedAt: _now());
     }
     return bundle;
@@ -1752,7 +1800,7 @@ class TodayController extends GetxController {
     })
     facts,
   ) {
-    batteryPercent.value = facts.battery;
+    batteryPercent.value = _band.batteryStatus.value?.level ?? facts.battery;
     lastSyncedAt.value = facts.lastSynced;
     newestSavedDayKey.value = facts.newestSaved;
     // The radio stream is the newest word on the radio. A read that began

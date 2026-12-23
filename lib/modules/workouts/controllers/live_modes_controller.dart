@@ -82,17 +82,23 @@ class LiveModesController extends GetxController {
   final tick = 0.obs;
 
   Worker? _liveWorker;
+  Worker? _endWorker;
+
+  /// The workout this page shows while it has not ended it itself.
+  String? _attachedId;
 
   @override
   void onInit() {
     super.onInit();
     _liveWorker = ever(_liveHr.state, (value) => live.value = value);
+    _endWorker = ever(_recorder.recording, _onRecording);
     unawaited(load());
   }
 
   @override
   void onClose() {
     _liveWorker?.dispose();
+    _endWorker?.dispose();
     // A running workout keeps its strap heart rate after the page closes.
     if (!_recorder.isRunning) unawaited(_liveHr.stopMonitoring());
     super.onClose();
@@ -119,7 +125,7 @@ class LiveModesController extends GetxController {
     // writes that notify other widgets.
     await Future<void>.value();
     try {
-      await _recorder.startOrAttach(sport.id);
+      _attachedId = (await _recorder.startOrAttach(sport.id)).clientId;
     } catch (error) {
       AppLogger.instance.log(
         'Live workout recording failed',
@@ -205,8 +211,18 @@ class LiveModesController extends GetxController {
     endAsked.value = false;
     final clientId = _recorder.clientId;
     if (clientId == null || !_recorder.isRunning) return;
+    _attachedId = null;
     await _recorder.stop();
     _openSummary(clientId);
+  }
+
+  /// Opens the summary when the workout ends elsewhere, as from the
+  /// notification's End.
+  void _onRecording(WorkoutRecording? value) {
+    if (value == null || value.clientId != _attachedId) return;
+    if (value.session.state != WorkoutSessionState.finished) return;
+    _attachedId = null;
+    _openSummary(value.clientId);
   }
 
   Future<void> _loadBattery() async {

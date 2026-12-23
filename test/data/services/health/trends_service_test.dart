@@ -597,6 +597,60 @@ void main() {
     });
   });
 
+  group('TrendsService sleep day partial failures', () {
+    void failRoute(_MockedDio mocked, String path) => mocked.adapter.onGet(
+      '$_baseUrl$path',
+      (server) => server.reply(500, {
+        'error': {'code': 'internal'},
+      }),
+    );
+
+    test('a failed stress series keeps the night, without stress', () async {
+      final mocked = _mockDio();
+      _mockDailyRange(mocked, _sleepDays());
+      _mockSleepDay(mocked, truncated: false);
+      failRoute(
+        mocked,
+        '/api/metrics/series?from=$_previousKey&to=$_previousKey',
+      );
+      _mockSeries(mocked, _dayKey, [_sample('2026-11-30T00:30:00Z', 25)]);
+
+      final summary = await _service(mocked.dio).sleepDay(_dayKey);
+
+      expect(summary.startedAt, DateTime.utc(2026, 11, 29, 17, 28));
+      expect(summary.vsPrior30Score, 9);
+      expect(summary.sleepStress.hasData, isFalse);
+    });
+
+    test('a failed daily range keeps the night from its session', () async {
+      final mocked = _mockDio();
+      final from = shiftDayKey(_dayKey, -TrendsService.priorDays);
+      failRoute(mocked, '/api/daily-metrics?from=$from&to=$_dayKey');
+      _mockSleepDay(mocked, truncated: false);
+      _mockSeries(mocked, _previousKey, const []);
+      _mockSeries(mocked, _dayKey, const []);
+
+      final summary = await _service(mocked.dio).sleepDay(_dayKey);
+
+      expect(summary.totalMins, 466);
+      expect(summary.efficiencyPct, isNull);
+      expect(summary.vsPrior30Score, isNull);
+    });
+
+    test('a failed sleep read still fails', () async {
+      final mocked = _mockDio();
+      _mockDailyRange(mocked, _sleepDays());
+      failRoute(mocked, '/api/sleep?from=$_dayKey&to=$_dayKey');
+      _mockSeries(mocked, _previousKey, const []);
+      _mockSeries(mocked, _dayKey, const []);
+
+      await expectLater(
+        _service(mocked.dio).sleepDay(_dayKey),
+        throwsA(isA<ApiException>()),
+      );
+    });
+  });
+
   group('TrendsService stress day', () {
     test('splits the whole day and the night, with hourly means', () async {
       final mocked = _mockDio();

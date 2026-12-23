@@ -4,55 +4,57 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/data/models/phone_alert_options.dart';
-import 'package:heliolytics/data/services/api/api_service.dart';
 import 'package:heliolytics/data/services/storage/settings_store.dart';
 
-/// The phone settings behind Strap › Phone alert options.
+/// The phone settings behind Strap › Phone alert options: quiet hours, the
+/// calls-too switch, the call buzz and the app buzz.
 ///
-/// Quiet hours, the calls-too switch, the call buzz and the app buzz have no
-/// settings source yet, so the `strap-phone-alert-options` capability supplies
-/// their defaults. The owner's saved choices are kept in [SettingsStore] and
-/// laid over those defaults, field by field, so a capability value fills any
-/// field the owner has not chosen.
+/// The owner's saved choices are kept in [SettingsStore] and laid over
+/// [defaults] field by field, so a default fills any field the owner has not
+/// chosen.
 class PhoneAlertOptionsService extends GetxService {
-  PhoneAlertOptionsService(this._api, this._store);
+  PhoneAlertOptionsService(this._store);
 
-  static const String capability = 'strap-phone-alert-options';
   static const String savedKey = 'heliolytics.phone_alert_options';
 
-  final ApiService _api;
-  final SettingsStore _store;
+  /// What alerts do until the owner saves a choice: no quiet hours, the saved
+  /// call pattern until answered, and the strap's own app alert buzz.
+  static const PhoneAlertOptions defaults = PhoneAlertOptions(
+    quietHours: QuietHours(enabled: false, from: '22:00', to: '07:00'),
+    callsToo: false,
+    callBuzz: CallBuzz(length: 'untilAnswered', pulsed: true),
+    appBuzz: AppBuzz(
+      preset: 'single',
+      presets: {
+        'single': [300],
+        'double': [300, 600, 300],
+        'triple': [300, 600, 300, 600, 300],
+        'long': [1200],
+      },
+      customOnMs: 300,
+      customOffMs: 600,
+    ),
+  );
 
-  /// The last options read or saved, defaults with saved choices applied.
-  final Rx<PhoneAlertOptions?> options = Rx<PhoneAlertOptions?>(null);
+  final SettingsStore _store;
 
   void _log(String message, [Object? error]) =>
       AppLogger.instance.log(message, tag: 'phone_alert_options', error: error);
 
-  /// The capability defaults with saved choices laid over them.
-  Future<PhoneAlertOptions> load() async {
-    final defaults = await _defaults();
-    final saved = await _saved();
-    final merged = _over(defaults, saved);
-    options.value = merged;
-    return merged;
-  }
+  /// [defaults] with the saved choices laid over them, read now so a save
+  /// applies to the next alert.
+  PhoneAlertOptions get current => _over(defaults, _saved());
+
+  Future<PhoneAlertOptions> load() async => current;
 
   /// Stores [next] as the owner's choice and returns it.
   Future<PhoneAlertOptions> save(PhoneAlertOptions next) async {
-    final current = await _saved();
-    final merged = _over(current, next);
+    final merged = _over(_saved(), next);
     await _store.set(savedKey, jsonEncode(merged.toJson()));
-    options.value = _over(options.value ?? next, next);
     return merged;
   }
 
-  Future<PhoneAlertOptions> _defaults() async {
-    final data = await _api.capabilityFixture(capability);
-    return _api.parseModel(capability, () => PhoneAlertOptions.fromJson(data));
-  }
-
-  Future<PhoneAlertOptions> _saved() async {
+  PhoneAlertOptions _saved() {
     final raw = _store.getString(savedKey);
     if (raw == null || raw.isEmpty) return const PhoneAlertOptions();
     try {

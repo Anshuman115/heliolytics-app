@@ -165,13 +165,12 @@ class ActivityController extends GetxController {
         status.value = LoadStatus.ready;
         return;
       }
-      final responses = await Future.wait<Object?>([
-        _activities.fetchDetail(id),
-        _series.fetchHeartRateForDay(dayKey),
-      ]);
+      final heartRate = _readHeartRate();
+      final recorded = await _activities.fetchDetail(id);
+      final dayHeartRate = await heartRate;
       if (generation != _generation) return;
-      detail.value = responses[0]! as ActivityDetail;
-      samples.assignAll(_window(responses[1]! as List<HeartRateSample>));
+      detail.value = recorded;
+      samples.assignAll(_window(dayHeartRate));
       status.value = LoadStatus.ready;
       await _loadRecovery(generation);
     } catch (_) {
@@ -179,6 +178,21 @@ class ActivityController extends GetxController {
       status.value = LoadStatus.failed;
     } finally {
       await notesLoad;
+    }
+  }
+
+  /// The day's heart rate for the chart. A failure is logged and leaves the
+  /// chart empty, so it never fails the page.
+  Future<List<HeartRateSample>> _readHeartRate() async {
+    try {
+      return await _series.fetchHeartRateForDay(dayKey);
+    } catch (error) {
+      AppLogger.instance.log(
+        'Activity heart rate did not load',
+        tag: 'activity',
+        error: error,
+      );
+      return const <HeartRateSample>[];
     }
   }
 

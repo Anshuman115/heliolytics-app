@@ -18,6 +18,10 @@ class _Link extends BandLink {
   final result = Completer<BandFailure?>();
   Object? throwOnConnect;
   bool ready = true;
+  @override
+  bool strapAnswered = false;
+  @override
+  bool wentSilent = false;
   int disconnects = 0;
   bool _live = false;
 
@@ -215,6 +219,99 @@ void main() {
     expect(_failure(await result), BandFailure.unreachable);
     expect(rig.links.every((l) => l.disconnects > 0), isTrue);
     expect(rig.session.link, isNull);
+  });
+
+  group('connectWhenInRange', () {
+    late _Rig rig;
+    late List<BandConnectPhase> phases;
+    late int returns;
+    late List<BandConnectFailed> failedTries;
+
+    Future<BandConnectResult> wait() => rig.session.connectWhenInRange(
+      mac: 'AA:BB:CC:DD:EE:FF',
+      authKey: Uint8List(16),
+      onReturned: () => returns++,
+      onTryFailed: failedTries.add,
+    );
+
+    /// The strap comes back for the newest link, then its setup fails.
+    Future<void> failTry(BandFailure failure, {bool silent = false}) async {
+      final link = rig.links.last
+        ..strapAnswered = true
+        ..wentSilent = silent;
+      link.onInRange!();
+      link.result.complete(failure);
+      await _pump();
+    }
+
+    setUp(() {
+      rig = _Rig();
+      phases = [];
+      returns = 0;
+      failedTries = [];
+      rig.session.onPhase = phases.add;
+    });
+
+    test('reports no phase before the strap is back', () async {
+      final result = wait();
+      await _pump();
+      expect(phases, isEmpty);
+      expect(returns, 0);
+
+      rig.links.single.onInRange!();
+      expect(returns, 1);
+      expect(phases, [BandConnectPhase.connecting]);
+      rig.links.single.result.complete(null);
+      expect(await result, isA<BandConnected>());
+      expect(rig.delays, isEmpty);
+    });
+
+    test('a strap in range that fails setup gets one retry', () async {
+      final result = wait();
+      await _pump();
+      await failTry(BandFailure.protocol);
+      rig.delays.single.complete();
+      await _pump();
+      await failTry(BandFailure.protocol);
+
+      final failed = await result as BandConnectFailed;
+      expect(failed.failure, BandFailure.protocol);
+      expect(failed.strapInRange, isTrue);
+      expect(failedTries, hasLength(1));
+      expect(rig.links, hasLength(2));
+      expect(rig.delays, hasLength(1));
+      expect(rig.probe.live, 0);
+    });
+
+    test('a strap that goes out of range is waited for again', () async {
+      final result = wait();
+      await _pump();
+      for (var i = 0; i < 3; i++) {
+        await failTry(BandFailure.unreachable, silent: true);
+        rig.delays.last.complete();
+        await _pump();
+        expect(rig.links, hasLength(i + 2));
+      }
+
+      rig.links.last.onInRange!();
+      rig.links.last.result.complete(null);
+      expect(await result, isA<BandConnected>());
+      expect(rig.probe.maxLive, 1);
+    });
+
+    test('a connect takes over from the wait', () async {
+      final waiting = wait();
+      await _pump();
+      final direct = rig.connect();
+      rig.links.single.result.complete(BandFailure.interrupted);
+      expect(_failure(await waiting), BandFailure.interrupted);
+      await _pump();
+      expect(rig.links, hasLength(2));
+      expect(rig.links.last.onInRange, isNull);
+      rig.links.last.result.complete(null);
+      expect(await direct, isA<BandConnected>());
+      expect(rig.probe.maxLive, 1);
+    });
   });
 
   test('the GATT connect waits 30 s', () {

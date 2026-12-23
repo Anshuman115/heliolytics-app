@@ -1,6 +1,11 @@
 import 'dart:math' as math;
 
+import 'package:heliolytics/core/utils/display_format.dart';
 import 'package:heliolytics/data/models/workout_session.dart';
+
+/// [secPerKm] as seconds per chosen distance unit.
+int paceInChosenUnit(int secPerKm) =>
+    (secPerKm / distanceInChosenUnit(1)).round();
 
 /// One phone position fix, before the accuracy filter.
 class WorkoutPosition {
@@ -69,6 +74,7 @@ class WorkoutTrackEngine {
   double _distanceM = 0;
   WorkoutPosition? _last;
   DateTime? _stillSince;
+  bool _reanchor = false;
   final List<({DateTime at, double distanceM})> _window = [];
 
   /// True until a fix has arrived.
@@ -101,6 +107,7 @@ class WorkoutTrackEngine {
     _finding = findingGps;
     _accuracyM = accuracyM;
     _stillSince = stillSince;
+    _reanchor = false;
     _window.clear();
     final last = route.isEmpty ? null : route.last;
     if (last == null) {
@@ -126,6 +133,10 @@ class WorkoutTrackEngine {
     _stillSince = at;
     _window.clear();
   }
+
+  /// Makes the next good fix only move the position, so the ground covered
+  /// during a pause adds no distance.
+  void reanchor() => _reanchor = true;
 
   /// Applies one fix at [elapsedSec] of active workout time.
   WorkoutTrackUpdate add(
@@ -153,6 +164,32 @@ class WorkoutTrackEngine {
       );
     }
     final previous = _last;
+    final anchorOnly = _reanchor && previous != null;
+    _reanchor = false;
+    if (anchorOnly) {
+      _last = position;
+      _window
+        ..clear()
+        ..add((at: position.at, distanceM: _distanceM));
+      return WorkoutTrackUpdate(
+        valid: true,
+        accuracyM: accuracy,
+        distanceM: distanceM,
+        paceSecPerKm: _pace(elapsedSec),
+        findingGps: false,
+        weakFix: false,
+        moved: false,
+        stillSince: _stillSince,
+        point: WorkoutTrackPoint(
+          at: position.at,
+          lat: position.lat,
+          lng: position.lng,
+          accM: accuracy,
+          hr: hr,
+          distanceM: distanceM,
+        ),
+      );
+    }
     if (previous == null) {
       _last = position;
       _distanceM = 0;

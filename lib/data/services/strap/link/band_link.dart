@@ -43,6 +43,10 @@ class BandLink implements BandLinkPort {
   /// How long the GATT connect may take before the attempt fails.
   static const Duration gattConnectTimeout = Duration(seconds: 30);
 
+  /// The disconnect reason Android gives when the strap stopped answering
+  /// (link supervision timeout), and not when either side closed the link.
+  static const int _supervisionTimeout = 8;
+
   BandLink(
     this._log, {
     DateTime Function()? now,
@@ -291,6 +295,19 @@ class BandLink implements BandLinkPort {
   /// Reports how far the current attempt has got, for the setup screens.
   void Function(BandConnectPhase)? phaseTap;
 
+  /// While set, [connectAndAuth] waits without a time limit in the phone's
+  /// low-power mode until the strap is in range, runs this, then sets the
+  /// link up as usual. [disconnect] ends the wait.
+  void Function()? onInRange;
+
+  /// True once the strap accepted the Bluetooth connection.
+  bool get strapAnswered => _strapAnswered;
+  bool _strapAnswered = false;
+
+  /// True when the connection ended because the strap went out of range.
+  bool get wentSilent =>
+      _strapAnswered && _device?.disconnectReason?.code == _supervisionTimeout;
+
   /// Connects and authenticates; null means the link is ready, otherwise the
   /// reason setup failed.
   Future<BandFailure?> connectAndAuth({
@@ -303,29 +320,50 @@ class BandLink implements BandLinkPort {
     // a repeated setup never keeps stale ones.
     _probe.clear();
 
-    var physicallyConnected = false;
+    final lowPower = onInRange != null;
+    final inRange = Completer<void>();
     _connSub = _device!.connectionState.listen((s) {
       log('• connection: ${s.name}');
-      if (s == BluetoothConnectionState.connected) physicallyConnected = true;
+      if (s == BluetoothConnectionState.connected) {
+        _strapAnswered = true;
+        if (!inRange.isCompleted) inRange.complete();
+      }
       if (s == BluetoothConnectionState.disconnected &&
-          physicallyConnected &&
+          _strapAnswered &&
           !done.isCompleted) {
         log('• disconnected before auth completed');
         _auth?.cancelAuthInfo();
         done.complete(BandFailure.unreachable);
       }
-      if (s == BluetoothConnectionState.disconnected && physicallyConnected) {
+      if (s == BluetoothConnectionState.disconnected && _strapAnswered) {
         log('• link lost');
         _markLost();
+        // The phone would reconnect a low-power link by itself, with no
+        // handshake and no owner; this link is spent, so switch that off.
+        if (lowPower) unawaited(disconnect().catchError((Object _) {}));
       }
     });
 
-    log('→ connecting to $mac');
+    log(lowPower ? '→ waiting for $mac in range' : '→ connecting to $mac');
     try {
-      await _device!.connect(timeout: gattConnectTimeout, autoConnect: false);
+      if (lowPower) {
+        // Returns at once; the connection arrives on [connectionState].
+        await _device!.connect(autoConnect: true, mtu: null);
+      } else {
+        await _device!.connect(timeout: gattConnectTimeout, autoConnect: false);
+      }
     } catch (e) {
       log('✗ connect failed: $e');
       return BandFailure.unreachable;
+    }
+    if (lowPower) {
+      await Future.any([inRange.future, lost]);
+      if (_lost.isCompleted) {
+        return _strapAnswered
+            ? BandFailure.unreachable
+            : BandFailure.interrupted;
+      }
+      onInRange?.call();
     }
     log('✓ connected');
 

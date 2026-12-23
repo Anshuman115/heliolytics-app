@@ -52,6 +52,24 @@ class BandLease {
   }
 }
 
+/// One standing request for the strap, see [BandSessionService.waitForStrap].
+class _StrapWait {
+  _StrapWait(this.log);
+
+  final void Function(String) log;
+  final done = Completer<bool>();
+  final startedAt = DateTime.now();
+  late final StreamSubscription<BandRadioState> radio;
+
+  /// True while this wait owns the transport's current connection attempt.
+  bool armed = false;
+
+  /// True while Bluetooth is off; its ready event arms the wait again.
+  bool radioOff = false;
+
+  int get seconds => DateTime.now().difference(startedAt).inSeconds;
+}
+
 final _macPattern = RegExp(r'^[0-9A-F]{2}(:[0-9A-F]{2}){5}$');
 
 class BandSessionService extends GetxService {
@@ -72,7 +90,8 @@ class BandSessionService extends GetxService {
   final BandRadio _radio;
   final BandScanner _scanner;
 
-  /// How far the current connection attempt has got; null before one starts.
+  /// How far the running connection attempt has got; null while none runs,
+  /// which includes a [waitForStrap] whose strap is not back yet.
   final Rx<BandConnectPhase?> connectPhase = Rx<BandConnectPhase?>(null);
   Future<BandLink>? _connecting;
 
@@ -86,6 +105,22 @@ class BandSessionService extends GetxService {
 
   /// Armed while Bluetooth is off: one connect when it comes back on.
   StreamSubscription<BandRadioState>? _bluetoothOnWait;
+
+  _StrapWait? _strapWait;
+
+  /// Set by an explicit disconnect or a pairing change, until the next
+  /// connect: the strap must not be waited for.
+  bool _disconnectedByOwner = false;
+
+  /// Set when the last attempt reached the strap and its setup failed. The
+  /// strap is in range, so a low-power connect would repeat the failure at
+  /// once; [waitForStrap] holds until a later attempt or Bluetooth turning
+  /// off clears this.
+  bool _setupFailedInRange = false;
+
+  /// Discovery windows now open. A waiting connect would take the strap off
+  /// the air, so it stands aside for them.
+  int _scans = 0;
 
   /// True while automatic connects must not run (the auth key was rejected).
   bool get automaticConnectBlocked => _keyRejected;
@@ -144,8 +179,14 @@ class BandSessionService extends GetxService {
   Stream<List<BandScanHit>> get scanResults => _scanner.results;
 
   /// Runs one discovery window; completes when it ends.
-  Future<void> startScan({required Duration window}) =>
-      _scanner.start(window: window);
+  Future<void> startScan({required Duration window}) {
+    _scans++;
+    unawaited(_disarmStrapWait());
+    return _scanner.start(window: window).whenComplete(() {
+      _scans--;
+      _resumeStrapWait();
+    });
+  }
 
   Future<void> stopScan() => _scanner.stop();
 
@@ -181,6 +222,7 @@ class BandSessionService extends GetxService {
   @override
   void onClose() {
     unawaited(_alarmsChanged.close());
+    _finishStrapWait(back: false);
     _invalidate();
     _releaseOpWaiters();
     unawaited(_session.disconnect());
@@ -229,6 +271,7 @@ class BandSessionService extends GetxService {
         _state = _state.copyWith(activeOp: BandSessionOp.none);
       } finally {
         _releaseOpWaiters();
+        _resumeStrapWait();
       }
     }
 
@@ -271,10 +314,14 @@ class BandSessionService extends GetxService {
   Future<BandLink> _ensureConnected() {
     final existing = _connecting;
     if (existing != null) return existing;
+    _disconnectedByOwner = false;
+    unawaited(_disarmStrapWait());
     final attempt = ++_generation;
     late final Future<BandLink> connecting;
     connecting = _connect(attempt).whenComplete(() {
-      if (identical(_connecting, connecting)) _connecting = null;
+      if (!identical(_connecting, connecting)) return;
+      _connecting = null;
+      _resumeStrapWait();
     });
     return _connecting = connecting;
   }
@@ -283,6 +330,7 @@ class BandSessionService extends GetxService {
   /// transport, which cancels its own attempt.
   int _invalidate() {
     _connecting = null;
+    connectPhase.value = null;
     _cancelBluetoothOnWait();
     return ++_generation;
   }
@@ -326,24 +374,31 @@ class BandSessionService extends GetxService {
       );
       final result = await _session.connect(mac: mac, authKey: key);
       if (attempt != _generation) _interrupted();
+      connectPhase.value = null;
       switch (result) {
         case BandConnected(link: final connected):
           link = connected;
-        case BandConnectFailed(:final failure):
+        case BandConnectFailed(:final failure, :final strapInRange):
+          _setupFailedInRange = strapInRange;
           _fail(failure, attempt);
       }
-      _attachLinkCallbacks(link);
-      _binding = (link: link, mac: mac, key: key);
-      unawaited(link.lost.then((_) => _onLinkLost(link)));
+      _bind(link, mac, key);
       await _saveBattery(link);
     }
     _keyRejected = false;
+    _setupFailedInRange = false;
     _state = _state.copyWith(
       linkState: BandLinkState.connected,
       clearError: true,
     );
     await _enableLiveActivityIfForeground(link);
     return link;
+  }
+
+  void _bind(BandLink link, String mac, Uint8List key) {
+    _attachLinkCallbacks(link);
+    _binding = (link: link, mac: mac, key: key);
+    unawaited(link.lost.then((_) => _onLinkLost(link)));
   }
 
   void _attachLinkCallbacks(BandLink link) {
@@ -396,19 +451,185 @@ class BandSessionService extends GetxService {
   }
 
   Never _fail(BandFailure failure, int attempt) {
-    final message = bandFailureMessage(failure);
     if (attempt == _generation) {
-      if (failure == BandFailure.keyRejected) _keyRejected = true;
       if (failure == BandFailure.bluetoothOff && _foreground) {
         _armBluetoothOnWait();
       }
+      _publishFailure(failure);
+    }
+    throw BandUnavailable(bandFailureMessage(failure), failure: failure);
+  }
+
+  void _publishFailure(BandFailure failure) {
+    final rejected = failure == BandFailure.keyRejected;
+    if (rejected) _keyRejected = true;
+    _state = _state.copyWith(
+      linkState: BandLinkState.error,
+      errorMessage: bandFailureMessage(failure),
+      failure: failure,
+    );
+    if (rejected) _finishStrapWait(back: false);
+  }
+
+  /// Whether [waitForStrap] may wait: a strap is paired and reachable by this
+  /// app, its key was not rejected and the owner did not disconnect it.
+  bool get canWaitForStrap =>
+      !isClosed &&
+      !_keyRejected &&
+      !_disconnectedByOwner &&
+      switch (_state.failure) {
+        BandFailure.notPaired ||
+        BandFailure.invalidAddress ||
+        BandFailure.permissionMissing => false,
+        _ => true,
+      };
+
+  /// Waits, with no time limit, until the strap is connected and free, then
+  /// completes with true. While nothing else uses the strap, the phone looks
+  /// for it in its low-power mode; any other operation takes the strap at once
+  /// and the wait goes on after it. App pause does not end the wait.
+  ///
+  /// Completes with false when waiting has no purpose any more: see
+  /// [canWaitForStrap] and [stopWaitingForStrap]. One wait exists at a time.
+  Future<bool> waitForStrap(void Function(String) log) {
+    final running = _strapWait;
+    if (running != null) return running.done.future;
+    if (!canWaitForStrap) return Future<bool>.value(false);
+    final wait = _strapWait = _StrapWait(log);
+    log('strap wait started');
+    wait.radio = _radio.changes.listen((state) => _onWaitRadio(wait, state));
+    _resumeStrapWait();
+    return wait.done.future;
+  }
+
+  /// Ends [waitForStrap] and its low-power connect.
+  Future<void> stopWaitingForStrap() {
+    final dropped = _disarmStrapWait();
+    _finishStrapWait(back: _session.isReady);
+    return dropped;
+  }
+
+  void _onWaitRadio(_StrapWait wait, BandRadioState state) {
+    if (!identical(_strapWait, wait)) return;
+    if (state != BandRadioState.ready) {
+      wait.radioOff = true;
+      _setupFailedInRange = false;
+      unawaited(_disarmStrapWait());
+    } else if (wait.radioOff) {
+      wait.radioOff = false;
+      _resumeStrapWait();
+    }
+  }
+
+  /// Moves the wait on when the strap is free: completes it on a ready link,
+  /// else arms one low-power connect. Every event that can free the strap or
+  /// change the answer calls this; no timer does.
+  void _resumeStrapWait() {
+    final wait = _strapWait;
+    if (wait == null || wait.armed) return;
+    if (_connecting != null || _state.activeOp != BandSessionOp.none) return;
+    if (_session.isReady) {
+      _finishStrapWait(back: true);
+    } else if (!wait.radioOff && !_setupFailedInRange && _scans == 0) {
+      unawaited(_armStrapWait(wait));
+    }
+  }
+
+  Future<void> _armStrapWait(_StrapWait wait) async {
+    wait.armed = true;
+    final attempt = ++_generation;
+    try {
+      final mac = await _auth.readMac();
+      final key = await _auth.readBytes();
+      if (attempt != _generation) return;
+      if (mac == null || !_macPattern.hasMatch(mac) || key == null) {
+        _finishStrapWait(back: false);
+        return;
+      }
+      final radio = await _radio.check();
+      if (attempt != _generation) return;
+      switch (radio) {
+        case BandRadioState.off:
+          wait
+            ..armed = false
+            ..radioOff = true;
+          return;
+        case BandRadioState.permissionMissing:
+          _publishFailure(BandFailure.permissionMissing);
+          _finishStrapWait(back: false);
+          return;
+        case BandRadioState.ready:
+      }
+      wait.log('strap wait: low-power connect on');
+      final result = await _session.connectWhenInRange(
+        mac: mac,
+        authKey: key,
+        onReturned: () {
+          wait.log('strap returned after ${wait.seconds} s');
+          _state = _state.copyWith(
+            linkState: BandLinkState.connecting,
+            clearError: true,
+          );
+        },
+        onTryFailed: (failed) => _onWaitTryFailed(wait, failed),
+      );
+      if (attempt != _generation) return;
+      wait.armed = false;
+      switch (result) {
+        case BandConnected(:final link):
+          wait.log('strap handshake ok');
+          connectPhase.value = null;
+          _bind(link, mac, key);
+          unawaited(_saveBattery(link));
+          await _connectUnasked();
+        case BandConnectFailed():
+          _setupFailedInRange = true;
+          _onWaitTryFailed(wait, result);
+      }
+    } catch (error) {
+      wait.log('strap wait failed: $error');
+      if (attempt == _generation && identical(_strapWait, wait)) {
+        _finishStrapWait(back: false);
+      }
+    }
+  }
+
+  void _onWaitTryFailed(_StrapWait wait, BandConnectFailed failed) {
+    wait.log(
+      'strap handshake failed: ${failed.failure.name}'
+      '${failed.strapInRange ? ', strap in range' : ', strap not in range'}',
+    );
+    connectPhase.value = null;
+    _publishFailure(failed.failure);
+  }
+
+  /// Cancels the wait's low-power connect, if one is on. The wait itself
+  /// stays until [_finishStrapWait].
+  Future<void> _disarmStrapWait() {
+    final wait = _strapWait;
+    if (wait == null || !wait.armed) return Future<void>.value();
+    wait.armed = false;
+    _generation++;
+    connectPhase.value = null;
+    if (_state.isConnecting) {
       _state = _state.copyWith(
-        linkState: BandLinkState.error,
-        errorMessage: message,
-        failure: failure,
+        linkState: BandLinkState.disconnected,
+        clearError: true,
       );
     }
-    throw BandUnavailable(message, failure: failure);
+    return _session.disconnect();
+  }
+
+  void _finishStrapWait({required bool back}) {
+    final wait = _strapWait;
+    if (wait == null) return;
+    _strapWait = null;
+    unawaited(wait.radio.cancel());
+    wait.log(
+      'strap wait ended: ${back ? 'strap ready' : 'stopped'}, '
+      'waited ${wait.seconds} s in total',
+    );
+    wait.done.complete(back);
   }
 
   /// Waits for Bluetooth to come back on, then makes one attempt.
@@ -418,7 +639,7 @@ class BandSessionService extends GetxService {
       if (state != BandRadioState.ready) return;
       _cancelBluetoothOnWait();
       if (_keyRejected) return;
-      unawaited(_reconnectOnBluetoothOn());
+      unawaited(_connectUnasked());
     });
   }
 
@@ -428,7 +649,7 @@ class BandSessionService extends GetxService {
     unawaited(wait?.cancel());
   }
 
-  Future<void> _reconnectOnBluetoothOn() async {
+  Future<void> _connectUnasked() async {
     try {
       await _ensureConnected();
     } on BandUnavailable {
@@ -436,7 +657,15 @@ class BandSessionService extends GetxService {
     }
   }
 
-  Future<void> disconnect() async {
+  /// Disconnects the strap for the owner; ends [waitForStrap] too.
+  Future<void> disconnect() {
+    _disconnectedByOwner = true;
+    _setupFailedInRange = false;
+    _finishStrapWait(back: false);
+    return _disconnectLink();
+  }
+
+  Future<void> _disconnectLink() async {
     final mine = _invalidate();
     _liveActivityNotifyingLink = null;
     await _session.disconnect();
@@ -485,6 +714,8 @@ class BandSessionService extends GetxService {
       await link.setLiveActivityNotifications(false);
     }
     if (_state.activeOp != BandSessionOp.none) return;
-    await disconnect();
+    // Band alerts still want the strap, so keep what is looking for it.
+    if (_strapWait != null) return;
+    await _disconnectLink();
   }
 }

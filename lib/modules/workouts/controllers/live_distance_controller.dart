@@ -116,13 +116,22 @@ class LiveDistanceController extends GetxController {
   /// recording meanwhile.
   final endAsked = false.obs;
 
+  /// Bumped once a second while the page is open, so the clocks move without
+  /// a sensor update.
+  final tick = 0.obs;
+
   Worker? _liveWorker;
+  Worker? _endWorker;
   int? _bpmBeforePause;
+
+  /// The workout this page shows while it has not ended it itself.
+  String? _attachedId;
 
   @override
   void onInit() {
     super.onInit();
     _liveWorker = ever(_liveHr.state, (value) => live.value = value);
+    _endWorker = ever(_recorder.recording, _onRecording);
     // Built lazily inside a build: wait for it to finish before the strap
     // state writes that notify other widgets.
     unawaited(
@@ -136,6 +145,7 @@ class LiveDistanceController extends GetxController {
   @override
   void onClose() {
     _liveWorker?.dispose();
+    _endWorker?.dispose();
     // A running workout keeps its strap heart rate after the page closes.
     if (!_recorder.isRunning) unawaited(_liveHr.stopMonitoring());
     super.onClose();
@@ -165,6 +175,7 @@ class LiveDistanceController extends GetxController {
         outdoor: setup.value.outdoor,
       );
       setup.value = WorkoutSetup(outdoor: recording.outdoor);
+      _attachedId = recording.clientId;
     } catch (error) {
       AppLogger.instance.log(
         'Live workout recording failed',
@@ -185,6 +196,7 @@ class LiveDistanceController extends GetxController {
 
   /// The page state OpenPencil names, in the documented priority order.
   LiveDistanceState get state {
+    tick.value;
     final value = _recorder.current;
     if (value == null) return LiveDistanceState.recording;
     if (value.session.state == WorkoutSessionState.paused) {
@@ -236,7 +248,10 @@ class LiveDistanceController extends GetxController {
   /// The id the workout is stored under; empty until the recording starts.
   String get clientId => _recorder.clientId ?? '';
 
-  int get elapsedSec => session == null ? 0 : _recorder.elapsedSecAt(_now());
+  int get elapsedSec {
+    tick.value;
+    return session == null ? 0 : _recorder.elapsedSecAt(_now());
+  }
 
   int? get steps => session?.steps;
 
@@ -289,12 +304,14 @@ class LiveDistanceController extends GetxController {
 
   /// How long the phone has seen no movement.
   int get stillSec {
+    tick.value;
     final since = stillSince;
     return since == null ? 0 : _now().difference(since).inSeconds;
   }
 
   /// How long the workout has been paused.
   int get pausedSec {
+    tick.value;
     final current = session;
     if (current == null) return 0;
     for (final pause in current.pauses.reversed) {
@@ -349,8 +366,18 @@ class LiveDistanceController extends GetxController {
     endAsked.value = false;
     final clientId = _recorder.clientId;
     if (clientId == null || !_recorder.isRunning) return;
+    _attachedId = null;
     await end();
     _openSummary(clientId);
+  }
+
+  /// Opens the summary when the workout ends elsewhere, as from the
+  /// notification's End.
+  void _onRecording(WorkoutRecording? value) {
+    if (value == null || value.clientId != _attachedId) return;
+    if (value.session.state != WorkoutSessionState.finished) return;
+    _attachedId = null;
+    _openSummary(value.clientId);
   }
 
   void toggleMap() => mapOpen.value = !mapOpen.value;

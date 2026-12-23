@@ -1,43 +1,41 @@
-import 'dart:io';
-
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/data/models/phone_alert_options.dart';
-import 'package:heliolytics/data/services/api/api_service.dart';
-import 'package:heliolytics/data/services/api/fixture_store.dart';
+import 'package:heliolytics/data/models/vibration_pattern.dart';
 import 'package:heliolytics/data/services/strap/phone_alert_options_service.dart';
 
-import '../../../support/memory_asset_bundle.dart';
 import '../../../support/memory_settings.dart';
-import '../../../support/test_server.dart';
-
-const _fixture = 'assets/fixtures/capabilities/strap-phone-alert-options.json';
-
-ApiService _api() => ApiService(testServer())
-  ..fixtures = FixtureStore(bundle: MemoryAssetBundle({_fixture: _readFixture()}));
-
-String _readFixture() {
-  final file = File(_fixture).readAsStringSync();
-  return file;
-}
 
 void main() {
-  test('reads the capability defaults', () async {
-    final service = PhoneAlertOptionsService(_api(), testSettings);
+  test('never saved: alerts behave as before the page existed', () {
+    final options = PhoneAlertOptionsService(testSettings).current;
 
-    final options = await service.load();
-
-    expect(options.quietHours?.enabled, isTrue);
-    expect(options.quietHours?.from, '22:30');
+    expect(options.quietHours?.enabled, isFalse);
+    expect(options.quietHours?.from, '22:00');
     expect(options.quietHours?.to, '07:00');
     expect(options.callsToo, isFalse);
-    expect(options.callBuzz?.length, '10s');
-    expect(options.appBuzz?.preset, 'double');
-    expect(options.appBuzz?.presets?['triple'], [300, 600, 300, 600, 300]);
+    expect(options.callBuzz?.length, 'untilAnswered');
+    expect(options.callBuzz?.pulsed, isTrue);
+    expect(options.appBuzz?.pattern, VibrationSlot.appAlerts.defaultPattern);
   });
 
-  test('a saved choice is laid over the defaults', () async {
-    final service = PhoneAlertOptionsService(_api(), testSettings);
+  test('each preset is a pattern the per-app editor can save', () {
+    final appBuzz = PhoneAlertOptionsService.defaults.appBuzz!;
+
+    for (final preset in AppBuzzPreset.values) {
+      final steps = appBuzz.patternFor(preset)!.onOffMs;
+      expect(VibrationPattern.tryFrom(steps), isNotNull, reason: preset.name);
+    }
+    expect(appBuzz.patternFor(AppBuzzPreset.double)?.onOffMs, [
+      300,
+      600,
+      300,
+      600,
+    ]);
+  });
+
+  test('a saved choice is laid over the defaults and read at once', () async {
+    final service = PhoneAlertOptionsService(testSettings);
 
     await service.save(
       const PhoneAlertOptions(
@@ -49,19 +47,17 @@ void main() {
 
     expect(options.quietHours?.from, '23:00');
     expect(options.quietHours?.to, '07:00');
-    expect(options.quietHours?.enabled, isTrue);
+    expect(options.quietHours?.enabled, isFalse);
     expect(options.callBuzz?.length, '15s');
-    expect(options.appBuzz?.preset, 'double');
+    expect(options.callBuzz?.pulsed, isTrue);
+    expect(options.appBuzz?.preset, 'single');
   });
 
   test('unreadable saved json falls back to the defaults', () async {
     final service = PhoneAlertOptionsService(
-      _api(),
       await openMemorySettings({PhoneAlertOptionsService.savedKey: '{'}),
     );
 
-    final options = await service.load();
-
-    expect(options.quietHours?.from, '22:30');
+    expect(service.current.quietHours?.from, '22:00');
   });
 }

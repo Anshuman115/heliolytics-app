@@ -65,6 +65,7 @@ class TodaySleepSteps extends StatelessWidget {
                   dimmed: dimmed,
                   tonight: controller.nightAhead,
                   deleted: controller.sleepDeleted,
+                  napOnly: controller.napOnly,
                 ),
               ),
             ),
@@ -94,6 +95,7 @@ class _SleepCard extends StatelessWidget {
     required this.dimmed,
     required this.tonight,
     required this.deleted,
+    required this.napOnly,
   });
 
   static const double _height =
@@ -105,6 +107,9 @@ class _SleepCard extends StatelessWidget {
 
   /// The night has no main session because the user deleted it.
   final bool deleted;
+
+  /// The day has a nap but no night, so the strap was worn.
+  final bool napOnly;
 
   /// Today before the waking window: the night is still going, so the card
   /// must not claim the strap was off.
@@ -159,6 +164,8 @@ class _SleepCard extends StatelessWidget {
                       ? TodayCopy.sleepDeleted
                       : tonight
                       ? TodayCopy.sleepNotYet
+                      : napOnly
+                      ? TodayCopy.noNightSleep
                       : TodayCopy.notWorn)
                 : TodayCopy.sleepDuration(night.totalMins),
             style: todaySans(

@@ -129,11 +129,12 @@ class YouView extends GetView<YouController> {
       onAction: controller.load,
       size: TdBannerSize.offline,
     ),
-    YouPageState.bandSetup => const TdBanner(
+    YouPageState.bandSetup => TdBanner(
       icon: TdIcons.bell,
       title: YouCopy.alertsNeedSetup,
       subtitle: YouCopy.grantNotifications,
       actionLabel: YouCopy.open,
+      onAction: () => Get.toNamed<void>(Routes.bandAlerts),
     ),
     _ => null,
   };

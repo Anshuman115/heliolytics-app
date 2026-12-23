@@ -385,7 +385,7 @@ class TodayFixture {
   final MockDailySteps stepsService = MockDailySteps();
   final MockWeek weekService = MockWeek();
   final MockRecorder recorder = MockRecorder();
-  final ConnectivityState connectivity = ConnectivityState();
+  ConnectivityState connectivity = ConnectivityState();
   late final TodayLayoutStorage layout = TodayLayoutStorage(testSettings);
   TodayLayout initialLayout = const TodayLayout();
 

@@ -12,7 +12,6 @@ import 'package:heliolytics/modules/band_alerts/controllers/band_alerts_controll
 import 'package:heliolytics/modules/band_alerts/views/band_alerts_copy.dart';
 import 'package:heliolytics/modules/band_alert_patterns/controllers/band_alert_patterns_controller.dart';
 import 'package:heliolytics/routes/app_routes.dart';
-import 'package:heliolytics/routes/release_hidden.dart';
 
 /// Strap › Band alerts: the master switch, the setup gates, forwarding and
 /// the way into Allowed apps.
@@ -40,14 +39,13 @@ class BandAlertsView extends GetView<BandAlertsController> {
                     title: BandAlertsCopy.title,
                     actions: [
                       const TdIconButton(icon: TdIcons.bell),
-                      if (!releaseHidden(Routes.phoneAlertOptions))
-                        TdIconButton(
-                          icon: TdIcons.slidersHorizontal,
-                          size: 32,
-                          iconSize: 16,
-                          onPressed: () =>
-                              Get.toNamed<void>(Routes.phoneAlertOptions),
-                        ),
+                      TdIconButton(
+                        icon: TdIcons.slidersHorizontal,
+                        size: 32,
+                        iconSize: 16,
+                        onPressed: () =>
+                            Get.toNamed<void>(Routes.phoneAlertOptions),
+                      ),
                     ],
                   ),
                   if (state == BandAlertsPageState.disconnected)

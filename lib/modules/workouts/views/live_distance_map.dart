@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/utils/display_format.dart';
 import 'package:heliolytics/core/widgets/components/td_card.dart';
 import 'package:heliolytics/core/widgets/components/td_pill.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
@@ -235,7 +236,7 @@ class _MapPanel extends StatelessWidget {
 
 String _km(int? metres) {
   if (metres == null) return LiveDistanceCopy.empty;
-  return (metres / 1000).toStringAsFixed(2);
+  return distanceInChosenUnit(metres / 1000).toStringAsFixed(2);
 }
 
 class _PanelValue extends StatelessWidget {

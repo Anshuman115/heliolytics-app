@@ -9,6 +9,7 @@ import 'package:heliolytics/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/modules/workouts/views/live_distance_view.dart';
 
 import '../../../core/support/component_harness.dart';
+import '../../../support/display_prefs.dart';
 import '../../../support/getx_test_helpers.dart';
 import '../live_distance_test_support.dart';
 
@@ -96,6 +97,31 @@ void main() {
     expect(find.text('Resume'), findsOneWidget);
     expect(find.text('Stop'), findsOneWidget);
     expect(find.text('PACE NOW'), findsNothing);
+  });
+
+  testWidgets('the pause clock moves with no sensor update', (tester) async {
+    final fixture = LiveDistanceFixture.create();
+    await _pump(
+      tester,
+      fixture,
+      setup: (fixture) => fixture.controller.pause(),
+    );
+    expect(find.text('0:00'), findsOneWidget);
+
+    fixture.clock.advance(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.text('0:01'), findsOneWidget);
+  });
+
+  testWidgets('miles convert the pace, average and distance', (tester) async {
+    await chooseDisplayPrefs(units: 'imperial');
+    await _pump(tester, LiveDistanceFixture.create());
+
+    expect(find.text('9:10'), findsOneWidget);
+    expect(find.text('/mi'), findsOneWidget);
+    expect(find.text('AVG 9:09 /MI'), findsOneWidget);
+    expect(find.text('2.68 mi'), findsOneWidget);
   });
 
   testWidgets('the resume button returns to the recording frame', (

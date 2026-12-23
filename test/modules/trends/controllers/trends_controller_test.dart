@@ -514,6 +514,29 @@ void main() {
   });
 
   group('TrendsController stress', () {
+    test('draws a fractional day average as a whole number', () async {
+      final service = _MockTrendsService();
+      when(() => service.stressDay(any())).thenAnswer(
+        (_) async => const StressDaySummary(
+          dayKey: _dayKey,
+          average: 32.4,
+          hours: [],
+          halfHours: [],
+          wholeDay: StressZoneBreakdown.empty(),
+          duringSleep: StressZoneBreakdown.empty(),
+        ),
+      );
+      final controller = TrendsController(
+        service,
+        notes: _stubNotes(),
+        dayKeys: fixedToday(_dayKey),
+      );
+
+      await controller.selectMetric(TrendsMetric.stress);
+
+      expect(controller.stressValueText, '32');
+    });
+
     test('reports the day state with both zone splits', () async {
       final service = _MockTrendsService();
       when(

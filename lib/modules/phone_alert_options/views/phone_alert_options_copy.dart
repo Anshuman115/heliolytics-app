@@ -19,7 +19,6 @@ abstract final class PhoneAlertOptionsCopy {
   static const String buzzAnyTime = 'buzz any time';
   static const String quiet = 'quiet';
   static const String noQuietTime = 'no quiet time';
-  static const String followsDoNotDisturb = 'Follows Do Not Disturb.';
   static const String pickDifferentStartAndEnd =
       'Pick different start and end.';
 

@@ -41,6 +41,7 @@ import 'package:heliolytics/modules/today/views/today_copy.dart';
 import 'package:heliolytics/modules/today/views/today_overlays.dart';
 import 'package:heliolytics/modules/today/views/today_view.dart';
 import 'package:heliolytics/data/services/sync/sync_kinds.dart';
+import 'package:heliolytics/data/models/sleep_day.dart';
 import 'package:heliolytics/data/services/sync/sync_run.dart';
 import 'package:heliolytics/modules/today/views/your_week_card.dart';
 import 'package:heliolytics/routes/app_routes.dart';
@@ -654,6 +655,19 @@ void main() {
     expect(find.text('7h 46m'), findsNothing);
     expect(find.text('22:58 \u2013 06:44'), findsNothing);
     expect(find.text('no night'), findsOneWidget);
+  });
+
+  testWidgets('a day with only a nap does not say the strap was off', (
+    tester,
+  ) async {
+    final nap = defaultSleep().main!;
+    await _pump(
+      tester,
+      openPencilNoSleep()..sleep = SleepDay(dayKey: todayKey, naps: [nap]),
+    );
+
+    expect(find.text('No night sleep'), findsOneWidget);
+    expect(find.text('Not worn'), findsNothing);
   });
 
   testWidgets('a day without a workout offers to add one', (tester) async {

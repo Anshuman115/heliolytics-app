@@ -1956,6 +1956,75 @@ void main() {
       expect(outcome, isA<SyncAccepted>());
       expect(h.repository.requests, hasLength(1));
     });
+
+    test('an upload held for Wi-Fi goes once when Wi-Fi returns, never on '
+        'mobile data, with no strap', () async {
+      final (h, _, connection) = await gated();
+      await h.service.scheduleAutoConnect();
+      expect(h.service.uploadHeld, isTrue);
+
+      Future<void> becomes(ConnectivityResult result) async {
+        connection
+          ..clear()
+          ..add(result);
+        await h.uploadGate!.refresh();
+        await pumpEventQueue();
+      }
+
+      await becomes(ConnectivityResult.none);
+      await becomes(ConnectivityResult.mobile);
+      expect(h.repository.requests, isEmpty);
+
+      await becomes(ConnectivityResult.wifi);
+      await h.service.settled;
+      await becomes(ConnectivityResult.none);
+      await becomes(ConnectivityResult.wifi);
+
+      expect(h.repository.requests, hasLength(1));
+      expect(h.session.connects, 1);
+      expect(h.service.hasPendingUpload, isFalse);
+      expect(h.service.uploadHeld, isFalse);
+    });
+
+    test('a connection change does not send an upload held because upload '
+        'after sync is off', () async {
+      final (h, _, connection) = await gated(afterSync: false);
+      await h.service.scheduleAutoConnect();
+
+      connection
+        ..clear()
+        ..add(ConnectivityResult.wifi);
+      await h.uploadGate!.refresh();
+      await pumpEventQueue();
+
+      expect(h.repository.requests, isEmpty);
+      expect(h.service.hasPendingUpload, isTrue);
+    });
+  });
+
+  group('automatic requests', () {
+    test('two in a row share one sync, neither ends before it, and the next '
+        'one inside the cooldown does nothing', () async {
+      final h = await _harness();
+      await h.auth.saveLastFetchAt(h.now.subtract(const Duration(minutes: 16)));
+      h.repository.gate = Completer<void>();
+      var secondEnded = false;
+
+      final first = h.service.scheduleAutoConnect();
+      final second = h.service.scheduleAutoConnect().then(
+        (_) => secondEnded = true,
+      );
+      await h.repository.started.future;
+      await pumpEventQueue();
+      expect(secondEnded, isFalse);
+
+      h.repository.gate!.complete();
+      await Future.wait([first, second]);
+      await h.service.scheduleAutoConnect();
+
+      expect(h.session.connects, 1);
+      expect(h.repository.requests, hasLength(1));
+    });
   });
 
   group('auto-sync after the cooldown', () {

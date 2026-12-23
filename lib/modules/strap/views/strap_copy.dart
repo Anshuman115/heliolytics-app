@@ -84,6 +84,7 @@ abstract final class StrapCopy {
   static const String notUploaded = 'Not uploaded';
   static const String syncStoppedTitle = 'Sync stopped';
   static const String uploadWaitingTitle = 'Upload waiting';
+  static const String waitingForWifiTitle = 'Waiting for Wi-Fi';
   static const String syncInterruptedTitle = 'Sync interrupted';
   static const String strapLostDuringSync = 'Strap lost during sync.';
   static const String syncFailedTitle = 'Sync failed';
@@ -110,9 +111,16 @@ abstract final class StrapCopy {
   static String linkDroppedAt(SyncKindsSnapshot kinds) =>
       'Link dropped$separator${kindsCount(kinds)}';
 
-  /// `No internet \u00b7 16 kinds ready`, the upload waiting banner line.
-  static String uploadWaitingLine(SyncKindsSnapshot kinds) =>
-      'No internet$separator${kinds.total} kinds ready';
+  /// `No internet \u00b7 16 kinds ready`, the upload waiting banner line. An
+  /// upload [held] by the upload choices waits for no network, so it says only
+  /// what is ready.
+  static String uploadWaitingLine(
+    SyncKindsSnapshot kinds, {
+    bool held = false,
+  }) {
+    final ready = '${kinds.total} kinds ready';
+    return held ? ready : 'No internet$separator$ready';
+  }
 
   /// `Syncing sleep`, or the bare word before a kind is reached.
   static String syncingKind(SyncKind? kind) =>

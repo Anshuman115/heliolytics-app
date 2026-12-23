@@ -17,12 +17,14 @@ import 'package:heliolytics/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/health/sleep_service.dart';
 import 'package:heliolytics/data/services/health/trends_service.dart';
+import 'package:heliolytics/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/modules/night/controllers/night_controller.dart';
 import 'package:heliolytics/modules/night/views/night_view.dart';
 import 'package:heliolytics/routes/app_pages.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
 import '../support/getx_test_helpers.dart';
+import '../support/sync_runs_mock.dart';
 import '../support/setup_state_support.dart';
 import '../support/test_server.dart';
 
@@ -45,8 +47,7 @@ class _StubSeries extends MetricSeriesService {
   _StubSeries() : super(testServer());
 
   @override
-  Future<List<HealthSample>> fetchSeriesForDay(String dayKey) async =>
-      const [];
+  Future<List<HealthSample>> fetchSeriesForDay(String dayKey) async => const [];
 }
 
 class _StubSleep extends SleepService {
@@ -119,6 +120,7 @@ void main() {
       ),
     );
     Get.put<NotesService>(_StubNotes());
+    Get.put<SyncOrchestratorService>(SyncRunsMock());
   });
 
   tearDown(() {

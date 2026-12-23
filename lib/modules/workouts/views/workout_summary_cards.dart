@@ -9,6 +9,7 @@ import 'package:heliolytics/core/utils/display_format.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/sport.dart';
+import 'package:heliolytics/data/services/workouts/workout_track_math.dart';
 import 'package:heliolytics/modules/workouts/controllers/workout_summary_controller.dart';
 import 'package:heliolytics/modules/workouts/views/workout_summary_bar.dart';
 import 'package:heliolytics/modules/workouts/views/workout_summary_charts.dart';
@@ -695,10 +696,12 @@ class WorkoutVsCard extends StatelessWidget {
               Expanded(
                 child: _VsTile(
                   label: WorkoutSummaryCopy.pace,
-                  value: WorkoutSummaryCopy.paceText(pace),
+                  value: WorkoutSummaryCopy.paceText(paceInChosenUnit(pace)),
                   delta: paceDelta == null
                       ? null
-                      : WorkoutSummaryCopy.paceDelta(paceDelta),
+                      : WorkoutSummaryCopy.paceDelta(
+                          paceInChosenUnit(paceDelta.abs()),
+                        ),
                   faster: (paceDelta ?? 0) < 0,
                 ),
               )

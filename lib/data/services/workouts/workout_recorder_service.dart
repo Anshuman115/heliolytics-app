@@ -274,6 +274,9 @@ class WorkoutRecorderService extends GetxService {
   /// Serialises uploads so they reach the server in the order they were made.
   final Lock _uploadLock = Lock();
 
+  /// Keeps one [retryPending] pass running at a time.
+  final Lock _retryLock = Lock();
+
   final Rx<WorkoutRecording?> recording = Rxn<WorkoutRecording>();
 
   /// True while the server holds an older copy than the phone.
@@ -290,6 +293,7 @@ class WorkoutRecorderService extends GetxService {
 
   Worker? _liveWorker;
   Worker? _connectivityWorker;
+  StreamSubscription<void>? _regained;
   Timer? _reconnect;
   int _reconnectTries = 0;
 
@@ -311,6 +315,9 @@ class WorkoutRecorderService extends GetxService {
       _connectivityWorker = ever(connectivity.offline, (offline) {
         if (!offline) unawaited(retryPending());
       });
+      _regained = connectivity.connectionRegained.listen(
+        (_) => unawaited(retryPending()),
+      );
     }
   }
 
@@ -320,6 +327,7 @@ class WorkoutRecorderService extends GetxService {
     _cancelReconnect();
     _liveWorker?.dispose();
     _connectivityWorker?.dispose();
+    unawaited(_regained?.cancel());
     super.onClose();
   }
 
@@ -430,7 +438,8 @@ class WorkoutRecorderService extends GetxService {
     _persistedSteps = -1;
     stillDismissed.value = false;
     notSaved.value = false;
-    _revision = 0;
+    // A new workout is unsent until the server takes it.
+    _revision = 1;
     _uploadedRevision = 0;
     final value = _empty(sportId, outdoor: outdoor);
     final id = value.clientId;
@@ -794,7 +803,9 @@ class WorkoutRecorderService extends GetxService {
       state: WorkoutSessionState.recording,
       elapsedSec: _elapsed(now, resumed),
     );
-    _track.markMoved(now);
+    _track
+      ..markMoved(now)
+      ..reanchor();
     final emitted = _emit(
       // Only a route shows movement, so only a route can look still.
       value.copyWith(session: next, stillSince: _usesGps(value) ? now : null),
@@ -902,6 +913,18 @@ class WorkoutRecorderService extends GetxService {
               stillSince: restored.stillSince,
               distanceM: restored.session.distanceM,
             );
+          // Resumed, then killed before a fix: the route still ends where
+          // the pause began.
+          final pauses = restored.session.pauses;
+          final resumedAt = pauses.isEmpty ? null : pauses.last.endedAt;
+          final route = restored.session.gps;
+          if (resumedAt != null &&
+              route.isNotEmpty &&
+              route.last.at.isBefore(resumedAt)) {
+            _track.reanchor();
+          }
+          _revision = storage.readMeta(active)?['needsUpload'] == true ? 1 : 0;
+          _uploadedRevision = 0;
           _stepCounter = WorkoutStepCounter()
             ..restore(restored.session.steps ?? 0);
           final samples = restored.session.hrSamples;
@@ -915,9 +938,10 @@ class WorkoutRecorderService extends GetxService {
   }
 
   /// Sends the workouts the server does not have the newest copy of: older
-  /// ones kept on the phone first, then the current one. Runs at startup and
-  /// when the phone reaches the server again.
-  Future<void> retryPending() async {
+  /// ones kept on the phone first, then the current one. Runs at startup, on
+  /// sign-in, when a connection returns and when the server answers again;
+  /// calls that overlap send each copy once.
+  Future<void> retryPending() => _retryLock.synchronized(() async {
     final storage = _storage;
     final current = clientId;
     if (storage != null) {
@@ -940,15 +964,30 @@ class WorkoutRecorderService extends GetxService {
         await _upload(id, stored.session, 0, current: false);
       }
     }
-    await push();
-  }
+    final value = recording.value;
+    if (value == null) return;
+    await _upload(
+      value.clientId,
+      value.session,
+      _revision,
+      current: true,
+      unsentOnly: true,
+    );
+  });
 
   Future<void> _upload(
     String clientId,
     WorkoutSession session,
     int revision, {
     required bool current,
+    bool unsentOnly = false,
   }) => _uploadLock.synchronized(() async {
+    // An upload queued ahead of this one may have sent this copy already.
+    if (unsentOnly &&
+        this.clientId == clientId &&
+        revision <= _uploadedRevision) {
+      return;
+    }
     try {
       final stored = await _uploader.upsert(clientId, session);
       _activities?.markChanged(dayKeyFor(istWallClock(session.startedAt)));

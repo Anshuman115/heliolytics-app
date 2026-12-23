@@ -18,6 +18,7 @@ import 'package:heliolytics/modules/night/controllers/night_controller.dart';
 import 'package:heliolytics/modules/sleep_edit/controllers/adjust_sleep_controller.dart';
 import 'package:heliolytics/modules/sleep_edit/controllers/delete_sleep_controller.dart';
 
+import '../../support/sync_runs_mock.dart';
 import '../night/night_test_support.dart';
 
 class MockSleepService extends Mock implements SleepService {}
@@ -435,6 +436,7 @@ class DeleteSleepFixture {
         trends: trends,
         notes: notes,
         sleep: sleep,
+        sync: SyncRunsMock(),
         now: () => sleepEditNow,
       ),
     );

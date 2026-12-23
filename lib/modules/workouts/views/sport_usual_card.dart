@@ -225,8 +225,8 @@ String usualLine(SportUsual item) {
 String _summary(SportUsual item) {
   final last = item.last;
   if (item.sport.family == SportFamily.distance && last.distanceM != null) {
-    return SportChooserCopy.kmIn(
-      (last.distanceM! / 1000).toStringAsFixed(1),
+    return SportChooserCopy.distanceIn(
+      last.distanceM!,
       _duration(last.durationSec),
     );
   }

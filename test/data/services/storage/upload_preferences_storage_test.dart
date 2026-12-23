@@ -6,11 +6,21 @@ import 'package:heliolytics/data/services/storage/upload_preferences_storage.dar
 import '../../../support/memory_settings.dart';
 
 void main() {
-  test('both choices start on, as the page draws them', () async {
+  test('Wi-Fi only starts off and upload after sync starts on', () async {
     final preferences = UploadPreferencesStorage(await openMemorySettings());
 
-    expect(preferences.wifiOnly.value, isTrue);
+    expect(preferences.wifiOnly.value, isFalse);
     expect(preferences.afterSync.value, isTrue);
+  });
+
+  test('a saved Wi-Fi only choice stays on after a restart', () async {
+    await openMemorySettings();
+    await UploadPreferencesStorage(
+      await SettingsStore.open(),
+    ).setWifiOnly(true);
+
+    final restarted = UploadPreferencesStorage(await SettingsStore.open());
+    expect(restarted.wifiOnly.value, isTrue);
   });
 
   test('both choices survive a restart', () async {

@@ -37,6 +37,20 @@ Future<LiveModesFixture> _loaded({
 void main() {
   setUpAll(() => registerFallbackValue(liveFallbackSession()));
 
+  test('an end from the notification opens the summary once', () async {
+    final opened = <String>[];
+    final harness = await _loaded(openSummary: opened.add);
+    harness.controller.onInit();
+    addTearDown(harness.controller.onClose);
+    await pumpEventQueue();
+    final clientId = harness.recorder.clientId!;
+
+    await harness.recorder.stopAtStill();
+    await pumpEventQueue();
+
+    expect(opened, [clientId]);
+  });
+
   group('load', () {
     test('starts the workout and reads its values', () async {
       final harness = await _loaded();

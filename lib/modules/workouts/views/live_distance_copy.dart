@@ -1,4 +1,6 @@
+import 'package:heliolytics/core/utils/display_format.dart';
 import 'package:heliolytics/core/utils/formatters.dart';
+import 'package:heliolytics/data/services/workouts/workout_track_math.dart';
 import 'package:heliolytics/modules/workouts/controllers/live_distance_controller.dart';
 
 /// The words the Live · distance screen puts around its numbers.
@@ -17,9 +19,9 @@ abstract final class LiveDistanceCopy {
   static const String pausedFor = 'PAUSED FOR';
   static const String stillFor = 'STILL FOR';
   static const String timeCaption = 'TIME';
-  static const String perKm = '/km';
+  static String get perKm => '/${distanceUnitLabel()}';
   static const String avgPrefix = 'AVG';
-  static const String avgSuffix = '/KM';
+  static String get avgSuffix => perKm.toUpperCase();
   static const String keptOut = 'KEPT OUT OF AVERAGES';
   static const String lastMoved = 'LAST MOVED';
   static const String distanceWaitsForGps = 'DISTANCE WAITS FOR GPS';
@@ -32,7 +34,6 @@ abstract final class LiveDistanceCopy {
   static const String phoneCantSeeYou = "phone can't see you";
 
   static const String distanceCaption = 'DISTANCE';
-  static const String kmUnit = 'km';
   static const String approx = '\u2248';
 
   static const String gpsWeakTitle = 'GPS signal weak';
@@ -61,7 +62,7 @@ abstract final class LiveDistanceCopy {
   static const String paceLabel = 'Pace';
   static const String avgHr = 'Avg HR';
   static const String kcal = 'kcal';
-  static const String kmLabel = 'Km';
+  static String get kmLabel => displayImperial() ? 'Mi' : 'Km';
   static const String empty = '\u2014';
 
   static const String looksLikeYouStopped = 'Looks like you stopped';
@@ -113,8 +114,10 @@ abstract final class LiveDistanceCopy {
 
   static String clock(int seconds) => formatClockDuration(seconds);
 
-  static String pace(int? seconds) =>
-      seconds == null ? empty : formatClockDuration(seconds);
+  /// A pace given per kilometre, shown per chosen unit.
+  static String pace(int? secPerKm) => secPerKm == null
+      ? empty
+      : formatClockDuration(paceInChosenUnit(secPerKm));
 
   static String averagePace(int? seconds) =>
       '$avgPrefix ${pace(seconds)} $avgSuffix';
@@ -134,9 +137,10 @@ abstract final class LiveDistanceCopy {
 
   static String distanceText(int? metres, {required bool approximate}) {
     if (metres == null) return empty;
-    final km = metres / 1000;
-    final value = approximate ? km.toStringAsFixed(1) : km.toStringAsFixed(2);
-    return approximate ? '$approx $value $kmUnit' : '$value $kmUnit';
+    final distance = distanceInChosenUnit(metres / 1000);
+    final value = distance.toStringAsFixed(approximate ? 1 : 2);
+    final text = '$value ${distanceUnitLabel()}';
+    return approximate ? '$approx $text' : text;
   }
 
   static String stillSinceText(DateTime at) =>

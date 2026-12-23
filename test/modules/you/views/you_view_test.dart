@@ -222,6 +222,31 @@ void main() {
     expect(find.text('Forwarding'), findsNothing);
   });
 
+  testWidgets('Open on the alerts banner goes to Band alerts', (tester) async {
+    YouFixture.bandSetup().put();
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 760);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: tdTheme(TdMode.light, TdDayState.on),
+        home: const YouView(),
+        getPages: [
+          GetPage<void>(
+            name: Routes.bandAlerts,
+            page: () => const Text('band alerts page'),
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('band alerts page'), findsOneWidget);
+  });
+
   testWidgets('band forwarding draws the forwarding status and no banner', (
     tester,
   ) async {

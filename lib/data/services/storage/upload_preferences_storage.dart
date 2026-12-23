@@ -3,11 +3,11 @@ import 'package:get/get.dart';
 import 'package:heliolytics/data/services/storage/settings_store.dart';
 
 /// The two upload choices kept on the phone: whether uploads wait for Wi-Fi,
-/// and whether a sync sends its nights as soon as it finishes. Both start on,
-/// as the Upload queue page draws them.
+/// and whether a sync sends its nights as soon as it finishes. Wi-Fi only
+/// starts off; sending after a sync starts on.
 class UploadPreferencesStorage extends GetxService {
   UploadPreferencesStorage(this._store)
-    : _wifiOnly = RxBool(_store.getBool(wifiOnlyKey) ?? true),
+    : _wifiOnly = RxBool(_store.getBool(wifiOnlyKey) ?? false),
       _afterSync = RxBool(_store.getBool(afterSyncKey) ?? true);
 
   final SettingsStore _store;

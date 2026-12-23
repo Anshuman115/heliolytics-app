@@ -268,8 +268,13 @@ class StrapNotice {
     ),
     StrapPageState.uploadWaiting => TdBanner(
       icon: TdIcons.cloudOff,
-      title: StrapCopy.uploadWaitingTitle,
-      subtitle: StrapCopy.uploadWaitingLine(controller.kinds),
+      title: controller.uploadWaitsForWifi
+          ? StrapCopy.waitingForWifiTitle
+          : StrapCopy.uploadWaitingTitle,
+      subtitle: StrapCopy.uploadWaitingLine(
+        controller.kinds,
+        held: controller.uploadHeld,
+      ),
     ),
     StrapPageState.syncInterrupted => const _FailureNotice(
       icon: TdIcons.bluetoothOff,

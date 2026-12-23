@@ -11,6 +11,7 @@ import 'package:heliolytics/modules/workouts/views/workout_summary_states.dart';
 import 'package:heliolytics/modules/workouts/views/workout_summary_view.dart';
 
 import '../../../core/support/component_harness.dart';
+import '../../../support/display_prefs.dart';
 import '../../../support/getx_test_helpers.dart';
 import '../support/workout_summary_fixture.dart';
 import 'workout_summary_scenes.dart';
@@ -39,6 +40,15 @@ Future<void> _pump(
 void main() {
   setUpAll(loadOpenPencilFonts);
   tearDown(resetGetx);
+
+  testWidgets('miles convert the compared pace, not the splits', (tester) async {
+    await chooseDisplayPrefs(units: 'imperial');
+    await _pump(tester, WorkoutSummaryScene.run());
+
+    expect(find.text('11:21'), findsOneWidget);
+    expect(find.text('0:14'), findsOneWidget);
+    expect(find.text('7:20'), findsOneWidget);
+  });
 
   testWidgets('a run draws its distance, drop, splits, load and note', (
     tester,

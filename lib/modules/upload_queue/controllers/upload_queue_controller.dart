@@ -173,10 +173,15 @@ class UploadQueueController extends GetxController {
 
   bool get uploadingNow => hasPending && _sync.run.value.isUploading;
 
-  /// True when the last send stopped with the upload still held.
+  /// True when the last send stopped with the upload still on the phone. An
+  /// upload that waits by the owner's upload choices did not fail.
   bool get lastSendFailed {
     final run = _sync.run.value;
-    return hasPending && !run.isRunning && run.outcome is SyncFailed;
+    final outcome = run.outcome;
+    return hasPending &&
+        !run.isRunning &&
+        outcome is SyncFailed &&
+        !outcome.held;
   }
 
   /// True while an upload waits, Wi-Fi only is on and the phone is on mobile
