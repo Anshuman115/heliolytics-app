@@ -442,10 +442,9 @@ class StrapBatteryController extends GetxController {
     connecting.value = true;
     connectError.value = null;
     try {
-      (await _band.open(BandSessionOp.strapConfig)).release();
-      await _readLevel();
-    } on BandUnavailable catch (error) {
-      connectError.value = error.message;
+      final failure = await _band.connectStrap();
+      connectError.value = failure?.message;
+      if (failure == null) await _readLevel();
     } catch (error) {
       AppLogger.instance.log(
         'Battery connect failed',

@@ -16,7 +16,8 @@ abstract final class BandAlertsCopy {
   static String switchSubtitle(BandAlertsPageState state) => switch (state) {
     BandAlertsPageState.bootstrapping => waitingForSettings,
     BandAlertsPageState.offReady => flipToStart,
-    BandAlertsPageState.disconnected => stillSwitchedOn,
+    BandAlertsPageState.disconnected ||
+    BandAlertsPageState.paused => stillSwitchedOn,
     _ => masterSwitch,
   };
   static const String finishSetupFirst = 'Finish setup first';
@@ -137,6 +138,10 @@ abstract final class BandAlertsCopy {
   /// The chip beside the lost hero.
   static const String chipOffline = 'offline';
 
+  /// The chip beside the paused hero.
+  static const String chipWaiting = 'waiting';
+  static const String pausedSubtitle = 'Resumes when the strap is free';
+
   /// The chip beside the calls only hero.
   static const String chipCallsOnly = 'calls only';
 
@@ -189,6 +194,7 @@ abstract final class BandAlertsCopy {
         BandAlertsPageState.onConnected => 'on air',
         BandAlertsPageState.onConnecting => 'hold still',
         BandAlertsPageState.disconnected => 'reset the switch',
+        BandAlertsPageState.paused => '',
         BandAlertsPageState.enableBlocked => 'permission first',
         BandAlertsPageState.callsOnly => 'just calls',
         BandAlertsPageState.forwardOffNoApps => 'pick a target',

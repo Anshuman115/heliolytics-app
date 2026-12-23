@@ -523,7 +523,7 @@ void main() {
         await controller.connect();
         expect(controller.connectFailed.value, isFalse);
         expect(controller.notice.value, isNull);
-        verify(() => fixture.band.open(BandSessionOp.sync)).called(2);
+        verify(() => fixture.band.connectStrap()).called(2);
       },
     );
   });

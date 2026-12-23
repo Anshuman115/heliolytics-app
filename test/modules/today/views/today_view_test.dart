@@ -207,6 +207,15 @@ void main() {
     expect(find.text('35m'), findsOneWidget);
   });
 
+  testWidgets('each day dot says its day to a screen reader', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await _pump(tester, openPencilGoodMorning());
+
+    expect(find.bySemanticsLabel('Mon, Nov 30'), findsOneWidget);
+    expect(find.bySemanticsLabel('Sun, Nov 29'), findsOneWidget);
+    semantics.dispose();
+  });
+
   testWidgets('a Rest day draws the off morning page', (tester) async {
     await _pump(tester, openPencilOffMorning(), dayState: TdDayState.off);
 

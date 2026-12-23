@@ -120,6 +120,11 @@ class YouMenuCard extends StatelessWidget {
         dot: colors.dl,
         outlined: false,
       ),
+      YouBandAlertsStatus.paused => (
+        text: YouCopy.paused,
+        dot: colors.ac,
+        outlined: false,
+      ),
       YouBandAlertsStatus.disconnected => (
         text: YouCopy.disconnected,
         dot: colors.df,

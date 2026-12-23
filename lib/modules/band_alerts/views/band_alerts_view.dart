@@ -1,5 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -11,6 +13,7 @@ import 'package:heliolytics/data/models/band_alerts_readiness.dart';
 import 'package:heliolytics/modules/band_alerts/controllers/band_alerts_controller.dart';
 import 'package:heliolytics/modules/band_alerts/views/band_alerts_copy.dart';
 import 'package:heliolytics/modules/band_alert_patterns/controllers/band_alert_patterns_controller.dart';
+import 'package:heliolytics/modules/strap_wear/views/on_resume.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
 /// Strap › Band alerts: the master switch, the setup gates, forwarding and
@@ -19,7 +22,12 @@ class BandAlertsView extends GetView<BandAlertsController> {
   const BandAlertsView({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => OnResume(
+    onResume: () => unawaited(controller.load()),
+    child: _page(),
+  );
+
+  Widget _page() {
     return Obx(() {
       final state = controller.pageState;
       final offTone =
@@ -38,7 +46,6 @@ class BandAlertsView extends GetView<BandAlertsController> {
                   TdBackBar(
                     title: BandAlertsCopy.title,
                     actions: [
-                      const TdIconButton(icon: TdIcons.bell),
                       TdIconButton(
                         icon: TdIcons.slidersHorizontal,
                         size: 32,
@@ -91,7 +98,8 @@ class BandAlertsView extends GetView<BandAlertsController> {
         _AllowedAppsCard(controller: controller, state: state),
       ],
     ),
-    BandAlertsPageState.disconnected => Column(
+    BandAlertsPageState.disconnected ||
+    BandAlertsPageState.paused => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp10,
       children: [
@@ -224,6 +232,12 @@ class _Hero extends StatelessWidget {
       ),
       BandAlertsCopy.connectingSubtitle,
     ),
+    BandAlertsPageState.paused => (
+      BandAlertsCopy.paused,
+      colors.ink,
+      const TdPill(label: BandAlertsCopy.chipWaiting, tone: PillTone.well),
+      BandAlertsCopy.pausedSubtitle,
+    ),
     BandAlertsPageState.disconnected => (
       BandAlertsCopy.heroLost,
       colors.acx,
@@ -310,7 +324,15 @@ class _SetupCard extends StatelessWidget {
               ),
             ],
           ),
-          for (final item in items) _GateRow(item: item),
+          for (final item in items)
+            _GateRow(
+              item: item,
+              // The forwarding target is picked on Allowed apps; every other
+              // gate is a permission the phone is asked for.
+              onFix: _isTarget(item.label)
+                  ? () => Get.toNamed<void>(Routes.allowedApps)
+                  : controller.requestPermissions,
+            ),
           if (state == BandAlertsPageState.offReady)
             Text(
               BandAlertsCopy.everythingGranted,
@@ -338,6 +360,11 @@ class _SetupCard extends StatelessWidget {
       ),
     );
   }
+
+  static bool _isTarget(String label) =>
+      label != 'Notification access' &&
+      label != 'Phone permission' &&
+      label != 'Notification permission';
 
   /// OpenPencil's setup rows. Most states draw four gates: notification access,
   /// phone permission, notification permission and the forwarding target,
@@ -373,9 +400,10 @@ class _SetupCard extends StatelessWidget {
 
 /// One setup gate row: granted, or pending with its Fix word.
 class _GateRow extends StatelessWidget {
-  const _GateRow({required this.item});
+  const _GateRow({required this.item, required this.onFix});
 
   final BandAlertsReadinessItem item;
+  final VoidCallback onFix;
 
   @override
   Widget build(BuildContext context) {
@@ -433,14 +461,23 @@ class _GateRow extends StatelessWidget {
             ),
           ),
           if (!item.granted)
-            Text(
-              BandAlertsCopy.fix,
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsCaption,
-                fontWeight: TdWeight.fwBold,
-                color: colors.acx,
-                height: 14 / TdSize.fsCaption,
+            TdTap(
+              onTap: onFix,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  vertical: TdSize.sp7,
+                  horizontal: TdSize.sp9,
+                ),
+                child: Text(
+                  BandAlertsCopy.fix,
+                  style: TextStyle(
+                    fontFamily: TdFont.fontSans,
+                    fontSize: TdSize.fsCaption,
+                    fontWeight: TdWeight.fwBold,
+                    color: colors.acx,
+                    height: 14 / TdSize.fsCaption,
+                  ),
+                ),
               ),
             ),
         ],
@@ -460,7 +497,9 @@ class _ForwardingCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    final paused = state == BandAlertsPageState.offSetupRequired;
+    final paused =
+        state == BandAlertsPageState.offSetupRequired ||
+        state == BandAlertsPageState.paused;
     final status = paused
         ? BandAlertsCopy.paused
         : controller.forwardCalls

@@ -18,6 +18,7 @@ import 'package:heliolytics/data/services/strap/health_config/strap_health_confi
 import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/data/services/strap/strap_health_config_service.dart';
 import 'package:heliolytics/modules/strap_battery/controllers/strap_battery_controller.dart';
+import '../../support/band_connect_stub.dart';
 
 mixin _ServiceLifecycle {
   final onStart = InternalFinalCallback<void>(callback: () {});
@@ -149,6 +150,7 @@ class StrapBatteryFixture {
     _registerFallbacks();
     when(() => band.snapshot).thenReturn(bandRx);
     when(() => band.batteryStatus).thenReturn(batteryRx);
+    stubConnectStrap(band);
     when(() => band.open(any())).thenAnswer((_) async {
       scans++;
       return MockLease();

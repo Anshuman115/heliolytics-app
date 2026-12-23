@@ -373,4 +373,13 @@ void main() {
 
     expect(find.text("Couldn't save pattern"), findsOneWidget);
   });
+
+  testWidgets('leaving an edited pattern asks first', (tester) async {
+    await pumpPattern(tester, PatternFixture(), edit: editWhatsApp);
+
+    await tester.tap(find.byIcon(TdIcons.chevronLeft));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Discard changes?'), findsOneWidget);
+  });
 }

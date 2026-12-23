@@ -13,6 +13,7 @@ import 'package:heliolytics/data/services/strap/firmware/strap_firmware_service.
 import 'package:heliolytics/data/services/strap/link/band_scanner.dart';
 import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/modules/manage_strap/controllers/manage_strap_controller.dart';
+import '../../support/band_connect_stub.dart';
 
 mixin _ServiceLifecycle {
   final onStart = InternalFinalCallback<void>(callback: () {});
@@ -86,6 +87,7 @@ class ManageStrapHarness {
       scanStarts++;
       await scanGate?.future;
     });
+    stubConnectStrap(band);
     when(() => band.open(any())).thenAnswer((_) async {
       connects++;
       return MockLease();

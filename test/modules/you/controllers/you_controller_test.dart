@@ -197,7 +197,7 @@ void main() {
       expect(controller.bandAlertsStatus, YouBandAlertsStatus.connecting);
     });
 
-    test('another operation holding the strap is disconnected', () async {
+    test('alerts paused for a sync are not disconnected', () async {
       final controller = YouFixture(
         band: const BandAlertsState(
           config: youAlertsOn,
@@ -209,7 +209,7 @@ void main() {
 
       await controller.load();
 
-      expect(controller.bandAlertsStatus, YouBandAlertsStatus.disconnected);
+      expect(controller.bandAlertsStatus, YouBandAlertsStatus.paused);
     });
   });
 

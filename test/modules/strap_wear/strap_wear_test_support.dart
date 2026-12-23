@@ -20,6 +20,7 @@ import 'package:heliolytics/data/services/strap/off_body/strap_off_body_service.
 import 'package:heliolytics/data/services/strap/vibration/find_device_service.dart';
 import 'package:heliolytics/data/services/strap/wear/wear_segments_service.dart';
 import 'package:heliolytics/modules/strap_wear/controllers/strap_wear_controller.dart';
+import '../../support/band_connect_stub.dart';
 
 mixin _ServiceLifecycle {
   final onStart = InternalFinalCallback<void>(callback: () {});
@@ -140,6 +141,7 @@ class StrapWearFixture {
     _registerFallbacks();
     when(() => band.snapshot).thenReturn(bandRx);
     when(() => band.batteryStatus).thenReturn(batteryRx);
+    stubConnectStrap(band);
     when(() => band.open(any())).thenAnswer((_) async {
       scans++;
       return MockLease();

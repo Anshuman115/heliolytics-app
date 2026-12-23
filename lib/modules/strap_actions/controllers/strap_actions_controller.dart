@@ -530,17 +530,17 @@ class StrapActionsController extends GetxController {
     connectError.value = null;
     notice.value = null;
     try {
-      await _openLink();
+      connectError.value = (await _band.connectStrap())?.message;
     } catch (error) {
       AppLogger.instance.log(
         'Strap connect failed',
         tag: _logTag,
         error: error,
       );
+      connectError.value = bandFailureMessage(BandFailure.unreachable);
+    }
+    if (connectError.value != null) {
       connectFailed.value = true;
-      connectError.value = error is BandUnavailable
-          ? error.message
-          : bandFailureMessage(BandFailure.unreachable);
       notice.value = StrapActionsNotice.connectFailed;
     }
   }

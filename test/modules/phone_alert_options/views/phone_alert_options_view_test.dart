@@ -435,4 +435,33 @@ void main() {
 
     expect(find.widgetWithIcon(TdIconButton, TdIcons.bell), findsNothing);
   });
+
+  testWidgets('leaving edited quiet hours asks first', (tester) async {
+    await _pumpOptions(tester, PhoneAlertFixture());
+    await tester.pumpAndSettle();
+    Get.find<PhoneAlertOptionsController>().setQuietTo('06:30');
+    await tester.pump();
+
+    await tester.tap(find.byIcon(TdIcons.chevronLeft));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Discard changes?'), findsOneWidget);
+  });
+
+  testWidgets('a phone permission refused for good opens app settings', (
+    tester,
+  ) async {
+    final fixture = PhoneAlertFixture(forwardCalls: false);
+    fixture.phoneAccess
+      ..current = SetupPermissionStatus.askable
+      ..answer = SetupPermissionStatus.blocked;
+    await _pumpCallBuzz(tester, fixture);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(TdToggle).first);
+    await tester.pumpAndSettle();
+
+    verify(() => fixture.permissions.openSettings()).called(1);
+    expect(find.text('Phone access blocked'), findsOneWidget);
+  });
 }

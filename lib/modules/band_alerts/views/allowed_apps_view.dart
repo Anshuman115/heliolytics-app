@@ -27,10 +27,7 @@ class AllowedAppsView extends GetView<BandAlertsController> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: TdSize.sp10,
           children: [
-            const TdBackBar(
-              title: BandAlertsCopy.appsTitle,
-              actions: [TdIconButton(icon: TdIcons.slidersHorizontal)],
-            ),
+            const TdBackBar(title: BandAlertsCopy.appsTitle),
             _Hero(controller: controller, state: state),
             _SuggestedHead(controller: controller),
             _SuggestedCard(controller: controller),

@@ -421,9 +421,7 @@ class ManageStrapController extends GetxController {
     connecting.value = true;
     connectError.value = null;
     try {
-      (await _band.open(BandSessionOp.strapConfig)).release();
-    } on BandUnavailable catch (error) {
-      connectError.value = error.message;
+      connectError.value = (await _band.connectStrap())?.message;
     } catch (error) {
       AppLogger.instance.log(
         'Strap connect failed',

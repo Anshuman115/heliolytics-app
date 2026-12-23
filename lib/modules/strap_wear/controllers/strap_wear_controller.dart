@@ -453,11 +453,10 @@ class StrapWearController extends GetxController {
     connecting.value = true;
     connectError.value = null;
     try {
-      (await _band.open(BandSessionOp.strapConfig)).release();
-      if (generation != _generation) return;
+      final failure = await _band.connectStrap();
+      connectError.value = failure?.message;
+      if (failure != null || generation != _generation) return;
       await _readToday(generation, todayDayKey(now: _now()));
-    } on BandUnavailable catch (error) {
-      connectError.value = error.message;
     } catch (error) {
       AppLogger.instance.log(
         'Wear connect failed',

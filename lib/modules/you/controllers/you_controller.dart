@@ -61,6 +61,9 @@ enum YouBandAlertsStatus {
 
   /// Alerts are on and the strap is not reachable.
   disconnected,
+
+  /// Alerts are on and wait while a sync holds the strap.
+  paused,
 }
 
 /// You & settings › You: the profile hero, the user's usual bands, the 30-day
@@ -284,6 +287,7 @@ class YouController extends GetxController {
       case YouBandAlertsStatus.unknown:
       case YouBandAlertsStatus.connecting:
       case YouBandAlertsStatus.setupRequired:
+      case YouBandAlertsStatus.paused:
         return YouPageState.loaded;
     }
   }
@@ -406,6 +410,7 @@ class YouController extends GetxController {
       BandAlertsRunState.actionNeeded => YouBandAlertsStatus.setupRequired,
       BandAlertsRunState.connecting => YouBandAlertsStatus.connecting,
       BandAlertsRunState.disconnected => YouBandAlertsStatus.disconnected,
+      BandAlertsRunState.paused => YouBandAlertsStatus.paused,
     };
   }
 

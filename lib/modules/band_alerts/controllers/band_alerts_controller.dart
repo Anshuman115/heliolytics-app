@@ -31,6 +31,9 @@ enum BandAlertsPageState {
   /// Alerts are on and the strap is not reachable.
   disconnected,
 
+  /// Alerts are on and wait while a sync holds the strap.
+  paused,
+
   /// The switch is off with one gate closed, or on but blocked by one.
   enableBlocked,
 
@@ -126,8 +129,8 @@ class BandAlertsController extends GetxController {
   /// 2. the switch is off, calls are not forwarded and no app is allowed
   ///    (nothing to forward),
   /// 3. the switch is off: two or more missing gates, exactly one, or none,
-  /// 4. the switch is on: calls only, a blocked gate, forwarding, the link
-  ///    opening, or the strap out of reach.
+  /// 4. the switch is on: calls only, a blocked gate, forwarding, paused for
+  ///    a sync, the link opening, or the strap out of reach.
   BandAlertsPageState get pageState {
     final state = alerts;
     if (state.isLoading) return BandAlertsPageState.bootstrapping;
@@ -150,6 +153,7 @@ class BandAlertsController extends GetxController {
       BandAlertsRunState.actionNeeded => BandAlertsPageState.enableBlocked,
       BandAlertsRunState.connecting => BandAlertsPageState.onConnecting,
       BandAlertsRunState.disconnected => BandAlertsPageState.disconnected,
+      BandAlertsRunState.paused => BandAlertsPageState.paused,
     };
   }
 

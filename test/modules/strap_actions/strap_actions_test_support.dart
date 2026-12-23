@@ -10,6 +10,7 @@ import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/modules/strap_actions/controllers/strap_actions_controller.dart';
+import '../../support/band_connect_stub.dart';
 
 mixin _ServiceLifecycle {
   final onStart = InternalFinalCallback<void>(callback: () {});
@@ -99,8 +100,9 @@ class StrapActionsFixture {
     );
     when(() => band.savedBattery()).thenAnswer((_) async => battery);
     when(() => auth.readLastFetchAt()).thenAnswer((_) async => lastSyncAt);
+    stubConnectStrap(band);
     when(() => band.open(any())).thenAnswer((_) async {
-      if (openFails) throw StateError('open');
+      if (openFails) throw const BandUnavailable('open');
       bandRx.value = linked;
       return lease;
     });
