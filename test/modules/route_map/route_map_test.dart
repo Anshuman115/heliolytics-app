@@ -14,6 +14,7 @@ import 'package:heliolytics/data/models/activity_route.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/health/activities_service.dart';
 import 'package:heliolytics/modules/route_map/controllers/route_map_controller.dart';
+import 'package:heliolytics/modules/route_map/views/route_map_canvas.dart';
 import 'package:heliolytics/modules/route_map/views/route_map_copy.dart';
 import 'package:heliolytics/modules/route_map/views/route_map_view.dart';
 
@@ -143,6 +144,41 @@ void main() {
 
     expect(page.state, RouteMapState.exportFailed);
     expect(shared, isEmpty);
+  });
+
+  testWidgets('a short route without zones has no legend and a tall map', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 760);
+    addTearDown(tester.view.reset);
+    final short = ActivityRoute(
+      points: [
+        for (var i = 0; i < 2; i++)
+          RoutePoint(
+            ts: DateTime.utc(2026, 11, 30, 1, 40, i),
+            lat: 12 + i * 0.0005,
+            lng: 77,
+            segment: 0,
+          ),
+      ],
+      splits: const [],
+    );
+    Get.put(controller(_activities(route: short)));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: themeWithoutMaterial(
+          TdMode.light,
+          TdDayState.on,
+          const RouteMapView(tiles: false),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Z1'), findsNothing);
+    expect(tester.getSize(find.byType(RouteMapCanvas)).height, greaterThan(600));
+    expect(tester.takeException(), isNull);
   });
 
   for (final mode in TdMode.values) {

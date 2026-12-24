@@ -17,7 +17,7 @@ TextStyle _text(double size, Color color, [FontWeight? weight]) => TextStyle(
   color: color,
 );
 
-/// The zone legend, the kilometre chips and the line about the chosen one.
+/// The zone legend when the route has zones, the kilometre chips and the line about the chosen one.
 class RouteMapSplits extends StatelessWidget {
   const RouteMapSplits({super.key, required this.controller});
 
@@ -28,6 +28,9 @@ class RouteMapSplits extends StatelessWidget {
     final colors = context.td;
     final splits = controller.route.value?.splits ?? const [];
     final selected = controller.selectedSplit;
+    final hasZones =
+        controller.route.value?.points.any((point) => point.zone != null) ??
+        false;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp8,
@@ -37,7 +40,7 @@ class RouteMapSplits extends StatelessWidget {
           runSpacing: TdSize.sp4,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            for (var zone = 1; zone <= 5; zone++)
+            for (var zone = 1; hasZones && zone <= 5; zone++)
               Row(
                 mainAxisSize: MainAxisSize.min,
                 spacing: TdSize.sp4,

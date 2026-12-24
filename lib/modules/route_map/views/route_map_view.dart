@@ -71,6 +71,14 @@ class RouteMapView extends GetView<RouteMapController> {
                     )
                   else if (state == RouteMapState.noGps)
                     const _NoRoute()
+                  else if (controller.route.value!.splits.isEmpty)
+                    Expanded(
+                      child: _Route(
+                        controller: controller,
+                        tiles: tiles,
+                        fill: true,
+                      ),
+                    )
                   else
                     _Route(controller: controller, tiles: tiles),
                 ],
@@ -107,10 +115,15 @@ class RouteMapView extends GetView<RouteMapController> {
 }
 
 class _Route extends StatefulWidget {
-  const _Route({required this.controller, required this.tiles});
+  const _Route({
+    required this.controller,
+    required this.tiles,
+    this.fill = false,
+  });
 
   final RouteMapController controller;
   final bool tiles;
+  final bool fill;
 
   @override
   State<_Route> createState() => _RouteState();
@@ -122,17 +135,19 @@ class _RouteState extends State<_Route> {
     final controller = widget.controller;
     return Obx(() {
       final split = controller.selectedSplit;
+      final map = RouteMapCanvas(
+        drawing: _drawing(controller),
+        tiles: widget.tiles,
+        fill: widget.fill,
+        callout: split == null
+            ? null
+            : RouteMapCopy.kmCallout(split.km, split.sec),
+      );
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp8,
         children: [
-          RouteMapCanvas(
-            drawing: _drawing(controller),
-            tiles: widget.tiles,
-            callout: split == null
-                ? null
-                : RouteMapCopy.kmCallout(split.km, split.sec),
-          ),
+          if (widget.fill) Expanded(child: map) else map,
           RouteMapSplits(controller: controller),
         ],
       );

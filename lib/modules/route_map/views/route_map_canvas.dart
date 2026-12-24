@@ -25,6 +25,7 @@ class RouteMapCanvas extends StatefulWidget {
     required this.drawing,
     this.tiles = true,
     this.callout,
+    this.fill = false,
   });
 
   final RouteDrawing drawing;
@@ -34,6 +35,9 @@ class RouteMapCanvas extends StatefulWidget {
 
   /// The label over the highlighted kilometre.
   final String? callout;
+
+  /// Takes the free height, never less than the usual map.
+  final bool fill;
 
   @override
   State<RouteMapCanvas> createState() => _RouteMapCanvasState();
@@ -132,7 +136,8 @@ class _RouteMapCanvasState extends State<RouteMapCanvas> {
       _line,
       'route-casing',
       LineLayerProperties(
-        lineColor: _hex(colors.card),
+        lineColor: _hex(colors.ink),
+        lineOpacity: const ['get', 'opacity'],
         lineWidth: 7,
         lineCap: 'round',
         lineJoin: 'round',
@@ -219,15 +224,12 @@ class _RouteMapCanvasState extends State<RouteMapCanvas> {
     );
     final showMap = widget.tiles && !_failed;
     final callout = widget.callout;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: TdSize.sp4,
-      children: [
-        ClipRRect(
+    final map = ClipRRect(
           borderRadius: BorderRadius.circular(TdSize.rCard),
-          child: SizedBox(
-            height: _height,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: _height),
             child: Stack(
+              fit: StackFit.expand,
               children: [
                 if (showMap)
                   Positioned.fill(
@@ -243,6 +245,8 @@ class _RouteMapCanvasState extends State<RouteMapCanvas> {
                         zoom: 14,
                       ),
                       compassEnabled: false,
+                      // The line under the map carries the attribution.
+                      attributionEnabled: false,
                       rotateGesturesEnabled: false,
                       tiltGesturesEnabled: false,
                       gestureRecognizers: const {
@@ -293,7 +297,15 @@ class _RouteMapCanvasState extends State<RouteMapCanvas> {
               ],
             ),
           ),
-        ),
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: TdSize.sp4,
+      children: [
+        if (widget.fill)
+          Expanded(child: map)
+        else
+          SizedBox(height: _height, child: map),
         if (widget.tiles)
           Text(
             _failed ? RouteMapCopy.mapUnavailable : RouteMapCopy.attribution,

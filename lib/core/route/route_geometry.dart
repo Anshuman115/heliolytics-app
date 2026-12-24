@@ -92,6 +92,8 @@ class RouteDrawing {
   final GeoPoint? end;
 
   Iterable<GeoPoint> get all => runs.expand((run) => run.points);
+
+  bool get hasZones => runs.any((run) => run.zone != null);
 }
 
 /// The kilometre (from 1) that ground [metres] from the start belongs to.

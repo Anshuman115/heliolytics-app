@@ -47,15 +47,14 @@ class RoutePainter extends CustomPainter {
       }
       paths.add((run, path));
     }
-    for (final (_, path) in paths) {
-      canvas.drawPath(path, stroke(colors.card, 7));
+    Color faded(RouteRun run, Color color) =>
+        run.on ? color : color.withValues(alpha: 0.25);
+    // The ink outline keeps the pale zones apart from either map.
+    for (final (run, path) in paths) {
+      canvas.drawPath(path, stroke(faded(run, colors.ink), 7));
     }
     for (final (run, path) in paths) {
-      final color = zoneColor(colors, run.zone);
-      canvas.drawPath(
-        path,
-        stroke(run.on ? color : color.withValues(alpha: 0.25), 4),
-      );
+      canvas.drawPath(path, stroke(faded(run, zoneColor(colors, run.zone)), 4));
     }
     if (showMarks) {
       for (final mark in drawing.marks) {

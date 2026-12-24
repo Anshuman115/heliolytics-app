@@ -1425,7 +1425,9 @@ class WorkoutRouteCard extends StatelessWidget {
             gap: TdSize.sp10,
             children: [
               WorkoutCardHead(
-                caption: WorkoutSummaryCopy.routeZones,
+                caption: drawing?.hasZones ?? false
+                    ? WorkoutSummaryCopy.routeZones
+                    : WorkoutSummaryCopy.route,
                 trailing: WorkoutLink(
                   label: WorkoutSummaryCopy.map,
                   onTap: controller.openRoute,
