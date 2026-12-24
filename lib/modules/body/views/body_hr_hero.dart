@@ -100,7 +100,7 @@ class BodyHrHero extends StatelessWidget {
                       width: 7,
                       height: 7,
                       decoration: BoxDecoration(
-                        color: accentStatus ? colors.ac : colors.acx,
+                        color: colors.acx,
                         shape: BoxShape.circle,
                       ),
                     ),
@@ -114,7 +114,7 @@ class BodyHrHero extends StatelessWidget {
                           fontFamily: TdFont.fontSans,
                           fontSize: TdSize.fsCaption,
                           fontWeight: TdWeight.fwBold,
-                          color: accentStatus ? colors.ac : colors.mut,
+                          color: accentStatus ? colors.acx : colors.mut,
                           height: 14 / TdSize.fsCaption,
                         ),
                       ),

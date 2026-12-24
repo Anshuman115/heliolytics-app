@@ -56,7 +56,7 @@ class TdIconButton extends StatelessWidget {
         child: Icon(
           icon,
           size: iconSize ?? (card ? 18 : (well ? 16 : 17)),
-          color: card ? colors.ink : (well ? colors.ink : colors.ac),
+          color: card ? colors.ink : (well ? colors.ink : colors.acOnInk),
         ),
       ),
     );

@@ -338,6 +338,11 @@ void main() {
 
     expect(find.byType(TodayView), findsOneWidget);
     expect(tester.widget<TodayView>(find.byType(TodayView)).tag, 'today-tab');
+    // The clock sits above the page, on the shell's own colour.
+    expect(
+      tester.widget<Scaffold>(find.byType(Scaffold).first).backgroundColor,
+      TdColors.lightOn.bg,
+    );
     expect(Get.isRegistered<TodayController>(tag: 'today-tab'), isTrue);
     expect(find.byType(TrendsView), findsNothing);
   });

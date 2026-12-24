@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/lifecycle/app_lifecycle_scope.dart';
 import 'package:heliolytics/core/widgets/components/td_nav.dart';
 import 'package:heliolytics/data/services/band_alerts/band_alerts_service.dart';
@@ -59,7 +60,8 @@ class _HelioShellState extends State<HelioShell> {
   Widget build(BuildContext context) {
     return AppLifecycleScope(
       child: Scaffold(
-        backgroundColor: Colors.transparent,
+        // Fills the strip behind the clock, which the pages leave free.
+        backgroundColor: context.td.bg,
         body: Obx(() {
           final selected = _nav.tab.value;
           _visited.add(selected);

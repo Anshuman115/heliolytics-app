@@ -110,7 +110,7 @@ class AllMetricsView extends GetView<AllMetricsController> {
                 child: Icon(
                   TdIcons.chevronsUpDown,
                   size: 17,
-                  color: collapsed ? td.ac : td.ink,
+                  color: collapsed ? td.acOnInk : td.ink,
                 ),
               ),
             ),

@@ -121,7 +121,7 @@ class _ThemeTile extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           spacing: TdSize.sp8,
           children: [
-            Icon(icon, size: 22, color: selected ? colors.ac : colors.acx),
+            Icon(icon, size: 22, color: selected ? colors.acOnInk : colors.acx),
             Text(
               label,
               style: TextStyle(

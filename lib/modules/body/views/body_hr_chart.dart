@@ -63,7 +63,7 @@ class BodyHrChart extends StatelessWidget {
                 painter: _TracePainter(
                   values: values,
                   positions: positions,
-                  line: accent ? colors.ac : colors.dg,
+                  line: accent ? colors.acx : colors.dg,
                   labelColor: colors.mut,
                   maxLabel: labels ? maxLabel : null,
                   minLabel: labels ? minLabel : null,
