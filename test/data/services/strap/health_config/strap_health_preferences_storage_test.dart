@@ -27,4 +27,11 @@ void main() {
     expect(desired.allDay, isFalse);
     expect(desired.lowAlert, 0);
   });
+
+  test('a threshold the strap offered is kept, whatever its value', () async {
+    final prefs = StrapHealthPreferencesStorage(testSettings);
+    await prefs.saveLowAlert(88);
+
+    expect((await prefs.load()).lowAlert, 88);
+  });
 }

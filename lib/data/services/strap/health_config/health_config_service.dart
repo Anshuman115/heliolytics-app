@@ -48,18 +48,15 @@ class HealthConfigService {
     HealthConfigPort port,
     int value, {
     required int version,
-  }) {
-    requireStrapHealthLowAlertChoice(value);
-    return _set(
-      port,
-      key: strapHealthKeyLowAlert,
-      type: strapHealthTypeByte,
-      value: value,
-      version: version,
-      matchesReadback: (actual) => actual.spo2LowAlert == value,
-      mismatchMessage: 'HEALTH low-alert setting did not match readback',
-    );
-  }
+  }) => _set(
+    port,
+    key: strapHealthKeyLowAlert,
+    type: strapHealthTypeByte,
+    value: value,
+    version: version,
+    matchesReadback: (actual) => actual.spo2LowAlert == value,
+    mismatchMessage: 'HEALTH low-alert setting did not match readback',
+  );
 
   static HealthConfigSnapshot decodeResponse(Uint8List bytes) {
     final group = parseSettingsGroup(bytes);

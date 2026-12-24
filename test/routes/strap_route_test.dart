@@ -12,6 +12,8 @@ import 'package:heliolytics/data/services/strap/link/band_link.dart';
 import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/modules/strap/controllers/strap_controller.dart';
 import 'package:heliolytics/modules/strap/views/strap_view.dart';
+import 'package:heliolytics/modules/strap_workout_detection/controllers/strap_workout_detection_controller.dart';
+import 'package:heliolytics/modules/strap_workout_detection/views/strap_workout_detection_view.dart';
 import 'package:heliolytics/routes/app_pages.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
@@ -53,6 +55,8 @@ void main() {
         find: fixture.find,
         alarms: fixture.alarms,
         permissions: fixture.permissions,
+        settings: fixture.settings,
+        detection: fixture.detection,
         now: () => strapNow,
       ),
     );
@@ -77,6 +81,9 @@ void main() {
         getPages: [
           GetPage<void>(name: '/start', page: () => const Text('start')),
           strap,
+          AppPages.pages.firstWhere(
+            (page) => page.name == Routes.strapWorkoutDetection,
+          ),
           GetPage<void>(
             name: SetupWizard.first,
             page: () => const Text('pairing'),
@@ -195,5 +202,28 @@ void main() {
 
     verify(() => strap.find.start()).called(1);
     expect(find.text('Stop'), findsOneWidget);
+  });
+
+  testWidgets('the Workout detection row opens its page and back returns', (
+    tester,
+  ) async {
+    final strap = fixture();
+    wire(strap);
+    final detection = strap.detection;
+    when(() => detection.sensitivity).thenReturn(Rxn());
+    Get.put(StrapWorkoutDetectionController(detection: detection));
+    await openStrap(tester);
+
+    await tester.ensureVisible(find.text('Workout detection'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Workout detection'));
+    await tester.pumpAndSettle();
+    expect(find.byType(StrapWorkoutDetectionView), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(StrapWorkoutDetectionView), findsNothing);
+    expect(find.byType(StrapView), findsOneWidget);
   });
 }

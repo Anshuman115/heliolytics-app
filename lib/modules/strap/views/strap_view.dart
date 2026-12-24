@@ -12,6 +12,7 @@ import 'package:heliolytics/modules/strap/controllers/strap_controller.dart';
 import 'package:heliolytics/modules/strap/views/strap_battery_hero.dart';
 import 'package:heliolytics/modules/strap/views/strap_controls.dart';
 import 'package:heliolytics/modules/strap/views/strap_header.dart';
+import 'package:heliolytics/modules/strap/views/strap_settings_cards.dart';
 import 'package:heliolytics/modules/strap/views/strap_spo2_card.dart';
 
 /// Strap: the link, the battery, sync and the SpO2 settings.
@@ -90,12 +91,19 @@ class _StrapViewState extends State<StrapView> with WidgetsBindingObserver {
                 children: [
                   const StrapHeader(),
                   ?notice,
+                  for (final setting in controller.readingsOff)
+                    StrapReadingOffCard(
+                      key: ValueKey(setting),
+                      controller: controller,
+                      setting: setting,
+                    ),
                   StrapBatteryHero(controller: controller),
                   StrapPrimaryControl(controller: controller),
                   StrapActionRow(controller: controller),
                   StrapSpo2Card(
                     controller: controller,
                     locked: controller.settingsLocked,
+                    lowAlertChoices: controller.lowAlertChoices,
                   ),
                   if (toast != null)
                     SizedBox(height: 35, child: Center(child: toast)),
@@ -104,6 +112,7 @@ class _StrapViewState extends State<StrapView> with WidgetsBindingObserver {
                   // view, and hiding the entries left every strap setting
                   // unreachable until restart.
                   StrapEntryChips(controller: controller),
+                  StrapSettingRows(controller: controller),
                 ],
               ),
               const Spacer(),

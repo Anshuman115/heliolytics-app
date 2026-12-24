@@ -20,6 +20,7 @@ import 'package:heliolytics/data/services/strap/fetch/record_types.dart';
 import 'package:heliolytics/data/services/strap/fetch/sync_page_anchor.dart';
 import 'package:heliolytics/data/services/strap/health_config/health_config_service.dart';
 import 'package:heliolytics/data/services/strap/health_config/strap_health_config.dart';
+import 'package:heliolytics/data/services/strap/health_config/strap_health_settings_service.dart';
 import 'package:heliolytics/data/services/strap/link/band_link.dart';
 import 'package:heliolytics/data/services/strap/link/band_radio.dart';
 import 'package:heliolytics/data/services/strap/link/band_session.dart';
@@ -268,6 +269,14 @@ Future<StrapController> _controller(_Rig rig) async {
   when(
     () => permissions.nearbyStatus(),
   ).thenAnswer((_) async => SetupPermissionStatus.granted);
+  final settings = MockSettings();
+  when(
+    () => settings.reading(any()),
+  ).thenReturn(const StrapHealthNotReported());
+  when(() => settings.choices(any())).thenReturn(const []);
+  when(() => settings.refresh()).thenAnswer((_) async {});
+  final detection = MockDetection();
+  when(() => detection.enabled).thenReturn(Rxn<bool>());
   final controller = StrapController(
     band: rig.band,
     sync: rig.sync,
@@ -277,6 +286,8 @@ Future<StrapController> _controller(_Rig rig) async {
     find: MockFind(),
     alarms: mockAlarms(),
     permissions: permissions,
+    settings: settings,
+    detection: detection,
     now: () => rig.now,
   );
   controller.onInit();
@@ -286,7 +297,10 @@ Future<StrapController> _controller(_Rig rig) async {
 }
 
 void main() {
-  setUpAll(() => registerFallbackValue(const DayBundle()));
+  setUpAll(() {
+    registerFallbackValue(const DayBundle());
+    registerFallbackValue(StrapHealthSetting.interval);
+  });
   tearDown(Get.reset);
 
   test('Sync now within 120 s of a success still checks the delta', () async {

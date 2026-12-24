@@ -50,6 +50,8 @@ void main() {
           find: fixture.find,
           alarms: fixture.alarms,
           permissions: fixture.permissions,
+          settings: fixture.settings,
+          detection: fixture.detection,
           now: () => strapNow,
         ),
       );

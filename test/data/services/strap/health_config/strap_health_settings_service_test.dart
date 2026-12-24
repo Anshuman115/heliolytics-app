@@ -485,7 +485,7 @@ void main() {
 
     final saved = await preferences.load();
     expect(saved.allDay, isTrue);
-    expect(saved.lowAlert, isNull);
+    expect(saved.lowAlert, 88);
   });
 
   test('an unreachable strap is reported', () async {

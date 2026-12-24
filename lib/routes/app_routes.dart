@@ -67,6 +67,9 @@ abstract final class Routes {
   /// Strap › Off-body reminder, opened from the Strap page Off-body entry.
   static const strapOffBody = '/strap/off-body';
 
+  /// Strap › Workout detection, opened from the Strap page row.
+  static const strapWorkoutDetection = '/strap/workout-detection';
+
   /// Strap › Manage strap, opened from the Strap page Manage entry.
   static const manageStrap = '/strap/manage';
 

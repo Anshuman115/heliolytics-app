@@ -65,6 +65,8 @@ import 'package:heliolytics/modules/recovery/bindings/recovery_binding.dart';
 import 'package:heliolytics/modules/recovery/views/recovery_view.dart';
 import 'package:heliolytics/modules/strap/bindings/strap_binding.dart';
 import 'package:heliolytics/modules/strap/views/strap_view.dart';
+import 'package:heliolytics/modules/strap_workout_detection/bindings/strap_workout_detection_binding.dart';
+import 'package:heliolytics/modules/strap_workout_detection/views/strap_workout_detection_view.dart';
 import 'package:heliolytics/modules/sync_kinds/bindings/sync_kinds_binding.dart';
 import 'package:heliolytics/modules/strap_battery/bindings/strap_battery_binding.dart';
 import 'package:heliolytics/modules/strap_battery/views/strap_battery_view.dart';
@@ -261,6 +263,11 @@ abstract final class AppPages {
       Routes.strapOffBody,
       () => const StrapOffBodyView(),
       binding: StrapOffBodyBinding(),
+    ),
+    _page(
+      Routes.strapWorkoutDetection,
+      () => const StrapWorkoutDetectionView(),
+      binding: StrapWorkoutDetectionBinding(),
     ),
     _page(
       Routes.manageStrap,

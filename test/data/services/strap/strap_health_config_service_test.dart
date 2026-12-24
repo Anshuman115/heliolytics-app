@@ -333,19 +333,6 @@ void main() {
     expect((await preferences.load()).allDay, isNull);
   });
 
-  test('setLowAlert rejects values outside 0/80/85/90', () async {
-    final port = FakeHealthPort([]);
-    final session = TestBandSession(() => HealthBandLink(port));
-    final (h, _, preferences) = await harness(session);
-
-    await expectLater(h.health.setLowAlert(70), throwsArgumentError);
-
-    expect((await preferences.load()).allDay, isNull);
-    expect((await preferences.load()).lowAlert, isNull);
-    expect(port.sent, isEmpty);
-    expect(h.band.snapshot.value.isConnected, isFalse);
-  });
-
   test('an unexpected failure ends the read in the error phase', () async {
     final (h, _, _) = await harness(
       TestBandSession(() => throw StateError('connect crashed')),

@@ -7,7 +7,6 @@ import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/strap/health_config/health_config_port.dart';
 import 'package:heliolytics/data/services/strap/health_config/health_config_service.dart';
 import 'package:heliolytics/data/services/strap/health_config/strap_health_config.dart';
-import 'package:heliolytics/data/services/strap/health_config/strap_health_constants.dart';
 import 'package:heliolytics/data/services/strap/health_config/strap_health_preferences_storage.dart';
 import 'package:heliolytics/data/services/strap/link/band_link.dart';
 import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
@@ -92,7 +91,6 @@ class StrapHealthConfigService extends GetxService {
   }
 
   Future<void> setLowAlert(int value) async {
-    requireStrapHealthLowAlertChoice(value);
     if (state.value.isBusy) return;
     await _withBand(
       StrapHealthConfigPhase.applying,
