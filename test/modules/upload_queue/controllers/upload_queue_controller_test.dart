@@ -162,6 +162,22 @@ void main() {
       expect(unreached.sendError, 'Request timed out. Check your connection.');
     });
 
+    test('an upload the server needs more time for did not fail', () async {
+      final controller = await UploadQueueFixture(
+        summary: waiting,
+        run: const SyncRunSnapshot(
+          outcome: SyncFailed(
+            'more time',
+            hasPendingUpload: true,
+            serverNeedsTime: true,
+          ),
+        ),
+      ).putLoaded();
+
+      expect(controller.state, UploadQueueState.threeWaiting);
+      expect(controller.failedCount, 0);
+    });
+
     test('an upload held by the upload choices did not fail', () async {
       final controller = await UploadQueueFixture(
         summary: waiting,

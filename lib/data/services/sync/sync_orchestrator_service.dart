@@ -446,7 +446,11 @@ class SyncOrchestratorService extends GetxService {
   /// readable one, otherwise capped exponential backoff with jitter. A
   /// `Retry-After` of zero names no time, so it counts as unreadable: the
   /// resend must not loop.
+  ///
+  /// The strap read is over and its bytes are saved, so setup ends here: left
+  /// pending, it would hold back the resend of the first upload.
   Future<void> _scheduleRetry(PendingUpload pending, Object? error) async {
+    await _auth.completeSetup();
     final asked = switch (error) {
       ApiException(
         type: ApiFailureType.rateLimited || ApiFailureType.serverBusy,
@@ -1443,6 +1447,7 @@ class SyncOrchestratorService extends GetxService {
           _uploadMessage(error, offline: await _phoneOffline()),
           hasPendingUpload: true,
           canRetryUpload: true,
+          serverNeedsTime: error is ApiException && error.isRequestTimeout,
           failureType: _failureType(error),
           recovery: SyncRecovery.retryUpload,
           missingTypes: pending.missingTypes,
@@ -1525,6 +1530,10 @@ class SyncOrchestratorService extends GetxService {
   }
 
   String _uploadMessage(Object error, {bool offline = false}) {
+    if (error is ApiException && error.isRequestTimeout) {
+      return 'The server needs more time for this upload. '
+          'The app tries again by itself.';
+    }
     final friendly = friendlyApiError(error, offline: offline);
     if (friendly != null) {
       // No network is not a Cloud failure: the upload simply waits.

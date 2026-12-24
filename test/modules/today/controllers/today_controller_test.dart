@@ -1964,19 +1964,26 @@ void main() {
       expect(controller.batteryLow, isTrue);
     });
 
-    test('an upload held by the upload choices is not a failed sync', () async {
-      final fixture = TodayFixture()
-        ..syncRun = Rx(
-          const SyncRunSnapshot(
-            outcome: SyncFailed('held', hasPendingUpload: true, held: true),
-          ),
-        );
-      final controller = fixture.put();
+    for (final (name, outcome) in const [
+      (
+        'held by the upload choices',
+        SyncFailed('held', hasPendingUpload: true, held: true),
+      ),
+      (
+        'the server needs more time for',
+        SyncFailed('time', hasPendingUpload: true, serverNeedsTime: true),
+      ),
+    ]) {
+      test('an upload $name is not a failed sync', () async {
+        final fixture = TodayFixture()
+          ..syncRun = Rx(SyncRunSnapshot(outcome: outcome));
+        final controller = fixture.put();
 
-      await controller.load();
+        await controller.load();
 
-      expect(controller.syncFailed, isNull);
-    });
+        expect(controller.syncFailed, isNull);
+      });
+    }
 
     test('a returned connection reloads a page of saved data once, and the '
         'saved replies are not written back', () async {

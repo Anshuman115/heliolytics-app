@@ -1530,7 +1530,7 @@ void main() {
   });
 
   group('setup', () {
-    test('a failed upload keeps setup pending and a retry clears it', () async {
+    test('a saved first upload ends setup and a retry sends it', () async {
       final h = await _harness();
       h.repository.error = Exception('offline');
 
@@ -1538,7 +1538,7 @@ void main() {
 
       expect(outcome, isA<SyncFailed>());
       expect((outcome as SyncFailed).hasPendingUpload, isTrue);
-      expect(await h.auth.isSetupPending(), isTrue);
+      expect(await h.auth.isSetupPending(), isFalse);
       expect(await h.auth.readLastFetchAt(), h.now);
 
       h.repository.error = null;
@@ -1550,6 +1550,58 @@ void main() {
       expect(h.service.lastError.value, isNull);
       expect(await h.auth.isSetupPending(), isFalse);
       expect(h.afterUploads, 1);
+    });
+
+    test('a first upload the server needs more time for is sent again by itself '
+        'until it is stored', () async {
+      final h = await _harness(memoryUploads: true);
+      h.repository.error = const ApiException(
+        type: ApiFailureType.serverBusy,
+        path: '/api/ingest',
+        statusCode: 503,
+        code: ApiException.requestTimeoutCode,
+      );
+
+      final failed = await h.service.startSetupSync() as SyncFailed;
+
+      expect(failed.serverNeedsTime, isTrue);
+      expect(failed.message, contains('needs more time'));
+      expect(failed.message, isNot(contains('busy')));
+      expect(h.repository.requests, hasLength(1));
+      await h.service.settled;
+      h.service.onDelete();
+
+      fakeAsync((async) {
+        void advance(Duration by) {
+          h.now = h.now.add(by);
+          async.elapse(by);
+          async.flushMicrotasks();
+        }
+
+        final again = h.restart();
+        unawaited(again.scheduleAutoConnect());
+        async.flushMicrotasks();
+        advance(const Duration(seconds: 29));
+        expect(h.repository.requests, hasLength(1));
+        advance(const Duration(seconds: 1));
+        expect(h.repository.requests, hasLength(2));
+
+        h.repository.error = null;
+        advance(const Duration(seconds: 60));
+
+        expect(h.repository.requests, hasLength(3));
+        for (final resent in h.repository.requests.skip(1)) {
+          expect(resent.sessionId, h.repository.requests.first.sessionId);
+          expect(resent.body, h.repository.requests.first.body);
+        }
+        expect(again.run.value.outcome, isA<SyncAccepted>());
+        expect(again.hasPendingUpload, isFalse);
+        expect(h.afterUploads, 1);
+
+        advance(const Duration(hours: 1));
+        expect(h.repository.requests, hasLength(3));
+      });
+      expect(h.session.connects, 1);
     });
 
     test(

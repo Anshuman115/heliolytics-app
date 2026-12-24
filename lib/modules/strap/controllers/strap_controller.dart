@@ -321,7 +321,8 @@ class StrapController extends GetxController {
       if (outcome.hasPendingUpload) {
         // Held by the upload choices, or no server answer: the network is
         // down.
-        return outcome.held || (outcome.failureType == null && kinds.hasRun)
+        return outcome.isWaiting ||
+                (outcome.failureType == null && kinds.hasRun)
             ? StrapPageState.uploadWaiting
             : StrapPageState.uploadFailed;
       }
@@ -497,7 +498,8 @@ class StrapController extends GetxController {
   bool get hasPendingUpload => _sync.hasPendingUpload;
 
   /// True while those bytes wait because of the upload choices.
-  bool get uploadHeld => _sync.uploadHeld;
+  bool get uploadHeld =>
+      _sync.uploadHeld || (lastFailure?.serverNeedsTime ?? false);
 
   /// True while those bytes wait for Wi-Fi.
   bool get uploadWaitsForWifi => _sync.uploadHold == UploadHold.waitingForWifi;

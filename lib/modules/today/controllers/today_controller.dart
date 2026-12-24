@@ -1594,8 +1594,8 @@ class TodayController extends GetxController {
     if (outcome is! SyncFailed) {
       return _syncThrew.value ? TodaySyncFailure.other : null;
     }
-    // A held upload waits by the owner's choice; nothing failed.
-    if (outcome.held || outcome.cause == SyncFailureCause.bluetoothOff) {
+    // A waiting upload did not fail.
+    if (outcome.isWaiting || outcome.cause == SyncFailureCause.bluetoothOff) {
       return null;
     }
     final failure = _band.snapshot.value.failure;

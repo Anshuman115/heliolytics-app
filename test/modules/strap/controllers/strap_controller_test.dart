@@ -102,6 +102,25 @@ void main() {
       expect(controller.state, StrapPageState.connected);
     });
 
+    test('an upload the server needs more time for waits, and claims no lost '
+        'network', () async {
+      final controller = await StrapFixture(
+        runState: stopped(
+          const SyncFailed(
+            'more time',
+            hasPendingUpload: true,
+            failureType: ApiFailureType.serverBusy,
+            serverNeedsTime: true,
+          ),
+        ),
+        initialHasPendingUpload: true,
+        initialLastSyncAt: strapNow,
+      ).putAndLoad();
+
+      expect(controller.state, StrapPageState.uploadWaiting);
+      expect(controller.uploadHeld, isTrue);
+    });
+
     test('an upload held by the upload choices waits, with or without the run '
         'that held it, and claims no lost network', () async {
       for (final run in [

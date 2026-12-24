@@ -182,7 +182,7 @@ class UploadQueueController extends GetxController {
     return hasPending &&
         !run.isRunning &&
         outcome is SyncFailed &&
-        !outcome.held;
+        !outcome.isWaiting;
   }
 
   /// Why the last send failed, when the server did not refuse the data; null
