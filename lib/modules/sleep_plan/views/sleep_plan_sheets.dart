@@ -7,6 +7,7 @@ import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
+import 'package:heliolytics/data/models/sleep_plan.dart';
 import 'package:heliolytics/modules/sleep_plan/controllers/sleep_plan_controller.dart';
 import 'package:heliolytics/modules/sleep_plan/views/sleep_plan_copy.dart';
 
@@ -81,10 +82,12 @@ class SleepPlanWakeSheet extends StatelessWidget {
                         height: 18 / TdSize.fsBody,
                       ),
                     ),
-                    if (controller.needMin != null)
+                    if (controller.targetMin != null)
                       TdPill(
-                        label: SleepPlanCopy.needChip(
-                          SleepPlanCopy.hoursMinutes(controller.needMin!),
+                        label: SleepPlanCopy.targetChip(
+                          SleepPlanCopy.hoursMinutes(controller.targetMin!),
+                          goal:
+                              controller.targetSource == SleepTargetSource.goal,
                         ),
                         tone: PillTone.well,
                         size: PillSize.compact,
