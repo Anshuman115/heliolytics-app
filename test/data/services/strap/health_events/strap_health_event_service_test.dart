@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -68,7 +67,6 @@ Uint8List _push(int type, int timestamp, int value, {int opcode = 0x0d}) {
 }
 
 void main() {
-  late Directory directory;
   late Box<String> box;
   late List<int> commands;
   late EncryptedEndpoint endpoint;
@@ -93,9 +91,11 @@ void main() {
   }
 
   setUp(() async {
-    directory = Directory.systemTemp.createTempSync('health_events');
-    Hive.init(directory.path);
-    box = await Hive.openBox<String>(strapHealthEventBoxName);
+    // In memory: a busy disk would outlast settle().
+    box = await Hive.openBox<String>(
+      strapHealthEventBoxName,
+      bytes: Uint8List(0),
+    );
     commands = [];
     endpoint = EncryptedEndpoint(
       writeChunk: (chunk) async => commands.add(chunk.length),
@@ -121,7 +121,6 @@ void main() {
   tearDown(() async {
     service.onClose();
     await Hive.close();
-    directory.deleteSync(recursive: true);
   });
 
   test('stores an event with its raw timestamp and receipt time', () async {
