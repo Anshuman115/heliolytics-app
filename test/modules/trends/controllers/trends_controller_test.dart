@@ -764,7 +764,7 @@ void main() {
       expect(controller.loadZones4to5Text, '0h 18m');
     });
 
-    test('reports W, M and 6M and counts a null day as easy', () async {
+    test('reports W, M and 6M and leaves a day with no load out', () async {
       final service = _MockTrendsService();
       when(() => service.loadDay(any())).thenAnswer((_) async => _loadDay());
       when(
@@ -789,10 +789,10 @@ void main() {
       expect(controller.loadRangeTodayText, '12.4');
       expect(controller.loadRangeHardText, '2');
       expect(controller.loadRangeSteadyText, '1');
-      expect(controller.loadRangeEasyText, '4');
+      expect(controller.loadRangeEasyText, '2');
       expect(controller.bandCounts.good, 2);
       expect(controller.dots, hasLength(7));
-      expect(controller.dots.first, TrendBand.low);
+      expect(controller.dots.first, isNull);
       expect(controller.dots[1], TrendBand.good);
       expect(controller.loadTrend.value!.dailyValues.first, isNull);
 
@@ -803,9 +803,9 @@ void main() {
 
       await controller.selectPeriod(TrendPeriod.sixMonths);
       expect(controller.screenState, TrendsScreenState.loadSixMonths);
-      expect(controller.bandCounts.low, 180);
+      expect(controller.bandCounts.low, 0);
       expect(controller.dots, hasLength(12));
-      expect(controller.dots.every((band) => band == TrendBand.low), isTrue);
+      expect(controller.dots.every((band) => band == null), isTrue);
     });
   });
 
