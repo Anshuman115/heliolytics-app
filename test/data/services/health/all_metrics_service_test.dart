@@ -46,7 +46,7 @@ void main() {
     expect(result.onYourFeet?.totals?.onFeetMin, 580);
     verify(() => daily.fetchDay(_dayKey)).called(1);
     verify(() => recoveryTime.fetchDay(_dayKey)).called(1);
-    verify(() => health.fetchVo2Max(_dayKey, allowFixture: false)).called(1);
+    verify(() => health.fetchVo2Max(_dayKey)).called(1);
     verify(() => health.fetchRegularity(_dayKey)).called(1);
     verify(() => health.fetchBreathing(_dayKey)).called(1);
     verify(() => health.fetchDistance(_dayKey)).called(1);
@@ -60,7 +60,7 @@ void main() {
       path: '/api/some-route',
     );
     when(
-      () => health.fetchVo2Max(_dayKey, allowFixture: false),
+      () => health.fetchVo2Max(_dayKey),
     ).thenThrow(unserved);
 
     final day = await service.fetchDay(_dayKey);
@@ -188,7 +188,7 @@ void _stubDefaults(
     () => recoveryTime.fetchDay(_dayKey),
   ).thenAnswer((_) async => const RecoveryTime(dayKey: _dayKey));
   when(
-    () => health.fetchVo2Max(_dayKey, allowFixture: false),
+    () => health.fetchVo2Max(_dayKey),
   ).thenAnswer((_) async => const Vo2MaxDay(dayKey: _dayKey));
   when(
     () => health.fetchRegularity(_dayKey),

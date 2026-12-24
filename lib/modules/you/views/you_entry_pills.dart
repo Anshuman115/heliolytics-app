@@ -8,12 +8,11 @@ import 'package:heliolytics/modules/you/views/you_copy.dart';
 
 /// The two entries that leave the You page for their own screens.
 class YouEntryPills extends StatelessWidget {
-  const YouEntryPills({super.key, this.onGoals, this.onHabitAge});
+  const YouEntryPills({super.key, this.onGoals, required this.onHabitAge});
 
   final VoidCallback? onGoals;
 
-  /// Opens Habit Age; null draws no pill.
-  final VoidCallback? onHabitAge;
+  final VoidCallback onHabitAge;
 
   @override
   Widget build(BuildContext context) {
@@ -21,12 +20,7 @@ class YouEntryPills extends StatelessWidget {
       spacing: TdSize.sp8,
       children: [
         TdPill(label: YouCopy.goals, tone: PillTone.well, onTap: onGoals),
-        if (onHabitAge != null)
-          TdPill(
-            label: YouCopy.habitAge,
-            tone: PillTone.well,
-            onTap: onHabitAge,
-          ),
+        TdPill(label: YouCopy.habitAge, tone: PillTone.well, onTap: onHabitAge),
       ],
     );
   }

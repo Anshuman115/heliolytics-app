@@ -11,6 +11,7 @@ const Map<String, String Function(String dayKey)> _pages = {
   'Steps': Routes.steps,
   'Distance': Routes.distance,
   'Floors': Routes.floors,
+  'On your feet': Routes.onYourFeet,
   'VO2 max': Routes.vo2Max,
 };
 

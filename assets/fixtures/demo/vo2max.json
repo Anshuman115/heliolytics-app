@@ -1,0 +1,232 @@
+{
+ "dayKey": "@D-0",
+ "unit": "ml/kg/min",
+ "source": "strap_workout",
+ "value": 44.6,
+ "low": null,
+ "high": null,
+ "valueDay": "@D-0",
+ "activityId": "act_01J",
+ "band": {
+  "label": "Good",
+  "low": 39.7,
+  "high": 46.4
+ },
+ "scale": {
+  "caption": "FOR MEN 30–39",
+  "bands": [
+   {
+    "label": "Low",
+    "low": null,
+    "high": 33.5
+   },
+   {
+    "label": "Fair",
+    "low": 33.5,
+    "high": 39.7
+   },
+   {
+    "label": "Good",
+    "low": 39.7,
+    "high": 46.4
+   },
+   {
+    "label": "Great",
+    "low": 46.4,
+    "high": 55.5
+   },
+   {
+    "label": "Top",
+    "low": 55.5,
+    "high": null
+   }
+  ]
+ },
+ "profile": {
+  "asOf": "@D-3",
+  "value": 46,
+  "low": 41,
+  "high": 51,
+  "band": {
+   "label": "Good",
+   "low": 39.7,
+   "high": 46.4
+  },
+  "fitnessAge": {
+   "low": 20,
+   "high": 35
+  },
+  "restingHrBpm": 58,
+  "nights": {
+   "n": 7,
+   "of": 5
+  },
+  "withheld": null
+ },
+ "sources": [
+  {
+   "activityId": "act_01J",
+   "dayKey": "@D-0",
+   "value": 44.6,
+   "sportName": "Outdoor Running"
+  },
+  {
+   "activityId": "act_01M",
+   "dayKey": "@D-9",
+   "value": 43.8,
+   "sportName": "Outdoor Running"
+  }
+ ],
+ "totals30": [
+  {
+   "dayKey": "@D-29",
+   "value": null,
+   "classification": null
+  },
+  {
+   "dayKey": "@D-28",
+   "value": null,
+   "classification": null
+  },
+  {
+   "dayKey": "@D-27",
+   "value": null,
+   "classification": null
+  },
+  {
+   "dayKey": "@D-26",
+   "value": null,
+   "classification": null
+  },
+  {
+   "dayKey": "@D-25",
+   "value": null,
+   "classification": null
+  },
+  {
+   "dayKey": "@D-24",
+   "value": 42.7,
+   "classification": "new"
+  },
+  {
+   "dayKey": "@D-23",
+   "value": null,
+   "classification": "carried"
+  },
+  {
+   "dayKey": "@D-22",
+   "value": null,
+   "classification": "carried"
+  },
+  {
+   "dayKey": "@D-21",
+   "value": null,
+   "classification": "carried"
+  },
+  {
+   "dayKey": "@D-20",
+   "value": null,
+   "classification": "carried"
+  },
+  {
+   "dayKey": "@D-19",
+   "value": null,
+   "classification": "carried"
+  },
+  {
+   "dayKey": "@D-18",
+   "value": null,
+   "classification": "carried"
+  },
+  {
+   "dayKey": "@D-17",
+   "value": 43.1,
+   "classification": "new"
+  },
+  {
+   "dayKey": "@D-16",
+   "value": null,
+   "classification": "carried"
+  },
+  {
+   "dayKey": "@D-15",
+   "value": null,
+   "classification": "carried"
+  },
+  {
+   "dayKey": "@D-14",
+   "value": null,
+   "classification": "carried"
+  },
+  {
+   "dayKey": "@D-13",
+   "value": null,
+   "classification": "carried"
+  },
+  {
+   "dayKey": "@D-12",
+   "value": null,
+   "classification": "carried"
+  },
+  {
+   "dayKey": "@D-11",
+   "value": null,
+   "classification": "carried"
+  },
+  {
+   "dayKey": "@D-10",
+   "value": null,
+   "classification": "carried"
+  },
+  {
+   "dayKey": "@D-9",
+   "value": 43.8,
+   "classification": "new"
+  },
+  {
+   "dayKey": "@D-8",
+   "value": null,
+   "classification": "carried"
+  },
+  {
+   "dayKey": "@D-7",
+   "value": null,
+   "classification": "carried"
+  },
+  {
+   "dayKey": "@D-6",
+   "value": null,
+   "classification": "carried"
+  },
+  {
+   "dayKey": "@D-5",
+   "value": null,
+   "classification": "carried"
+  },
+  {
+   "dayKey": "@D-4",
+   "value": null,
+   "classification": "carried"
+  },
+  {
+   "dayKey": "@D-3",
+   "value": null,
+   "classification": "carried"
+  },
+  {
+   "dayKey": "@D-2",
+   "value": null,
+   "classification": "carried"
+  },
+  {
+   "dayKey": "@D-1",
+   "value": null,
+   "classification": "carried"
+  },
+  {
+   "dayKey": "@D-0",
+   "value": 44.6,
+   "classification": "new"
+  }
+ ]
+}

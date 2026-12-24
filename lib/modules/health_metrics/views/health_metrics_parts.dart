@@ -91,32 +91,39 @@ class MetricSwitcher extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 31,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          _Arrow(
-            icon: TdIcons.chevronLeft,
-            label: HealthMetricsCopy.previousMetric,
-            onTap: _opening(HealthMetricsCopy.switcherPrevious),
-          ),
-          for (var index = 0; index < labels.length; index++)
-            _chip(
-              context,
-              labels[index],
-              index == HealthMetricsCopy.switcherSelected,
-              index == HealthMetricsCopy.switcherSelected
-                  ? null
-                  : _opening(index),
+    // Shrinks as one row once large text makes the chips wider than the page.
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          minWidth: MediaQuery.sizeOf(context).width - TdSize.sp32,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            _Arrow(
+              icon: TdIcons.chevronLeft,
+              label: HealthMetricsCopy.previousMetric,
+              onTap: _opening(HealthMetricsCopy.switcherPrevious),
             ),
-          _Arrow(
-            icon: TdIcons.chevronRight,
-            label: HealthMetricsCopy.nextMetric,
-            onTap: _opening(HealthMetricsCopy.switcherNext),
-          ),
-        ],
+            for (var index = 0; index < labels.length; index++)
+              _chip(
+                context,
+                labels[index],
+                index == HealthMetricsCopy.switcherSelected,
+                index == HealthMetricsCopy.switcherSelected
+                    ? null
+                    : _opening(index),
+              ),
+            _Arrow(
+              icon: TdIcons.chevronRight,
+              label: HealthMetricsCopy.nextMetric,
+              onTap: _opening(HealthMetricsCopy.switcherNext),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -135,7 +142,7 @@ class MetricSwitcher extends StatelessWidget {
       selected: selected,
       onTap: onTap,
       child: Container(
-        height: 31,
+        constraints: const BoxConstraints(minHeight: 31),
         padding: const EdgeInsets.symmetric(
           vertical: TdSize.sp7,
           horizontal: TdSize.sp12,
@@ -635,7 +642,13 @@ class HealthMetricsHero extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 const _DashedNumber(),
-                if (chip != null) MetricPill(chip: chip!),
+                if (chip != null)
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: MetricPill(chip: chip!),
+                    ),
+                  ),
               ],
             ),
           )
@@ -831,37 +844,45 @@ class MetricDotsCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: TdSize.sp10,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Text(
-                caption,
-                style: TextStyle(
-                  fontFamily: TdFont.fontSans,
-                  fontSize: TdSize.fsCaption,
-                  fontWeight: TdWeight.fwMedium,
-                  color: td.mut,
-                  letterSpacing: 1,
-                  height: 14 / TdSize.fsCaption,
-                ),
-              ),
-              const Spacer(),
-              for (var index = 0; index < legend.length; index++) ...[
-                if (index > 0) const SizedBox(width: TdSize.sp10),
-                TdDot(kind: legend[index].kind, size: TdSize.sp10),
-                const SizedBox(width: TdSize.sp5),
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
                 Text(
-                  legend[index].label,
+                  caption,
                   style: TextStyle(
                     fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsSm,
-                    fontWeight: TdWeight.fwRegular,
+                    fontSize: TdSize.fsCaption,
+                    fontWeight: TdWeight.fwMedium,
                     color: td.mut,
-                    height: 15 / TdSize.fsSm,
+                    letterSpacing: 1,
+                    height: 14 / TdSize.fsCaption,
                   ),
                 ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (var index = 0; index < legend.length; index++) ...[
+                      if (index > 0) const SizedBox(width: TdSize.sp10),
+                      TdDot(kind: legend[index].kind, size: TdSize.sp10),
+                      const SizedBox(width: TdSize.sp5),
+                      Text(
+                        legend[index].label,
+                        style: TextStyle(
+                          fontFamily: TdFont.fontSans,
+                          fontSize: TdSize.fsSm,
+                          fontWeight: TdWeight.fwRegular,
+                          color: td.mut,
+                          height: 15 / TdSize.fsSm,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ],
-            ],
+            ),
           ),
           Column(
             spacing: TdSize.sp8,
@@ -943,7 +964,6 @@ class HealthMetricsBanner extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  maxLines: 1,
                   style: TextStyle(
                     fontFamily: TdFont.fontSans,
                     fontSize: prominent ? TdSize.fsBody : TdSize.fsTitleSm,
@@ -953,7 +973,6 @@ class HealthMetricsBanner extends StatelessWidget {
                 ),
                 Text(
                   subtitle,
-                  maxLines: 1,
                   style: TextStyle(
                     fontFamily: TdFont.fontSans,
                     fontSize: TdSize.fsSm,

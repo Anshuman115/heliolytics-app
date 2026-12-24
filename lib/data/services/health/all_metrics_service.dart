@@ -53,7 +53,7 @@ class AllMetricsService {
       _dailyMetrics.fetchDay(dayKey),
       _recoveryTime.fetchDay(dayKey),
       unlessUnserved<Vo2MaxDay?>(
-        () => _healthMetrics.fetchVo2Max(dayKey, allowFixture: false),
+        () => _healthMetrics.fetchVo2Max(dayKey),
         null,
       ),
       unlessUnserved(

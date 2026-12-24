@@ -6,13 +6,14 @@ import 'package:get/get.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_sheet_scope.dart';
 import 'package:heliolytics/core/widgets/td_screen.dart';
+import 'package:heliolytics/data/models/habit_age_week.dart';
 import 'package:heliolytics/modules/health_metrics/controllers/habit_age_controller.dart';
 import 'package:heliolytics/modules/health_metrics/views/habit_age_info_sheet.dart';
 import 'package:heliolytics/modules/health_metrics/views/habit_age_parts.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
-/// Health metrics › Habit Age: the week's age estimate, its pace, the six
-/// habits behind it and the coverage that withholds it.
+/// Health metrics › Habit Age: the Sunday estimate, its pace, the six habits
+/// behind it, or why it is withheld.
 class HabitAgeView extends GetView<HabitAgeController> {
   const HabitAgeView({super.key});
 
@@ -56,24 +57,26 @@ class HabitAgeView extends GetView<HabitAgeController> {
     HabitAgePageState.offline => HabitAgeOffline(
       controller: controller,
       onRetry: controller.retry,
+      child: controller.habitAge.value?.withheld == null
+          ? HabitAgeEstimate(controller: controller, offline: true)
+          : _withheld(),
     ),
-    HabitAgePageState.building => HabitAgeBuilding(controller: controller),
-    HabitAgePageState.notEnoughData => HabitAgeNotEnoughData(
-      controller: controller,
-    ),
-    HabitAgePageState.needsProfile => HabitAgeNeedsProfile(
-      controller: controller,
-      onOpenProfile: _openProfile,
-    ),
-    HabitAgePageState.estimate => Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: TdSize.sp10,
-      children: [
-        HabitAgeEstimate(controller: controller),
-        HabitAgeHabits(controller: controller),
-      ],
-    ),
+    HabitAgePageState.withheld => _withheld(),
+    HabitAgePageState.estimate => HabitAgeEstimate(controller: controller),
   };
+
+  Widget _withheld() =>
+      controller.habitAge.value?.withheld?.reason ==
+          HabitAgeWithheldReason.building
+      ? HabitAgeBuilding(controller: controller)
+      : HabitAgeWithheldEstimate(
+          controller: controller,
+          onAction:
+              controller.habitAge.value?.withheld?.reason ==
+                  HabitAgeWithheldReason.preparing
+              ? controller.retry
+              : _openProfile,
+        );
 
   /// Reads the page again once the profile page closes.
   Future<void> _openProfile() async {

@@ -1,0 +1,87 @@
+{
+ "asOf": "2026-12-20",
+ "nextUpdate": "2026-12-27",
+ "chronologicalAge": 35,
+ "age": 36,
+ "low": 32,
+ "high": 40,
+ "offsetYears": 1.13,
+ "early": true,
+ "capped": false,
+ "changeFromLastWeek": null,
+ "pace": null,
+ "habits": [
+  {
+   "key": "steps",
+   "label": "Steps",
+   "effectYears": 0.73,
+   "input": "7,000 a day",
+   "typical": "7,803 a day",
+   "reason": null
+  },
+  {
+   "key": "regularity",
+   "label": "Sleep regularity",
+   "effectYears": 0.43,
+   "input": "75",
+   "typical": "81",
+   "reason": null
+  },
+  {
+   "key": "resting_hr",
+   "label": "Resting heart rate",
+   "effectYears": -0.08,
+   "input": "58 bpm",
+   "typical": "59 bpm",
+   "reason": null
+  },
+  {
+   "key": "sleep",
+   "label": "Time asleep",
+   "effectYears": 0.04,
+   "input": "6h 40m",
+   "typical": "7h 0m",
+   "reason": null
+  },
+  {
+   "key": "strength",
+   "label": "Strength",
+   "effectYears": 0,
+   "input": "0 min a week",
+   "typical": "0 min a week",
+   "reason": null
+  },
+  {
+   "key": "vo2max",
+   "label": "VO2 max",
+   "effectYears": null,
+   "input": null,
+   "typical": "39.7",
+   "reason": "not_enough_workouts"
+  }
+ ],
+ "withheld": null,
+ "coverage": {
+  "spanDays": 41,
+  "restingHr": {
+   "n": 38,
+   "of": 21
+  },
+  "steps": {
+   "n": 40,
+   "of": 21
+  },
+  "regularity": {
+   "n": 5,
+   "of": 2
+  },
+  "sleep": {
+   "n": 39,
+   "of": 21
+  },
+  "vo2maxWorkouts": {
+   "n": 0,
+   "of": 3
+  }
+ }
+}

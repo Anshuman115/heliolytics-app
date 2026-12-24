@@ -9,6 +9,7 @@ import 'dart:math' as math;
 import 'package:heliolytics/modules/health_metrics/controllers/vo2_max_controller.dart';
 import 'package:heliolytics/modules/health_metrics/controllers/distance_controller.dart';
 import 'package:heliolytics/data/services/health/activities_service.dart';
+import 'package:heliolytics/data/models/coverage.dart';
 import 'package:heliolytics/data/models/vo2_max_day.dart';
 import 'dart:async';
 
@@ -32,7 +33,6 @@ import 'package:heliolytics/data/models/steps.dart';
 import 'package:heliolytics/data/models/verdict.dart';
 import 'package:heliolytics/data/models/trend_summaries.dart';
 import 'package:heliolytics/data/models/trend_metric_summaries.dart';
-import 'package:heliolytics/data/models/user_profile_details.dart';
 import 'package:heliolytics/data/models/year_trend.dart';
 import 'package:heliolytics/data/models/your_normal.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
@@ -44,7 +44,6 @@ import 'package:heliolytics/data/services/health/sleep_service.dart';
 import 'package:heliolytics/data/services/health/steps_service.dart';
 import 'package:heliolytics/data/services/health/trends_service.dart';
 import 'package:heliolytics/data/services/health/your_normal_service.dart';
-import 'package:heliolytics/data/services/profile/profile_service.dart';
 import 'package:heliolytics/modules/health_metrics/controllers/breathing_controller.dart';
 import 'package:heliolytics/modules/health_metrics/controllers/floors_controller.dart';
 import 'package:heliolytics/modules/health_metrics/controllers/habit_age_controller.dart';
@@ -96,22 +95,9 @@ class MockDailyMetricsService extends Mock implements DailyMetricsService {}
 
 class MockYourNormalService extends Mock implements YourNormalService {}
 
-class MockProfileService extends Mock implements ProfileService {}
-
 class MockTrendsService extends Mock implements TrendsService {}
 
 class MockActivitiesService extends Mock implements ActivitiesService {}
-
-/// The profile OpenPencil draws: born 1990, male, 178 cm.
-UserProfileDetails healthProfile({
-  bool withBirthDate = true,
-  bool withSex = true,
-  double? heightCm = 178,
-}) => UserProfileDetails(
-  birthDate: withBirthDate ? DateTime.utc(1990, 4, 12) : null,
-  sex: withSex ? 'male' : null,
-  heightCm: heightCm,
-);
 
 /// The five bands of the OpenPencil scale for men 30 to 39.
 List<Vo2MaxBand> healthVo2Bands() => const [
@@ -122,70 +108,107 @@ List<Vo2MaxBand> healthVo2Bands() => const [
   Vo2MaxBand(label: 'Top', low: 51),
 ];
 
-/// The four runs the source sheet lists, newest first.
+/// The four strap workouts the source sheet lists, newest first.
 List<Vo2MaxSource> healthVo2Sources() => const [
-  Vo2MaxSource(dayKey: '2026-11-30', value: 46.4, sportName: 'Run'),
-  Vo2MaxSource(dayKey: '2026-11-26', value: 45.8, sportName: 'Run'),
-  Vo2MaxSource(dayKey: '2026-11-22', value: 45.1, sportName: 'Brisk walk'),
-  Vo2MaxSource(dayKey: '2026-11-18', value: 45.0, sportName: 'Run'),
+  Vo2MaxSource(
+    activityId: 'act_01J',
+    dayKey: '2026-11-30',
+    value: 46.4,
+    sportName: 'Run',
+  ),
+  Vo2MaxSource(
+    activityId: 'act_01H',
+    dayKey: '2026-11-26',
+    value: 45.8,
+    sportName: 'Run',
+  ),
+  Vo2MaxSource(
+    activityId: 'act_01G',
+    dayKey: '2026-11-22',
+    value: 45.1,
+    sportName: 'Brisk walk',
+  ),
+  Vo2MaxSource(
+    activityId: 'act_01F',
+    dayKey: '2026-11-18',
+    value: 45.0,
+    sportName: 'Run',
+  ),
 ];
 
-/// 30 days ending on [healthDayKey], oldest first, with the strip and the
-/// line OpenPencil draws: six new estimates and the run values between them.
-List<Vo2MaxDayTotal> healthVo2Totals() {
-  const anchors = [45.1, 45.4, 45.6, 45.6, 45.1, 45.8, 46.4];
-  const anchorDays = [0, 5, 10, 15, 19, 24, 29];
-  const newDays = {2, 7, 12, 16, 22, 27};
-  double valueAt(int index) {
-    for (var anchor = 0; anchor < anchorDays.length; anchor++) {
-      final day = anchorDays[anchor];
-      if (index == day) return anchors[anchor];
-      if (index < day) {
-        final from = anchorDays[anchor - 1];
-        final span = day - from;
-        final ratio = (index - from) / span;
-        return anchors[anchor - 1] +
-            (anchors[anchor] - anchors[anchor - 1]) * ratio;
-      }
-    }
-    return anchors.last;
-  }
-
+/// 30 days ending on [healthDayKey], oldest first: workout values on six days
+/// and carried days between them, or no values at all.
+List<Vo2MaxDayTotal> healthVo2Totals({bool values = true}) {
+  const workoutDays = {7: 45.0, 12: 45.4, 16: 45.6, 22: 45.1, 27: 45.8, 29: 46.4};
   return [
     for (var index = 0; index < 30; index++)
       Vo2MaxDayTotal(
         dayKey: shiftDayKey(healthDayKey, index - 29),
-        value: double.parse(valueAt(index).toStringAsFixed(1)),
-        classification: newDays.contains(index)
+        value: values ? workoutDays[index] : null,
+        classification: !values || index < 7
+            ? null
+            : workoutDays.containsKey(index)
             ? Vo2MaxDayWeight.newEstimate
             : Vo2MaxDayWeight.carried,
       ),
   ];
 }
 
-/// The OpenPencil day: 46.4 good for 34, with the scale, the runs and the strip.
+/// The profile estimate 41–51, or the check that withholds it.
+Vo2MaxProfile healthVo2Profile({Vo2MaxWithheld? withheld}) => withheld != null
+    ? Vo2MaxProfile(
+        asOf: '2026-11-30',
+        nights: const Coverage(n: 3, of: 5),
+        withheld: withheld,
+      )
+    : const Vo2MaxProfile(
+        asOf: '2026-11-30',
+        value: 46,
+        low: 41,
+        high: 51,
+        band: Vo2MaxBand(label: 'Good', low: 42, high: 47),
+        fitnessAge: Vo2MaxFitnessAge(low: 20, high: 35),
+        restingHrBpm: 58,
+        nights: Coverage(n: 7, of: 5),
+      );
+
+/// One day as the server sends it for each [source]; null is no number at all.
 Vo2MaxDay healthVo2Max({
-  double? value = 46.4,
-  String? reason,
-  bool withBand = true,
-  bool withScale = true,
+  Vo2MaxOrigin? source = Vo2MaxOrigin.strapWorkout,
+  Vo2MaxProfile? profile,
   List<Vo2MaxSource>? sources,
-}) => Vo2MaxDay(
-  dayKey: healthDayKey,
-  value: value,
-  unit: 'ml/kg/min',
-  sourceWorkoutIds: const ['act_01J'],
-  band: withBand && value != null
-      ? const Vo2MaxBand(label: 'Good', low: 42, high: 47)
-      : null,
-  scale: withScale
-      ? Vo2MaxScale(caption: 'FOR MEN 30–39', bands: healthVo2Bands())
-      : null,
-  fitnessAgeYears: value == null ? null : 34,
-  reason: reason,
-  sources: value == null ? const [] : sources ?? healthVo2Sources(),
-  totals30: value == null ? const [] : healthVo2Totals(),
-);
+}) {
+  final estimate = profile ?? healthVo2Profile();
+  final fromProfile = source == Vo2MaxOrigin.profile;
+  final workout = source == Vo2MaxOrigin.strapWorkout;
+  return Vo2MaxDay(
+    dayKey: healthDayKey,
+    unit: 'ml/kg/min',
+    source: source,
+    value: switch (source) {
+      Vo2MaxOrigin.strapWorkout => 46.4,
+      Vo2MaxOrigin.strapLastValid => 45,
+      Vo2MaxOrigin.profile => estimate.value,
+      null => null,
+    },
+    low: fromProfile ? estimate.low : null,
+    high: fromProfile ? estimate.high : null,
+    valueDay: switch (source) {
+      Vo2MaxOrigin.strapWorkout => healthDayKey,
+      Vo2MaxOrigin.strapLastValid => '2026-11-20',
+      Vo2MaxOrigin.profile => estimate.asOf,
+      null => null,
+    },
+    activityId: workout ? 'act_01J' : null,
+    band: source == null
+        ? null
+        : const Vo2MaxBand(label: 'Good', low: 42, high: 47),
+    scale: Vo2MaxScale(caption: 'FOR MEN 30–39', bands: healthVo2Bands()),
+    profile: estimate,
+    sources: workout ? sources ?? healthVo2Sources() : const [],
+    totals30: healthVo2Totals(values: workout),
+  );
+}
 
 /// The OpenPencil day split by hour: 5.9 km from the route in hour 7 and
 /// 2.5 km from the strap across the day, or 7.9 km all from the strap.
@@ -1389,48 +1412,85 @@ class YourNormalFixture {
   }
 }
 
-/// The six habits OpenPencil draws, summing to −2.9 years.
+/// Six habits, largest effect first and the absent one last.
 const List<HabitAgeHabit> _habitAgeHabits = [
-  HabitAgeHabit(key: 'strength', label: 'Strength', effectYears: 0),
-  HabitAgeHabit(
-    key: 'vo2max',
-    label: 'VO2 max',
-    effectYears: -1.0,
-    input: '46 ml/kg/min',
-  ),
   HabitAgeHabit(
     key: 'steps',
     label: 'Steps',
-    effectYears: -0.8,
+    effectYears: -1.2,
     input: '11,240 a day',
+    typical: '7,803 a day',
+  ),
+  HabitAgeHabit(
+    key: 'resting_hr',
+    label: 'Resting heart rate',
+    effectYears: -0.7,
+    input: '54 bpm',
+    typical: '59 bpm',
   ),
   HabitAgeHabit(
     key: 'regularity',
-    label: 'Regularity',
+    label: 'Sleep regularity',
     effectYears: -0.4,
-    input: 'Bedtimes steady',
-  ),
-  HabitAgeHabit(
-    key: 'rhr',
-    label: 'Resting HR',
-    effectYears: -0.7,
-    input: '54 bpm asleep',
+    input: '86',
+    typical: '81',
   ),
   HabitAgeHabit(
     key: 'sleep',
     label: 'Time asleep',
+    effectYears: 0.3,
+    input: '6h 10m',
+    typical: '7h 0m',
+  ),
+  HabitAgeHabit(
+    key: 'strength',
+    label: 'Strength',
     effectYears: 0,
-    input: '7h 46m a night',
+    input: '0 min a week',
+    typical: '0 min a week',
+  ),
+  HabitAgeHabit(
+    key: 'vo2max',
+    label: 'VO2 max',
+    typical: '39.7',
+    reason: 'not_enough_workouts',
   ),
 ];
 
-/// The birth date that makes the frame's owner 34 on [healthDayKey].
-final UserProfileDetails _habitAgeProfile = UserProfileDetails(
-  birthDate: DateTime.utc(1992, 6, 15),
-  sex: 'male',
-);
+/// The estimate of Sunday 29 Nov, or the check that withholds it.
+HabitAgeWeek healthHabitAge({
+  HabitAgeWithheld? withheld,
+  bool early = false,
+  bool capped = false,
+  int? changeFromLastWeek = -1,
+  double? pace = 0.5,
+}) {
+  final served = withheld == null;
+  return HabitAgeWeek(
+    asOf: '2026-11-29',
+    nextUpdate: '2026-12-06',
+    chronologicalAge: 34,
+    age: served ? 31 : null,
+    low: served ? 27 : null,
+    high: served ? 35 : null,
+    offsetYears: served ? -2.9 : null,
+    early: served && early,
+    capped: served && capped,
+    changeFromLastWeek: served ? changeFromLastWeek : null,
+    pace: served ? pace : null,
+    habits: served ? _habitAgeHabits : const [],
+    withheld: withheld,
+    coverage: const HabitAgeCoverage(
+      spanDays: 182,
+      restingHr: Coverage(n: 38, of: 21),
+      steps: Coverage(n: 40, of: 21),
+      regularity: Coverage(n: 5, of: 2),
+      sleep: Coverage(n: 39, of: 21),
+      vo2maxWorkouts: Coverage(n: 1, of: 3),
+    ),
+  );
+}
 
-/// The seven nights OpenPencil's breathing chart draws, ending on [healthDayKey].
 List<BreathingNight> _breathingNights({double latest = 4.2}) => [
   const BreathingNight(dayKey: '2026-11-24', perHour: 3.9),
   const BreathingNight(dayKey: '2026-11-25', perHour: 4.6),
@@ -1574,131 +1634,57 @@ class BreathingFixture {
   }
 }
 
-/// Builds the Habit Age data for one OpenPencil state over mock services.
+/// Builds the Habit Age data for one page state over mock services.
 class HabitAgeFixture {
   HabitAgeFixture._({
     this.week,
     this.note,
-    this.profileDetails,
     this.failing = false,
     this.pending = false,
     this.offlineAt,
     this.notesFail = false,
-    this.profileFails = false,
   });
 
-  /// 31 years, likely 30 to 33, aging at 0.8 years a year.
+  /// 31, likely 27 to 35, with all six habits.
   factory HabitAgeFixture.estimate({
     String? note = 'an estimate, not a verdict',
+    HabitAgeWeek? week,
+  }) => HabitAgeFixture._(week: week ?? healthHabitAge(), note: note);
+
+  /// Withheld for [reason], with [have] of [need] for the counted ones.
+  factory HabitAgeFixture.withheld(
+    HabitAgeWithheldReason reason, {
+    int? have,
+    int? need,
+    String? note,
   }) => HabitAgeFixture._(
-    week: const HabitAgeWeek(
-      weekStart: healthDayKey,
-      age: 31,
-      low: 30,
-      high: 33,
-      pace: 0.8,
-      habits: _habitAgeHabits,
-      nextUpdate: '2026-12-06',
-      wornDays: HabitAgeCoverage(n: 30, of: 30),
-      fullDays: HabitAgeCoverage(n: 20, of: 20),
-      sleepNights: HabitAgeCoverage(n: 7, of: 7),
+    week: healthHabitAge(
+      withheld: HabitAgeWithheld(reason: reason, have: have, need: need),
     ),
     note: note,
-    profileDetails: _habitAgeProfile,
-  );
-
-  /// 18 of 30 worn days: the first estimate is still building.
-  factory HabitAgeFixture.building({String? note = 'learning you'}) =>
-      HabitAgeFixture._(
-        week: const HabitAgeWeek(
-          weekStart: healthDayKey,
-          withheld: 'building',
-          nextUpdate: '2026-12-06',
-          wornDays: HabitAgeCoverage(n: 18, of: 30),
-        ),
-        note: note,
-        profileDetails: _habitAgeProfile,
-      );
-
-  /// 12 of 20 full days and 5 of 7 sleep nights.
-  factory HabitAgeFixture.notEnoughData({
-    String? note = 'give it a few days',
-  }) => HabitAgeFixture._(
-    week: const HabitAgeWeek(
-      weekStart: '2026-11-23',
-      withheld: 'not_enough_data',
-      habits: [
-        HabitAgeHabit(key: 'rhr', label: 'Resting HR', reason: 'More nights'),
-      ],
-      fullDays: HabitAgeCoverage(n: 12, of: 20),
-      sleepNights: HabitAgeCoverage(n: 5, of: 7),
-    ),
-    note: note,
-    profileDetails: _habitAgeProfile,
-  );
-
-  /// Birth date and sex both missing.
-  factory HabitAgeFixture.needsProfile({String? note = 'two quick adds'}) =>
-      HabitAgeFixture._(
-        week: const HabitAgeWeek(
-          weekStart: healthDayKey,
-          withheld: 'needs_profile',
-        ),
-        note: note,
-        profileDetails: const UserProfileDetails(),
-      );
-
-  /// Sex missing, birth date present, and no hand note: one Add row.
-  factory HabitAgeFixture.oneFieldGap() => HabitAgeFixture._(
-    week: const HabitAgeWeek(
-      weekStart: healthDayKey,
-      withheld: 'needs_profile',
-    ),
-    profileDetails: UserProfileDetails(birthDate: DateTime.utc(1992, 6, 15)),
   );
 
   factory HabitAgeFixture.failed() => HabitAgeFixture._(failing: true);
 
   factory HabitAgeFixture.loading() => HabitAgeFixture._(pending: true);
 
-  /// The saved copy from 09:40, with the frame's 31.
-  factory HabitAgeFixture.offline() {
-    final fixture = HabitAgeFixture.estimate(note: null);
-    return HabitAgeFixture._(
-      week: fixture.week,
-      profileDetails: fixture.profileDetails,
-      offlineAt: healthIst(9, 2),
-    );
-  }
+  /// The saved copy from 09:02.
+  factory HabitAgeFixture.offline() =>
+      HabitAgeFixture._(week: healthHabitAge(), offlineAt: healthIst(9, 2));
 
   /// A failed note read on an otherwise loaded week.
-  factory HabitAgeFixture.notesFail() {
-    final fixture = HabitAgeFixture.estimate(note: null);
-    return HabitAgeFixture._(
-      week: fixture.week,
-      profileDetails: fixture.profileDetails,
-      notesFail: true,
-    );
-  }
-
-  /// A failed profile read on an otherwise loaded week.
-  factory HabitAgeFixture.profileFail() {
-    final fixture = HabitAgeFixture.estimate(note: null);
-    return HabitAgeFixture._(week: fixture.week, profileFails: true);
-  }
+  factory HabitAgeFixture.notesFail() =>
+      HabitAgeFixture._(week: healthHabitAge(), notesFail: true);
 
   final HabitAgeWeek? week;
   final String dayKey = healthDayKey;
   final String? note;
-  final UserProfileDetails? profileDetails;
   final bool failing;
   final bool pending;
   final DateTime? offlineAt;
   final bool notesFail;
-  final bool profileFails;
 
   final MockHealthMetricsService health = MockHealthMetricsService();
-  final MockProfileService profileService = MockProfileService();
   final MockNotesService notes = MockNotesService();
   final ConnectivityState connectivity = ConnectivityState();
 
@@ -1711,15 +1697,6 @@ class HabitAgeFixture {
         );
       }
       return healthNotes(note, slot: HabitAgeController.noteSlot);
-    });
-    when(() => profileService.fetchProfile()).thenAnswer((_) async {
-      if (profileFails) {
-        throw const ApiException(
-          type: ApiFailureType.serverError,
-          path: ProfileService.profilePath,
-        );
-      }
-      return profileDetails ?? _habitAgeProfile;
     });
     if (pending) {
       when(
@@ -1740,7 +1717,6 @@ class HabitAgeFixture {
     final controller = HabitAgeController(
       dayKey: dayKey,
       healthMetrics: health,
-      profile: profileService,
       notes: notes,
       connectivity: connectivity,
     );
@@ -2172,49 +2148,42 @@ class Vo2MaxFixture {
     this.pending = false,
     this.offlineAt,
     this.notesFail = false,
-    this.profileFail = false,
-    this.profileDetails,
     this.withSheet = false,
   });
 
-  /// 46.4 good for 34, with the scale, the four runs and the strip.
+  /// 46.4 from the newest run, with the scale, four workouts and the strip.
   factory Vo2MaxFixture.value({String? note = 'good for your age'}) =>
       Vo2MaxFixture._(day: healthVo2Max(), note: note);
+
+  /// The headline from [source].
+  factory Vo2MaxFixture.from(Vo2MaxOrigin? source) =>
+      Vo2MaxFixture._(day: healthVo2Max(source: source));
+
+  /// No number, with the profile estimate withheld for [reason].
+  factory Vo2MaxFixture.withheld(
+    Vo2MaxWithheldReason reason, {
+    int? have,
+    int? need,
+  }) => Vo2MaxFixture._(
+    day: healthVo2Max(
+      source: null,
+      profile: healthVo2Profile(
+        withheld: Vo2MaxWithheld(reason: reason, have: have, need: need),
+      ),
+    ),
+  );
 
   /// The value state with the source sheet open.
   factory Vo2MaxFixture.sourceSheet() =>
       Vo2MaxFixture._(day: healthVo2Max(), withSheet: true);
 
-  /// No estimate, with the scale still drawn.
-  factory Vo2MaxFixture.noEstimate({String? note = 'one run will do'}) =>
-      Vo2MaxFixture._(
-        day: healthVo2Max(
-          value: null,
-          reason: Vo2MaxController.noEstimateReason,
-        ),
-        note: note,
-      );
-
-  /// A carried value with no band and no scale.
-  factory Vo2MaxFixture.needsProfile({String? note}) => Vo2MaxFixture._(
-    day: Vo2MaxDay(
-      dayKey: healthDayKey,
-      value: 46.4,
-      unit: 'ml/kg/min',
-      reason: Vo2MaxController.needsProfileReason,
-      sources: healthVo2Sources(),
-      totals30: healthVo2Totals(),
-    ),
-    note: note,
-    profileDetails: healthProfile(withBirthDate: false),
-  );
-
-  /// A full value with ten runs behind it, more than the sheet fits whole.
+  /// Ten workouts, more than the sheet fits whole.
   factory Vo2MaxFixture.manySources() => Vo2MaxFixture._(
     day: healthVo2Max(
       sources: [
         for (var index = 0; index < 10; index++)
           Vo2MaxSource(
+            activityId: 'act_$index',
             dayKey: shiftDayKey(healthDayKey, -index * 3),
             value: 46.4 - index * 0.2,
             sportName: index.isEven ? 'Run' : 'Brisk walk',
@@ -2223,17 +2192,11 @@ class Vo2MaxFixture {
     ),
   );
 
-  /// A full value with a profile that has no birth date.
-  factory Vo2MaxFixture.profileMissing() => Vo2MaxFixture._(
-    day: healthVo2Max(),
-    profileDetails: healthProfile(withBirthDate: false),
-  );
-
   factory Vo2MaxFixture.failed() => Vo2MaxFixture._(failing: true);
 
   factory Vo2MaxFixture.loading() => Vo2MaxFixture._(pending: true);
 
-  /// The saved copy from 09:40, with the frame's 46.4.
+  /// The saved copy from 09:40.
   factory Vo2MaxFixture.offline() =>
       Vo2MaxFixture._(day: healthVo2Max(), offlineAt: healthIst(9, 40));
 
@@ -2241,24 +2204,17 @@ class Vo2MaxFixture {
   factory Vo2MaxFixture.notesFail() =>
       Vo2MaxFixture._(day: healthVo2Max(), notesFail: true);
 
-  /// A failed profile read on an otherwise loaded day.
-  factory Vo2MaxFixture.profileFail() =>
-      Vo2MaxFixture._(day: healthVo2Max(), profileFail: true);
-
   final Vo2MaxDay? day;
   final String? note;
   final bool failing;
   final bool pending;
   final DateTime? offlineAt;
   final bool notesFail;
-  final bool profileFail;
-  final UserProfileDetails? profileDetails;
   final bool withSheet;
   final String dayKey = healthDayKey;
 
   final MockHealthMetricsService health = MockHealthMetricsService();
   final MockNotesService notes = MockNotesService();
-  final MockProfileService profileService = MockProfileService();
   final ConnectivityState connectivity = ConnectivityState();
 
   Vo2MaxController create() {
@@ -2270,15 +2226,6 @@ class Vo2MaxFixture {
         );
       }
       return healthNotes(note, slot: Vo2MaxController.noteSlot);
-    });
-    when(() => profileService.fetchProfile()).thenAnswer((_) async {
-      if (profileFail) {
-        throw const ApiException(
-          type: ApiFailureType.serverError,
-          path: ProfileService.profilePath,
-        );
-      }
-      return profileDetails ?? healthProfile();
     });
     if (pending) {
       when(
@@ -2300,7 +2247,6 @@ class Vo2MaxFixture {
       dayKey: dayKey,
       healthMetrics: health,
       notes: notes,
-      profile: profileService,
       connectivity: connectivity,
     );
     if (withSheet) controller.sourceSheetOpen.value = true;

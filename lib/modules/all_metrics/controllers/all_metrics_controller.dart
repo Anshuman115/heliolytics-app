@@ -10,6 +10,7 @@ import 'package:heliolytics/core/utils/display_format.dart';
 import 'package:heliolytics/data/models/all_metrics_day.dart';
 import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/hr_detail.dart';
+import 'package:heliolytics/data/models/vo2_max_day.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/health/all_metrics_service.dart';
 import 'package:heliolytics/data/services/health/metric_series_service.dart';
@@ -332,7 +333,7 @@ class AllMetricsController extends GetxController {
     return switch (id) {
       AllMetricId.recovery => _int(day.day?.readiness),
       AllMetricId.recoveryTime => _int(day.recoveryTime?.hoursLeft),
-      AllMetricId.vo2Max => _decimal(day.vo2Max?.value),
+      AllMetricId.vo2Max => _vo2Max(day.vo2Max),
       AllMetricId.sleep => _int(day.day?.sleepScore),
       AllMetricId.regularity => _int(day.regularity.index),
       AllMetricId.disturbances => _decimal(day.breathing.perHour),
@@ -362,7 +363,9 @@ class AllMetricsController extends GetxController {
     final value = switch (id) {
       AllMetricId.recovery => day.day?.readiness?.toDouble(),
       AllMetricId.recoveryTime => day.recoveryTime?.hoursLeft?.toDouble(),
-      AllMetricId.vo2Max => day.vo2Max?.value,
+      // An estimate from the profile is a range, so it gets no band dot.
+      AllMetricId.vo2Max =>
+        day.vo2Max?.source == Vo2MaxOrigin.profile ? null : day.vo2Max?.value,
       AllMetricId.sleep => day.day?.sleepScore?.toDouble(),
       AllMetricId.regularity => day.regularity.index?.toDouble(),
       AllMetricId.disturbances => day.breathing.perHour,
@@ -445,6 +448,14 @@ class AllMetricsController extends GetxController {
     final rest = minutes % 60;
     if (hours == 0) return '$rest';
     return '$hours h ${rest.toString().padLeft(2, '0')}';
+  }
+
+  /// An estimate from the profile is its range, never its middle.
+  static String? _vo2Max(Vo2MaxDay? day) {
+    if (day?.source != Vo2MaxOrigin.profile) return _decimal(day?.value);
+    final (low, high) = (day!.low, day.high);
+    if (low == null || high == null) return null;
+    return '${low.round()}\u2013${high.round()}';
   }
 
   static String? _decimal(double? value) {

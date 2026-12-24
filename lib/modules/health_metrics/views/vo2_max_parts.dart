@@ -2,11 +2,9 @@
 
 import 'package:flutter/material.dart';
 
-import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_card.dart';
-import 'package:heliolytics/core/widgets/components/td_pill.dart';
 import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/vo2_max_day.dart';
@@ -14,8 +12,9 @@ import 'package:heliolytics/modules/health_metrics/controllers/vo2_max_controlle
 import 'package:heliolytics/modules/health_metrics/views/health_metrics_copy.dart';
 import 'package:heliolytics/modules/health_metrics/views/vo2_max_copy.dart';
 
-/// The age scale: the five bands for the user's group, the band the estimate
-/// falls in, and where the number sits against them.
+/// The age scale: the five bands for the user's group and the band the
+/// headline falls in. The number is marked only for a strap value; an estimate
+/// is a range.
 class Vo2MaxScaleCard extends StatelessWidget {
   const Vo2MaxScaleCard({super.key, required this.controller});
 
@@ -25,9 +24,9 @@ class Vo2MaxScaleCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final td = context.td;
     final bands = controller.bands;
-    if (bands.isEmpty) return const SizedBox.shrink();
     final selected = controller.bandIndex;
-    final value = controller.value;
+    final day = controller.day;
+    final value = day?.source == Vo2MaxOrigin.profile ? null : day?.value;
     return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp14,
@@ -37,11 +36,12 @@ class Vo2MaxScaleCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp8,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
-                controller.scaleCaption ?? '',
+                day?.scale?.caption ?? '',
                 style: TextStyle(
                   fontFamily: TdFont.fontSans,
                   fontSize: TdSize.fsCaption,
@@ -85,7 +85,8 @@ class Vo2MaxScaleCard extends StatelessWidget {
             children: [
               for (var index = 0; index < bands.length; index++)
                 Expanded(
-                  child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
                     child: Text(
                       bands[index].label ?? '',
                       maxLines: 1,
@@ -108,7 +109,106 @@ class Vo2MaxScaleCard extends StatelessWidget {
   }
 }
 
-/// One point of the estimate line: its day, its value and whether it is the
+/// The estimate from the profile with its band, fitness age and resting heart
+/// rate. The range is drawn when another number is the headline.
+class Vo2MaxProfileCard extends StatelessWidget {
+  const Vo2MaxProfileCard({
+    super.key,
+    required this.profile,
+    required this.showRange,
+  });
+
+  final Vo2MaxProfile profile;
+  final bool showRange;
+
+  @override
+  Widget build(BuildContext context) {
+    final td = context.td;
+    final quiet = TextStyle(
+      fontFamily: TdFont.fontSans,
+      fontSize: TdSize.fsSm,
+      fontWeight: TdWeight.fwRegular,
+      color: td.mut,
+    );
+    final asOf = profile.asOf;
+    return TdCard(
+      padding: const EdgeInsets.symmetric(
+        vertical: TdSize.sp14,
+        horizontal: TdSize.sp20,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: TdSize.sp8,
+        children: [
+          Text(
+            Vo2MaxCopy.profileCaption,
+            style: TextStyle(
+              fontFamily: TdFont.fontSans,
+              fontSize: TdSize.fsCaption,
+              fontWeight: TdWeight.fwMedium,
+              color: td.mut,
+              letterSpacing: TdSize.lsCaps,
+            ),
+          ),
+          if (showRange) ...[
+            if ((profile.low, profile.high) case (final low?, final high?))
+              Text(
+                Vo2MaxCopy.estimateRange(low, high),
+                style: TextStyle(
+                  fontFamily: TdFont.fontSans,
+                  fontSize: TdSize.fsValue,
+                  fontWeight: TdWeight.fwBold,
+                  color: td.ink,
+                ),
+              ),
+            if (asOf != null) Text(Vo2MaxCopy.asOf(asOf), style: quiet),
+          ],
+          if (profile.band?.label case final band?)
+            _row(context, Vo2MaxCopy.bandLabel, band),
+          if (profile.fitnessAge case final age?)
+            _row(
+              context,
+              Vo2MaxCopy.fitnessAgeLabel,
+              Vo2MaxCopy.range(age.low, age.high),
+            ),
+          if (profile.restingHrBpm case final bpm?)
+            _row(context, Vo2MaxCopy.restingHrLabel, Vo2MaxCopy.bpm(bpm)),
+        ],
+      ),
+    );
+  }
+
+  Widget _row(BuildContext context, String label, String value) {
+    final td = context.td;
+    return Row(
+      spacing: TdSize.sp12,
+      children: [
+        Expanded(
+          child: Text(
+            label,
+            style: TextStyle(
+              fontFamily: TdFont.fontSans,
+              fontSize: TdSize.fsBody,
+              fontWeight: TdWeight.fwRegular,
+              color: td.mut,
+            ),
+          ),
+        ),
+        Text(
+          value,
+          style: TextStyle(
+            fontFamily: TdFont.fontSans,
+            fontSize: TdSize.fsBody,
+            fontWeight: TdWeight.fwBold,
+            color: td.ink,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// One point of the value line: its day, its value and whether it is the
 /// newest.
 class Vo2ChartPoint {
   const Vo2ChartPoint({
@@ -145,8 +245,8 @@ List<Vo2ChartPoint> vo2ChartPoints(List<Vo2MaxDayTotal> totals) {
   return points;
 }
 
-/// The estimate card: the good band behind the line, the run estimates along
-/// it, the axis and the way into the sources sheet.
+/// The workouts card: the headline's band behind the line, the workout values
+/// along it, the axis and the way into the workouts sheet.
 class Vo2MaxChartCard extends StatelessWidget {
   const Vo2MaxChartCard({
     super.key,
@@ -164,7 +264,7 @@ class Vo2MaxChartCard extends StatelessWidget {
     final td = context.td;
     final totals = controller.totals30;
     final points = vo2ChartPoints(totals);
-    final band = controller.band;
+    final band = controller.day?.band;
     return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp14,
@@ -174,36 +274,38 @@ class Vo2MaxChartCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp10,
         children: [
-          SizedBox(
-            height: _lineHeight,
-            width: double.infinity,
-            child: CustomPaint(
-              painter: _Vo2LinePainter(
-                points: points,
-                bandLow: band?.low,
-                bandHigh: band?.high,
-                lineColor: td.ink,
-                bandColor: td.well,
-                latestColor: td.ac,
-                latestBorder: td.ink,
+          if (controller.hasTrend) ...[
+            SizedBox(
+              height: _lineHeight,
+              width: double.infinity,
+              child: CustomPaint(
+                painter: _Vo2LinePainter(
+                  points: points,
+                  bandLow: band?.low,
+                  bandHigh: band?.high,
+                  lineColor: td.ink,
+                  bandColor: td.well,
+                  latestColor: td.ac,
+                  latestBorder: td.ink,
+                ),
               ),
             ),
-          ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              for (final label in _axisLabels(totals))
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsXs,
-                    fontWeight: TdWeight.fwSemibold,
-                    color: td.mut,
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                for (final label in _axisLabels(totals))
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontFamily: TdFont.fontSans,
+                      fontSize: TdSize.fsXs,
+                      fontWeight: TdWeight.fwSemibold,
+                      color: td.mut,
+                    ),
                   ),
-                ),
-            ],
-          ),
+              ],
+            ),
+          ],
           if (controller.sources.isNotEmpty)
             TdTap(
               onTap: onSources,
@@ -216,18 +318,19 @@ class Vo2MaxChartCard extends StatelessWidget {
                   spacing: TdSize.sp12,
                   children: [
                     Icon(TdIcons.footprints, size: TdSize.sp20, color: td.acx),
-                    Text(
-                      Vo2MaxCopy.chartCaption,
-                      style: TextStyle(
-                        fontFamily: TdFont.fontSans,
-                        fontSize: TdSize.fsBodyLg,
-                        fontWeight: TdWeight.fwMedium,
-                        color: td.ink,
+                    Expanded(
+                      child: Text(
+                        Vo2MaxCopy.chartCaption,
+                        style: TextStyle(
+                          fontFamily: TdFont.fontSans,
+                          fontSize: TdSize.fsBodyLg,
+                          fontWeight: TdWeight.fwMedium,
+                          color: td.ink,
+                        ),
                       ),
                     ),
-                    const Spacer(),
                     Text(
-                      Vo2MaxCopy.runsCount(controller.runsCount),
+                      Vo2MaxCopy.workoutsCount(controller.sources.length),
                       style: TextStyle(
                         fontFamily: TdFont.fontSans,
                         fontSize: TdSize.fsBody,
@@ -250,20 +353,11 @@ class Vo2MaxChartCard extends StatelessWidget {
   }
 
   List<String> _axisLabels(List<Vo2MaxDayTotal> totals) {
-    if (totals.isEmpty) return const [];
     final middle = totals[totals.length >= 15 ? 14 : totals.length ~/ 2];
     return [
       for (final day in [totals.first, middle, totals.last])
-        Vo2MaxCopy.axisLabel(_date(day.dayKey)),
+        Vo2MaxCopy.axisLabel(day.dayKey),
     ];
-  }
-
-  DateTime _date(String dayKey) {
-    try {
-      return dayKeyToDate(dayKey);
-    } on FormatException {
-      return DateTime.utc(2026);
-    }
   }
 }
 
@@ -361,89 +455,7 @@ class _Vo2LinePainter extends CustomPainter {
       old.lineColor != lineColor;
 }
 
-/// The needs-profile row: the field to add, what it unlocks, and the way to
-/// the profile.
-class Vo2MaxProfileBanner extends StatelessWidget {
-  const Vo2MaxProfileBanner({
-    super.key,
-    required this.field,
-    required this.onOpenProfile,
-  });
-
-  final VoidCallback onOpenProfile;
-
-  final Vo2ProfileField field;
-
-  @override
-  Widget build(BuildContext context) {
-    final td = context.td;
-    final (title, subtitle) = switch (field) {
-      Vo2ProfileField.birthDate => (
-        Vo2MaxCopy.addBirthDate,
-        Vo2MaxCopy.addBirthDateSub,
-      ),
-      Vo2ProfileField.sex => (Vo2MaxCopy.addSex, Vo2MaxCopy.addSexSub),
-    };
-    return TdCard(
-      padding: const EdgeInsets.symmetric(
-        vertical: TdSize.sp12,
-        horizontal: TdSize.sp14,
-      ),
-      child: Row(
-        spacing: TdSize.sp12,
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: td.ac,
-              borderRadius: BorderRadius.circular(TdSize.rTile),
-            ),
-            child: Icon(TdIcons.userRound, size: 22, color: td.onac),
-          ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: TdSize.sp2,
-              children: [
-                Text(
-                  title,
-                  maxLines: 1,
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsTitleSm,
-                    fontWeight: TdWeight.fwBold,
-                    color: td.ink,
-                  ),
-                ),
-                Text(
-                  subtitle,
-                  maxLines: 1,
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsSm,
-                    fontWeight: TdWeight.fwRegular,
-                    color: td.mut,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          TdPill(
-            label: Vo2MaxCopy.profile,
-            tone: PillTone.ink,
-            size: PillSize.regular,
-            onTap: onOpenProfile,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// The sources sheet over the value: every run behind the estimate, newest
-/// first, and what the estimate needs.
+/// The workouts sheet: the newest strap workouts with a value.
 class Vo2MaxSourcesSheet extends StatelessWidget {
   const Vo2MaxSourcesSheet({super.key, required this.controller});
 
@@ -472,7 +484,6 @@ class Vo2MaxSourcesSheet extends StatelessWidget {
 
   Widget _sheet(BuildContext context) {
     final td = context.td;
-    final value = controller.value;
     return TdCard(
       padding: const EdgeInsets.fromLTRB(
         TdSize.sp20,
@@ -494,26 +505,22 @@ class Vo2MaxSourcesSheet extends StatelessWidget {
               ),
             ),
           ),
-          Text(
-            Vo2MaxCopy.sheetCaption(value?.round() ?? 0),
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsCaption,
-              fontWeight: TdWeight.fwMedium,
-              color: td.mut,
-              letterSpacing: TdSize.lsCaps,
-            ),
-          ),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            spacing: TdSize.sp12,
             children: [
-              Text(
-                Vo2MaxCopy.sourcesTitle,
-                style: TextStyle(
-                  fontFamily: TdFont.fontSans,
-                  fontSize: TdSize.fsNum30,
-                  fontWeight: TdWeight.fwBold,
-                  color: td.ink,
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    Vo2MaxCopy.sourcesTitle,
+                    style: TextStyle(
+                      fontFamily: TdFont.fontSans,
+                      fontSize: TdSize.fsNum30,
+                      fontWeight: TdWeight.fwBold,
+                      color: td.ink,
+                    ),
+                  ),
                 ),
               ),
               TdTap(
@@ -544,8 +551,23 @@ class Vo2MaxSourcesSheet extends StatelessWidget {
               ),
             ),
           ),
-          _label(context, TdIcons.heartPulse, Vo2MaxCopy.heartRateAgainstPace),
-          _label(context, TdIcons.smartphone, Vo2MaxCopy.paceNeedsGps),
+          Row(
+            spacing: TdSize.sp6,
+            children: [
+              Icon(TdIcons.watch, size: TdSize.sp16, color: td.acx),
+              Expanded(
+                child: Text(
+                  Vo2MaxCopy.workedOutByStrap,
+                  style: TextStyle(
+                    fontFamily: TdFont.fontSans,
+                    fontSize: TdSize.fsLabel,
+                    fontWeight: TdWeight.fwRegular,
+                    color: td.mut,
+                  ),
+                ),
+              ),
+            ],
+          ),
           TdTap(
             onTap: controller.closeSourceSheet,
             child: Container(
@@ -584,8 +606,7 @@ class Vo2MaxSourcesSheet extends StatelessWidget {
     required bool first,
   }) {
     final td = context.td;
-    final sport = source.sportName ?? '';
-    final walking = sport.toLowerCase().contains('walk');
+    final walking = source.sportName?.toLowerCase().contains('walk') ?? false;
     return Container(
       padding: const EdgeInsets.symmetric(vertical: TdSize.sp12),
       decoration: first
@@ -601,13 +622,15 @@ class Vo2MaxSourcesSheet extends StatelessWidget {
             size: TdSize.sp20,
             color: td.acx,
           ),
-          Text(
-            Vo2MaxCopy.sourceRow(sport, _dayLabel(source.dayKey)),
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsBodyLg,
-              fontWeight: TdWeight.fwMedium,
-              color: td.ink,
+          Expanded(
+            child: Text(
+              Vo2MaxCopy.sourceRow(source.sportName, source.dayKey),
+              style: TextStyle(
+                fontFamily: TdFont.fontSans,
+                fontSize: TdSize.fsBodyLg,
+                fontWeight: TdWeight.fwMedium,
+                color: td.ink,
+              ),
             ),
           ),
           Text(
@@ -621,33 +644,6 @@ class Vo2MaxSourcesSheet extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-
-  String _dayLabel(String dayKey) {
-    try {
-      return Vo2MaxCopy.sourceDay(dayKeyToDate(dayKey));
-    } on FormatException {
-      return dayKey;
-    }
-  }
-
-  Widget _label(BuildContext context, IconData icon, String text) {
-    final td = context.td;
-    return Row(
-      spacing: TdSize.sp6,
-      children: [
-        Icon(icon, size: TdSize.sp16, color: td.acx),
-        Text(
-          text,
-          style: TextStyle(
-            fontFamily: TdFont.fontSans,
-            fontSize: TdSize.fsLabel,
-            fontWeight: TdWeight.fwRegular,
-            color: td.mut,
-          ),
-        ),
-      ],
     );
   }
 }

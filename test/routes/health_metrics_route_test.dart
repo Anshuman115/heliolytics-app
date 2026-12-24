@@ -108,14 +108,15 @@ class _StubHealthMetrics extends HealthMetricsService {
   }
 
   @override
-  Future<Vo2MaxDay> fetchVo2Max(String dayKey, {bool allowFixture = true}) async {
+  Future<Vo2MaxDay> fetchVo2Max(String dayKey) async {
     vo2Fetched.add(dayKey);
     return Vo2MaxDay(
       dayKey: dayKey,
+      source: Vo2MaxOrigin.strapWorkout,
       value: 46.4,
       unit: 'ml/kg/min',
+      valueDay: dayKey,
       band: const Vo2MaxBand(label: 'Good', low: 42, high: 47),
-      fitnessAgeYears: 34,
     );
   }
 
@@ -504,8 +505,8 @@ void main() {
     expect(find.byType(Vo2MaxView), findsOneWidget);
     final controller = Get.find<Vo2MaxController>();
     expect(controller.dayKey.value, '2026-11-30');
-    expect(controller.pageState, Vo2MaxPageState.value);
-    expect(controller.value, 46.4);
+    expect(controller.pageState, Vo2MaxPageState.ready);
+    expect(controller.day?.value, 46.4);
     expect(healthMetrics.vo2Fetched, ['2026-11-30']);
     expect(notes.fetched, ['2026-11-30']);
   });

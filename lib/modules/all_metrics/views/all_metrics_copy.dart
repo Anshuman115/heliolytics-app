@@ -1,4 +1,5 @@
 import 'package:heliolytics/core/utils/display_format.dart';
+import 'package:heliolytics/data/models/vo2_max_day.dart';
 import 'package:heliolytics/modules/all_metrics/controllers/all_metrics_controller.dart';
 
 /// The words the All metrics screen puts around its numbers.
@@ -76,6 +77,13 @@ abstract final class AllMetricsCopy {
     AllMetricId.skinTemp => 'Skin temp',
     AllMetricId.breath => 'Breath',
     AllMetricId.stress => 'Stress',
+  };
+
+  /// What the VO2 max number is, so neither reads as measured today.
+  static String vo2MaxUnit(Vo2MaxOrigin? source) => switch (source) {
+    Vo2MaxOrigin.profile => 'estimate',
+    Vo2MaxOrigin.strapLastValid => 'last value',
+    Vo2MaxOrigin.strapWorkout || null => '',
   };
 
   static String unit(AllMetricId id) => switch (id) {

@@ -11,11 +11,7 @@ import '../support/test_server.dart';
 void main() {
   tearDown(() => debugSetRelease(false));
 
-  const fixtureOnly = [
-    Routes.backup,
-    Routes.healthVo2Max,
-    Routes.healthHabitAge,
-  ];
+  const fixtureOnly = [Routes.backup];
 
   test(
     'fixtures and the hidden screens follow the one debug build predicate',

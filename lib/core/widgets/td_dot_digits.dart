@@ -31,8 +31,9 @@ class TdDotSpacing {
 /// The dots, their spacing and the unlit dots come from OpenPencil's Dots
 /// number frames: a lit dot is the colour the caller passes, an unlit dot is
 /// the theme's line colour. A full stop draws one dot in the middle column's
-/// bottom row, a colon dots in rows 2 and 4, and a thousands comma adds the
-/// two-pitch gap with no dot. Other characters are skipped.
+/// bottom row, a colon dots in rows 2 and 4, a range's en dash lights the
+/// middle row of its own cell, and a thousands comma adds the two-pitch gap
+/// with no dot. Other characters are skipped.
 class TdDotDigits extends StatelessWidget {
   const TdDotDigits({
     super.key,
@@ -58,7 +59,9 @@ class TdDotDigits extends StatelessWidget {
     [0x7, 0x5, 0x7, 0x1, 0x7],
   ];
 
-  /// The digit string; digits and the `,` `.` and `:` separators are drawn.
+  static const List<int> _dash = [0x0, 0x0, 0x7, 0x0, 0x0];
+
+  /// The digit string; digits and the `,` `.` `:` and `–` separators are drawn.
   final String digits;
 
   /// One dot's diameter. The gaps follow its ratio.
@@ -116,6 +119,7 @@ class TdDotDigits extends StatelessWidget {
         0x2c => const _DotToken.grouping(),
         0x2e => const _DotToken.point(),
         0x3a => const _DotToken.colon(),
+        0x2013 => const _DotToken.dash(),
         _ => null,
       },
   ].whereType<_DotToken>().toList();
@@ -166,10 +170,12 @@ class TdDotDigits extends StatelessWidget {
   }
 }
 
-enum _DotTokenKind { digit, point, colon, grouping }
+enum _DotTokenKind { digit, dash, point, colon, grouping }
 
 class _DotToken {
   const _DotToken.digit(this.digit) : kind = _DotTokenKind.digit;
+
+  const _DotToken.dash() : kind = _DotTokenKind.dash, digit = null;
 
   const _DotToken.point() : kind = _DotTokenKind.point, digit = null;
 
@@ -222,8 +228,10 @@ class _DotDigitsPainter extends CustomPainter {
         x += digitGap;
       }
       switch (token.kind) {
-        case _DotTokenKind.digit:
-          final rows = TdDotDigits.glyphs[token.digit!];
+        case _DotTokenKind.digit || _DotTokenKind.dash:
+          final rows = token.kind == _DotTokenKind.dash
+              ? TdDotDigits._dash
+              : TdDotDigits.glyphs[token.digit!];
           for (var row = 0; row < rows.length; row++) {
             final mask = rows[row];
             for (var column = 0; column < 3; column++) {

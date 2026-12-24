@@ -1,17 +1,18 @@
 // ignore_for_file: deprecated_member_use
 
-import 'package:heliolytics/routes/app_routes.dart';
-import 'package:heliolytics/core/theme/td_theme.dart';
-import 'package:mocktail/mocktail.dart';
-import 'package:get/get.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+import 'package:mocktail/mocktail.dart';
 
+import 'package:heliolytics/core/theme/td_theme.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
+import 'package:heliolytics/data/models/habit_age_week.dart';
 import 'package:heliolytics/modules/health_metrics/controllers/habit_age_controller.dart';
 import 'package:heliolytics/modules/health_metrics/views/habit_age_copy.dart';
 import 'package:heliolytics/modules/health_metrics/views/habit_age_view.dart';
+import 'package:heliolytics/routes/app_routes.dart';
 
 import '../../../core/support/component_harness.dart';
 import '../../../support/getx_test_helpers.dart';
@@ -21,11 +22,14 @@ Future<HabitAgeController> _pump(
   WidgetTester tester,
   HabitAgeFixture fixture, {
   TdMode mode = TdMode.light,
+  double textScale = 1,
 }) async {
   final controller = fixture.put();
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(360, 760);
+  tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(tester.view.reset);
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   await tester.pumpWidget(
     MaterialApp(
       home: SizedBox.fromSize(
@@ -38,171 +42,254 @@ Future<HabitAgeController> _pump(
   return controller;
 }
 
+const _withheld = [
+  (
+    HabitAgeWithheldReason.needsBirthDate,
+    'Add your birth date to get your Habit Age.',
+    'Needs a profile',
+    'Add birth date',
+  ),
+  (
+    HabitAgeWithheldReason.ageOutOfRange,
+    'Habit Age is for ages 20 to 79.',
+    'No estimate',
+    null,
+  ),
+  (
+    HabitAgeWithheldReason.needsSex,
+    'Add your sex to get your Habit Age.',
+    'Needs a profile',
+    'Add sex',
+  ),
+  (
+    HabitAgeWithheldReason.notApplicable,
+    'No Habit Age while pregnant or on beta-blockers.',
+    'No estimate',
+    null,
+  ),
+  (
+    HabitAgeWithheldReason.preparing,
+    'Working through your past days, 18 of 30. This takes a few minutes.',
+    'Almost ready',
+    'Retry',
+  ),
+  (
+    HabitAgeWithheldReason.unknown,
+    'No Habit Age right now.',
+    'No estimate',
+    null,
+  ),
+  (
+    HabitAgeWithheldReason.building,
+    'Still learning your habits. Needs 30 days of data, 18 so far.',
+    'Your age for now',
+    null,
+  ),
+  (
+    HabitAgeWithheldReason.notEnoughRestingHr,
+    'Needs resting heart rate from 30 nights. 18 so far.',
+    'Not enough data',
+    null,
+  ),
+  (
+    HabitAgeWithheldReason.notEnoughSteps,
+    'Needs steps from 30 days. 18 so far.',
+    'Not enough data',
+    null,
+  ),
+  (
+    HabitAgeWithheldReason.notEnoughRegularity,
+    'Needs 30 weeks of sleep timing. 18 so far.',
+    'Not enough data',
+    null,
+  ),
+  (
+    HabitAgeWithheldReason.notEnoughSleep,
+    'Needs 30 nights of sleep. 18 so far.',
+    'Not enough data',
+    null,
+  ),
+];
+
 void main() {
   setUpAll(loadOpenPencilFonts);
   tearDown(resetGetx);
 
   for (final mode in TdMode.values) {
-    testWidgets('${mode.name}: the estimate draws the age and its habits', (
-      tester,
-    ) async {
-      await _pump(tester, HabitAgeFixture.estimate(), mode: mode);
+    for (final textScale in const [1.0, 2.0]) {
+      final name = '${mode.name} ${textScale}x';
 
-      expect(find.text(HabitAgeCopy.caption), findsOneWidget);
-      expect(find.text('31'), findsOneWidget);
-      expect(find.text(HabitAgeCopy.unit), findsOneWidget);
-      expect(find.text('Likely 30\u201333'), findsOneWidget);
-      expect(find.text('Updated Sun'), findsOneWidget);
-      expect(find.text('You, 34'), findsOneWidget);
-      expect(find.text(HabitAgeCopy.paceCaption), findsOneWidget);
-      expect(find.text('Slower \u00b7 0.8x'), findsOneWidget);
-      expect(find.text('A little slower lately.'), findsOneWidget);
-      expect(find.text('Next update Sunday'), findsOneWidget);
-      expect(find.text('an estimate, not a verdict'), findsOneWidget);
-      expect(find.text(HabitAgeCopy.habitsCaption), findsOneWidget);
-      expect(find.text('6 months'), findsOneWidget);
-      expect(find.text('Strength'), findsOneWidget);
-      expect(find.text('VO2 max'), findsOneWidget);
-      expect(find.text('Time asleep'), findsOneWidget);
-      expect(find.text('\u22121.0 y'), findsOneWidget);
-      expect(find.text(HabitAgeCopy.habitNoChange), findsWidgets);
-    });
+      testWidgets('$name: the estimate draws its Sunday, range and habits', (
+        tester,
+      ) async {
+        await _pump(
+          tester,
+          HabitAgeFixture.estimate(),
+          mode: mode,
+          textScale: textScale,
+        );
 
-    testWidgets('${mode.name}: the info button opens and closes the sheet', (
-      tester,
-    ) async {
-      await _pump(tester, HabitAgeFixture.estimate(), mode: mode);
+        expect(find.text('Sun 29 Nov'), findsOneWidget);
+        expect(find.text('31'), findsOneWidget);
+        expect(find.text('Likely 27\u201335'), findsOneWidget);
+        expect(find.text(HabitAgeCopy.earlyChip), findsNothing);
+        expect(find.text('1 year younger than last week'), findsOneWidget);
+        expect(find.text('You, 34'), findsOneWidget);
+        expect(find.text(HabitAgeCopy.estimateLine), findsOneWidget);
+        expect(find.text('Slower \u00b7 0.5x'), findsOneWidget);
+        expect(find.text('182 days'), findsOneWidget);
+        expect(find.text('11,240 a day'), findsOneWidget);
+        expect(find.text('Typical 7,803 a day'), findsOneWidget);
+        expect(find.text('\u22121.2 y'), findsOneWidget);
+        expect(find.text('+0.3 y'), findsOneWidget);
+        expect(find.text(HabitAgeCopy.habitNoChange), findsOneWidget);
+        expect(find.text(HabitAgeCopy.habitNoData), findsOneWidget);
+        expect(
+          find.text('Needs 3 workouts with a strap VO2 value. 1 so far.'),
+          findsOneWidget,
+        );
+        expect(find.text(HabitAgeCopy.capped), findsNothing);
+        expect(find.text('Next update Sun 6 Dec'), findsOneWidget);
+      });
 
-      await tester.tap(find.byIcon(TdIcons.info));
-      await tester.pumpAndSettle();
+      testWidgets('$name: an early, capped estimate with no pace says so', (
+        tester,
+      ) async {
+        await _pump(
+          tester,
+          HabitAgeFixture.estimate(
+            week: healthHabitAge(
+              early: true,
+              capped: true,
+              pace: null,
+              changeFromLastWeek: 0,
+            ),
+          ),
+          mode: mode,
+          textScale: textScale,
+        );
 
-      expect(find.text(HabitAgeCopy.whatItIs), findsOneWidget);
-      expect(
-        DefaultTextStyle.of(
-          tester.element(find.text(HabitAgeCopy.whatItIs)),
-        ).style.decoration,
-        anyOf(isNull, TextDecoration.none),
-      );
-      expect(find.text(HabitAgeCopy.whatItIsBody), findsOneWidget);
-      expect(find.text(HabitAgeCopy.howItWorks), findsOneWidget);
-      expect(find.text(HabitAgeCopy.howItWorksBody), findsOneWidget);
-      expect(find.text(HabitAgeCopy.notMedical), findsOneWidget);
-      expect(find.text(HabitAgeCopy.younger), findsOneWidget);
-      expect(find.text(HabitAgeCopy.yourAge), findsOneWidget);
-      expect(find.text(HabitAgeCopy.older), findsOneWidget);
+        expect(find.text(HabitAgeCopy.earlyChip), findsOneWidget);
+        expect(find.text(HabitAgeCopy.capped), findsOneWidget);
+        expect(find.text('Same as last week'), findsOneWidget);
+        expect(find.text(HabitAgeCopy.paceCaption), findsNothing);
+      });
 
-      await tester.tap(find.text(HabitAgeCopy.gotIt));
-      await tester.pumpAndSettle();
+      for (final (reason, message, chip, action) in _withheld) {
+        testWidgets('$name: ${reason.name} says why', (tester) async {
+          await _pump(
+            tester,
+            HabitAgeFixture.withheld(reason, have: 18, need: 30),
+            mode: mode,
+            textScale: textScale,
+          );
 
-      expect(find.text(HabitAgeCopy.whatItIs), findsNothing);
-    });
+          expect(find.text(message), findsOneWidget);
+          expect(find.text(chip), findsOneWidget);
+          for (final label in const ['Add birth date', 'Add sex', 'Retry']) {
+            expect(
+              find.text(label),
+              label == action ? findsOneWidget : findsNothing,
+              reason: label,
+            );
+          }
+          expect(
+            find.text(
+              reason == HabitAgeWithheldReason.building
+                  ? 'First estimate from Sun 6 Dec'
+                  : 'Next update Sun 6 Dec',
+            ),
+            reason == HabitAgeWithheldReason.preparing
+                ? findsNothing
+                : findsOneWidget,
+          );
+          expect(find.text('31'), findsNothing);
+          expect(find.text(HabitAgeCopy.habitsCaption), findsNothing);
+        });
+      }
 
-    testWidgets('${mode.name}: a building week shows the dots to fill', (
-      tester,
-    ) async {
-      await _pump(tester, HabitAgeFixture.building(), mode: mode);
+      testWidgets('$name: the info sheet opens and closes', (tester) async {
+        await _pump(
+          tester,
+          HabitAgeFixture.estimate(),
+          mode: mode,
+          textScale: textScale,
+        );
 
-      expect(find.text('34'), findsOneWidget);
-      expect(find.text('First estimate Sun'), findsOneWidget);
-      expect(find.text(HabitAgeCopy.buildingChip), findsOneWidget);
-      expect(find.text('learning you'), findsOneWidget);
-      expect(find.text(HabitAgeCopy.wearCaption), findsOneWidget);
-      expect(find.text('18 of 30'), findsOneWidget);
-      expect(find.text(HabitAgeCopy.wearNeeds), findsOneWidget);
-      expect(find.text(HabitAgeCopy.caption), findsOneWidget);
-    });
+        await tester.tap(find.byIcon(TdIcons.info));
+        await tester.pumpAndSettle();
 
-    testWidgets('${mode.name}: a withheld week names what is missing', (
-      tester,
-    ) async {
-      await _pump(tester, HabitAgeFixture.notEnoughData(), mode: mode);
+        expect(find.text(HabitAgeCopy.whatItIsBody), findsOneWidget);
+        expect(find.text(HabitAgeCopy.howItWorksBody), findsOneWidget);
+        expect(
+          DefaultTextStyle.of(
+            tester.element(find.text(HabitAgeCopy.whatItIs)),
+          ).style.decoration,
+          anyOf(isNull, TextDecoration.none),
+        );
 
-      expect(find.text('Last 23 Nov'), findsOneWidget);
-      expect(find.text(HabitAgeCopy.notEnoughDataChip), findsOneWidget);
-      expect(find.text('give it a few days'), findsOneWidget);
-      expect(find.text(HabitAgeCopy.missingCaption), findsOneWidget);
-      expect(find.text('Resting HR'), findsOneWidget);
-      expect(find.text('More nights'), findsOneWidget);
-      expect(find.text(HabitAgeCopy.fullDaysLabel), findsOneWidget);
-      expect(find.text('12 of 20'), findsOneWidget);
-      expect(find.text(HabitAgeCopy.sleepNightsLabel), findsOneWidget);
-      expect(find.text('5 of 7'), findsOneWidget);
-      expect(find.text('31'), findsNothing);
-    });
+        await tester.ensureVisible(find.text(HabitAgeCopy.gotIt));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(HabitAgeCopy.gotIt));
+        await tester.pumpAndSettle();
 
-    testWidgets('${mode.name}: a missing profile offers the two adds', (
-      tester,
-    ) async {
-      await _pump(tester, HabitAgeFixture.needsProfile(), mode: mode);
+        expect(find.text(HabitAgeCopy.whatItIs), findsNothing);
+      });
 
-      expect(find.text(HabitAgeCopy.needsProfileChip), findsOneWidget);
-      expect(find.text(HabitAgeCopy.profileCaption), findsOneWidget);
-      expect(find.text(HabitAgeCopy.birthDateLabel), findsOneWidget);
-      expect(find.text(HabitAgeCopy.sexLabel), findsOneWidget);
-      expect(find.text(HabitAgeCopy.addLabel), findsNWidgets(2));
-      expect(find.text(HabitAgeCopy.profileAges), findsOneWidget);
-      expect(find.text(HabitAgeCopy.openProfile), findsOneWidget);
-      expect(find.text('two quick adds'), findsOneWidget);
-    });
+      testWidgets('$name: a failed read shows the notice and a retry', (
+        tester,
+      ) async {
+        await _pump(
+          tester,
+          HabitAgeFixture.failed(),
+          mode: mode,
+          textScale: textScale,
+        );
 
-    testWidgets('${mode.name}: one field gap with no note draws one Add', (
-      tester,
-    ) async {
-      await _pump(tester, HabitAgeFixture.oneFieldGap(), mode: mode);
+        expect(find.text(HabitAgeCopy.failedTitle), findsOneWidget);
+        expect(find.text('Retry'), findsOneWidget);
+        expect(find.text(HabitAgeCopy.nothingToShow), findsOneWidget);
+      });
 
-      expect(find.text(HabitAgeCopy.needsProfileChip), findsOneWidget);
-      expect(find.text(HabitAgeCopy.sexLabel), findsOneWidget);
-      expect(find.text(HabitAgeCopy.birthDateLabel), findsNothing);
-      expect(find.text(HabitAgeCopy.addLabel), findsOneWidget);
-      expect(find.text('one quick add'), findsNothing);
-      expect(find.text('two quick adds'), findsNothing);
-    });
+      testWidgets('$name: the saved copy keeps the estimate', (tester) async {
+        await _pump(
+          tester,
+          HabitAgeFixture.offline(),
+          mode: mode,
+          textScale: textScale,
+        );
 
-    testWidgets('${mode.name}: the served vo2max habit draws the gauge icon', (
-      tester,
-    ) async {
-      await _pump(tester, HabitAgeFixture.estimate(), mode: mode);
+        expect(find.text('Saved copy \u00b7 09:02'), findsOneWidget);
+        expect(find.text('31'), findsOneWidget);
+        expect(find.text(HabitAgeCopy.savedCopyNote), findsOneWidget);
+      });
 
-      expect(find.text('VO2 max'), findsOneWidget);
-      expect(find.byIcon(TdIcons.gauge), findsOneWidget);
-    });
+      testWidgets('$name: a pending read draws the skeletons', (tester) async {
+        await _pump(
+          tester,
+          HabitAgeFixture.loading(),
+          mode: mode,
+          textScale: textScale,
+        );
 
-    testWidgets('${mode.name}: a failed read shows the notice and a retry', (
-      tester,
-    ) async {
-      await _pump(tester, HabitAgeFixture.failed(), mode: mode);
-
-      expect(find.text(HabitAgeCopy.failedTitle), findsOneWidget);
-      expect(find.text(HabitAgeCopy.failedSubtitle), findsNWidgets(2));
-      expect(find.text('Retry'), findsOneWidget);
-      expect(find.text(HabitAgeCopy.failedCaption), findsOneWidget);
-      expect(find.text(HabitAgeCopy.nothingToShow), findsOneWidget);
-      expect(find.text(HabitAgeCopy.checkConnection), findsOneWidget);
-      expect(find.byIcon(TdIcons.triangleAlert), findsOneWidget);
-    });
-
-    testWidgets('${mode.name}: the saved copy keeps the estimate', (
-      tester,
-    ) async {
-      await _pump(tester, HabitAgeFixture.offline(), mode: mode);
-
-      expect(find.text(HabitAgeCopy.offlineTitle), findsOneWidget);
-      expect(find.text('Saved copy \u00b7 09:02'), findsOneWidget);
-      expect(find.text('31'), findsOneWidget);
-      expect(find.text(HabitAgeCopy.savedCopyNote), findsOneWidget);
-      expect(find.text(HabitAgeCopy.paceCaption), findsOneWidget);
-    });
-
-    testWidgets('${mode.name}: a pending read draws the skeletons', (
-      tester,
-    ) async {
-      await _pump(tester, HabitAgeFixture.loading(), mode: mode);
-
-      expect(find.text(HabitAgeCopy.caption), findsNothing);
-      expect(find.text('31'), findsNothing);
-      expect(find.byType(CustomPaint), findsWidgets);
-    });
+        expect(find.text(HabitAgeCopy.caption), findsNothing);
+        expect(find.byType(CustomPaint), findsWidgets);
+      });
+    }
   }
+
+  testWidgets('Retry while preparing reads again', (tester) async {
+    final fixture = HabitAgeFixture.withheld(HabitAgeWithheldReason.preparing);
+    await _pump(tester, fixture);
+    clearInteractions(fixture.health);
+
+    await tester.ensureVisible(find.text('Retry'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+
+    verify(() => fixture.health.fetchHabitAge(any())).called(1);
+  });
 
   testWidgets('Android back closes the info sheet first', (tester) async {
     final controller = await _pump(tester, HabitAgeFixture.estimate());
@@ -218,7 +305,9 @@ void main() {
   testWidgets('coming back from the profile reads the week again', (
     tester,
   ) async {
-    final fixture = HabitAgeFixture.needsProfile();
+    final fixture = HabitAgeFixture.withheld(
+      HabitAgeWithheldReason.needsBirthDate,
+    );
     fixture.put();
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(360, 760);
@@ -238,7 +327,7 @@ void main() {
     await tester.pumpAndSettle();
     clearInteractions(fixture.health);
 
-    await tester.tap(find.text(HabitAgeCopy.addLabel).first);
+    await tester.tap(find.text('Add birth date'));
     await tester.pumpAndSettle();
     expect(find.text('profile'), findsOneWidget);
     Get.back<void>();

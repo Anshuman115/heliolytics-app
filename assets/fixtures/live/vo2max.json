@@ -1,0 +1,91 @@
+{
+ "dayKey": "2026-12-24",
+ "unit": "ml/kg/min",
+ "source": "strap_workout",
+ "value": 44.6,
+ "low": null,
+ "high": null,
+ "valueDay": "2026-12-22",
+ "activityId": "act_01J",
+ "band": {
+  "label": "Good",
+  "low": 39.7,
+  "high": 46.4
+ },
+ "scale": {
+  "caption": "FOR MEN 30–39",
+  "bands": [
+   {
+    "label": "Low",
+    "low": null,
+    "high": 33.5
+   },
+   {
+    "label": "Fair",
+    "low": 33.5,
+    "high": 39.7
+   },
+   {
+    "label": "Good",
+    "low": 39.7,
+    "high": 46.4
+   },
+   {
+    "label": "Great",
+    "low": 46.4,
+    "high": 55.5
+   },
+   {
+    "label": "Top",
+    "low": 55.5,
+    "high": null
+   }
+  ]
+ },
+ "profile": {
+  "asOf": "2026-12-21",
+  "value": 46,
+  "low": 41,
+  "high": 51,
+  "band": {
+   "label": "Good",
+   "low": 39.7,
+   "high": 46.4
+  },
+  "fitnessAge": {
+   "low": 20,
+   "high": 35
+  },
+  "restingHrBpm": 58,
+  "nights": {
+   "n": 7,
+   "of": 5
+  },
+  "withheld": null
+ },
+ "sources": [
+  {
+   "activityId": "act_01J",
+   "dayKey": "2026-12-22",
+   "value": 44.6,
+   "sportName": "Outdoor Running"
+  }
+ ],
+ "totals30": [
+  {
+   "dayKey": "2026-11-25",
+   "value": null,
+   "classification": null
+  },
+  {
+   "dayKey": "2026-12-22",
+   "value": 44.6,
+   "classification": "new"
+  },
+  {
+   "dayKey": "2026-12-23",
+   "value": null,
+   "classification": "carried"
+  }
+ ]
+}

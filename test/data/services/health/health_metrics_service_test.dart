@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import '../../../support/memory_asset_bundle.dart';
@@ -11,6 +12,7 @@ import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/data/models/breathing_day.dart';
 import 'package:heliolytics/data/models/distance_day.dart';
 import 'package:heliolytics/data/models/floors_day.dart';
+import 'package:heliolytics/data/models/habit_age_week.dart';
 import 'package:heliolytics/data/models/on_your_feet_day.dart';
 import 'package:heliolytics/data/models/regularity_day.dart';
 import 'package:heliolytics/data/models/vo2_max_day.dart';
@@ -20,7 +22,6 @@ import 'package:heliolytics/data/services/health/health_metrics_service.dart';
 
 const _baseUrl = 'https://example.test';
 const _dayKey = '2026-12-06';
-const _weekStart = '2026-11-30';
 
 typedef _Fetch = Future<Object> Function(HealthMetricsService service);
 
@@ -32,7 +33,6 @@ class _RouteCase {
     required this.response,
     required this.fetch,
     required this.checkServed,
-    this.checkFixture,
   });
 
   final String name;
@@ -40,64 +40,35 @@ class _RouteCase {
   final Map<String, dynamic> response;
   final _Fetch fetch;
   final void Function(Object value) checkServed;
-  final void Function(Object value)? checkFixture;
 }
 
 final _cases = <_RouteCase>[
   _RouteCase(
     name: 'vo2 max',
     path: HealthMetricsService.vo2MaxPath,
-    response: {
-      'dayKey': _dayKey,
-      'value': 46.0,
-      'unit': 'ml/kg/min',
-      'sourceWorkoutIds': ['act_01J'],
-      'band': {'label': 'Above average', 'low': 41, 'high': 49},
-      'reason': null,
-      'scale': {
-        'caption': 'FOR MEN 30–39',
-        'bands': [
-          {'label': 'Low', 'low': null, 'high': 38},
-          {'label': 'Fair', 'low': 38, 'high': 42},
-          {'label': 'Good', 'low': 42, 'high': 47},
-          {'label': 'Great', 'low': 47, 'high': 51},
-          {'label': 'Top', 'low': 51, 'high': null},
-        ],
-      },
-      'fitnessAgeYears': 34,
-      'sources': [
-        {'dayKey': '2026-11-30', 'value': 46.0, 'sportName': 'Run'},
-      ],
-      'totals30': [
-        {'dayKey': '2026-11-07', 'value': 44.6, 'classification': 'new'},
-      ],
-    },
+    response: _live('vo2max'),
     fetch: (service) => service.fetchVo2Max(_dayKey),
     checkServed: (value) {
       final day = value as Vo2MaxDay;
-      expect(day.value, 46.0);
-      expect(day.band?.label, 'Above average');
-      expect(day.reason, isNull);
-      expect(day.sourceWorkoutIds, ['act_01J']);
-      expect(day.scale?.caption, 'FOR MEN 30–39');
-      expect(day.scale?.bands, hasLength(5));
-      expect(day.scale?.bands.last.high, isNull);
-      expect(day.fitnessAgeYears, 34);
-      expect(day.sources.single.sportName, 'Run');
-      expect(day.totals30.single.classification, Vo2MaxDayWeight.newEstimate);
-    },
-    checkFixture: (value) {
-      final day = value as Vo2MaxDay;
-      expect(day.value, 46.4);
-      expect(day.band?.low, 42);
-      expect(day.band?.label, 'Good');
-      expect(day.scale?.caption, 'FOR MEN 30–39');
-      expect(day.scale?.bands.first.low, isNull);
-      expect(day.fitnessAgeYears, 34);
-      expect(day.sources, hasLength(4));
-      expect(day.sources.last.sportName, 'Run');
-      expect(day.totals30, hasLength(30));
+      expect(day.source, Vo2MaxOrigin.strapWorkout);
+      expect(day.value, 44.6);
+      expect(day.profile?.fitnessAge?.high, 35);
+      expect(day.sources.single.sportName, 'Outdoor Running');
       expect(day.totals30.last.classification, Vo2MaxDayWeight.carried);
+    },
+  ),
+  _RouteCase(
+    name: 'habit age',
+    path: HealthMetricsService.habitAgePath,
+    response: _live('habit-age'),
+    fetch: (service) => service.fetchHabitAge(_dayKey),
+    checkServed: (value) {
+      final week = value as HabitAgeWeek;
+      expect(week.asOf, '2026-12-20');
+      expect((week.age, week.low, week.high), (36, 32, 40));
+      expect(week.habits, hasLength(6));
+      expect(week.habits.last.reason, 'not_enough_workouts');
+      expect(week.coverage.spanDays, 41);
     },
   ),
   _RouteCase(
@@ -272,42 +243,26 @@ void main() {
           route.checkServed(value);
         });
 
-        if (route.checkFixture == null) {
-          test('a 404 throws a not-found error', () async {
-            final dio = _dio();
-            DioAdapter(dio: dio).onGet(
-              '$_baseUrl${route.path}?date=$_dayKey',
-              (server) => server.reply(404, null),
-            );
+        test('a 404 throws a not-found error', () async {
+          final dio = _dio();
+          DioAdapter(dio: dio).onGet(
+            '$_baseUrl${route.path}?date=$_dayKey',
+            (server) => server.reply(404, null),
+          );
 
-            await expectLater(
-              route.fetch(_service(dio, fixtures: _fixtures())),
-              throwsA(
-                isA<ApiException>().having(
-                  (error) => error.type,
-                  'type',
-                  ApiFailureType.notFound,
-                ),
+          await expectLater(
+            route.fetch(_service(dio)),
+            throwsA(
+              isA<ApiException>().having(
+                (error) => error.type,
+                'type',
+                ApiFailureType.notFound,
               ),
-            );
-          });
-        } else {
-          test('a 404 without a code reads the route fixture', () async {
-            final dio = _dio();
-            DioAdapter(dio: dio).onGet(
-              '$_baseUrl${route.path}?date=$_dayKey',
-              (server) => server.reply(404, null),
-            );
+            ),
+          );
+        });
 
-            final value = await route.fetch(
-              _service(dio, fixtures: _fixtures()),
-            );
-
-            route.checkFixture!(value);
-          });
-        }
-
-        test('a server error is not replaced by the fixture', () async {
+        test('a server error is rethrown', () async {
           final dio = _dio();
           DioAdapter(dio: dio).onGet(
             '$_baseUrl${route.path}?date=$_dayKey',
@@ -315,7 +270,7 @@ void main() {
           );
 
           await expectLater(
-            route.fetch(_service(dio, fixtures: _fixtures())),
+            route.fetch(_service(dio)),
             throwsA(
               isA<ApiException>().having(
                 (error) => error.type,
@@ -327,34 +282,6 @@ void main() {
         });
       });
     }
-
-    test('allowFixture false leaves the live-only VO2 max route unserved', () async {
-      for (final (path, fetch) in <
-        (String, Future<Object> Function(HealthMetricsService))
-      >[
-        (
-          HealthMetricsService.vo2MaxPath,
-          (s) => s.fetchVo2Max(_dayKey, allowFixture: false),
-        ),
-      ]) {
-        final dio = _dio();
-        DioAdapter(dio: dio).onGet(
-          '$_baseUrl$path?date=$_dayKey',
-          (server) => server.reply(404, null),
-        );
-
-        await expectLater(
-          fetch(_service(dio, fixtures: _fixtures())),
-          throwsA(
-            isA<ApiException>().having(
-              (error) => error.isUnservedRoute,
-              'isUnservedRoute',
-              isTrue,
-            ),
-          ),
-        );
-      }
-    });
 
     test('a regularity reply without series30 keeps an empty strip', () async {
       final dio = _dio();
@@ -405,13 +332,15 @@ void main() {
       expect(day.reason, 'no value last night');
     });
 
-    test('demo mode reads the distance, floors and on-your-feet files', () async {
+    test('demo mode reads its bundled files', () async {
       final service = _service(_dio())..demo = true;
       final today = todayDayKey();
 
       final distance = await service.fetchDistance(today);
       final floors = await service.fetchFloors(today);
       final feet = await service.fetchOnYourFeet(today);
+      final vo2 = await service.fetchVo2Max(today);
+      final age = await service.fetchHabitAge(today);
 
       expect(distance.totalM, 8400);
       expect(distance.hourly, hasLength(16));
@@ -419,127 +348,17 @@ void main() {
       expect(floors.hourly, hasLength(24));
       expect(feet.totals?.onFeetMin, 580);
       expect(feet.hourly, hasLength(24));
+      expect(vo2.source, Vo2MaxOrigin.strapWorkout);
+      expect(vo2.totals30, hasLength(30));
+      expect(age.habits, hasLength(6));
     });
   });
 
-  group('Habit Age', () {
-    test('parses the served week and its coverage', () async {
-      final dio = _dio();
-      DioAdapter(dio: dio).onGet(
-        '$_baseUrl${HealthMetricsService.habitAgePath}?weekStart=$_weekStart',
-        (server) {
-          server.reply(200, {
-            'weekStart': _weekStart,
-            'age': 33.1,
-            'low': 31.4,
-            'high': 34.8,
-            'pace': 0.8,
-            'habits': [
-              {
-                'key': 'strength',
-                'label': 'Strength',
-                'reason': 'None recorded',
-              },
-              {
-                'key': 'sleep',
-                'label': 'Time asleep',
-                'effectYears': 0,
-                'input': '7h 46m a night',
-              },
-            ],
-            'withheld': null,
-            'nextUpdate': '2026-12-07',
-            'wornDays': {'n': 30, 'of': 30},
-            'fullDays': {'n': 20, 'of': 20},
-            'sleepNights': {'n': 7, 'of': 7},
-          });
-        },
-      );
-
-      final week = await _service(dio).fetchHabitAge(_weekStart);
-
-      expect(week.age, 33.1);
-      expect(week.pace, 0.8);
-      expect(week.hasEstimate, isTrue);
-      expect(week.habits, hasLength(2));
-      expect(week.habits.first.reason, 'None recorded');
-      expect(week.habits.first.effectYears, isNull);
-      expect(week.habits.last.effectYears, 0);
-      expect(week.habits.last.input, '7h 46m a night');
-      expect(week.wornDays?.isComplete, isTrue);
-      expect(week.withheld, isNull);
-    });
-
-    test('a withheld week keeps its coverage', () async {
-      final dio = _dio();
-      DioAdapter(dio: dio).onGet(
-        '$_baseUrl${HealthMetricsService.habitAgePath}?weekStart=$_weekStart',
-        (server) {
-          server.reply(200, {
-            'weekStart': _weekStart,
-            'habits': [
-              {'key': 'resting_hr', 'label': 'Resting HR'},
-            ],
-            'withheld': 'not_enough_data',
-            'nextUpdate': '2026-12-07',
-            'fullDays': {'n': 12, 'of': 20},
-            'sleepNights': {'n': 5, 'of': 7},
-          });
-        },
-      );
-
-      final week = await _service(dio).fetchHabitAge(_weekStart);
-
-      expect(week.hasEstimate, isFalse);
-      expect(week.age, isNull);
-      expect(week.withheld, 'not_enough_data');
-      expect(week.fullDays?.n, 12);
-      expect(week.fullDays?.of, 20);
-      expect(week.sleepNights?.n, 5);
-      expect(week.wornDays, isNull);
-    });
-
-    test('a 404 without a code reads the route fixture', () async {
-      final dio = _dio();
-      DioAdapter(dio: dio).onGet(
-        '$_baseUrl${HealthMetricsService.habitAgePath}?weekStart=$_weekStart',
-        (server) => server.reply(404, null),
-      );
-
-      final week = await _service(
-        dio,
-        fixtures: _fixtures(),
-      ).fetchHabitAge(_weekStart);
-
-      expect(week.weekStart, _weekStart);
-      expect(week.age, 34.2);
-      expect(week.low, 32.8);
-      expect(week.habits.single.label, 'Sleep');
-      expect(week.habits.single.effectYears, -1.4);
-      expect(week.wornDays?.n, 30);
-      expect(week.nextUpdate, '2026-12-07');
-    });
-
-    test('a server error is not replaced by the fixture', () async {
-      final dio = _dio();
-      DioAdapter(dio: dio).onGet(
-        '$_baseUrl${HealthMetricsService.habitAgePath}?weekStart=$_weekStart',
-        (server) => server.reply(500, null),
-      );
-
-      await expectLater(
-        _service(dio, fixtures: _fixtures()).fetchHabitAge(_weekStart),
-        throwsA(
-          isA<ApiException>().having(
-            (error) => error.type,
-            'type',
-            ApiFailureType.serverError,
-          ),
-        ),
-      );
-    });
-  });
 }
+
+Map<String, dynamic> _live(String name) =>
+    jsonDecode(File('assets/fixtures/live/$name.json').readAsStringSync())
+        as Map<String, dynamic>;
 
 Dio _dio() => Dio(BaseOptions(validateStatus: (_) => true));
 
@@ -556,8 +375,8 @@ FixtureStore _fixtures() => FixtureStore(
 );
 
 const _assets = [
-  'assets/fixtures/routes/vo2max.json',
-  'assets/fixtures/routes/habit-age.json',
+  'assets/fixtures/demo/vo2max.json',
+  'assets/fixtures/demo/habit-age.json',
   'assets/fixtures/demo/distance.json',
   'assets/fixtures/demo/floors.json',
   'assets/fixtures/demo/on-your-feet.json',

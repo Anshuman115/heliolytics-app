@@ -314,7 +314,9 @@ class AllMetricsView extends GetView<AllMetricsController> {
   Widget _metricRow(BuildContext context, AllMetricId id) {
     final td = context.td;
     final value = controller.valueFor(id);
-    final unit = AllMetricsCopy.unit(id);
+    final unit = id == AllMetricId.vo2Max
+        ? AllMetricsCopy.vo2MaxUnit(controller.data.value?.vo2Max?.source)
+        : AllMetricsCopy.unit(id);
     final onlyMatch =
         controller.query.value.trim().isNotEmpty &&
         controller.visibleGroups.length == 1 &&

@@ -118,7 +118,7 @@ void main() {
   daily3('temperature', series.fetchTemperatureForDay);
   daily3('series', series.fetchSeriesForDay);
   daily3('wear', (day) => wear.fetch(date: day));
-  daily3('vo2 max', (day) => health.fetchVo2Max(day, allowFixture: false));
+  daily3('vo2 max', (day) => health.fetchVo2Max(day));
 
   reads('wear range', () => wear.fetchRange(from: _from, to: _to));
   reads('battery history', () => battery.fetch(from: _from, to: _to));
@@ -127,7 +127,7 @@ void main() {
   reads('deleted sleep', sleep.fetchDeleted);
   reads('workout suggestions', activities.fetchSuggestions);
   reads('week summary', () => week.fetchWeek(_monday(_from)));
-  reads('habit age', () => health.fetchHabitAge(_monday(_from)));
+  reads('habit age', () => health.fetchHabitAge(_from));
   reads('release', release.latest);
   reads('heart zones', () async {
     HrZones.fromJson(await activities.getJsonObject('/api/hr-zones'));

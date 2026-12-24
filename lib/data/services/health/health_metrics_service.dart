@@ -11,11 +11,8 @@ import 'package:heliolytics/data/services/api/api_service.dart';
 /// that no other service owns: VO2 max, regularity, breathing disturbances,
 /// distance, floors, on your feet and Habit Age.
 ///
-/// Regularity, breathing, distance, floors and on your feet are served live.
-/// VO2 max and Habit Age are not registered on the server yet, so a 404
-/// without an error body returns that metric's bundled fixture. Every other
-/// failure is rethrown unchanged. Recovery time is read through the recovery
-/// time service, which owns that route.
+/// Recovery time is read through the recovery time service, which owns that
+/// route.
 class HealthMetricsService extends ApiService {
   HealthMetricsService(super.server, {super.dio, super.policy});
 
@@ -27,14 +24,8 @@ class HealthMetricsService extends ApiService {
   static const String onYourFeetPath = '/api/on-your-feet';
   static const String habitAgePath = '/api/habit-age';
 
-  Future<Vo2MaxDay> fetchVo2Max(String dayKey, {bool allowFixture = true}) =>
-      _fetchDay(
-        path: vo2MaxPath,
-        fixture: 'vo2max',
-        dayKey: dayKey,
-        allowFixture: allowFixture,
-        parse: Vo2MaxDay.fromJson,
-      );
+  Future<Vo2MaxDay> fetchVo2Max(String dayKey) =>
+      _fetchDay(path: vo2MaxPath, dayKey: dayKey, parse: Vo2MaxDay.fromJson);
 
   Future<RegularityDay> fetchRegularity(String dayKey) => _fetchDay(
     path: regularityPath,
@@ -66,26 +57,18 @@ class HealthMetricsService extends ApiService {
     parse: OnYourFeetDay.fromJson,
   );
 
-  Future<HabitAgeWeek> fetchHabitAge(String weekStart) async {
-    final data = await getJsonObjectOrFixture(
-      habitAgePath,
-      query: {'weekStart': weekStart},
-      fixture: 'habit-age',
-    );
-    return parseModel(habitAgePath, () => HabitAgeWeek.fromJson(data));
-  }
+  Future<HabitAgeWeek> fetchHabitAge(String dayKey) => _fetchDay(
+    path: habitAgePath,
+    dayKey: dayKey,
+    parse: HabitAgeWeek.fromJson,
+  );
 
   Future<T> _fetchDay<T>({
     required String path,
     required String dayKey,
     required T Function(Map<String, dynamic>) parse,
-    String? fixture,
-    bool allowFixture = true,
   }) async {
-    final query = {'date': dayKey};
-    final data = fixture == null || !allowFixture
-        ? await getJsonObject(path, query: query)
-        : await getJsonObjectOrFixture(path, query: query, fixture: fixture);
+    final data = await getJsonObject(path, query: {'date': dayKey});
     return parseModel(path, () => parse(data));
   }
 }
