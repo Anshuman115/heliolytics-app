@@ -877,6 +877,8 @@ class StrapController extends GetxController {
     // A run the page did not start (the shell's automatic sync) may have
     // moved the battery, and the last sync time is read against the clock.
     if (next.hasEnded) {
+      // The run may have connected the strap after the page opened.
+      if (_settings.group.value == null) unawaited(_refreshSettings());
       unawaited(_readBattery());
       tick();
     }

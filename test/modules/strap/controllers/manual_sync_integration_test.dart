@@ -275,6 +275,7 @@ Future<StrapController> _controller(_Rig rig) async {
   ).thenReturn(const StrapHealthNotReported());
   when(() => settings.choices(any())).thenReturn(const []);
   when(() => settings.refresh()).thenAnswer((_) async {});
+  when(() => settings.group).thenReturn(Rxn());
   final detection = MockDetection();
   when(() => detection.enabled).thenReturn(Rxn<bool>());
   final controller = StrapController(

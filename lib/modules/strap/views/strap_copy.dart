@@ -123,8 +123,7 @@ abstract final class StrapCopy {
     return failure.message ?? settingNotChanged;
   }
 
-  static const String reReads = 
-'Read again re-reads strap settings.';
+  static const String reReads = 'Read again re-reads strap settings.';
 
   static const String details = 'Details';
   static const String retrySync = 'Retry sync';

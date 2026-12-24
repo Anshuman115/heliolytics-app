@@ -1433,6 +1433,18 @@ void main() {
       verifyNever(() => syncing.settings.refresh());
     });
 
+    test('is read once a sync has connected the strap', () async {
+      final fixture = await loaded(bandState: unlinked);
+      fixture.bandRx.value = linked;
+      fixture.runRx.value = running(progress: 10);
+      await pumpEventQueue();
+      verifyNever(() => fixture.settings.refresh());
+
+      fixture.runRx.value = stopped(const SyncNothingNew());
+      await pumpEventQueue();
+      verify(() => fixture.settings.refresh()).called(1);
+    });
+
     test('only a reading reported off is offered', () async {
       await loaded(
         readings: const {

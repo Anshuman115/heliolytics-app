@@ -13,6 +13,7 @@ import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/strap/health_config/strap_health_config.dart';
 import 'package:heliolytics/data/services/strap/health_config/strap_health_settings_service.dart';
+import 'package:heliolytics/data/services/strap/health_config/strap_settings_codec.dart';
 import 'package:heliolytics/data/services/strap/link/band_radio.dart';
 import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/data/services/strap/strap_health_config_service.dart';
@@ -166,6 +167,7 @@ class StrapFixture {
       (call) => choices[call.positionalArguments.first] ?? const [],
     );
     when(() => settings.refresh()).thenAnswer((_) async {});
+    when(() => settings.group).thenReturn(groupRx);
     when(
       () => settings.setSwitch(any(), any()),
     ).thenAnswer((_) async => const []);
@@ -254,6 +256,9 @@ class StrapFixture {
 
   final MockSettings settings = MockSettings();
   final MockDetection detection = MockDetection();
+
+  /// The health group as last read; null before a read.
+  final Rxn<StrapSettingsGroup> groupRx = Rxn<StrapSettingsGroup>();
 
   /// What the strap's health group reports; a setting left out is not reported.
   final RxMap<StrapHealthSetting, StrapHealthReading> readings =

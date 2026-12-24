@@ -19,8 +19,4 @@ class StrapHealthPreferencesStorage {
       store.set(allDayKey, value);
 
   Future<void> saveLowAlert(int value) => store.set(lowAlertKey, value);
-
-  /// Follows a choice made from the strap's own options, so a sync does not
-  /// undo it.
-  Future<void> followLowAlert(int value) => saveLowAlert(value);
 }

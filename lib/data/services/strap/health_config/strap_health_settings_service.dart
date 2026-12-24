@@ -294,7 +294,7 @@ class StrapHealthSettingsService extends GetxService {
     if (setting == StrapHealthSetting.allDaySpo2) {
       await _preferences.saveAllDay(value != 0);
     } else if (setting == StrapHealthSetting.lowSpo2Alert) {
-      await _preferences.followLowAlert(value);
+      await _preferences.saveLowAlert(value);
     }
   }
 
