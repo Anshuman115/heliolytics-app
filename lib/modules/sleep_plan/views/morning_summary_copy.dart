@@ -42,7 +42,8 @@ abstract final class MorningSummaryCopy {
         : '${hours}h ${rest.toString().padLeft(2, '0')}m';
   }
 
-  static String need(int? minutes) => 'Need ${duration(minutes)}';
+  static String need(int? minutes, {required bool fromGoal}) =>
+      '${fromGoal ? 'Goal' : 'Need'} ${duration(minutes)}';
 
   static String short(int minutes) => '${duration(minutes)} short';
 
