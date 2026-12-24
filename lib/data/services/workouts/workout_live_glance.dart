@@ -35,14 +35,28 @@ class WorkoutGlanceSnapshot {
   const WorkoutGlanceSnapshot({
     required this.mode,
     required this.sportName,
-    required this.clock,
     required this.signals,
+    this.clock,
+    this.runningSince,
   });
 
   final WorkoutGlanceMode mode;
   final String sportName;
-  final String clock;
   final String signals;
+
+  /// The frozen time of a paused workout; null while it runs.
+  final String? clock;
+
+  /// Where a running workout's clock counts from, pauses left out. Android
+  /// draws that clock itself, so a new second needs no new notification.
+  final DateTime? runningSince;
+
+  /// Whether both draw the same words and actions.
+  bool sameAs(WorkoutGlanceSnapshot? other) =>
+      mode == other?.mode &&
+      sportName == other?.sportName &&
+      clock == other?.clock &&
+      signals == other?.signals;
 }
 
 /// The lock-screen glance: one ongoing notification with the live workout
@@ -188,9 +202,14 @@ class LocalWorkoutGlance implements WorkoutLiveGlanceService {
           ),
         ],
       };
-      final body = snapshot.signals.isEmpty
-          ? '${snapshot.sportName} · ${snapshot.clock}'
-          : '${snapshot.sportName} · ${snapshot.clock}\n${snapshot.signals}';
+      final clock = snapshot.clock;
+      final since = snapshot.runningSince;
+      final body = [
+        clock == null
+            ? snapshot.sportName
+            : '${snapshot.sportName} · $clock',
+        if (snapshot.signals.isNotEmpty) snapshot.signals,
+      ].join('\n');
       final details = NotificationDetails(
         android: AndroidNotificationDetails(
           channelId,
@@ -203,7 +222,9 @@ class LocalWorkoutGlance implements WorkoutLiveGlanceService {
           autoCancel: false,
           onlyAlertOnce: true,
           silent: true,
-          showWhen: false,
+          showWhen: since != null,
+          when: since?.millisecondsSinceEpoch,
+          usesChronometer: since != null,
           visibility: NotificationVisibility.public,
           category: AndroidNotificationCategory.workout,
           actions: actions,

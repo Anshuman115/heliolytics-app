@@ -5,6 +5,7 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/data/models/activity_detail.dart';
+import 'package:heliolytics/data/models/workout_session.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/modules/workouts/controllers/workout_summary_controller.dart';
 
@@ -361,7 +362,7 @@ void main() {
       ).called(1);
     });
 
-    test('a failed series read leaves the mind values null', () async {
+    test('a failed series read keeps only the lowest served with the workout', () async {
       final harness = WorkoutSummaryHarness(
         detail: workoutSummaryDetail(
           sportType: 60,
@@ -377,7 +378,7 @@ void main() {
       expect(controller.state, WorkoutSummaryState.mind);
       expect(controller.hrStart, isNull);
       expect(controller.hrEnd, isNull);
-      expect(controller.hrMin, isNull);
+      expect(controller.hrMin, 98);
       expect(controller.mindSeriesFailed, isTrue);
     });
 
@@ -461,6 +462,42 @@ void main() {
   });
 
   group('phone copy', () {
+    test('a mind workout draws its own readings until the strap syncs', () async {
+      final start = DateTime.utc(2026, 12, 11, 1, 40);
+      final harness = WorkoutSummaryHarness.local(
+        notSaved: false,
+        servedId: 'act_saved',
+        detail: workoutSummaryDetail(
+          id: 'act_saved',
+          sportType: 60,
+          sportName: 'Yoga',
+        ),
+        recording: workoutSummaryLocalRecording().copyWith(
+          session: WorkoutSession(
+            sportId: 'yoga',
+            sportFamily: WorkoutSportFamily.mindBody,
+            state: WorkoutSessionState.finished,
+            startedAt: start,
+            endedAt: start.add(const Duration(minutes: 5)),
+            hrSamples: [
+              for (final (index, hr) in [62, 55, 57].indexed)
+                WorkoutHrSample(at: start.add(Duration(minutes: index)), hr: hr),
+            ],
+          ),
+        ),
+      );
+      final controller = await _opened(harness);
+      (int?, int?, int?) shown() =>
+          (controller.hrStart, controller.hrEnd, controller.hrMin);
+      expect(shown(), (62, 57, 55));
+
+      await harness.recorder!.push();
+      await pumpEventQueue();
+
+      expect(controller.state, WorkoutSummaryState.mind);
+      expect(shown(), (62, 57, 55));
+    });
+
     test('loads the not-saved state from the recorder', () async {
       final harness = WorkoutSummaryHarness.local(
         notes: const {'workouts.summary.notSaved': 'negative split'},

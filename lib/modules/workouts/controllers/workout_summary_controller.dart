@@ -621,9 +621,10 @@ class WorkoutSummaryController extends GetxController {
   /// Heart rate at the end of a mind workout, from the series window.
   int? get hrEnd => _mindSamples.isEmpty ? null : _mindSamples.last.bpm;
 
-  /// Lowest heart rate inside a mind workout, from the series window.
+  /// Lowest heart rate inside a mind workout: from the series window, else
+  /// the one served with the workout.
   int? get hrMin {
-    if (_mindSamples.isEmpty) return null;
+    if (_mindSamples.isEmpty) return detail.value?.minHr;
     var lowest = _mindSamples.first.bpm;
     for (final sample in _mindSamples) {
       if (sample.bpm < lowest) lowest = sample.bpm;
@@ -666,12 +667,14 @@ class WorkoutSummaryController extends GetxController {
     try {
       final all = await _series.fetchHeartRateForDay(loaded.dayKey);
       if (generation != _generation) return;
-      _mindSamples = [
+      final served = [
         for (final sample in all)
           if (!sample.sampledAt.isBefore(loaded.startedAt) &&
               !sample.sampledAt.isAfter(loaded.endedAt))
             sample,
       ];
+      // The strap's minutes arrive with its next sync.
+      _mindSamples = served.isEmpty ? _phoneSamples() : served;
       _mindSamplesFailed = false;
     } catch (error) {
       if (generation != _generation) return;
@@ -717,6 +720,21 @@ class WorkoutSummaryController extends GetxController {
 
   // --- Phone copy ---------------------------------------------------------
 
+  /// The readings the phone kept of this workout; empty once it dropped them.
+  List<HeartRateSample> _phoneSamples() {
+    final clientId = localClientId;
+    final recording = clientId == null
+        ? null
+        : _recorder?.localRecording(clientId);
+    if (recording == null) return const [];
+    final session = recording.session;
+    final dayKey = dayKeyFor(istWallClock(session.startedAt));
+    return [
+      for (final sample in session.hrSamples)
+        HeartRateSample(dayKey: dayKey, sampledAt: sample.at, bpm: sample.hr),
+    ];
+  }
+
   /// Reads the finished workout from the recorder, or from its storage when
   /// the recording already left memory, into the same detail shape the
   /// server serves.
@@ -734,6 +752,7 @@ class WorkoutSummaryController extends GetxController {
     }
     final local = _localDetail(recording);
     _localCopy = true;
+    if (_isMind(local)) _mindSamples = _phoneSamples();
     detail.value = local;
     status.value = LoadStatus.ready;
     await _loadNotes(local.dayKey, generation);
