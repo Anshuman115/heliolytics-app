@@ -77,7 +77,9 @@ class _LoadHero extends StatelessWidget {
             ],
           ),
           DayBars(values: controller.comparisonBars, barWidth: TdSize.sp6),
-          const _BarLabels(),
+          _BarLabels(
+            last: controller.isToday ? 'today' : controller.barsEndText,
+          ),
         ],
       ),
     );
@@ -322,7 +324,10 @@ class _Baseline extends StatelessWidget {
 }
 
 class _BarLabels extends StatelessWidget {
-  const _BarLabels();
+  const _BarLabels({required this.last});
+
+  /// Names the last bar: the day on the page.
+  final String last;
 
   @override
   Widget build(BuildContext context) {
@@ -340,7 +345,7 @@ class _BarLabels extends StatelessWidget {
         ),
         const Spacer(),
         Text(
-          'today',
+          last,
           style: TextStyle(
             fontFamily: TdFont.fontSans,
             fontSize: TdSize.fsXs,

@@ -958,7 +958,8 @@ class TodayView extends GetView<TodayController> {
   }
 
   /// The layout's cards below the hero, pinned first. Sleep and load share a
-  /// row when both show; hiding one leaves the other full width.
+  /// row, in the user's order, when they are neighbours; else each is full
+  /// width.
   List<Widget> _cards({bool dimmed = false, bool stale = false}) {
     final cards = controller.visibleCards;
     if (cards.isEmpty) {
@@ -966,24 +967,24 @@ class TodayView extends GetView<TodayController> {
         TodayAllHiddenCard(onShowCards: onShowCards ?? controller.showAllCards),
       ];
     }
-    final hasSleep = cards.contains(TodayCardId.sleep);
-    final hasLoad = cards.contains(TodayCardId.load);
+    final sleepAt = cards.indexOf(TodayCardId.sleep);
+    final loadAt = cards.indexOf(TodayCardId.load);
+    final paired =
+        sleepAt >= 0 && loadAt >= 0 && (sleepAt - loadAt).abs() == 1;
+    final second = !paired
+        ? null
+        : loadAt > sleepAt
+        ? TodayCardId.load
+        : TodayCardId.sleep;
     return [
       for (final id in cards)
         if (id != TodayCardId.stress || !stale)
-          if (id != TodayCardId.load || !hasSleep)
+          if (id != second)
             switch (id) {
-              TodayCardId.sleep => TodaySleepSteps(
+              TodayCardId.sleep || TodayCardId.load => TodaySleepSteps(
                 controller: controller,
                 dimmed: dimmed,
-                showSteps: hasLoad,
-                onOpenSleep: _openSleep,
-                onOpenSteps: _openSteps,
-              ),
-              TodayCardId.load => TodaySleepSteps(
-                controller: controller,
-                dimmed: dimmed,
-                showSleep: false,
+                order: [id, ?second],
                 onOpenSleep: _openSleep,
                 onOpenSteps: _openSteps,
               ),

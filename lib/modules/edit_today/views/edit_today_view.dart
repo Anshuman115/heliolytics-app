@@ -470,6 +470,7 @@ class EditTodayView extends GetView<EditTodayController> {
                 onTap: () => controller.pin(id),
               ),
             TdToggle(
+              offTrack: td.dl,
               label: EditTodayCopy.cardLabel(id),
               value: !controller.isHidden(id),
               onChanged: (shown) => controller.setHidden(id, hidden: !shown),

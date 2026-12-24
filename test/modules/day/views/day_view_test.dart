@@ -199,6 +199,8 @@ void main() {
 
     expect(find.text('Sat 28 Nov'), findsOneWidget);
     expect(find.text('saved'), findsOneWidget);
+    expect(find.text('28 Nov'), findsOneWidget);
+    expect(find.text('today'), findsNothing);
     expect(find.text('ACTIVITIES'), findsOneWidget);
     expect(find.text('16.2'), findsOneWidget);
     expect(find.text('11.4'), findsOneWidget);

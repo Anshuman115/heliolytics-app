@@ -525,6 +525,9 @@ class DayController extends GetxController {
     );
   }
 
+  /// The day the comparison bars end on, as "23 Dec".
+  String get barsEndText => _rangeDay.format(dayKeyToDate(dayKey));
+
   /// The first letter of each weekly bar's weekday, oldest first.
   List<String> get weeklyDayInitials => [
     for (var i = 6; i >= 0; i--)

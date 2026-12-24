@@ -1122,6 +1122,33 @@ void main() {
     );
   });
 
+  testWidgets('pinned steps come first in the row with sleep', (tester) async {
+    await _pump(
+      tester,
+      openPencilGoodMorning()
+        ..initialLayout = const TodayLayout(pinned: [TodayCardId.load]),
+    );
+    final steps = tester.getTopLeft(find.text('STEPS'));
+    final sleep = tester.getTopLeft(find.text('SLEEP'));
+    expect(steps.dx, lessThan(sleep.dx));
+    expect((steps.dy - sleep.dy).abs(), lessThan(8));
+  });
+
+  testWidgets('a card pinned between steps and sleep parts them', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      openPencilGoodMorning()
+        ..initialLayout = const TodayLayout(
+          pinned: [TodayCardId.load, TodayCardId.body],
+        ),
+    );
+    double top(String text) => tester.getTopLeft(find.text(text)).dy;
+    expect(top('STEPS'), lessThan(top('BODY')));
+    expect(top('BODY'), lessThan(top('SLEEP')));
+  });
+
   /// One real pull on the page's scroll view, ended with a release.
   Future<void> pull(WidgetTester tester, TodayFixture fixture) async {
     final content = find.byType(SingleChildScrollView).first;

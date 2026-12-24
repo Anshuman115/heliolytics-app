@@ -15,6 +15,7 @@ class TdToggle extends StatelessWidget {
     required this.label,
     required this.value,
     required this.onChanged,
+    this.offTrack,
   });
 
   /// What a screen reader calls the switch: its row's title.
@@ -22,6 +23,9 @@ class TdToggle extends StatelessWidget {
 
   final bool value;
   final ValueChanged<bool>? onChanged;
+
+  /// The track while off, for a row whose fill is the usual track's color.
+  final Color? offTrack;
 
   static const Duration _duration = Duration(milliseconds: 150);
 
@@ -40,7 +44,7 @@ class TdToggle extends StatelessWidget {
             height: 26,
             padding: const EdgeInsets.all(TdSize.sp3),
             decoration: BoxDecoration(
-              color: value ? td.ac : td.well,
+              color: value ? td.ac : offTrack ?? td.well,
               borderRadius: BorderRadius.circular(TdSize.rToggle),
             ),
             child: AnimatedAlign(

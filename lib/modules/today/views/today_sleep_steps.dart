@@ -9,6 +9,7 @@ import 'package:heliolytics/core/widgets/components/td_skeleton.dart';
 import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/sleep_day.dart';
+import 'package:heliolytics/data/models/today_layout.dart';
 import 'package:heliolytics/modules/today/controllers/today_controller.dart';
 import 'package:heliolytics/modules/today/views/today_copy.dart';
 import 'package:heliolytics/modules/today/views/today_parts.dart';
@@ -20,8 +21,7 @@ class TodaySleepSteps extends StatelessWidget {
     super.key,
     required this.controller,
     this.dimmed = false,
-    this.showSleep = true,
-    this.showSteps = true,
+    this.order = const [TodayCardId.sleep, TodayCardId.load],
     required this.onOpenSleep,
     required this.onOpenSteps,
   });
@@ -39,11 +39,8 @@ class TodaySleepSteps extends StatelessWidget {
   /// their place and lose their ink.
   final bool dimmed;
 
-  /// Whether the layout still shows the sleep card.
-  final bool showSleep;
-
-  /// Whether the layout still shows the steps card.
-  final bool showSteps;
+  /// The cards of this row, left to right: sleep, load or both.
+  final List<TodayCardId> order;
 
   @override
   Widget build(BuildContext context) =>
@@ -55,31 +52,29 @@ class TodaySleepSteps extends StatelessWidget {
         spacing: TdSize.sp8,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (showSleep)
+          for (final id in order)
             Expanded(
-              child: TdTap(
-                onTap: onOpenSleep,
-                child: _SleepCard(
-                  session: controller.mainSleep,
-                  score: controller.sleepScore,
-                  dimmed: dimmed,
-                  tonight: controller.nightAhead,
-                  deleted: controller.sleepDeleted,
-                  napOnly: controller.napOnly,
-                ),
-              ),
-            ),
-          if (showSteps)
-            Expanded(
-              child: TdTap(
-                onTap: onOpenSteps,
-                child: _StepsCard(
-                  bars: controller.stepBars,
-                  goal: controller.stepsGoal,
-                  steps: controller.steps,
-                  dimmed: dimmed,
-                ),
-              ),
+              child: id == TodayCardId.sleep
+                  ? TdTap(
+                      onTap: onOpenSleep,
+                      child: _SleepCard(
+                        session: controller.mainSleep,
+                        score: controller.sleepScore,
+                        dimmed: dimmed,
+                        tonight: controller.nightAhead,
+                        deleted: controller.sleepDeleted,
+                        napOnly: controller.napOnly,
+                      ),
+                    )
+                  : TdTap(
+                      onTap: onOpenSteps,
+                      child: _StepsCard(
+                        bars: controller.stepBars,
+                        goal: controller.stepsGoal,
+                        steps: controller.steps,
+                        dimmed: dimmed,
+                      ),
+                    ),
             ),
         ],
       ),
