@@ -63,6 +63,7 @@ import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/data/services/strap/battery/battery_history_service.dart';
 import 'package:heliolytics/data/services/strap/wear/wear_segments_service.dart';
 import 'package:heliolytics/data/services/notifications/health_event_notifier.dart';
+import 'package:heliolytics/data/services/notifications/notification_response.dart';
 import 'package:heliolytics/data/services/strap/health_events/strap_health_event_service.dart';
 import 'package:heliolytics/data/services/strap/health_events/strap_health_event_storage.dart';
 import 'package:heliolytics/data/services/strap/workout/strap_detection_service.dart';
@@ -300,6 +301,7 @@ Future<void> main() async {
   Get.put(DailyMetricsService(server), permanent: true);
   Get.put(SleepService(server), permanent: true);
   Get.put(BatteryHistoryService(server), permanent: true);
+  setHealthAlertTapHandler(openHealthAlert);
   final lowBattery = LocalLowBatteryNotifier();
   await lowBattery.initialize();
   final batteryReminder = StrapBatteryReminderService(
@@ -426,7 +428,10 @@ Future<void> main() async {
   Get.put(userProfile, permanent: true);
   Get.put(await AppVersionService().init(), permanent: true);
   Get.put(SportHistoryStorage(settings), permanent: true);
-  final workoutSetups = Get.put(WorkoutSetupStorage(settings), permanent: true);
+  final workoutSetups = Get.put(
+    WorkoutSetupStorage(settings),
+    permanent: true,
+  );
   Get.put(
     WorkoutHrBuzzService(
       band: band,

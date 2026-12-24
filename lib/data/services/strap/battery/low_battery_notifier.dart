@@ -1,7 +1,7 @@
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import 'package:heliolytics/data/services/strap/battery/low_battery_copy.dart';
-import 'package:heliolytics/routes/notification_tap.dart';
+import 'package:heliolytics/data/services/notifications/notification_response.dart';
 
 /// Posts and retires the low-battery notification. A post with an id that is
 /// already showing replaces it, so a retry never stacks a second one.

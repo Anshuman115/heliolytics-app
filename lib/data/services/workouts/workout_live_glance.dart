@@ -6,7 +6,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:heliolytics/core/logging/app_logger.dart';
-import 'package:heliolytics/routes/notification_tap.dart';
+import 'package:heliolytics/data/services/notifications/notification_response.dart';
 
 /// The frame the lock-screen glance draws.
 enum WorkoutGlanceMode { recording, paused, stillQuestion }
@@ -148,8 +148,7 @@ class LocalWorkoutGlance implements WorkoutLiveGlanceService {
           ),
         ),
         onDidReceiveNotificationResponse: onNotificationResponse,
-        onDidReceiveBackgroundNotificationResponse:
-            workoutGlanceBackgroundResponse,
+        onDidReceiveBackgroundNotificationResponse: workoutGlanceBackgroundResponse,
       );
       _initialized = true;
     } catch (error) {
@@ -171,8 +170,7 @@ class LocalWorkoutGlance implements WorkoutLiveGlanceService {
             .resolvePlatformSpecificImplementation<
               AndroidFlutterLocalNotificationsPlugin
             >();
-        if (android != null &&
-            await android.areNotificationsEnabled() != true) {
+        if (android != null && await android.areNotificationsEnabled() != true) {
           await android.requestNotificationsPermission();
         }
       }
@@ -208,7 +206,9 @@ class LocalWorkoutGlance implements WorkoutLiveGlanceService {
       final clock = snapshot.clock;
       final since = snapshot.runningSince;
       final body = [
-        clock == null ? snapshot.sportName : '${snapshot.sportName} · $clock',
+        clock == null
+            ? snapshot.sportName
+            : '${snapshot.sportName} · $clock',
         if (snapshot.signals.isNotEmpty) snapshot.signals,
       ].join('\n');
       final details = NotificationDetails(

@@ -8,17 +8,9 @@ import 'package:heliolytics/data/models/strap_health_event.dart';
 import 'package:heliolytics/data/services/api/server_connection.dart';
 import 'package:heliolytics/data/services/notifications/health_event_notifier.dart';
 import 'package:heliolytics/data/services/storage/setup_state_service.dart';
-import 'package:heliolytics/data/services/workouts/workout_live_glance.dart';
 import 'package:heliolytics/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/modules/shell/controllers/shell_nav_controller.dart';
 import 'package:heliolytics/routes/app_routes.dart';
-
-/// Every plugin initialize must pass this: the plugin is one for the whole app
-/// and keeps only the callback of the latest call.
-void onNotificationResponse(NotificationResponse response) {
-  LocalWorkoutGlance.onResponse(response);
-  openHealthAlert(response.payload);
-}
 
 /// A tap that started a closed app reaches no callback; this opens its page
 /// once the first page is up. Call once at start.
