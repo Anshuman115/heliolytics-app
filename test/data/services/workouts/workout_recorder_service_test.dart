@@ -24,7 +24,7 @@ class _PromptPositionSource extends FakeWorkoutPositionSource {
   final prompt = Completer<bool>();
 
   @override
-  Future<bool> ensurePermission() => prompt.future;
+  Future<bool> hasPermission() => prompt.future;
 }
 
 /// A recorder with no seeded values and a strap the test drives.
@@ -170,7 +170,7 @@ void main() {
 
       expect(started.outdoor, isFalse);
       expect(started.findingGps, isFalse);
-      expect(positions.permissionRequests, 0);
+      expect(positions.permissionChecks, 0);
       expect(positions.positionSubscriptions, 0);
 
       steps.add(0);

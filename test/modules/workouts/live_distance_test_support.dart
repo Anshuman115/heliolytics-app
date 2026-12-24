@@ -104,7 +104,7 @@ WorkoutSeed recordingFixture({
 
 class _NoopPositionSource implements WorkoutPositionSource {
   @override
-  Future<bool> ensurePermission() async => false;
+  Future<bool> hasPermission() async => false;
 
   @override
   Stream<WorkoutPosition> positions() => const Stream.empty();
@@ -236,14 +236,14 @@ class FakeWorkoutPositionSource implements WorkoutPositionSource {
   FakeWorkoutPositionSource({this.permissionGranted = true});
 
   bool permissionGranted;
-  int permissionRequests = 0;
+  int permissionChecks = 0;
   int positionSubscriptions = 0;
   final StreamController<WorkoutPosition> _controller =
       StreamController<WorkoutPosition>.broadcast();
 
   @override
-  Future<bool> ensurePermission() async {
-    permissionRequests++;
+  Future<bool> hasPermission() async {
+    permissionChecks++;
     return permissionGranted;
   }
 

@@ -143,10 +143,12 @@ class WorkoutRecording {
   );
 
   /// Everything the phone must keep to restore this recording except the
-  /// heart-rate readings and the figures worked out from them, which are
-  /// stored apart and recomputed.
+  /// heart-rate readings, the route and the figures worked out from them,
+  /// which are stored apart and recomputed.
   Map<String, dynamic> toJson() => {
-    'session': (session.toJson()..remove('hrSamples')),
+    'session': (session.toJson()
+      ..remove('hrSamples')
+      ..remove('gps')),
     'zones': zones.toJson(),
     'body': ?body?.toJson(),
     'outdoor': outdoor,
@@ -159,10 +161,11 @@ class WorkoutRecording {
     'avgPaceSecPerKm': ?avgPaceSecPerKm,
   };
 
-  /// Restores a recording from [toJson] and its stored [readings].
+  /// Restores a recording from [toJson] and its stored [readings] and [route].
   factory WorkoutRecording.fromJson(
     Map<String, dynamic> json,
     List<WorkoutHrSample> readings,
+    List<WorkoutTrackPoint> route,
   ) {
     final session = WorkoutSession.fromJson(
       Map<String, dynamic>.from(json['session'] as Map),
@@ -170,7 +173,10 @@ class WorkoutRecording {
     final body = json['body'];
     final stillSince = json['stillSince'];
     return WorkoutRecording(
-      session: session.copyWith(hrSamples: readings),
+      session: session.copyWith(
+        hrSamples: readings,
+        gps: route.isEmpty ? null : route,
+      ),
       zones: HrZoneProfile.fromJson(
         Map<String, dynamic>.from(json['zones'] as Map),
       ),
@@ -211,7 +217,8 @@ class WorkoutRecording {
 /// `geolocator` and `pedometer`. A GPS sport starts finding a fix; fixes
 /// weaker than [weakAccuracyM] are ignored and distance and pace fall back to
 /// the steps estimate. Location permission is asked only when a GPS sport
-/// starts, and a denial leaves the workout on the steps estimate.
+/// starts, by the pages that start one, and a denial leaves the workout on the
+/// steps estimate.
 class WorkoutRecorderService extends GetxService {
   WorkoutRecorderService({
     required WorkoutSessionService uploader,
@@ -449,8 +456,8 @@ class WorkoutRecorderService extends GetxService {
   ///
   /// The workout is recording before this first waits for anything: it opens on
   /// the zones already on the phone, and [_readProfile] replaces them once when
-  /// the profile arrives. A GPS sport with [outdoor] asks for location once and
-  /// starts finding a fix; a denial keeps the workout on the steps estimate. A
+  /// the profile arrives. A GPS sport with [outdoor] that may use location
+  /// starts finding a fix; without it the workout stays on the steps estimate. A
   /// GPS sport with [outdoor] false records steps only and never asks for
   /// location. A workout still running is ended first, so it is kept.
   Future<WorkoutRecording> start(String sportId, {bool outdoor = true}) =>
@@ -554,7 +561,7 @@ class WorkoutRecorderService extends GetxService {
 
   Future<bool> _ensureGpsPermission() async {
     try {
-      return await _positionSource.ensurePermission();
+      return await _positionSource.hasPermission();
     } catch (error) {
       AppLogger.instance.log(
         'Workout location permission failed',
@@ -673,8 +680,8 @@ class WorkoutRecorderService extends GetxService {
     if (_isRecording(clientId)) await _listenSteps();
   }
 
-  /// Asks for location and starts finding a fix. The permission prompt can
-  /// stay open for a while, so the workout is read again after it.
+  /// Starts finding a fix when the app may use location. The check takes a
+  /// moment, so the workout is read again after it.
   Future<void> _startGps(String clientId) async {
     final allowed = await _ensureGpsPermission();
     if (!_isRecording(clientId)) return;
@@ -726,6 +733,11 @@ class WorkoutRecorderService extends GetxService {
     if (session.state != WorkoutSessionState.recording) return;
     if (!_usesGps(value)) return;
     if (position.at.isBefore(session.startedAt)) return;
+    // A fix cached during a pause would anchor the route where it paused.
+    final resumedAt = session.pauses.isEmpty
+        ? null
+        : session.pauses.last.endedAt;
+    if (resumedAt != null && position.at.isBefore(resumedAt)) return;
     final elapsed = _elapsed(position.at, session);
     final update = _track.add(position, elapsedSec: elapsed, hr: _latestHr);
     final points = update.point == null
@@ -756,6 +768,7 @@ class WorkoutRecorderService extends GetxService {
     if (update.moved) stillDismissed.value = false;
     recording.value = next;
     _revision++;
+    if (update.point != null) _persistRoute(next, from: points.length - 1);
     _persistMeta(next);
   }
 
@@ -991,6 +1004,8 @@ class WorkoutRecorderService extends GetxService {
         } else {
           recording.value = restored;
           _activeClientId = restored.clientId;
+          // A copy stored by an older version keeps the route in its meta.
+          _persistRoute(restored, from: 0);
           _track = _trackFor(restored.session.sportId)
             ..restore(
               route: restored.session.gps,
@@ -1252,6 +1267,20 @@ class WorkoutRecorderService extends GetxService {
     return next;
   }
 
+  /// Stores the route chunks from the one holding point [from] on.
+  void _persistRoute(WorkoutRecording value, {required int from}) {
+    final route = value.session.gps;
+    const size = WorkoutSessionStorage.chunkSize;
+    for (var chunk = from ~/ size; chunk * size < route.length; chunk++) {
+      unawaited(
+        _storage?.savePoints(value.clientId, chunk, [
+          for (final point in route.skip(chunk * size).take(size))
+            point.toJson(),
+        ]),
+      );
+    }
+  }
+
   void _persistMeta(WorkoutRecording value) {
     unawaited(
       _storage?.saveMeta(value.clientId, {
@@ -1270,7 +1299,11 @@ class WorkoutRecorderService extends GetxService {
         for (final json in storage.readSamples(id))
           WorkoutHrSample.fromJson(json),
       ];
-      return _withStats(WorkoutRecording.fromJson(meta, readings));
+      final route = [
+        for (final json in storage.readPoints(id))
+          WorkoutTrackPoint.fromJson(json),
+      ];
+      return _withStats(WorkoutRecording.fromJson(meta, readings, route));
     } catch (error) {
       AppLogger.instance.log(
         'Stored workout unreadable',

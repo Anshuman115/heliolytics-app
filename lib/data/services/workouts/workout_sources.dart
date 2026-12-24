@@ -11,8 +11,9 @@ import 'package:heliolytics/data/services/workouts/workout_track_math.dart';
 
 /// Where the phone's GPS fixes come from.
 abstract interface class WorkoutPositionSource {
-  /// True when the app may use location; asks only when a GPS sport starts.
-  Future<bool> ensurePermission();
+  /// True when the app may use location. The pages ask for it, with the
+  /// reason, before Android's prompt.
+  Future<bool> hasPermission();
 
   Stream<WorkoutPosition> positions();
 
@@ -46,10 +47,7 @@ class GeolocatorWorkoutPositionSource implements WorkoutPositionSource {
   final Stream<WorkoutPosition> Function()? _stream;
 
   @override
-  Future<bool> ensurePermission() async {
-    if (await _permission.isAllowed()) return true;
-    return _permission.request();
-  }
+  Future<bool> hasPermission() => _permission.isAllowed();
 
   @override
   Stream<void> turnedOn() => Geolocator.getServiceStatusStream().where(

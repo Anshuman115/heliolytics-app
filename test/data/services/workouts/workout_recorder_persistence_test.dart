@@ -14,6 +14,7 @@ import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/health/activities_service.dart';
 import 'package:heliolytics/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/data/services/workouts/workout_recorder_service.dart';
+import 'package:heliolytics/data/services/workouts/workout_track_math.dart';
 import 'package:heliolytics/data/services/workouts/workout_session_storage.dart';
 
 import '../../../support/hr_zones_support.dart';
@@ -86,6 +87,9 @@ MockWorkoutSessionService _recordingUploader() {
   );
   return uploader;
 }
+
+WorkoutPosition _fix(DateTime at, {double lat = 12}) =>
+    WorkoutPosition(at: at, lat: lat, lng: 77, accuracyM: 5);
 
 void main() {
   late Directory directory;
@@ -667,4 +671,53 @@ void main() {
       verify(() => activities.markChanged('2026-12-11')).called(1);
     });
   });
+
+  test('a fix from during a pause is not added after resuming', () async {
+    final clock = TestClock();
+    final source = FakeWorkoutPositionSource();
+    final rig = _Rig(box, clock: clock, positionSource: source);
+    await rig.recorder.start('run');
+    await rig.recorder.pause();
+    final pausedAt = clock.now.add(const Duration(seconds: 10));
+    clock.advance(const Duration(minutes: 2));
+    await rig.recorder.resume();
+    await pumpEventQueue();
+
+    source.add(_fix(pausedAt));
+    await pumpEventQueue();
+    expect(rig.recorder.current!.session.gps, isEmpty);
+
+    source.add(_fix(clock.now));
+    await pumpEventQueue();
+    expect(rig.recorder.current!.session.gps, hasLength(1));
+  });
+
+  test('a long route survives a restart', () async {
+    final clock = TestClock();
+    final source = FakeWorkoutPositionSource();
+    final rig = _Rig(box, clock: clock, positionSource: source);
+    final started = await rig.recorder.start('run');
+    await pumpEventQueue();
+    const count = WorkoutSessionStorage.chunkSize + 5;
+    for (var i = 0; i < count; i++) {
+      source.add(_fix(clock.now, lat: 12 + i * 0.00005));
+      await pumpEventQueue();
+      clock.advance(const Duration(seconds: 2));
+    }
+    final recorded = rig.recorder.current!.session.gps;
+    expect(recorded, hasLength(count));
+    expect(
+      WorkoutSessionStorage(box: box).readMeta(started.clientId)!['session'],
+      isNot(contains('gps')),
+    );
+
+    final restarted = _Rig(box, clock: clock);
+    await restarted.recorder.restore();
+
+    expect(
+      restarted.recorder.current!.session.gps.map((point) => point.lat),
+      recorded.map((point) => point.lat),
+    );
+  });
+
 }

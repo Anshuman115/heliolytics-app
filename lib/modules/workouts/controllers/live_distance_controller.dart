@@ -17,6 +17,7 @@ import 'package:heliolytics/data/services/workouts/workout_location_permission.d
 import 'package:heliolytics/data/services/workouts/strap_release.dart';
 import 'package:heliolytics/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/data/services/workouts/workout_setup_storage.dart';
+import 'package:heliolytics/modules/workouts/views/route_location_prompt.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
 /// The Live · distance frames OpenPencil draws, highest priority first:
@@ -72,7 +73,7 @@ class LiveDistanceController extends GetxController {
        _now = now ?? DateTime.now,
        _locationAllowed = locationAllowed ?? _defaultLocationAllowed,
        _requestLocationPermission =
-           requestLocationPermission ?? _defaultRequestLocationPermission,
+           requestLocationPermission ?? turnOnRouteLocation,
        _openSummary = openSummary ?? _defaultOpenSummary {
     setup = Rx<WorkoutSetup>(WorkoutSetup.defaultsFor(sport));
     live = Rx<LiveHrState>(_liveHr.state.value);
@@ -250,6 +251,9 @@ class LiveDistanceController extends GetxController {
   }
 
   WorkoutSession? get session => _recorder.session;
+
+  /// The workout's pauses, which break the drawn route.
+  List<WorkoutPause> get pauses => session?.pauses ?? const <WorkoutPause>[];
 
   /// The route the phone has recorded, oldest point first.
   List<WorkoutTrackPoint> get track =>
@@ -504,7 +508,4 @@ class LiveDistanceController extends GetxController {
 
   static Future<bool> _defaultLocationAllowed() =>
       _locationPermission.isUsable();
-
-  static Future<bool> _defaultRequestLocationPermission() =>
-      _locationPermission.turnOn();
 }
