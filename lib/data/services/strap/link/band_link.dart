@@ -23,6 +23,7 @@ import 'package:heliolytics/data/services/strap/modules/strap_connection_size_mo
 import 'package:heliolytics/data/services/strap/modules/strap_live_activity_module.dart';
 import 'package:heliolytics/data/services/strap/modules/strap_sport_list_module.dart';
 import 'package:heliolytics/data/services/strap/probe/probe_entry.dart';
+import 'package:heliolytics/data/services/strap/workout/strap_workout_protocol.dart';
 import 'package:heliolytics/data/services/strap/link/encrypted_endpoint.dart';
 import 'package:heliolytics/data/services/strap/link/device_handshake.dart';
 import 'package:heliolytics/data/services/strap/link/live_hr_stream.dart';
@@ -1189,7 +1190,10 @@ class BandLink implements BandLinkPort {
     }
 
     _liveHr?.onEndpointPayload(endpoint, payload);
-    if (endpoint == liveHrSampleEndpoint) return;
+    if (endpoint == liveHrSampleEndpoint ||
+        (endpoint == strapWorkoutEndpoint && isStrapWorkoutFrame(payload))) {
+      return;
+    }
     final hex = payload.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
     log(
       '← endpoint 0x${endpoint.toRadixString(16).padLeft(4, '0')} '
@@ -1204,6 +1208,8 @@ class BandLink implements BandLinkPort {
       recordProbe(ProbeKind.clockWrite, payload);
     } else if (endpoint == liveHrControlEndpoint) {
       // The live HR stream decodes its own acks.
+    } else if (endpoint == strapWorkoutEndpoint) {
+      // One frame a second for the whole workout.
     } else {
       final kind =
           probeEndpointKinds[endpoint] ??

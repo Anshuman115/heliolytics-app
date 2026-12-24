@@ -7,8 +7,11 @@ import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/data/services/strap/battery/strap_battery_reminder_service.dart';
 import 'package:heliolytics/data/services/strap/off_body/strap_off_body_service.dart';
 import 'package:heliolytics/data/services/strap/strap_state_cleaner.dart';
+import 'package:heliolytics/data/services/strap/workout/strap_detection_service.dart';
 
 class MockBatteryReminder extends Mock implements StrapBatteryReminderService {}
+
+class MockDetection extends Mock implements StrapDetectionService {}
 
 class MockOffBody extends Mock implements StrapOffBodyService {}
 
@@ -21,12 +24,15 @@ StrapStateCleaner cleanerFor(
 }) {
   final b = battery ?? (MockBatteryReminder()..stubClear());
   final o = offBody ?? (MockOffBody()..stubForget());
+  final d = MockDetection();
+  when(d.forgetStrap).thenAnswer((_) async {});
   return StrapStateCleaner(
     auth: auth,
     kinds: SyncKindsStorage(settings),
     clocks: SyncClocksStorage(settings),
     battery: () => b,
     offBody: () => o,
+    detection: () => d,
   );
 }
 

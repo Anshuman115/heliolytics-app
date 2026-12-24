@@ -33,6 +33,7 @@ import 'package:heliolytics/data/services/strap/alarms/strap_alarm_service.dart'
 import 'package:heliolytics/data/services/strap/af_monitoring/af_monitoring_service.dart';
 import 'package:heliolytics/data/services/strap/hr_alerts/strap_hr_alerts_service.dart';
 import 'package:heliolytics/data/services/strap/off_body/strap_off_body_service.dart';
+import 'package:heliolytics/data/services/strap/profile/strap_profile_service.dart';
 import 'package:heliolytics/data/services/notifications/off_body_notifier.dart';
 import 'package:heliolytics/data/services/strap/wear/wear_transition_log.dart';
 import 'package:heliolytics/data/services/strap/live_hr/live_hr_service.dart';
@@ -59,6 +60,8 @@ import 'package:heliolytics/routes/middlewares/setup_gate_middleware.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/data/services/strap/battery/battery_history_service.dart';
 import 'package:heliolytics/data/services/strap/wear/wear_segments_service.dart';
+import 'package:heliolytics/data/services/strap/workout/strap_detection_service.dart';
+import 'package:heliolytics/data/services/strap/workout/strap_workout_service.dart';
 import 'package:heliolytics/data/services/strap/battery/strap_battery_reminder_service.dart';
 import 'package:heliolytics/data/services/strap/firmware/strap_firmware_service.dart';
 import 'package:heliolytics/data/services/strap/auth/zepp_sign_in_service.dart';
@@ -172,6 +175,7 @@ Future<void> main() async {
         clocks: SyncClocksStorage(settings),
         battery: Get.find<StrapBatteryReminderService>,
         offBody: Get.find<StrapOffBodyService>,
+        detection: Get.find<StrapDetectionService>,
       ),
       onboardingDone: await userProfile.isOnboardingComplete(),
       hasKey: await readHasKeyAtBoot(auth),
@@ -262,6 +266,7 @@ Future<void> main() async {
   Get.put(ServerSignIn(server, deviceName: phone.model), permanent: true);
   Get.put(StrapHrAlertsService(server), permanent: true);
   Get.put(AfMonitoringService(settings, band), permanent: true);
+  Get.put(StrapDetectionService(settings, band), permanent: true);
   Get.put(
     StrapOffBodyService(
       band: band,
@@ -376,9 +381,21 @@ Future<void> main() async {
     ),
     permanent: true,
   );
+  Get.put(
+    StrapProfileService(band: band, profile: profileService, store: settings),
+    permanent: true,
+  );
+  final strapWorkout = Get.put(
+    StrapWorkoutService(
+      band: band,
+      store: settings,
+      recording: recorder.recording,
+    ),
+    permanent: true,
+  );
   // A workout the app was killed in the middle of comes back, and workouts
   // the server never got are sent again.
-  unawaited(recorder.restore());
+  unawaited(recorder.restore().whenComplete(strapWorkout.endOrphans));
   // An edit the server never accepted is sent again, as is the phone copy to
   // a server that has no profile.
   unawaited(profileService.uploadPhoneProfile());
