@@ -98,7 +98,7 @@ void main() {
       }
     });
 
-    test('only uploads and exports get the long time limits', () async {
+    test('reads give up first and uploads last', () async {
       final mocked = _mockDio();
       mocked.dio.options
         ..sendTimeout = const Duration(seconds: 30)
@@ -107,7 +107,8 @@ void main() {
       mocked.dio.interceptors.add(
         InterceptorsWrapper(
           onRequest: (options, handler) {
-            limits[options.uri.path] = options.receiveTimeout;
+            limits['${options.method} ${options.uri.path}'] =
+                options.receiveTimeout;
             handler.resolve(
               Response<dynamic>(
                 requestOptions: options,
@@ -121,6 +122,7 @@ void main() {
       final service = _service(mocked.dio);
 
       await service.getJsonObject('/api/profile');
+      await service.send(await service.buildJsonPut('/api/profile', const {}));
       await service.send(
         await service.buildMultipart(
           '/api/ingest',
@@ -129,8 +131,9 @@ void main() {
         ),
       );
 
-      expect(limits['/api/profile'], const Duration(seconds: 30));
-      expect(limits['/api/ingest'], const Duration(minutes: 2));
+      expect(limits['GET /api/profile'], const Duration(seconds: 10));
+      expect(limits['PUT /api/profile'], const Duration(seconds: 30));
+      expect(limits['POST /api/ingest'], const Duration(minutes: 2));
     });
 
     test('propagates offline errors', () async {

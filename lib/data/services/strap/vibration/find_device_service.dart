@@ -37,6 +37,10 @@ class FindDeviceService {
     var connected = _band.snapshot.value.isConnected;
     _linkWatch = _band.snapshot.listen((state) {
       if (connected && !state.isConnected) _clear();
+      // A new link makes the last failure old news.
+      if (!connected && state.isConnected && !finding.value) {
+        failure.value = null;
+      }
       connected = state.isConnected;
     });
   }
@@ -50,7 +54,7 @@ class FindDeviceService {
   /// a failed start or a dropped link.
   final RxBool finding = false.obs;
 
-  /// The last failure; cleared by the next [start].
+  /// The last failure; cleared by the next [start] or a new link.
   final Rxn<FindDeviceFailure> failure = Rxn<FindDeviceFailure>();
 
   late final StreamSubscription<BandSessionSnapshot> _linkWatch;

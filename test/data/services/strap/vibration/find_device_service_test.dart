@@ -213,6 +213,21 @@ void main() {
     });
   });
 
+  test('a new link clears the failure of an earlier find', () {
+    fakeAsync((async) {
+      final f = _Fixture()..failSend = 0x03;
+      f.service.start();
+      async.flushMicrotasks();
+      f.snapshot.value = const BandSessionSnapshot();
+      async.flushMicrotasks();
+      expect(f.service.failure.value, FindDeviceFailure.startFailed);
+
+      f.snapshot.value = _connected;
+      async.flushMicrotasks();
+      expect(f.service.failure.value, isNull);
+    });
+  });
+
   test('a second start while finding sends nothing more', () {
     fakeAsync((async) {
       final f = _Fixture();

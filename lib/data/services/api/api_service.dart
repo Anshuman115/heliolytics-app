@@ -33,7 +33,7 @@ class ApiService extends GetxService {
   static Dio _defaultDio() =>
       Dio(
           BaseOptions(
-            connectTimeout: const Duration(seconds: 15),
+            connectTimeout: const Duration(seconds: 10),
             receiveTimeout: const Duration(seconds: 30),
             sendTimeout: const Duration(seconds: 30),
           ),
@@ -158,12 +158,16 @@ class ApiService extends GetxService {
   }
 
   /// Uploads and exports move large bodies, so they alone may outlast the 30
-  /// second limits every other call has.
+  /// second limit a write has.
   static const List<String> _bulkRoutes = [
     '/api/ingest',
     '/api/imports',
     '/api/exports',
   ];
+
+  /// How long a read waits for a silent server before the saved copy takes
+  /// its place. The server answers a read well within a second.
+  static const Duration _readLimit = Duration(seconds: 10);
 
   Future<Response<dynamic>> _dispatch(ApiRequest request) async {
     if (demo) {
@@ -196,7 +200,9 @@ class ApiService extends GetxService {
           responseType: ResponseType.plain,
           validateStatus: (_) => true,
           sendTimeout: bulk ? const Duration(minutes: 10) : null,
-          receiveTimeout: bulk ? const Duration(minutes: 2) : null,
+          receiveTimeout: bulk
+              ? const Duration(minutes: 2)
+              : (request.method == 'GET' ? _readLimit : null),
         ),
       );
       if (response.statusCode == 401) server.expire(token);
