@@ -130,6 +130,21 @@ void main() {
     expect(unconfirmed, isEmpty);
   });
 
+  test('the automatic interval leaves the alerts alone', () async {
+    final strap = Strap([
+      [choice(0x01, 0xff, const [0, 1, 0xff]), choice(0x02, 140, highs)],
+      [choice(0x01, 0xff, const [0, 1, 0xff]), choice(0x02, 150, highs)],
+    ]);
+
+    final unconfirmed = await strap.service.setValues({
+      StrapHealthSetting.interval: 0xff,
+      StrapHealthSetting.highAlert: 150,
+    });
+
+    expect(strap.writes, ['05 08 01 00 01 02 10 96']);
+    expect(unconfirmed, isEmpty);
+  });
+
   test('a slow interval wins over alerts saved with it', () async {
     final strap = Strap([
       [

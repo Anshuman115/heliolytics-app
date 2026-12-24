@@ -36,6 +36,9 @@ enum StrapHealthSetting {
 const int strapHrIntervalEveryMinute = 0x01;
 const int strapHrIntervalContinuous = 0xfe;
 
+/// Gadgetbridge calls this automatic; our Reference does not list it.
+const int strapHrIntervalAutomatic = 0xff;
+
 /// What the strap reports for one setting.
 sealed class StrapHealthReading {
   const StrapHealthReading();
@@ -256,10 +259,12 @@ class StrapHealthSettingsService extends GetxService {
     }
   }
 
-  /// Whether the high and low alerts can buzz at [interval].
+  /// Whether the high and low alerts can buzz at [interval]. Automatic is not
+  /// known to stop them, so nothing is turned off for it.
   static bool allowsHrAlerts(int interval) =>
       interval == strapHrIntervalEveryMinute ||
-      interval == strapHrIntervalContinuous;
+      interval == strapHrIntervalContinuous ||
+      interval == strapHrIntervalAutomatic;
 
   /// [requested] and what has to change with it (Reference §4.3).
   Map<StrapHealthSetting, int> _coupled(

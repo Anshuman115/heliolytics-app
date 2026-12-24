@@ -1154,7 +1154,7 @@ class _IntervalSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     final selected = controller.interval.value;
-    // Continuous first, then by minutes; automatic (0xff) sorts last.
+    // Continuous first, then by minutes; automatic sorts last.
     final choices = [...?controller.held.value?.intervalChoices]
       ..sort(
         (a, b) => a == strapHrIntervalContinuous

@@ -76,7 +76,7 @@ abstract final class StrapHrAlertsCopy {
   static String intervalLabel(int interval) => switch (interval) {
     0 => offHero,
     strapHrIntervalContinuous => 'Continuous',
-    0xff => 'Automatic',
+    strapHrIntervalAutomatic => 'Automatic',
     _ => '$interval min',
   };
 
