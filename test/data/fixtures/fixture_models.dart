@@ -8,7 +8,6 @@ import 'package:heliolytics/data/models/backup_zip.dart';
 import 'package:heliolytics/data/models/battery_history.dart';
 import 'package:heliolytics/data/models/wear_segments.dart';
 import 'package:heliolytics/data/models/strap_battery_reminder.dart';
-import 'package:heliolytics/data/models/strap_hr_alerts.dart';
 import 'package:heliolytics/data/models/nudges.dart';
 import 'package:heliolytics/data/models/energy.dart';
 import 'package:heliolytics/data/models/export_job.dart';
@@ -39,10 +38,6 @@ final Map<String, FixtureModel> fixtureModels = {
   'capabilities/strap-actions-background': (
     fromJson: StrapActionsBackground.fromJson,
     toJson: (model) => (model as StrapActionsBackground).toJson(),
-  ),
-  'capabilities/strap-hr-alerts': (
-    fromJson: StrapHrAlerts.fromJson,
-    toJson: (alerts) => (alerts as StrapHrAlerts).toJson(),
   ),
   'live/wear-segments': (
     fromJson: WearSegmentsDay.fromJson,

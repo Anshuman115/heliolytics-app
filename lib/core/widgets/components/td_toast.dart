@@ -37,12 +37,8 @@ class TdToast extends StatelessWidget {
         : (card ? TdSize.fsLabel : TdSize.fsBody);
     return Container(
       padding: EdgeInsets.symmetric(
-        vertical: compact
-            ? TdSize.sp10
-            : (card ? TdSize.sp11 : TdSize.sp12),
-        horizontal: compact
-            ? TdSize.sp15
-            : (card ? TdSize.sp16 : TdSize.sp18),
+        vertical: compact ? TdSize.sp10 : (card ? TdSize.sp11 : TdSize.sp12),
+        horizontal: compact ? TdSize.sp15 : (card ? TdSize.sp16 : TdSize.sp18),
       ),
       decoration: BoxDecoration(
         color: colors.ink,
@@ -60,18 +56,20 @@ class TdToast extends StatelessWidget {
             const SizedBox(width: TdSize.sp8),
           ],
           if (action == null)
-            Text(
-            label,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: fontSize,
-              fontWeight: TdWeight.fwBold,
-              color: colors.bg,
-              height: compact
-                  ? 15 / fontSize
-                  : (card ? 17 / fontSize : 18 / fontSize),
-            ),
-          )
+            Flexible(
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontFamily: TdFont.fontSans,
+                  fontSize: fontSize,
+                  fontWeight: TdWeight.fwBold,
+                  color: colors.bg,
+                  height: compact
+                      ? 15 / fontSize
+                      : (card ? 17 / fontSize : 18 / fontSize),
+                ),
+              ),
+            )
           else ...[
             Expanded(
               child: Text(

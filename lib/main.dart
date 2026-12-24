@@ -31,7 +31,6 @@ import 'package:heliolytics/data/services/phone/phone_settings_service.dart';
 import 'package:heliolytics/data/services/strap/actions/strap_restart_service.dart';
 import 'package:heliolytics/data/services/strap/alarms/strap_alarm_service.dart';
 import 'package:heliolytics/data/services/strap/af_monitoring/af_monitoring_service.dart';
-import 'package:heliolytics/data/services/strap/hr_alerts/strap_hr_alerts_service.dart';
 import 'package:heliolytics/data/services/strap/off_body/strap_off_body_service.dart';
 import 'package:heliolytics/data/services/strap/profile/strap_profile_service.dart';
 import 'package:heliolytics/data/services/notifications/off_body_notifier.dart';
@@ -270,7 +269,6 @@ Future<void> main() async {
   );
   final phone = Get.put(PhoneSettingsService(), permanent: true);
   Get.put(ServerSignIn(server, deviceName: phone.model), permanent: true);
-  Get.put(StrapHrAlertsService(server), permanent: true);
   Get.put(AfMonitoringService(settings, band), permanent: true);
   Get.put(StrapDetectionService(settings, band), permanent: true);
   Get.put(

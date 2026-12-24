@@ -3,11 +3,10 @@ import 'package:flutter/foundation.dart';
 import 'package:heliolytics/core/build_config.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
-/// Screens that only a fixture can fill: HR alerts has no strap protocol yet,
-/// Backup has no phone capabilities outside demo, and the server has no route
-/// yet for the five health pages (WP-41). Remove a page here when it is served.
+/// Screens that only a fixture can fill: Backup has no phone capabilities
+/// outside demo, and the server has no route yet for the five health pages
+/// (WP-41). Remove a page here when it is served.
 const Set<String> _fixtureOnly = {
-  Routes.strapHrAlerts,
   Routes.backup,
   Routes.healthEnergy,
   Routes.healthVo2Max,

@@ -12,7 +12,6 @@ void main() {
   tearDown(() => debugSetRelease(false));
 
   const fixtureOnly = [
-    Routes.strapHrAlerts,
     Routes.backup,
     Routes.healthEnergy,
     Routes.healthVo2Max,
@@ -41,6 +40,7 @@ void main() {
       names,
       containsAll([
         Routes.strapBattery,
+        Routes.strapHrAlerts,
         Routes.manageStrap,
         Routes.strapAlarms,
         Routes.sleepWakeBuzz,

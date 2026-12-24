@@ -4,12 +4,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_toggle.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
-import 'package:heliolytics/data/models/strap_hr_alerts.dart';
 import 'package:heliolytics/modules/strap_hr_alerts/views/strap_hr_alerts_view.dart';
 
 import '../../../core/support/component_harness.dart';
@@ -20,20 +18,25 @@ Future<HrAlertsFixture> _pump(
   WidgetTester tester,
   HrAlertsFixture fixture, {
   TdMode mode = TdMode.light,
+  double textScale = 1,
+  double height = 760,
 }) async {
   fixture.put();
   tester.view.devicePixelRatio = 1;
-  tester.view.physicalSize = const Size(360, 760);
+  tester.view.physicalSize = Size(360, height);
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     MaterialApp(
-      home: SizedBox.fromSize(
-        size: const Size(360, 760),
-        child: themeWithoutMaterial(
-          mode,
-          TdDayState.on,
-          const StrapHrAlertsView(),
-        ),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(
+          context,
+        ).copyWith(textScaler: TextScaler.linear(textScale)),
+        child: child!,
+      ),
+      home: themeWithoutMaterial(
+        mode,
+        TdDayState.on,
+        const StrapHrAlertsView(),
       ),
     ),
   );
@@ -69,7 +72,7 @@ void main() {
 
   testWidgets('both alerts off shows Off and no heart alerts', (tester) async {
     final fixture = HrAlertsFixture(
-      settingsValue: hrAlertsSettings.copyWith(lowBpm: 0, highBpm: 0),
+      values: {interval: 0xfe, highKey: 0, lowKey: 0},
     );
     await _pump(tester, fixture);
     expect(find.text('Off'), findsOneWidget);
@@ -80,9 +83,7 @@ void main() {
     tester,
   ) async {
     final fixture = HrAlertsFixture(
-      settingsValue: hrAlertsSettings.copyWith(
-        measuringInterval: HrMeasuringInterval.every10Min,
-      ),
+      values: {interval: 10, highKey: 150, lowKey: 45},
     );
     await _pump(tester, fixture);
     expect(find.text('Alerts paused'), findsOneWidget);
@@ -90,15 +91,14 @@ void main() {
     expect(find.text('Change'), findsOneWidget);
     expect(find.text('Paused'), findsOneWidget);
     expect(find.text('no buzz'), findsOneWidget);
-    expect(find.text('Every 10 min'), findsWidgets);
+    expect(find.text('10 min'), findsWidgets);
     expect(find.text('Heart rate still logs.'), findsOneWidget);
   });
 
   testWidgets('reading shows skeletons and the reading strap line', (
     tester,
   ) async {
-    final fixture = HrAlertsFixture()
-      ..fetchCompleter = Completer<StrapHrAlerts>();
+    final fixture = HrAlertsFixture()..gate = Completer<void>();
     fixture.put();
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(360, 760);
@@ -120,16 +120,16 @@ void main() {
     expect(find.text('Reading\u2026'), findsOneWidget);
     expect(find.text('Reading strap\u2026'), findsOneWidget);
     expect(find.text('Save to strap'), findsOneWidget);
-    fixture.fetchCompleter!.complete(hrAlertsSettings);
+    fixture.gate!.complete();
     await tester.pumpAndSettle();
   });
 
   testWidgets('read failed shows the banner, missing rows and no answer', (
     tester,
   ) async {
-    await _pump(tester, HrAlertsFixture(readError: StateError('read')));
+    await _pump(tester, HrAlertsFixture()..silent = true);
     expect(find.text("Couldn't read strap"), findsOneWidget);
-    expect(find.text("It didn't answer."), findsOneWidget);
+    expect(find.text('The strap did not answer.'), findsOneWidget);
     expect(find.text('Try again'), findsWidgets);
     expect(find.text('not read'), findsOneWidget);
     expect(find.text('Not read'), findsOneWidget);
@@ -139,8 +139,8 @@ void main() {
   testWidgets('strap offline shows the last read and dims the controls', (
     tester,
   ) async {
-    final fixture = HrAlertsFixture(bandState: unlinked);
-    await _pump(tester, fixture);
+    final fixture = await _pump(tester, HrAlertsFixture());
+    fixture.band.drop();
     // load() stamps the read with the fixture clock; age it by two days.
     fixture.controller.lastReadAt.value = hrAlertsNow.subtract(
       const Duration(days: 2),
@@ -155,33 +155,59 @@ void main() {
 
   testWidgets('saved shows the toast', (tester) async {
     final fixture = await _pump(tester, HrAlertsFixture());
+    await tester.tap(find.byIcon(TdIcons.minus).first);
     await tester.tap(find.text('Save to strap'));
     await tester.pumpAndSettle();
     expect(find.text('Saved to strap'), findsOneWidget);
-    expect(fixture.saves, hasLength(1));
+    expect(fixture.writes, ['05 08 01 00 01 02 10 8c']);
   });
 
-  testWidgets('save failed shows the retry button and toast', (tester) async {
-    final fixture = HrAlertsFixture()..saveError = StateError('save');
-    await _pump(tester, fixture);
+  testWidgets('save failed shows the reason and retry sends again', (
+    tester,
+  ) async {
+    final fixture = await _pump(tester, HrAlertsFixture()..refuses = true);
+    await tester.tap(find.byIcon(TdIcons.minus).first);
     await tester.tap(find.text('Save to strap'));
     await tester.pumpAndSettle();
     expect(find.text('Retry save'), findsOneWidget);
-    expect(find.text("Strap didn't accept it"), findsOneWidget);
+    expect(find.text('The strap did not accept the change.'), findsOneWidget);
 
-    fixture.saveError = null;
+    fixture.refuses = false;
     await tester.tap(find.text('Retry save'));
     await tester.pumpAndSettle();
     expect(find.text('Saved to strap'), findsOneWidget);
-    expect(fixture.saves, hasLength(2));
+    expect(fixture.writes, hasLength(2));
   });
 
-  testWidgets('the measuring sheet picks an interval and closes', (
+  testWidgets('a value not confirmed shows what the strap holds', (
     tester,
   ) async {
+    await _pump(
+      tester,
+      HrAlertsFixture(values: {interval: 0xfe, highKey: 140, lowKey: 45})
+        ..ignored.add(highKey),
+    );
+    await tester.tap(find.byIcon(TdIcons.plus).first);
+    await tester.tap(find.text('Save to strap'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('150 sent, strap holds 140'), findsOneWidget);
+    expect(find.text('45\u2013140'), findsOneWidget);
+    expect(find.text('140'), findsOneWidget);
+    expect(find.text('Retry save'), findsOneWidget);
+  });
+
+  testWidgets('the measuring sheet lists the strap choices', (tester) async {
     final fixture = await _pump(tester, HrAlertsFixture());
+    fixture.choices[interval] = [0x00, 0x01, 0x0f, 0xfe, 0xff];
     await tester.tap(find.text('Measuring'));
     await tester.pumpAndSettle();
+    fixture.push();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Measuring'));
+    await tester.pumpAndSettle();
+
     expect(find.text('MEASURING'), findsOneWidget);
     expect(
       DefaultTextStyle.of(
@@ -189,45 +215,75 @@ void main() {
       ).style.decoration,
       anyOf(isNull, TextDecoration.none),
     );
-    expect(find.text('Every 30 min'), findsOneWidget);
-    expect(find.text('Slower saves battery.'), findsOneWidget);
-    expect(find.text('Done'), findsOneWidget);
-    await tester.tap(find.text('Every 30 min'));
+    expect(find.text('1 min'), findsOneWidget);
+    expect(find.text('15 min'), findsOneWidget);
+    expect(find.text('Automatic'), findsOneWidget);
+    expect(find.text('5 min'), findsNothing);
+    await tester.tap(find.text('15 min'));
     await tester.pumpAndSettle();
-    expect(fixture.controller.interval.value, HrMeasuringInterval.every30Min);
+    expect(fixture.controller.measuring, 15);
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
     expect(find.text('MEASURING'), findsNothing);
-    expect(find.text('Every 30 min'), findsWidgets);
+    expect(find.text('15 min'), findsOneWidget);
   });
 
-  testWidgets('steppers step once per tap and the save is guarded', (
-    tester,
-  ) async {
-    final fixture = HrAlertsFixture();
-    await _pump(tester, fixture);
-    // High stepper plus: the first plus, beside 150.
-    final pluses = find.byIcon(TdIcons.plus);
-    expect(pluses, findsWidgets);
-    await tester.tap(pluses.first);
-    await tester.pumpAndSettle();
-    expect(fixture.controller.highBpm.value, 151);
-    // Save twice fast: the second tap while busy does nothing.
-    final gate = Completer<void>();
-    fixture.saveGate = gate;
-    when(() => fixture.hrAlerts.save(any())).thenAnswer((call) async {
-      final draft = call.positionalArguments.first as StrapHrAlerts;
-      fixture.saves.add(draft);
-      await gate.future;
-      return draft;
-    });
-    await tester.tap(find.text('Save to strap'));
-    await tester.pump();
-    expect(find.text('Saving\u2026'), findsOneWidget);
-    gate.complete();
-    await tester.pumpAndSettle();
-    expect(fixture.saves.where((s) => s.highBpm == 151), hasLength(1));
+  testWidgets('only reported settings are drawn', (tester) async {
+    await _pump(tester, HrAlertsFixture(values: {lowKey: 45}));
+
+    expect(find.text('Low alert'), findsOneWidget);
+    expect(find.text('buzz below'), findsOneWidget);
+    expect(find.text('High alert'), findsNothing);
+    expect(find.text('Measuring'), findsNothing);
+    expect(find.text('High stress'), findsNothing);
   });
+
+  testWidgets('high stress writes at once and shows sending', (tester) async {
+    final fixture = await _pump(
+      tester,
+      HrAlertsFixture(values: {highKey: 150, stressBuzzKey: 0}),
+    );
+    final toggle = find.byWidgetPredicate(
+      (w) => w is TdToggle && w.label == 'High stress',
+    );
+    fixture.gate = Completer<void>();
+    await tester.ensureVisible(toggle);
+    await tester.tap(toggle);
+    await tester.pump();
+    expect(find.byIcon(TdIcons.loader), findsOneWidget);
+    await tester.tap(toggle);
+    fixture.gate!.complete();
+    await tester.pumpAndSettle();
+
+    expect(fixture.writes, ['05 08 01 00 01 14 0b 01']);
+    expect(tester.widget<TdToggle>(toggle).value, isTrue);
+  });
+
+  for (final mode in TdMode.values) {
+    testWidgets('the largest text size fits 360 dp, ${mode.name}', (
+      tester,
+    ) async {
+      final fixture = await _pump(
+        tester,
+        HrAlertsFixture(
+          values: {interval: 0xfe, highKey: 150, lowKey: 45, stressBuzzKey: 1},
+        )..locked.add(highKey),
+        mode: mode,
+        textScale: 2,
+      );
+      expect(tester.takeException(), isNull);
+      fixture.controller.stepHigh(-1);
+      unawaited(fixture.controller.save());
+      await tester.pumpAndSettle();
+      expect(
+        find.text('The strap does not allow changing this.'),
+        findsOneWidget,
+      );
+      fixture.controller.openInterval();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('toggles turn each alert off and on', (tester) async {
     final fixture = await _pump(tester, HrAlertsFixture());
@@ -236,21 +292,17 @@ void main() {
     expect(toggles, findsNWidgets(3));
     await tester.tap(toggles.first);
     await tester.pumpAndSettle();
-    expect(fixture.controller.highBpm.value, 0);
+    expect(fixture.controller.high, 0);
     await tester.tap(toggles.first);
     await tester.pumpAndSettle();
-    expect(fixture.controller.highBpm.value, 200);
+    expect(fixture.controller.high, 200);
   });
 
   group('irregular rhythm row', () {
     bool switchOn(WidgetTester tester) => tester
         .widget<TdToggle>(
-          find.descendant(
-            of: find.ancestor(
-              of: find.text('Irregular rhythm monitoring'),
-              matching: find.byType(Row),
-            ),
-            matching: find.byType(TdToggle),
+          find.byWidgetPredicate(
+            (w) => w is TdToggle && w.label == 'Irregular rhythm monitoring',
           ),
         )
         .value;

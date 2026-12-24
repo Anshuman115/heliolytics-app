@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -9,7 +10,7 @@ import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
-import 'package:heliolytics/data/models/strap_hr_alerts.dart';
+import 'package:heliolytics/data/services/strap/health_config/strap_health_settings_service.dart';
 import 'package:heliolytics/modules/strap/views/strap_header.dart';
 import 'package:heliolytics/modules/strap_hr_alerts/controllers/strap_hr_alerts_controller.dart';
 import 'package:heliolytics/modules/strap_hr_alerts/views/strap_hr_alerts_copy.dart';
@@ -24,6 +25,7 @@ class StrapHrAlertsView extends GetView<StrapHrAlertsController> {
     StrapHrAlertsPageState.intervalTooSparse,
     StrapHrAlertsPageState.readFailed,
     StrapHrAlertsPageState.strapOffline,
+    StrapHrAlertsPageState.notConfirmed,
   };
 
   @override
@@ -31,6 +33,28 @@ class StrapHrAlertsView extends GetView<StrapHrAlertsController> {
     return Obx(() {
       final state = controller.state;
       final sheet = controller.intervalSheetOpen.value;
+      final unread =
+          state == StrapHrAlertsPageState.reading ||
+          state == StrapHrAlertsPageState.readFailed;
+      // Every other state has a read behind it.
+      final read = controller.held.value ?? const HrStrapSettings();
+      final notHeld = controller.unconfirmed.value;
+      final stressNotHeld = controller.stressUnconfirmed.value;
+      final failure = switch (state) {
+        StrapHrAlertsPageState.saveFailed =>
+          controller.saveError.value ?? StrapHrAlertsCopy.saveFailedToast,
+        StrapHrAlertsPageState.notConfirmed => StrapHrAlertsCopy.notConfirmed(
+          notHeld!,
+        ),
+        StrapHrAlertsPageState.saved => null,
+        _ when stressNotHeld != null => StrapHrAlertsCopy.notConfirmed(
+          stressNotHeld,
+        ),
+        _ when controller.stressFailed.value =>
+          controller.stressError.value ?? StrapHrAlertsCopy.saveFailedToast,
+        _ when controller.afFailed.value => StrapHrAlertsCopy.saveFailedToast,
+        _ => null,
+      };
       // The sheets sit outside TdScreen's Scaffold: the Material gives their text the theme's style instead of the debug underline.
       return Material(
         type: MaterialType.transparency,
@@ -49,7 +73,9 @@ class StrapHrAlertsView extends GetView<StrapHrAlertsController> {
                       TdBanner(
                         icon: TdIcons.refreshCw,
                         title: StrapHrAlertsCopy.couldNotRead,
-                        subtitle: StrapHrAlertsCopy.didNotAnswer,
+                        subtitle:
+                            controller.readError.value ??
+                            StrapHrAlertsCopy.didNotAnswer,
                         actionLabel: StrapHrAlertsCopy.tryAgain,
                         onAction: controller.load,
                       ),
@@ -78,15 +104,19 @@ class StrapHrAlertsView extends GetView<StrapHrAlertsController> {
                             : StrapHrAlertsCopy.connect,
                         onAction: () => unawaited(controller.connect()),
                       ),
-                    _Hero(controller: controller, state: state),
-                    _BandCard(controller: controller, state: state),
-                    _ThresholdsCard(controller: controller, state: state),
-                    if (state != StrapHrAlertsPageState.reading &&
-                        state != StrapHrAlertsPageState.readFailed)
-                      _MeasuringCard(controller: controller, state: state),
-                    if (state != StrapHrAlertsPageState.reading &&
-                        state != StrapHrAlertsPageState.readFailed)
+                    if (unread || read.hasAlerts) ...[
+                      _Hero(controller: controller, state: state),
+                      if (unread || controller.band != null)
+                        _BandCard(controller: controller, state: state),
+                      _ThresholdsCard(controller: controller, state: state),
+                    ],
+                    if (!unread) ...[
+                      if (read.interval != null)
+                        _MeasuringCard(controller: controller, state: state),
                       _IrregularRhythmCard(controller: controller),
+                      if (read.stressBuzz != null)
+                        _HighStressCard(controller: controller, state: state),
+                    ],
                     const Spacer(),
                     if (state == StrapHrAlertsPageState.reading) ...[
                       const _LoadingDots(),
@@ -94,16 +124,18 @@ class StrapHrAlertsView extends GetView<StrapHrAlertsController> {
                       const _FinePrint(StrapHrAlertsCopy.readingStrap),
                       _actions(state),
                     ] else if (state == StrapHrAlertsPageState.readFailed) ...[
-                      const Center(
-                        child: TdHandNote(
-                          StrapHrAlertsCopy.noAnswer,
-                          size: TdHandNoteSize.h2,
+                      if (controller.strapConnected)
+                        const Center(
+                          child: TdHandNote(
+                            StrapHrAlertsCopy.noAnswer,
+                            size: TdHandNoteSize.h2,
+                          ),
                         ),
-                      ),
                       _actions(state),
                     ] else ...[
-                      _finePrint(state),
-                      _actions(state),
+                      if (read.hasAlerts) _finePrint(state),
+                      if (read.hasAlerts || read.interval != null)
+                        _actions(state),
                     ],
                   ],
                 ),
@@ -126,31 +158,16 @@ class StrapHrAlertsView extends GetView<StrapHrAlertsController> {
                     ),
                   ),
                 ),
-              if (controller.afFailed.value &&
-                  state != StrapHrAlertsPageState.saveFailed)
-                const Positioned(
+              if (failure != null)
+                Positioned(
                   left: TdSize.sp16 + TdSize.sp20,
                   right: TdSize.sp16 + TdSize.sp20,
                   bottom: 78,
-                  child: SizedBox(
-                    height: 46,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 46),
                     child: TdToast(
                       icon: TdIcons.triangleAlert,
-                      label: StrapHrAlertsCopy.saveFailedToast,
-                      size: TdToastSize.card,
-                    ),
-                  ),
-                ),
-              if (state == StrapHrAlertsPageState.saveFailed)
-                const Positioned(
-                  left: TdSize.sp16 + TdSize.sp20,
-                  right: TdSize.sp16 + TdSize.sp20,
-                  bottom: 78,
-                  child: SizedBox(
-                    height: 46,
-                    child: TdToast(
-                      icon: TdIcons.triangleAlert,
-                      label: StrapHrAlertsCopy.saveFailedToast,
+                      label: failure,
                       size: TdToastSize.card,
                     ),
                   ),
@@ -164,7 +181,7 @@ class StrapHrAlertsView extends GetView<StrapHrAlertsController> {
 
   Widget _finePrint(StrapHrAlertsPageState state) {
     final text = switch (state) {
-      StrapHrAlertsPageState.intervalTooSparse =>
+      StrapHrAlertsPageState.intervalTooSparse when controller.measuring > 0 =>
         StrapHrAlertsCopy.heartRateStillLogs,
       StrapHrAlertsPageState.strapOffline => StrapHrAlertsCopy.connectToChange,
       _ => StrapHrAlertsCopy.alertsNeed,
@@ -188,7 +205,8 @@ class StrapHrAlertsView extends GetView<StrapHrAlertsController> {
         disabled: true,
       );
     }
-    if (state == StrapHrAlertsPageState.saveFailed) {
+    if (state == StrapHrAlertsPageState.saveFailed ||
+        state == StrapHrAlertsPageState.notConfirmed) {
       return TdButton(
         label: StrapHrAlertsCopy.retrySave,
         icon: TdIcons.refreshCw,
@@ -250,28 +268,24 @@ class _Hero extends StatelessWidget {
     final colors = context.td;
     final reading = state == StrapHrAlertsPageState.reading;
     final failed = state == StrapHrAlertsPageState.readFailed;
-    final off = state == StrapHrAlertsPageState.off;
-    final paused = state == StrapHrAlertsPageState.intervalTooSparse;
+    final low = controller.low;
+    final high = controller.high;
     final offline = state == StrapHrAlertsPageState.strapOffline;
+    final off = !reading && !failed && low == 0 && high == 0;
+    final paused =
+        !reading && !failed && !offline && !off && !controller.alertsCanBuzz;
     final muted = off || paused || offline;
+    final value = low == 0
+        ? '$high'
+        : high == 0
+        ? '$low'
+        : StrapHrAlertsCopy.band(low, high);
     final (
       String hero,
       String chip,
       IconData chipIcon,
       PillTone chipTone,
     ) = switch (state) {
-      StrapHrAlertsPageState.off => (
-        StrapHrAlertsCopy.offHero,
-        StrapHrAlertsCopy.noHeartAlerts,
-        TdIcons.heartOff,
-        PillTone.well,
-      ),
-      StrapHrAlertsPageState.intervalTooSparse => (
-        StrapHrAlertsCopy.pausedHero,
-        StrapHrAlertsCopy.noBuzz,
-        TdIcons.heartOff,
-        PillTone.well,
-      ),
       StrapHrAlertsPageState.readFailed => (
         '',
         StrapHrAlertsCopy.notReadChip,
@@ -279,20 +293,30 @@ class _Hero extends StatelessWidget {
         PillTone.well,
       ),
       StrapHrAlertsPageState.strapOffline => (
-        StrapHrAlertsCopy.band(
-          controller.lowBpm.value,
-          controller.highBpm.value,
-        ),
+        off ? StrapHrAlertsCopy.offHero : value,
         StrapHrAlertsCopy.lastRead,
         TdIcons.heartPulse,
         PillTone.well,
       ),
+      _ when off => (
+        StrapHrAlertsCopy.offHero,
+        StrapHrAlertsCopy.noHeartAlerts,
+        TdIcons.heartOff,
+        PillTone.well,
+      ),
+      _ when paused => (
+        StrapHrAlertsCopy.pausedHero,
+        StrapHrAlertsCopy.noBuzz,
+        TdIcons.heartOff,
+        PillTone.well,
+      ),
       _ => (
-        StrapHrAlertsCopy.band(
-          controller.lowBpm.value,
-          controller.highBpm.value,
-        ),
-        StrapHrAlertsCopy.buzzOutsideBand,
+        value,
+        low == 0
+            ? StrapHrAlertsCopy.buzzAbove
+            : high == 0
+            ? StrapHrAlertsCopy.buzzBelow
+            : StrapHrAlertsCopy.buzzOutsideBand,
         TdIcons.heartPulse,
         PillTone.accent,
       ),
@@ -338,15 +362,16 @@ class _Hero extends StatelessWidget {
         ] else ...[
           SizedBox(
             height: heroSize,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              spacing: TdSize.sp8,
-              children: [
-                Flexible(
-                  child: Text(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                spacing: TdSize.sp8,
+                children: [
+                  Text(
                     hero,
                     maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontFamily: TdFont.fontSans,
                       fontSize: heroSize,
@@ -356,28 +381,29 @@ class _Hero extends StatelessWidget {
                       height: 1,
                     ),
                   ),
-                ),
-                if (!off && !paused)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: TdSize.sp8),
-                    child: Text(
-                      StrapHrAlertsCopy.bpm,
-                      style: TextStyle(
-                        fontFamily: TdFont.fontSans,
-                        fontSize: TdSize.fsTitle,
-                        fontWeight: TdWeight.fwBold,
-                        color: colors.mut,
-                        height: 22 / TdSize.fsTitle,
+                  if (!off && !paused)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: TdSize.sp8),
+                      child: Text(
+                        StrapHrAlertsCopy.bpm,
+                        style: TextStyle(
+                          fontFamily: TdFont.fontSans,
+                          fontSize: TdSize.fsTitle,
+                          fontWeight: TdWeight.fwBold,
+                          color: colors.mut,
+                          height: 22 / TdSize.fsTitle,
+                        ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
-          SizedBox(
-            height: 29,
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 29),
             child: Align(
               alignment: Alignment.centerLeft,
+              heightFactor: 1,
               child: TdPill(
                 label: chip,
                 icon: chipIcon,
@@ -405,15 +431,15 @@ class _BandCard extends StatelessWidget {
     final reading = state == StrapHrAlertsPageState.reading;
     final failed = state == StrapHrAlertsPageState.readFailed;
     final offline = state == StrapHrAlertsPageState.strapOffline;
+    final low = controller.low;
+    final high = controller.high;
     final hasBand =
-        state != StrapHrAlertsPageState.off &&
         state != StrapHrAlertsPageState.intervalTooSparse &&
         !reading &&
         !failed &&
-        controller.lowBpm.value > 0 &&
-        controller.highBpm.value > 0;
-    final min = controller.bandMin;
-    final max = controller.bandMax;
+        low > 0 &&
+        high > 0;
+    final (min, max) = controller.band ?? (0, 0);
     return TdCard(
       padding: const EdgeInsets.fromLTRB(
         TdSize.sp20,
@@ -455,8 +481,8 @@ class _BandCard extends StatelessWidget {
             _BandTrack(
               min: min,
               max: max,
-              low: controller.lowBpm.value,
-              high: controller.highBpm.value,
+              low: low,
+              high: high,
               showBand: hasBand,
               offline: offline,
             ),
@@ -602,6 +628,7 @@ class _ThresholdsCard extends StatelessWidget {
     final reading = state == StrapHrAlertsPageState.reading;
     final failed = state == StrapHrAlertsPageState.readFailed;
     final offline = state == StrapHrAlertsPageState.strapOffline;
+    final read = controller.held.value ?? const HrStrapSettings();
     return TdCard(
       padding: const EdgeInsets.fromLTRB(
         TdSize.sp20,
@@ -626,27 +653,33 @@ class _ThresholdsCard extends StatelessWidget {
               child: _MissingBlock(),
             ),
           ] else ...[
-            _AlertBlock(
-              controller: controller,
-              state: state,
-              high: true,
-              value: controller.highBpm.value,
-              enabled: controller.highBpm.value > 0,
-              dimmed: offline,
-              onToggle: offline ? null : (on) => controller.setHighEnabled(on),
-              onStep: offline ? null : controller.stepHigh,
-            ),
-            _AlertBlock(
-              controller: controller,
-              state: state,
-              high: false,
-              topPad: TdSize.sp12,
-              value: controller.lowBpm.value,
-              enabled: controller.lowBpm.value > 0,
-              dimmed: offline,
-              onToggle: offline ? null : (on) => controller.setLowEnabled(on),
-              onStep: offline ? null : controller.stepLow,
-            ),
+            if (read.high != null)
+              _AlertBlock(
+                state: state,
+                high: true,
+                value: controller.high,
+                canStep: read.highChoices.isNotEmpty,
+                dimmed: offline,
+                onToggle:
+                    offline || controller.high == 0 && read.highChoices.isEmpty
+                    ? null
+                    : controller.setHighEnabled,
+                onStep: offline ? null : controller.stepHigh,
+              ),
+            if (read.low != null)
+              _AlertBlock(
+                state: state,
+                high: false,
+                topPad: read.high == null ? 0 : TdSize.sp12,
+                value: controller.low,
+                canStep: read.lowChoices.isNotEmpty,
+                dimmed: offline,
+                onToggle:
+                    offline || controller.low == 0 && read.lowChoices.isEmpty
+                    ? null
+                    : controller.setLowEnabled,
+                onStep: offline ? null : controller.stepLow,
+              ),
           ],
         ],
       ),
@@ -657,22 +690,20 @@ class _ThresholdsCard extends StatelessWidget {
 /// One threshold block: its head with a switch, then its stepper.
 class _AlertBlock extends StatelessWidget {
   const _AlertBlock({
-    required this.controller,
     required this.state,
     required this.high,
     required this.value,
-    required this.enabled,
+    required this.canStep,
     required this.dimmed,
     required this.onToggle,
     required this.onStep,
     this.topPad = 0,
   });
 
-  final StrapHrAlertsController controller;
   final StrapHrAlertsPageState state;
   final bool high;
   final int value;
-  final bool enabled;
+  final bool canStep;
   final bool dimmed;
   final ValueChanged<bool>? onToggle;
   final void Function(int direction)? onStep;
@@ -715,12 +746,15 @@ class _AlertBlock extends StatelessWidget {
                   label: high
                       ? StrapHrAlertsCopy.highAlert
                       : StrapHrAlertsCopy.lowAlert,
-                  value: enabled,
+                  value: value > 0,
                   onChanged: onToggle,
                 ),
               ],
             ),
-            Row(
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              runSpacing: TdSize.sp8,
               children: [
                 Text(
                   high ? StrapHrAlertsCopy.above : StrapHrAlertsCopy.below,
@@ -732,10 +766,9 @@ class _AlertBlock extends StatelessWidget {
                     height: 15 / TdSize.fsSm,
                   ),
                 ),
-                const Spacer(),
                 _Stepper(
                   value: value,
-                  enabled: enabled && onStep != null,
+                  enabled: value > 0 && canStep && onStep != null,
                   dimmed: bothOff,
                   onStep: onStep ?? (_) {},
                 ),
@@ -766,6 +799,7 @@ class _Stepper extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     return Row(
+      mainAxisSize: MainAxisSize.min,
       spacing: TdSize.sp10,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -778,13 +812,13 @@ class _Stepper extends StatelessWidget {
         ),
         SizedBox(
           width: 78,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            spacing: TdSize.sp3,
-            children: [
-              Flexible(
-                child: Text(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              spacing: TdSize.sp3,
+              children: [
+                Text(
                   '$value',
                   maxLines: 1,
                   style: TextStyle(
@@ -796,18 +830,18 @@ class _Stepper extends StatelessWidget {
                     height: 1,
                   ),
                 ),
-              ),
-              Text(
-                StrapHrAlertsCopy.bpm,
-                style: TextStyle(
-                  fontFamily: TdFont.fontSans,
-                  fontSize: TdSize.fsCaption,
-                  fontWeight: TdWeight.fwRegular,
-                  color: colors.mut,
-                  height: 14 / TdSize.fsCaption,
+                Text(
+                  StrapHrAlertsCopy.bpm,
+                  style: TextStyle(
+                    fontFamily: TdFont.fontSans,
+                    fontSize: TdSize.fsCaption,
+                    fontWeight: TdWeight.fwRegular,
+                    color: colors.mut,
+                    height: 14 / TdSize.fsCaption,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
         TdStepper(
@@ -833,9 +867,8 @@ class _MeasuringCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     final offline = state == StrapHrAlertsPageState.strapOffline;
-    final sparse = state == StrapHrAlertsPageState.intervalTooSparse;
-    final interval = controller.interval.value;
-    final sparsePill = sparse || !interval.alertsOn;
+    final interval = controller.measuring;
+    final sparsePill = !controller.alertsCanBuzz;
     return Opacity(
       opacity: offline ? 0.45 : 1,
       child: TdTap(
@@ -849,20 +882,29 @@ class _MeasuringCard extends StatelessWidget {
             spacing: TdSize.sp10,
             children: [
               Icon(TdIcons.timer, size: 20, color: colors.acx),
-              Text(
-                StrapHrAlertsCopy.measuring,
-                style: TextStyle(
-                  fontFamily: TdFont.fontSans,
-                  fontSize: TdSize.fsBodyLg,
-                  fontWeight: TdWeight.fwBold,
-                  color: colors.ink,
-                  height: 19 / TdSize.fsBodyLg,
+              Expanded(
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: TdSize.sp10,
+                  runSpacing: TdSize.sp6,
+                  children: [
+                    Text(
+                      StrapHrAlertsCopy.measuring,
+                      style: TextStyle(
+                        fontFamily: TdFont.fontSans,
+                        fontSize: TdSize.fsBodyLg,
+                        fontWeight: TdWeight.fwBold,
+                        color: colors.ink,
+                        height: 19 / TdSize.fsBodyLg,
+                      ),
+                    ),
+                    TdPill(
+                      label: StrapHrAlertsCopy.intervalLabel(interval),
+                      tone: sparsePill ? PillTone.accent : PillTone.well,
+                    ),
+                  ],
                 ),
-              ),
-              const Spacer(),
-              TdPill(
-                label: StrapHrAlertsCopy.intervalLabel(interval),
-                tone: sparsePill ? PillTone.accent : PillTone.well,
               ),
               Icon(TdIcons.chevronRight, size: 16, color: colors.mut),
             ],
@@ -873,20 +915,65 @@ class _MeasuringCard extends StatelessWidget {
   }
 }
 
-/// The irregular rhythm switch under the measuring row. While a write runs
-/// the switch is dimmed with the loader beside it and taps do nothing.
+/// The irregular rhythm switch under the measuring row.
 class _IrregularRhythmCard extends StatelessWidget {
   const _IrregularRhythmCard({required this.controller});
 
   final StrapHrAlertsController controller;
 
   @override
-  Widget build(BuildContext context) => Obx(() => _card(context));
+  Widget build(BuildContext context) => Obx(
+    () => _SwitchCard(
+      label: StrapHrAlertsCopy.irregularRhythm,
+      value: controller.afOn,
+      sending: controller.afRowState == AfRowState.sending,
+      onToggle: () => unawaited(controller.toggleAf()),
+    ),
+  );
+}
 
-  Widget _card(BuildContext context) {
+/// The high stress buzz switch; drawn when the strap reports it.
+class _HighStressCard extends StatelessWidget {
+  const _HighStressCard({required this.controller, required this.state});
+
+  final StrapHrAlertsController controller;
+  final StrapHrAlertsPageState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final offline = state == StrapHrAlertsPageState.strapOffline;
+    return Obx(
+      () => Opacity(
+        opacity: offline ? 0.45 : 1,
+        child: _SwitchCard(
+          label: StrapHrAlertsCopy.highStress,
+          value: controller.held.value?.stressBuzz ?? false,
+          sending: controller.stressSending.value,
+          onToggle: offline ? null : () => unawaited(controller.toggleStress()),
+        ),
+      ),
+    );
+  }
+}
+
+/// A switch that writes at once. While a write runs the switch is dimmed with
+/// the loader beside it and taps do nothing.
+class _SwitchCard extends StatelessWidget {
+  const _SwitchCard({
+    required this.label,
+    required this.value,
+    required this.sending,
+    required this.onToggle,
+  });
+
+  final String label;
+  final bool value;
+  final bool sending;
+  final VoidCallback? onToggle;
+
+  @override
+  Widget build(BuildContext context) {
     final colors = context.td;
-    final row = controller.afRowState;
-    final sending = row == AfRowState.sending;
     return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp6,
@@ -900,9 +987,7 @@ class _IrregularRhythmCard extends StatelessWidget {
             Icon(TdIcons.vibrate, size: 20, color: colors.acx),
             Expanded(
               child: Text(
-                StrapHrAlertsCopy.irregularRhythm,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                label,
                 style: TextStyle(
                   fontFamily: TdFont.fontSans,
                   fontSize: TdSize.fsBodyLg,
@@ -919,11 +1004,11 @@ class _IrregularRhythmCard extends StatelessWidget {
             Opacity(
               opacity: sending ? 0.45 : 1,
               child: TdToggle(
-                label: StrapHrAlertsCopy.irregularRhythm,
-                value: controller.afOn,
-                onChanged: sending
+                label: label,
+                value: value,
+                onChanged: sending || onToggle == null
                     ? null
-                    : (_) => unawaited(controller.toggleAf()),
+                    : (_) => onToggle!(),
               ),
             ),
           ],
@@ -1069,6 +1154,15 @@ class _IntervalSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     final selected = controller.interval.value;
+    // Continuous first, then by minutes; automatic (0xff) sorts last.
+    final choices = [...?controller.held.value?.intervalChoices]
+      ..sort(
+        (a, b) => a == strapHrIntervalContinuous
+            ? -1
+            : b == strapHrIntervalContinuous
+            ? 1
+            : a.compareTo(b),
+      );
     return PopScope(
       canPop: false,
       child: Stack(
@@ -1086,7 +1180,10 @@ class _IntervalSheet extends StatelessWidget {
             alignment: Alignment.bottomCenter,
             child: Container(
               width: double.infinity,
-              height: 440,
+              constraints: BoxConstraints(
+                minHeight: 440,
+                maxHeight: max(440, MediaQuery.sizeOf(context).height * 0.9),
+              ),
               padding: const EdgeInsets.fromLTRB(
                 TdSize.sp22,
                 TdSize.sp12,
@@ -1100,6 +1197,7 @@ class _IntervalSheet extends StatelessWidget {
                 ),
               ),
               child: Column(
+                mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: TdSize.sp12,
                 children: [
@@ -1125,16 +1223,20 @@ class _IntervalSheet extends StatelessWidget {
                       ),
                     ],
                   ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (final option in HrMeasuringInterval.values)
-                        _IntervalOption(
-                          interval: option,
-                          selected: option == selected,
-                          onTap: () => controller.pickInterval(option),
-                        ),
-                    ],
+                  Flexible(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (final option in choices)
+                            _IntervalOption(
+                              interval: option,
+                              selected: option == selected,
+                              onTap: () => controller.pickInterval(option),
+                            ),
+                        ],
+                      ),
+                    ),
                   ),
                   Row(
                     spacing: TdSize.sp8,
@@ -1176,19 +1278,19 @@ class _IntervalOption extends StatelessWidget {
     required this.onTap,
   });
 
-  final HrMeasuringInterval interval;
+  final int interval;
   final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    final on = interval.alertsOn;
+    final on = StrapHealthSettingsService.allowsHrAlerts(interval);
     return TdTap(
       selected: selected,
       onTap: onTap,
-      child: SizedBox(
-        height: 48,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
         child: Row(
           spacing: TdSize.sp12,
           children: [
@@ -1207,17 +1309,18 @@ class _IntervalOption extends StatelessWidget {
                   ? Icon(TdIcons.check, size: 13, color: colors.onac)
                   : null,
             ),
-            Text(
-              StrapHrAlertsCopy.intervalLabel(interval),
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsTitleSm,
-                fontWeight: selected ? TdWeight.fwBold : TdWeight.fwMedium,
-                color: colors.ink,
-                height: 20 / TdSize.fsTitleSm,
+            Expanded(
+              child: Text(
+                StrapHrAlertsCopy.intervalLabel(interval),
+                style: TextStyle(
+                  fontFamily: TdFont.fontSans,
+                  fontSize: TdSize.fsTitleSm,
+                  fontWeight: selected ? TdWeight.fwBold : TdWeight.fwMedium,
+                  color: colors.ink,
+                  height: 20 / TdSize.fsTitleSm,
+                ),
               ),
             ),
-            const Spacer(),
             Text(
               on ? StrapHrAlertsCopy.alertsOn : StrapHrAlertsCopy.noAlerts,
               style: TextStyle(

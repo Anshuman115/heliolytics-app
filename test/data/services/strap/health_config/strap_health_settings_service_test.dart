@@ -130,6 +130,45 @@ void main() {
     expect(unconfirmed, isEmpty);
   });
 
+  test('a slow interval wins over alerts saved with it', () async {
+    final strap = Strap([
+      [
+        choice(0x01, 0xfe, intervals),
+        choice(0x02, 140, highs),
+        choice(0x03, 40, lows),
+      ],
+      [
+        choice(0x01, 5, intervals),
+        choice(0x02, 0, highs),
+        choice(0x03, 0, lows),
+      ],
+    ]);
+
+    final unconfirmed = await strap.service.setValues({
+      StrapHealthSetting.highAlert: 150,
+      StrapHealthSetting.interval: 5,
+    });
+
+    expect(strap.writes, ['05 08 01 00 03 01 10 05 02 10 00 03 10 00']);
+    expect(unconfirmed, isEmpty);
+  });
+
+  test('several settings go in one message, keys ascending', () async {
+    final strap = Strap([
+      [choice(0x02, 140, highs), choice(0x03, 40, lows)],
+      [choice(0x02, 150, highs), choice(0x03, 40, lows)],
+    ]);
+
+    final unconfirmed = await strap.service.setValues({
+      StrapHealthSetting.lowAlert: 50,
+      StrapHealthSetting.highAlert: 150,
+    });
+
+    expect(strap.writes, ['05 08 01 00 02 02 10 96 03 10 32']);
+    expect(unconfirmed.single.setting, StrapHealthSetting.lowAlert);
+    expect(unconfirmed.single.actual, 40);
+  });
+
   test('turning measurement off disables a reported alert only', () async {
     final strap = Strap([
       [choice(0x01, 1, intervals), choice(0x02, 150, highs)],

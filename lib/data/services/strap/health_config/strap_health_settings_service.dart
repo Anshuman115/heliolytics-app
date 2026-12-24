@@ -124,9 +124,10 @@ class StrapHealthSettingsService extends GetxService {
   Future<List<StrapHealthUnconfirmed>> setSwitch(
     StrapHealthSetting setting,
     bool on,
-  ) => _change(setting, (entry) {
-    if (entry.type == strapHealthTypeBool) return on ? 1 : 0;
-    if (!on) return 0;
+  ) => _change((before) {
+    final entry = _reported(before, setting);
+    if (entry.type == strapHealthTypeBool) return {setting: on ? 1 : 0};
+    if (!on) return {setting: 0};
     final offered = _choices(entry);
     final value = switch (setting) {
       StrapHealthSetting.highAlert => offered.lastOrNull,
@@ -136,47 +137,63 @@ class StrapHealthSettingsService extends GetxService {
     if (value == null) {
       throw const StrapHealthSettingsFailure('Choose a value to turn this on.');
     }
-    return value;
+    return {setting: value};
   });
 
   /// Writes one of the strap's [choices], or 0 for off.
   Future<List<StrapHealthUnconfirmed>> setValue(
     StrapHealthSetting setting,
     int value,
-  ) => _change(setting, (entry) {
-    if (value != 0 && !_choices(entry).contains(value)) {
-      throw const StrapHealthSettingsFailure(
-        'The strap does not offer that value.',
-      );
+  ) => setValues({setting: value});
+
+  /// [setValue] for several settings in one message.
+  Future<List<StrapHealthUnconfirmed>> setValues(
+    Map<StrapHealthSetting, int> values,
+  ) => _change((before) {
+    for (final MapEntry(key: setting, :value) in values.entries) {
+      final entry = _reported(before, setting);
+      if (value != 0 &&
+          value != entry.number &&
+          !_choices(entry).contains(value)) {
+        throw const StrapHealthSettingsFailure(
+          'The strap does not offer that value.',
+        );
+      }
     }
-    return value;
+    return values;
   });
 
   Future<List<StrapHealthUnconfirmed>> _change(
-    StrapHealthSetting setting,
-    int Function(StrapSettingEntry entry) valueFor,
+    Map<StrapHealthSetting, int> Function(StrapSettingsGroup before) valuesFor,
   ) => _withStrap((link, protocolVersion) async {
     final before = await _read(link, protocolVersion);
-    final entry = _entry(before, setting);
-    if (entry == null) {
-      throw const StrapHealthSettingsFailure(
-        'The strap does not report this setting.',
-      );
+    final requested = valuesFor(before);
+    final target = _coupled(before, requested);
+    for (final MapEntry(key: setting, :value) in target.entries) {
+      _requireAllowed(before, target, setting, value);
     }
-    final value = valueFor(entry);
-    _requireAllowed(before, setting, value);
-    final wanted = _coupled(before, setting, value)
+    final wanted = {...target}
       ..removeWhere((key, value) => _entry(before, key)!.number == value);
+    Future<void> rememberWhere(
+      bool Function(StrapHealthSetting setting) held,
+    ) async {
+      for (final setting in requested.keys) {
+        if (held(setting)) await _rememberChoice(setting, target[setting]!);
+      }
+    }
+
     if (wanted.isEmpty) {
-      await _rememberChoice(setting, value);
+      await rememberWhere((_) => true);
       return const [];
     }
     _requireChangeable(before, wanted.keys);
     final accepted = await _write(link, before, wanted);
-    if (accepted) await _rememberChoice(setting, value);
+    if (accepted) await rememberWhere((_) => true);
     final after = await _read(link, protocolVersion);
-    if (!accepted && _entry(after, setting)?.number == value) {
-      await _rememberChoice(setting, value);
+    if (!accepted) {
+      await rememberWhere(
+        (setting) => _entry(after, setting)?.number == target[setting],
+      );
     }
     return [
       for (final MapEntry(key: written, value: requested) in wanted.entries)
@@ -189,16 +206,28 @@ class StrapHealthSettingsService extends GetxService {
     ];
   });
 
+  static StrapSettingEntry _reported(
+    StrapSettingsGroup group,
+    StrapHealthSetting setting,
+  ) =>
+      _entry(group, setting) ??
+      (throw const StrapHealthSettingsFailure(
+        'The strap does not report this setting.',
+      ));
+
   void _requireAllowed(
     StrapSettingsGroup group,
+    Map<StrapHealthSetting, int> target,
     StrapHealthSetting setting,
     int value,
   ) {
     if (value == 0) return;
     switch (setting) {
       case StrapHealthSetting.highAlert || StrapHealthSetting.lowAlert:
-        final interval = _entry(group, StrapHealthSetting.interval)?.number;
-        if (interval != null && !_allowsHrAlerts(interval)) {
+        final interval =
+            target[StrapHealthSetting.interval] ??
+            _entry(group, StrapHealthSetting.interval)?.number;
+        if (interval != null && !allowsHrAlerts(interval)) {
           throw const StrapHealthSettingsFailure(
             'Heart rate alerts need continuous or every-minute measurement.',
           );
@@ -227,19 +256,20 @@ class StrapHealthSettingsService extends GetxService {
     }
   }
 
-  static bool _allowsHrAlerts(int interval) =>
+  /// Whether the high and low alerts can buzz at [interval].
+  static bool allowsHrAlerts(int interval) =>
       interval == strapHrIntervalEveryMinute ||
       interval == strapHrIntervalContinuous;
 
-  /// [value] and what has to change with it (Reference §4.3).
+  /// [requested] and what has to change with it (Reference §4.3).
   Map<StrapHealthSetting, int> _coupled(
     StrapSettingsGroup group,
-    StrapHealthSetting setting,
-    int value,
+    Map<StrapHealthSetting, int> requested,
   ) {
-    final wanted = {setting: value};
-    if (setting != StrapHealthSetting.interval) return wanted;
-    if (!_allowsHrAlerts(value)) {
+    final wanted = {...requested};
+    final interval = requested[StrapHealthSetting.interval];
+    if (interval == null) return wanted;
+    if (!allowsHrAlerts(interval)) {
       for (final alert in const [
         StrapHealthSetting.highAlert,
         StrapHealthSetting.lowAlert,
@@ -247,7 +277,7 @@ class StrapHealthSettingsService extends GetxService {
         if (_entry(group, alert) != null) wanted[alert] = 0;
       }
     }
-    if (value == strapHrIntervalContinuous &&
+    if (interval == strapHrIntervalContinuous &&
         _entry(group, StrapHealthSetting.activityHr) != null) {
       wanted[StrapHealthSetting.activityHr] = 1;
     }
