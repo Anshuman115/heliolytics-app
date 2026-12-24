@@ -115,7 +115,6 @@ class WorkoutSummaryView extends GetView<WorkoutSummaryController> {
   static String _title(WorkoutSummaryState state) => switch (state) {
     WorkoutSummaryState.run ||
     WorkoutSummaryState.hiitRounds ||
-    WorkoutSummaryState.timeToRecover ||
     WorkoutSummaryState.offline ||
     WorkoutSummaryState.saving ||
     WorkoutSummaryState.notSaved ||
@@ -137,8 +136,7 @@ class WorkoutSummaryView extends GetView<WorkoutSummaryController> {
     return switch (state) {
       WorkoutSummaryState.run ||
       WorkoutSummaryState.hiitRounds ||
-      WorkoutSummaryState.timeToRecover ||
-      WorkoutSummaryState.offline ||
+        WorkoutSummaryState.offline ||
       WorkoutSummaryState.saving ||
       WorkoutSummaryState.notSaved => Column(
         mainAxisSize: MainAxisSize.min,

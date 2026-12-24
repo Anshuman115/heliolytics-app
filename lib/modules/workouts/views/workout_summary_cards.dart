@@ -150,9 +150,6 @@ class WorkoutSummaryContent extends StatelessWidget {
               controller: controller,
             ),
             WorkoutSummaryState.mind => _MindCards(controller: controller),
-            WorkoutSummaryState.timeToRecover => _RecoveryCards(
-              controller: controller,
-            ),
             WorkoutSummaryState.loadInfo => _LoadCards(controller: controller),
             WorkoutSummaryState.loading ||
             WorkoutSummaryState.failed ||
@@ -411,17 +408,9 @@ class WorkoutSplitsCard extends StatelessWidget {
 
 /// The load, its usual mark, the training effect and the recovery tiles.
 class WorkoutLoadCard extends StatelessWidget {
-  const WorkoutLoadCard({
-    super.key,
-    required this.controller,
-    this.showRecovery = true,
-  });
+  const WorkoutLoadCard({super.key, required this.controller});
 
   final WorkoutSummaryController controller;
-
-  /// The recovery view moves the hours into the hero, so its card drops the
-  /// recovery tile.
-  final bool showRecovery;
 
   @override
   Widget build(BuildContext context) {
@@ -439,13 +428,13 @@ class WorkoutLoadCard extends StatelessWidget {
             icon: TdIcons.heartOff,
             text: WorkoutSummaryCopy.notEnoughHeartRate,
           ),
-          if (showRecovery && (controller.recoveryHours ?? 0) > 0)
+          if ((controller.recoveryHours ?? 0) > 0)
             WorkoutStatTile(stat: _recoveryStat(controller)),
         ],
       );
     }
     final effect = controller.trainingEffect;
-    final recovery = showRecovery ? controller.recoveryHours : null;
+    final recovery = controller.recoveryHours;
     final vo2 = controller.vo2Max;
     return WorkoutCard(
       gap: TdSize.sp8,
@@ -1360,100 +1349,6 @@ class _MindCards extends StatelessWidget {
               if (controller.steps != null) _stepsStat(controller),
             ],
           ),
-      ],
-    );
-  }
-}
-
-/// The hours in the hero and, when any are left, the clock below. [hours] null
-/// draws a dash.
-class WorkoutRecoveryCards extends StatelessWidget {
-  const WorkoutRecoveryCards({super.key, required this.hours});
-
-  final int? hours;
-
-  @override
-  Widget build(BuildContext context) {
-    final hours = this.hours;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: TdSize.sp8,
-      children: [
-        WorkoutHero(
-          caption: WorkoutSummaryCopy.timeToRecover,
-          value: hours == null ? WorkoutSummaryCopy.dash : '$hours',
-          unit: WorkoutSummaryCopy.hours,
-          huge: true,
-          pills: const [
-            TdPill(label: WorkoutSummaryCopy.takeItEasy, icon: TdIcons.moon),
-            TdPill(label: WorkoutSummaryCopy.hardEffort, tone: PillTone.well),
-          ],
-        ),
-        if (hours != null && hours > 0)
-          WorkoutCard(
-            gap: TdSize.sp10,
-            children: [
-              const WorkoutCardHead(
-                caption: WorkoutSummaryCopy.recoveryClock,
-                value: WorkoutSummaryCopy.hoursToGo,
-              ),
-              WorkoutRecoveryClock(hours: hours),
-            ],
-          ),
-      ],
-    );
-  }
-}
-
-/// The time to recover view: the hours in the hero and the clock below.
-class _RecoveryCards extends StatelessWidget {
-  const _RecoveryCards({required this.controller});
-
-  final WorkoutSummaryController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    final hours = controller.recoveryHours;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: TdSize.sp8,
-      children: [
-        WorkoutRecoveryCards(hours: hours),
-        WorkoutLoadCard(controller: controller, showRecovery: false),
-        WorkoutDropCard(
-          drop: controller.hrDropBpm,
-          label: controller.hrDropLabel,
-        ),
-        WorkoutZonesCard(controller: controller),
-        WorkoutKeyStats(
-          stats: [
-            _kcalStat(controller),
-            WorkoutStat(
-              label: WorkoutSummaryCopy.peak,
-              value: controller.maxHr == null
-                  ? WorkoutSummaryCopy.dash
-                  : '${controller.maxHr}',
-              unit: WorkoutSummaryCopy.bpm,
-              missing: controller.maxHr == null,
-            ),
-            WorkoutStat(
-              label: WorkoutSummaryCopy.avgHr,
-              value: controller.avgHr == null
-                  ? WorkoutSummaryCopy.dash
-                  : '${controller.avgHr}',
-              unit: WorkoutSummaryCopy.bpm,
-              missing: controller.avgHr == null,
-            ),
-            WorkoutStat(
-              label: WorkoutSummaryCopy.steps,
-              value: controller.steps == null
-                  ? WorkoutSummaryCopy.noValue
-                  : WorkoutSummaryCopy.compactCount(controller.steps!),
-              unit: WorkoutSummaryCopy.stepsUnit,
-              missing: controller.steps == null,
-            ),
-          ],
-        ),
       ],
     );
   }

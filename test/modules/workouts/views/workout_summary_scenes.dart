@@ -275,51 +275,20 @@ ActivityDetail openPencilManualNoHeartRate() => workoutSummaryDetail(
   elevationGainM: null,
 );
 
-/// The long recovery run of the 05 frame.
-ActivityDetail openPencilRecovery() => workoutSummaryDetail(
-  startedAt: workoutSummaryIst(12, 11, 6, 30),
-  durationSec: 6240,
-  avgHr: 156,
-  maxHr: 183,
-  minHr: 110,
-  calories: 1020,
-  trainingLoad: 21.3,
-  loadUsual: 8.9,
-  recoveryHours: 36,
-  loadLabel: 'Above usual',
-  trainingEffect: 4.4,
-  trainingEffectLabel: 'Builds a lot',
-  hrDropBpm: 19,
-  hrDropLabel: 'About usual',
-  compareToLast: null,
-  splits: null,
-  zones: const [
-    ActivityZone(zone: 1, sec: 480),
-    ActivityZone(zone: 2, sec: 900),
-    ActivityZone(zone: 3, sec: 2040),
-    ActivityZone(zone: 4, sec: 2280),
-    ActivityZone(zone: 5, sec: 540),
-  ],
-  steps: 16000,
-);
-
 /// The services and the open sheet behind one OpenPencil frame.
 class WorkoutSummaryScene {
   const WorkoutSummaryScene(
     this.harness, {
-    this.recoverOpen = false,
     this.sheetOpen = false,
   });
 
   final WorkoutSummaryHarness harness;
-  final bool recoverOpen;
   final bool sheetOpen;
 
-  /// Puts the controller and opens the sheet or the recovery view.
+  /// Puts the controller and opens the sheet.
   WorkoutSummaryController put() {
     final controller = harness.controller();
     Get.put(controller);
-    if (recoverOpen) controller.openTimeToRecover();
     if (sheetOpen) controller.openLoadInfo();
     return controller;
   }
@@ -361,14 +330,6 @@ class WorkoutSummaryScene {
 
   static WorkoutSummaryScene manualNoHeartRate() => WorkoutSummaryScene(
     WorkoutSummaryHarness(detail: openPencilManualNoHeartRate()),
-  );
-
-  static WorkoutSummaryScene recover() => WorkoutSummaryScene(
-    WorkoutSummaryHarness(
-      detail: openPencilRecovery(),
-      notes: const {'workouts.summary.timeToRecover': 'a long one'},
-    ),
-    recoverOpen: true,
   );
 
   static WorkoutSummaryScene loading() => WorkoutSummaryScene(

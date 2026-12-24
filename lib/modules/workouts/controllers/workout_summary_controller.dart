@@ -35,7 +35,6 @@ enum WorkoutSummaryState {
   failed,
   offline,
   loadInfo,
-  timeToRecover,
   noHrReadings,
   strength,
   hiitRounds,
@@ -62,10 +61,9 @@ class WorkoutExerciseSets {
 /// upload failed;
 /// offline while the phone is offline and this controller still holds the
 /// last good detail of this id; loadInfo while the Load info sheet is open;
-/// timeToRecover while the time to recover view is open; noHrReadings when the
-/// detail carries no heart rate at all; then the sport kind: strength when
-/// sets are present, HIIT rounds when rounds are present, mind for a mind and
-/// body sport, and run otherwise.
+/// noHrReadings when the detail carries no heart rate at all; then the sport
+/// kind: strength when sets are present, HIIT rounds when rounds are present,
+/// mind for a mind and body sport, and run otherwise.
 class WorkoutSummaryController extends GetxController {
   WorkoutSummaryController({
     required this.id,
@@ -121,7 +119,6 @@ class WorkoutSummaryController extends GetxController {
   /// The recorded route's line, or null while there is none to show.
   final route = Rxn<RouteDrawing>();
   final routeFailed = false.obs;
-  final timeToRecoverOpen = false.obs;
 
   /// True while the toast under the page offers Undo for the deleted workout.
   final deletedToast = false.obs;
@@ -319,7 +316,6 @@ class WorkoutSummaryController extends GetxController {
     if (_connectivity.offline.value && loaded.id == _serverId) {
       return WorkoutSummaryState.offline;
     }
-    if (timeToRecoverOpen.value) return WorkoutSummaryState.timeToRecover;
     if (loaded.avgHr == null && loaded.maxHr == null && loaded.zones.isEmpty) {
       return WorkoutSummaryState.noHrReadings;
     }
@@ -477,12 +473,6 @@ class WorkoutSummaryController extends GetxController {
 
   /// Closes the Load info sheet.
   void closeLoadInfo() => loadInfoOpen.value = false;
-
-  /// Opens the time to recover view.
-  void openTimeToRecover() => timeToRecoverOpen.value = true;
-
-  /// Closes the time to recover view.
-  void closeTimeToRecover() => timeToRecoverOpen.value = false;
 
   // --- Served detail values ---------------------------------------------
 
@@ -701,19 +691,6 @@ class WorkoutSummaryController extends GetxController {
         ? null
         : dayNotes.value?.text('day-details.activity.$workoutId');
   }
-
-  // --- Time to recover -----------------------------------------------------
-
-  /// Hours of recovery left for this workout's window, from the recovery
-  /// summary read; null when the read failed or has not answered.
-  int? get recoveryHoursLeft => recoverySummary.value?.hoursLeft;
-
-  /// The instant this workout's recovery completes.
-  DateTime? get recoveryReadyAt => recoverySummary.value?.readyAt;
-
-  /// Whether the recovery summary read failed.
-  bool get recoveryFailed =>
-      recoverySummary.value == null && status.value == LoadStatus.ready;
 
   // --- Internals -----------------------------------------------------------
 

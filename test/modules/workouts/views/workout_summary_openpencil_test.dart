@@ -20,7 +20,6 @@ void main() {
     '02-hiit-rounds': () => _screen(WorkoutSummaryScene.hiit()),
     '03-mind': () => _screen(WorkoutSummaryScene.mind()),
     '04-no-hr-readings': () => _screen(WorkoutSummaryScene.noHeartRate()),
-    '05-time-to-recover': () => _screen(WorkoutSummaryScene.recover()),
     '06-loading': () => _screen(WorkoutSummaryScene.loading()),
     '07-failed': () => _screen(WorkoutSummaryScene.failed()),
     '08-offline': () => _screen(WorkoutSummaryScene.offline()),

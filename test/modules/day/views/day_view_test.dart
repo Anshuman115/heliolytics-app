@@ -343,8 +343,11 @@ void main() {
     await tester.tap(find.text('Outdoor Running'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('workout '), findsOneWidget);
-    expect(Get.currentRoute, startsWith('/workouts/summary/'));
+    final started = DateTime.utc(2026, 11, 30, 1, 40);
+    expect(
+      Get.currentRoute,
+      Routes.workoutSummary('w${started.millisecondsSinceEpoch ~/ 1000}'),
+    );
   });
 
   testWidgets('the count leaves room for All', (tester) async {

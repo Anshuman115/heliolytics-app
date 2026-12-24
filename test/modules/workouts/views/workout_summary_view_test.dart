@@ -233,21 +233,6 @@ void main() {
     expect(find.text('Delete workout'), findsOneWidget);
   });
 
-  testWidgets('the recovery view draws its clock and its hours', (
-    tester,
-  ) async {
-    await _pump(tester, WorkoutSummaryScene.recover());
-
-    expect(find.text('TIME TO RECOVER'), findsOneWidget);
-    expect(find.text('36'), findsOneWidget);
-    expect(find.text('hours'), findsOneWidget);
-    expect(find.text('RECOVERY CLOCK'), findsOneWidget);
-    expect(find.text('Hours to go'), findsOneWidget);
-    expect(find.text('Take it easy'), findsOneWidget);
-    expect(find.text('Hard effort'), findsOneWidget);
-    expect(find.text('a long one'), findsOneWidget);
-  });
-
   testWidgets('loading draws the skeleton and no workout', (tester) async {
     await _pump(tester, WorkoutSummaryScene.loading());
 
@@ -432,8 +417,8 @@ void main() {
     verifyNever(() => scene.harness.readActivities.fetchDetail(any()));
   });
 
-  testWidgets('Edit zones opens the Heart zones page', (tester) async {
-    WorkoutSummaryScene.run().put();
+  testWidgets('Edit zones opens Heart zones and reads again', (tester) async {
+    final scene = WorkoutSummaryScene.run()..put();
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(360, 760);
     addTearDown(tester.view.reset);
@@ -458,5 +443,50 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('zones stub'), findsOneWidget);
+
+    Get.back<void>();
+    await tester.pumpAndSettle();
+    verify(
+      () => scene.harness.readActivities.fetchDetail(workoutSummaryId),
+    ).called(2);
+  });
+
+  testWidgets('the zones card draws each range and share', (tester) async {
+    await _pump(
+      tester,
+      WorkoutSummaryScene(
+        WorkoutSummaryHarness(
+          detail: workoutSummaryDetail(
+            zones: const [
+              ActivityZone(zone: 0, sec: 60),
+              ActivityZone(zone: 2, sec: 120),
+              ActivityZone(zone: 5, sec: 60),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('<93 bpm \u00b7 25%'), findsOneWidget);
+    expect(find.text('112\u2013130 bpm \u00b7 50%'), findsOneWidget);
+    expect(find.text('168+ bpm \u00b7 25%'), findsOneWidget);
+    expect(find.text('93\u2013111 bpm \u00b7 0%'), findsOneWidget);
+  });
+
+  testWidgets('the note written for that workout is shown', (tester) async {
+    await _pump(
+      tester,
+      WorkoutSummaryScene(
+        WorkoutSummaryHarness(
+          notes: const {
+            'day-details.activity.$workoutSummaryId': 'legs felt heavy',
+            'day-details.activity.act_other': 'another workout',
+          },
+        ),
+      ),
+    );
+
+    expect(find.text('legs felt heavy'), findsOneWidget);
+    expect(find.text('another workout'), findsNothing);
   });
 }

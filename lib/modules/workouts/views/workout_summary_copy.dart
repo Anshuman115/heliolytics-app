@@ -28,7 +28,6 @@ abstract final class WorkoutSummaryCopy {
   static const String rounds = 'ROUNDS';
   static const String heartSettled = 'HEART SETTLED';
   static const String timeToRecover = 'TIME TO RECOVER';
-  static const String hours = 'hours';
   static const String roundsUnit = 'rounds';
   static const String bpm = 'bpm';
   static const String justNow = 'Just now';
@@ -99,10 +98,6 @@ abstract final class WorkoutSummaryCopy {
   static const String start = 'START';
   static const String mindfulThisWeek = 'MINDFUL THIS WEEK';
   static const String thisWeek = 'THIS WEEK';
-  static const String recoveryClock = 'RECOVERY CLOCK';
-  static const String hoursToGo = 'Hours to go';
-  static const String takeItEasy = 'Take it easy';
-  static const String hardEffort = 'Hard effort';
   static const String aboveUsual = 'Above usual';
 
   static const String paceOnly = 'Pace only';
