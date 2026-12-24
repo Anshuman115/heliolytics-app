@@ -168,6 +168,12 @@ class BandSessionService extends GetxService {
   /// Unsolicited `04` settings messages from the connected strap.
   Stream<Uint8List> get settingsPushes => _settingsPushes.stream;
 
+  final StreamController<Uint8List> _healthEventPushes =
+      StreamController<Uint8List>.broadcast();
+
+  /// Health alert `0D` messages from the connected strap.
+  Stream<Uint8List> get healthEventPushes => _healthEventPushes.stream;
+
   BandSessionSnapshot get _state => snapshot.value;
   set _state(BandSessionSnapshot next) => snapshot.value = next;
 
@@ -229,6 +235,7 @@ class BandSessionService extends GetxService {
   @override
   void onClose() {
     unawaited(_alarmsChanged.close());
+    unawaited(_healthEventPushes.close());
     _finishStrapWait(back: false);
     _invalidate();
     _releaseOpWaiters();
@@ -493,6 +500,7 @@ class BandSessionService extends GetxService {
       if (!_alarmsChanged.isClosed) _alarmsChanged.add(null);
     };
     link.onSettingsPush = _settingsPushes.add;
+    link.onHealthEvent = _healthEventPushes.add;
     final status = link.batteryStatus;
     if (status != null) batteryStatus.value = status;
     final activity = link.liveActivity;

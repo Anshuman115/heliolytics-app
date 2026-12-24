@@ -28,6 +28,7 @@ void main() {
   late AuthKeyStorage auth;
   late MockBatteryReminder battery;
   late MockOffBody offBody;
+  late MockHealthEvents healthEvents;
   late SetupStateService setup;
 
   setUp(() {
@@ -35,6 +36,8 @@ void main() {
     auth = AuthKeyStorage(store: secrets, settings: testSettings);
     battery = MockBatteryReminder();
     offBody = MockOffBody();
+    healthEvents = MockHealthEvents();
+    when(() => healthEvents.forgetStrap(any())).thenAnswer((_) async {});
     when(() => battery.clearFor(any())).thenAnswer((_) async {});
     when(() => offBody.forgetStrap(any())).thenAnswer((_) async {});
     setup = SetupStateService(
@@ -52,6 +55,7 @@ void main() {
         testSettings,
         battery: battery,
         offBody: offBody,
+        healthEvents: healthEvents,
       ),
       onboardingDone: true,
       hasKey: true,
@@ -75,6 +79,7 @@ void main() {
 
     verify(() => battery.clearFor(_mac)).called(1);
     verify(() => offBody.forgetStrap(_mac)).called(1);
+    verify(() => healthEvents.forgetStrap(_mac)).called(1);
     expect(await auth.readMac(), isNull);
     expect(await auth.readBattery(), isNull);
     expect(await auth.readLastFetchAt(), isNull);

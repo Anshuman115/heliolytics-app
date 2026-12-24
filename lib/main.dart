@@ -60,6 +60,9 @@ import 'package:heliolytics/routes/middlewares/setup_gate_middleware.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/data/services/strap/battery/battery_history_service.dart';
 import 'package:heliolytics/data/services/strap/wear/wear_segments_service.dart';
+import 'package:heliolytics/data/services/notifications/health_event_notifier.dart';
+import 'package:heliolytics/data/services/strap/health_events/strap_health_event_service.dart';
+import 'package:heliolytics/data/services/strap/health_events/strap_health_event_storage.dart';
 import 'package:heliolytics/data/services/strap/workout/strap_detection_service.dart';
 import 'package:heliolytics/data/services/strap/workout/strap_workout_service.dart';
 import 'package:heliolytics/data/services/strap/battery/strap_battery_reminder_service.dart';
@@ -176,6 +179,7 @@ Future<void> main() async {
         battery: Get.find<StrapBatteryReminderService>,
         offBody: Get.find<StrapOffBodyService>,
         detection: Get.find<StrapDetectionService>,
+        healthEvents: Get.find<StrapHealthEventService>,
       ),
       onboardingDone: await userProfile.isOnboardingComplete(),
       hasKey: await readHasKeyAtBoot(auth),
@@ -273,6 +277,14 @@ Future<void> main() async {
       store: settings,
       transitions: WearTransitionLog(settings),
       notifier: LocalOffBodyNotifier(),
+    ),
+    permanent: true,
+  );
+  Get.put(
+    StrapHealthEventService(
+      band: band,
+      storage: StrapHealthEventStorage(),
+      notifier: LocalHealthEventNotifier(),
     ),
     permanent: true,
   );
