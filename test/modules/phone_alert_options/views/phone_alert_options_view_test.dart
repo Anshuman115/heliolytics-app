@@ -6,6 +6,7 @@ import 'package:heliolytics/core/widgets/components/td_toggle.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
@@ -244,6 +245,19 @@ void main() {
         expect(find.text('Until answered'), findsOneWidget);
       });
 
+      testWidgets('until answered reads in full on a phone', (tester) async {
+        await _pumpCallBuzz(tester, PhoneAlertFixture(), mode: mode);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Until answered'));
+        await tester.pump();
+
+        expect(find.text('Until answered'), findsNWidgets(2));
+        for (final text in find.text('Until answered').evaluate()) {
+          final paragraph = text.renderObject! as RenderParagraph;
+          expect(paragraph.didExceedMaxLines, isFalse);
+        }
+      });
+
       testWidgets('phone access blocked shows the banner', (tester) async {
         await _pumpCallBuzz(
           tester,
@@ -360,6 +374,7 @@ void main() {
 
         fixture.buzzGate!.complete();
         await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 2));
       });
     });
   }

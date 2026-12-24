@@ -39,7 +39,6 @@ abstract final class PhoneAlertOptionsCopy {
   static const String tenSeconds = '10 s';
   static const String fifteenSeconds = '15 s';
   static const String untilAnswered = 'Until answered';
-  static const String untilAnsweredHero = 'until asked';
 
   static const String appBuzz = 'app buzz';
   static const String presets = 'PRESETS';
@@ -90,7 +89,7 @@ abstract final class PhoneAlertOptionsCopy {
     '5s' => fiveSeconds,
     '10s' => tenSeconds,
     '15s' => fifteenSeconds,
-    _ => untilAnsweredHero,
+    _ => untilAnswered,
   };
 
   /// The hero word for an app buzz preset.

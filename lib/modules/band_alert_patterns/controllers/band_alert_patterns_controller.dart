@@ -298,6 +298,7 @@ class BandAlertPatternsController extends GetxController {
         BandSessionOp.motorProof,
         (link) => _patterns.buzz(link, slot: vibrationSlot, pattern: pattern),
       );
+      await Future<void>.delayed(pattern.playTime);
     } catch (error) {
       AppLogger.instance.log(
         'Pattern test failed',

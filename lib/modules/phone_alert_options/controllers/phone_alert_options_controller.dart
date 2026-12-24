@@ -436,6 +436,7 @@ class PhoneAlertOptionsController extends GetxController {
           pattern: pattern,
         );
       });
+      await Future<void>.delayed(pattern.playTime);
     } catch (error) {
       buzzFailed.value = true;
       _log('test buzz failed', error);

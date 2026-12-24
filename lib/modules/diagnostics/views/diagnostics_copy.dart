@@ -111,7 +111,9 @@ abstract final class DiagnosticsCopy {
   static String sessionLine(DiagnosticsController controller) {
     final minutes = controller.minutesSinceSync;
     final tail = controller.macTail;
-    if (minutes == null && tail == null) return sessionHint;
+    if (!controller.linked || (minutes == null && tail == null)) {
+      return sessionHint;
+    }
     final bits = <String>[
       if (minutes != null) 'Synced ${minutes}m ago',
       if (tail != null) '..$tail',

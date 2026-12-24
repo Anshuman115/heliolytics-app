@@ -312,6 +312,7 @@ class WindDownReminderController extends GetxController {
         (link) =>
             _patterns.buzz(link, slot: VibrationSlot.appAlerts, pattern: buzz),
       );
+      await Future<void>.delayed(buzz.playTime);
     } catch (error) {
       AppLogger.instance.log(
         'Wind down test buzz failed',

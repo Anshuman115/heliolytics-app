@@ -73,7 +73,7 @@ class DiagnosticsView extends GetView<DiagnosticsController> {
                 _Tools(controller: controller),
               _DumpCard(controller: controller),
               if (controller.dumpState.value == null)
-                _SessionCard(controller: controller),
+                Obx(() => _SessionCard.of(controller)),
               TdHandNote(DiagnosticsCopy.note(state)),
             ],
           ),
@@ -297,11 +297,10 @@ class _ToolCard extends StatelessWidget {
                     label: pill!,
                     tone: toolPillTone(pill!),
                     size: PillSize.status,
-                    labelColor: active && pill == DiagnosticsCopy.findActivePill
-                        ? colors.ac
-                        : (pill == DiagnosticsCopy.findActivePill
-                              ? colors.ac
-                              : mut),
+                    // Accent on the ink fill cannot be read in either theme.
+                    labelColor: pill == DiagnosticsCopy.findActivePill
+                        ? null
+                        : mut,
                   ),
               ],
             ),
@@ -883,18 +882,26 @@ class _LogPane extends StatelessWidget {
 
 /// The session card: linked state, battery, sync age and MAC tail.
 class _SessionCard extends StatelessWidget {
-  const _SessionCard({required this.controller});
+  const _SessionCard({
+    required this.linked,
+    required this.battery,
+    required this.line,
+  });
 
-  final DiagnosticsController controller;
+  /// Reads the live values here, so the [Obx] around it follows them.
+  factory _SessionCard.of(DiagnosticsController controller) => _SessionCard(
+    linked: controller.linked,
+    battery: controller.batteryPercent.value,
+    line: DiagnosticsCopy.sessionLine(controller),
+  );
+
+  final bool linked;
+  final int? battery;
+  final String line;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    final linked =
-        controller.batteryPercent.value != null ||
-        controller.macTail != null ||
-        controller.minutesSinceSync != null;
-    final battery = controller.batteryPercent.value;
     return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp12,
@@ -912,7 +919,7 @@ class _SessionCard extends StatelessWidget {
                 height: 8,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: linked ? colors.ac : colors.acx,
+                  color: linked ? colors.ac : colors.mut,
                 ),
               ),
               Expanded(
@@ -947,7 +954,7 @@ class _SessionCard extends StatelessWidget {
             ],
           ),
           Text(
-            DiagnosticsCopy.sessionLine(controller),
+            line,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(

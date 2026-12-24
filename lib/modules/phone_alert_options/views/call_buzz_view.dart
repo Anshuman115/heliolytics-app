@@ -66,15 +66,19 @@ class CallBuzzView extends GetView<PhoneAlertOptionsController> {
                   else ...[
                     SizedBox(
                       height: TdSize.fsDisplaySm,
-                      child: Text(
-                        PhoneAlertOptionsCopy.callBuzzHero(length.wireName),
-                        maxLines: 1,
-                        style: TextStyle(
-                          fontFamily: TdFont.fontSans,
-                          fontSize: TdSize.fsDisplaySm,
-                          fontWeight: TdWeight.fwBold,
-                          color: context.td.ink,
-                          height: 1,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          PhoneAlertOptionsCopy.callBuzzHero(length.wireName),
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontFamily: TdFont.fontSans,
+                            fontSize: TdSize.fsDisplaySm,
+                            fontWeight: TdWeight.fwBold,
+                            color: context.td.ink,
+                            height: 1,
+                          ),
                         ),
                       ),
                     ),
@@ -417,7 +421,7 @@ class _LengthRow extends StatelessWidget {
                   border: Border.all(color: colors.dl, width: 1.5),
                 ),
               ),
-            Flexible(
+            Expanded(
               child: Text(
                 label,
                 maxLines: 1,
@@ -431,7 +435,6 @@ class _LengthRow extends StatelessWidget {
                 ),
               ),
             ),
-            const Spacer(),
             SizedBox(
               width: 104,
               child: Row(
