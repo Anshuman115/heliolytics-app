@@ -1,6 +1,5 @@
 package com.heliolytics.heliolytics
 
-import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import io.flutter.embedding.android.FlutterFragmentActivity
@@ -12,11 +11,14 @@ class MainActivity : FlutterFragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         restored = savedInstanceState != null
         StrapEngine.activities++
+        StrapEngine.obtain(this)
         super.onCreate(savedInstanceState)
     }
 
-    override fun provideFlutterEngine(context: Context): FlutterEngine =
-        StrapEngine.obtain(context)
+    // An engine given by provideFlutterEngine is destroyed with the activity.
+    override fun getCachedEngineId(): String = StrapEngine.ID
+
+    override fun shouldDestroyEngineWithHost() = false
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)

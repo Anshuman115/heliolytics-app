@@ -12,7 +12,7 @@ import io.flutter.plugin.common.MethodChannel
  * strap. It runs with or without an activity. Main thread only.
  */
 object StrapEngine {
-    private const val ID = "heliolytics"
+    const val ID = "heliolytics"
     private const val TAG = "StrapEngine"
     private const val BACKGROUND_ARG = "background"
 
