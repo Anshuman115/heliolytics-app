@@ -385,5 +385,6 @@ void main() {
 
     expect(find.text('No heart rate'), findsOneWidget);
     expect(find.text('Strap busy syncing'), findsOneWidget);
+    expect(find.textContaining('Strap 84%'), findsNothing);
   });
 }

@@ -97,30 +97,33 @@ abstract final class LiveDistanceCopy {
       state != LiveDistanceState.autoPaused &&
       state != LiveDistanceState.findingGps;
 
-  /// The strap and fix line under the sport name.
+  /// The strap and fix line under the sport name. Without [showStrap] only the
+  /// fix is named: the heart-rate card says what is wrong with the strap.
   static String status({
     required LiveDistanceState state,
     required int? batteryPercent,
     required int? accuracyM,
+    bool showStrap = true,
   }) {
-    final strapText = batteryPercent == null
+    final strapText = !showStrap
+        ? null
+        : batteryPercent == null
         ? strap
         : '$strap $batteryPercent$percent';
-    if (state == LiveDistanceState.offline) {
-      final strapLower = batteryPercent == null
-          ? strap.toLowerCase()
-          : '${strap.toLowerCase()} $batteryPercent$percent';
-      return '$offlineTitle$separator$strapLower';
-    }
-    if (state == LiveDistanceState.locationOff) {
-      return '$strapText$separator$noLocation';
-    }
-    if (state == LiveDistanceState.findingGps) {
-      return '$strapText$separator$findingGpsStatus';
-    }
-    final accuracy = accuracyM;
-    if (accuracy == null) return strapText;
-    return '$strapText$separator$gps \u00b1$accuracy m';
+    final fix = switch (state) {
+      LiveDistanceState.offline => null,
+      LiveDistanceState.locationOff => noLocation,
+      LiveDistanceState.findingGps => findingGpsStatus,
+      _ => accuracyM == null ? null : '$gps \u00b1$accuracyM m',
+    };
+    return [
+      if (state == LiveDistanceState.offline) offlineTitle,
+      if (state == LiveDistanceState.offline)
+        ?strapText?.toLowerCase()
+      else
+        ?strapText,
+      ?fix,
+    ].join(separator);
   }
 
   static String clock(int seconds) => formatClockDuration(seconds);
