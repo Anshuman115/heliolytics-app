@@ -373,6 +373,20 @@ void main() {
       expect(controller.state, TodayPageState.goodMorning);
     });
 
+    test('retryFailed reads the lost history once', () async {
+      final fixture = TodayFixture()..historyFail = true;
+      final controller = fixture.put();
+      await controller.load();
+      expect(controller.history, isEmpty);
+
+      fixture.historyFail = false;
+      final before = controller.loadCount.value;
+      await controller.retryFailed();
+      expect(controller.history, isNotEmpty);
+      await controller.retryFailed();
+      expect(controller.loadCount.value, before + 1);
+    });
+
     test('a failed body card is bodySectionError and retries alone', () async {
       final fixture = TodayFixture()..bodyFail = true;
       final controller = fixture.put();

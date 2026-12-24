@@ -266,6 +266,9 @@ class TodayController extends GetxController {
   /// page shows saved data or its failed state.
   bool _missedServer = false;
 
+  /// True when the last load could not read the days behind the hero's dots.
+  bool _missedHistory = false;
+
   /// True while the reload for a returned connection runs.
   bool _recovering = false;
   StreamSubscription<String>? _sleepChanges;
@@ -563,6 +566,7 @@ class TodayController extends GetxController {
   Future<void> load() async {
     final generation = ++_generation;
     _missedServer = false;
+    _missedHistory = false;
     loadCount.value++;
     await _cache.bindAccount(_metrics.server.account);
     if (generation != _generation) return;
@@ -651,6 +655,7 @@ class TodayController extends GetxController {
       if (generation != _generation) return;
       if (status.value == LoadStatus.ready) history.assignAll(days);
     } catch (error) {
+      if (generation == _generation) _missedHistory = true;
       AppLogger.instance.log(
         'Today history failed',
         tag: 'today',
@@ -751,6 +756,16 @@ class TodayController extends GetxController {
       stillOffline.value = offline;
     } finally {
       retryingOffline.value = false;
+    }
+  }
+
+  /// Reads again what the last load could not: the whole day when any of it is
+  /// missing, else only the body card. Does nothing when nothing failed.
+  Future<void> retryFailed() async {
+    if (_missedServer || _missedHistory || status.value == LoadStatus.failed) {
+      await load();
+    } else if (bodyStatus.value == TodayBodyStatus.failed) {
+      await retryBody();
     }
   }
 

@@ -682,6 +682,14 @@ class TrendsController extends GetxController {
 
   Future<void> retry() => load();
 
+  /// Reads the page again only when its last read failed.
+  void retryFailed() {
+    if (status.value == LoadStatus.failed ||
+        trendStatus.value == LoadStatus.failed) {
+      unawaited(load());
+    }
+  }
+
   /// The server's hand note for [row] in the selected period, or null when it
   /// has none for that day.
   String? noteFor(String row) {

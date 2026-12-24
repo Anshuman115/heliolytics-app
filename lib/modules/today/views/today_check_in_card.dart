@@ -14,9 +14,16 @@ import 'package:heliolytics/modules/today/views/today_parts.dart';
 /// The check-in card: the Feel scale with its five states. A tap changes the
 /// answer directly; there is no separate edit or save mode.
 class TodayCheckInCard extends StatelessWidget {
-  const TodayCheckInCard({super.key, required this.controller});
+  const TodayCheckInCard({
+    super.key,
+    required this.controller,
+    required this.onRetry,
+  });
 
   final CheckInController controller;
+
+  /// Reads the page's failed parts again.
+  final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -44,7 +51,7 @@ class TodayCheckInCard extends StatelessWidget {
               const TodayCaption(TodayCheckInCopy.checkInCaption),
               TodayInkChip(
                 label: TodayCheckInCopy.retry,
-                onTap: controller.retryLoad,
+                onTap: onRetry,
               ),
             ],
           ),

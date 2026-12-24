@@ -1,5 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -127,6 +129,14 @@ class TodayView extends GetView<TodayController> {
         sportId: 'free_training',
       ),
     );
+  }
+
+  /// Any card's Retry reads every failed part of the page again.
+  void _retryFailed() {
+    unawaited(controller.retryFailed());
+    if (controller.showsCheckIn && Get.isRegistered<CheckInController>()) {
+      Get.find<CheckInController>().retryLoad();
+    }
   }
 
   /// Wraps [child] so a tap opens its page.
@@ -953,7 +963,10 @@ class TodayView extends GetView<TodayController> {
     return [
       if (strapAlert != null) StrapAlertCard(controller: strapAlert),
       if (controller.showsCheckIn && Get.isRegistered<CheckInController>())
-        TodayCheckInCard(controller: Get.find<CheckInController>()),
+        TodayCheckInCard(
+          controller: Get.find<CheckInController>(),
+          onRetry: _retryFailed,
+        ),
     ];
   }
 
@@ -989,7 +1002,11 @@ class TodayView extends GetView<TodayController> {
                 onOpenSteps: _openSteps,
               ),
               TodayCardId.body => _opens(
-                TodayBodyCard(controller: controller, stale: stale),
+                TodayBodyCard(
+                  controller: controller,
+                  onRetry: _retryFailed,
+                  stale: stale,
+                ),
                 _openBody,
               ),
               TodayCardId.stress => _opens(
@@ -1064,7 +1081,7 @@ class TodayView extends GetView<TodayController> {
           onOpenSleep: _openSleep,
           onOpenSteps: _openSteps,
         ),
-        TodayBodyCard(controller: controller),
+        TodayBodyCard(controller: controller, onRetry: _retryFailed),
         TodayDayCard(
           controller: controller,
           showEdit: false,

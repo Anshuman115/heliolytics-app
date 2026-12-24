@@ -557,11 +557,15 @@ void main() {
       verify(() => fixture.mocks.notes.fetchDay(youTodayKey)).called(1);
     });
 
-    test('retrying the records card reloads only the records', () async {
+    test('one Retry reads every failed part and nothing else', () async {
       final fixture = YouFixture.recordsError();
       final controller = fixture.build();
+      when(
+        () => fixture.mocks.profile.fetchProfile(),
+      ).thenThrow(StateError('server away'));
       await controller.load();
       expect(controller.pageState, YouPageState.recordsError);
+      expect(controller.profileStatus.value, LoadStatus.failed);
 
       when(
         () => fixture.mocks.metrics.fetchRange(
@@ -569,9 +573,16 @@ void main() {
           to: youTodayKey,
         ),
       ).thenAnswer((_) async => youFullDays());
+      when(
+        () => fixture.mocks.profile.fetchProfile(),
+      ).thenAnswer((_) async => youProfileDetails());
 
-      await controller.retryRecords();
+      await controller.retryFailed();
+      await controller.retryFailed();
 
+      verify(() => fixture.mocks.profile.fetchProfile()).called(2);
+      verify(() => fixture.mocks.notes.fetchDay(youTodayKey)).called(1);
+      expect(controller.profileStatus.value, LoadStatus.ready);
       expect(controller.recordsStatus.value, LoadStatus.ready);
       expect(controller.days, hasLength(YouController.recordDays));
       expect(controller.pageState, YouPageState.bandForwarding);

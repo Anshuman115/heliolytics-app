@@ -224,11 +224,19 @@ class YouController extends GetxController {
     _syncOffline(generation);
   }
 
-  /// Reads the records card again after its own error. It belongs to the
-  /// current load, so it does not drop that load's other reads.
-  Future<void> retryRecords() async {
+  /// Reads again every part of the page whose last read failed: one Retry, or
+  /// a return to the tab, clears them all. Does nothing when none failed.
+  Future<void> retryFailed() async {
     final generation = _generation;
-    await _readRecords(generation);
+    final records = recordsStatus.value == LoadStatus.failed;
+    final profile = profileStatus.value == LoadStatus.failed;
+    if (!records && !profile) return;
+    await Future.wait([
+      if (records) _readRecords(generation),
+      if (profile) _readProfile(generation),
+      if (normal.value == null) _readNormal(generation),
+      if (dayNotes.value == null) _readNotes(generation),
+    ]);
     _syncOffline(generation);
   }
 

@@ -64,6 +64,28 @@ void main() {
     expect(nav.tab.value, NavTab.you);
   });
 
+  test('returning to a tab reads again only what failed', () async {
+    var fail = true;
+    final service = _MockTrendsService();
+    when(() => service.hrvDay(any())).thenAnswer((_) async {
+      if (fail) throw StateError('server away');
+      return const MetricDaySummary(dayKey: _day, value: 52);
+    });
+    final trends = _putTrends(service);
+    await pumpEventQueue();
+    expect(trends.screenState, TrendsScreenState.failed);
+
+    fail = false;
+    final nav = ShellNavController()..go(NavTab.trends);
+    await pumpEventQueue();
+    expect(trends.screenState, isNot(TrendsScreenState.failed));
+
+    clearInteractions(service);
+    nav.go(NavTab.trends);
+    await pumpEventQueue();
+    verifyNever(() => service.hrvDay(any()));
+  });
+
   testWidgets('open from a pushed page returns to the shell and selects', (
     tester,
   ) async {

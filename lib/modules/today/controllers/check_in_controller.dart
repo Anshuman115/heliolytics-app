@@ -208,7 +208,9 @@ class CheckInController extends GetxController {
   }
 
   /// Reads today's stored answer again after a failed read.
-  void retryLoad() => unawaited(load());
+  void retryLoad() {
+    if (loadFailed.value) unawaited(load());
+  }
 
   /// Tries the failed answer again.
   void retry() {

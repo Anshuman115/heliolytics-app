@@ -73,7 +73,7 @@ class YouView extends GetView<YouController> {
         title: YouCopy.noProfile,
         message: YouCopy.profileDidNotLoad,
         tryAgainLabel: YouCopy.tryAgain,
-        onTryAgain: controller.retryProfile,
+        onTryAgain: controller.retryFailed,
         spacing: TdSize.sp8,
       )
     else
