@@ -18,6 +18,7 @@ import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/health/trends_service.dart';
 import 'package:heliolytics/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/data/services/notifications/notification_response.dart';
+import 'package:heliolytics/data/services/notifications/reminder_rules.dart';
 import 'package:heliolytics/data/services/storage/setup_state_service.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/data/services/strap/live_hr/live_hr_service.dart';
@@ -76,8 +77,8 @@ void main() {
   late MockSetupStateService setup;
 
   setUpAll(() => registerFallbackValue(NavTab.today));
-  setUp(() => setHealthAlertTapHandler(openHealthAlert));
-  tearDownAll(() => setHealthAlertTapHandler(null));
+  setUp(() => setNotificationTapHandler(openNotification));
+  tearDownAll(() => setNotificationTapHandler(null));
 
   setUp(() {
     recorder = _MockRecorder();
@@ -116,6 +117,7 @@ void main() {
             Routes.bodyPattern,
             Routes.stressPattern,
             Routes.workoutLive,
+            Routes.strap,
           ])
             GetPage(name: name, page: () => const SizedBox()),
         ],
@@ -149,6 +151,25 @@ void main() {
     verify(
       () => nav.open(NavTab.trends, metric: 'spo2', dayKey: _day),
     ).called(1);
+  });
+
+  testWidgets('a reminder tap opens Strap or Today', (tester) async {
+    await pumpApp(tester);
+
+    for (final reminder in [
+      Reminder.lowBattery,
+      Reminder.strapOff,
+      Reminder.oldSync,
+    ]) {
+      onNotificationResponse(_tap(reminder.payload));
+      await tester.pumpAndSettle();
+      expect(Get.currentRoute, Routes.strap, reason: reminder.name);
+      Get.back<void>();
+      await tester.pumpAndSettle();
+    }
+
+    onNotificationResponse(_tap(Reminder.checkIn.payload));
+    verify(() => nav.open(NavTab.today)).called(1);
   });
 
   testWidgets('a tap over a workout keeps the workout page', (tester) async {

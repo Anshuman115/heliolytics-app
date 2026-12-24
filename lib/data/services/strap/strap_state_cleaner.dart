@@ -1,4 +1,5 @@
 import 'package:heliolytics/core/logging/app_logger.dart';
+import 'package:heliolytics/data/services/notifications/phone_reminders_service.dart';
 import 'package:heliolytics/data/services/storage/sync_clocks_storage.dart';
 import 'package:heliolytics/data/services/storage/sync_kinds_storage.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
@@ -24,13 +25,15 @@ class StrapStateCleaner {
     required StrapOffBodyService Function() offBody,
     required StrapDetectionService Function() detection,
     required StrapHealthEventService Function() healthEvents,
+    required PhoneRemindersService Function() reminders,
   }) : _auth = auth,
        _kinds = kinds,
        _clocks = clocks,
        _battery = battery,
        _offBody = offBody,
        _detection = detection,
-       _healthEvents = healthEvents;
+       _healthEvents = healthEvents,
+       _reminders = reminders;
 
   final AuthKeyStorage _auth;
   final SyncKindsStorage _kinds;
@@ -39,6 +42,7 @@ class StrapStateCleaner {
   final StrapOffBodyService Function() _offBody;
   final StrapDetectionService Function() _detection;
   final StrapHealthEventService Function() _healthEvents;
+  final PhoneRemindersService Function() _reminders;
 
   /// Clears the state of the strap at [mac] (null when none is saved).
   Future<void> clear(String? mac) async {
@@ -56,6 +60,8 @@ class StrapStateCleaner {
     _log('per-kind sync storage cleared');
     await _clocks.clear();
     _log('sync clocks cleared');
+    await _reminders().forgetStrap();
+    _log('sync and check-in reminders cleared');
     await _auth.clearReadings();
     _log('last battery and last fetch time cleared');
   }

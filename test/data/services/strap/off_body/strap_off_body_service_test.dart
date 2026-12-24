@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:heliolytics/data/models/strap_battery_status.dart';
 import 'package:heliolytics/data/services/notifications/off_body_notifier.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/strap/link/band_link.dart';
@@ -73,11 +74,15 @@ const _switchOff = [0x04, 1, 0x0a, 1, 0, 1, 0x2c, 0x0b, 0];
 const _switchOn = [0x04, 1, 0x0a, 1, 0, 1, 0x2c, 0x0b, 1];
 const _switchAbsent = [0x04, 1, 0x0a, 1, 0, 0];
 
+StrapBatteryStatus _status(StrapChargeState state) =>
+    StrapBatteryStatus(flags: 0, level: 80, chargeState: state);
+
 void main() {
   setUpAll(() => registerFallbackValue(BandSessionOp.strapConfig));
 
   late _MockBand band;
   late Rx<BandSessionSnapshot> snapshot;
+  late Rxn<StrapBatteryStatus> battery;
   late StreamController<Uint8List> pushes;
   late _Link link;
   late _Notifier notifier;
@@ -97,6 +102,8 @@ void main() {
     clock = DateTime.utc(2026, 12, 20, 8);
     when(() => band.snapshot).thenReturn(snapshot);
     when(() => band.settingsPushes).thenAnswer((_) => pushes.stream);
+    battery = Rxn<StrapBatteryStatus>();
+    when(() => band.batteryStatus).thenReturn(battery);
     when(() => band.savedStrapMac()).thenAnswer((_) async => 'AA');
     when(() => band.withLink<void>(any(), any())).thenAnswer(
       (call) =>
@@ -199,7 +206,23 @@ void main() {
     expect(notifier.shown, 2);
     snapshot.value = const BandSessionSnapshot();
     await Future<void>.delayed(Duration.zero);
-    expect(notifier.cancelled, cancelled + 2);
+    expect(notifier.cancelled, cancelled + 1);
+  });
+
+  test('charging clears the note, unplugging off body raises it again', () async {
+    link.replies[_wearQuery] = [_off];
+    link.replies[_switchQuery] = [_switchAbsent];
+    await service.fetch();
+    final cancelled = notifier.cancelled;
+
+    battery.value = _status(StrapChargeState.charging);
+    await Future<void>.delayed(Duration.zero);
+    expect(notifier.cancelled, cancelled + 1);
+    expect(notifier.shown, 1);
+
+    battery.value = _status(StrapChargeState.notCharging);
+    await Future<void>.delayed(Duration.zero);
+    expect(notifier.shown, 2);
   });
 
   test('with the phone reminder off nothing is posted', () async {
@@ -214,7 +237,7 @@ void main() {
     expect(link.sent, isNot(contains('05 0a 01 00 01 2c 0b 00')));
   });
 
-  test('startup clears a stale note and closes a known state', () async {
+  test('startup keeps the note and closes a known state', () async {
     await transitions.record('AA', DateTime.utc(2026, 12, 19, 8), true);
     final restarted = StrapOffBodyService(
       band: band,
@@ -231,7 +254,7 @@ void main() {
     await restarted.fetch();
     await Future<void>.delayed(Duration.zero);
 
-    expect(notifier.cancelled, greaterThan(0));
+    expect(notifier.cancelled, 0);
     expect(transitions.read('AA').map((t) => t.worn).take(2), [true, null]);
   });
 

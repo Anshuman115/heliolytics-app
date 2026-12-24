@@ -29,7 +29,6 @@ import 'package:heliolytics/data/services/health/goals_service.dart';
 import 'package:heliolytics/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/data/services/health/notes_service.dart';
-import 'package:heliolytics/data/services/health/nudges_service.dart';
 import 'package:heliolytics/data/services/health/recovery_time_service.dart';
 import 'package:heliolytics/data/services/health/rewards_service.dart';
 import 'package:heliolytics/data/services/health/sleep_service.dart';
@@ -53,7 +52,6 @@ const _planned = {
   'heart points',
   'active minutes',
   'habit age',
-  'nudges',
   'rewards',
   'badges',
   'best',
@@ -78,7 +76,6 @@ void main() {
   final health = HealthMetricsService(server, dio: dio, policy: policy);
   final series = MetricSeriesService(server, dio: dio, policy: policy);
   final notes = NotesService(server, dio: dio, policy: policy);
-  final nudges = NudgesService(server, dio: dio, policy: policy);
   final recovery = RecoveryTimeService(server, dio: dio, policy: policy);
   final rewards = RewardsService(server, dio: dio, policy: policy)
     ..fixturesAllowed = false;
@@ -143,7 +140,6 @@ void main() {
     'active minutes',
     (day) => health.fetchActiveMinutes(day, allowFixture: false),
   );
-  daily3('nudges', (day) => nudges.fetchHealthDay(day, allowFixture: false));
 
   reads('wear range', () => wear.fetchRange(from: _from, to: _to));
   reads('battery history', () => battery.fetch(from: _from, to: _to));

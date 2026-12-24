@@ -36,6 +36,8 @@ abstract final class BandAlertsCopy {
   static const String fix = 'Fix';
   static const String ellipsis = '\u00b7\u00b7\u00b7';
   static const String everythingGranted = 'Everything granted';
+  static const String remindersHint =
+      'Turn each reminder on or off in Android notification settings.';
   static const String notificationAccess = 'Notification access';
   static const String phonePermission = 'Phone permission';
   static const String notificationPermission = 'Notification permission';

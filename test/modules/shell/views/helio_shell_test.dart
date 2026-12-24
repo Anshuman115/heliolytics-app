@@ -11,7 +11,6 @@ import 'package:heliolytics/core/theme/td_theme.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/data/models/day_bundle.dart';
 import 'package:heliolytics/data/models/health_sample.dart';
-import 'package:heliolytics/data/models/nudges.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/models/check_in.dart';
 import 'package:heliolytics/data/services/health/check_ins_service.dart';
@@ -27,7 +26,6 @@ import 'package:heliolytics/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/data/services/health/goals_service.dart';
 import 'package:heliolytics/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/data/services/health/notes_service.dart';
-import 'package:heliolytics/data/services/health/nudges_service.dart';
 import 'package:heliolytics/data/services/health/sleep_service.dart';
 import 'package:heliolytics/data/services/profile/profile_service.dart';
 import 'package:heliolytics/data/services/health/today_cards_service.dart';
@@ -53,7 +51,6 @@ import 'package:heliolytics/modules/today/bindings/your_week_binding.dart';
 import 'package:heliolytics/modules/today/controllers/check_in_controller.dart';
 import 'package:heliolytics/modules/today/controllers/your_week_controller.dart';
 import 'package:heliolytics/modules/today/controllers/today_controller.dart';
-import 'package:heliolytics/modules/today/controllers/strap_alert_controller.dart';
 import 'package:heliolytics/modules/today/views/today_view.dart';
 import 'package:heliolytics/modules/today/views/your_week_view.dart';
 import 'package:heliolytics/modules/trends/bindings/trends_binding.dart';
@@ -73,8 +70,6 @@ import '../../you/you_test_support.dart';
 class _MockSeries extends Mock implements MetricSeriesService {}
 
 class _MockCheckIns extends Mock implements CheckInsService {}
-
-class _MockNudges extends Mock implements NudgesService {}
 
 class _MockAlerts extends Mock implements BandAlertsService {}
 
@@ -103,11 +98,6 @@ TodayFixture _putServices({DateTime? now, BandAlertsService? bandAlerts}) {
   when(() => checkIns.save(any(), any())).thenAnswer((_) async {});
   when(() => checkIns.changes).thenAnswer((_) => const Stream<String>.empty());
 
-  final nudges = _MockNudges();
-  when(() => nudges.fetchHealthDay(any(), allowFixture: false)).thenAnswer(
-    (_) async => const Nudges(),
-  );
-
   for (final service in <GetLifeCycleBase>[
     fixture.metrics,
     fixture.sleepService,
@@ -124,7 +114,6 @@ TodayFixture _putServices({DateTime? now, BandAlertsService? bandAlerts}) {
     fixture.recorder,
     fixture.profile,
     checkIns,
-    nudges,
   ]) {
     _stubLifecycle(service);
   }
@@ -160,7 +149,6 @@ TodayFixture _putServices({DateTime? now, BandAlertsService? bandAlerts}) {
   addTearDown(fixture.dayKeyService.onClose);
   Get.put<TodayLayoutStorage>(fixture.layout);
   Get.put<CheckInsService>(checkIns);
-  Get.put<NudgesService>(nudges);
   Get.put(CheckInPendingStorage(testSettings));
   Get.put<TodayCardsService>(fixture.cards);
   registerLiveGlanceServices();
@@ -409,30 +397,6 @@ void main() {
     expect(Get.find<ShellNavController>().tab.value, NavTab.today);
     expect(find.byType(TodayView), findsOneWidget);
     expect(find.byType(HelioShell), findsOneWidget);
-  });
-
-  testWidgets('a day change on Today moves the strap alert row', (
-    tester,
-  ) async {
-    _putServices();
-
-    tester.view.physicalSize = const Size(1800, 2700);
-    tester.view.devicePixelRatio = 3;
-    addTearDown(tester.view.reset);
-
-    await tester.pumpWidget(
-      _shellApp(tab: NavTab.today),
-    );
-    await tester.pumpAndSettle();
-
-    final today = Get.find<TodayController>(tag: 'today-tab');
-    final strapAlert = Get.find<StrapAlertController>();
-    expect(strapAlert.dayKey, today.selectedDayKey.value);
-
-    await today.selectDay('2026-11-29');
-    await tester.pumpAndSettle();
-
-    expect(strapAlert.dayKey, '2026-11-29');
   });
 
   testWidgets('Start syncing from You returns to the same shell', (

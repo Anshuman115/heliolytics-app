@@ -8,7 +8,6 @@ import 'package:heliolytics/data/models/backup_zip.dart';
 import 'package:heliolytics/data/models/battery_history.dart';
 import 'package:heliolytics/data/models/wear_segments.dart';
 import 'package:heliolytics/data/models/strap_battery_reminder.dart';
-import 'package:heliolytics/data/models/nudges.dart';
 import 'package:heliolytics/data/models/energy.dart';
 import 'package:heliolytics/data/models/export_job.dart';
 import 'package:heliolytics/data/models/feedback.dart';
@@ -94,10 +93,6 @@ final Map<String, FixtureModel> fixtureModels = {
   'routes/releases-latest': (
     fromJson: AppRelease.fromJson,
     toJson: (model) => (model as AppRelease).toJson(),
-  ),
-  'routes/nudges': (
-    fromJson: Nudges.fromJson,
-    toJson: (model) => (model as Nudges).toJson(),
   ),
   'live/profile': (
     fromJson: UserProfileDetails.fromJson,

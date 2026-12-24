@@ -345,6 +345,16 @@ class _SetupCard extends StatelessWidget {
                 height: 14 / TdSize.fsCaption,
               ),
             ),
+          Text(
+            BandAlertsCopy.remindersHint,
+            style: TextStyle(
+              fontFamily: TdFont.fontSans,
+              fontSize: TdSize.fsCaption,
+              fontWeight: TdWeight.fwRegular,
+              color: colors.mut,
+              height: 14 / TdSize.fsCaption,
+            ),
+          ),
           // OpenPencil puts the button 3px under the last gate row, the card's
           // own gap, with no extra space before it.
           if (showButton)

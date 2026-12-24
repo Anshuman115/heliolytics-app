@@ -35,6 +35,8 @@ import 'package:heliolytics/data/services/strap/af_monitoring/af_monitoring_serv
 import 'package:heliolytics/data/services/strap/off_body/strap_off_body_service.dart';
 import 'package:heliolytics/data/services/strap/profile/strap_profile_service.dart';
 import 'package:heliolytics/data/services/notifications/off_body_notifier.dart';
+import 'package:heliolytics/data/services/notifications/phone_reminders_service.dart';
+import 'package:heliolytics/data/services/notifications/reminder_scheduler.dart';
 import 'package:heliolytics/data/services/strap/wear/wear_transition_log.dart';
 import 'package:heliolytics/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
@@ -97,7 +99,6 @@ import 'package:heliolytics/data/services/health/goals_service.dart';
 import 'package:heliolytics/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/data/services/health/notes_service.dart';
-import 'package:heliolytics/data/services/health/nudges_service.dart';
 import 'package:heliolytics/data/services/health/recovery_time_service.dart';
 import 'package:heliolytics/data/services/health/recovery_time_summary_service.dart';
 import 'package:heliolytics/data/services/health/rewards_service.dart';
@@ -184,6 +185,7 @@ Future<void> main() async {
         offBody: Get.find<StrapOffBodyService>,
         detection: Get.find<StrapDetectionService>,
         healthEvents: Get.find<StrapHealthEventService>,
+        reminders: Get.find<PhoneRemindersService>,
       ),
       onboardingDone: await userProfile.isOnboardingComplete(),
       hasKey: await readHasKeyAtBoot(auth),
@@ -281,12 +283,13 @@ Future<void> main() async {
     ),
     permanent: true,
   );
+  final reminders = ReminderScheduler(store: settings);
   Get.put(
     StrapOffBodyService(
       band: band,
       store: settings,
       transitions: WearTransitionLog(settings),
-      notifier: LocalOffBodyNotifier(),
+      notifier: LocalOffBodyNotifier(reminders),
     ),
     permanent: true,
   );
@@ -301,7 +304,7 @@ Future<void> main() async {
   Get.put(DailyMetricsService(server), permanent: true);
   Get.put(SleepService(server), permanent: true);
   Get.put(BatteryHistoryService(server), permanent: true);
-  setHealthAlertTapHandler(openHealthAlert);
+  setNotificationTapHandler(openNotification);
   final lowBattery = LocalLowBatteryNotifier();
   await lowBattery.initialize();
   final batteryReminder = StrapBatteryReminderService(
@@ -329,7 +332,6 @@ Future<void> main() async {
   Get.put(StepsService(server), permanent: true);
   Get.put(WeekSummaryService(server), permanent: true);
   Get.put(NotesService(server), permanent: true);
-  Get.put(NudgesService(server), permanent: true);
   Get.put(CheckInsService(server), permanent: true);
   Get.put(RecoveryTimeService(server), permanent: true);
   Get.put(
@@ -476,6 +478,23 @@ Future<void> main() async {
     permanent: true,
   );
   unawaited(windDown.start());
+  final phoneReminders = Get.put(
+    PhoneRemindersService(
+      reminders: reminders,
+      store: settings,
+      clocks: SyncClocksStorage(settings),
+      pending: Get.find<CheckInPendingStorage>(),
+      checkIns: Get.find<CheckInsService>(),
+      sleep: Get.find<SleepService>(),
+      changes: [
+        syncOrchestrator.lastSyncDone.stream,
+        Get.find<SleepService>().changes,
+        Get.find<TodayDayKeyService>().today.stream,
+      ],
+    ),
+    permanent: true,
+  );
+  unawaited(phoneReminders.start());
 
   ever(server.status, (status) {
     if (status != ServerStatus.signedIn) return _openSignIn();

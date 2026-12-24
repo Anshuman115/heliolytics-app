@@ -6,6 +6,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:heliolytics/core/lifecycle/app_lifecycle_scope.dart';
 import 'package:heliolytics/data/services/app/today_day_key_service.dart';
 import 'package:heliolytics/data/services/band_alerts/band_alerts_service.dart';
+import 'package:heliolytics/data/services/notifications/phone_reminders_service.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/sync/sync_orchestrator_service.dart';
 
@@ -32,6 +33,13 @@ class _MockSync extends Mock implements SyncOrchestratorService {
   final onDelete = InternalFinalCallback<void>(callback: () {});
 }
 
+class _MockReminders extends Mock implements PhoneRemindersService {
+  @override
+  final onStart = InternalFinalCallback<void>(callback: () {});
+  @override
+  final onDelete = InternalFinalCallback<void>(callback: () {});
+}
+
 void main() {
   tearDown(resetGetx);
 
@@ -51,6 +59,9 @@ void main() {
     Get.put<BandAlertsService>(alerts);
     Get.put<SyncOrchestratorService>(sync);
     Get.put<TodayDayKeyService>(day);
+    final reminders = _MockReminders();
+    when(reminders.sync).thenAnswer((_) async {});
+    Get.put<PhoneRemindersService>(reminders);
     addTearDown(day.onClose);
     await tester.pumpWidget(const AppLifecycleScope(child: SizedBox()));
 
@@ -62,5 +73,6 @@ void main() {
 
     expect(day.today.value, '2026-12-12');
     verify(sync.scheduleAutoConnect).called(1);
+    verify(reminders.sync).called(1);
   });
 }

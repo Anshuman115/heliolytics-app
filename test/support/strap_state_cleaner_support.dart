@@ -1,5 +1,6 @@
 import 'package:mocktail/mocktail.dart';
 
+import 'package:heliolytics/data/services/notifications/phone_reminders_service.dart';
 import 'package:heliolytics/data/services/storage/settings_store.dart';
 import 'package:heliolytics/data/services/storage/sync_clocks_storage.dart';
 import 'package:heliolytics/data/services/storage/sync_kinds_storage.dart';
@@ -18,6 +19,8 @@ class MockOffBody extends Mock implements StrapOffBodyService {}
 
 class MockHealthEvents extends Mock implements StrapHealthEventService {}
 
+class MockReminders extends Mock implements PhoneRemindersService {}
+
 /// A cleaner over [auth] and [settings] with mocked battery and wear services.
 StrapStateCleaner cleanerFor(
   AuthKeyStorage auth,
@@ -32,6 +35,8 @@ StrapStateCleaner cleanerFor(
   when(d.forgetStrap).thenAnswer((_) async {});
   final h = MockHealthEvents();
   when(() => h.forgetStrap(any())).thenAnswer((_) async {});
+  final r = MockReminders();
+  when(r.forgetStrap).thenAnswer((_) async {});
   return StrapStateCleaner(
     auth: auth,
     kinds: SyncKindsStorage(settings),
@@ -40,6 +45,7 @@ StrapStateCleaner cleanerFor(
     offBody: () => o,
     detection: () => d,
     healthEvents: () => healthEvents ?? h,
+    reminders: () => r,
   );
 }
 

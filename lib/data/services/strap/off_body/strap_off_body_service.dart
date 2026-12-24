@@ -31,8 +31,9 @@ class StrapSwitchUnsupported implements Exception {
 /// each [fetch], every [pollEvery] while the link is up and idle (the Helio
 /// Strap does not push wear changes), and updated by `04` pushes when a
 /// strap sends them. It is unknown when absent or while the link is down.
-/// The phone note is its own preference, posted once while the strap reports
-/// off body. Every change goes to [WearTransitionLog].
+/// The phone note is its own preference, raised while the strap reports off
+/// body and cleared once it is worn or charging; a lost link leaves it as it
+/// is. Every change goes to [WearTransitionLog].
 class StrapOffBodyService extends GetxService {
   StrapOffBodyService({
     required BandSessionService band,
@@ -54,6 +55,7 @@ class StrapOffBodyService extends GetxService {
     if (_connected) _startPolling();
     _subs.add(band.snapshot.listen(_onSnapshot));
     _subs.add(band.settingsPushes.listen(_onPush));
+    _subs.add(band.batteryStatus.listen((_) => _syncNote()));
     _startup = _clearStale();
   }
 
@@ -79,7 +81,7 @@ class StrapOffBodyService extends GetxService {
   bool _phoneNote;
   bool? _strapSwitch;
   DateTime? _lastWornAt;
-  bool _noteShown = false;
+  bool? _noteWanted;
   bool _queryWhenFree = false;
   Future<void> _writes = Future<void>.value();
 
@@ -148,8 +150,12 @@ class StrapOffBodyService extends GetxService {
     return _publish();
   }
 
-  /// Forget: removes one strap's stored wear changes.
-  Future<void> forgetStrap(String mac) => _transitions.clear(mac);
+  /// Forget: removes one strap's stored wear changes and its note.
+  Future<void> forgetStrap(String mac) async {
+    _noteWanted = null;
+    await _notifier.cancel();
+    await _transitions.clear(mac);
+  }
 
   Future<void> _readAll(BandLink link) async {
     final wearRead = await _query(link, wearGroup, wearKey);
@@ -310,20 +316,23 @@ class StrapOffBodyService extends GetxService {
     }
   }
 
-  /// Posts the phone note once while off body with reminders on; clears it
-  /// otherwise.
+  /// Raises the phone note while off body with reminders on and clears it once
+  /// worn, charging or switched off. An unknown wear state changes nothing.
   void _syncNote() {
-    final want = wear.value.worn == false && _phoneNote;
-    if (want == _noteShown) return;
-    _noteShown = want;
-    _log(want ? 'off-body note posted' : 'off-body note cleared');
+    final worn = wear.value.worn;
+    final charging = _band.batteryStatus.value?.isCharging ?? false;
+    final want = _phoneNote && !charging && worn == false;
+    if (!want && _phoneNote && !charging && worn == null) return;
+    if (want == _noteWanted) return;
+    _noteWanted = want;
+    _log(want ? 'off-body note raised' : 'off-body note cleared');
     unawaited(want ? _notifier.show() : _notifier.cancel());
   }
 
-  /// Startup: a note left by a dead process is stale, and a state that was
-  /// known when it died becomes unknown.
+  /// Startup: a state that was known when the last process died becomes
+  /// unknown. A note it left stays until wear is read again.
   Future<void> _clearStale() async {
-    await _notifier.cancel();
+    if (!_phoneNote) await _notifier.cancel();
     try {
       final mac = await _band.savedStrapMac() ?? 'strap';
       await _transitions.recover(mac, _now());

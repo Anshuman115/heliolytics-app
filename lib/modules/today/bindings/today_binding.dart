@@ -7,7 +7,6 @@ import 'package:heliolytics/data/services/health/check_ins_service.dart';
 import 'package:heliolytics/data/services/health/daily_bundle_cache_storage.dart';
 import 'package:heliolytics/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/data/services/health/goals_service.dart';
-import 'package:heliolytics/data/services/health/nudges_service.dart';
 import 'package:heliolytics/data/services/health/sleep_service.dart';
 import 'package:heliolytics/data/services/health/today_cards_service.dart';
 import 'package:heliolytics/data/services/profile/profile_service.dart';
@@ -20,7 +19,6 @@ import 'package:heliolytics/data/services/strap/workout/strap_detection_service.
 import 'package:heliolytics/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/modules/today/controllers/check_in_controller.dart';
-import 'package:heliolytics/modules/today/controllers/strap_alert_controller.dart';
 import 'package:heliolytics/modules/today/controllers/today_controller.dart';
 
 class TodayBinding extends Bindings {
@@ -29,15 +27,6 @@ class TodayBinding extends Bindings {
   @override
   void dependencies() {
     Get.lazyPut<TodayController>(create, tag: tag);
-    Get.lazyPut<StrapAlertController>(() {
-      final today = Get.find<TodayController>(tag: tag);
-      return StrapAlertController(
-        nudges: Get.find<NudgesService>(),
-        selectedDay: today.selectedDayKey,
-        notes: today.dayNotes,
-        reloads: today.loadCount,
-      );
-    });
     final pending = Get.find<CheckInPendingStorage>();
     Get.lazyPut<CheckInController>(
       () => CheckInController(

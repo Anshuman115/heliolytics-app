@@ -2,6 +2,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import 'package:heliolytics/data/services/strap/battery/low_battery_copy.dart';
 import 'package:heliolytics/data/services/notifications/notification_response.dart';
+import 'package:heliolytics/data/services/notifications/reminder_rules.dart';
 
 /// Posts and retires the low-battery notification. A post with an id that is
 /// already showing replaces it, so a retry never stacks a second one.
@@ -32,6 +33,7 @@ class LocalLowBatteryNotifier implements LowBatteryNotifier {
     id: id,
     title: LowBatteryCopy.title,
     body: LowBatteryCopy.body(level),
+    payload: Reminder.lowBattery.payload,
     notificationDetails: const NotificationDetails(
       android: AndroidNotificationDetails(
         channelId,
