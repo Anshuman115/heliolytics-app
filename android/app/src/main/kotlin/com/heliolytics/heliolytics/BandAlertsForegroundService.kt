@@ -30,6 +30,8 @@ class BandAlertsForegroundService : Service() {
         running = true
         instance = this
         replyStart(null)
+        // Android restarted a killed process: nothing runs Dart yet.
+        if (intent == null) StrapEngine.wake(this)
         return START_STICKY
     }
 
@@ -105,6 +107,7 @@ class BandAlertsForegroundService : Service() {
 
         @Volatile
         private var running = false
+        val isRunning get() = running
 
         /** Both are touched on the main thread only. */
         private var instance: BandAlertsForegroundService? = null

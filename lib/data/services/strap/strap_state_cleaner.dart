@@ -2,6 +2,7 @@ import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/data/services/notifications/phone_reminders_service.dart';
 import 'package:heliolytics/data/services/storage/sync_clocks_storage.dart';
 import 'package:heliolytics/data/services/storage/sync_kinds_storage.dart';
+import 'package:heliolytics/data/services/strap/actions/strap_background_link_service.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/data/services/strap/battery/strap_battery_reminder_service.dart';
 import 'package:heliolytics/data/services/strap/health_events/strap_health_event_service.dart';
@@ -26,7 +27,9 @@ class StrapStateCleaner {
     required StrapDetectionService Function() detection,
     required StrapHealthEventService Function() healthEvents,
     required PhoneRemindersService Function() reminders,
+    required StrapBackgroundLinkService Function() backgroundLink,
   }) : _auth = auth,
+       _backgroundLink = backgroundLink,
        _kinds = kinds,
        _clocks = clocks,
        _battery = battery,
@@ -43,6 +46,7 @@ class StrapStateCleaner {
   final StrapDetectionService Function() _detection;
   final StrapHealthEventService Function() _healthEvents;
   final PhoneRemindersService Function() _reminders;
+  final StrapBackgroundLinkService Function() _backgroundLink;
 
   /// Clears the state of the strap at [mac] (null when none is saved).
   Future<void> clear(String? mac) async {
@@ -56,6 +60,8 @@ class StrapStateCleaner {
     }
     await _detection().forgetStrap();
     _log('workout detection settings cleared');
+    await _backgroundLink().forget();
+    _log('companion association removed');
     await _kinds.clear();
     _log('per-kind sync storage cleared');
     await _clocks.clear();

@@ -70,8 +70,12 @@ class StrapActionsView extends GetView<StrapActionsController> {
                   if (state == StrapActionsPageState.backgroundConnection)
                     _LinkCard(controller: controller),
                   _ActionsCard(controller: controller, state: state),
-                  if (state != StrapActionsPageState.backgroundConnection)
+                  if (state != StrapActionsPageState.backgroundConnection) ...[
                     const _FinePrint(StrapActionsCopy.forgetKeeps),
+                    if (controller.backgroundUnsupported ||
+                        controller.backgroundDeclined)
+                      _BatterySettingsLink(controller: controller),
+                  ],
                   const Spacer(),
                   if (state == StrapActionsPageState.reconnecting)
                     TdButton(
@@ -348,7 +352,9 @@ class _LinkCard extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      StrapActionsCopy.notLinked,
+                      controller.backgroundDeclined
+                          ? StrapActionsCopy.declined
+                          : StrapActionsCopy.notLinked,
                       style: _sans(
                         size: TdSize.fsSm,
                         weight: TdWeight.fwBold,
@@ -381,23 +387,36 @@ class _LinkCard extends StatelessWidget {
             icon: TdIcons.link,
             onPressed: () => unawaited(controller.setBackgroundLinked(true)),
           ),
-          TdTap(
-            onTap: () => unawaited(controller.openBatterySettings()),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              spacing: TdSize.sp6,
-              children: [
-                Icon(TdIcons.batteryCharging, size: 15, color: colors.mut),
-                Text(
-                  StrapActionsCopy.batterySettings,
-                  style: _sans(
-                    size: TdSize.fsLabel,
-                    weight: TdWeight.fwBold,
-                    color: colors.mut,
-                    height: 17 / TdSize.fsLabel,
-                  ),
-                ),
-              ],
+          _BatterySettingsLink(controller: controller),
+        ],
+      ),
+    );
+  }
+}
+
+/// Opens the phone's battery settings, where the app can be exempted.
+class _BatterySettingsLink extends StatelessWidget {
+  const _BatterySettingsLink({required this.controller});
+
+  final StrapActionsController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.td;
+    return TdTap(
+      onTap: () => unawaited(controller.openBatterySettings()),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        spacing: TdSize.sp6,
+        children: [
+          Icon(TdIcons.batteryCharging, size: 15, color: colors.mut),
+          Text(
+            StrapActionsCopy.batterySettings,
+            style: _sans(
+              size: TdSize.fsLabel,
+              weight: TdWeight.fwBold,
+              color: colors.mut,
+              height: 17 / TdSize.fsLabel,
             ),
           ),
         ],
@@ -427,7 +446,9 @@ class _ActionsCard extends StatelessWidget {
         !restarting;
     final linked = controller.backgroundLinked;
     final linkSub = !supported
-        ? StrapActionsCopy.notSupported
+        ? StrapActionsCopy.notAvailable
+        : controller.backgroundDeclined
+        ? StrapActionsCopy.declined
         : !linked
         ? StrapActionsCopy.notLinked
         : controller.strapConnected
@@ -442,7 +463,7 @@ class _ActionsCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (StrapActionsController.backgroundLinkShown && !linkOffered)
+          if (!linkOffered)
             _Row(
               icon: TdIcons.bluetooth,
               title: StrapActionsCopy.backgroundLink,
@@ -461,7 +482,7 @@ class _ActionsCard extends StatelessWidget {
             icon: TdIcons.unplug,
             title: StrapActionsCopy.disconnect,
             sub: StrapActionsCopy.disconnectSub,
-            first: linkOffered || !StrapActionsController.backgroundLinkShown,
+            first: linkOffered,
             enabled: canAct,
             onTap: controller.openDisconnectConfirm,
           ),

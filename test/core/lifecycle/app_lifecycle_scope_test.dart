@@ -7,6 +7,7 @@ import 'package:heliolytics/core/lifecycle/app_lifecycle_scope.dart';
 import 'package:heliolytics/data/services/app/today_day_key_service.dart';
 import 'package:heliolytics/data/services/band_alerts/band_alerts_service.dart';
 import 'package:heliolytics/data/services/notifications/phone_reminders_service.dart';
+import 'package:heliolytics/data/services/strap/actions/strap_background_link_service.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/sync/sync_orchestrator_service.dart';
 
@@ -20,6 +21,13 @@ class _MockBand extends Mock implements BandSessionService {
 }
 
 class _MockAlerts extends Mock implements BandAlertsService {
+  @override
+  final onStart = InternalFinalCallback<void>(callback: () {});
+  @override
+  final onDelete = InternalFinalCallback<void>(callback: () {});
+}
+
+class _MockBackgroundLink extends Mock implements StrapBackgroundLinkService {
   @override
   final onStart = InternalFinalCallback<void>(callback: () {});
   @override
@@ -56,7 +64,10 @@ void main() {
     final sync = _MockSync();
     when(sync.scheduleAutoConnect).thenAnswer((_) async {});
     Get.put<BandSessionService>(band);
+    final backgroundLink = _MockBackgroundLink();
+    when(backgroundLink.refresh).thenAnswer((_) async {});
     Get.put<BandAlertsService>(alerts);
+    Get.put<StrapBackgroundLinkService>(backgroundLink);
     Get.put<SyncOrchestratorService>(sync);
     Get.put<TodayDayKeyService>(day);
     final reminders = _MockReminders();
@@ -74,5 +85,7 @@ void main() {
     expect(day.today.value, '2026-12-12');
     verify(sync.scheduleAutoConnect).called(1);
     verify(reminders.sync).called(1);
+    // An association removed in Android settings shows on return.
+    verify(backgroundLink.refresh).called(1);
   });
 }

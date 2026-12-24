@@ -14,7 +14,8 @@ abstract final class StrapActionsCopy {
   static const String linkedOn = 'Linked \u00b7 stays on when closed';
   static const String linkedWaiting = 'Linked \u00b7 waiting for strap';
   static const String notLinked = 'Not linked';
-  static const String notSupported = 'Not supported on this phone';
+  static const String declined = 'Declined';
+  static const String notAvailable = 'Not available on this phone';
   static const String staysLinked = 'Stays linked when the app closes.';
   static const String linkStrap = 'Link strap';
   static const String batterySettings = 'Battery settings';

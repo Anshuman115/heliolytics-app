@@ -25,7 +25,7 @@ import 'package:heliolytics/data/services/storage/update_check_storage.dart';
 import 'package:heliolytics/data/services/storage/upload_preferences_storage.dart';
 import 'package:heliolytics/data/services/storage/wake_buzz_storage.dart';
 import 'package:heliolytics/data/services/storage/wind_down_reminder_storage.dart';
-import 'package:heliolytics/data/services/strap/actions/strap_actions_background_service.dart';
+import 'package:heliolytics/data/services/strap/actions/strap_background_link_service.dart';
 import 'package:heliolytics/data/services/phone/phone_settings_service.dart';
 import 'package:heliolytics/data/services/strap/actions/strap_restart_service.dart';
 import 'package:heliolytics/data/services/strap/alarms/strap_alarm_service.dart';
@@ -107,6 +107,7 @@ import 'package:heliolytics/data/services/profile/display_prefs_service.dart';
 import 'package:heliolytics/data/services/profile/profile_service.dart';
 import 'package:heliolytics/data/services/app/app_update_capabilities_service.dart';
 import 'package:heliolytics/data/services/app/app_version_service.dart';
+import 'package:heliolytics/core/lifecycle/first_shown.dart';
 import 'package:heliolytics/data/services/app/today_day_key_service.dart';
 import 'package:heliolytics/data/services/app/release_service.dart';
 import 'package:heliolytics/data/services/profile/user_profile_storage.dart';
@@ -122,14 +123,13 @@ import 'package:heliolytics/data/services/workouts/workout_session_storage.dart'
 import 'package:heliolytics/data/services/workouts/workout_session_service.dart';
 import 'package:heliolytics/data/services/workouts/workout_setup_storage.dart';
 
-Future<void> main() async {
+/// What `StrapEngine` passes when Android starts the app without a screen.
+const String _backgroundStartArg = 'background';
+
+Future<void> main([List<String> args = const <String>[]]) async {
   WidgetsFlutterBinding.ensureInitialized();
-  SystemChrome.setSystemUIOverlayStyle(
-    SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent,
-      systemNavigationBarColor: TdColors.darkOn.bg,
-    ),
-  );
+  final inBackground = args.contains(_backgroundStartArg);
+  final shown = inBackground ? firstShown() : Future<void>.value();
   await Hive.initFlutter();
   await ensureDailyBundleCacheBox(
     log: (message) => AppLogger.instance.log(message, tag: 'cache'),
@@ -181,6 +181,7 @@ Future<void> main() async {
         detection: Get.find<StrapDetectionService>,
         healthEvents: Get.find<StrapHealthEventService>,
         reminders: Get.find<PhoneRemindersService>,
+        backgroundLink: Get.find<StrapBackgroundLinkService>,
       ),
       onboardingDone: await userProfile.isOnboardingComplete(),
       hasKey: await readHasKeyAtBoot(auth),
@@ -259,7 +260,14 @@ Future<void> main() async {
   Get.put(TodayDayKeyService(), permanent: true);
   Get.put(ApiService(server), permanent: true);
   Get.put(StrapAlarmService(band: band), permanent: true);
-  Get.put(StrapActionsBackgroundService(server), permanent: true);
+  final backgroundLink = Get.put(
+    StrapBackgroundLinkService(
+      band: band,
+      alerts: bandAlerts,
+      settings: settings,
+    ),
+    permanent: true,
+  );
   Get.put(
     StrapRestartService(
       band: band,
@@ -410,8 +418,11 @@ Future<void> main() async {
     permanent: true,
   );
   // A workout the app was killed in the middle of comes back, and workouts
-  // the server never got are sent again.
-  unawaited(recorder.restore().whenComplete(strapWorkout.endOrphans));
+  // the server never got are sent again. It waits for a screen: restoring can
+  // ask for the location and notification permissions.
+  unawaited(
+    shown.then((_) => recorder.restore()).whenComplete(strapWorkout.endOrphans),
+  );
   // An edit the server never accepted is sent again, as is the phone copy to
   // a server that has no profile.
   unawaited(profileService.uploadPhoneProfile());
@@ -496,6 +507,22 @@ Future<void> main() async {
       unawaited(syncOrchestrator.retryLastUpload());
     }
   });
+  // A background start has no screen: the live-only reads stay off, and this
+  // runs before the Android side's connect request so it cannot cancel it.
+  if (inBackground) await band.onAppPaused();
+  backgroundLink.start();
+  if (inBackground) {
+    await shown;
+    unawaited(band.onAppResumed());
+  } else if (!await band.isConnectHeld()) {
+    bandAlerts.start();
+  }
+  SystemChrome.setSystemUIOverlayStyle(
+    SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      systemNavigationBarColor: TdColors.darkOn.bg,
+    ),
+  );
   runApp(const HeliolyticsApp());
   if (server.status.value == ServerStatus.signedOut) _openSignIn();
   unawaited(

@@ -220,7 +220,7 @@ class BandAlertsService extends GetxService implements StrapYielder {
   static void _log(String msg) =>
       AppLogger.instance.log(msg, tag: 'band_alerts');
 
-  /// Re-arms alerts left on. Idempotent; only adapters and controllers call it.
+  /// Re-arms alerts left on. Idempotent.
   void start() {
     if (_started) return;
     _started = true;

@@ -15,7 +15,6 @@ import 'package:heliolytics/data/models/import_result.dart';
 import 'package:heliolytics/data/models/personal_best.dart';
 import 'package:heliolytics/data/models/steps.dart';
 import 'package:heliolytics/data/models/strap_firmware.dart';
-import 'package:heliolytics/data/models/strap_actions_background.dart';
 import 'package:heliolytics/data/models/user_profile_details.dart';
 import 'package:heliolytics/data/models/zepp_sign_in.dart';
 
@@ -30,10 +29,6 @@ typedef FixtureModel = ({
 /// fixture root without `.json` (for example `routes/daily-metrics`). Screen
 /// tickets register entries here as they add fixtures.
 final Map<String, FixtureModel> fixtureModels = {
-  'capabilities/strap-actions-background': (
-    fromJson: StrapActionsBackground.fromJson,
-    toJson: (model) => (model as StrapActionsBackground).toJson(),
-  ),
   'live/wear-segments': (
     fromJson: WearSegmentsDay.fromJson,
     toJson: (model) => (model as WearSegmentsDay).toJson(),

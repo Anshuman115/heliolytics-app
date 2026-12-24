@@ -1,10 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/core/controllers/load_status.dart';
+import 'package:heliolytics/data/services/strap/actions/strap_background_link_service.dart';
 import 'package:heliolytics/data/services/strap/actions/strap_restart_service.dart';
 import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/modules/strap_actions/controllers/strap_actions_controller.dart';
@@ -17,12 +17,7 @@ void main() {
     registerFallbackValue(BandSessionOp.none);
   });
 
-  // The link frames stay built for WP-24, so these tests show them.
-  setUp(() => StrapActionsController.backgroundLinkShown = true);
-  tearDown(() {
-    StrapActionsController.backgroundLinkShown = false;
-    resetGetx();
-  });
+  tearDown(resetGetx);
 
   group('state', () {
     test(
@@ -39,7 +34,7 @@ void main() {
 
     test('backgroundConnection when the background link is off', () async {
       final fixture = StrapActionsFixture(
-        backgroundState: backgroundValues(linked: false),
+        backgroundState: BackgroundLinkState.notLinked,
       );
       final controller = await fixture.putAndLoad();
 
@@ -48,25 +43,11 @@ void main() {
 
     test('backgroundUnsupported when the phone cannot keep the link', () async {
       final fixture = StrapActionsFixture(
-        backgroundState: backgroundValues(supported: false, linked: false),
+        backgroundState: BackgroundLinkState.unavailable,
       );
       final controller = await fixture.putAndLoad();
 
       expect(controller.state, StrapActionsPageState.backgroundUnsupported);
-    });
-
-    test('the background frames stay off while the link is hidden', () async {
-      StrapActionsController.backgroundLinkShown = false;
-      for (final backgroundState in [
-        backgroundValues(linked: false),
-        backgroundValues(supported: false, linked: false),
-      ]) {
-        final fixture = StrapActionsFixture(backgroundState: backgroundState);
-        final controller = await fixture.putAndLoad();
-
-        expect(controller.state, StrapActionsPageState.manage);
-        Get.reset();
-      }
     });
 
     test('strapNotConnected when the link is down', () async {
@@ -128,19 +109,6 @@ void main() {
   });
 
   group('load', () {
-    test('a hidden background link never reads the sample', () async {
-      StrapActionsController.backgroundLinkShown = false;
-      final fixture = StrapActionsFixture(
-        backgroundFails: true,
-        initialLastSyncAt: actionsNow,
-      );
-      final controller = await fixture.putAndLoad();
-
-      expect(controller.status.value, LoadStatus.ready);
-      expect(controller.strapLabel.value, 'HELIO ..A3F2');
-      verifyNever(() => fixture.background.fetch());
-    });
-
     test(
       'keeps the last values and reports failed when a read throws',
       () async {
@@ -148,7 +116,7 @@ void main() {
         final controller = await fixture.putAndLoad();
         expect(controller.sinceLastSync, Duration.zero);
 
-        fixture.backgroundFails = true;
+        fixture.identityFails = true;
         await controller.load();
 
         expect(controller.status.value, LoadStatus.failed);
@@ -493,34 +461,44 @@ void main() {
       expect(controller.strapLabel.value, 'HELIO ..A3F2');
     });
 
-    test(
-      'the background toggle saves the new value and joins a second tap',
-      () async {
-        final gate = Completer<void>();
-        final fixture = StrapActionsFixture();
-        final controller = await fixture.putAndLoad();
-        when(() => fixture.background.setLinked(any())).thenAnswer((_) async {
-          await gate.future;
-          return backgroundValues(linked: false);
-        });
+    test('the background toggle joins a second tap', () async {
+      final gate = Completer<void>();
+      final fixture = StrapActionsFixture();
+      final controller = await fixture.putAndLoad();
+      when(() => fixture.background.unlink()).thenAnswer((_) => gate.future);
 
-        final first = controller.setBackgroundLinked(false);
-        final second = controller.setBackgroundLinked(true);
-        expect(identical(first, second), isTrue);
+      final first = controller.setBackgroundLinked(false);
+      final second = controller.setBackgroundLinked(true);
+      expect(identical(first, second), isTrue);
 
-        gate.complete();
-        await first;
-        expect(controller.backgroundLinked, isFalse);
-        verify(() => fixture.background.setLinked(false)).called(1);
-      },
-    );
+      gate.complete();
+      await first;
+      verify(() => fixture.background.unlink()).called(1);
+      verifyNever(() => fixture.background.link());
+    });
+
+    test('a declined prompt sets no notice, a failed one does', () async {
+      final fixture = StrapActionsFixture(
+        backgroundState: BackgroundLinkState.notLinked,
+        linkOutcome: BackgroundLinkOutcome.declined,
+      );
+      final controller = await fixture.putAndLoad();
+
+      await controller.setBackgroundLinked(true);
+
+      expect(controller.backgroundDeclined, isTrue);
+      expect(controller.notice.value, isNull);
+
+      fixture.linkOutcome = BackgroundLinkOutcome.failed;
+      await controller.setBackgroundLinked(true);
+
+      expect(controller.notice.value, StrapActionsNotice.linkFailed);
+    });
 
     test('a failed link toggle keeps the old value', () async {
       final fixture = StrapActionsFixture();
       final controller = await fixture.putAndLoad();
-      when(
-        () => fixture.background.setLinked(any()),
-      ).thenThrow(StateError('write'));
+      when(() => fixture.background.unlink()).thenThrow(StateError('write'));
 
       await controller.setBackgroundLinked(false);
 

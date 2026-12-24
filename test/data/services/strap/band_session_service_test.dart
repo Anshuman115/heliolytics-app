@@ -1015,6 +1015,69 @@ void main() {
       expect(log.last, contains('in total'));
     });
 
+    test('with the background link on, leaving the app keeps waiting for a '
+        'strap that is away', () async {
+      rig.service.keepLinkedInBackground = true;
+
+      await rig.service.onAppPaused();
+      await _settle();
+      expect(rig.links.single.lowPower, isTrue);
+      await strapReturns();
+
+      expect(state().isConnected, isTrue);
+    });
+
+    test('with it on, a link that drops in the background is waited for, and '
+        'without it the link closes', () async {
+      for (final keep in [true, false]) {
+        rig = await _Rig.create(auto: false);
+        rig.service.keepLinkedInBackground = keep;
+        final connected = rig.service.connectStrap();
+        await _settle();
+        rig.links.single.result.complete(null);
+        await connected;
+
+        await rig.service.onAppPaused();
+        await _settle();
+        if (!keep) {
+          expect(rig.links.single.disconnects, 1);
+          continue;
+        }
+        expect(rig.links.single.disconnects, 0);
+        rig.links.single.drop();
+        await _settle();
+        await _settle();
+
+        expect(rig.links.last.lowPower, isTrue);
+      }
+    });
+
+    test('the owner\'s disconnect beats the background link and is kept until '
+        'a connect', () async {
+      rig.service.keepLinkedInBackground = true;
+
+      await rig.service.disconnect();
+      await rig.service.onAppPaused();
+      await _settle();
+
+      expect(rig.links, isEmpty);
+      expect(await rig.auth.isConnectHeld(), isTrue);
+
+      final connected = rig.service.connectStrap();
+      await _settle();
+      rig.links.single.result.complete(null);
+      await connected;
+
+      expect(await rig.auth.isConnectHeld(), isFalse);
+    });
+
+    test('a rejected key is kept as a hold', () async {
+      await startWait();
+      await strapReturns(BandFailure.keyRejected);
+
+      expect(await rig.auth.isConnectHeld(), isTrue);
+    });
+
     test('an operation takes the strap; the wait ends after it', () async {
       await startWait();
       final opened = rig.service.open(BandSessionOp.sync);
@@ -1384,6 +1447,12 @@ class _RigLink extends BandLink {
   void comeInRange() {
     strapAnswered = true;
     _inRange.complete();
+  }
+
+  void drop() {
+    _live = false;
+    rig.probe.live--;
+    lostCompleter.complete();
   }
 
   @override

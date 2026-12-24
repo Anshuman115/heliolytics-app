@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:get/get.dart';
+import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/data/models/strap_battery_status.dart';
 import 'package:heliolytics/data/models/strap_live_activity.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
@@ -114,6 +115,17 @@ class BandSessionService extends GetxService {
 
   /// True after the user disconnected the strap, until the next connect.
   bool get disconnectedByOwner => _disconnectedByOwner;
+
+  /// True after the owner's disconnect or a rejected key, also from an earlier
+  /// run of the app: a background start must not connect the strap.
+  Future<bool> isConnectHeld() => _auth.isConnectHeld();
+
+  /// Set while the background link is on: a link that is idle when the app
+  /// leaves the screen, or that drops after that, is waited for.
+  bool keepLinkedInBackground = false;
+
+  static void _log(String message) =>
+      AppLogger.instance.log(message, tag: 'strap');
 
   /// Set when the last attempt reached the strap and its setup failed. The
   /// strap is in range, so a low-power connect would repeat the failure at
@@ -407,6 +419,7 @@ class BandSessionService extends GetxService {
     final existing = _connecting;
     if (existing != null) return existing;
     _disconnectedByOwner = false;
+    unawaited(_auth.saveConnectHold(false));
     unawaited(_disarmStrapWait());
     final attempt = ++_generation;
     late final Future<BandLink> connecting;
@@ -555,7 +568,10 @@ class BandSessionService extends GetxService {
 
   void _publishFailure(BandFailure failure) {
     final rejected = failure == BandFailure.keyRejected;
-    if (rejected) _keyRejected = true;
+    if (rejected) {
+      _keyRejected = true;
+      unawaited(_auth.saveConnectHold(true));
+    }
     _state = _state.copyWith(
       linkState: BandLinkState.error,
       errorMessage: bandFailureMessage(failure),
@@ -753,6 +769,7 @@ class BandSessionService extends GetxService {
   /// Disconnects the strap for the owner; ends [waitForStrap] too.
   Future<void> disconnect() {
     _disconnectedByOwner = true;
+    unawaited(_auth.saveConnectHold(true));
     _setupFailedInRange = false;
     _finishStrapWait(back: false);
     return _disconnectLink();
@@ -785,6 +802,9 @@ class BandSessionService extends GetxService {
       errorMessage: bandFailureMessage(BandFailure.linkLost),
       failure: BandFailure.linkLost,
     );
+    if (keepLinkedInBackground && !_foreground) {
+      unawaited(waitForStrap(_log));
+    }
   }
 
   Future<void> onAppResumed() async {
@@ -809,6 +829,10 @@ class BandSessionService extends GetxService {
     if (_state.activeOp != BandSessionOp.none || _state.liveHr) return;
     // Band alerts still want the strap, so keep what is looking for it.
     if (_strapWait != null) return;
+    if (keepLinkedInBackground && canWaitForStrap) {
+      unawaited(waitForStrap(_log));
+      return;
+    }
     await _disconnectLink();
   }
 }
