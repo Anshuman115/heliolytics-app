@@ -74,7 +74,8 @@ class ShellNavController extends GetxController {
     TrendPeriod? period,
   }) async {
     Get.until((route) => route.settings.name == Routes.home);
-    if (next != NavTab.trends) return go(next);
+    final linked = metric != null || dayKey != null || period != null;
+    if (next != NavTab.trends || !linked) return go(next);
     tab.value = next;
     await trends.open(metric: metric, dayKey: dayKey, period: period);
   }

@@ -64,7 +64,9 @@ void main() {
     expect(nav.tab.value, NavTab.you);
   });
 
-  test('returning to a tab reads again only what failed', () async {
+  testWidgets('returning to a tab reads again only what failed', (
+    tester,
+  ) async {
     var fail = true;
     final service = _MockTrendsService();
     when(() => service.hrvDay(any())).thenAnswer((_) async {
@@ -72,17 +74,18 @@ void main() {
       return const MetricDaySummary(dayKey: _day, value: 52);
     });
     final trends = _putTrends(service);
-    await pumpEventQueue();
+    final nav = Get.put<ShellNavController>(ShellNavController());
+    await tester.pumpWidget(_app());
     expect(trends.screenState, TrendsScreenState.failed);
 
     fail = false;
-    final nav = ShellNavController()..go(NavTab.trends);
-    await pumpEventQueue();
+    await nav.open(NavTab.trends);
+    await tester.pump();
     expect(trends.screenState, isNot(TrendsScreenState.failed));
 
     clearInteractions(service);
-    nav.go(NavTab.trends);
-    await pumpEventQueue();
+    await nav.open(NavTab.trends);
+    await tester.pump();
     verifyNever(() => service.hrvDay(any()));
   });
 
