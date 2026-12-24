@@ -14,6 +14,7 @@ import 'package:heliolytics/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/core/widgets/components/td_pill.dart';
 import 'package:heliolytics/core/widgets/components/td_toast.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
+import 'package:heliolytics/data/services/strap/health_config/strap_health_config.dart';
 import 'package:heliolytics/data/services/strap/vibration/find_device_service.dart';
 import 'package:heliolytics/modules/strap/controllers/strap_controller.dart';
 import 'package:heliolytics/modules/strap/views/strap_copy.dart';
@@ -143,8 +144,15 @@ class StrapSecondaryRow extends StatelessWidget {
             children: [
               Expanded(
                 child: TdButton(
-                  label: StrapCopy.readAgain,
-                  icon: TdIcons.rotateCw,
+                  label: controller.healthState.phase ==
+                          StrapHealthConfigPhase.loading
+                      ? StrapCopy.reading
+                      : controller.justRead.value
+                      ? StrapCopy.readDone
+                      : StrapCopy.readAgain,
+                  icon: controller.justRead.value
+                      ? TdIcons.check
+                      : TdIcons.rotateCw,
                   kind: ButtonKind.secondary,
                   height: 46,
                   onPressed: controller.settingsLocked

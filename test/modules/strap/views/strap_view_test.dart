@@ -663,6 +663,9 @@ void main() {
     await tester.pump();
 
     verify(() => fixture.health.load()).called(1);
+    expect(find.text('Up to date'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+    expect(find.text('Read again'), findsOneWidget);
   });
 
   Future<void> pumpClockPage(

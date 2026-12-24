@@ -156,6 +156,11 @@ class StrapController extends GetxController {
   /// Why the last Upload or Read again did nothing; null when it acted.
   final RxnString refusal = RxnString();
 
+  /// True for a few seconds after [readAgain] succeeds. The values are mostly
+  /// the same as before, so without it the tap seems to do nothing.
+  final RxBool justRead = false.obs;
+  Timer? _justReadTimer;
+
   final Rx<LoadStatus> loadStatus = LoadStatus.loading.obs;
   final RxBool hasKey = true.obs;
   final RxBool hasMac = true.obs;
@@ -546,6 +551,7 @@ class StrapController extends GetxController {
   /// Re-reads the strap's health settings; may connect the strap.
   Future<void> readAgain() async {
     refusal.value = null;
+    justRead.value = false;
     final holder = _band.snapshot.value.activeOp;
     if (!BandSessionOp.strapConfig.canShareLinkHeldBy(holder)) {
       final reason = blockedReason(BandSessionOp.strapConfig, holder);
@@ -556,6 +562,15 @@ class StrapController extends GetxController {
     }
     await _guard('Strap health read failed', () => _health.load());
     await _readBattery();
+    if (isClosed) return;
+    if (healthState.phase == StrapHealthConfigPhase.ready) {
+      justRead.value = true;
+      _justReadTimer?.cancel();
+      _justReadTimer = Timer(
+        const Duration(seconds: 3),
+        () => justRead.value = false,
+      );
+    }
     update();
   }
 
@@ -701,6 +716,7 @@ class StrapController extends GetxController {
 
   @override
   void onClose() {
+    _justReadTimer?.cancel();
     for (final subscription in _subscriptions) {
       unawaited(subscription.cancel());
     }

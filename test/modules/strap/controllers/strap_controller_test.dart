@@ -898,6 +898,17 @@ void main() {
       await controller.readAgain();
 
       verify(() => fixture.health.load()).called(1);
+      expect(controller.justRead.value, isFalse, reason: 'nothing was read');
+    });
+
+    test('a good read says so even when no value changed', () async {
+      final fixture = StrapFixture();
+      final controller = await fixture.putAndLoad();
+      fixture.healthRx.value = healthReady(reported: 90, choice: 90);
+
+      await controller.readAgain();
+
+      expect(controller.justRead.value, isTrue);
     });
 
     test('retry status reloads the stored status', () async {

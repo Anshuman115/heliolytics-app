@@ -35,6 +35,8 @@ abstract final class StrapCopy {
   static const String upload = 'Upload';
   static const String scan = 'Scan';
   static const String readAgain = 'Read again';
+  static const String reading = 'Reading…';
+  static const String readDone = 'Up to date';
   static const String findDevice = 'Find device';
   static const String stopFinding = 'Stop';
   static const String findStartFailed = "Couldn't start Find";
