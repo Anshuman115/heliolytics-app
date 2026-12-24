@@ -527,6 +527,7 @@ class WorkoutEffectScale extends StatelessWidget {
                       alignment: Alignment.centerLeft,
                       child: FractionallySizedBox(
                         widthFactor: (effect - index).clamp(0.0, 1.0),
+                        heightFactor: 1,
                         child: ColoredBox(color: colors.ac),
                       ),
                     ),

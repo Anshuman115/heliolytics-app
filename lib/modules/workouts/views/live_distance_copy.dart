@@ -3,6 +3,7 @@ import 'package:heliolytics/core/utils/formatters.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/workouts/workout_track_math.dart';
 import 'package:heliolytics/modules/workouts/controllers/live_distance_controller.dart';
+import 'package:heliolytics/modules/workouts/views/workout_summary_copy.dart';
 
 /// The words the Live · distance screen puts around its numbers.
 abstract final class LiveDistanceCopy {
@@ -139,10 +140,11 @@ abstract final class LiveDistanceCopy {
 
   static String pausedChipText(int? bpm, int? dropBpm) {
     if (bpm == null) return empty;
-    return dropBpm == null
-        ? '$bpm'
-        : '$bpm$separator'
-              'down $dropBpm';
+    if (dropBpm == null) return '$bpm';
+    final change = dropBpm < 0
+        ? WorkoutSummaryCopy.dropValue(dropBpm)
+        : 'down $dropBpm';
+    return '$bpm$separator$change';
   }
 
   static String distanceText(int? metres, {required bool approximate}) {

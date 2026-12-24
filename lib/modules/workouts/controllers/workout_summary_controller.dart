@@ -487,6 +487,9 @@ class WorkoutSummaryController extends GetxController {
   ActivityOrigin get origin =>
       activityOrigin(id: detail.value?.id, localPhoneCopy: _localCopy);
 
+  /// True on the page opened by finishing a workout; false from history.
+  bool get justFinished => localClientId != null;
+
   /// True while the page shows the phone's own copy of an unsaved workout.
   bool get isLocalCopy => _localCopy;
 

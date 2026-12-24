@@ -218,7 +218,7 @@ abstract final class WorkoutSummaryCopy {
   static String workRest(int work, int rest) => '$work s work$dot$rest s rest';
 
   /// `Avg \u221214 bpm`.
-  static String averageDrop(int bpm) => 'Avg $minus$bpm bpm';
+  static String averageDrop(int bpm) => 'Avg ${dropValue(bpm)} bpm';
 
   /// `78 \u2192 62 bpm`.
   static String heartRange(int start, int end) => '$start$arrow$end bpm';
@@ -235,8 +235,12 @@ abstract final class WorkoutSummaryCopy {
     return label == null ? value : '$value$separator$label';
   }
 
-  /// `\u221224`.
-  static String dropValue(int bpm) => '$minus$bpm';
+  /// A fall of [bpm] as `\u221224`, a rise (negative [bpm]) as `+3`, else `0`.
+  static String dropValue(int bpm) => switch (bpm) {
+    > 0 => '$minus$bpm',
+    < 0 => '+${-bpm}',
+    _ => '0',
+  };
 
   /// `0:09` for a pace move of nine seconds.
   static String paceDelta(int seconds) => paceText(seconds.abs());

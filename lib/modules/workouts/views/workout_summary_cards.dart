@@ -301,7 +301,8 @@ class WorkoutDropCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     final drop = this.drop;
-    final label = this.label;
+    // The server's word praises a fall; a rise gets none.
+    final label = drop != null && drop < 0 ? null : this.label;
     return WorkoutCard(
       gap: TdSize.sp6,
       children: [
@@ -359,7 +360,7 @@ class WorkoutDropCard extends StatelessWidget {
               ),
             ],
           ),
-          const WorkoutDropChart(),
+          Transform.flip(flipY: drop < 0, child: const WorkoutDropChart()),
           const Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [

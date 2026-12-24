@@ -85,7 +85,8 @@ void main() {
   ) async {
     await _pump(tester, WorkoutSummaryScene.run());
 
-    expect(find.text('Workout done'), findsOneWidget);
+    expect(find.text('Workout'), findsOneWidget);
+    expect(find.text('Workout done'), findsNothing);
     expect(find.text('Outdoor Running'), findsOneWidget);
     expect(find.text('Just now \u00b7 7:10\u20137:52'), findsOneWidget);
     expect(find.text('DISTANCE'), findsOneWidget);
@@ -105,9 +106,68 @@ void main() {
     expect(find.text('VS FRI 27 NOV'), findsOneWidget);
     expect(find.text('9 s/km slower'), findsOneWidget);
     expect(find.text('negative split'), findsOneWidget);
-    expect(find.text('Done'), findsOneWidget);
+    expect(find.text('Done'), findsNothing);
     expect(find.text('Delete workout'), findsOneWidget);
   });
+
+  testWidgets('a heart rate rise shows plus and no praise', (tester) async {
+    await _pump(
+      tester,
+      WorkoutSummaryScene(
+        WorkoutSummaryHarness(detail: workoutSummaryDetail(hrDropBpm: -3)),
+      ),
+    );
+
+    expect(find.text('+3'), findsOneWidget);
+    expect(find.text('bpm in 1 min'), findsOneWidget);
+    expect(find.text('faster than usual'), findsNothing);
+  });
+
+  testWidgets('an unchanged heart rate shows zero', (tester) async {
+    await _pump(
+      tester,
+      WorkoutSummaryScene(
+        WorkoutSummaryHarness(detail: workoutSummaryDetail(hrDropBpm: 0)),
+      ),
+    );
+
+    expect(find.text('0'), findsOneWidget);
+    expect(find.text('\u22120'), findsNothing);
+  });
+
+  for (final mode in [TdMode.light, TdMode.dark]) {
+    testWidgets('the effect scale fills by the value in ${mode.name}', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        WorkoutSummaryScene(
+          WorkoutSummaryHarness(
+            detail: workoutSummaryDetail(trainingEffect: 2.9),
+          ),
+        ),
+        mode: mode,
+      );
+
+      final scale = find.byType(WorkoutEffectScale);
+      final fills = find.descendant(
+        of: find.descendant(
+          of: scale,
+          matching: find.byType(FractionallySizedBox),
+        ),
+        matching: find.byType(ColoredBox),
+      );
+      final sizes = [
+        for (var i = 0; i < 5; i++) tester.getSize(fills.at(i)),
+      ];
+      final full = sizes.first.width;
+      expect(sizes.every((size) => size.height > 0), isTrue);
+      expect(
+        [for (final size in sizes) size.width / full],
+        [1, 1, closeTo(0.9, 0.01), 0, 0],
+      );
+    });
+  }
 
   testWidgets('an elliptical phone detail draws avg HR and no distance card', (
     tester,

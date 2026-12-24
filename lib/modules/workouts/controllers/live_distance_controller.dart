@@ -347,12 +347,13 @@ class LiveDistanceController extends GetxController {
     return 0;
   }
 
-  /// The drop in heart rate since the pause started, when both readings exist.
+  /// The fall in heart rate since the pause started, negative for a rise; null
+  /// unless both readings exist.
   int? get pauseHrDropBpm {
     final before = _bpmBeforePause;
     final now = bpm;
     if (before == null || now == null) return null;
-    return (before - now).clamp(0, 999);
+    return before - now;
   }
 
   bool get offline => _connectivity.offline.value;
