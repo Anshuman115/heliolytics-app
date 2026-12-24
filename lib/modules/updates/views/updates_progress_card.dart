@@ -47,11 +47,16 @@ class UpdatesProgressCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: TdSize.sp12,
         children: [
-          Row(
-            children: [
-              Expanded(child: _Caption(caption)),
-              if (trailingText != null) _Caption(trailingText, bold: true),
-            ],
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: TdSize.sp12,
+              children: [
+                _Caption(caption),
+                if (trailingText != null) _Caption(trailingText, bold: true),
+              ],
+            ),
           ),
           Wrap(
             spacing: TdSize.sp8,
@@ -94,7 +99,6 @@ class _Caption extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       text,
-      maxLines: 1,
       style: TextStyle(
         fontFamily: TdFont.fontSans,
         fontSize: TdSize.fsCaption,

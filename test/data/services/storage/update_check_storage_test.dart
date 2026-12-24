@@ -1,73 +1,58 @@
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:heliolytics/data/models/app_release.dart';
 import 'package:heliolytics/data/services/storage/settings_store.dart';
 import 'package:heliolytics/data/services/storage/update_check_storage.dart';
 
 import '../../../support/memory_settings.dart';
 
 void main() {
-  test('starts with the daily check on and no last check', () async {
-    final settings = UpdateCheckStorage(await openMemorySettings());
+  test('starts with the daily check on and nothing seen', () async {
+    final storage = UpdateCheckStorage(await openMemorySettings());
 
-    expect(settings.daily.value, isTrue);
-    expect(settings.lastCheckedAt.value, isNull);
-    expect(settings.lastResult.value, isNull);
+    expect(storage.daily.value, isTrue);
+    expect(storage.lastCheckedAt.value, isNull);
+    expect(storage.lastTriedAt, isNull);
+    expect(storage.release.value, isNull);
   });
 
-  test('the switch and the last check survive a restart', () async {
+  test('the switch, the release and its time survive a restart', () async {
     final first = UpdateCheckStorage(await openMemorySettings());
     await first.setDaily(false);
-    await first.recordCheck(
-      UpdateCheckResult.available,
-      at: DateTime.utc(2026, 12, 12, 7, 30),
+    await first.recordRelease(
+      const AppRelease(version: '1.0.6', notes: ['Faster sync']),
+      at: DateTime(2026, 12, 12, 7, 30),
     );
 
     final restarted = UpdateCheckStorage(await SettingsStore.open());
 
     expect(restarted.daily.value, isFalse);
-    expect(restarted.lastCheckedAt.value, DateTime.utc(2026, 12, 12, 7, 30));
-    expect(restarted.lastResult.value, UpdateCheckResult.available);
+    expect(restarted.release.value!.version, '1.0.6');
+    expect(restarted.release.value!.notes, ['Faster sync']);
+    expect(restarted.lastCheckedAt.value!.isUtc, isTrue);
+    expect(restarted.lastTriedAt, restarted.lastCheckedAt.value);
   });
 
-  test('an unknown stored result reads as null', () async {
-    final settings = UpdateCheckStorage(
-      await openMemorySettings({UpdateCheckStorage.lastResultKey: 'maybe'}),
-    );
+  test('an answer with no release drops the old one', () async {
+    final storage = UpdateCheckStorage(await openMemorySettings());
+    final at = DateTime.utc(2026, 12, 12);
+    await storage.recordRelease(const AppRelease(version: '1.0.6'), at: at);
 
-    expect(settings.lastResult.value, isNull);
+    await storage.recordRelease(null, at: at);
+
+    expect(storage.release.value, isNull);
+    expect(UpdateCheckStorage(await SettingsStore.open()).release.value, isNull);
   });
 
-  test('the result is stored by name', () async {
-    final store = await openMemorySettings();
-    final settings = UpdateCheckStorage(store);
-
-    await settings.recordCheck(UpdateCheckResult.failed);
-
-    expect(store.getString(UpdateCheckStorage.lastResultKey), 'failed');
-    expect(settings.lastResult.value, UpdateCheckResult.failed);
-  });
-
-  test('an unreadable instant reads as no check', () async {
-    final settings = UpdateCheckStorage(
-      await openMemorySettings({UpdateCheckStorage.lastCheckedKey: 'soon'}),
+  test('unreadable stored values read as nothing', () async {
+    final storage = UpdateCheckStorage(
+      await openMemorySettings({
+        UpdateCheckStorage.lastCheckedKey: 'soon',
+        UpdateCheckStorage.releaseKey: '{broken',
+      }),
     );
 
-    expect(settings.lastCheckedAt.value, isNull);
-  });
-
-  test('a local instant is kept as UTC', () async {
-    final store = await openMemorySettings();
-    final settings = UpdateCheckStorage(store);
-
-    await settings.recordCheck(
-      UpdateCheckResult.offline,
-      at: DateTime(2026, 12, 12, 7, 30),
-    );
-
-    expect(settings.lastCheckedAt.value!.isUtc, isTrue);
-    expect(
-      DateTime.parse(store.getString(UpdateCheckStorage.lastCheckedKey)!).isUtc,
-      isTrue,
-    );
+    expect(storage.lastCheckedAt.value, isNull);
+    expect(storage.release.value, isNull);
   });
 }

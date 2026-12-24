@@ -3,6 +3,8 @@ name: release
 # A tag such as v1.0.3 on main builds the signed APKs and publishes them as
 # heliolytics-arm64.apk and heliolytics-arm32.apk. heliolytics.apk is a copy of
 # arm64, because the website links to releases/latest/download/heliolytics.apk.
+# The app finds its update by the names heliolytics-arm64.apk and
+# heliolytics-arm32.apk, and refuses a draft or a prerelease.
 on:
   push:
     tags: ["v*"]

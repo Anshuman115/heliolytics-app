@@ -2,11 +2,11 @@
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:permission_handler/permission_handler.dart';
 
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
+import 'package:heliolytics/data/services/app/app_update_service.dart';
 import 'package:heliolytics/modules/updates/controllers/updates_controller.dart';
 import 'package:heliolytics/modules/updates/views/updates_allow_card.dart';
 import 'package:heliolytics/modules/updates/views/updates_copy.dart';
@@ -16,7 +16,7 @@ import 'package:heliolytics/modules/updates/views/updates_notes_card.dart';
 import 'package:heliolytics/modules/updates/views/updates_progress_card.dart';
 import 'package:heliolytics/modules/updates/views/updates_releases_card.dart';
 
-/// You & settings › Updates: one screen for all nine states OpenPencil draws.
+/// You & settings › Updates.
 class UpdatesView extends GetView<UpdatesController> {
   const UpdatesView({super.key});
 
@@ -64,7 +64,9 @@ class UpdatesView extends GetView<UpdatesController> {
       icon: TdIcons.triangleAlert,
       title: UpdatesCopy.failureTitle(failure),
       subtitle: UpdatesCopy.failureLine(failure),
-      actionLabel: UpdatesCopy.retry,
+      actionLabel: failure == UpdateFailure.signature
+          ? null
+          : UpdatesCopy.retry,
       onAction: controller.retry,
       size: TdBannerSize.problem,
     );
@@ -74,7 +76,7 @@ class UpdatesView extends GetView<UpdatesController> {
     return TdBanner(
       icon: TdIcons.triangleAlert,
       title: UpdatesCopy.checkFailedTitle,
-      subtitle: UpdatesCopy.checkFailedLine,
+      subtitle: UpdatesCopy.checkFailedLine(controller.checkFailure),
       actionLabel: UpdatesCopy.retry,
       onAction: controller.retry,
       size: TdBannerSize.problem,
@@ -96,6 +98,9 @@ class UpdatesView extends GetView<UpdatesController> {
   }
 
   String? _note(UpdatesState state) => switch (state) {
+    UpdatesState.available
+        when controller.onMobileData && controller.sizeBytes != null =>
+      UpdatesCopy.onMobileData(controller.sizeBytes!),
     UpdatesState.upToDate => UpdatesCopy.noteCurrent,
     UpdatesState.downloading => UpdatesCopy.noteCheckedAfter,
     UpdatesState.installing => UpdatesCopy.noteOneMoment,
@@ -118,12 +123,14 @@ class UpdatesView extends GetView<UpdatesController> {
       ),
       UpdatesState.available => UpdatesHero(
         word: '${UpdatesCopy.vPrefix}$_releaseVersion',
-        sub: UpdatesCopy.youHave(installed, controller.sizeBytes),
+        sub: controller.release!.canInstall
+            ? UpdatesCopy.youHave(installed, controller.sizeBytes)
+            : UpdatesCopy.noApk,
         chip: UpdatesCopy.newChip,
         chipIcon: TdIcons.sparkles,
       ),
       UpdatesState.downloading => UpdatesHero(
-        word: UpdatesCopy.percent(controller.progress ?? 0),
+        word: UpdatesCopy.percent(controller.progress),
         line: TdSize.fsNum84,
         sub: UpdatesCopy.progressLine(
           controller.downloadedBytes,
@@ -157,10 +164,10 @@ class UpdatesView extends GetView<UpdatesController> {
         chip: UpdatesCopy.uncheckedChip,
         chipTone: PillTone.well,
       ),
-      UpdatesState.checkFailed || UpdatesState.notServed => UpdatesHero(
+      UpdatesState.checkFailed || UpdatesState.unchecked => UpdatesHero(
         word: '${UpdatesCopy.vPrefix}$installed',
-        sub: state == UpdatesState.notServed
-            ? UpdatesCopy.notServed
+        sub: state == UpdatesState.unchecked
+            ? UpdatesCopy.notCheckedYet
             : UpdatesCopy.nothingChecked,
         chip: UpdatesCopy.uncheckedChip,
         chipTone: PillTone.well,
@@ -186,14 +193,14 @@ class UpdatesView extends GetView<UpdatesController> {
       UpdatesState.upToDate ||
       UpdatesState.offline ||
       UpdatesState.checkFailed ||
-      UpdatesState.notServed =>
-        controller.pageUrl == null
-            ? const SizedBox.shrink()
-            : UpdatesReleasesCard(onReleasePage: controller.openReleasePage),
+      UpdatesState.unchecked => UpdatesReleasesCard(
+        onReleasePage: controller.openReleasePage,
+      ),
       UpdatesState.available ||
       UpdatesState.waitsForWorkout => UpdatesNotesCard(
         version: version,
         notes: controller.release?.notes ?? const [],
+        date: UpdatesCopy.releaseDate(controller.release?.publishedAt),
       ),
       UpdatesState.downloading => UpdatesProgressCard(
         caption: UpdatesCopy.downloadingCaption,
@@ -235,7 +242,7 @@ class UpdatesView extends GetView<UpdatesController> {
     return switch (state) {
       UpdatesState.upToDate ||
       UpdatesState.checking ||
-      UpdatesState.notServed => [
+      UpdatesState.unchecked => [
         TdButton(
           label: UpdatesCopy.checkNow,
           icon: TdIcons.refreshCw,
@@ -244,11 +251,14 @@ class UpdatesView extends GetView<UpdatesController> {
         ),
       ],
       UpdatesState.available => [
-        TdButton(
-          label: UpdatesCopy.installButton(size),
-          icon: TdIcons.download,
-          onPressed: controller.install,
-        ),
+        if (controller.release!.canInstall)
+          TdButton(
+            label: UpdatesCopy.installButton(size),
+            icon: TdIcons.download,
+            onPressed: controller.install,
+          )
+        else
+          _releasePageButton(ButtonKind.primary),
         TdButton(
           label: UpdatesCopy.later,
           kind: ButtonKind.secondary,
@@ -263,28 +273,28 @@ class UpdatesView extends GetView<UpdatesController> {
           onPressed: controller.cancel,
         ),
       ],
-      UpdatesState.installing => const [
-        _FadedButton(
+      UpdatesState.installing => [
+        const _FadedButton(
           opacity: 0.4,
           child: TdButton(
             label: UpdatesCopy.installingButton,
             icon: TdIcons.loader,
           ),
         ),
+        TdButton(
+          label: UpdatesCopy.startAgain,
+          kind: ButtonKind.secondary,
+          onPressed: controller.install,
+        ),
       ],
       UpdatesState.failed => [
-        TdButton(
-          label: UpdatesCopy.tryAgain,
-          icon: TdIcons.refreshCw,
-          onPressed: controller.retry,
-        ),
-        if (controller.pageUrl != null)
+        if (controller.failure != UpdateFailure.signature)
           TdButton(
-            label: UpdatesCopy.openReleasePage,
-            icon: TdIcons.externalLink,
-            kind: ButtonKind.secondary,
-            onPressed: controller.openReleasePage,
+            label: UpdatesCopy.tryAgain,
+            icon: TdIcons.refreshCw,
+            onPressed: controller.retry,
           ),
+        _releasePageButton(ButtonKind.secondary),
       ],
       UpdatesState.offline || UpdatesState.checkFailed => [
         TdButton(
@@ -294,10 +304,10 @@ class UpdatesView extends GetView<UpdatesController> {
         ),
       ],
       UpdatesState.installsNotAllowed => [
-        const TdButton(
+        TdButton(
           label: UpdatesCopy.openSettings,
           icon: TdIcons.settings,
-          onPressed: openAppSettings,
+          onPressed: controller.allowInstalls,
         ),
         TdButton(
           label: UpdatesCopy.later,
@@ -316,6 +326,13 @@ class UpdatesView extends GetView<UpdatesController> {
       ],
     };
   }
+
+  Widget _releasePageButton(ButtonKind kind) => TdButton(
+    label: UpdatesCopy.openReleasePage,
+    icon: TdIcons.externalLink,
+    kind: kind,
+    onPressed: controller.openReleasePage,
+  );
 }
 
 /// A button OpenPencil draws faded while its action cannot run.

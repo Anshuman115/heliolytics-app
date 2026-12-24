@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 
+import 'package:heliolytics/data/services/app/release_service.dart';
 import 'package:heliolytics/data/services/app/today_day_key_service.dart';
 import 'package:heliolytics/data/services/band_alerts/band_alerts_service.dart';
 import 'package:heliolytics/data/services/notifications/phone_reminders_service.dart';
@@ -48,6 +49,7 @@ class _AppLifecycleScopeState extends State<AppLifecycleScope>
         unawaited(Get.find<StrapBackgroundLinkService>().refresh());
         // A suspended app can sleep through midnight; take the day again.
         Get.find<TodayDayKeyService>().refresh();
+        unawaited(Get.find<ReleaseService>().checkIfDue());
         unawaited(Get.find<PhoneRemindersService>().sync());
         // The cooldown, busy and setup guards are the service's own, and
         // alerts holding the strap step aside for the run.

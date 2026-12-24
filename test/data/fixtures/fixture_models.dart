@@ -1,6 +1,4 @@
 import 'package:heliolytics/data/models/activity_route.dart';
-import 'package:heliolytics/data/models/app_release.dart';
-import 'package:heliolytics/data/models/app_update_capability.dart';
 import 'package:heliolytics/data/models/backup_folder.dart';
 import 'package:heliolytics/data/models/backup_save_status.dart';
 import 'package:heliolytics/data/models/backup_schedule_status.dart';
@@ -58,14 +56,6 @@ final Map<String, FixtureModel> fixtureModels = {
     fromJson: BackupScheduleStatus.fromJson,
     toJson: (model) => (model as BackupScheduleStatus).toJson(),
   ),
-  'capabilities/app-update-download': (
-    fromJson: AppUpdateCapability.fromJson,
-    toJson: (model) => (model as AppUpdateCapability).toJson(),
-  ),
-  'capabilities/app-update-install': (
-    fromJson: AppUpdateCapability.fromJson,
-    toJson: (model) => (model as AppUpdateCapability).toJson(),
-  ),
   'capabilities/backup-zip': (
     fromJson: BackupZip.fromJson,
     toJson: (model) => (model as BackupZip).toJson(),
@@ -81,10 +71,6 @@ final Map<String, FixtureModel> fixtureModels = {
   'live/battery-history': (
     fromJson: BatteryHistory.fromJson,
     toJson: (model) => (model as BatteryHistory).toJson(),
-  ),
-  'routes/releases-latest': (
-    fromJson: AppRelease.fromJson,
-    toJson: (model) => (model as AppRelease).toJson(),
   ),
   'live/profile': (
     fromJson: UserProfileDetails.fromJson,

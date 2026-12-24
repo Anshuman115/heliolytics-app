@@ -4,15 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
-
 import 'package:heliolytics/core/theme/td_theme.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
-import 'package:heliolytics/data/services/api/connectivity_state.dart';
-import 'package:heliolytics/data/services/app/app_update_capabilities_service.dart';
-import 'package:heliolytics/data/services/app/app_version_service.dart';
+import 'package:heliolytics/data/services/app/app_update_service.dart';
 import 'package:heliolytics/data/services/app/release_service.dart';
 import 'package:heliolytics/data/services/workouts/workout_recorder_service.dart';
-import 'package:heliolytics/data/services/storage/update_check_storage.dart';
 import 'package:heliolytics/modules/updates/controllers/updates_controller.dart';
 import 'package:heliolytics/modules/updates/views/updates_view.dart';
 import 'package:heliolytics/routes/app_pages.dart';
@@ -21,7 +17,6 @@ import 'package:heliolytics/routes/app_routes.dart';
 import '../modules/updates/updates_test_support.dart';
 import '../support/getx_test_helpers.dart';
 import '../support/setup_state_support.dart';
-import '../support/memory_settings.dart';
 
 /// Gives a mocked service the lifecycle callbacks Get calls when it deletes
 /// the registration.
@@ -38,11 +33,6 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
 
-  setUpAll(() {
-    registerFallbackValue(release());
-    registerFallbackValue(capability());
-  });
-
   setUp(() {
     Get.put(setupStateFor(), permanent: true);
   });
@@ -54,21 +44,12 @@ void main() {
   testWidgets('the updates route opens the screen over the services', (
     tester,
   ) async {
-    final releases = MockReleaseService();
-    final capabilities = MockUpdateCapabilities();
-    when(
-      () => releases.latest(),
-    ).thenAnswer((_) async => release(version: '1.0.2'));
-    when(() => capabilities.installAllowed()).thenAnswer((_) async => true);
     final recorder = recorderStub();
-    _stubLifecycle(releases);
-    _stubLifecycle(capabilities);
     _stubLifecycle(recorder);
-    Get.put<ReleaseService>(releases);
-    Get.put<AppUpdateCapabilitiesService>(capabilities);
-    Get.put<AppVersionService>(installedVersion());
-    Get.put<UpdateCheckStorage>(UpdateCheckStorage(testSettings));
-    Get.put<ConnectivityState>(ConnectivityState());
+    Get.put<ReleaseService>(
+      FakeReleases(checkedAt: DateTime.utc(2026, 12, 12)),
+    );
+    Get.put<AppUpdateService>(FakeUpdates());
     Get.put<WorkoutRecorderService>(recorder);
 
     final page = AppPages.pages.firstWhere(

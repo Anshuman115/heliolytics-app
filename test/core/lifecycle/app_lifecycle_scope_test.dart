@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/core/lifecycle/app_lifecycle_scope.dart';
+import 'package:heliolytics/data/services/app/release_service.dart';
 import 'package:heliolytics/data/services/app/today_day_key_service.dart';
 import 'package:heliolytics/data/services/band_alerts/band_alerts_service.dart';
 import 'package:heliolytics/data/services/notifications/phone_reminders_service.dart';
@@ -12,6 +13,7 @@ import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/sync/sync_orchestrator_service.dart';
 
 import '../../support/getx_test_helpers.dart';
+import '../../modules/updates/updates_test_support.dart';
 
 class _MockBand extends Mock implements BandSessionService {
   @override
@@ -74,6 +76,7 @@ void main() {
     when(reminders.sync).thenAnswer((_) async {});
     Get.put<PhoneRemindersService>(reminders);
     addTearDown(day.onClose);
+    Get.put<ReleaseService>(FakeReleases());
     await tester.pumpWidget(const AppLifecycleScope(child: SizedBox()));
 
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);

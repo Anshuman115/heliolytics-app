@@ -3,7 +3,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
-import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/core/theme/td_theme.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
@@ -12,13 +11,13 @@ import 'package:heliolytics/modules/updates/controllers/updates_controller.dart'
 import 'package:heliolytics/modules/updates/views/updates_view.dart';
 
 import '../../../support/getx_test_helpers.dart';
-import '../updates_test_support.dart';
 import '../updates_view_support.dart';
 
 Future<UpdatesViewFixture> _pump(
   WidgetTester tester,
   String stem, {
   TdMode mode = TdMode.light,
+  double textScale = 1,
 }) async {
   final fixture = UpdatesViewFixture.build(stem);
   fixture.put();
@@ -26,7 +25,10 @@ Future<UpdatesViewFixture> _pump(
     GetMaterialApp(
       theme: tdTheme(mode, TdDayState.on),
       builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(disableAnimations: true),
+        data: MediaQuery.of(context).copyWith(
+          disableAnimations: true,
+          textScaler: TextScaler.linear(textScale),
+        ),
         child: child!,
       ),
       home: const UpdatesView(),
@@ -40,174 +42,115 @@ List<DotKind> _dotKinds(WidgetTester tester) => [
   for (final dot in tester.widgetList<TdDot>(find.byType(TdDot))) dot.kind,
 ];
 
-void main() {
-  setUpAll(() {
-    registerFallbackValue(release());
-    registerFallbackValue(capability());
-  });
+/// The words each state must show.
+const Map<String, List<String>> _words = {
+  '00-up-to-date': ['v1.0.2', 'Up to date', 'Check now', 'All releases'],
+  '01-available-release-notes': [
+    'New',
+    'You have v1.0.2 \u00b7 18 MB',
+    "WHAT'S NEW",
+    'v1.1.0 \u00b7 10 Dec 2026',
+    'Sleep plan nudges',
+    'Faster strap sync',
+    '18 MB on mobile data',
+    'Install \u00b7 18 MB',
+    'Later',
+  ],
+  '02-downloading': ['62%', '11 / 18 MB', 'Cancel'],
+  '03-installing': ['Installing', 'Download checked', 'Start again'],
+  '04-failed-retry': [
+    'Download stopped',
+    "Checksum didn't match",
+    'Nothing was installed',
+    '7 / 18 MB',
+    'Try again',
+    'Open release page',
+  ],
+  '05-checking': ['Checking\u2026', 'Asking for new versions'],
+  '06-offline': ["Can't reach updates", 'Unchecked', 'Try again'],
+  '07-waits-for-workout': [
+    'A workout is recording',
+    'Waits for your workout',
+  ],
+  '08-installs-not-allowed': [
+    'Allow installs',
+    'Android needs this so Heliolytics can install its own update.',
+    'Open settings',
+    'Later',
+  ],
+  '09-check-failed': [
+    "Couldn't check",
+    'GitHub is busy. Try again in an hour.',
+  ],
+  '10-unchecked': ['Not checked yet', 'Unchecked', 'Check now'],
+  '11-no-apk': ['No download for this phone', 'Open release page', 'Later'],
+  '12-signature-conflict': ["Can't update this copy", 'Open release page'],
+};
 
+void main() {
   tearDown(resetGetx);
 
   for (final mode in TdMode.values) {
-    final suffix = ' (${mode.name})';
+    for (final stem in updatesViewStems) {
+      testWidgets('$stem draws in ${mode.name}', (tester) async {
+        await _pump(tester, stem, mode: mode);
 
-    testWidgets('00 up to date draws the version and the switch$suffix', (
-      tester,
-    ) async {
-      await _pump(tester, '00-up-to-date', mode: mode);
+        for (final word in _words[stem]!) {
+          expect(find.text(word), findsOneWidget, reason: word);
+        }
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
 
-      expect(find.text('v1.0.2'), findsOneWidget);
-      expect(find.text('Up to date'), findsOneWidget);
-      expect(find.text('Checked just now'), findsOneWidget);
-      expect(find.text('Check every day'), findsNothing);
-      expect(find.text("you're current"), findsOneWidget);
-      expect(find.text('Check now'), findsOneWidget);
-      expect(find.text('All releases'), findsOneWidget);
-      expect(find.text('Release page'), findsOneWidget);
-    });
+  for (final stem in updatesViewStems) {
+    testWidgets('$stem fits 360 dp at twice the text size', (tester) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
 
-    testWidgets('01 available draws the notes and the install button$suffix', (
-      tester,
-    ) async {
-      await _pump(tester, '01-available-release-notes', mode: mode);
+      await _pump(tester, stem, textScale: 2);
 
-      expect(find.text('v1.1.0'), findsNWidgets(2));
-      expect(find.text('New'), findsOneWidget);
-      expect(find.text('You have v1.0.2 \u00b7 18 MB'), findsOneWidget);
-      expect(find.text("WHAT'S NEW"), findsOneWidget);
-      expect(find.text('Sleep plan nudges'), findsOneWidget);
-      expect(find.text('Faster strap sync'), findsOneWidget);
-      expect(find.text('Fixes and polish'), findsOneWidget);
-      expect(find.text('Install \u00b7 18 MB'), findsOneWidget);
-      expect(find.text('Later'), findsOneWidget);
-    });
-
-    testWidgets('02 downloading draws the percent and the strip$suffix', (
-      tester,
-    ) async {
-      await _pump(tester, '02-downloading', mode: mode);
-
-      expect(find.text('62%'), findsOneWidget);
-      expect(find.text('downloading'), findsOneWidget);
-      expect(find.text('11 of 18 MB \u00b7 v1.1.0'), findsOneWidget);
-      expect(find.text('DOWNLOADING'), findsOneWidget);
-      expect(find.text('11 / 18 MB'), findsOneWidget);
-      expect(find.text('checked after it lands'), findsOneWidget);
-      expect(find.text('Cancel'), findsOneWidget);
-
-      final kinds = _dotKinds(tester);
-      expect(kinds, hasLength(30));
-      expect(kinds.where((kind) => kind == DotKind.good), hasLength(18));
-      expect(kinds.where((kind) => kind == DotKind.pending), hasLength(1));
-      expect(kinds.where((kind) => kind == DotKind.empty), hasLength(11));
-    });
-
-    testWidgets('03 installing fills the strip and names the signer$suffix', (
-      tester,
-    ) async {
-      await _pump(tester, '03-installing', mode: mode);
-
-      expect(find.text('Installing'), findsOneWidget);
-      expect(find.text('The app closes when done'), findsOneWidget);
-      expect(find.text('INSTALLING'), findsOneWidget);
-      expect(
-        find.text('Verified \u00b7 signed by Heliolytics'),
-        findsOneWidget,
-      );
-      expect(find.text('one moment'), findsOneWidget);
-      expect(find.text('Installing\u2026'), findsOneWidget);
-
-      final kinds = _dotKinds(tester);
-      expect(kinds, hasLength(30));
-      expect(kinds.every((kind) => kind == DotKind.good), isTrue);
-    });
-
-    testWidgets(
-      '04 failed draws the banner, the reason and both actions$suffix',
-      (tester) async {
-        await _pump(tester, '04-failed-retry', mode: mode);
-
-        expect(find.text('Download stopped'), findsOneWidget);
-        expect(find.text("Checksum didn't match"), findsOneWidget);
-        expect(find.text('Retry'), findsOneWidget);
-        expect(find.text('v1.1.0'), findsOneWidget);
-        expect(find.text('Failed'), findsOneWidget);
-        expect(find.text('Nothing was installed'), findsOneWidget);
-        expect(find.text('STOPPED AT'), findsOneWidget);
-        expect(find.text('7 / 18 MB'), findsOneWidget);
-        expect(find.text('Try again'), findsOneWidget);
-        expect(find.text('Open release page'), findsOneWidget);
-
-        final kinds = _dotKinds(tester);
-        expect(kinds, hasLength(30));
-        expect(kinds.where((kind) => kind == DotKind.good), hasLength(11));
-        expect(kinds.where((kind) => kind == DotKind.pending), hasLength(1));
-      },
-    );
-
-    testWidgets('05 checking draws the low strip and the skeleton$suffix', (
-      tester,
-    ) async {
-      await _pump(tester, '05-checking', mode: mode);
-
-      expect(find.text('Checking\u2026'), findsOneWidget);
-      expect(find.text('Asking for new versions'), findsOneWidget);
-      expect(find.text('CHECKING'), findsOneWidget);
-      expect(find.text('Check now'), findsOneWidget);
-
-      final kinds = _dotKinds(tester);
-      expect(kinds, hasLength(30));
-      expect(kinds.every((kind) => kind == DotKind.low), isTrue);
-    });
-
-    testWidgets('06 offline draws the banner and the unchecked chip$suffix', (
-      tester,
-    ) async {
-      await _pump(tester, '06-offline', mode: mode);
-
-      expect(find.text("Can't reach updates"), findsOneWidget);
-      expect(find.text('Last checked just now'), findsOneWidget);
-      expect(find.text('Retry'), findsOneWidget);
-      expect(find.text('Unchecked'), findsOneWidget);
-      expect(find.text('Checked just now'), findsOneWidget);
-      expect(find.text('Check every day'), findsNothing);
-      expect(find.text('All releases'), findsOneWidget);
-      expect(find.text('Try again'), findsOneWidget);
-    });
-
-    testWidgets('07 waits for the workout and says so$suffix', (tester) async {
-      await _pump(tester, '07-waits-for-workout', mode: mode);
-
-      expect(find.text('v1.1.0'), findsNWidgets(2));
-      expect(find.text('A workout is recording'), findsOneWidget);
-      expect(find.text('after your run'), findsOneWidget);
-      expect(find.text('Waits for your workout'), findsOneWidget);
-    });
-
-    testWidgets('08 not allowed asks for the install permission$suffix', (
-      tester,
-    ) async {
-      await _pump(tester, '08-installs-not-allowed', mode: mode);
-
-      expect(find.text('v1.1.0'), findsOneWidget);
-      expect(find.text('18 MB \u00b7 ready to install'), findsOneWidget);
-      expect(find.text('Allow installs'), findsOneWidget);
-      expect(find.text('Android asks once'), findsOneWidget);
-      expect(find.text('Open settings'), findsOneWidget);
-      expect(find.text('Later'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('the strip follows the download', (tester) async {
+    await _pump(tester, '02-downloading');
+
+    final kinds = _dotKinds(tester);
+    expect(kinds, hasLength(30));
+    expect(kinds.where((kind) => kind == DotKind.good), hasLength(18));
+    expect(kinds.where((kind) => kind == DotKind.pending), hasLength(1));
+  });
+
+  testWidgets('a signature conflict offers no retry', (tester) async {
+    await _pump(tester, '12-signature-conflict');
+
+    expect(find.text('Try again'), findsNothing);
+    expect(find.text('Retry'), findsNothing);
+  });
 
   testWidgets('Cancel stops the download and offers the install again', (
     tester,
   ) async {
     final fixture = await _pump(tester, '02-downloading');
-    expect(fixture.controller.pageState, UpdatesState.downloading);
 
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
 
     expect(fixture.controller.pageState, UpdatesState.available);
+    expect(fixture.updates.cancels, 1);
     expect(find.text('Install \u00b7 18 MB'), findsOneWidget);
+  });
+
+  testWidgets('Open settings asks, then downloads', (tester) async {
+    final fixture = await _pump(tester, '08-installs-not-allowed');
+
+    await tester.tap(find.text('Open settings'));
+    await tester.pump();
+
+    expect(fixture.updates.installs, 1);
+    expect(fixture.controller.pageState, UpdatesState.downloading);
   });
 }

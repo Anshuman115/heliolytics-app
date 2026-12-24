@@ -7,6 +7,7 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/core/theme/td_theme.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/data/services/app/release_service.dart';
 import 'package:heliolytics/data/services/app/app_version_service.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/modules/about/views/about_view.dart';
@@ -17,6 +18,7 @@ import '../support/getx_test_helpers.dart';
 import '../support/setup_state_support.dart';
 import '../core/support/component_harness.dart';
 import '../modules/about/about_test_support.dart';
+import '../modules/updates/updates_test_support.dart';
 import '../modules/you/you_test_support.dart';
 import 'package:heliolytics/modules/you/views/you_view.dart';
 
@@ -33,6 +35,7 @@ void main() {
     when(() => auth.readName()).thenAnswer((_) async => 'Helio Band');
     when(() => auth.readMac()).thenAnswer((_) async => 'AA:BB:CC:DD:EE:A3:F2');
     Get.put<AppVersionService>(installedVersion());
+    Get.put<ReleaseService>(FakeReleases());
     Get.put<AuthKeyStorage>(auth);
     Get.put(setupStateFor(), permanent: true);
 

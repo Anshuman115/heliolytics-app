@@ -15,6 +15,7 @@ import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/api/server_connection.dart';
 import 'package:heliolytics/data/services/app/today_day_key_service.dart';
+import 'package:heliolytics/data/services/app/release_service.dart';
 import 'package:heliolytics/data/services/band_alerts/band_alerts_service.dart';
 import 'package:heliolytics/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/data/services/health/notes_service.dart';
@@ -80,8 +81,10 @@ class YouController extends GetxController {
     required BandAlertsService bandAlerts,
     required BandSessionService band,
     required SyncOrchestratorService sync,
+    required ReleaseService releases,
     required this.server,
   }) : _dayKey = dayKey,
+       _releases = releases,
        _profileService = profile,
        _metrics = metrics,
        _normalService = normal,
@@ -117,6 +120,7 @@ class YouController extends GetxController {
   final BandAlertsService _bandAlerts;
   final BandSessionService _band;
   final SyncOrchestratorService _sync;
+  final ReleaseService _releases;
   final ServerConnection server;
 
   /// The records card: loading, the served 30 days, or the card's own error.
@@ -143,6 +147,9 @@ class YouController extends GetxController {
   final RxnString strapName = RxnString();
   final RxnString strapSuffix = RxnString();
   final RxnInt batteryPercent = RxnInt();
+
+  /// The newer release's version, or null.
+  String? get availableVersion => _releases.availableVersion;
 
   /// When the last full sync finished, the same time Today and Strap show.
   Rxn<DateTime> get syncedAt => _sync.lastSyncDone;

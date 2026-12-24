@@ -19,7 +19,6 @@ import 'package:heliolytics/data/models/compare_series.dart';
 import 'package:heliolytics/data/models/hr_zones.dart';
 import 'package:heliolytics/data/services/api/api_endpoint_policy.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
-import 'package:heliolytics/data/services/app/release_service.dart';
 import 'package:heliolytics/data/services/health/activities_service.dart';
 import 'package:heliolytics/data/services/health/check_ins_service.dart';
 import 'package:heliolytics/data/services/health/daily_metrics_service.dart';
@@ -46,7 +45,6 @@ const _to = String.fromEnvironment('HELIOLYTICS_TEST_SEED_TO');
 const _planned = {
   'vo2 max',
   'habit age',
-  'release',
 };
 
 void main() {
@@ -67,8 +65,6 @@ void main() {
   final series = MetricSeriesService(server, dio: dio, policy: policy);
   final notes = NotesService(server, dio: dio, policy: policy);
   final recovery = RecoveryTimeService(server, dio: dio, policy: policy);
-  final release = ReleaseService(server, dio: dio, policy: policy)
-    ..fixturesAllowed = false;
   final sleep = SleepService(server, dio: dio, policy: policy);
   final steps = StepsService(server, dio: dio, policy: policy);
   final week = WeekSummaryService(server, dio: dio, policy: policy);
@@ -128,7 +124,6 @@ void main() {
   reads('workout suggestions', activities.fetchSuggestions);
   reads('week summary', () => week.fetchWeek(_monday(_from)));
   reads('habit age', () => health.fetchHabitAge(_from));
-  reads('release', release.latest);
   reads('heart zones', () async {
     HrZones.fromJson(await activities.getJsonObject('/api/hr-zones'));
   });

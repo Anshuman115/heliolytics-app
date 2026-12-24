@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:heliolytics/data/models/app_release.dart';
 import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/theme/td_theme.dart';
@@ -55,6 +56,17 @@ Future<YouController> _pump(
 void main() {
   setUpAll(loadOpenPencilFonts);
   tearDown(resetGetx);
+
+  testWidgets('the About row names a newer version', (tester) async {
+    final fixture = YouFixture.loaded();
+    await _pump(tester, fixture);
+    expect(find.textContaining('available'), findsNothing);
+
+    fixture.releases.latest.value = const AppRelease(version: '1.0.10');
+    await tester.pump();
+
+    expect(find.text('1.0.10 available'), findsOneWidget);
+  });
 
   testWidgets('loaded draws every card and today\'s scores', (tester) async {
     final controller = await _pump(tester, YouFixture.loaded());

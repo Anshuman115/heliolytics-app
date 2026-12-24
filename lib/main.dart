@@ -105,7 +105,7 @@ import 'package:heliolytics/data/services/health/week_summary_service.dart';
 import 'package:heliolytics/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/data/services/profile/display_prefs_service.dart';
 import 'package:heliolytics/data/services/profile/profile_service.dart';
-import 'package:heliolytics/data/services/app/app_update_capabilities_service.dart';
+import 'package:heliolytics/data/services/app/app_update_service.dart';
 import 'package:heliolytics/data/services/app/app_version_service.dart';
 import 'package:heliolytics/core/lifecycle/first_shown.dart';
 import 'package:heliolytics/data/services/app/today_day_key_service.dart';
@@ -346,8 +346,6 @@ Future<void> main([List<String> args = const <String>[]]) async {
     permanent: true,
   );
   Get.put(GoalsService(server), permanent: true);
-  Get.put(ReleaseService(server), permanent: true);
-  Get.put(AppUpdateCapabilitiesService(server), permanent: true);
   Get.put(ExportService(server), permanent: true);
   Get.put(ImportService(server), permanent: true);
   Get.put(BackupCapabilitiesService(server), permanent: true);
@@ -452,7 +450,18 @@ Future<void> main([List<String> args = const <String>[]]) async {
   Get.put(BackupSettingsStorage(settings), permanent: true);
   Get.put(WakeBuzzStorage(settings), permanent: true);
   Get.put(TodayLayoutStorage(settings), permanent: true);
-  Get.put(UpdateCheckStorage(settings), permanent: true);
+  final updateChecks = Get.put(UpdateCheckStorage(settings), permanent: true);
+  final releases = Get.put(
+    ReleaseService(
+      storage: updateChecks,
+      version: Get.find<AppVersionService>(),
+      enabled: !demoMode,
+    ),
+    permanent: true,
+  );
+  final appUpdates = Get.put(AppUpdateService(), permanent: true);
+  unawaited(appUpdates.clear());
+  unawaited(shown.then((_) => releases.checkIfDue()));
   Get.put(CheckInPendingStorage(settings), permanent: true);
   Get.put(RouteLocationStorage(settings), permanent: true);
   Get.put(ThemeService(settings), permanent: true);

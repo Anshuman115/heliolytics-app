@@ -13,10 +13,12 @@ class UpdatesNotesCard extends StatelessWidget {
     super.key,
     required this.version,
     required this.notes,
+    this.date,
   });
 
   /// The release's version, without its `v`.
   final String version;
+  final String? date;
   final List<String> notes;
 
   @override
@@ -31,12 +33,14 @@ class UpdatesNotesCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: TdSize.sp10,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: TdSize.sp12,
+              children: [
+                Text(
                   UpdatesCopy.whatsNew,
-                  maxLines: 1,
                   style: TextStyle(
                     fontFamily: TdFont.fontSans,
                     fontSize: TdSize.fsCaption,
@@ -46,20 +50,19 @@ class UpdatesNotesCard extends StatelessWidget {
                     height: 14 / TdSize.fsCaption,
                   ),
                 ),
-              ),
-              Text(
-                'v$version',
-                maxLines: 1,
-                style: TextStyle(
-                  fontFamily: TdFont.fontSans,
-                  fontSize: TdSize.fsCaption,
-                  fontWeight: TdWeight.fwBold,
-                  color: colors.mut,
-                  letterSpacing: TdSize.lsCaps,
-                  height: 14 / TdSize.fsCaption,
+                Text(
+                  UpdatesCopy.releaseLine(version, date),
+                  style: TextStyle(
+                    fontFamily: TdFont.fontSans,
+                    fontSize: TdSize.fsCaption,
+                    fontWeight: TdWeight.fwBold,
+                    color: colors.mut,
+                    letterSpacing: TdSize.lsCaps,
+                    height: 14 / TdSize.fsCaption,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           for (final note in notes)
             Row(

@@ -85,6 +85,8 @@ dependencies:
   archive: 4.7.1
   # Compares app versions (the Updates check).
   pub_semver: 2.2.1
+  # Downloads, checks (SHA-256) and installs the app's own update.
+  ota_update: 7.1.0
   # Opens the app's release page (the Updates rows).
   url_launcher: 6.3.3
   app_settings: 9.1.0

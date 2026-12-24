@@ -45,7 +45,6 @@ const Map<String, _Kind> _movedKeys = {
   TodayLayoutStorage.hiddenKey: _Kind.text,
   UpdateCheckStorage.dailyKey: _Kind.flag,
   UpdateCheckStorage.lastCheckedKey: _Kind.text,
-  UpdateCheckStorage.lastResultKey: _Kind.text,
   WindDownReminderStorage.storageKey: _Kind.flag,
   WindDownReminderStorage.phoneBuzzKey: _Kind.flag,
   WindDownReminderStorage.strapBuzzKey: _Kind.flag,

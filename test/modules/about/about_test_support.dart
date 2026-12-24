@@ -4,9 +4,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:heliolytics/data/models/app_release.dart';
 import 'package:heliolytics/data/services/app/app_version_service.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/modules/about/controllers/about_controller.dart';
+
+import '../updates/updates_test_support.dart';
 
 class MockAuth extends Mock implements AuthKeyStorage {}
 
@@ -26,8 +29,10 @@ class AboutFixture {
     String? mac = 'AA:BB:CC:DD:EE:A3:F2',
     AppVersionService? version,
     String platform = 'Android',
+    AppRelease? newest,
   }) : versionService = version ?? installedVersion(),
-       platformWord = platform {
+       platformWord = platform,
+       releases = FakeReleases(release: newest) {
     when(() => auth.readName()).thenAnswer((_) async => name);
     when(() => auth.readMac()).thenAnswer((_) async => mac);
   }
@@ -35,9 +40,11 @@ class AboutFixture {
   final MockAuth auth = MockAuth();
   final AppVersionService versionService;
   final String platformWord;
+  final FakeReleases releases;
 
   AboutController build() => AboutController(
     version: versionService,
+    releases: releases,
     auth: auth,
     platform: platformWord,
   );
