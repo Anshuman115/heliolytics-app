@@ -318,6 +318,45 @@ void main() {
       },
     );
 
+    testWidgets('signing in again opens a new Home and closes the old one', (
+      tester,
+    ) async {
+      final setup = setupStateFor();
+      Get.put(setup, permanent: true);
+      await tester.pumpWidget(
+        GetMaterialApp(
+          initialRoute: Routes.home,
+          getPages: [
+            GetPage<void>(
+              name: Routes.home,
+              page: () => GetBuilder<_HomeController>(
+                builder: (_) => const Text(Routes.home),
+              ),
+              binding: BindingsBuilder(
+                () => Get.lazyPut<_HomeController>(_HomeController.new),
+              ),
+            ),
+            GetPage<void>(
+              name: Routes.server,
+              page: () => const Text(Routes.server),
+            ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      final old = Get.find<_HomeController>();
+      Get.toNamed<void>(Routes.server);
+      await tester.pumpAndSettle();
+
+      setup.serverConnected();
+      await tester.pumpAndSettle();
+
+      expect(find.text(Routes.home), findsOneWidget);
+      expect(Get.find<_HomeController>(), isNot(same(old)));
+      expect(old.isClosed, isTrue);
+      expect(Get.find<_HomeController>().isClosed, isFalse);
+    });
+
     testWidgets('forgetting the strap while a screen is open moves to auth', (
       tester,
     ) async {
@@ -341,3 +380,5 @@ void main() {
     });
   });
 }
+
+class _HomeController extends GetxController {}
