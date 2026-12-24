@@ -65,7 +65,11 @@ void main() {
 
   tearDown(resetGetx);
 
-  Future<void> open(WidgetTester tester, String route) async {
+  Future<void> open(
+    WidgetTester tester,
+    String route, {
+    List<GetPage<dynamic>>? pages,
+  }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(800, 1600);
     addTearDown(tester.view.reset);
@@ -78,7 +82,7 @@ void main() {
           child: child!,
         ),
         initialRoute: route,
-        getPages: AppPages.pages,
+        getPages: pages ?? AppPages.pages,
       ),
     );
     await tester.pumpAndSettle();
@@ -210,6 +214,32 @@ void main() {
   });
 
   group('how Back leaves', () {
+    for (final below in [
+      Routes.strap,
+      Routes.strapAlarms,
+      Routes.strapActions,
+      Routes.manageStrap,
+    ]) {
+      testWidgets('pairing opened from $below goes back there', (tester) async {
+        start(key: true);
+        await open(
+          tester,
+          below,
+          pages: [
+            GetPage<void>(name: below, page: () => const Text('strap page')),
+            ...AppPages.pages.where((page) => page.name != below),
+          ],
+        );
+        Get.toNamed<void>(Routes.setupBluetooth);
+        await tester.pumpAndSettle();
+
+        await tapBack(tester);
+
+        expect(Get.currentRoute, below);
+        expect(find.text('strap page'), findsOneWidget);
+      });
+    }
+
     testWidgets('it pops when the previous step is the route below', (
       tester,
     ) async {

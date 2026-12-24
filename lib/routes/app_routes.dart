@@ -409,6 +409,10 @@ abstract final class SetupWizard {
     return at + 1 - _flow.take(at + 1).where(_sharesPrevious.contains).length;
   }
 
+  /// Whether [route] is Welcome, a setup step or Home, which setup ends on.
+  static bool contains(String route) =>
+      route == Routes.intro || _flow.contains(route);
+
   static String after(String route) => _flow[_flow.indexOf(route) + 1];
 
   /// The step Back returns to from [route]. Welcome sits before the first step.
