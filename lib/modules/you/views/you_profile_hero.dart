@@ -51,18 +51,21 @@ class YouProfileHero extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     spacing: TdSize.sp2,
                     children: [
-                      Text(
-                        empty
-                            ? YouCopy.profileFallback
-                            : YouCopy.shortName(controller.name!),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontFamily: TdFont.fontSans,
-                          fontSize: TdSize.fsValue,
-                          fontWeight: TdWeight.fwBold,
-                          height: TdSize.sp24 / TdSize.fsValue,
-                          color: colors.bg,
+                      // A name a little too long shrinks instead of losing its end.
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          empty
+                              ? YouCopy.profileFallback
+                              : YouCopy.shortName(controller.name!),
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontFamily: TdFont.fontSans,
+                            fontSize: TdSize.fsValue,
+                            fontWeight: TdWeight.fwBold,
+                            height: TdSize.sp24 / TdSize.fsValue,
+                            color: colors.bg,
+                          ),
                         ),
                       ),
                       Text(
