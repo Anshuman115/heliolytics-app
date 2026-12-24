@@ -575,6 +575,9 @@ class StrapController extends GetxController {
     return finding.value ? _find.stop() : _find.start();
   }
 
+  /// Reads the name and pairing again after another strap page changed them.
+  Future<void> refreshIdentity() => _readIdentity();
+
   /// Retries the stored status read.
   Future<void> retryStatus() => load();
 

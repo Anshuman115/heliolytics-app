@@ -357,7 +357,8 @@ class _SettingsCard extends StatelessWidget {
           _Row(
             icon: TdIcons.vibrate,
             title: StrapOffBodyCopy.buzzTitle,
-            sub: controller.strapSwitchReported
+            // A busy strap gave no answer, which says nothing about support.
+            sub: controller.strapSwitchReported || controller.strapBusy
                 ? StrapOffBodyCopy.buzzSub
                 : StrapOffBodyCopy.buzzUnsupported,
             showToggle: true,

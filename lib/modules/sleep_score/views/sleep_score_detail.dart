@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
@@ -19,28 +20,30 @@ class SleepScoreDetail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final factor = controller.detailFactor;
-    if (factor == null) return const SizedBox.shrink();
-    final note = controller.note;
-    final scale = _scale(factor, controller.awakeThresholds);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: TdSize.sp10,
-      children: [
-        _Hero(factor: factor),
-        Text(
-          SleepScoreCopy.factorLine(factor),
-          style: scoreSans(
-            size: TdSize.fsBody,
-            color: context.td.mut,
-            height: 18 / TdSize.fsBody,
+    return Obx(() {
+      final factor = controller.detailFactor;
+      if (factor == null) return const SizedBox.shrink();
+      final note = controller.note;
+      final scale = _scale(factor, controller.awakeThresholds);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: TdSize.sp10,
+        children: [
+          _Hero(factor: factor),
+          Text(
+            SleepScoreCopy.factorLine(factor),
+            style: scoreSans(
+              size: TdSize.fsBody,
+              color: context.td.mut,
+              height: 18 / TdSize.fsBody,
+            ),
           ),
-        ),
-        _NightCard(controller: controller),
-        if (scale != null) _ScaleCard(factor: factor, thresholds: scale),
-        if (note != null) TdHandNote(note, size: TdHandNoteSize.h3),
-      ],
-    );
+          _NightCard(controller: controller),
+          if (scale != null) _ScaleCard(factor: factor, thresholds: scale),
+          if (note != null) TdHandNote(note, size: TdHandNoteSize.h3),
+        ],
+      );
+    });
   }
 
   /// The staying asleep scale, when the awake bounds arrived.
@@ -117,61 +120,63 @@ class _NightCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final td = context.td;
-    final main = controller.day.value?.main;
-    final wakes = controller.wakeCount;
-    final stages = main?.stages ?? const <SleepStagePoint>[];
-    final times = controller.wakeTimes.take(4).toList();
-    return TdCard(
-      padding: const EdgeInsets.symmetric(
-        vertical: TdSize.sp18,
-        horizontal: TdSize.sp20,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: TdSize.sp10,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                SleepScoreCopy.dayCaption(controller.dayKey),
-                style: scoreCaption(context),
-              ),
-              if (wakes != null)
+    return Obx(() {
+      final td = context.td;
+      final main = controller.day.value?.main;
+      final wakes = controller.wakeCount;
+      final stages = main?.stages ?? const <SleepStagePoint>[];
+      final times = controller.wakeTimes.take(4).toList();
+      return TdCard(
+        padding: const EdgeInsets.symmetric(
+          vertical: TdSize.sp18,
+          horizontal: TdSize.sp20,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: TdSize.sp10,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
                 Text(
-                  SleepScoreCopy.woke(wakes),
-                  style: scoreSans(
-                    size: TdSize.fsLabel,
-                    weight: TdWeight.fwBold,
-                    color: td.ink,
-                    height: 17 / TdSize.fsLabel,
-                  ),
+                  SleepScoreCopy.dayCaption(controller.dayKey),
+                  style: scoreCaption(context),
                 ),
-            ],
-          ),
-          _Strip(stages: stages),
-          if (times.isNotEmpty)
-            SizedBox(
-              height: 14,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  for (final time in times)
-                    Text(
-                      SleepScoreCopy.clock(time),
-                      style: scoreSans(
-                        size: TdSize.fsCaption,
-                        color: td.mut,
-                        height: 14 / TdSize.fsCaption,
-                      ),
+                if (wakes != null)
+                  Text(
+                    SleepScoreCopy.woke(wakes),
+                    style: scoreSans(
+                      size: TdSize.fsLabel,
+                      weight: TdWeight.fwBold,
+                      color: td.ink,
+                      height: 17 / TdSize.fsLabel,
                     ),
-                ],
-              ),
+                  ),
+              ],
             ),
-        ],
-      ),
-    );
+            _Strip(stages: stages),
+            if (times.isNotEmpty)
+              SizedBox(
+                height: 14,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    for (final time in times)
+                      Text(
+                        SleepScoreCopy.clock(time),
+                        style: scoreSans(
+                          size: TdSize.fsCaption,
+                          color: td.mut,
+                          height: 14 / TdSize.fsCaption,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      );
+    });
   }
 }
 

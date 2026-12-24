@@ -218,7 +218,7 @@ class StrapEntryChips extends StatelessWidget {
   /// One row of entries, each with the page it opens, less the ones
   /// [releaseHidden] hides; null when none is left, so the column draws no
   /// empty row.
-  static Widget? _row(List<(String, String)> entries) {
+  Widget? _row(List<(String, String)> entries) {
     final shown = [
       for (final entry in entries)
         if (!releaseHidden(entry.$2)) entry,
@@ -234,7 +234,10 @@ class StrapEntryChips extends StatelessWidget {
           TdPill(
             label: label,
             tone: PillTone.well,
-            onTap: () => Get.toNamed<void>(route),
+            onTap: () async {
+              await Get.toNamed<void>(route);
+              await controller.refreshIdentity();
+            },
           ),
       ],
     );

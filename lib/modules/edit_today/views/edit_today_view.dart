@@ -370,7 +370,7 @@ class EditTodayView extends GetView<EditTodayController> {
     onLongPress: () => controller.openMenu(id),
     child: Container(
       height: TdSize.sp40 + TdSize.sp4,
-      padding: const EdgeInsets.symmetric(horizontal: TdSize.sp10),
+      padding: const EdgeInsets.only(right: TdSize.sp10),
       decoration: BoxDecoration(
         color: td.well,
         borderRadius: BorderRadius.circular(TdSize.rXl),
@@ -380,7 +380,13 @@ class EditTodayView extends GetView<EditTodayController> {
         children: [
           ReorderableDragStartListener(
             index: index,
-            child: Icon(TdIcons.gripVertical, size: 18, color: td.mut),
+            // The whole left end of the row drags, not only the small grip.
+            child: Container(
+              color: Colors.transparent,
+              height: double.infinity,
+              padding: const EdgeInsets.only(left: TdSize.sp10),
+              child: Icon(TdIcons.gripVertical, size: 18, color: td.mut),
+            ),
           ),
           Icon(_cardIcon(id), size: 18, color: td.acx),
           Expanded(

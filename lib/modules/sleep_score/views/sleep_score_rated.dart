@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
@@ -21,21 +22,23 @@ class SleepScoreRated extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final note = controller.note;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: TdSize.sp10,
-      children: [
-        _Hero(
-          word: (controller.score.value?.score ?? 0).toString(),
-          band: controller.band,
-          day: SleepScoreCopy.day(controller.dayKey),
-        ),
-        _FactorsCard(controller: controller),
-        if (note != null) TdHandNote(note),
-        SleepScoreActions(controller: controller),
-      ],
-    );
+    return Obx(() {
+      final note = controller.note;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: TdSize.sp10,
+        children: [
+          _Hero(
+            word: (controller.score.value?.score ?? 0).toString(),
+            band: controller.band,
+            day: SleepScoreCopy.day(controller.dayKey),
+          ),
+          _FactorsCard(controller: controller),
+          if (note != null) TdHandNote(note),
+          SleepScoreActions(controller: controller),
+        ],
+      );
+    });
   }
 }
 

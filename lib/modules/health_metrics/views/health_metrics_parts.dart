@@ -323,23 +323,17 @@ class HealthMetricsDateNav extends StatelessWidget {
           child: Row(
             children: [
               Expanded(
-                child: Semantics(
-                  button: true,
+                child: TdTap(
                   label: HealthMetricsCopy.previousDayLabel,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: onPrevious,
-                  ),
+                  onTap: onPrevious,
+                  child: const SizedBox.expand(),
                 ),
               ),
               Expanded(
-                child: Semantics(
-                  button: atEnd ? null : true,
+                child: TdTap(
                   label: atEnd ? null : HealthMetricsCopy.nextDayLabel,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: atEnd ? null : onNext,
-                  ),
+                  onTap: atEnd ? null : onNext,
+                  child: const SizedBox.expand(),
                 ),
               ),
             ],

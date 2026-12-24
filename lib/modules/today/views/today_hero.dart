@@ -340,13 +340,11 @@ class TodayHero extends StatelessWidget {
                 ? _staleDotKind(dots[index])
                 : _dotKind(dots[index]),
           );
-    return Semantics(
-      button: true,
-      label: formatDayLabel(dayKey),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+    return GestureDetector(
+      onLongPress: future ? null : controller.openCalendar,
+      child: TdTap(
+        label: formatDayLabel(dayKey),
         onTap: future ? null : () => Get.toNamed<void>(Routes.day(dayKey)),
-        onLongPress: future ? null : controller.openCalendar,
         child: dot,
       ),
     );

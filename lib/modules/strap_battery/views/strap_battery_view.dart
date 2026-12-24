@@ -621,7 +621,9 @@ class _DrainCard extends StatelessWidget {
                 TdToggle(
                   label: StrapBatteryCopy.allDaySpo2,
                   value: controller.allDayChoice,
-                  onChanged: controller.setAllDay,
+                  onChanged: controller.allDaySaving
+                      ? null
+                      : controller.setAllDay,
                 ),
               ],
             ),

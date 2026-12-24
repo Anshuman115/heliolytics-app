@@ -257,6 +257,9 @@ class StrapBatteryController extends GetxController {
     return state.desired.allDay ?? state.config?.spo2AllDay ?? false;
   }
 
+  /// True while the strap's health settings are read or written.
+  bool get allDaySaving => _health.state.value.isBusy;
+
   /// The state OpenPencil draws. The first match wins:
   /// 1. the first load is running,
   /// 2. the phone is offline,

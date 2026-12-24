@@ -23,7 +23,7 @@ class UpdatesReleasesCard extends StatelessWidget {
         vertical: TdSize.sp4,
         horizontal: TdSize.sp18,
       ),
-      child: InkWell(
+      child: TdTap(
         onTap: onReleasePage,
         child: SizedBox(
           height: 60,

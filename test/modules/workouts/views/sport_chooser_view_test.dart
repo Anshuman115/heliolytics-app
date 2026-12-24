@@ -134,6 +134,25 @@ void main() {
     expect(find.text('Start run'), findsOneWidget);
   });
 
+  testWidgets('a tapped sport in an open family is marked', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await _pump(tester, SportChooserFixture.expanded(SportFamily.distance));
+    expect(
+      tester.getSemantics(find.text('Hike')),
+      isSemantics(isSelected: false),
+    );
+
+    await tester.tap(find.text('Hike'));
+    await tester.pump();
+
+    expect(find.text('Start hike'), findsOneWidget);
+    expect(
+      tester.getSemantics(find.text('Hike')),
+      isSemantics(isSelected: true),
+    );
+    semantics.dispose();
+  });
+
   testWidgets('an open Indoor cardio family starts the treadmill', (
     tester,
   ) async {

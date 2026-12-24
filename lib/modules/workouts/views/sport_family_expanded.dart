@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
@@ -147,54 +148,62 @@ class _SportCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.td;
-    return TdTap(
-      onTap: () => controller.select(sport),
-      child: Container(
-        height: 62,
-        padding: const EdgeInsets.symmetric(
-          horizontal: TdSize.sp10,
-          vertical: TdSize.sp9,
-        ),
-        decoration: BoxDecoration(
-          color: colors.well,
-          borderRadius: BorderRadius.circular(TdSize.rXl),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Icon(
-                  sportIconFor(title: sport.name, sportId: sport.id),
-                  size: 16,
-                  color: colors.acx,
-                ),
-                if (sport.gps)
-                  Icon(TdIcons.mapPin, size: 12, color: colors.mut),
-              ],
-            ),
-            // OpenPencil sets these names in a 73.5 px box. Flutter's advance for
-            // "Free training" is a hair wider, so tighten the tracking to keep
-            // the one line OpenPencil draws.
-            Text(
-              sport.name,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsSm,
-                fontWeight: TdWeight.fwBold,
-                color: colors.ink,
-                height: 14 / TdSize.fsSm,
-                letterSpacing: -0.04,
+    return Obx(() {
+      final colors = context.td;
+      final chosen = controller.selected.value?.id == sport.id;
+      return TdTap(
+        selected: chosen,
+        onTap: () => controller.select(sport),
+        child: Container(
+          height: 62,
+          padding: const EdgeInsets.symmetric(
+            horizontal: TdSize.sp10,
+            vertical: TdSize.sp9,
+          ),
+          decoration: BoxDecoration(
+            color: chosen ? colors.ac : colors.well,
+            borderRadius: BorderRadius.circular(TdSize.rXl),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Icon(
+                    sportIconFor(title: sport.name, sportId: sport.id),
+                    size: 16,
+                    color: chosen ? colors.onac : colors.acx,
+                  ),
+                  if (sport.gps)
+                    Icon(
+                      TdIcons.mapPin,
+                      size: 12,
+                      color: chosen ? colors.onac : colors.mut,
+                    ),
+                ],
               ),
-            ),
-          ],
+              // OpenPencil sets these names in a 73.5 px box. Flutter's advance for
+              // "Free training" is a hair wider, so tighten the tracking to keep
+              // the one line OpenPencil draws.
+              Text(
+                sport.name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: TdFont.fontSans,
+                  fontSize: TdSize.fsSm,
+                  fontWeight: TdWeight.fwBold,
+                  color: chosen ? colors.onac : colors.ink,
+                  height: 14 / TdSize.fsSm,
+                  letterSpacing: -0.04,
+                ),
+              ),
+            ],
+          ),
         ),
-      ),
-    );
+      );
+    });
   }
 }
