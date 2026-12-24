@@ -13,12 +13,14 @@ import '../../../../support/scripted_strap.dart';
 
 class _MockProfile extends Mock implements ProfileService {}
 
-UserProfileDetails _details({double? weightKg = 72.5}) => UserProfileDetails(
-  birthDate: DateTime.utc(1999, 3, 14),
-  sex: 'male',
-  heightCm: 178,
-  weightKg: weightKg,
-);
+UserProfileDetails _details({double? weightKg = 72.5, String? name}) =>
+    UserProfileDetails(
+      name: name,
+      birthDate: DateTime.utc(1999, 3, 14),
+      sex: 'male',
+      heightCm: 178,
+      weightKg: weightKg,
+    );
 
 void main() {
   late _MockProfile profile;
@@ -50,13 +52,25 @@ void main() {
     changes.close();
   });
 
+  const fixed =
+      '01 4f 07 00 00 cf 07 03 0e 00 b2 00 a4 38 01 00 00 00 00 00 00 00';
+
   test('the message holds the profile, weight in 200ths of a kilogram', () {
     expect(
-      hex(encodeStrapProfile(_details())!),
-      '01 4f 07 00 00 cf 07 03 0e 00 b2 00 a4 38 '
-      '01 00 00 00 00 00 00 00 75 6e 6b 6e 6f 77 6e 00 09 00',
+      hex(encodeStrapProfile(_details(name: ' Asha é '))!),
+      '$fixed 41 73 68 61 20 c3 a9 00 09 00',
     );
     expect(encodeStrapProfile(_details(weightKg: null)), isNull);
+  });
+
+  test('a missing or blank name is sent as Heliolytics', () {
+    for (final name in [null, '', '   ']) {
+      expect(
+        hex(encodeStrapProfile(_details(name: name))!),
+        '$fixed 48 65 6c 69 6f 6c 79 74 69 63 73 00 09 00',
+        reason: 'name: "$name"',
+      );
+    }
   });
 
   test(

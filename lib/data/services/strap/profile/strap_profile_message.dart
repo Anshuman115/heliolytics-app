@@ -9,6 +9,9 @@ const int strapProfileEndpoint = 0x0017;
 /// The strap keeps an owner id; this app has one owner and never changes it.
 const int _ownerId = 1;
 
+/// The strap refuses a profile with an empty name.
+const String _defaultName = 'Heliolytics';
+
 /// The profile as the strap takes it; null while birth date, sex, height or
 /// weight is missing.
 Uint8List? encodeStrapProfile(UserProfileDetails profile) {
@@ -29,9 +32,10 @@ Uint8List? encodeStrapProfile(UserProfileDetails profile) {
     ..setUint16(10, heightCm.round(), Endian.little)
     ..setUint16(12, (weightKg * 200).round(), Endian.little)
     ..setUint32(14, _ownerId, Endian.little);
+  final name = profile.name?.trim() ?? '';
   return Uint8List.fromList([
     ...fixed.buffer.asUint8List(),
-    ...utf8.encode('unknown'),
+    ...utf8.encode(name.isEmpty ? _defaultName : name),
     0x00,
     0x09,
     0x00,
