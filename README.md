@@ -8,7 +8,7 @@
 <h3 align="center">The Android app for your Amazfit Helio Strap and your own server</h3>
 
 <p align="center">
-  <a href="https://github.com/Anshuman115/heliolytics-app/releases/latest/download/heliolytics.apk"><b>Download the APK</b></a> ·
+  <a href="https://github.com/Anshuman115/heliolytics-app/releases/latest/download/heliolytics-arm64.apk"><b>Download the APK</b></a> ·
   <a href="https://heliolytics.anshuman115.in">Website</a> ·
   <a href="https://heliolytics.anshuman115.in/self-hosting/">Setup guide</a>
 </p>
@@ -29,7 +29,7 @@ Heliolytics reads your Helio Strap over Bluetooth and sends the data to a [serve
 ## Install
 
 1. [Set up your server](https://heliolytics.anshuman115.in/self-hosting/). The app does not work without one.
-2. Download [heliolytics.apk](https://github.com/Anshuman115/heliolytics-app/releases/latest/download/heliolytics.apk) on your Android phone and open it.
+2. Download [heliolytics-arm64.apk](https://github.com/Anshuman115/heliolytics-app/releases/latest/download/heliolytics-arm64.apk) on your Android phone and open it. If an older phone says the app can't be installed, use [heliolytics-arm32.apk](https://github.com/Anshuman115/heliolytics-app/releases/latest/download/heliolytics-arm32.apk) instead.
 3. Enter your server address and password.
 4. Add your strap's 32-character key, then pair the strap. Close the Zepp app first, because the strap talks to one app at a time.
 
@@ -64,7 +64,7 @@ To use a server on your computer, run `adb reverse tcp:8080 tcp:8080` and enter 
 1. Raise `version` in `pubspec.yaml` and merge to `main`.
 2. Tag `main` with the same version, for example `v1.0.3`, and push the tag.
 
-GitHub Actions then builds and publishes the APK. It needs two repository secrets, `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD`, for a PKCS12 keystore with the key alias `heliolytics`. Back up the keystore: without it, no phone can update.
+GitHub Actions then builds and publishes `heliolytics-arm64.apk` and `heliolytics-arm32.apk`. It needs two repository secrets, `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD`, for a PKCS12 keystore with the key alias `heliolytics`. Back up the keystore: without it, no phone can update.
 
 </details>
 
