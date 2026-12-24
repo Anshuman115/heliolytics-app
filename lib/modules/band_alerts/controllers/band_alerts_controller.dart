@@ -120,9 +120,11 @@ class BandAlertsController extends GetxController {
   /// not counted, because OpenPencil only draws the suggested list.
   int get selectedApps => suggestedPackages.where(isSelected).length;
 
-  /// True while a strap connection attempt is opening or authenticating.
-  bool get linkConnecting =>
-      _band.snapshot.value.isConnecting || _band.connectPhase.value != null;
+  /// True while the strap link is open or opening.
+  bool get linkUp =>
+      _band.snapshot.value.isConnected ||
+      _band.snapshot.value.isConnecting ||
+      _band.connectPhase.value != null;
 
   /// The Y3 state OpenPencil draws. The first match wins:
   /// 1. the service is still reading its saved switch and permissions,
@@ -147,7 +149,7 @@ class BandAlertsController extends GetxController {
     if (current.callsOnly) return BandAlertsPageState.callsOnly;
     return switch (bandAlertsRunState(
       runtime: state.runtime,
-      linkOpening: linkConnecting,
+      linkUp: linkUp,
     )) {
       BandAlertsRunState.forwarding => BandAlertsPageState.onConnected,
       BandAlertsRunState.actionNeeded => BandAlertsPageState.enableBlocked,

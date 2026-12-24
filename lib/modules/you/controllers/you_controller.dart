@@ -412,7 +412,10 @@ class YouController extends GetxController {
     final link = _band.snapshot.value;
     return switch (bandAlertsRunState(
       runtime: alerts.runtime,
-      linkOpening: link.isConnecting || _band.connectPhase.value != null,
+      linkUp:
+          link.isConnected ||
+          link.isConnecting ||
+          _band.connectPhase.value != null,
     )) {
       BandAlertsRunState.forwarding => YouBandAlertsStatus.forwarding,
       BandAlertsRunState.actionNeeded => YouBandAlertsStatus.setupRequired,
