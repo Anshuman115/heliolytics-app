@@ -1199,6 +1199,8 @@ class _MindCards extends StatelessWidget {
           caption: WorkoutSummaryCopy.heartSettled,
           value: settled == null
               ? WorkoutSummaryCopy.dash
+              : settled == 0
+              ? '0'
               : '${WorkoutSummaryCopy.minus}${settled.abs()}',
           unit: WorkoutSummaryCopy.bpm,
           sideCaption: WorkoutSummaryCopy.duration,

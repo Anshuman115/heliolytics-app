@@ -133,7 +133,8 @@ abstract final class WorkoutSummaryCopy {
     'Overreach',
   ];
 
-  /// The load track's full scale, as OpenPencil draws it: a load of 16 fills it.
+  /// The load track's least full scale, as OpenPencil draws it. A larger load
+  /// or usual load sets the scale itself.
   static const double loadScale = 16;
 
   static final DateFormat _dayMonth = DateFormat('EEE d MMM');

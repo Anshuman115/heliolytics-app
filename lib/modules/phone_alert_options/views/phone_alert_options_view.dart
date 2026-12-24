@@ -7,6 +7,7 @@ import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
+import 'package:heliolytics/core/widgets/td_time_picker.dart';
 import 'package:heliolytics/data/models/phone_alert_options.dart';
 import 'package:heliolytics/modules/phone_alert_options/controllers/phone_alert_options_controller.dart';
 import 'package:heliolytics/modules/phone_alert_options/views/phone_alert_options_copy.dart';
@@ -295,9 +296,9 @@ class _QuietCard extends StatelessWidget {
         ? controller.quietFrom.value
         : controller.quietTo.value;
     final minutes = QuietHours.minutesOf(current) ?? 0;
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60),
+    final picked = await showTdTimePicker(
+      context,
+      TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60),
     );
     if (picked == null) return;
     final hhmm =

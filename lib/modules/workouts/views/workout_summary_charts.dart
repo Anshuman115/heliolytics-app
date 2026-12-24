@@ -1,5 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:math' as math;
+
 import 'package:dotted_border/dotted_border.dart';
 
 import 'package:flutter/material.dart';
@@ -499,10 +501,13 @@ class WorkoutLoadTrack extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    final filled = (load / WorkoutSummaryCopy.loadScale).clamp(0.0, 1.0);
-    final mark = usual == null
-        ? null
-        : (usual! / WorkoutSummaryCopy.loadScale).clamp(0.0, 1.0);
+    final scale = [
+      WorkoutSummaryCopy.loadScale,
+      load,
+      ?usual,
+    ].reduce(math.max);
+    final filled = (load / scale).clamp(0.0, 1.0);
+    final mark = usual == null ? null : (usual! / scale).clamp(0.0, 1.0);
     return SizedBox(
       height: TdSize.sp10,
       child: Stack(

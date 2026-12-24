@@ -9,6 +9,7 @@ import 'package:heliolytics/core/theme/td_theme.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/activity_detail.dart';
+import 'package:heliolytics/modules/workouts/views/workout_summary_charts.dart';
 import 'package:heliolytics/modules/workouts/views/workout_summary_states.dart';
 import 'package:heliolytics/modules/workouts/views/workout_summary_view.dart';
 import 'package:heliolytics/routes/app_routes.dart';
@@ -43,6 +44,32 @@ Future<void> _pump(
 void main() {
   setUpAll(loadOpenPencilFonts);
   tearDown(resetGetx);
+
+  testWidgets('the load bar fills in proportion to the usual load', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Center(
+          child: SizedBox(
+            width: 300,
+            child: themeWithoutMaterial(
+              TdMode.light,
+              TdDayState.on,
+              const WorkoutLoadTrack(load: 25, usual: 100),
+            ),
+          ),
+        ),
+      ),
+    );
+    final fill = tester.widget<FractionallySizedBox>(
+      find.descendant(
+        of: find.byType(WorkoutLoadTrack),
+        matching: find.byType(FractionallySizedBox),
+      ),
+    );
+    expect(fill.widthFactor, 0.25);
+  });
 
   testWidgets('miles convert the compared pace, not the splits', (tester) async {
     await chooseDisplayPrefs(units: 'imperial');

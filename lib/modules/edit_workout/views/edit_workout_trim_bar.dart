@@ -11,6 +11,7 @@ import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
+import 'package:heliolytics/core/widgets/td_time_picker.dart';
 import 'package:heliolytics/data/models/edit_workout_request.dart';
 import 'package:heliolytics/modules/edit_workout/controllers/edit_workout_controller.dart';
 import 'package:heliolytics/modules/edit_workout/views/edit_workout_copy.dart';
@@ -105,9 +106,9 @@ class _EditWorkoutTrimBarState extends State<EditWorkoutTrimBar> {
         ? controller.start.value
         : controller.end.value;
     if (at == null) return;
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.fromDateTime(istWallClock(at)),
+    final picked = await showTdTimePicker(
+      context,
+      TimeOfDay.fromDateTime(istWallClock(at)),
     );
     if (picked == null || !mounted) return;
     controller.setTime(handle, hour: picked.hour, minute: picked.minute);

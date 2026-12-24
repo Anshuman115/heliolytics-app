@@ -309,7 +309,6 @@ Future<void> _pickBirthDate(
   BuildContext context,
   SetupController controller,
 ) async {
-  final colors = context.td;
   final today = dayKeyToDate(todayDayKey());
   final current = controller.birthDate.value.trim();
   var initial = DateTime(1990);
@@ -322,21 +321,6 @@ Future<void> _pickBirthDate(
     initialDate: initial,
     firstDate: DateTime(1900),
     lastDate: DateTime(today.year, today.month, today.day),
-    builder: (context, child) {
-      final theme = Theme.of(context);
-      return Theme(
-        data: theme.copyWith(
-          colorScheme: theme.colorScheme.copyWith(
-            primary: colors.ac,
-            onPrimary: colors.onac,
-            surface: colors.card,
-            onSurface: colors.ink,
-          ),
-          datePickerTheme: DatePickerThemeData(backgroundColor: colors.card),
-        ),
-        child: child!,
-      );
-    },
   );
   if (picked != null) controller.setBirthDate(dayKeyFor(picked));
 }

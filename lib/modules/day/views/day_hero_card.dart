@@ -199,7 +199,7 @@ class DayHeroCaption extends StatelessWidget {
             letterSpacing: TdSize.lsCaps,
           ),
         ),
-        if (chip != null) chip!,
+        if (chip != null) ...[const SizedBox(width: TdSize.sp8), chip!],
         const Spacer(),
         TdTap(
           label: DayCopy.aboutStrain,
