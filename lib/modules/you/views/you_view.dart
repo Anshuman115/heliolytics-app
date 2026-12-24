@@ -18,6 +18,7 @@ import 'package:heliolytics/modules/you/views/you_profile_hero.dart';
 import 'package:heliolytics/modules/you/views/you_records_card.dart';
 import 'package:heliolytics/modules/you/views/you_strap_card.dart';
 import 'package:heliolytics/routes/app_routes.dart';
+import 'package:heliolytics/routes/release_hidden.dart';
 
 /// You & settings › You: the profile, the 30-day baselines and records, the
 /// two entries, the strap row and the settings list.
@@ -82,7 +83,9 @@ class YouView extends GetView<YouController> {
     YouRecordsCard(controller: controller),
     YouEntryPills(
       onGoals: () => Get.toNamed<void>(Routes.goals),
-      onHabitAge: () => Get.toNamed<void>(Routes.habitAge(controller.todayKey)),
+      onHabitAge: releaseHidden(Routes.healthHabitAge)
+          ? null
+          : () => Get.toNamed<void>(Routes.habitAge(controller.todayKey)),
     ),
     YouStrapCard(controller: controller),
     YouMenuCard(controller: controller),

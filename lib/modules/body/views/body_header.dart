@@ -10,6 +10,7 @@ import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/body/controllers/body_controller.dart';
 import 'package:heliolytics/modules/body/views/body_copy.dart';
 import 'package:heliolytics/routes/app_routes.dart';
+import 'package:heliolytics/routes/release_hidden.dart';
 
 /// The Body page's header: back, the day title and the Energy and VO2 max
 /// entries.
@@ -86,14 +87,16 @@ class BodyHeader extends StatelessWidget {
               ],
             ),
           ),
-          _Entry(
-            label: 'Energy',
-            onTap: () => Get.toNamed<void>(Routes.energy(controller.dayKey)),
-          ),
-          _Entry(
-            label: 'VO2 max',
-            onTap: () => Get.toNamed<void>(Routes.vo2Max(controller.dayKey)),
-          ),
+          if (!releaseHidden(Routes.healthEnergy))
+            _Entry(
+              label: 'Energy',
+              onTap: () => Get.toNamed<void>(Routes.energy(controller.dayKey)),
+            ),
+          if (!releaseHidden(Routes.healthVo2Max))
+            _Entry(
+              label: 'VO2 max',
+              onTap: () => Get.toNamed<void>(Routes.vo2Max(controller.dayKey)),
+            ),
         ],
       ),
     );

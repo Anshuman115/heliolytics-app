@@ -13,6 +13,7 @@ import 'package:heliolytics/modules/day/views/day_copy.dart';
 import 'package:heliolytics/modules/day/views/day_hero_card.dart';
 import 'package:heliolytics/modules/day/views/day_weekly_card.dart';
 import 'package:heliolytics/routes/app_routes.dart';
+import 'package:heliolytics/routes/release_hidden.dart';
 
 /// The loaded family of the Day screen: hero, signals, metric entries, the
 /// activities card and the weekly chart. The state picks the variants.
@@ -167,18 +168,20 @@ class _MetricEntries extends StatelessWidget {
             onTap: () => Get.toNamed<void>(Routes.steps(dayKey)),
           ),
         ),
-        Expanded(
-          child: _MetricEntry(
-            'Heart pts',
-            onTap: () => Get.toNamed<void>(Routes.heartPoints(dayKey)),
+        if (!releaseHidden(Routes.healthHeartPoints))
+          Expanded(
+            child: _MetricEntry(
+              'Heart pts',
+              onTap: () => Get.toNamed<void>(Routes.heartPoints(dayKey)),
+            ),
           ),
-        ),
-        Expanded(
-          child: _MetricEntry(
-            'Active min',
-            onTap: () => Get.toNamed<void>(Routes.activeMinutes(dayKey)),
+        if (!releaseHidden(Routes.healthActiveMinutes))
+          Expanded(
+            child: _MetricEntry(
+              'Active min',
+              onTap: () => Get.toNamed<void>(Routes.activeMinutes(dayKey)),
+            ),
           ),
-        ),
         Expanded(
           child: _MetricEntry(
             'Distance',

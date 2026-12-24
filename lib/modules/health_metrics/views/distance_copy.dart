@@ -1,13 +1,20 @@
 import 'package:intl/intl.dart';
 
 import 'package:heliolytics/core/utils/display_format.dart';
+import 'package:heliolytics/routes/app_routes.dart';
+import 'package:heliolytics/routes/release_hidden.dart';
 
 /// Every word and number format on Health metrics › Distance. OpenPencil's frames for
 /// `health-metrics/distance-strap` carry the text; the controller carries the
 /// metres, the hours and the strip.
 abstract final class DistanceCopy {
   // The metric switcher: this row between its two OpenPencil neighbours.
-  static const List<String> switcher = ['VO2 max', 'Distance', 'Load'];
+  /// Steps stands in for VO2 max while that page is hidden.
+  static List<String> get switcher => [
+    if (releaseHidden(Routes.healthVo2Max)) 'Steps' else 'VO2 max',
+    'Distance',
+    'Load',
+  ];
 
   // The hero.
   static const String label = 'DISTANCE';
