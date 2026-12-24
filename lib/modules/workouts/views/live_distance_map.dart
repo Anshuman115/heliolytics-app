@@ -27,6 +27,7 @@ class LiveDistanceMapHint extends StatelessWidget {
     final label = switch (controller.state) {
       LiveDistanceState.gpsWeak => LiveDistanceCopy.phoneLostSky,
       LiveDistanceState.offline => LiveDistanceCopy.mapTilesOffline,
+      _ when controller.locationOff => LiveDistanceCopy.locationOffTitle,
       _ => LiveDistanceCopy.gpsFromPhone,
     };
     return TdTap(

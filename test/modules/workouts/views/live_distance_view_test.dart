@@ -117,6 +117,21 @@ void main() {
     expect(find.text('0:01'), findsOneWidget);
   });
 
+  testWidgets('a clock past an hour stays inside the card', (tester) async {
+    final fixture = LiveDistanceFixture.create();
+    await _pump(
+      tester,
+      fixture,
+      setup: (fixture) => fixture.controller.pause(),
+    );
+
+    fixture.clock.advance(const Duration(hours: 1, minutes: 24, seconds: 38));
+    await tester.pump(const Duration(seconds: 1));
+
+    final clock = find.text('1:24:38');
+    expect(tester.getTopRight(clock).dx, lessThanOrEqualTo(360 - 32));
+  });
+
   testWidgets('miles convert the pace, average and distance', (tester) async {
     await chooseDisplayPrefs(units: 'imperial');
     await _pump(tester, LiveDistanceFixture.create());

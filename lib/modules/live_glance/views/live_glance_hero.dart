@@ -160,7 +160,9 @@ class LiveGlanceHero extends StatelessWidget {
 
   /// The big elapsed clock.
   Widget _clock(BuildContext context, LiveGlanceController controller) {
-    return Align(
+    // A clock past an hour is wider than the card.
+    return FittedBox(
+      fit: BoxFit.scaleDown,
       alignment: Alignment.centerLeft,
       child: Text(
         LiveGlanceCopy.clock(controller.elapsedSec),
@@ -228,7 +230,7 @@ class LiveGlanceHero extends StatelessWidget {
       spacing: TdSize.sp8,
       children: [
         SizedBox(
-          width: 120,
+          width: 108,
           child: TdButton(
             label: paused ? LiveGlanceCopy.resume : LiveGlanceCopy.pause,
             icon: paused ? TdIcons.play : TdIcons.pause,

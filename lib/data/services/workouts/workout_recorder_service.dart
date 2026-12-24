@@ -406,7 +406,13 @@ class WorkoutRecorderService extends GetxService {
   int? paceFor({required bool steps}) {
     final value = current;
     if (value == null) return null;
-    return steps ? value.estimatePaceSecPerKm : value.session.paceSecPerKm;
+    final pace = steps
+        ? value.estimatePaceSecPerKm
+        : value.session.paceSecPerKm;
+    // Slower than an hour per kilometre is standing around, not a pace.
+    return pace == null || pace <= 0 || pace >= Duration.secondsPerHour
+        ? null
+        : pace;
   }
 
   /// Attaches to the workout already running for [sportId], or starts one.
@@ -890,6 +896,10 @@ class WorkoutRecorderService extends GetxService {
       state: WorkoutSessionState.finished,
       endedAt: now,
       elapsedSec: _elapsed(now, stopped),
+      // Location never answered: keep the distance the live page showed.
+      distanceM:
+          session.distanceM ??
+          (value.estimateDistanceM > 0 ? value.estimateDistanceM : null),
     );
     final emitted = _emit(value.copyWith(session: next));
     _cancelReconnect();

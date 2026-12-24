@@ -171,10 +171,15 @@ class LiveDistanceHero extends StatelessWidget {
     required bool dim,
   }) => SizedBox(
     height: _numberHeight,
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      spacing: TdSize.sp6,
-      children: [
+    // A clock past an hour is wider than the card.
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.bottomLeft,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        spacing: TdSize.sp6,
+        children: [
         Text(
           value,
           maxLines: 1,
@@ -203,7 +208,8 @@ class LiveDistanceHero extends StatelessWidget {
               ),
             ),
           ),
-      ],
+        ],
+      ),
     ),
   );
 
