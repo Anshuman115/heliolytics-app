@@ -59,7 +59,7 @@ const Map<String, List<String>> _words = {
   '02-downloading': ['62%', '11 / 18 MB', 'Cancel'],
   '03-installing': ['Installing', 'Download checked', 'Start again'],
   '04-failed-retry': [
-    'Download stopped',
+    'File check failed',
     "Checksum didn't match",
     'Nothing was installed',
     '7 / 18 MB',
@@ -74,6 +74,7 @@ const Map<String, List<String>> _words = {
   ],
   '08-installs-not-allowed': [
     'Allow installs',
+    '18 MB',
     'Android needs this so Heliolytics can install its own update.',
     'Open settings',
     'Later',

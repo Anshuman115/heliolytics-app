@@ -155,6 +155,20 @@ void main() {
     });
   }
 
+  test("Cancel on Android's dialog returns to Install", () async {
+    updates.events = const [
+      UpdateEvent(UpdateStep.installing),
+      UpdateEvent(UpdateStep.cancelled),
+    ];
+    final controller = opened();
+
+    await controller.install();
+    await pumpEventQueue();
+
+    expect(controller.pageState, UpdatesState.available);
+    expect(controller.failure, isNull);
+  });
+
   test('a throwing installer is an install failure', () async {
     final controller = opened();
     await controller.install();

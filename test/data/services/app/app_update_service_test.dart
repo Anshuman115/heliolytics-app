@@ -77,14 +77,12 @@ void main() {
         UpdateFailure.download),
     (OtaStatus.DOWNLOAD_ERROR, 'write failed: ENOSPC (No space left on device)',
         UpdateFailure.noSpace),
-    (OtaStatus.INSTALLATION_ERROR, 'INSTALL_FAILED_ABORTED: User rejected',
-        UpdateFailure.declined),
-    (OtaStatus.INSTALLATION_ERROR,
+    (OtaStatus.ALREADY_RUNNING_ERROR,
         'INSTALL_FAILED_UPDATE_INCOMPATIBLE: signatures do not match',
         UpdateFailure.signature),
-    (OtaStatus.INSTALLATION_ERROR, 'INSTALL_FAILED_INSUFFICIENT_STORAGE',
+    (OtaStatus.ALREADY_RUNNING_ERROR, 'INSTALL_FAILED_INSUFFICIENT_STORAGE',
         UpdateFailure.noSpace),
-    (OtaStatus.INSTALLATION_ERROR, 'INSTALL_FAILED_VERSION_DOWNGRADE',
+    (OtaStatus.ALREADY_RUNNING_ERROR, 'INSTALL_FAILED_VERSION_DOWNGRADE',
         UpdateFailure.install),
     (OtaStatus.INTERNAL_ERROR, 'boom', UpdateFailure.download),
   ]) {
@@ -97,6 +95,31 @@ void main() {
       expect(apk.existsSync(), isFalse);
     });
   }
+
+  test("Cancel on Android's dialog is quiet, not a failure", () async {
+    // The name the plugin gives its native INSTALLATION_ERROR.
+    replies([
+      OtaEvent(
+        OtaStatus.ALREADY_RUNNING_ERROR,
+        'INSTALL_FAILED_ABORTED: User rejected permissions',
+      ),
+    ]);
+
+    final events = await service().install(release).toList();
+
+    expect(events.single.step, UpdateStep.cancelled);
+    expect(events.single.failure, isNull);
+  });
+
+  test('a download already running is stopped and reported', () async {
+    when(ota.cancel).thenAnswer((_) async {});
+    replies([OtaEvent(OtaStatus.INSTALLATION_ERROR, 'already running')]);
+
+    final events = await service().install(release).toList();
+
+    expect(events.single.failure, UpdateFailure.busy);
+    verify(ota.cancel).called(1);
+  });
 
   test('cancel stops the download and deletes the partial file', () async {
     when(ota.cancel).thenAnswer((_) async {});

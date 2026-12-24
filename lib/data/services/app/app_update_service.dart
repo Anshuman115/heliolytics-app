@@ -14,12 +14,12 @@ enum UpdateFailure {
   checksum,
   noSpace,
 
-  /// The user pressed Cancel on Android's install dialog.
-  declined,
-
   /// The installed app is signed with another key.
   signature,
   install,
+
+  /// The plugin is still busy with an earlier download.
+  busy,
 }
 
 enum UpdateStep { downloading, installing, installed, cancelled, failed }
@@ -79,6 +79,7 @@ class AppUpdateService extends GetxService {
 
   Future<UpdateEvent> _follow(OtaEvent event) async {
     final update = _read(event);
+    if (update.failure == UpdateFailure.busy) await _ota().cancel();
     if (update.step == UpdateStep.failed ||
         update.step == UpdateStep.cancelled) {
       AppLogger.instance.log(
@@ -126,9 +127,12 @@ class AppUpdateService extends GetxService {
         UpdateStep.failed,
         failure: UpdateFailure.checksum,
       ),
-      OtaStatus.INSTALLATION_ERROR => UpdateEvent(
+      // ota_update 7.1.0 lists these two in the opposite order in Dart and
+      // Java, so each arrives under the other's name.
+      OtaStatus.ALREADY_RUNNING_ERROR => _installEnd(message),
+      OtaStatus.INSTALLATION_ERROR => const UpdateEvent(
         UpdateStep.failed,
-        failure: _installFailure(message),
+        failure: UpdateFailure.busy,
       ),
       _ => UpdateEvent(
         UpdateStep.failed,
@@ -144,12 +148,15 @@ class AppUpdateService extends GetxService {
     caseSensitive: false,
   );
 
-  /// `ota_update` passes on only Android's status message.
+  /// `ota_update` passes on only Android's status message. Cancel on Android's
+  /// dialog is no failure.
+  static UpdateEvent _installEnd(String message) =>
+      message.contains('INSTALL_FAILED_ABORTED')
+      ? const UpdateEvent(UpdateStep.cancelled)
+      : UpdateEvent(UpdateStep.failed, failure: _installFailure(message));
+
   static UpdateFailure _installFailure(String message) {
     if (_noSpace.hasMatch(message)) return UpdateFailure.noSpace;
-    if (message.contains('INSTALL_FAILED_ABORTED')) {
-      return UpdateFailure.declined;
-    }
     if (message.contains('UPDATE_INCOMPATIBLE') ||
         message.contains('INCONSISTENT_CERTIFICATES') ||
         message.contains('signatures do not match')) {

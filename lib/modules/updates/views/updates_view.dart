@@ -180,7 +180,7 @@ class UpdatesView extends GetView<UpdatesController> {
       ),
       UpdatesState.installsNotAllowed => UpdatesHero(
         word: '${UpdatesCopy.vPrefix}$_releaseVersion',
-        sub: UpdatesCopy.readyToInstall(controller.sizeBytes),
+        sub: UpdatesCopy.sizeShort(controller.sizeBytes!),
         chip: UpdatesCopy.newChip,
         chipTone: PillTone.well,
       ),

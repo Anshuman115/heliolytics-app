@@ -76,10 +76,6 @@ abstract final class UpdatesCopy {
       ? 'Install'
       : 'Install$separator${sizeShort(sizeBytes)}';
 
-  static String readyToInstall(int? sizeBytes) => sizeBytes == null
-      ? 'ready to install'
-      : '${sizeShort(sizeBytes)}${separator}ready to install';
-
   static String onMobileData(int sizeBytes) =>
       '${sizeShort(sizeBytes)} on mobile data';
 
@@ -126,20 +122,21 @@ abstract final class UpdatesCopy {
   static const String noteAfterRun = 'after your run';
 
   static String failureTitle(UpdateFailure failure) => switch (failure) {
-    UpdateFailure.download || UpdateFailure.checksum => 'Download stopped',
+    UpdateFailure.download => 'Download stopped',
+    UpdateFailure.checksum => 'File check failed',
     UpdateFailure.noSpace => 'Not enough space',
-    UpdateFailure.declined => 'Install cancelled',
     UpdateFailure.signature => "Can't update this copy",
     UpdateFailure.install => 'Install failed',
+    UpdateFailure.busy => 'Update already running',
   };
 
   static String failureLine(UpdateFailure failure) => switch (failure) {
     UpdateFailure.download => 'Check your connection and try again.',
     UpdateFailure.checksum => "Checksum didn't match",
     UpdateFailure.noSpace => 'Free some space and try again.',
-    UpdateFailure.declined => 'You can install it any time.',
     UpdateFailure.signature =>
       'It was signed by someone else. Uninstalling it deletes its data.',
     UpdateFailure.install => 'Android did not install it.',
+    UpdateFailure.busy => 'Try again in a moment.',
   };
 }
