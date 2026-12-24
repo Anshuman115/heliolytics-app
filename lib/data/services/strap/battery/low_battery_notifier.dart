@@ -1,6 +1,7 @@
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import 'package:heliolytics/data/services/strap/battery/low_battery_copy.dart';
+import 'package:heliolytics/routes/notification_tap.dart';
 
 /// Posts and retires the low-battery notification. A post with an id that is
 /// already showing replaces it, so a retry never stacks a second one.
@@ -18,12 +19,12 @@ class LocalLowBatteryNotifier implements LowBatteryNotifier {
 
   final FlutterLocalNotificationsPlugin _plugin;
 
-  /// Run once at app start. The workout glance initializes the same plugin
-  /// later with its tap handlers, so this call must come first.
+  /// Run once at app start.
   Future<void> initialize() => _plugin.initialize(
     settings: const InitializationSettings(
       android: AndroidInitializationSettings('ic_stat_heliolytics'),
     ),
+    onDidReceiveNotificationResponse: onNotificationResponse,
   );
 
   @override

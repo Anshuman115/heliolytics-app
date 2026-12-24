@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:get/get.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:http_cache_hive_store/http_cache_hive_store.dart';
@@ -57,6 +58,7 @@ import 'package:heliolytics/data/services/sync/upload_network_gate.dart';
 import 'package:heliolytics/routes/app_pages.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 import 'package:heliolytics/routes/middlewares/setup_gate_middleware.dart';
+import 'package:heliolytics/routes/notification_tap.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/data/services/strap/battery/battery_history_service.dart';
 import 'package:heliolytics/data/services/strap/wear/wear_segments_service.dart';
@@ -424,10 +426,7 @@ Future<void> main() async {
   Get.put(userProfile, permanent: true);
   Get.put(await AppVersionService().init(), permanent: true);
   Get.put(SportHistoryStorage(settings), permanent: true);
-  final workoutSetups = Get.put(
-    WorkoutSetupStorage(settings),
-    permanent: true,
-  );
+  final workoutSetups = Get.put(WorkoutSetupStorage(settings), permanent: true);
   Get.put(
     WorkoutHrBuzzService(
       band: band,
@@ -484,6 +483,9 @@ Future<void> main() async {
   });
   runApp(const HeliolyticsApp());
   if (server.status.value == ServerStatus.signedOut) _openSignIn();
+  unawaited(
+    openNotificationThatStartedTheApp(FlutterLocalNotificationsPlugin()),
+  );
 }
 
 /// Opens the sign-in page over what is on screen; Back leaves it and the app

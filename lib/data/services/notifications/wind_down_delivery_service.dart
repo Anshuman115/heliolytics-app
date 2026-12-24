@@ -12,6 +12,7 @@ import 'package:heliolytics/data/services/health/sleep_service.dart';
 import 'package:heliolytics/data/services/notifications/notification_permission.dart';
 import 'package:heliolytics/data/services/storage/wind_down_reminder_storage.dart';
 import 'package:heliolytics/data/services/strap/alarms/strap_alarm_service.dart';
+import 'package:heliolytics/routes/notification_tap.dart';
 
 /// Delivers the wind down reminder: a phone notification at lights out minus
 /// the plan's lead, and a strap alarm at the same time, on the plan's days.
@@ -75,6 +76,7 @@ class WindDownDeliveryService extends GetxService {
         settings: const InitializationSettings(
           android: AndroidInitializationSettings('ic_stat_heliolytics'),
         ),
+        onDidReceiveNotificationResponse: onNotificationResponse,
       );
     } catch (error) {
       _log('✗ notification setup failed: $error');

@@ -6,6 +6,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:heliolytics/core/logging/app_logger.dart';
+import 'package:heliolytics/routes/notification_tap.dart';
 
 /// The frame the lock-screen glance draws.
 enum WorkoutGlanceMode { recording, paused, stillQuestion }
@@ -146,8 +147,9 @@ class LocalWorkoutGlance implements WorkoutLiveGlanceService {
             ],
           ),
         ),
-        onDidReceiveNotificationResponse: _onResponse,
-        onDidReceiveBackgroundNotificationResponse: workoutGlanceBackgroundResponse,
+        onDidReceiveNotificationResponse: onNotificationResponse,
+        onDidReceiveBackgroundNotificationResponse:
+            workoutGlanceBackgroundResponse,
       );
       _initialized = true;
     } catch (error) {
@@ -169,7 +171,8 @@ class LocalWorkoutGlance implements WorkoutLiveGlanceService {
             .resolvePlatformSpecificImplementation<
               AndroidFlutterLocalNotificationsPlugin
             >();
-        if (android != null && await android.areNotificationsEnabled() != true) {
+        if (android != null &&
+            await android.areNotificationsEnabled() != true) {
           await android.requestNotificationsPermission();
         }
       }
@@ -205,9 +208,7 @@ class LocalWorkoutGlance implements WorkoutLiveGlanceService {
       final clock = snapshot.clock;
       final since = snapshot.runningSince;
       final body = [
-        clock == null
-            ? snapshot.sportName
-            : '${snapshot.sportName} · $clock',
+        clock == null ? snapshot.sportName : '${snapshot.sportName} · $clock',
         if (snapshot.signals.isNotEmpty) snapshot.signals,
       ].join('\n');
       final details = NotificationDetails(
@@ -279,7 +280,8 @@ class LocalWorkoutGlance implements WorkoutLiveGlanceService {
     }
   }
 
-  static void _onResponse(NotificationResponse response) {
+  /// Takes the workout's own taps out of every tap the app receives.
+  static void onResponse(NotificationResponse response) {
     final action = WorkoutGlanceActionWire.fromId(
       response.actionId ?? response.payload,
     );

@@ -25,19 +25,23 @@ final _night = DateTime.utc(2026, 1, 9, 21, 50);
 void main() {
   late _Plugin plugin;
   late List<(int, String?, String?)> posted;
+  late List<String?> payloads;
   late LocalHealthEventNotifier notifier;
 
   setUp(() {
     plugin = _Plugin();
     posted = [];
+    payloads = [];
     when(
       () => plugin.show(
         id: any(named: 'id'),
         title: any(named: 'title'),
         body: any(named: 'body'),
         notificationDetails: any(named: 'notificationDetails'),
+        payload: any(named: 'payload'),
       ),
     ).thenAnswer((call) async {
+      payloads.add(call.namedArguments[#payload] as String?);
       posted.add((
         call.namedArguments[#id] as int,
         call.namedArguments[#title] as String?,
@@ -70,6 +74,18 @@ void main() {
       ('Irregular rhythm', 'Noticed at 14:05. This is not a diagnosis.'),
     ]);
     expect(posted.map((p) => p.$1).toSet(), hasLength(5));
+  });
+
+  test('a tap payload names the type and the event IST day', () async {
+    for (final type in StrapHealthEventType.values) {
+      // 03:20 IST on the 10th is still the 9th in UTC.
+      await notifier.show(_event(type, 90, _night));
+    }
+
+    expect(payloads.map(readHealthAlertPayload), [
+      for (final type in StrapHealthEventType.values)
+        (type: type, dayKey: '2026-01-10'),
+    ]);
   });
 
   test('a later alert of a type reuses its id', () async {
