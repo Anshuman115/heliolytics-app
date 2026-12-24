@@ -27,6 +27,10 @@ abstract final class Routes {
 
   /// You & settings › Profile extras, opened from the Profile edit extras row.
   static const profileExtras = '/profile/extras';
+  static const confirmParam = 'confirm';
+
+  /// Profile extras asked to save the activity level again, changed or not.
+  static const confirmActivity = '$profileExtras?$confirmParam=activity';
   static const strap = '/strap';
 
   /// Strap › Sync by kind, opened from the Strap page and First sync.

@@ -55,6 +55,15 @@ abstract final class ProfileExtrasCopy {
     _ => 'High',
   };
 
+  /// What each level asks about a usual week.
+  static String levelDetail(String value) => switch (value) {
+    'none' => 'Little beyond everyday activity',
+    'light' => 'Light activity, 10 minutes or more, 5 or more days a week',
+    'low' => '20 to 60 minutes of aerobic exercise a week',
+    'mid' => '1 to 3 hours of aerobic exercise a week',
+    _ => 'More than 3 hours of aerobic exercise a week',
+  };
+
   /// The activity card's right-hand caption: `Mid aerobic`, or `Not set`.
   static String activityValue(String? level) =>
       level == null ? notSet : '${levelWord(level)} aerobic';
