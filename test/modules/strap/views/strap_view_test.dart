@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_banner.dart';
 import 'package:heliolytics/core/widgets/components/td_button.dart';
@@ -885,6 +886,44 @@ void main() {
     expect(find.text(StrapCopy.shareHeartRate), findsNothing);
     expect(find.text(StrapCopy.workoutDetection), findsOneWidget);
     expect(find.text(StrapCopy.notSetHere), findsOneWidget);
+  });
+
+  testWidgets('a reading that is off has an orange tile on a green page', (
+    tester,
+  ) async {
+    for (final mode in TdMode.values) {
+      await _pump(
+        tester,
+        _connected()
+          ..readings[StrapHealthSetting.stress] = const StrapHealthOff(),
+        mode: mode,
+      );
+      final card = find.byType(StrapReadingOffCard);
+      final tile = tester.widget<Container>(
+        find
+            .ancestor(
+              of: find.descendant(
+                of: card,
+                matching: find.byIcon(TdIcons.triangleAlert),
+              ),
+              matching: find.byType(Container),
+            )
+            .first,
+      );
+
+      expect(
+        (tile.decoration! as BoxDecoration).color,
+        TdColors.of(mode, TdDayState.off).ac,
+        reason: '$mode',
+      );
+      expect(
+        tester.element(card).td.ac,
+        TdColors.of(mode, TdDayState.on).ac,
+        reason: '$mode',
+      );
+      await tester.pumpWidget(const SizedBox());
+      resetGetx();
+    }
   });
 
   testWidgets('the sharing switch writes once and shows a refusal', (

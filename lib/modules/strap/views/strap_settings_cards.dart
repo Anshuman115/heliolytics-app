@@ -33,18 +33,22 @@ class StrapReadingOffCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Obx(() {
       final writing = controller.writing.value;
-      return TdBanner(
-        icon: TdIcons.triangleAlert,
-        title: StrapCopy.notRecorded(setting),
-        subtitle:
-            StrapCopy.settingFailure(controller.settingFailureFor(setting)) ??
-            StrapCopy.turnedOffOnStrap,
-        actionLabel: writing == setting
-            ? StrapCopy.turningOn
-            : StrapCopy.turnOn,
-        onAction: writing != null || controller.settingsLocked
-            ? null
-            : () => unawaited(controller.turnOn(setting)),
+      // The off day's accent turns the warning tile orange on any day.
+      return DayTone(
+        state: TdDayState.off,
+        child: TdBanner(
+          icon: TdIcons.triangleAlert,
+          title: StrapCopy.notRecorded(setting),
+          subtitle:
+              StrapCopy.settingFailure(controller.settingFailureFor(setting)) ??
+              StrapCopy.turnedOffOnStrap,
+          actionLabel: writing == setting
+              ? StrapCopy.turningOn
+              : StrapCopy.turnOn,
+          onAction: writing != null || controller.settingsLocked
+              ? null
+              : () => unawaited(controller.turnOn(setting)),
+        ),
       );
     });
   }
