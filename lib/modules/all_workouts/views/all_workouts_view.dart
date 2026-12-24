@@ -13,6 +13,7 @@ import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/core/widgets/td_screen.dart';
 import 'package:heliolytics/data/models/edit_workout_request.dart';
 import 'package:heliolytics/modules/all_workouts/controllers/all_workouts_controller.dart';
+import 'package:heliolytics/modules/all_workouts/views/all_workouts_bests.dart';
 import 'package:heliolytics/modules/all_workouts/views/all_workouts_copy.dart';
 import 'package:heliolytics/modules/all_workouts/views/all_workouts_hero.dart';
 import 'package:heliolytics/modules/all_workouts/views/all_workouts_list.dart';
@@ -69,6 +70,7 @@ class AllWorkoutsView extends GetView<AllWorkoutsController> {
             radius: TdSize.rCard,
           ),
         AllWorkoutsHero(controller: controller),
+        AllWorkoutsBests(controller: controller),
         AllWorkoutsFilters(controller: controller),
         if (state == AllWorkoutsState.empty)
           AllWorkoutsEmpty(

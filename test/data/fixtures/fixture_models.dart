@@ -12,6 +12,7 @@ import 'package:heliolytics/data/models/goals.dart';
 import 'package:heliolytics/data/models/habit_age_week.dart';
 import 'package:heliolytics/data/models/vo2_max_day.dart';
 import 'package:heliolytics/data/models/import_result.dart';
+import 'package:heliolytics/data/models/personal_best.dart';
 import 'package:heliolytics/data/models/steps.dart';
 import 'package:heliolytics/data/models/strap_firmware.dart';
 import 'package:heliolytics/data/models/strap_actions_background.dart';
@@ -104,6 +105,10 @@ final Map<String, FixtureModel> fixtureModels = {
   'routes/habit-age': (
     fromJson: HabitAgeWeek.fromJson,
     toJson: (model) => (model as HabitAgeWeek).toJson(),
+  ),
+  'live/bests': (
+    fromJson: PersonalBests.fromJson,
+    toJson: (model) => (model as PersonalBests).toJson(),
   ),
   'live/goals': (
     fromJson: Goals.fromJson,

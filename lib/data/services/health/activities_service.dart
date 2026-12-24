@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 
 import 'package:heliolytics/data/models/activity_detail.dart';
 import 'package:heliolytics/data/models/activity_metric.dart';
+import 'package:heliolytics/data/models/personal_best.dart';
 import 'package:heliolytics/data/models/workout_suggestion.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/api/api_path.dart';
@@ -68,6 +69,13 @@ class ActivitiesService extends ApiService {
           )
           .toList();
     });
+  }
+
+  /// The all-time bests the server has; kinds it has none of are left out.
+  Future<List<PersonalBest>> fetchBests() async {
+    const path = '/api/bests';
+    final data = await getJsonObject(path);
+    return parseModel(path, () => PersonalBests.fromJson(data).bests);
   }
 
   /// One workout's detail.
