@@ -7,6 +7,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/strap_battery_status.dart';
+import 'package:heliolytics/data/services/setup/setup_permissions.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/strap/health_config/strap_health_config.dart';
 import 'package:heliolytics/data/services/strap/link/band_radio.dart';
@@ -809,6 +810,53 @@ void main() {
       fixture.emitBluetooth(BandRadioState.ready);
       await pumpEventQueue();
       expect(controller.bluetoothState.value, BandRadioState.ready);
+    });
+
+    test('a missing permission is asked for, then the sync runs', () async {
+      final fixture = StrapFixture(bandState: unlinked)
+        ..bluetooth = BandRadioState.permissionMissing;
+      when(
+        () => fixture.permissions.nearbyStatus(),
+      ).thenAnswer((_) async => SetupPermissionStatus.askable);
+      when(() => fixture.permissions.requestNearby()).thenAnswer((_) async {
+        fixture.bluetooth = BandRadioState.ready;
+      });
+      final controller = await fixture.putAndLoad();
+      expect(controller.state, StrapPageState.permissionMissing);
+      expect(controller.nearbyBlocked.value, isFalse);
+
+      await controller.allowNearby();
+
+      verify(() => fixture.sync.manualSync()).called(1);
+      expect(controller.state, isNot(StrapPageState.permissionMissing));
+    });
+
+    test('a final refusal leads to the phone settings', () async {
+      final fixture = StrapFixture(bandState: unlinked)
+        ..bluetooth = BandRadioState.permissionMissing;
+      var status = SetupPermissionStatus.askable;
+      when(
+        () => fixture.permissions.nearbyStatus(),
+      ).thenAnswer((_) async => status);
+      when(() => fixture.permissions.requestNearby()).thenAnswer((_) async {
+        status = SetupPermissionStatus.blocked;
+      });
+      when(() => fixture.permissions.openSettings()).thenAnswer((_) async {});
+      final controller = await fixture.putAndLoad();
+
+      await controller.allowNearby();
+      expect(controller.nearbyBlocked.value, isTrue);
+      verifyNever(() => fixture.permissions.openSettings());
+
+      await controller.allowNearby();
+      verify(() => fixture.permissions.openSettings()).called(1);
+      verifyNever(() => fixture.sync.manualSync());
+
+      // Allowed in the settings; the app comes back.
+      fixture.bluetooth = BandRadioState.ready;
+      controller.resumed();
+      await pumpEventQueue();
+      expect(controller.state, StrapPageState.readyNeverSynced);
     });
 
     test('a radio read that began before a radio event never wins', () async {

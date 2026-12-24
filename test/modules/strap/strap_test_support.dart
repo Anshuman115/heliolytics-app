@@ -7,6 +7,7 @@ import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/strap_alarm.dart';
 import 'package:heliolytics/data/models/strap_battery_status.dart';
 import 'package:heliolytics/data/services/health/notes_service.dart';
+import 'package:heliolytics/data/services/setup/setup_permissions.dart';
 import 'package:heliolytics/data/services/strap/alarms/strap_alarm_service.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
@@ -33,6 +34,8 @@ class MockNotes extends Mock implements NotesService {}
 class MockFind extends Mock implements FindDeviceService {}
 
 class MockAlarms extends Mock implements StrapAlarmService {}
+
+class MockSetupPermissions extends Mock implements SetupPermissions {}
 
 /// An alarm service double holding [list] as its last read.
 MockAlarms mockAlarms([StrapAlarmList? list]) {
@@ -223,6 +226,8 @@ class StrapFixture {
   final RxBool findingRx = false.obs;
   final Rxn<FindDeviceFailure> findFailureRx = Rxn<FindDeviceFailure>();
 
+  final MockSetupPermissions permissions = MockSetupPermissions();
+
   /// The phone's Bluetooth state and its change stream.
   BandRadioState? bluetooth = BandRadioState.ready;
   final StreamController<BandRadioState> radioChanges =
@@ -268,6 +273,7 @@ class StrapFixture {
       notes: notes,
       find: find,
       alarms: alarms,
+      permissions: permissions,
       now: now ?? () => strapNow,
     );
     Get.put(controller);

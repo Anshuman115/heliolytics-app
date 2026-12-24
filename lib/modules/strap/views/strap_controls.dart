@@ -44,16 +44,22 @@ class StrapPrimaryControl extends StatelessWidget {
       );
     }
     return TdButton(
-      label: StrapCopy.primary(state),
+      label:
+          state == StrapPageState.permissionMissing &&
+              controller.nearbyBlocked.value
+          ? StrapCopy.openSettings
+          : StrapCopy.primary(state),
       icon: switch (state) {
         StrapPageState.disconnected ||
-        StrapPageState.bluetoothOff => TdIcons.bluetooth,
+        StrapPageState.bluetoothOff ||
+        StrapPageState.permissionMissing => TdIcons.bluetooth,
         StrapPageState.keyRequired => TdIcons.keyRound,
         _ => TdIcons.refreshCw,
       },
       height: 56,
       onPressed: switch (state) {
         StrapPageState.bluetoothOff => controller.turnBluetoothOn,
+        StrapPageState.permissionMissing => controller.allowNearby,
         StrapPageState.keyRequired => () => Get.toNamed<void>(Routes.authKey),
         StrapPageState.settingsFailed => controller.readAgain,
         _ => controller.syncNow,
@@ -268,6 +274,11 @@ class StrapNotice {
       icon: TdIcons.bluetooth,
       title: StrapCopy.bluetoothOffTitle,
       subtitle: StrapCopy.bluetoothOffSubline,
+    ),
+    StrapPageState.permissionMissing => const TdBanner(
+      icon: TdIcons.bluetooth,
+      title: StrapCopy.permissionTitle,
+      subtitle: StrapCopy.permissionSubline,
     ),
     StrapPageState.syncError => TdBanner(
       icon: TdIcons.refreshCw,

@@ -32,6 +32,7 @@ class StrapBatteryHero extends StatelessWidget {
     final drawn = switch (state) {
       StrapPageState.disconnected ||
       StrapPageState.bluetoothOff ||
+      StrapPageState.permissionMissing ||
       StrapPageState.statusUnavailable => _HeroShape.dense,
       StrapPageState.batteryUnknown => _HeroShape.unknown,
       StrapPageState.syncError ||
@@ -391,6 +392,7 @@ class _StatusDot extends StatelessWidget {
       StrapPageState.connecting => (null, colors.ac),
       StrapPageState.disconnected ||
       StrapPageState.bluetoothOff ||
+      StrapPageState.permissionMissing ||
       StrapPageState.statusUnavailable => (null, colors.df),
       StrapPageState.readyNeverSynced => (null, colors.bg),
       StrapPageState.syncError ||

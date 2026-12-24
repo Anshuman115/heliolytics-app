@@ -30,6 +30,7 @@ class _StrapViewState extends State<StrapView> with WidgetsBindingObserver {
   static const Set<StrapPageState> _offTone = {
     StrapPageState.disconnected,
     StrapPageState.bluetoothOff,
+    StrapPageState.permissionMissing,
     StrapPageState.syncError,
     StrapPageState.keyRequired,
     StrapPageState.linkDropped,
@@ -66,7 +67,7 @@ class _StrapViewState extends State<StrapView> with WidgetsBindingObserver {
   /// again.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) controller.tick();
+    if (state == AppLifecycleState.resumed) controller.resumed();
   }
 
   @override

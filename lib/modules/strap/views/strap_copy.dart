@@ -58,6 +58,12 @@ abstract final class StrapCopy {
   static const String bluetoothOffSubline = BluetoothOffCopy.body;
   static const String turnOn = BluetoothOffCopy.turnOn;
   static const String bluetoothOffNote = 'bluetooth off';
+  static const String permissionTitle = 'Permission needed';
+  static const String permissionSubline =
+      'Allow Nearby devices to reach the strap.';
+  static const String notAllowed = 'Not allowed';
+  static const String allow = 'Allow';
+  static const String openSettings = 'Open settings';
   static const String outOfRange = 'Out of range';
   static const String bluetoothOff = 'Bluetooth off';
   static const String syncStopped = 'Sync stopped';
@@ -149,6 +155,7 @@ abstract final class StrapCopy {
     StrapPageState.readyNeverSynced => 'Ready to connect',
     StrapPageState.disconnected => 'Disconnected',
     StrapPageState.bluetoothOff => bluetoothOff,
+    StrapPageState.permissionMissing => notAllowed,
     StrapPageState.connecting => 'Connecting',
     StrapPageState.syncing => 'Syncing $progress$percent',
     StrapPageState.syncError => 'Sync error',
@@ -192,6 +199,7 @@ abstract final class StrapCopy {
     StrapPageState.spo2Error => 'read failed',
     StrapPageState.disconnected => outOfRange ? 'out of range' : null,
     StrapPageState.bluetoothOff => bluetoothOffNote,
+    StrapPageState.permissionMissing => null,
     StrapPageState.connecting => 'finding strap',
     StrapPageState.syncing when kinds =>
       kind == null ? null : 'pulling ${kind.label.toLowerCase()}',
@@ -248,6 +256,7 @@ abstract final class StrapCopy {
     StrapPageState.readyNeverSynced => connect,
     StrapPageState.disconnected => reconnect,
     StrapPageState.bluetoothOff => turnOn,
+    StrapPageState.permissionMissing => allow,
     StrapPageState.connecting => 'Connecting',
     StrapPageState.syncing => 'Syncing',
     StrapPageState.syncError || StrapPageState.linkDropped => retrySync,
@@ -285,6 +294,7 @@ abstract final class StrapCopy {
     StrapPageState.connecting ||
     StrapPageState.disconnected ||
     StrapPageState.bluetoothOff ||
+    StrapPageState.permissionMissing ||
     StrapPageState.readyNeverSynced ||
     StrapPageState.keyRequired => syncProgressEntry,
     _ => syncDetailsEntry,

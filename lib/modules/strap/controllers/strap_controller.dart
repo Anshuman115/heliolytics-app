@@ -10,6 +10,7 @@ import 'package:heliolytics/data/models/strap_alarm.dart';
 import 'package:heliolytics/data/models/strap_battery_status.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/health/notes_service.dart';
+import 'package:heliolytics/data/services/setup/setup_permissions.dart';
 import 'package:heliolytics/data/services/strap/alarms/strap_alarm_service.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
@@ -62,6 +63,9 @@ enum StrapPageState {
 
   /// The phone's Bluetooth is off.
   bluetoothOff,
+
+  /// Android does not let the app reach nearby devices.
+  permissionMissing,
 }
 
 /// What the low-alert row draws after the label.
@@ -103,6 +107,7 @@ class StrapController extends GetxController {
     required NotesService notes,
     required FindDeviceService find,
     required StrapAlarmService alarms,
+    required SetupPermissions permissions,
     DateTime Function()? now,
   }) : _band = band,
        _sync = sync,
@@ -111,6 +116,7 @@ class StrapController extends GetxController {
        _notes = notes,
        _find = find,
        _alarms = alarms,
+       _permissions = permissions,
        _now = now ?? DateTime.now {
     _lastConfig = health.state.value.config;
   }
@@ -130,6 +136,7 @@ class StrapController extends GetxController {
   final NotesService _notes;
   final FindDeviceService _find;
   final StrapAlarmService _alarms;
+  final SetupPermissions _permissions;
   final DateTime Function() _now;
 
   final List<StreamSubscription<Object?>> _subscriptions = [];
@@ -178,6 +185,9 @@ class StrapController extends GetxController {
 
   /// The phone's Bluetooth state; null before the first read.
   final Rx<BandRadioState?> bluetoothState = Rx<BandRadioState?>(null);
+
+  /// True when only the phone's settings can allow nearby devices.
+  final RxBool nearbyBlocked = false.obs;
 
   /// Radio events the stream has reported. A radio read that began before an
   /// event is older than it, so it never overwrites the state the event set.
@@ -252,6 +262,9 @@ class StrapController extends GetxController {
     if (bluetoothState.value == BandRadioState.off) {
       return StrapPageState.bluetoothOff;
     }
+    if (bluetoothState.value == BandRadioState.permissionMissing) {
+      return StrapPageState.permissionMissing;
+    }
     if (band.isConnected) {
       final phase = healthState.phase;
       if (phase == StrapHealthConfigPhase.loading) {
@@ -266,7 +279,8 @@ class StrapController extends GetxController {
     final radioBack =
         bluetoothState.value == BandRadioState.ready &&
         outcome is SyncFailed &&
-        outcome.cause == SyncFailureCause.bluetoothOff;
+        (outcome.cause == SyncFailureCause.bluetoothOff ||
+            outcome.cause == SyncFailureCause.permissionMissing);
     final settingsBack =
         outcome is SyncFailed &&
         outcome.cause == SyncFailureCause.strapSettings &&
@@ -284,8 +298,9 @@ class StrapController extends GetxController {
         case SyncFailureCause.cancelled:
           return StrapPageState.syncInterrupted;
         case SyncFailureCause.bluetoothOff:
-        case SyncFailureCause.permissionMissing:
           return StrapPageState.bluetoothOff;
+        case SyncFailureCause.permissionMissing:
+          return StrapPageState.permissionMissing;
         case SyncFailureCause.other:
           break;
       }
@@ -399,6 +414,13 @@ class StrapController extends GetxController {
 
   /// Reads the clock again, so [syncedAgo] moves on.
   void tick() => clock.value = _now();
+
+  /// The app is back: the permission or Bluetooth may have been changed in the
+  /// phone's settings.
+  void resumed() {
+    tick();
+    unawaited(_readBluetooth());
+  }
 
   /// The operation that held the strap when the last run was refused, or null
   /// when none did.
@@ -532,6 +554,25 @@ class StrapController extends GetxController {
   /// reports ready.
   Future<void> turnBluetoothOn() => _run(_sync.turnBluetoothOnAndSync);
 
+  /// Asks for the Nearby devices permission and syncs once it is given. After
+  /// a final refusal Android shows no dialog, so this opens the phone's
+  /// settings instead.
+  Future<void> allowNearby() async {
+    try {
+      if (nearbyBlocked.value) {
+        await _permissions.openSettings();
+        return;
+      }
+      await _permissions.requestNearby();
+    } catch (error) {
+      _log('Strap permission request failed', error);
+    }
+    await _readBluetooth();
+    if (bluetoothState.value != BandRadioState.permissionMissing) {
+      await syncNow();
+    }
+  }
+
   /// Sends the held upload again, without the strap.
   Future<void> retryUpload() => _run(() async {
     final outcome = await _sync.retryLastUpload();
@@ -610,6 +651,10 @@ class StrapController extends GetxController {
     final radioEvents = _radioEvents;
     try {
       final read = await _band.bluetoothState();
+      if (read == BandRadioState.permissionMissing) {
+        nearbyBlocked.value =
+            await _permissions.nearbyStatus() == SetupPermissionStatus.blocked;
+      }
       if (radioEvents == _radioEvents) bluetoothState.value = read;
     } catch (error) {
       _log('Strap Bluetooth state failed', error);

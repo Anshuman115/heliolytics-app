@@ -271,6 +271,7 @@ Future<StrapController> _controller(_Rig rig) async {
     notes: notes,
     find: MockFind(),
     alarms: mockAlarms(),
+    permissions: MockSetupPermissions(),
     now: () => rig.now,
   );
   controller.onInit();
