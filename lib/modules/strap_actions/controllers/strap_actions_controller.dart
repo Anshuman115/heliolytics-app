@@ -144,6 +144,7 @@ class StrapActionsController extends GetxController {
 
   /// True when the last read of the restart support failed.
   final RxBool probeFailed = false.obs;
+  bool _probing = false;
 
   /// The last write notice; the view shows it once and calls [clearNotice].
   final Rxn<StrapActionsNotice> notice = Rxn<StrapActionsNotice>();
@@ -170,6 +171,9 @@ class StrapActionsController extends GetxController {
 
   /// True while the link is open.
   bool get strapConnected => _band.snapshot.value.isConnected;
+
+  /// True after the user pressed Disconnect, until the next connect.
+  bool get disconnectedByOwner => _band.disconnectedByOwner;
 
   /// True while a connection attempt runs.
   bool get connecting => _band.snapshot.value.isConnecting;
@@ -273,9 +277,11 @@ class StrapActionsController extends GetxController {
   }
 
   /// Asks a connected strap whether it reports General key `0x2D`. A failed
-  /// read leaves the answer unknown, which keeps Restart off.
+  /// read leaves the answer unknown, which keeps Restart off. The link reports
+  /// several changes while it opens, so a question in flight is not repeated.
   Future<void> _probeRestart() async {
-    if (!strapConnected) return;
+    if (!strapConnected || _probing) return;
+    _probing = true;
     probeFailed.value = false;
     try {
       restartSupported.value = await _restartService.reportsKey();
@@ -286,6 +292,8 @@ class StrapActionsController extends GetxController {
         tag: _logTag,
         error: error,
       );
+    } finally {
+      _probing = false;
     }
   }
 

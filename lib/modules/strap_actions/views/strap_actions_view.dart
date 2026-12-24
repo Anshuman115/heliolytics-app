@@ -57,10 +57,14 @@ class StrapActionsView extends GetView<StrapActionsController> {
                       subtitle: connectError,
                     )
                   else if (state == StrapActionsPageState.strapNotConnected)
-                    const TdBanner(
+                    TdBanner(
                       icon: TdIcons.bluetoothOff,
-                      title: StrapActionsCopy.outOfRange,
-                      subtitle: StrapActionsCopy.moveClose,
+                      title: controller.disconnectedByOwner
+                          ? StrapActionsCopy.paused
+                          : StrapActionsCopy.outOfRange,
+                      subtitle: controller.disconnectedByOwner
+                          ? StrapActionsCopy.connectToResume
+                          : StrapActionsCopy.moveClose,
                     ),
                   _Hero(controller: controller, state: state),
                   if (state == StrapActionsPageState.backgroundConnection)
@@ -223,7 +227,7 @@ class _Hero extends StatelessWidget {
             controller.sinceLastSync,
             controller.batteryPercent,
           )
-        : StrapActionsCopy.lastSeen(controller.sinceLastSync);
+        : StrapActionsCopy.lastSynced(controller.sinceLastSync);
     final ring = !connected && !restarting && !reconnecting;
     return TdCard(
       padding: const EdgeInsets.symmetric(
@@ -419,8 +423,7 @@ class _ActionsCard extends StatelessWidget {
     final supported = !controller.backgroundUnsupported;
     final canAct =
         controller.strapConnected &&
-        !controller.connecting &&
-        !controller.retrying &&
+        state != StrapActionsPageState.reconnecting &&
         !restarting;
     final linked = controller.backgroundLinked;
     final linkSub = !supported

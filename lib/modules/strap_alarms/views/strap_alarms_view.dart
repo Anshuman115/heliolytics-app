@@ -5,7 +5,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import 'package:heliolytics/core/ist_time.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
@@ -50,7 +49,9 @@ class StrapAlarmsView extends GetView<StrapAlarmsController> {
                       TdBanner(
                         icon: TdIcons.refreshCw,
                         title: StrapAlarmsCopy.couldNotRead,
-                        subtitle: StrapAlarmsCopy.didNotAnswer,
+                        subtitle:
+                            controller.readError ??
+                            StrapAlarmsCopy.didNotAnswer,
                         actionLabel: StrapAlarmsCopy.tryAgain,
                         onAction: controller.load,
                       ),
@@ -79,7 +80,7 @@ class StrapAlarmsView extends GetView<StrapAlarmsController> {
                             : StrapAlarmsCopy.connect,
                         onAction: () => unawaited(controller.connect()),
                       ),
-                    _Hero(controller: controller, state: state),
+                    _Hero(controller: controller, state: controller.listState),
                     _Card(controller: controller, state: state),
                     const Spacer(),
                     if (state == StrapAlarmsPageState.reading) ...[
@@ -87,10 +88,10 @@ class StrapAlarmsView extends GetView<StrapAlarmsController> {
                       const SizedBox(height: TdSize.sp12),
                       const _FinePrint(StrapAlarmsCopy.readingStrap),
                       _actions(state),
-                    ] else if (_note(state) != null) ...[
+                    ] else if (_note(controller.listState) != null) ...[
                       Center(
                         child: TdHandNote(
-                          _note(state)!,
+                          _note(controller.listState)!,
                           size: TdHandNoteSize.h2,
                         ),
                       ),
@@ -382,7 +383,7 @@ class _Hero extends StatelessWidget {
     return StrapAlarmsCopy.daysLabel(next.$1.daysMask);
   }
 
-  DateTime _now() => istWallClock(controller.now.toUtc());
+  DateTime _now() => controller.now;
 }
 
 /// The card the slots sit in: read age, rows, skeletons or missing rows.
@@ -800,7 +801,9 @@ class _EditSheetState extends State<_EditSheet> {
                   Row(
                     children: [
                       Text(
-                        StrapAlarmsCopy.editCaption,
+                        controller.editingIndex.value == null
+                            ? StrapAlarmsCopy.newCaption
+                            : StrapAlarmsCopy.editCaption,
                         style: _sans(
                           size: TdSize.fsCaption,
                           weight: TdWeight.fwMedium,

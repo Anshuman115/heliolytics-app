@@ -112,6 +112,9 @@ class BandSessionService extends GetxService {
   /// connect: the strap must not be waited for.
   bool _disconnectedByOwner = false;
 
+  /// True after the user disconnected the strap, until the next connect.
+  bool get disconnectedByOwner => _disconnectedByOwner;
+
   /// Set when the last attempt reached the strap and its setup failed. The
   /// strap is in range, so a low-power connect would repeat the failure at
   /// once; [waitForStrap] holds until a later attempt or Bluetooth turning

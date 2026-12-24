@@ -58,6 +58,9 @@ class StrapAlarmsController extends GetxController {
   /// The last read's own state.
   final Rx<LoadStatus> status = LoadStatus.loading.obs;
 
+  /// Why the last read was refused; null when the strap did not answer.
+  String? readError;
+
   /// True while a write runs; other edits wait.
   final RxBool saving = false.obs;
 
@@ -109,6 +112,7 @@ class StrapAlarmsController extends GetxController {
     } catch (error) {
       if (generation != _generation) return;
       AppLogger.instance.log('Alarms read failed', tag: _logTag, error: error);
+      readError = error is StrapAlarmException ? error.reason : null;
       status.value = LoadStatus.failed;
     }
   }
@@ -131,6 +135,12 @@ class StrapAlarmsController extends GetxController {
     if (deleteAllConfirm.value) return StrapAlarmsPageState.deleteAllConfirm;
     if (alarmSheetOpen.value) return StrapAlarmsPageState.addOrEdit;
     if (saved.value) return StrapAlarmsPageState.saved;
+    return listState;
+  }
+
+  /// What the alarm list itself is, whatever sheet, save or toast is over it.
+  /// The headline draws this.
+  StrapAlarmsPageState get listState {
     if (_alarms.list.value == null) {
       return status.value == LoadStatus.loading
           ? StrapAlarmsPageState.reading
@@ -302,7 +312,7 @@ class StrapAlarmsController extends GetxController {
       return true;
     } catch (error) {
       AppLogger.instance.log('Alarms save failed', tag: _logTag, error: error);
-      saveError = error is BandUnavailable ? error.message : null;
+      saveError = error is StrapAlarmException ? error.reason : null;
       saveFailed.value = true;
       _failedWrite = write;
       return false;

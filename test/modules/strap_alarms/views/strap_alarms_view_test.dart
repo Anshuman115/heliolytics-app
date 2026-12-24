@@ -63,6 +63,32 @@ void main() {
     expect(find.text('Tap the strap front to stop.'), findsOneWidget);
   });
 
+  testWidgets('an alarm later today is the next one', (tester) async {
+    // 14:30 on Friday: 14:40 is ten minutes ahead, not next Monday.
+    await _pump(
+      tester,
+      AlarmsFixture(
+        seeds: const [
+          (hour: 14, minute: 40, mask: weekdaysMask, enabled: true),
+          (hour: 23, minute: 0, mask: 0x7F, enabled: true),
+        ],
+      ),
+    );
+    expect(find.text('next \u00b7 Fri'), findsOneWidget);
+    expect(find.text('14:40'), findsNWidgets(2));
+  });
+
+  testWidgets('the headline stays Off behind the sheet for a new alarm', (
+    tester,
+  ) async {
+    await _pump(tester, AlarmsFixture(seeds: allOffSeeds));
+    await tester.tap(find.text('Add alarm'));
+    await tester.pumpAndSettle();
+    expect(find.text('NEW ALARM'), findsOneWidget);
+    expect(find.text('Off'), findsOneWidget);
+    expect(find.text('3 silent'), findsOneWidget);
+  });
+
   testWidgets('all off shows Off, the silent chip and sleeping in', (
     tester,
   ) async {
@@ -143,10 +169,10 @@ void main() {
     await _pump(tester, AlarmsFixture());
     await tester.tap(find.text('Add alarm'));
     await tester.pumpAndSettle();
-    expect(find.text('EDIT ALARM'), findsOneWidget);
+    expect(find.text('NEW ALARM'), findsOneWidget);
     expect(
       DefaultTextStyle.of(
-        tester.element(find.text('EDIT ALARM')),
+        tester.element(find.text('NEW ALARM')),
       ).style.decoration,
       anyOf(isNull, TextDecoration.none),
     );
@@ -172,7 +198,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
-    expect(find.text('EDIT ALARM'), findsNothing);
+    expect(find.text('NEW ALARM'), findsNothing);
     expect(find.text('quiet wake-up'), findsOneWidget);
   });
 
@@ -184,7 +210,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
-    expect(find.text('EDIT ALARM'), findsNothing);
+    expect(find.text('NEW ALARM'), findsNothing);
     expect(fixture.strap.opcodeCount(0x03), 1);
     expect(
       hexOf(fixture.strap.writes.single),

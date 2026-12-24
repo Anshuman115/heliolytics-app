@@ -47,6 +47,7 @@ abstract final class StrapAlarmsCopy {
   static const String tryAgain = 'Try again';
   static const String alarmsStay = 'Alarms stay on the strap.';
 
+  static const String newCaption = 'NEW ALARM';
   static const String editCaption = 'EDIT ALARM';
   static const String repeatCaption = 'REPEAT';
   static const String cancel = 'Cancel';
@@ -130,7 +131,7 @@ abstract final class StrapAlarmsCopy {
     return 'next';
   }
 
-  /// The next enabled alarm and its days ahead of [now] in IST.
+  /// The next enabled alarm and its days ahead of the instant [now], in IST.
   static (StrapAlarm, List<bool>)? nextAlarm(
     List<StrapAlarm> slots,
     DateTime now,

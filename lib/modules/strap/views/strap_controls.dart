@@ -213,13 +213,21 @@ class StrapEntryChips extends StatelessWidget {
           (StrapCopy.queueEntry, Routes.uploadQueue),
           (StrapCopy.manageEntry, Routes.manageStrap),
         ]),
-        ?_row([
-          (StrapCopy.alarmsSummary(controller.alarmList), Routes.strapAlarms),
-          (StrapCopy.phoneAlertsEntry, Routes.bandAlerts),
-          (StrapCopy.hrAlertsEntry, Routes.strapHrAlerts),
-          (StrapCopy.offBodyEntry, Routes.strapOffBody),
-          (StrapCopy.actionsEntry, Routes.strapActions),
-        ]),
+        // The alarms are read on their own page, after this one was drawn.
+        Obx(
+          () =>
+              _row([
+                (
+                  StrapCopy.alarmsSummary(controller.alarmList),
+                  Routes.strapAlarms,
+                ),
+                (StrapCopy.phoneAlertsEntry, Routes.bandAlerts),
+                (StrapCopy.hrAlertsEntry, Routes.strapHrAlerts),
+                (StrapCopy.offBodyEntry, Routes.strapOffBody),
+                (StrapCopy.actionsEntry, Routes.strapActions),
+              ]) ??
+              const SizedBox.shrink(),
+        ),
         if (!controlsOnly)
           ?_row([
             if (syncEntry != null) (syncEntry, Routes.syncKinds),

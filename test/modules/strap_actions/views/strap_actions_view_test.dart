@@ -217,9 +217,33 @@ void main() {
       expect(find.text('Strap out of range'), findsOneWidget);
       expect(find.text('Move close, then connect.'), findsOneWidget);
       expect(find.text('Disconnected'), findsOneWidget);
-      expect(find.text('Last seen 2d ago'), findsOneWidget);
+      expect(find.text('Last synced 2d ago'), findsOneWidget);
       expect(find.text('Linked \u00b7 waiting for strap'), findsOneWidget);
       expect(_button('Connect'), findsOneWidget);
+    });
+
+    testWidgets('the rows are off while a restarted strap comes back', (
+      tester,
+    ) async {
+      final controller = await _pump(tester, _fixture());
+      // The link stays up for a few seconds after the strap accepted.
+      controller.restartReconnecting.value = true;
+      await tester.pump();
+      await tester.tap(find.text('Restart strap'));
+      await tester.pump();
+      expect(find.text('Restart strap?'), findsNothing);
+    });
+
+    testWidgets('after Disconnect the banner does not blame the range', (
+      tester,
+    ) async {
+      final controller = await _pump(tester, _fixture());
+      await controller.disconnect();
+      await tester.pump();
+      expect(find.text('Disconnected'), findsOneWidget);
+      expect(find.text('Sync is paused'), findsOneWidget);
+      expect(find.text('Connect to start it again.'), findsOneWidget);
+      expect(find.text('Strap out of range'), findsNothing);
     });
 
     testWidgets('restarting shows the toast', (tester) async {

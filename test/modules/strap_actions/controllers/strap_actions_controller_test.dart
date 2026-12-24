@@ -181,6 +181,26 @@ void main() {
   });
 
   group('restart support', () {
+    test('a link that reports several changes is asked once', () async {
+      final fixture = StrapActionsFixture(bandState: unlinked);
+      final controller = await fixture.putAndLoad();
+      final gate = Completer<bool>();
+      when(() => fixture.restart.reportsKey()).thenAnswer((_) => gate.future);
+
+      fixture.bandRx.value = linked;
+      await pumpEventQueue();
+      for (final op in [BandSessionOp.strapConfig, BandSessionOp.sync]) {
+        fixture.bandRx.value = linked.copyWith(activeOp: op);
+        await pumpEventQueue();
+      }
+      gate.complete(true);
+      await pumpEventQueue();
+
+      verify(() => fixture.restart.reportsKey()).called(1);
+      expect(controller.probeFailed.value, isFalse);
+      expect(controller.restartSupported.value, isTrue);
+    });
+
     test(
       'load asks a connected strap for key 0x2D and never restarts',
       () async {
