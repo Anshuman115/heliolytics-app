@@ -45,17 +45,22 @@ bool Function(Uint8List) isStrapWorkoutReply(int opcode) =>
 bool strapWorkoutAccepted(Uint8List reply) => reply[2] == 0x01;
 
 class StrapWorkoutState {
-  const StrapWorkoutState.idle() : startSec = null, sport = null;
+  const StrapWorkoutState.idle()
+    : startSec = null,
+      sport = null,
+      paused = false;
 
-  const StrapWorkoutState.running({
+  const StrapWorkoutState.active({
     required int this.startSec,
     required int this.sport,
+    required this.paused,
   });
 
   final int? startSec;
   final int? sport;
+  final bool paused;
 
-  bool get isRunning => startSec != null;
+  bool get isActive => startSec != null;
 }
 
 /// Decodes the answer to [strapWorkoutStateQuery]; null when it is not one.
@@ -66,9 +71,11 @@ StrapWorkoutState? parseStrapWorkoutState(Uint8List reply) {
     return null;
   }
   if (reply[4] == 0x00) return const StrapWorkoutState.idle();
-  if (reply[4] != 0x01 || reply.length < 10) return null;
-  return StrapWorkoutState.running(
+  final paused = reply[4] == 0x03;
+  if (!paused && reply[4] != 0x01 || reply.length < 10) return null;
+  return StrapWorkoutState.active(
     startSec: ByteData.sublistView(reply).getUint32(5, Endian.little),
     sport: reply[9],
+    paused: paused,
   );
 }

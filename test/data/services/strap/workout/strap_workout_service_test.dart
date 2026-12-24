@@ -39,7 +39,7 @@ class _Strap {
         return [
           frame,
           [
-            0x10, 0x06, 1, 0, 1, //
+            0x10, 0x06, 1, 0, paused ? 3 : 1, //
             for (var i = 0; i < 4; i++) at >> 8 * i & 0xff,
             sport!,
           ],
@@ -155,6 +155,15 @@ void main() {
       set(async, _recording(state: WorkoutSessionState.finished, elapsed: 130));
       expect(strap.ended, [130]);
       expect(testSettings.getString(StrapWorkoutService.storageKey), isNull);
+    });
+  });
+
+  test('a paused workout can be stopped', () {
+    run((async, _) {
+      set(async, _recording());
+      set(async, _recording(state: WorkoutSessionState.paused, elapsed: 60));
+      set(async, _recording(state: WorkoutSessionState.finished, elapsed: 60));
+      expect(strap.ended, [60]);
     });
   });
 

@@ -166,7 +166,7 @@ class StrapWorkoutService extends GetxService {
   Future<bool> _bring(BandLink link, StrapWorkoutPlan plan) async {
     final state = await _state(link);
     if (state == null) return false;
-    if (!state.isRunning) {
+    if (!state.isActive) {
       if (plan.onStrap == null && !plan.ended && _canStart(plan)) {
         return _start(link, plan);
       }
@@ -179,7 +179,9 @@ class StrapWorkoutService extends GetxService {
     }
     plan
       ..strapStartSec = state.startSec
-      ..onStrap ??= WorkoutSessionState.recording;
+      ..onStrap = state.paused
+          ? WorkoutSessionState.paused
+          : WorkoutSessionState.recording;
     return _follow(link, plan);
   }
 
@@ -219,7 +221,7 @@ class StrapWorkoutService extends GetxService {
     }
     if (wanted == WorkoutSessionState.paused) return true;
     if (!await _change(link, plan, StrapWorkoutAction.end)) return false;
-    if ((await _state(link))?.isRunning ?? true) return false;
+    if ((await _state(link))?.isActive ?? true) return false;
     _log('ended after ${plan.activeSec} s');
     return _drop(plan);
   }

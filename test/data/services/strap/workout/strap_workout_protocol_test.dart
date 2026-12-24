@@ -27,8 +27,10 @@ void main() {
     StrapWorkoutState? parse(List<int> bytes) =>
         parseStrapWorkoutState(Uint8List.fromList(bytes));
 
-    expect(parse([0x10, 0x06, 1, 0, 0])!.isRunning, isFalse);
+    expect(parse([0x10, 0x06, 1, 0, 0])!.isActive, isFalse);
     final running = parse([0x10, 0x06, 1, 0, 1, 4, 3, 2, 1, 92])!;
+    expect(running.paused, isFalse);
+    expect(parse([0x10, 0x06, 1, 0, 3, 4, 3, 2, 1, 92])!.paused, isTrue);
     expect(running.startSec, 0x01020304);
     expect(running.sport, 92);
     expect(parse([0x10, 0x06, 1, 0, 1, 4, 3]), isNull);
