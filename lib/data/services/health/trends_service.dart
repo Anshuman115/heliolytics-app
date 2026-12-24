@@ -626,8 +626,10 @@ class TrendsService {
   /// The Load day frame: the served load, its 30-day mean, the day's steps and
   /// the heart-rate zones it spent time in.
   ///
-  /// A null load means no training and counts as 0. The zone split uses the
-  /// app's usual five zones from the day's minute heart rate.
+  /// The server gives a rest day a number, so a null load means the strap was
+  /// not worn long enough to know: it is left out of the mean, never read as 0.
+  /// The zone split uses the app's usual five zones from the day's minute heart
+  /// rate.
   Future<LoadDaySummary> loadDay(String dayKey) async {
     final from = shiftDayKey(dayKey, 1 - priorDays);
     final daysFuture = _dailyMetrics.fetchRange(from: from, to: dayKey);
@@ -636,8 +638,10 @@ class TrendsService {
     final heartRate = await heartRateFuture;
     final day = _findDay(days, dayKey);
 
-    final value = day?.trainingLoad ?? 0;
-    final baseline = _mean([for (final entry in days) entry.trainingLoad ?? 0]);
+    final value = day?.trainingLoad;
+    final baseline = _mean(
+      days.map((entry) => entry.trainingLoad).whereType<double>(),
+    );
     final zones = heartRate.isEmpty ? null : computeHrZones(heartRate);
 
     return LoadDaySummary(
@@ -645,7 +649,7 @@ class TrendsService {
         dayKey: dayKey,
         value: value,
         baseline: baseline,
-        delta: baseline == null ? null : value - baseline,
+        delta: value == null || baseline == null ? null : value - baseline,
       ),
       steps: day?.steps,
       zones1to3Sec: zones == null ? null : _zoneSeconds(zones, 1, 3),
@@ -660,8 +664,7 @@ class TrendsService {
   }) => _metricTrend(
     dayKey: dayKey,
     period: period,
-    valueOf: (day) => day?.trainingLoad ?? 0,
-    dailyValueOf: (day) => day?.trainingLoad,
+    valueOf: (day) => day?.trainingLoad,
   );
 
   /// The Calories day frame: the served workout calories, its 30-day mean, the

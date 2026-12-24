@@ -845,7 +845,7 @@ void main() {
       },
     );
 
-    test('a day without training counts as zero and has no zones', () async {
+    test('a day with no load has no value, not a zero, and no zones', () async {
       final mocked = _mockDio();
       final from = shiftDayKey(_dayKey, 1 - TrendsService.priorDays);
       _mockRecentDays(mocked, [
@@ -856,15 +856,15 @@ void main() {
 
       final summary = await _service(mocked.dio).loadDay(_dayKey);
 
-      expect(summary.metric.value, 0);
-      expect(summary.metric.baseline, 0);
-      expect(summary.metric.delta, 0);
+      expect(summary.metric.value, isNull);
+      expect(summary.metric.baseline, isNull);
+      expect(summary.metric.delta, isNull);
       expect(summary.steps, isNull);
       expect(summary.zones1to3Sec, isNull);
       expect(summary.zones4to5Sec, isNull);
     });
 
-    test('the week counts a null load day as zero', () async {
+    test('the week leaves a day with no load out of its average', () async {
       final mocked = _mockDio();
       final from = shiftDayKey(_dayKey, -6);
       _mockRange(mocked, from, [
@@ -880,11 +880,11 @@ void main() {
       ).loadTrend(dayKey: _dayKey, period: TrendPeriod.week);
 
       expect(trend.today, 12);
-      expect(trend.average, 6);
-      expect(trend.min, 0);
+      expect(trend.average, 7);
+      expect(trend.min, 2);
       expect(trend.max, 12);
-      expect(trend.daysWithData, 7);
-      expect(trend.points.first.value, 0);
+      expect(trend.daysWithData, 6);
+      expect(trend.points.first.value, isNull);
       expect(trend.dailyValues, hasLength(7));
       expect(trend.dailyValues.first, isNull);
       expect(trend.dailyValues.last, 12);
