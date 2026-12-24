@@ -84,6 +84,13 @@
                 <action android:name="${applicationId}.ACTION_INSTALL_COMPLETE" />
             </intent-filter>
         </receiver>
+        <receiver
+            android:name=".AppUpdatedReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <service
             android:name=".BandAlertsNotificationListener"
             android:exported="true"

@@ -1,6 +1,7 @@
 package com.heliolytics.heliolytics
 
 import android.content.Context
+import android.util.Log
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.FlutterEngineCache
 import io.flutter.embedding.engine.dart.DartExecutor
@@ -12,6 +13,7 @@ import io.flutter.plugin.common.MethodChannel
  */
 object StrapEngine {
     private const val ID = "heliolytics"
+    private const val TAG = "StrapEngine"
     private const val BACKGROUND_ARG = "background"
 
     /** True once an activity was attached to the running engine. */
@@ -39,10 +41,19 @@ object StrapEngine {
     }
 
     /**
+     * For a process Android restarted: does [wake] when no engine runs, so
+     * two services restarted together start the app once.
+     */
+    fun wakeIfDead(context: Context, reason: String) {
+        if (FlutterEngineCache.getInstance().get(ID) == null) wake(context, reason)
+    }
+
+    /**
      * Starts the app without a screen when it is not running and asks it to
      * connect. Flutter keeps the call until Dart listens.
      */
-    fun wake(context: Context) {
+    fun wake(context: Context, reason: String) {
+        Log.i(TAG, "wake: $reason")
         val engine = obtain(context, inBackground = true)
         MethodChannel(engine.dartExecutor.binaryMessenger, StrapChannels.COMPANION)
             .invokeMethod("strapInRange", null)

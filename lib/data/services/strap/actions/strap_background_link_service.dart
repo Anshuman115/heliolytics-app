@@ -113,14 +113,16 @@ class StrapBackgroundLinkService extends GetxService {
     }
   }
 
-  /// Android saw the strap, or restarted the app. Band alerts take the link
-  /// when they are on; else the session service waits for the strap.
+  /// Android saw the strap, or started the app without a screen. Band alerts
+  /// take the link when they are on; else the session service waits for the
+  /// strap, only while the background link is on.
   Future<void> onStrapInRange() async {
     if (await _band.isConnectHeld()) return;
     _log('strap reported near');
-    _alerts.start();
-    await _alerts.onAppResumed();
+    await _alerts.onStrapNear();
     if (_alerts.alerts.value.isForwarding) return;
+    if (state.value == null) await refresh();
+    if (state.value != BackgroundLinkState.linked) return;
     unawaited(_band.waitForStrap(_log));
   }
 

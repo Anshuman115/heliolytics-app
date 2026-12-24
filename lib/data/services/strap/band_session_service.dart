@@ -68,6 +68,14 @@ class _StrapWait {
   /// True while Bluetooth is off; its ready event arms the wait again.
   bool radioOff = false;
 
+  /// Completes when the armed attempt has its result or was cancelled.
+  Completer<void>? attempt;
+
+  void endAttempt() {
+    attempt?.complete();
+    attempt = null;
+  }
+
   int get seconds => DateTime.now().difference(startedAt).inSeconds;
 }
 
@@ -420,10 +428,19 @@ class BandSessionService extends GetxService {
     if (existing != null) return existing;
     _disconnectedByOwner = false;
     unawaited(_auth.saveConnectHold(false));
-    unawaited(_disarmStrapWait());
-    final attempt = ++_generation;
+    // A strap wait that has reached the strap is in its handshake; dropping
+    // that link to open another one only loses it.
+    final reached = _state.isConnecting ? _strapWait?.attempt : null;
+    if (reached == null) unawaited(_disarmStrapWait());
+    final attempt = reached == null ? ++_generation : _generation;
     late final Future<BandLink> connecting;
-    connecting = _connect(attempt).whenComplete(() {
+    final started = reached == null
+        ? _connect(attempt)
+        : reached.future.then((_) {
+            if (attempt != _generation) _interrupted();
+            return _connect(attempt);
+          });
+    connecting = started.whenComplete(() {
       if (!identical(_connecting, connecting)) return;
       _connecting = null;
       _resumeStrapWait();
@@ -582,6 +599,13 @@ class BandSessionService extends GetxService {
 
   /// Whether [waitForStrap] may wait: a strap is paired and reachable by this
   /// app, its key was not rejected and the owner did not disconnect it.
+  /// True while the strap is connected or an attempt for it is on, the
+  /// low-power one included.
+  bool get isReachingStrap =>
+      _connecting != null ||
+      _session.isReady ||
+      (_strapWait?.armed ?? false);
+
   bool get canWaitForStrap =>
       !isClosed &&
       !_keyRejected &&
@@ -646,6 +670,7 @@ class BandSessionService extends GetxService {
 
   Future<void> _armStrapWait(_StrapWait wait) async {
     wait.armed = true;
+    wait.attempt = Completer<void>();
     final attempt = ++_generation;
     try {
       final mac = await _auth.readMac();
@@ -684,6 +709,8 @@ class BandSessionService extends GetxService {
       );
       if (attempt != _generation) return;
       wait.armed = false;
+      // Those who joined go on once the result below is applied.
+      wait.endAttempt();
       switch (result) {
         case BandConnected(:final link):
           wait.log('strap handshake ok');
@@ -698,6 +725,7 @@ class BandSessionService extends GetxService {
     } catch (error) {
       wait.log('strap wait failed: $error');
       if (attempt == _generation && identical(_strapWait, wait)) {
+        wait.endAttempt();
         _finishStrapWait(back: false);
       }
     }
@@ -719,6 +747,7 @@ class BandSessionService extends GetxService {
     if (wait == null || !wait.armed) return Future<void>.value();
     wait.armed = false;
     _generation++;
+    wait.endAttempt();
     connectPhase.value = null;
     if (_state.isConnecting) {
       _state = _state.copyWith(
@@ -733,6 +762,7 @@ class BandSessionService extends GetxService {
     final wait = _strapWait;
     if (wait == null) return;
     _strapWait = null;
+    wait.endAttempt();
     unawaited(wait.radio.cancel());
     wait.log(
       'strap wait ended: ${back ? 'strap ready' : 'stopped'}, '

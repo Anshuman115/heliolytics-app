@@ -203,6 +203,11 @@ class BandAlertsService extends GetxService implements StrapYielder {
   BandAlertsForwarder? _forwarder;
   bool _foregroundStarted = false;
 
+  /// Keeps the service's notification on the real link state, whatever
+  /// changed it.
+  StreamSubscription<BandSessionSnapshot>? _linkWatch;
+  bool? _shownConnected;
+
   /// Identifies the open strap wait; null while none is open. A wait that
   /// ends after it was replaced or stopped changes nothing.
   Object? _strapWait;
@@ -291,7 +296,19 @@ class BandAlertsService extends GetxService implements StrapYielder {
 
   /// Called when the app returns to the foreground. Rechecks permissions, then
   /// makes at most one activation attempt for this event.
-  Future<void> onAppResumed() => _serial(() async {
+  Future<void> onAppResumed() => _serial(_resume);
+
+  /// Android reports the strap near. An attempt already on, or the link it
+  /// made, is left to finish.
+  Future<void> onStrapNear() {
+    start();
+    // Asked in turn: the start above may be the one that begins the attempt.
+    return _serial(() async {
+      if (!_band.isReachingStrap) await _resume();
+    });
+  }
+
+  Future<void> _resume() async {
     // Read while off too: the page shows what was granted in settings.
     await refreshReadiness();
     final config = _state.config;
@@ -303,7 +320,7 @@ class BandAlertsService extends GetxService implements StrapYielder {
     }
     if (_state.isForwarding && _lease != null) return;
     await _reconcile(config, _state.readiness);
-  });
+  }
 
   /// A sync may take the strap unless a call is ringing.
   @override
@@ -444,8 +461,6 @@ class BandAlertsService extends GetxService implements StrapYielder {
         readOptions: () => phoneOptions.current,
       )..start();
     }
-    await BandAlertsPlatform.setStrapConnected(true);
-
     final apps = config.allowedPackages.length;
     _setForwardStatus(
       apps == 0
@@ -462,6 +477,10 @@ class BandAlertsService extends GetxService implements StrapYielder {
     try {
       await BandAlertsPlatform.startForeground();
       _foregroundStarted = true;
+      _linkWatch ??= _band.snapshot.listen(
+        (link) => unawaited(_showStrap(link.isConnected)),
+      );
+      await _showStrap(_band.snapshot.value.isConnected);
       return null;
     } catch (e) {
       _log('✗ notification service start failed: $e');
@@ -496,7 +515,6 @@ class BandAlertsService extends GetxService implements StrapYielder {
         _band.waitForStrap(_log).then((back) => _onWaitEnded(wait, back)),
       );
     }
-    await BandAlertsPlatform.setStrapConnected(false);
     return waiting;
   }
 
@@ -559,8 +577,17 @@ class BandAlertsService extends GetxService implements StrapYielder {
     await _releaseStrap(endCall: endCall);
     if (_foregroundStarted) {
       _foregroundStarted = false;
+      await _linkWatch?.cancel();
+      _linkWatch = null;
+      _shownConnected = null;
       await BandAlertsPlatform.stopForeground();
     }
+  }
+
+  Future<void> _showStrap(bool connected) async {
+    if (_shownConnected == connected) return;
+    _shownConnected = connected;
+    await BandAlertsPlatform.setStrapConnected(connected);
   }
 
   /// Stops the forwarder (its writes finish first), then releases the lease.

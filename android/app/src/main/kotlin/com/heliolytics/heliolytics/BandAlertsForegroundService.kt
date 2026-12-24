@@ -21,6 +21,12 @@ class BandAlertsForegroundService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    /** Android may restart this service in a new process: nothing runs Dart. */
+    override fun onCreate() {
+        super.onCreate()
+        StrapEngine.wakeIfDead(this, "alerts service restarted")
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         createChannel()
         if (!enterForeground()) return START_NOT_STICKY
@@ -30,8 +36,6 @@ class BandAlertsForegroundService : Service() {
         running = true
         instance = this
         replyStart(null)
-        // Android restarted a killed process: nothing runs Dart yet.
-        if (intent == null) StrapEngine.wake(this)
         return START_STICKY
     }
 

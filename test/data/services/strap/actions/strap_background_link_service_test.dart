@@ -47,7 +47,7 @@ void main() {
     when(band.isConnectHeld).thenAnswer((_) async => false);
     when(() => band.waitForStrap(any())).thenAnswer((_) async => true);
     when(() => alerts.alerts).thenReturn(alertsState);
-    when(alerts.onAppResumed).thenAnswer((_) async {});
+    when(alerts.onStrapNear).thenAnswer((_) async {});
     messenger.setMockMethodCallHandler(channel, (call) async {
       switch (call.method) {
         case 'status':
@@ -123,15 +123,23 @@ void main() {
 
     await service().onStrapInRange();
 
-    verifyNever(alerts.start);
+    verifyNever(alerts.onStrapNear);
     verifyNever(() => band.waitForStrap(any()));
   });
 
   test('a strap seen near is waited for when alerts hold no link', () async {
+    linked = true;
+
     await service().onStrapInRange();
 
-    verify(alerts.start).called(1);
+    verify(alerts.onStrapNear).called(1);
     verify(() => band.waitForStrap(any())).called(1);
+  });
+
+  test('with the link off, a start without a screen takes no link', () async {
+    await service().onStrapInRange();
+
+    verifyNever(() => band.waitForStrap(any()));
   });
 
   test('alerts that already forward keep the link to themselves', () async {
