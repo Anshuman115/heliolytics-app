@@ -209,6 +209,7 @@ void main() {
   testWidgets('twice the text size does not overflow', (tester) async {
     await _pump(tester, bests: _six(), textScale: 2);
 
+    expect(tester.getBottomLeft(find.text('All')).dy, lessThan(760));
     await _tapTile(tester, 'Most steps');
 
     expect(tester.takeException(), isNull);

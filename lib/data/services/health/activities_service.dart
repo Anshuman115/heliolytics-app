@@ -75,7 +75,15 @@ class ActivitiesService extends ApiService {
   Future<List<PersonalBest>> fetchBests() async {
     const path = '/api/bests';
     final data = await getJsonObject(path);
-    return parseModel(path, () => PersonalBests.fromJson(data).bests);
+    return parseModel(path, () {
+      final kinds = BestKind.values.asNameMap();
+      return PersonalBests.fromJson({
+        'bests': [
+          for (final best in requireList(data, 'bests', path))
+            if (kinds.containsKey((best as Map)['kind'])) best,
+        ],
+      }).bests;
+    });
   }
 
   /// One workout's detail.
