@@ -49,7 +49,7 @@ Your health data goes to your own server. The server sign-in and strap key are k
 
 ## Development
 
-The app is written in Flutter. `.fvmrc` has the version. Android builds need JDK 21 (`flutter config --jdk-dir=<path>`).
+The app is written in Flutter. `.fvmrc` has the version. Android builds need JDK 21 installed; `android/gradle/gradle-daemon-jvm.properties` makes Gradle use it.
 
 ```sh
 flutter pub get
