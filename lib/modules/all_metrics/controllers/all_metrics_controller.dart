@@ -37,9 +37,10 @@ enum AllMetricsPageState {
 /// The five groups OpenPencil draws, in order.
 enum AllMetricGroup { recovery, sleep, activity, heart, body }
 
-/// The nineteen rows OpenPencil draws.
+/// The rows of the list.
 enum AllMetricId {
   recovery,
+  strapReadiness,
   recoveryTime,
   vo2Max,
   sleep,
@@ -236,6 +237,7 @@ class AllMetricsController extends GetxController {
   static List<AllMetricId> rowsOf(AllMetricGroup group) => switch (group) {
     AllMetricGroup.recovery => const [
       AllMetricId.recovery,
+      AllMetricId.strapReadiness,
       AllMetricId.recoveryTime,
       AllMetricId.vo2Max,
     ],
@@ -332,6 +334,7 @@ class AllMetricsController extends GetxController {
     final distanceM = day.distance?.totalM;
     return switch (id) {
       AllMetricId.recovery => _int(day.day?.readiness),
+      AllMetricId.strapReadiness => _int(day.day?.strapReadiness?.score),
       AllMetricId.recoveryTime => _int(day.recoveryTime?.hoursLeft),
       AllMetricId.vo2Max => _vo2Max(day.vo2Max),
       AllMetricId.sleep => _int(day.day?.sleepScore),
@@ -362,6 +365,8 @@ class AllMetricsController extends GetxController {
     final distanceM = day.distance?.totalM;
     final value = switch (id) {
       AllMetricId.recovery => day.day?.readiness?.toDouble(),
+      // The app's bands do not apply to the strap's score.
+      AllMetricId.strapReadiness => null,
       AllMetricId.recoveryTime => day.recoveryTime?.hoursLeft?.toDouble(),
       // An estimate from the profile is a range, so it gets no band dot.
       AllMetricId.vo2Max =>
@@ -472,6 +477,7 @@ class AllMetricsController extends GetxController {
 
   static AllMetricBand _bandFor(AllMetricId id, double value) => switch (id) {
     AllMetricId.recovery => _higherIsBetter(value, 70, 40),
+    AllMetricId.strapReadiness => throw StateError('No band for $id'),
     AllMetricId.recoveryTime =>
       value <= 0
           ? AllMetricBand.good

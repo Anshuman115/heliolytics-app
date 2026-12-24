@@ -8,6 +8,7 @@ import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/strap_readiness_card.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/day_metric.dart';
 import 'package:heliolytics/data/models/readiness_components.dart';
@@ -190,8 +191,8 @@ void main() {
     expect(find.text('Baseline 71'), findsOneWidget);
     expect(find.text('Today 78'), findsOneWidget);
     expect(find.text('26 nights scored.'), findsOneWidget);
-    expect(find.text("STRAP'S READ"), findsOneWidget);
-    expect(find.text("Strap's own score"), findsOneWidget);
+    expect(find.text('STRAP READINESS'), findsOneWidget);
+    expect(find.text('Your strap worked this out itself.'), findsOneWidget);
     expect(find.text('Skin temp'), findsOneWidget);
     expect(find.text('Breathing'), findsOneWidget);
     expect(find.text('Sleep HRV 62 ms · RHR 66'), findsOneWidget);
@@ -287,7 +288,7 @@ void main() {
     expect(find.text('7h 12m'), findsOneWidget);
     expect(find.text('Not enough nights yet.'), findsOneWidget);
     expect(find.text('Calibrating · 6 of 14 nights.'), findsOneWidget);
-    expect(find.text('STRAP ESTIMATE'), findsOneWidget);
+    expect(find.text('STRAP READINESS'), findsOneWidget);
   });
 
   testWidgets('no baseline: the word, the raw signals and the reason', (
@@ -407,27 +408,24 @@ void main() {
     expect(find.text('RECOVERY'), findsOneWidget);
   });
 
-  testWidgets('none today: a scored page without a strap reading', (
+  testWidgets('a day without a strap reading has no strap card', (
     tester,
   ) async {
     final controller = put(() => _day(strap: null));
     await controller.load();
     await show(tester);
 
-    expect(find.text("Strap's read"), findsOneWidget);
-    expect(find.text('Not yet'), findsOneWidget);
-    expect(find.text("STRAP'S READ"), findsNothing);
+    expect(find.byType(StrapReadinessCard), findsNothing);
   });
 
-  testWidgets('the strap block is left off when the page asks for it', (
+  testWidgets('the strap card is left off when the page asks for it', (
     tester,
   ) async {
     final controller = put(_day);
     await controller.load();
     await show(tester, showStrap: false);
 
-    expect(find.text("Strap's read"), findsNothing);
-    expect(find.text("STRAP'S READ"), findsNothing);
+    expect(find.byType(StrapReadinessCard), findsNothing);
   });
 
   testWidgets('Sync now syncs the strap and says why it failed', (

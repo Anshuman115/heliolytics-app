@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:heliolytics/core/widgets/strap_readiness_card.dart';
+import 'package:heliolytics/data/models/strap_readiness.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_verdict.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
@@ -268,6 +270,27 @@ void main() {
     final chip = tester.widget<TdVerdict>(find.byType(TdVerdict));
     expect(chip.label, 'Easy');
     expect(chip.icon, TdIcons.arrowDownRight);
+  });
+
+  testWidgets('Recovery Day has no strap card without a strap score', (
+    tester,
+  ) async {
+    await _pump(tester, TrendPeriod.day);
+
+    expect(find.byType(StrapReadinessCard), findsNothing);
+  });
+
+  testWidgets('Recovery Day shows the strap score', (tester) async {
+    await _pump(
+      tester,
+      TrendPeriod.day,
+      day: const RecoveryDaySummary(
+        dayKey: recoveryDayKey,
+        readiness: 57,
+        strapReadiness: StrapReadiness(dayKey: recoveryDayKey, score: 87),
+      ),
+    );
+    expect(find.byType(StrapReadinessCard), findsOneWidget);
   });
 
   testWidgets('Recovery Day renders in the dark theme', (tester) async {

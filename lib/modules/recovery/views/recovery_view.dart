@@ -8,11 +8,11 @@ import 'package:heliolytics/core/sync/manual_sync_prompt.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
+import 'package:heliolytics/core/widgets/strap_readiness_card.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/verdict.dart';
 import 'package:heliolytics/modules/recovery/controllers/recovery_controller.dart';
 import 'package:heliolytics/modules/recovery/views/recovery_copy.dart';
-import 'package:heliolytics/modules/recovery/views/recovery_strap_read.dart';
 import 'package:heliolytics/modules/health_metrics/views/recovery_contributors_copy.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
@@ -21,7 +21,7 @@ import 'package:heliolytics/routes/app_routes.dart';
 class RecoveryView extends GetView<RecoveryController> {
   const RecoveryView({super.key, this.showStrap = true});
 
-  /// Whether the Strap's read block is part of the page. The OpenPencil frames of
+  /// Whether the strap readiness card is part of the page. The OpenPencil frames of
   /// `day-details/t3-recovery` crop the block out, so their captures pass
   /// false; the running screen keeps the block.
   final bool showStrap;
@@ -62,6 +62,9 @@ class RecoveryView extends GetView<RecoveryController> {
               ],
             ),
             ..._body(context, controller),
+            if (showStrap)
+              if (controller.day.value?.strapReadiness case final strap?)
+                StrapReadinessCard(readiness: strap),
           ],
         ),
       ),
@@ -113,7 +116,6 @@ class RecoveryView extends GetView<RecoveryController> {
                 'Calibrating · $nights of '
                 '${RecoveryController.calibrationNights} nights.',
           ),
-          if (showStrap) ..._strap(c),
         ];
       case RecoveryState.noBaseline:
         return [
@@ -125,7 +127,6 @@ class RecoveryView extends GetView<RecoveryController> {
           _RawSignalsCard(rows: c.rawSignals),
           const _EmptyBaselineCard(hint: 'No HRV nights yet.'),
           const _StatusCard(text: 'No usable HRV baseline yet.'),
-          if (showStrap) ..._strap(c),
         ];
       case RecoveryState.noHrv:
         return [
@@ -167,24 +168,14 @@ class RecoveryView extends GetView<RecoveryController> {
             text: '${c.baselineNightsScored ?? 0} nights scored.',
             flags: c.heldBackContributors,
           ),
-          if (showStrap) ..._strap(c),
         ];
     }
   }
 
-  List<Widget> _strap(RecoveryController c) => [
-    RecoveryStrapReadCard(state: c.strapState, read: c.strapRead),
-  ];
-
-  /// The served note for the scored page: the row without the strap block, or
-  /// the row with it. While the strap block is still reading, the state note
-  /// stands so the last scored line is never replaced with null.
-  String? _scoredNote(RecoveryController c) {
-    if (c.strapState == StrapReadState.loading) {
-      return RecoveryCopy.sleepCarriedYou;
-    }
-    return showStrap ? c.noteStrapRead : c.noteRecovery;
-  }
+  /// The served note for the scored page: the row without the strap card, or
+  /// the row with it.
+  String? _scoredNote(RecoveryController c) =>
+      showStrap ? c.noteStrapRead : c.noteRecovery;
 }
 
 TextStyle _sans({

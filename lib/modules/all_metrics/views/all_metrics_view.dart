@@ -748,7 +748,8 @@ class AllMetricsView extends GetView<AllMetricsController> {
 /// The day page a row opens for [dayKey], or null when the row is a Trends
 /// link or has no detail page yet.
 String? allMetricsDayRoute(AllMetricId id, String dayKey) => switch (id) {
-  AllMetricId.recovery => Routes.recovery(dayKey),
+  AllMetricId.recovery ||
+  AllMetricId.strapReadiness => Routes.recovery(dayKey),
   AllMetricId.recoveryTime => Routes.timeToRecover(dayKey),
   AllMetricId.steps => Routes.steps(dayKey),
   AllMetricId.stress => Routes.stress(dayKey),

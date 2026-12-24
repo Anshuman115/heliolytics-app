@@ -3,6 +3,7 @@ import 'package:heliolytics/core/utils/stress_zones.dart';
 import 'package:heliolytics/data/models/health_sample.dart';
 import 'package:heliolytics/data/models/readiness_components.dart';
 import 'package:heliolytics/data/models/sleep_day.dart';
+import 'package:heliolytics/data/models/strap_readiness.dart';
 import 'package:heliolytics/data/models/verdict.dart';
 
 /// Periods the Trends screen can show.
@@ -63,6 +64,7 @@ class RecoveryDaySummary {
     this.baselineAverage,
     this.nightsScored,
     this.contributors = const {},
+    this.strapReadiness,
   });
 
   final String dayKey;
@@ -83,6 +85,8 @@ class RecoveryDaySummary {
   /// Served contributors by wire name. Missing names stay absent, so their
   /// getters return null values.
   final Map<String, RecoveryContributor> contributors;
+
+  final StrapReadiness? strapReadiness;
 
   RecoveryContributor get hrv => _contributor('hrv');
 

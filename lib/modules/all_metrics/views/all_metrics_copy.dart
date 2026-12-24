@@ -59,6 +59,7 @@ abstract final class AllMetricsCopy {
 
   static String label(AllMetricId id) => switch (id) {
     AllMetricId.recovery => 'Recovery',
+    AllMetricId.strapReadiness => 'Strap readiness',
     AllMetricId.recoveryTime => 'Recovery time',
     AllMetricId.vo2Max => 'VO2 max',
     AllMetricId.sleep => 'Sleep',

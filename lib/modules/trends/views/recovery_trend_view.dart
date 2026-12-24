@@ -8,6 +8,7 @@ import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
+import 'package:heliolytics/core/widgets/strap_readiness_card.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/readiness_components.dart';
 import 'package:heliolytics/data/models/trend_summaries.dart';
@@ -60,6 +61,8 @@ class RecoveryTrendView extends StatelessWidget {
         if (day.readiness != null)
           const TdHandNote('you today', size: TdHandNoteSize.h3),
         _contributors(context),
+        if (day.strapReadiness case final strap?)
+          StrapReadinessCard(readiness: strap),
         _baseline(context, day),
         if (status != null) _status(context, status),
       ],
