@@ -8,6 +8,7 @@ import 'package:heliolytics/data/models/activity_metric.dart';
 import 'package:heliolytics/data/models/sport.dart';
 import 'package:heliolytics/data/services/health/activities_service.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
+import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/workouts/sport_history_storage.dart';
 
 /// How the chooser was opened: to start a workout, or to replace the sport of
@@ -43,6 +44,7 @@ class SportChooserController extends GetxController {
     required ActivitiesService activities,
     required SportHistoryStorage history,
     required AuthKeyStorage auth,
+    required BandSessionService band,
     this.mode = SportChooserMode.start,
     this.currentSportId,
     this.currentDetail,
@@ -50,6 +52,7 @@ class SportChooserController extends GetxController {
   }) : _activities = activities,
        _history = history,
        _auth = auth,
+       _band = band,
        _now = now ?? DateTime.now;
 
   /// How the chooser was opened.
@@ -64,7 +67,10 @@ class SportChooserController extends GetxController {
   final ActivitiesService _activities;
   final SportHistoryStorage _history;
   final AuthKeyStorage _auth;
+  final BandSessionService _band;
   final DateTime Function() _now;
+
+  Worker? _bandWorker;
 
   final status = LoadStatus.loading.obs;
 
@@ -73,6 +79,9 @@ class SportChooserController extends GetxController {
 
   /// True when the phone has an auth key saved.
   final strapReady = false.obs;
+
+  /// True while the strap link is up.
+  final strapConnected = false.obs;
 
   final query = ''.obs;
 
@@ -88,7 +97,18 @@ class SportChooserController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    strapConnected.value = _band.snapshot.value.isConnected;
+    _bandWorker = ever(
+      _band.snapshot,
+      (snapshot) => strapConnected.value = snapshot.isConnected,
+    );
     unawaited(load());
+  }
+
+  @override
+  void onClose() {
+    _bandWorker?.dispose();
+    super.onClose();
   }
 
   /// Reads the last 30 days of activities, falling back to the saved copy

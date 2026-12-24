@@ -2,6 +2,7 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/data/services/health/activities_service.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
+import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/workouts/sport_history_storage.dart';
 import 'package:heliolytics/modules/workouts/controllers/sport_chooser_controller.dart';
 
@@ -26,6 +27,7 @@ class SportChooserBinding extends Bindings {
         activities: Get.find<ActivitiesService>(),
         history: Get.find<SportHistoryStorage>(),
         auth: Get.find<AuthKeyStorage>(),
+        band: Get.find<BandSessionService>(),
         mode: Get.parameters[_modeParam] == 'change'
             ? SportChooserMode.change
             : SportChooserMode.start,
