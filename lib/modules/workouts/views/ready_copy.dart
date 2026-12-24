@@ -51,6 +51,9 @@ abstract final class ReadyCopy {
       'Charge it first or it may stop mid-workout.';
   static const String noStrap = 'No strap';
 
+  /// The strap is linked and its first heart rate is still on the way.
+  static const String connected = 'Connected';
+
   static String strapBatteryLow(int percent) => 'Strap battery $percent%';
 
   /// The hero line: what the user is about to just do.

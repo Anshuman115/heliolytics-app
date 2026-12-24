@@ -48,7 +48,7 @@ enum LastTimeFigure { time, distance, pace, averageBpm, peakBpm, calories }
 /// or plan to set.
 class ReadyController extends GetxController {
   ReadyController({
-    required this.sport,
+    required Sport sport,
     required ActivitiesService activities,
     required WorkoutRecorderService recorder,
     required WorkoutSetupStorage setupStorage,
@@ -59,7 +59,8 @@ class ReadyController extends GetxController {
     DateTime Function()? now,
     Future<bool> Function()? locationAllowed,
     Future<bool> Function()? requestLocationPermission,
-  }) : _activities = activities,
+  }) : _sport = Rx<Sport>(sport),
+       _activities = activities,
        _recorder = recorder,
        _setupStorage = setupStorage,
        _liveHr = liveHr,
@@ -77,8 +78,10 @@ class ReadyController extends GetxController {
   /// The battery level at or below which the strap warning shows.
   static const int batteryLowPercent = 20;
 
+  final Rx<Sport> _sport;
+
   /// The sport this screen starts.
-  final Sport sport;
+  Sport get sport => _sport.value;
 
   final ActivitiesService _activities;
   final WorkoutRecorderService _recorder;
@@ -124,7 +127,7 @@ class ReadyController extends GetxController {
     // the first start waits for the build to finish.
     unawaited(
       Future<void>.microtask(() {
-        if (!isClosed) return startLive();
+        if (!isClosed) return connect();
       }),
     );
     unawaited(load());
@@ -153,8 +156,8 @@ class ReadyController extends GetxController {
     }
   }
 
-  /// The banner's Connect: live heart rate again, busy until it has started
-  /// or failed.
+  /// Starts live heart rate, busy until it has started or failed. The page
+  /// opening and the banner's Connect both use it.
   Future<void> connect() async {
     if (connecting.value) return;
     connecting.value = true;
@@ -165,11 +168,25 @@ class ReadyController extends GetxController {
     }
   }
 
+  /// Shows [next] instead, with its own setup and last time.
+  Future<void> changeSport(Sport next) async {
+    if (next.id == sport.id) return;
+    _sport.value = next;
+    setup.value = WorkoutSetup.defaultsFor(next);
+    lastWorkout.value = null;
+    lastTimeStatus.value = LoadStatus.loading;
+    await load();
+  }
+
   /// Reads the saved setup and, in parallel, the sport's last 30 days, the
   /// strap battery and the location permission. The heart zones are read here
   /// too, so the workout starts on the newest ones.
   Future<void> load() async {
-    setup.value = await _readSetup() ?? WorkoutSetup.defaultsFor(sport);
+    final asked = sport;
+    final saved = await _readSetup();
+    // Another sport was picked meanwhile, and reads its own.
+    if (asked.id != sport.id) return;
+    setup.value = saved ?? WorkoutSetup.defaultsFor(sport);
     await Future.wait<void>([
       loadLastTime(),
       _loadBattery(),
@@ -182,8 +199,10 @@ class ReadyController extends GetxController {
   Future<void> loadLastTime() async {
     lastTimeStatus.value = LoadStatus.loading;
     final from = shiftDayKey(dayKey, -29);
+    final asked = sport;
     try {
       final rows = await _activities.fetchRange(from, dayKey);
+      if (asked.id != sport.id) return;
       ActivityMetric? newest;
       for (final row in rows) {
         if (row.kind != ActivityKind.workout) continue;
@@ -197,6 +216,7 @@ class ReadyController extends GetxController {
       lastWorkout.value = newest;
       lastTimeStatus.value = LoadStatus.ready;
     } catch (_) {
+      if (asked.id != sport.id) return;
       lastTimeStatus.value = LoadStatus.failed;
     }
   }

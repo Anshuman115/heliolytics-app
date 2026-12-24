@@ -45,11 +45,7 @@ class ReadyHeader extends StatelessWidget {
       Routes.workoutSportChooser,
       parameters: {'mode': 'change', 'current': controller.sport.id},
     );
-    if (picked == null || picked.id == controller.sport.id) return;
-    Get.offNamed<void>(
-      Routes.workoutReady,
-      parameters: {Routes.sportParam: picked.id},
-    );
+    if (picked != null) await controller.changeSport(picked);
   }
 }
 
@@ -123,7 +119,11 @@ class _StrapStatus extends StatelessWidget {
     final bpm = controller.bpm;
     final battery = controller.batteryPercent.value;
     final label = bpm == null
-        ? ReadyCopy.noStrap
+        ? (controller.connecting.value
+              ? ReadyCopy.connecting
+              : (controller.strapConnected
+                    ? ReadyCopy.connected
+                    : ReadyCopy.noStrap))
         : [
             '$bpm bpm',
             if (battery != null) '$battery%',
