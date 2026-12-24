@@ -60,6 +60,9 @@ class GeolocatorWorkoutPositionSource implements WorkoutPositionSource {
     if (custom != null) return custom();
     final settings = defaultTargetPlatform == TargetPlatform.android
         ? AndroidSettings(
+            // Google's client refuses to start while Google Location Accuracy
+            // is off, even though the phone's GPS works.
+            forceLocationManager: true,
             accuracy: LocationAccuracy.high,
             distanceFilter: 3,
             intervalDuration: const Duration(seconds: 1),

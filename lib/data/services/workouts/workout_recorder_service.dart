@@ -613,7 +613,7 @@ class WorkoutRecorderService extends GetxService {
         onError: (Object error, StackTrace stack) {
           if (generation == _sensorGeneration) positionFailed.value = true;
           AppLogger.instance.log(
-            'Workout location stream failed',
+            'Workout location stream failed: ${error.runtimeType}',
             tag: 'workouts',
             error: error,
           );
