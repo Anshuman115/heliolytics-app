@@ -412,8 +412,7 @@ class HrZonesSaveFailedBanner extends StatelessWidget {
               ],
             ),
           ),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          TdTap(
             onTap: onRetry,
             child: Container(
               padding: const EdgeInsets.symmetric(
@@ -500,8 +499,8 @@ class _SheetHead extends StatelessWidget {
             ),
           ),
           const Spacer(),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          TdTap(
+            label: HrZonesCopy.close,
             onTap: onClose,
             child: Icon(TdIcons.x, size: 16, color: colors.mut),
           ),
@@ -624,8 +623,7 @@ class _InkButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: Container(
         height: height,

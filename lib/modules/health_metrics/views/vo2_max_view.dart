@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_dot.dart';
+import 'package:heliolytics/core/widgets/components/td_sheet_scope.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/vo2_max_day.dart';
 import 'package:heliolytics/modules/health_metrics/controllers/vo2_max_controller.dart';
@@ -12,6 +13,7 @@ import 'package:heliolytics/modules/health_metrics/views/health_metrics_copy.dar
 import 'package:heliolytics/modules/health_metrics/views/health_metrics_parts.dart';
 import 'package:heliolytics/modules/health_metrics/views/vo2_max_copy.dart';
 import 'package:heliolytics/modules/health_metrics/views/vo2_max_parts.dart';
+import 'package:heliolytics/routes/app_routes.dart';
 
 /// Health metrics › VO2 max: the carried estimate, the band scale, the runs
 /// behind it and the last 30 days.
@@ -22,21 +24,32 @@ class Vo2MaxView extends GetView<Vo2MaxController> {
   Widget build(BuildContext context) {
     return Obx(() {
       final state = controller.pageState;
-      return Stack(
-        fit: StackFit.expand,
-        children: [
-          HealthMetricsShell(
-            status: _status(state),
-            statusMuted: _muted(state),
-            switcher: Vo2MaxCopy.switcher,
-            period: const MetricPeriodControl(selected: Vo2MaxCopy.periodMonth),
-            content: _content(state),
-          ),
-          if (controller.sourceSheetOpen.value && controller.sources.isNotEmpty)
-            Vo2MaxSourcesSheet(controller: controller),
-        ],
+      final sheetOpen =
+          controller.sourceSheetOpen.value && controller.sources.isNotEmpty;
+      return TdSheetScope(
+        open: sheetOpen,
+        onClose: controller.closeSourceSheet,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            HealthMetricsShell(
+              status: _status(state),
+              statusMuted: _muted(state),
+              switcher: Vo2MaxCopy.switcher,
+              dayKey: controller.dayKey.value,
+              content: _content(state),
+            ),
+            if (sheetOpen) Vo2MaxSourcesSheet(controller: controller),
+          ],
+        ),
       );
     });
+  }
+
+  /// Reads the page again once the profile page closes.
+  Future<void> _openProfile() async {
+    await Get.toNamed<void>(Routes.profileEdit);
+    await controller.load();
   }
 
   String _status(Vo2MaxPageState state) => switch (state) {
@@ -105,7 +118,7 @@ class Vo2MaxView extends GetView<Vo2MaxController> {
           Vo2MaxPageState.needsProfile => [
             _hero(state),
             for (final field in controller.missingProfileFields)
-              Vo2MaxProfileBanner(field: field),
+              Vo2MaxProfileBanner(field: field, onOpenProfile: _openProfile),
             Vo2MaxChartCard(
               controller: controller,
               onSources: controller.openSourceSheet,

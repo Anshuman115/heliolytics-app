@@ -45,6 +45,10 @@ class LiveGlanceController extends GetxController {
   /// How often the clock on the glance advances.
   static const Duration tickInterval = Duration(seconds: 1);
 
+  /// The least time between two notifications that differ only in their
+  /// signals: each one wakes the phone's notification system.
+  static const Duration signalsInterval = Duration(seconds: 5);
+
   final WorkoutRecorderService _recorder;
   final LiveHrService _liveHr;
   final BandSessionService _band;
@@ -62,6 +66,8 @@ class LiveGlanceController extends GetxController {
   Worker? _liveWorker;
   Worker? _recordingWorker;
   Timer? _ticker;
+  WorkoutGlanceSnapshot? _shown;
+  DateTime? _shownAt;
 
   @override
   void onInit() {
@@ -193,8 +199,25 @@ class LiveGlanceController extends GetxController {
     await _recorder.stopAtStill();
   }
 
-  /// Sends the finished session again after a failed upload.
-  Future<void> retry() => _recorder.retryUpload();
+  /// True while Retry sends the finished session.
+  final RxBool retrying = false.obs;
+
+  /// True when the last Retry ran and the workout is still not saved.
+  final RxBool retryFailed = false.obs;
+
+  /// Sends the finished session again after a failed upload. A second tap
+  /// while it sends does nothing.
+  Future<void> retry() async {
+    if (retrying.value) return;
+    retrying.value = true;
+    retryFailed.value = false;
+    try {
+      await _recorder.retryUpload();
+      retryFailed.value = notSaved;
+    } finally {
+      retrying.value = false;
+    }
+  }
 
   /// Keeps the workout going after the still question.
   void keepGoing() => _recorder.dismissStill();
@@ -237,9 +260,21 @@ class LiveGlanceController extends GetxController {
     if (glance == null) return;
     final snapshot = _glanceSnapshot();
     if (snapshot == null) {
+      _shown = null;
       await glance.cancel();
       return;
     }
+    final last = _shown;
+    if (snapshot.sameAs(last)) return;
+    final now = _now();
+    final sinceLast = _shownAt == null ? null : now.difference(_shownAt!);
+    if (snapshot.mode == last?.mode &&
+        sinceLast != null &&
+        sinceLast < signalsInterval) {
+      return;
+    }
+    _shown = snapshot;
+    _shownAt = now;
     await glance.show(snapshot);
   }
 
@@ -249,15 +284,19 @@ class LiveGlanceController extends GetxController {
     if (current == null || current.state == WorkoutSessionState.finished) {
       return null;
     }
+    final paused = current.state == WorkoutSessionState.paused;
     final mode = _recorder.asksStillAt(_now())
         ? WorkoutGlanceMode.stillQuestion
-        : current.state == WorkoutSessionState.paused
+        : paused
         ? WorkoutGlanceMode.paused
         : WorkoutGlanceMode.recording;
     return WorkoutGlanceSnapshot(
       mode: mode,
       sportName: LiveGlanceCopy.sportName(sportId),
-      clock: LiveGlanceCopy.clock(elapsedSec),
+      clock: paused ? LiveGlanceCopy.clock(elapsedSec) : null,
+      runningSince: paused
+          ? null
+          : _now().subtract(Duration(seconds: elapsedSec)),
       signals: LiveGlanceCopy.signals(paceSecPerKm: paceSecPerKm, bpm: bpm),
     );
   }

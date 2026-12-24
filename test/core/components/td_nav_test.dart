@@ -15,6 +15,28 @@ Widget _host(Widget child) => MaterialApp(
 
 void main() {
   group('TdNav', () {
+    testWidgets('each icon has a name and the open one says so', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        _host(
+          SizedBox(
+            width: 328,
+            child: TdNav(active: NavTab.trends, onTap: (_) {}),
+          ),
+        ),
+      );
+
+      expect(find.bySemanticsLabel('Today'), findsOneWidget);
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Trends')),
+        isSemantics(isSelected: true),
+      );
+      expect(find.bySemanticsLabel('You'), findsOneWidget);
+      semantics.dispose();
+    });
+
     testWidgets('tapping each tab reports that tab', (tester) async {
       final taps = <NavTab>[];
       await tester.pumpWidget(

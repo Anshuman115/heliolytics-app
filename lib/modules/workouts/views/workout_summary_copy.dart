@@ -7,6 +7,8 @@ import 'package:heliolytics/core/utils/formatters.dart';
 
 /// The words and number formats of the Workout summary frames.
 abstract final class WorkoutSummaryCopy {
+  static const String aboutLoad = 'About training load';
+  static const String editWorkout = 'Edit workout';
   static const String title = 'Workout';
   static const String titleDone = 'Workout done';
   static const String dash = '--';
@@ -131,7 +133,8 @@ abstract final class WorkoutSummaryCopy {
     'Overreach',
   ];
 
-  /// The load track's full scale, as OpenPencil draws it: a load of 16 fills it.
+  /// The load track's least full scale, as OpenPencil draws it. A larger load
+  /// or usual load sets the scale itself.
   static const double loadScale = 16;
 
   static final DateFormat _dayMonth = DateFormat('EEE d MMM');

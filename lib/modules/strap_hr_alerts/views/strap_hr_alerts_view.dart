@@ -114,8 +114,7 @@ class StrapHrAlertsView extends GetView<StrapHrAlertsController> {
                   left: TdSize.sp16 + TdSize.sp20,
                   right: TdSize.sp16 + TdSize.sp20,
                   bottom: 78,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
+                  child: TdTap(
                     onTap: controller.dismissSaved,
                     child: const SizedBox(
                       height: 46,
@@ -712,7 +711,13 @@ class _AlertBlock extends StatelessWidget {
                   ),
                 ),
                 const Spacer(),
-                TdToggle(value: enabled, onChanged: onToggle),
+                TdToggle(
+                  label: high
+                      ? StrapHrAlertsCopy.highAlert
+                      : StrapHrAlertsCopy.lowAlert,
+                  value: enabled,
+                  onChanged: onToggle,
+                ),
               ],
             ),
             Row(
@@ -833,8 +838,7 @@ class _MeasuringCard extends StatelessWidget {
     final sparsePill = sparse || !interval.alertsOn;
     return Opacity(
       opacity: offline ? 0.45 : 1,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      child: TdTap(
         onTap: offline ? null : controller.openInterval,
         child: TdCard(
           padding: const EdgeInsets.symmetric(
@@ -915,6 +919,7 @@ class _IrregularRhythmCard extends StatelessWidget {
             Opacity(
               opacity: sending ? 0.45 : 1,
               child: TdToggle(
+                label: StrapHrAlertsCopy.irregularRhythm,
                 value: controller.afOn,
                 onChanged: sending
                     ? null
@@ -1071,6 +1076,7 @@ class _IntervalSheet extends StatelessWidget {
         children: [
           Positioned.fill(
             child: GestureDetector(
+              excludeFromSemantics: true,
               behavior: HitTestBehavior.opaque,
               onTap: controller.closeInterval,
               child: ColoredBox(color: colors.ink.withValues(alpha: 0.45)),
@@ -1112,8 +1118,8 @@ class _IntervalSheet extends StatelessWidget {
                         ),
                       ),
                       const Spacer(),
-                      GestureDetector(
-                        behavior: HitTestBehavior.opaque,
+                      TdTap(
+                        label: StrapHrAlertsCopy.close,
                         onTap: controller.closeInterval,
                         child: Icon(TdIcons.x, size: 18, color: colors.mut),
                       ),
@@ -1178,8 +1184,8 @@ class _IntervalOption extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     final on = interval.alertsOn;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
+      selected: selected,
       onTap: onTap,
       child: SizedBox(
         height: 48,

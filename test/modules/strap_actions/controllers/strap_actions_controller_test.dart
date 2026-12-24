@@ -128,6 +128,19 @@ void main() {
   });
 
   group('load', () {
+    test('a hidden background link never reads the sample', () async {
+      StrapActionsController.backgroundLinkShown = false;
+      final fixture = StrapActionsFixture(
+        backgroundFails: true,
+        initialLastSyncAt: actionsNow,
+      );
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.status.value, LoadStatus.ready);
+      expect(controller.strapLabel.value, 'HELIO ..A3F2');
+      verifyNever(() => fixture.background.fetch());
+    });
+
     test(
       'keeps the last values and reports failed when a read throws',
       () async {
@@ -168,6 +181,26 @@ void main() {
   });
 
   group('restart support', () {
+    test('a link that reports several changes is asked once', () async {
+      final fixture = StrapActionsFixture(bandState: unlinked);
+      final controller = await fixture.putAndLoad();
+      final gate = Completer<bool>();
+      when(() => fixture.restart.reportsKey()).thenAnswer((_) => gate.future);
+
+      fixture.bandRx.value = linked;
+      await pumpEventQueue();
+      for (final op in [BandSessionOp.strapConfig, BandSessionOp.sync]) {
+        fixture.bandRx.value = linked.copyWith(activeOp: op);
+        await pumpEventQueue();
+      }
+      gate.complete(true);
+      await pumpEventQueue();
+
+      verify(() => fixture.restart.reportsKey()).called(1);
+      expect(controller.probeFailed.value, isFalse);
+      expect(controller.restartSupported.value, isTrue);
+    });
+
     test(
       'load asks a connected strap for key 0x2D and never restarts',
       () async {
@@ -288,6 +321,23 @@ void main() {
         expect(controller.notice.value, StrapActionsNotice.connectFailed);
       },
     );
+
+    test('Cancel stops the reconnect after a restart', () async {
+      final fixture = StrapActionsFixture();
+      final controller = await fixture.putAndLoad();
+      var opens = 0;
+      when(() => fixture.band.open(any())).thenAnswer((_) async {
+        opens++;
+        await controller.disconnect();
+        throw StateError('open');
+      });
+
+      await controller.restart();
+
+      expect(opens, 1);
+      expect(controller.restartReconnecting.value, isFalse);
+      expect(controller.connectFailed.value, isFalse);
+    });
 
     test(
       'a lost answer says the outcome is unknown and never resends',
@@ -493,7 +543,7 @@ void main() {
         await controller.connect();
         expect(controller.connectFailed.value, isFalse);
         expect(controller.notice.value, isNull);
-        verify(() => fixture.band.open(BandSessionOp.sync)).called(2);
+        verify(() => fixture.band.connectStrap()).called(2);
       },
     );
   });

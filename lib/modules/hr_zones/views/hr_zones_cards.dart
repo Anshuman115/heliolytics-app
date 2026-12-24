@@ -21,11 +21,15 @@ class HrZonesHeroCard extends StatelessWidget {
     required this.profile,
     required this.onSetMax,
     required this.onLearnAgain,
+    this.learning = false,
   });
 
   final HrZoneProfile profile;
   final VoidCallback onSetMax;
   final VoidCallback onLearnAgain;
+
+  /// True while the server learns the maximum again.
+  final bool learning;
 
   @override
   Widget build(BuildContext context) {
@@ -111,13 +115,15 @@ class HrZonesHeroCard extends StatelessWidget {
                   tone: PillTone.ink,
                   fillColor: colors.ink,
                   labelColor: colors.bg,
-                  onTap: onSetMax,
+                  onTap: learning ? null : onSetMax,
                 ),
                 TdPill(
-                  label: HrZonesCopy.learnAgain,
-                  icon: TdIcons.refreshCw,
+                  label: learning
+                      ? HrZonesCopy.learning
+                      : HrZonesCopy.learnAgain,
+                  icon: learning ? TdIcons.loader : TdIcons.refreshCw,
                   tone: PillTone.well,
-                  onTap: onLearnAgain,
+                  onTap: learning ? null : onLearnAgain,
                 ),
               ],
             ),
@@ -291,6 +297,7 @@ class HrZonesScale extends StatelessWidget {
                 child: SizedBox(
                   height: 14,
                   child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       for (var i = 0; i < 5; i++)
                         Expanded(
@@ -376,8 +383,7 @@ class HrZonesZoneRow extends StatelessWidget {
       _ => colors.ac,
     };
     final range = endBpm == null ? '$startBpm+' : '$startBpm\u2013$endBpm';
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: Container(
         height: 48,

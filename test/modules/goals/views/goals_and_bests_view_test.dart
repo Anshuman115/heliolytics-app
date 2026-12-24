@@ -69,10 +69,8 @@ void main() {
     expect(find.text('All badges'), findsOneWidget);
     expect(find.text('Goals'), findsOneWidget);
     expect(find.text('4 a week'), findsOneWidget);
-    expect(find.text('Last week'), findsOneWidget);
-    expect(find.text('Recap'), findsOneWidget);
-    expect(find.text('Celebrations'), findsOneWidget);
-    expect(find.text('On'), findsOneWidget);
+    expect(find.text('Last week'), findsNothing);
+    expect(find.text('Celebrations'), findsNothing);
     expect(find.text('six weeks steady'), findsOneWidget);
   });
 

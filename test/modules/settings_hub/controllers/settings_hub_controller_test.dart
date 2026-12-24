@@ -13,6 +13,7 @@ import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/models/export_job.dart';
 import 'package:heliolytics/data/services/app/app_version_service.dart';
+import 'package:heliolytics/data/services/backup/backup_capabilities_service.dart';
 import 'package:heliolytics/data/services/backup/backup_settings_storage.dart';
 import 'package:heliolytics/data/services/backup/export_service.dart';
 import 'package:heliolytics/data/services/health/hr_zones_service.dart';
@@ -22,6 +23,8 @@ import 'package:heliolytics/modules/settings_hub/controllers/settings_hub_contro
 import 'package:heliolytics/modules/settings_hub/views/settings_hub_copy.dart';
 
 import '../../../support/memory_settings.dart';
+
+import '../../../support/test_server.dart';
 
 class _MockProfile extends Mock implements ProfileService {}
 
@@ -87,12 +90,14 @@ void main() {
 
   Future<SettingsHubController> newController({
     int additionalFixes = 0,
+    bool canBackUp = true,
   }) async => SettingsHubController(
     profile: profile,
     version: await _version(),
     connectivity: connectivity,
     exports: exports,
     settings: settings,
+    capabilities: BackupCapabilitiesService(testServer())..demo = canBackUp,
     display: display,
     hrZones: hrZones,
     additionalFixes: additionalFixes,
@@ -221,6 +226,18 @@ void main() {
     expect(controller.pageState, SettingsHubPageState.warning);
   });
 
+  test('a phone that cannot back up yet has no backup fix', () async {
+    when(() => profile.fetchProfile()).thenAnswer((_) async => _details);
+    settings.folder.value = null;
+    final controller = await newController(canBackUp: false);
+
+    await controller.load();
+
+    expect(controller.dataNeedsFix, isFalse);
+    expect(controller.fixCount, 0);
+    expect(controller.pageState, SettingsHubPageState.list);
+  });
+
   test('a missing folder is one fix for the Data row', () async {
     when(() => profile.fetchProfile()).thenAnswer((_) async => _details);
     settings.folder.value = null;
@@ -287,9 +304,9 @@ void main() {
 
   test('a folder with no run yet is not a fix', () async {
     when(() => profile.fetchProfile()).thenAnswer((_) async => _details);
-    when(() => exports.status(any())).thenAnswer(
-      (_) async => const ExportJob(jobId: 'exp_01', tables: []),
-    );
+    when(
+      () => exports.status(any()),
+    ).thenAnswer((_) async => const ExportJob(jobId: 'exp_01', tables: []));
     final controller = await newController();
 
     await controller.load();
@@ -373,9 +390,7 @@ void main() {
       ExportJob(
         jobId: 'exp_01',
         state: ExportState.ready,
-        runs30: [
-          ExportRun(at: DateTime.utc(2026, 12, 11, 3), ok: true),
-        ],
+        runs30: [ExportRun(at: DateTime.utc(2026, 12, 11, 3), ok: true)],
       ),
     );
     await newer;

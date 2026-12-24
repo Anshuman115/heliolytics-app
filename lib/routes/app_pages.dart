@@ -526,7 +526,7 @@ abstract final class AppPages {
     ),
     _page(
       Routes.workoutSportChooser,
-      () => const SportChooserView(),
+      () => SportChooserView(tag: SportChooserBinding.tag),
       binding: SportChooserBinding(),
     ),
     _page(

@@ -16,6 +16,7 @@ import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/health/activities_service.dart';
 import 'package:heliolytics/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/data/services/health/notes_service.dart';
+import 'package:heliolytics/modules/health_metrics/controllers/metric_span.dart';
 import 'package:heliolytics/data/services/health/steps_service.dart';
 
 /// The Distance page states OpenPencil draws (`health-metrics/distance-strap`).
@@ -61,6 +62,9 @@ class DistanceController extends GetxController {
 
   final Rx<LoadStatus> status = LoadStatus.loading.obs;
   final Rxn<DistanceDay> distance = Rxn<DistanceDay>();
+
+  /// The range above the page.
+  final Rx<MetricSpan> span = MetricSpan.day.obs;
   final Rxn<StepsDay> steps = Rxn<StepsDay>();
   final RxList<ActivityMetric> activities = <ActivityMetric>[].obs;
   final Rxn<DayNotes> dayNotes = Rxn<DayNotes>();

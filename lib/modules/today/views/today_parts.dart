@@ -186,8 +186,7 @@ class TodayInkChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: Container(
         padding: roomy
@@ -349,8 +348,7 @@ class TodayActivityRow extends StatelessWidget {
     );
     final tap = onTap;
     if (tap == null) return row;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: tap,
       child: row,
     );
@@ -362,7 +360,7 @@ class TodayActivityRow extends StatelessWidget {
 class TodayEmptyActivities extends StatelessWidget {
   const TodayEmptyActivities({super.key, this.onAdd});
 
-  /// The shell's way into the activity tab; null keeps the chip inert.
+  /// Adds an activity; null draws no Add chip.
   final VoidCallback? onAdd;
 
   @override
@@ -395,7 +393,8 @@ class TodayEmptyActivities extends StatelessWidget {
               ],
             ),
           ),
-          TodayInkChip(label: TodayCopy.add, onTap: onAdd),
+          if (onAdd != null)
+            TodayInkChip(label: TodayCopy.add, onTap: onAdd),
         ],
       ),
     );
@@ -456,8 +455,7 @@ class TodayAllHiddenCard extends StatelessWidget {
                 style: todaySans(size: TdSize.fsLabel, color: td.mut),
               ),
               const SizedBox(height: TdSize.sp10),
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
+              TdTap(
                 onTap: onShowCards,
                 child: Container(
                   height: TdSize.sp40 + TdSize.sp8,

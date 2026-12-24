@@ -64,6 +64,18 @@ Future<void> _pumpRouted(WidgetTester tester, DayViewFixture fixture) async {
         ),
         GetPage<void>(name: Routes.goals, page: () => const Text('goals stub')),
         GetPage<void>(
+          name: Routes.healthHeartPoints,
+          page: () => const Text('heart points stub'),
+        ),
+        GetPage<void>(
+          name: Routes.healthActiveMinutes,
+          page: () => const Text('active minutes stub'),
+        ),
+        GetPage<void>(
+          name: Routes.healthDistance,
+          page: () => const Text('distance stub'),
+        ),
+        GetPage<void>(
           name: Routes.allWorkouts,
           page: () => const Text('all workouts stub'),
         ),
@@ -187,6 +199,8 @@ void main() {
 
     expect(find.text('Sat 28 Nov'), findsOneWidget);
     expect(find.text('saved'), findsOneWidget);
+    expect(find.text('28 Nov'), findsOneWidget);
+    expect(find.text('today'), findsNothing);
     expect(find.text('ACTIVITIES'), findsOneWidget);
     expect(find.text('16.2'), findsOneWidget);
     expect(find.text('11.4'), findsOneWidget);
@@ -440,5 +454,36 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Effort, not distance.'), findsNothing);
+  });
+
+  testWidgets('each movement tile opens its own page', (tester) async {
+    await _pumpRouted(tester, DayViewFixture()..loaded());
+
+    for (final entry in {
+      'Heart pts': 'heart points stub',
+      'Active min': 'active minutes stub',
+      'Distance': 'distance stub',
+    }.entries) {
+      await tester.ensureVisible(find.text(entry.key));
+      await tester.tap(find.text(entry.key));
+      await tester.pumpAndSettle();
+      expect(find.text(entry.value), findsOneWidget);
+      Get.back<void>();
+      await tester.pumpAndSettle();
+    }
+  });
+
+  testWidgets('system back closes the strain sheet, not the page', (
+    tester,
+  ) async {
+    await _pump(tester, DayViewFixture()..loaded());
+    await tester.tap(find.byIcon(TdIcons.info));
+    await tester.pumpAndSettle();
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Effort, not distance.'), findsNothing);
+    expect(find.byType(DayView), findsOneWidget);
   });
 }

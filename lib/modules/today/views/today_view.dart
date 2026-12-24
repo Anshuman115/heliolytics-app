@@ -1,10 +1,14 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/data/models/activity_metric.dart';
+import 'package:heliolytics/data/models/edit_workout_request.dart';
+import 'package:heliolytics/modules/live_glance/views/live_glance_capsule.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/bluetooth_off_dialog.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
@@ -111,9 +115,32 @@ class TodayView extends GetView<TodayController> {
     arguments: activity,
   );
 
+  /// Add on an empty day: today starts a workout, a past day adds one to
+  /// that day.
+  VoidCallback? get _addActivity {
+    final openActivity = onOpenActivity;
+    if (openActivity == null || controller.isTodaySelected) {
+      return openActivity;
+    }
+    return () => Get.toNamed<void>(
+      Routes.editWorkout,
+      arguments: EditWorkoutRequest.add(
+        dayKey: controller.displayedDayKey,
+        sportId: 'free_training',
+      ),
+    );
+  }
+
+  /// Any card's Retry reads every failed part of the page again.
+  void _retryFailed() {
+    unawaited(controller.retryFailed());
+    if (controller.showsCheckIn && Get.isRegistered<CheckInController>()) {
+      Get.find<CheckInController>().retryLoad();
+    }
+  }
+
   /// Wraps [child] so a tap opens its page.
-  Widget _opens(Widget child, VoidCallback onTap) => GestureDetector(
-    behavior: HitTestBehavior.opaque,
+  Widget _opens(Widget child, VoidCallback onTap) => TdTap(
     onTap: onTap,
     child: child,
   );
@@ -123,10 +150,14 @@ class TodayView extends GetView<TodayController> {
     return Obx(() {
       final state = controller.state;
       final partialSheet = controller.partialDaySheetOpen.value;
+      final alert = !editing ? _strapAlert : null;
+      final alertSheet =
+          (alert?.sheetOpen.value ?? false) && (alert?.hasAlerts ?? false);
       final overlayOpen =
           state == TodayPageState.calendarSheet ||
           state == TodayPageState.bluetoothOff ||
-          partialSheet;
+          partialSheet ||
+          alertSheet;
       return PopScope(
         canPop: !overlayOpen,
         onPopInvokedWithResult: (didPop, _) {
@@ -137,6 +168,8 @@ class TodayView extends GetView<TodayController> {
             controller.dismissBluetoothPrompt();
           } else if (partialSheet) {
             controller.closePartialDaySheet();
+          } else if (alertSheet) {
+            alert?.closeSheet();
           }
         },
         child: _page(context, state),
@@ -197,9 +230,18 @@ class TodayView extends GetView<TodayController> {
                       child: _content(base, gap: gap, edge: edge),
                     ),
                   ),
-                  TdNav(
-                    active: NavTab.today,
-                    onTap: (tab) => Get.find<ShellNavController>().open(tab),
+                  TdTabBar(
+                    nav: TdNav(
+                      active: NavTab.today,
+                      onTap: (tab) => Get.find<ShellNavController>().open(tab),
+                    ),
+                    // A running workout is reachable from every Today state;
+                    // under the live hero only its Still going? question shows.
+                    capsule: editing
+                        ? null
+                        : LiveGlanceCapsule(
+                            underHero: _drawsHero(base, edge),
+                          ),
                   ),
                 ],
               ),
@@ -224,7 +266,7 @@ class TodayView extends GetView<TodayController> {
               ),
             ],
             if (state == TodayPageState.calendarSheet) ...[
-              const TodayScrim(),
+              _closingScrim(controller.closeCalendar),
               Positioned(
                 left: 0,
                 right: 0,
@@ -246,7 +288,7 @@ class TodayView extends GetView<TodayController> {
               ),
             ],
             if (controller.partialDaySheetOpen.value) ...[
-              const TodayScrim(),
+              _closingScrim(controller.closePartialDaySheet),
               Positioned(
                 left: 0,
                 right: 0,
@@ -261,6 +303,34 @@ class TodayView extends GetView<TodayController> {
         ),
       ),
     );
+  }
+
+  /// The wash behind a sheet; a tap on it closes the sheet.
+  Widget _closingScrim(VoidCallback onClose) => GestureDetector(
+    excludeFromSemantics: true,
+    behavior: HitTestBehavior.opaque,
+    onTap: onClose,
+    child: const TodayScrim(),
+  );
+
+  /// True when the content under the bar draws the live workout hero.
+  bool _drawsHero(TodayPageState state, TodayPageState? edge) {
+    if (controller.isEvening && _eveningEdge(state, edge) != null) {
+      return false;
+    }
+    return switch (state) {
+      TodayPageState.loading ||
+      TodayPageState.failedToLoad ||
+      TodayPageState.noDataForDay ||
+      TodayPageState.calendarSheet ||
+      TodayPageState.bluetoothOff ||
+      TodayPageState.stale ||
+      TodayPageState.eveningWindDownSoon ||
+      TodayPageState.eveningWindDownNow ||
+      TodayPageState.waitingForSync ||
+      TodayPageState.retrying => false,
+      _ => true,
+    };
   }
 
   /// The strap alert controller while the app has one, and not editing.
@@ -475,7 +545,9 @@ class TodayView extends GetView<TodayController> {
   /// to try again.
   Widget _syncFailedBanner() => TdBanner(
     icon: TdIcons.refreshCw,
-    title: TodayCopy.couldNotSync,
+    title: controller.syncFailed == TodaySyncFailure.outOfRange
+        ? TodayCopy.couldNotReachStrap
+        : TodayCopy.couldNotSync,
     subtitle: TodayCopy.lastGoodSync(controller.lastSyncedAt.value),
     actionLabel: TodayCopy.retryAction,
     onAction: controller.retrySync,
@@ -506,9 +578,15 @@ class TodayView extends GetView<TodayController> {
     TodayPageState.offline => TdBanner(
       icon: TdIcons.wifiOff,
       title: TodayCopy.offline,
-      subtitle: TodayCopy.showingSavedDay,
-      actionLabel: TodayCopy.retryAction,
-      onAction: controller.load,
+      subtitle: controller.stillOffline.value
+          ? TodayCopy.stillOffline
+          : TodayCopy.showingSavedDay,
+      actionLabel: controller.retryingOffline.value
+          ? TodayCopy.trying
+          : TodayCopy.retryAction,
+      onAction: controller.retryingOffline.value
+          ? null
+          : controller.retryOffline,
       size: TdBannerSize.notice,
       actionAccent: true,
     ),
@@ -609,6 +687,7 @@ class TodayView extends GetView<TodayController> {
             : _openStrap,
         kind: TopBarKind.todayEdit,
         title: controller.title,
+        onToday: onToday,
         status: controller.signedOut.value
             ? TodayCopy.signIn
             : TodayCopy.offline,
@@ -694,7 +773,10 @@ class TodayView extends GetView<TodayController> {
   }) {
     final evening = controller.isEvening ? _eveningEdge(state, edge) : null;
     final body = evening ?? _body(state, gap);
-    if (state != TodayPageState.syncFailed) return body;
+    // Any failed run says so, whatever page state it lands on.
+    if (controller.syncFailed == null || state == TodayPageState.loading) {
+      return body;
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp6,
@@ -748,7 +830,8 @@ class TodayView extends GetView<TodayController> {
   /// plan. The top bar and nav stay the page's own.
   Widget? _eveningEdge(TodayPageState state, TodayPageState? edge) {
     if (edge == TodayPageState.offline) {
-      return Column(
+      return _pullable(
+        Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp12,
         children: [
@@ -768,11 +851,13 @@ class TodayView extends GetView<TodayController> {
             ),
           ),
         ],
+        ),
       );
     }
     return switch (state) {
       TodayPageState.loading => TodayEveningSkeleton(onPlan: _openSleepPlan),
-      TodayPageState.failedToLoad => Column(
+      TodayPageState.failedToLoad => _pullable(
+        Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp12,
         children: [
@@ -790,13 +875,17 @@ class TodayView extends GetView<TodayController> {
             line: TodayCopy.tryLoadingAgain,
           ),
         ],
+        ),
       ),
-      TodayPageState.noDataForDay => TodayEveningEmpty(
-        title: TodayCopy.quietTonight,
-        line: TodayCopy.noDayDataYet,
-        plan: true,
-        planAccent: true,
-        onPlan: _openSleepPlan,
+      TodayPageState.noDataForDay => _pullable(
+        TodayEveningEmpty(
+          title: TodayCopy.quietTonight,
+          line: TodayCopy.noDayDataYet,
+          plan: true,
+          planAccent: true,
+          onPlan: _openSleepPlan,
+          onSync: controller.syncNow,
+        ),
       ),
       _ => null,
     };
@@ -814,7 +903,7 @@ class TodayView extends GetView<TodayController> {
         _opens(TodayEveningStressCard(controller: controller), _openStress),
         TodayEveningDayCard(
           controller: controller,
-          onAdd: onOpenActivity,
+          onAdd: _addActivity,
           onActivityTap: _openActivityDay,
         ),
         if (controller.showsYourWeek)
@@ -874,12 +963,16 @@ class TodayView extends GetView<TodayController> {
     return [
       if (strapAlert != null) StrapAlertCard(controller: strapAlert),
       if (controller.showsCheckIn && Get.isRegistered<CheckInController>())
-        TodayCheckInCard(controller: Get.find<CheckInController>()),
+        TodayCheckInCard(
+          controller: Get.find<CheckInController>(),
+          onRetry: _retryFailed,
+        ),
     ];
   }
 
   /// The layout's cards below the hero, pinned first. Sleep and load share a
-  /// row when both show; hiding one leaves the other full width.
+  /// row, in the user's order, when they are neighbours; else each is full
+  /// width.
   List<Widget> _cards({bool dimmed = false, bool stale = false}) {
     final cards = controller.visibleCards;
     if (cards.isEmpty) {
@@ -887,29 +980,33 @@ class TodayView extends GetView<TodayController> {
         TodayAllHiddenCard(onShowCards: onShowCards ?? controller.showAllCards),
       ];
     }
-    final hasSleep = cards.contains(TodayCardId.sleep);
-    final hasLoad = cards.contains(TodayCardId.load);
+    final sleepAt = cards.indexOf(TodayCardId.sleep);
+    final loadAt = cards.indexOf(TodayCardId.load);
+    final paired =
+        sleepAt >= 0 && loadAt >= 0 && (sleepAt - loadAt).abs() == 1;
+    final second = !paired
+        ? null
+        : loadAt > sleepAt
+        ? TodayCardId.load
+        : TodayCardId.sleep;
     return [
       for (final id in cards)
         if (id != TodayCardId.stress || !stale)
-          if (id != TodayCardId.load || !hasSleep)
+          if (id != second)
             switch (id) {
-              TodayCardId.sleep => TodaySleepSteps(
+              TodayCardId.sleep || TodayCardId.load => TodaySleepSteps(
                 controller: controller,
                 dimmed: dimmed,
-                showSteps: hasLoad,
-                onOpenSleep: _openSleep,
-                onOpenSteps: _openSteps,
-              ),
-              TodayCardId.load => TodaySleepSteps(
-                controller: controller,
-                dimmed: dimmed,
-                showSleep: false,
+                order: [id, ?second],
                 onOpenSleep: _openSleep,
                 onOpenSteps: _openSteps,
               ),
               TodayCardId.body => _opens(
-                TodayBodyCard(controller: controller, stale: stale),
+                TodayBodyCard(
+                  controller: controller,
+                  onRetry: _retryFailed,
+                  stale: stale,
+                ),
                 _openBody,
               ),
               TodayCardId.stress => _opens(
@@ -922,7 +1019,7 @@ class TodayView extends GetView<TodayController> {
                 compact: editing,
                 showEdit: !editing,
                 onEdit: onEdit,
-                onAdd: onOpenActivity,
+                onAdd: editing ? null : _addActivity,
                 onActivityTap: _openActivityDay,
               ),
             },
@@ -984,53 +1081,69 @@ class TodayView extends GetView<TodayController> {
           onOpenSleep: _openSleep,
           onOpenSteps: _openSteps,
         ),
-        TodayBodyCard(controller: controller),
+        TodayBodyCard(controller: controller, onRetry: _retryFailed),
         TodayDayCard(
           controller: controller,
           showEdit: false,
-          onAdd: onOpenActivity,
+          onAdd: _addActivity,
         ),
       ],
     ),
   );
 
+  /// A state with little to show still scrolls, so a pull can sync it, and
+  /// a large font does not overflow it.
+  Widget _pullable(Widget child) => LayoutBuilder(
+    builder: (context, constraints) => SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: constraints.maxHeight),
+        child: child,
+      ),
+    ),
+  );
+
   /// The failed day: the error card over the last good day and its empty grid.
-  Widget _failed() => Center(
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: TdSize.sp6,
-      children: [
-        TodayErrorCard(
-          signedOut: controller.signedOut.value,
-          onRetry: controller.signedOut.value
-              ? () => Get.toNamed<void>(Routes.server)
-              : controller.load,
-        ),
-        TodayWaitingCard(
-          waitingDays: controller.notSyncedDays,
-          lastGoodDay: controller.newestSavedShortDay,
-        ),
-      ],
+  Widget _failed() => _pullable(
+    Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: TdSize.sp6,
+        children: [
+          TodayErrorCard(
+            signedOut: controller.signedOut.value,
+            onRetry: controller.signedOut.value
+                ? () => Get.toNamed<void>(Routes.server)
+                : controller.load,
+          ),
+          TodayWaitingCard(
+            waitingDays: controller.notSyncedDays,
+            lastGoodDay: controller.newestSavedShortDay,
+          ),
+        ],
+      ),
     ),
   );
 
   /// The empty day: the recovery skeleton over the sync card and what a sync
   /// would fill.
-  Widget _noData() => Center(
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: TdSize.sp6,
-      children: [
-        TodayHero(
-          controller: controller,
-          mode: TodayHeroMode.empty,
-          onTap: _openRecovery,
-        ),
-        TodaySyncCard(onSync: controller.syncNow),
-        const TodayAfterSyncCard(),
-      ],
+  Widget _noData() => _pullable(
+    Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: TdSize.sp6,
+        children: [
+          TodayHero(
+            controller: controller,
+            mode: TodayHeroMode.empty,
+            onTap: _openRecovery,
+          ),
+          TodaySyncCard(onSync: controller.syncNow),
+          const TodayAfterSyncCard(),
+        ],
+      ),
     ),
   );
 }

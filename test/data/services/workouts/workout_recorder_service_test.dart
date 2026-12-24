@@ -185,6 +185,36 @@ void main() {
       expect(service.current?.session.paceSecPerKm, isNotNull);
       expect(service.current?.findingGps, isFalse);
     });
+
+    test('without location the steps distance is saved, and standing around '
+        'is no pace', () async {
+      final clock = TestClock();
+      final steps = FakeWorkoutStepSource();
+      final service = WorkoutRecorderService(
+        uploader: acceptingUploader(),
+        hrZones: resolvedHrZones(),
+        positionSource: FakeWorkoutPositionSource(
+          permissionGranted: false,
+        ),
+        stepSource: steps,
+        now: () => clock.now,
+      );
+
+      await service.start('walk');
+      await pumpEventQueue();
+      expect(service.paceFor(steps: true), isNull);
+
+      steps.add(0);
+      await pumpEventQueue();
+      clock.advance(const Duration(minutes: 20));
+      steps.add(300);
+      await pumpEventQueue();
+      expect(service.distanceFor(steps: true), 234);
+      expect(service.paceFor(steps: true), isNull);
+
+      final stopped = await service.stop();
+      expect(stopped?.session.distanceM, 234);
+    });
   });
 
   group('zones', () {

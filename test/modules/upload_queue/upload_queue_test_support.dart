@@ -4,6 +4,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/storage/upload_preferences_storage.dart';
 import 'package:heliolytics/data/services/sync/pending_upload.dart';
@@ -104,6 +105,7 @@ const SyncRunSnapshot failedRun = SyncRunSnapshot(
     'Upload failed. Retry the upload.',
     hasPendingUpload: true,
     canRetryUpload: true,
+    failureType: ApiFailureType.clientError,
   ),
 );
 

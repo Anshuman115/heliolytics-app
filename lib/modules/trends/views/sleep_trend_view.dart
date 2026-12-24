@@ -9,10 +9,10 @@ import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/utils/stress_zones.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
-import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/sleep_day.dart';
 import 'package:heliolytics/data/models/trend_summaries.dart';
 import 'package:heliolytics/modules/trends/controllers/trends_controller.dart';
+import 'package:heliolytics/modules/trends/views/trend_metric_parts.dart';
 
 /// OpenPencil chart geometry for the Sleep ranges. The token set has no chart sizes.
 const double _weekChartHeight = 110;
@@ -440,7 +440,7 @@ class SleepTrendView extends StatelessWidget {
             height: _chartHeight(period),
             child: _bars(context, trend, period),
           ),
-          _periodNav(context, trend),
+          TrendPeriodNav(label: _rangeLabel(trend)),
         ],
       ),
     );
@@ -485,56 +485,6 @@ class SleepTrendView extends StatelessWidget {
           ),
         );
       },
-    );
-  }
-
-  Widget _periodNav(BuildContext context, SleepTrendSummary trend) {
-    final td = context.td;
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        _navButton(
-          context,
-          icon: TdIcons.chevronLeft,
-          background: td.well,
-          color: td.ink,
-        ),
-        Text(
-          _rangeLabel(trend),
-          style: TextStyle(
-            fontFamily: TdFont.fontSans,
-            fontSize: TdSize.fsXs,
-            fontWeight: TdWeight.fwSemibold,
-            color: td.mut,
-            letterSpacing: 1,
-          ),
-        ),
-        _navButton(
-          context,
-          icon: TdIcons.chevronRight,
-          background: null,
-          color: td.dim,
-        ),
-      ],
-    );
-  }
-
-  Widget _navButton(
-    BuildContext context, {
-    required IconData icon,
-    required Color? background,
-    required Color color,
-  }) {
-    return Container(
-      width: TdSize.sp26,
-      height: TdSize.sp26,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(TdSize.rToggle),
-      ),
-      child: Icon(icon, size: TdSize.sp14, color: color),
     );
   }
 

@@ -55,13 +55,15 @@ class ProfileService extends ApiService {
   /// [showingPhoneCopy] over a newer one.
   int _reads = 0;
 
-  /// The served profile and its settings fields. A live reply is
-  /// authoritative: a 200 with every field null is an empty profile, and any
+  /// The served profile and its settings fields. An edit still owed to the
+  /// server is sent first and, until accepted, shown over the served values.
+  /// Otherwise a live reply is authoritative: a 200 with every field null is an empty profile, and any
   /// other failure is rethrown. Only when the phone cannot reach the server
   /// does the profile saved on the phone stand in, and with no phone profile
   /// the network error is rethrown. A 404 or 405 is an error like any other.
   Future<UserProfileDetails> fetchProfile() async {
     final read = ++_reads;
+    if (_phone.readOwed().isNotEmpty) await uploadPhoneProfile();
     final Map<String, dynamic> data;
     try {
       data = await getJsonObject(profilePath);
@@ -79,7 +81,7 @@ class ProfileService extends ApiService {
     }
     final details = parseModel(
       profilePath,
-      () => UserProfileDetails.fromJson(data),
+      () => UserProfileDetails.fromJson(_withOwed(data)),
     );
     if (read == _reads) showingPhoneCopy.value = false;
     return details;
@@ -104,8 +106,46 @@ class ProfileService extends ApiService {
         weightKg: profile.weightKg,
       );
 
-  /// Sends the profile saved on the phone once per app start, since the
-  /// phone copy is the newest. Every error is logged and swallowed.
+  /// [served] under the edits it has not accepted yet.
+  Map<String, dynamic> _withOwed(Map<String, dynamic> served) {
+    final owed = _phone.readOwed();
+    if (owed.isEmpty) return served;
+    return {
+      ...served,
+      ...owed,
+      // An owed sleep need is the owner's own choice; null is the default.
+      if (owed.containsKey('sleepNeedMin'))
+        'sleepNeedSource': owed['sleepNeedMin'] == null ? null : 'profile',
+    };
+  }
+
+  /// The profile the server holds, with any owed edit over it, or null when
+  /// both hold none of the fields the phone copy carries. The phone copy never
+  /// stands in.
+  Future<UserProfile?> serverProfile() async =>
+      _personal(_withOwed(await getJsonObject(profilePath)));
+
+  UserProfile? _personal(Map<String, dynamic> data) {
+    final details = parseModel(
+      profilePath,
+      () => UserProfileDetails.fromJson(data),
+    );
+    final profile = UserProfile(
+      name: details.name,
+      birthDate: details.birthDate,
+      sex: details.sex,
+      heightCm: details.heightCm,
+      weightKg: details.weightKg,
+    );
+    return profile.toWireJson().values.every((value) => value == null)
+        ? null
+        : profile;
+  }
+
+  /// Sends what the server is owed: the edits it never accepted, and the whole
+  /// phone copy when it holds no profile. Without an owed edit a server
+  /// profile wins, so an old phone copy never replaces it. Every error is
+  /// logged and swallowed, and what was owed stays owed.
   Future<void> uploadPhoneProfile() {
     final running = _uploading;
     if (running != null) return running;
@@ -116,9 +156,14 @@ class ProfileService extends ApiService {
 
   Future<void> _upload() async {
     try {
-      final profile = await _phone.readProfile();
-      if (profile == null) return;
-      await submitProfile(profile, notify: false);
+      final owed = _phone.readOwed();
+      final phone = await _phone.readProfile();
+      if (owed.isEmpty && phone == null) return;
+      final whole =
+          phone != null && _personal(await getJsonObject(profilePath)) == null;
+      if (!whole && owed.isEmpty) return;
+      await _put({if (whole) ...phone.toWireJson(), ...owed});
+      await _phone.settle(owed);
     } catch (error) {
       AppLogger.instance.log(
         'Phone profile upload failed',
@@ -128,14 +173,24 @@ class ProfileService extends ApiService {
     }
   }
 
-  Future<void> submitProfile(UserProfile profile, {bool notify = true}) async {
-    final request = await buildJsonPut(profilePath, profile.toWireJson());
+  Future<void> _put(Map<String, dynamic> fields) async {
+    final request = await buildJsonPut(profilePath, fields);
     final response = await send(request);
-    if (response.statusCode == 204) {
-      if (notify) _announceChange();
-      return;
+    if (response.statusCode != 204) {
+      throw ApiException.forResponse(path: profilePath, response: response);
     }
-    throw ApiException.forResponse(path: profilePath, response: response);
+  }
+
+  /// Sends the personal fields. The [edited] ones, all of them when null, are
+  /// the owner's own and stay owed until the server accepts them.
+  Future<void> submitProfile(UserProfile profile, {Set<String>? edited}) async {
+    final fields = profile.toWireJson();
+    await _phone.owe({
+      for (final key in edited ?? fields.keys) key: fields[key],
+    });
+    await _put(fields);
+    await _phone.settle(fields);
+    _announceChange();
   }
 
   void _announceChange() {
@@ -151,32 +206,25 @@ class ProfileService extends ApiService {
     required String timeFormat,
     required String weekStart,
   }) async {
-    final request = await buildJsonPut(profilePath, {
+    await _put({
       'units': units,
       'timeFormat': timeFormat,
       'weekStart': weekStart,
     });
-    final response = await send(request);
-    if (response.statusCode == 204) {
-      _announceChange();
-      return;
-    }
-    throw ApiException.forResponse(path: profilePath, response: response);
+    _announceChange();
   }
 
   /// Stores the sleep need the plan reads, alone, so the other profile fields
   /// are untouched. Null hands the need back to the age default. A 4xx throws
   /// with the server code and message.
   Future<void> submitSleepNeed(int? sleepNeedMin) async {
-    final request = await buildJsonPut(profilePath, {
-      'sleepNeedMin': sleepNeedMin,
-    });
-    final response = await send(request);
-    if (response.statusCode == 204) {
-      _announceChange();
-      return;
+    await _put({'sleepNeedMin': sleepNeedMin});
+    // A newer need replaces one still owed.
+    final owed = _phone.readOwed();
+    if (owed.containsKey('sleepNeedMin')) {
+      await _phone.settle({'sleepNeedMin': owed['sleepNeedMin']});
     }
-    throw ApiException.forResponse(path: profilePath, response: response);
+    _announceChange();
   }
 
   /// Stores the four Profile extras fields, alone, so the other profile
@@ -190,17 +238,22 @@ class ProfileService extends ApiService {
     required bool pregnant,
     required int? sleepNeedMin,
   }) async {
-    final request = await buildJsonPut(profilePath, {
+    final fields = <String, dynamic>{
       'activityLevel': activityLevel,
       'onBetaBlockers': onBetaBlockers,
       'pregnant': pregnant,
       'sleepNeedMin': sleepNeedMin,
-    });
-    final response = await send(request);
-    if (response.statusCode == 204) {
-      _announceChange();
-      return;
+    };
+    await _phone.owe(fields);
+    try {
+      await _put(fields);
+    } on ApiException catch (error) {
+      // The page shows why it was refused and keeps no copy of these fields,
+      // so there is nothing left to send later.
+      if (error.type == ApiFailureType.clientError) await _phone.settle(fields);
+      rethrow;
     }
-    throw ApiException.forResponse(path: profilePath, response: response);
+    await _phone.settle(fields);
+    _announceChange();
   }
 }

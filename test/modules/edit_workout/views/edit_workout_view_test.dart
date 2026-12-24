@@ -13,6 +13,7 @@ import 'package:heliolytics/data/models/edit_workout_request.dart';
 import 'package:heliolytics/data/models/hr_sample.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/modules/edit_workout/controllers/edit_workout_controller.dart';
+import 'package:heliolytics/modules/edit_workout/views/edit_workout_copy.dart';
 import 'package:heliolytics/modules/edit_workout/views/edit_workout_sheets.dart';
 import 'package:heliolytics/modules/edit_workout/views/edit_workout_trim_bar.dart';
 import 'package:heliolytics/modules/edit_workout/views/edit_workout_view.dart';
@@ -414,6 +415,17 @@ void main() {
       expect(find.text('At 7:17'), findsOneWidget);
       expect(find.text('7:17'), findsWidgets);
 
+      // The readout and KEEPS keep following the handle.
+      await gesture.moveBy(const Offset(34, 0));
+      await tester.pump();
+      expect(find.text('At 7:22'), findsOneWidget);
+      expect(
+        find.text(EditWorkoutCopy.rangeText(controller.start.value, controller.end.value)),
+        findsOneWidget,
+      );
+      await gesture.moveBy(const Offset(-34, 0));
+      await tester.pump();
+
       await gesture.up();
       await tester.pump();
 
@@ -634,5 +646,100 @@ void main() {
 
     expect(find.text('Trim workout'), findsNothing);
     expect(find.text('open'), findsOneWidget);
+  });
+
+  /// The edit route over a page, as the app opens it.
+  Future<void> openOverPage(WidgetTester tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 760);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      const GetMaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: Scaffold(body: Text('tabs')),
+      ),
+    );
+    Get.to<void>(() => const Scaffold(body: Text('workout page')));
+    await tester.pumpAndSettle();
+    Get.to<void>(
+      () => SizedBox.fromSize(
+        size: const Size(360, 760),
+        child: themed(TdMode.light, TdDayState.on, const EditWorkoutView()),
+      ),
+      opaque: false,
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('a slow Undo that fails says so and leaves the page beneath', (
+    tester,
+  ) async {
+    final fixture = EditWorkoutFixture()..setUp();
+    final controller = Get.put(fixture.controller(trimRequest()));
+    controller.setStart(trimDraggedStart);
+    await controller.save();
+    final reply = Completer<void>();
+    when(
+      () => fixture.activities.updateActivityTimes(
+        any(),
+        start: any(named: 'start'),
+        end: any(named: 'end'),
+      ),
+    ).thenAnswer((_) => reply.future);
+    await openOverPage(tester);
+
+    await tester.tap(find.text('Undo'));
+    await tester.pump();
+    expect(find.text('Undoing\u2026'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(EditWorkoutView), findsOneWidget);
+
+    reply.completeError(_serverError);
+    await tester.pumpAndSettle();
+    expect(find.text("Couldn't undo"), findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
+
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    expect(find.text('workout page'), findsOneWidget);
+  });
+
+  testWidgets('back during a delete does not close a second page', (
+    tester,
+  ) async {
+    final fixture = EditWorkoutFixture()..setUp();
+    fixture.pendingSave = Completer<void>();
+    Get.put(fixture.controller(deleteRequest()));
+    await openOverPage(tester);
+
+    await tester.tap(find.text('Delete'));
+    await tester.pump();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(EditWorkoutView), findsOneWidget);
+
+    fixture.pendingSave!.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(EditWorkoutView), findsNothing);
+    expect(find.text('workout page'), findsOneWidget);
+  });
+
+  testWidgets('an add time label opens the time picker', (tester) async {
+    final controller = await _pump(tester, addRequest());
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(EditWorkoutTrimBar),
+        matching: find.text(EditWorkoutCopy.clock(addDraftStart)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(TimePickerDialog), findsOneWidget);
+
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(controller.start.value, addDraftStart);
   });
 }

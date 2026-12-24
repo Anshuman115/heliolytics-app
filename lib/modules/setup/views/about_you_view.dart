@@ -59,7 +59,13 @@ class AboutYouView extends GetView<SetupController> {
                 ? null
                 : () => unawaited(controller.continueAboutYou()),
           ),
-          footer: error ? const _ErrorFooter() : null,
+          footer: error
+              ? const _ErrorFooter()
+              : controller.aboutYouSaveFailed.value
+              ? const _ErrorFooter(
+                  'This phone could not save it. Tap Continue again.',
+                )
+              : null,
         ),
       );
     });
@@ -105,7 +111,9 @@ class _SkipNote extends StatelessWidget {
 }
 
 class _ErrorFooter extends StatelessWidget {
-  const _ErrorFooter();
+  const _ErrorFooter([this.text = 'Fix the errors to continue.']);
+
+  final String text;
 
   @override
   Widget build(BuildContext context) {
@@ -113,7 +121,7 @@ class _ErrorFooter extends StatelessWidget {
     return SizedBox(
       width: double.infinity,
       child: Text(
-        'Fix the errors to continue.',
+        text,
         textAlign: TextAlign.center,
         style: TextStyle(
           fontFamily: TdFont.fontSans,
@@ -270,8 +278,8 @@ class _Segment extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
+      selected: selected,
       onTap: onTap,
       child: Container(
         height: 48,
@@ -301,7 +309,6 @@ Future<void> _pickBirthDate(
   BuildContext context,
   SetupController controller,
 ) async {
-  final colors = context.td;
   final today = dayKeyToDate(todayDayKey());
   final current = controller.birthDate.value.trim();
   var initial = DateTime(1990);
@@ -314,21 +321,6 @@ Future<void> _pickBirthDate(
     initialDate: initial,
     firstDate: DateTime(1900),
     lastDate: DateTime(today.year, today.month, today.day),
-    builder: (context, child) {
-      final theme = Theme.of(context);
-      return Theme(
-        data: theme.copyWith(
-          colorScheme: theme.colorScheme.copyWith(
-            primary: colors.ac,
-            onPrimary: colors.onac,
-            surface: colors.card,
-            onSurface: colors.ink,
-          ),
-          datePickerTheme: DatePickerThemeData(backgroundColor: colors.card),
-        ),
-        child: child!,
-      );
-    },
   );
   if (picked != null) controller.setBirthDate(dayKeyFor(picked));
 }

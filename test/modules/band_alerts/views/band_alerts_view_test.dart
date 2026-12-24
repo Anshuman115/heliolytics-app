@@ -69,7 +69,7 @@ void main() {
   });
 
   group('Band alerts', () {
-    testWidgets('a build outside debug draws no Phone alert options entry', (
+    testWidgets('a build outside debug draws the Phone alert options entry', (
       tester,
     ) async {
       debugSetRelease(true);
@@ -80,8 +80,8 @@ void main() {
         ),
       );
 
-      expect(find.byIcon(TdIcons.bell), findsOneWidget);
-      expect(find.byIcon(TdIcons.slidersHorizontal), findsNothing);
+      expect(find.byIcon(TdIcons.bell), findsNothing);
+      expect(find.byIcon(TdIcons.slidersHorizontal), findsOneWidget);
     });
 
     testWidgets('bootstrapping shows the reading skeleton', (tester) async {
@@ -631,5 +631,38 @@ void main() {
       expect(find.text('Allowed apps'), findsOneWidget);
       expect(find.text('2'), findsOneWidget);
     });
+  });
+
+  testWidgets('Fix asks for the missing permission', (tester) async {
+    final fixture = await _pump(
+      tester,
+      BandAlertsFixture(
+        alerts: stateWith(
+          config: const BandAlertsConfig(callsOnly: true),
+          readiness: noGates,
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Fix').first);
+    await tester.pump();
+
+    verify(() => fixture.alerts.requestPermissions()).called(1);
+  });
+
+  testWidgets('alerts paused for a sync are not called lost', (tester) async {
+    await _pump(
+      tester,
+      BandAlertsFixture(
+        alerts: stateWith(
+          config: const BandAlertsConfig(enabled: true),
+          runtime: BandAlertsRuntime.busy,
+        ),
+      ),
+    );
+
+    expect(find.text('Paused'), findsWidgets);
+    expect(find.text('Resumes when the strap is free'), findsOneWidget);
+    expect(find.text('Strap out of reach'), findsNothing);
   });
 }

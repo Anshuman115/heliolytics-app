@@ -15,9 +15,23 @@ final class BandConnected extends BandConnectResult {
 }
 
 final class BandConnectFailed extends BandConnectResult {
-  const BandConnectFailed(this.failure);
+  const BandConnectFailed(this.failure, {this.strapInRange = false});
   final BandFailure failure;
+
+  /// True when the strap accepted the connection and did not go out of range,
+  /// so a low-power connect would reach it again at once and fail again.
+  final bool strapInRange;
 }
+
+typedef _AttemptResult = ({
+  BandConnectResult result,
+
+  /// The failure may be retried once.
+  bool retry,
+
+  /// The strap went out of range during the attempt.
+  bool wentSilent,
+});
 
 class BandSession {
   BandSession({
@@ -53,58 +67,104 @@ class BandSession {
   Future<BandConnectResult> connect({
     required String mac,
     required Uint8List authKey,
-  }) {
+  }) => _begin((gen) => _run(gen, mac, authKey));
+
+  /// Replaces the current link with one that waits, without a time limit and
+  /// in the phone's low-power mode, until the strap is in range.
+  ///
+  /// [onReturned] runs each time the strap is back, before its handshake. A
+  /// handshake that fails is retried once. A strap that goes out of range
+  /// during its handshake is waited for again: the next try then needs the
+  /// strap to come back, so it cannot repeat fast. [onTryFailed] reports each
+  /// failed try that another try follows.
+  Future<BandConnectResult> connectWhenInRange({
+    required String mac,
+    required Uint8List authKey,
+    required void Function() onReturned,
+    required void Function(BandConnectFailed) onTryFailed,
+  }) => _begin((gen) async {
+    var phase = BandConnectPhase.connecting;
+    while (true) {
+      final (:result, :retry, :wentSilent) = await _attempt(
+        gen,
+        mac,
+        authKey,
+        start: phase,
+        onReturned: onReturned,
+      );
+      if (gen != _generation || result is! BandConnectFailed) return result;
+      if (wentSilent) {
+        phase = BandConnectPhase.connecting;
+      } else if (retry && phase == BandConnectPhase.connecting) {
+        phase = BandConnectPhase.retrying;
+      } else {
+        return result;
+      }
+      onTryFailed(result);
+      await _delay(const Duration(seconds: 1));
+      if (gen != _generation) return _interrupted;
+    }
+  });
+
+  Future<BandConnectResult> _begin(
+    Future<BandConnectResult> Function(int gen) run,
+  ) {
     final gen = ++_generation;
     // Closes the superseded link at once, before the new attempt starts.
     final dropping = _drop();
     final previous = _settled;
-    final attempt = _run(gen, dropping, previous, mac, authKey);
+    Future<BandConnectResult> runAfterPrevious() async {
+      await dropping;
+      await previous;
+      return gen == _generation ? await run(gen) : _interrupted;
+    }
+
+    final attempt = runAfterPrevious();
     _settled = attempt.then<void>((_) {}, onError: (Object _) {});
     return attempt;
   }
 
   static const _interrupted = BandConnectFailed(BandFailure.interrupted);
 
-  Future<BandConnectResult> _run(
-    int gen,
-    Future<void> dropping,
-    Future<void> previous,
-    String mac,
-    Uint8List authKey,
-  ) async {
-    await dropping;
-    await previous;
-    if (gen != _generation) return _interrupted;
-
-    var (result, retry) = await _attempt(
+  Future<BandConnectResult> _run(int gen, String mac, Uint8List authKey) async {
+    final first = await _attempt(
       gen,
       mac,
       authKey,
       start: BandConnectPhase.connecting,
     );
-    if (!retry) return result;
+    if (!first.retry) return first.result;
     _log('• connect/auth retry');
     if (gen == _generation) onPhase?.call(BandConnectPhase.retrying);
     await _delay(const Duration(seconds: 1));
     if (gen != _generation) return _interrupted;
-    (result, _) = await _attempt(
+    final second = await _attempt(
       gen,
       mac,
       authKey,
       start: BandConnectPhase.retrying,
     );
-    return result;
+    return second.result;
   }
 
-  /// One link attempt. The flag says whether the failure may be retried.
-  Future<(BandConnectResult, bool)> _attempt(
+  /// One link attempt. With [onReturned] it waits for the strap in low-power
+  /// mode, and the attempt's phases start when the strap is back.
+  Future<_AttemptResult> _attempt(
     int gen,
     String mac,
     Uint8List authKey, {
     required BandConnectPhase start,
+    void Function()? onReturned,
   }) async {
-    if (gen == _generation) onPhase?.call(start);
+    if (gen == _generation && onReturned == null) onPhase?.call(start);
     final link = _createLink(_log);
+    if (onReturned != null) {
+      link.onInRange = () {
+        if (gen != _generation) return;
+        onReturned();
+        onPhase?.call(start);
+      };
+    }
     if (gen == _generation) {
       link.phaseTap = (phase) {
         if (gen == _generation) onPhase?.call(phase);
@@ -123,7 +183,7 @@ class BandSession {
 
     if (gen != _generation) {
       await _discard(link);
-      return (_interrupted, false);
+      return (result: _interrupted, retry: false, wentSilent: false);
     }
     if (failure == null && !link.isCommsReady) {
       failure = BandFailure.unreachable;
@@ -134,9 +194,16 @@ class BandSession {
           !threw &&
           (failure == BandFailure.unreachable ||
               failure == BandFailure.protocol);
-      return (BandConnectFailed(failure), retry);
+      return (
+        result: BandConnectFailed(
+          failure,
+          strapInRange: link.strapAnswered && !link.wentSilent,
+        ),
+        retry: retry,
+        wentSilent: link.wentSilent,
+      );
     }
-    return (BandConnected(link), false);
+    return (result: BandConnected(link), retry: false, wentSilent: false);
   }
 
   /// Disconnects [link] only; the current link may already be a newer one.

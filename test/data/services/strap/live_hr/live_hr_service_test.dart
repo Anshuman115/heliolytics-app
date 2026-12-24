@@ -17,6 +17,8 @@ class _MockBandLink extends Mock implements BandLink {}
 void main() {
   setUpAll(() {
     registerFallbackValue(() {});
+    registerFallbackValue(() async => const Stream<int>.empty());
+    registerFallbackValue(() async {});
   });
 
   late _MockBandSessionService band;
@@ -32,6 +34,13 @@ void main() {
     bpm = StreamController<int>.broadcast();
     lost = null;
     _stubLease(lease, link, bpm);
+    when(() => band.inTurn<Stream<int>>(any())).thenAnswer(
+      (call) =>
+          (call.positionalArguments.first as Future<Stream<int>> Function())(),
+    );
+    when(() => band.inTurn<void>(any())).thenAnswer(
+      (call) => (call.positionalArguments.first as Future<void> Function())(),
+    );
     when(() => band.open(BandSessionOp.liveHr)).thenAnswer((_) async => lease);
     when(() => lease.onLost(any())).thenAnswer((invocation) {
       lost = invocation.positionalArguments.first as void Function();
@@ -382,6 +391,23 @@ void main() {
 
       async.elapse(const Duration(seconds: 30));
       verifyNever(() => link.stopLiveHeartRate());
+    });
+  });
+
+  test('Start live restarts a run that went stale', () {
+    fakeAsync((async) {
+      final service = _newService(band, async);
+      _start(service, async);
+      bpm.add(72);
+      async.flushMicrotasks();
+      async.elapse(const Duration(seconds: 10));
+      expect(service.state.value.isStale, isTrue);
+
+      _start(service, async);
+
+      expect(service.state.value.phase, LiveHrPhase.waiting);
+      verify(() => lease.release()).called(1);
+      verify(() => band.open(BandSessionOp.liveHr)).called(2);
     });
   });
 }

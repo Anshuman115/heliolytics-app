@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 import 'package:flutter/rendering.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
@@ -23,7 +24,10 @@ class NightHero extends StatelessWidget {
   static const double _valueBoxHeight = 86;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Obx(() => _card(context));
+
+  /// The Rx reads sit inside this Obx, so a late reply redraws the card.
+  Widget _card(BuildContext context) {
     final colors = context.td;
     final note = controller.note;
     return NightCard(

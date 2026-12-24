@@ -29,6 +29,8 @@ import 'package:heliolytics/data/services/health/trends_service.dart';
 import 'package:heliolytics/data/services/profile/profile_service.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/modules/day/controllers/day_controller.dart';
+import 'package:heliolytics/data/services/sync/sync_run.dart';
+import '../../../support/sync_runs_mock.dart';
 import '../../../support/test_server.dart';
 import '../../../support/display_prefs.dart';
 
@@ -73,6 +75,7 @@ class _Mocks {
   final _MockAuthStorage authStorage = _MockAuthStorage();
   final _MockNotes notesService = _MockNotes();
   final _MockSleep sleepService = _MockSleep();
+  final SyncRunsMock sync = SyncRunsMock();
 
   void stub({
     required String dayKey,
@@ -141,6 +144,7 @@ class _Mocks {
       auth: authStorage,
       notes: notesService,
       sleep: sleepService,
+      sync: sync,
       trends: TrendsService(
         dailyMetrics: metrics,
         series: series,
@@ -481,121 +485,123 @@ void main() {
       expect(controller.loadChip, isNull);
     });
 
-    test('a suggestion attaches only to the exact auto row on its day', () async {
-      const autoId = 'u1733015100';
-      const keptId = 'u1733000001';
-      final mocks = _Mocks();
-      mocks.stub(
-        dayKey: _today,
-        days: _days(_today),
-        dayActivities: [
-          _activity(
-            id: keptId,
-            kind: ActivityKind.workout,
-            startedAt: DateTime.utc(2026, 11, 30, 5, 10),
-            durationSec: 1800,
-            sportName: 'Walking',
-            sportType: 3,
-          ),
-          _activity(
-            id: autoId,
-            kind: ActivityKind.auto,
-            startedAt: DateTime.utc(2026, 11, 30, 12, 35),
-            durationSec: 2112,
-            sportName: 'Walking',
-            sportType: 3,
-          ),
-        ],
-        suggestions: [
-          WorkoutSuggestion(
-            id: autoId,
-            start: DateTime.utc(2026, 11, 30, 12, 35),
-            end: DateTime.utc(2026, 11, 30, 13, 10),
-          ),
-          WorkoutSuggestion(
-            id: keptId,
-            start: DateTime.utc(2026, 11, 30, 5, 10),
-            end: DateTime.utc(2026, 11, 30, 5, 40),
-          ),
-          WorkoutSuggestion(
-            id: autoId,
-            start: DateTime.utc(2026, 11, 29, 7, 5),
-            end: DateTime.utc(2026, 11, 29, 7, 40),
-          ),
-        ],
-      );
-      final controller = mocks.controller(dayKey: _today);
-      await controller.load();
+    test(
+      'a suggestion attaches only to the exact auto row on its day',
+      () async {
+        const autoId = 'u1733015100';
+        const keptId = 'u1733000001';
+        final mocks = _Mocks();
+        mocks.stub(
+          dayKey: _today,
+          days: _days(_today),
+          dayActivities: [
+            _activity(
+              id: keptId,
+              kind: ActivityKind.workout,
+              startedAt: DateTime.utc(2026, 11, 30, 5, 10),
+              durationSec: 1800,
+              sportName: 'Walking',
+              sportType: 3,
+            ),
+            _activity(
+              id: autoId,
+              kind: ActivityKind.auto,
+              startedAt: DateTime.utc(2026, 11, 30, 12, 35),
+              durationSec: 2112,
+              sportName: 'Walking',
+              sportType: 3,
+            ),
+          ],
+          suggestions: [
+            WorkoutSuggestion(
+              id: autoId,
+              start: DateTime.utc(2026, 11, 30, 12, 35),
+              end: DateTime.utc(2026, 11, 30, 13, 10),
+            ),
+            WorkoutSuggestion(
+              id: keptId,
+              start: DateTime.utc(2026, 11, 30, 5, 10),
+              end: DateTime.utc(2026, 11, 30, 5, 40),
+            ),
+            WorkoutSuggestion(
+              id: autoId,
+              start: DateTime.utc(2026, 11, 29, 7, 5),
+              end: DateTime.utc(2026, 11, 29, 7, 40),
+            ),
+          ],
+        );
+        final controller = mocks.controller(dayKey: _today);
+        await controller.load();
 
-      final rows = controller.activityRows;
-      expect(rows[0].suggestion, isNull);
-      expect(rows[1].suggestion?.id, autoId);
-      expect(controller.suggestionsById.keys, contains(autoId));
-      expect(controller.suggestionsById.keys, contains(keptId));
-    });
+        final rows = controller.activityRows;
+        expect(rows[0].suggestion, isNull);
+        expect(rows[1].suggestion?.id, autoId);
+        expect(controller.suggestionsById.keys, contains(autoId));
+        expect(controller.suggestionsById.keys, contains(keptId));
+      },
+    );
 
-    test('an activity refresh keeps the period and updates both reads', () async {
-      const autoId = 'u1733015100';
-      final mocks = _Mocks();
-      mocks.stub(
-        dayKey: _today,
-        days: _days(_today),
-        dayActivities: [
-          _activity(
-            kind: ActivityKind.auto,
-            startedAt: DateTime.utc(2026, 11, 30, 12, 35),
-            durationSec: 2112,
-            sportName: 'Walking',
-            sportType: 3,
+    test(
+      'an activity refresh keeps the period and updates both reads',
+      () async {
+        const autoId = 'u1733015100';
+        final mocks = _Mocks();
+        mocks.stub(
+          dayKey: _today,
+          days: _days(_today),
+          dayActivities: [
+            _activity(
+              kind: ActivityKind.auto,
+              startedAt: DateTime.utc(2026, 11, 30, 12, 35),
+              durationSec: 2112,
+              sportName: 'Walking',
+              sportType: 3,
+            ),
+          ],
+        );
+        final controller = mocks.controller(dayKey: _today);
+        await controller.load();
+        expect(controller.period.value, TrendPeriod.week);
+        final status = controller.status.value;
+
+        when(() => mocks.activitiesService.fetchDay(_today)).thenAnswer(
+          (_) async => [
+            _activity(
+              id: autoId,
+              kind: ActivityKind.auto,
+              startedAt: DateTime.utc(2026, 11, 30, 12, 35),
+              durationSec: 2112,
+              sportName: 'Walking',
+              sportType: 3,
+            ),
+          ],
+        );
+        when(() => mocks.activitiesService.fetchSuggestions()).thenAnswer(
+          (_) async => [
+            WorkoutSuggestion(
+              id: autoId,
+              start: DateTime.utc(2026, 11, 30, 12, 35),
+              end: DateTime.utc(2026, 11, 30, 13, 10),
+            ),
+          ],
+        );
+
+        await controller.refreshActivities();
+
+        expect(controller.status.value, status);
+        expect(controller.period.value, TrendPeriod.week);
+        expect(controller.activityRows.single.suggestion?.id, autoId);
+        expect(controller.history, isNotEmpty);
+        verify(() => mocks.activitiesService.fetchDay(_today)).called(2);
+        verify(() => mocks.activitiesService.fetchSuggestions()).called(2);
+        verify(
+          () => mocks.metrics.fetchRange(
+            from: shiftDayKey(_today, -30),
+            to: _today,
           ),
-        ],
-      );
-      final controller = mocks.controller(dayKey: _today);
-      await controller.load();
-      expect(controller.period.value, TrendPeriod.week);
-      final status = controller.status.value;
-
-      when(
-        () => mocks.activitiesService.fetchDay(_today),
-      ).thenAnswer(
-        (_) async => [
-          _activity(
-            id: autoId,
-            kind: ActivityKind.auto,
-            startedAt: DateTime.utc(2026, 11, 30, 12, 35),
-            durationSec: 2112,
-            sportName: 'Walking',
-            sportType: 3,
-          ),
-        ],
-      );
-      when(
-        () => mocks.activitiesService.fetchSuggestions(),
-      ).thenAnswer(
-        (_) async => [
-          WorkoutSuggestion(
-            id: autoId,
-            start: DateTime.utc(2026, 11, 30, 12, 35),
-            end: DateTime.utc(2026, 11, 30, 13, 10),
-          ),
-        ],
-      );
-
-      await controller.refreshActivities();
-
-      expect(controller.status.value, status);
-      expect(controller.period.value, TrendPeriod.week);
-      expect(controller.activityRows.single.suggestion?.id, autoId);
-      expect(controller.history, isNotEmpty);
-      verify(() => mocks.activitiesService.fetchDay(_today)).called(2);
-      verify(() => mocks.activitiesService.fetchSuggestions()).called(2);
-      verify(
-        () => mocks.metrics.fetchRange(
-          from: shiftDayKey(_today, -30),
-          to: _today,
-        ),
-      ).called(2);
-    });
+        ).called(2);
+      },
+    );
 
     test('an activity refresh rereads the day and its history', () async {
       final mocks = _Mocks();
@@ -610,12 +616,8 @@ void main() {
           to: _today,
         ),
       ).thenAnswer(
-        (_) async => _days(
-          _today,
-          selectedLoad: 16.8,
-          kcal: 2700,
-          previousLoad: 10.0,
-        ),
+        (_) async =>
+            _days(_today, selectedLoad: 16.8, kcal: 2700, previousLoad: 10.0),
       );
 
       await controller.refreshActivities();
@@ -651,7 +653,10 @@ void main() {
 
       expect(controller.day.value?.trainingLoad, 12.4);
       expect(controller.history.length, beforeHistory.length);
-      expect(controller.history.first.trainingLoad, beforeHistory.first.trainingLoad);
+      expect(
+        controller.history.first.trainingLoad,
+        beforeHistory.first.trainingLoad,
+      );
       expect(controller.status.value, LoadStatus.ready);
     });
 
@@ -781,18 +786,11 @@ void main() {
         dayCalls++;
         if (dayCalls == 1) return loadDays.future;
         return Future<List<DayMetric>>.value(
-          _days(
-            _today,
-            selectedLoad: 18.0,
-            kcal: 2900,
-            previousLoad: 11.0,
-          ),
+          _days(_today, selectedLoad: 18.0, kcal: 2900, previousLoad: 11.0),
         );
       });
       var activityCalls = 0;
-      when(
-        () => mocks.activitiesService.fetchDay(_today),
-      ).thenAnswer((_) {
+      when(() => mocks.activitiesService.fetchDay(_today)).thenAnswer((_) {
         activityCalls++;
         if (activityCalls == 1) return loadActivities.future;
         return Future<List<ActivityMetric>>.value([
@@ -807,9 +805,7 @@ void main() {
         ]);
       });
       var suggestionCalls = 0;
-      when(
-        () => mocks.activitiesService.fetchSuggestions(),
-      ).thenAnswer((_) {
+      when(() => mocks.activitiesService.fetchSuggestions()).thenAnswer((_) {
         suggestionCalls++;
         if (suggestionCalls == 1) return loadSuggestions.future;
         return Future<List<WorkoutSuggestion>>.value([
@@ -1320,6 +1316,7 @@ void main() {
         auth: mocks.authStorage,
         notes: mocks.notesService,
         sleep: mocks.sleepService,
+        sync: mocks.sync,
         trends: TrendsService(
           dailyMetrics: demoMetrics,
           series: demoSeries,
@@ -1342,6 +1339,79 @@ void main() {
       expect(controller.activityRows.first.kind, ActivityKind.workout);
       expect(controller.activityRows.first.timeText, '7:10');
       expect(controller.activityRows.first.durationText, '42:18');
+    });
+  });
+
+  group('a sync run', () {
+    Future<(_Mocks, DayController)> drawn() async {
+      final mocks = _Mocks()
+        ..stub(dayKey: _today, days: _days(_today, selectedLoad: null));
+      final controller = mocks.controller(dayKey: _today, now: _now)..onInit();
+      addTearDown(controller.onClose);
+      await pumpEventQueue();
+      return (mocks, controller);
+    }
+
+    test('that uploads reads the day again without a loading state', () async {
+      final (mocks, controller) = await drawn();
+      mocks.stub(
+        dayKey: _today,
+        days: _days(_today),
+        heartRate: _zoneHeartRate(),
+      );
+      final seen = <LoadStatus>[];
+      final watching = ever<LoadStatus>(controller.status, seen.add);
+      addTearDown(watching.dispose);
+
+      mocks.sync.end(const SyncAccepted());
+      await pumpEventQueue();
+
+      expect(controller.loadText, '12.4');
+      expect(controller.zonesLowText, '1h 24m');
+      expect(seen, isEmpty);
+    });
+
+    test('that fails reads nothing', () async {
+      final (mocks, controller) = await drawn();
+      clearInteractions(mocks.metrics);
+
+      mocks.sync.end(const SyncFailed('Stopped'));
+      await pumpEventQueue();
+
+      verifyNever(
+        () => mocks.metrics.fetchRange(
+          from: any(named: 'from'),
+          to: any(named: 'to'),
+        ),
+      );
+      expect(controller.loadText, isNull);
+    });
+
+    test('an older load cannot replace the read after it', () async {
+      final mocks = _Mocks()
+        ..stub(dayKey: _today, days: _days(_today, selectedLoad: 3));
+      final older = Completer<List<DayMetric>>();
+      when(
+        () => mocks.metrics.fetchRange(
+          from: shiftDayKey(_today, -30),
+          to: _today,
+        ),
+      ).thenAnswer((_) => older.future);
+      final controller = mocks.controller(dayKey: _today, now: _now)..onInit();
+      addTearDown(controller.onClose);
+
+      when(
+        () => mocks.metrics.fetchRange(
+          from: shiftDayKey(_today, -30),
+          to: _today,
+        ),
+      ).thenAnswer((_) async => _days(_today));
+      mocks.sync.end(const SyncAccepted());
+      await pumpEventQueue();
+      older.complete(_days(_today, selectedLoad: 3));
+      await pumpEventQueue();
+
+      expect(controller.loadText, '12.4');
     });
   });
 }

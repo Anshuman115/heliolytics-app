@@ -44,6 +44,19 @@ NotesService _stubNotes([DayNotes? dayNotes]) {
 void main() {
   setUpAll(() => registerFallbackValue(TrendPeriod.day));
 
+  test('the hr link a nudge sends opens heart rate', () async {
+    final controller = TrendsController(
+      _MockTrendsService(),
+      notes: _stubNotes(),
+      dayKeys: fixedToday(_dayKey),
+    );
+
+    await controller.openLink(metricId: 'hr', dayKey: _dayKey);
+
+    expect(controller.unknownMetric.value, isFalse);
+    expect(controller.metric.value, TrendsMetric.heartRate);
+  });
+
   group('TrendsController initial metric', () {
     test('a null name keeps Recovery and loads it', () {
       final service = _MockTrendsService();
@@ -514,6 +527,29 @@ void main() {
   });
 
   group('TrendsController stress', () {
+    test('draws a fractional day average as a whole number', () async {
+      final service = _MockTrendsService();
+      when(() => service.stressDay(any())).thenAnswer(
+        (_) async => const StressDaySummary(
+          dayKey: _dayKey,
+          average: 32.4,
+          hours: [],
+          halfHours: [],
+          wholeDay: StressZoneBreakdown.empty(),
+          duringSleep: StressZoneBreakdown.empty(),
+        ),
+      );
+      final controller = TrendsController(
+        service,
+        notes: _stubNotes(),
+        dayKeys: fixedToday(_dayKey),
+      );
+
+      await controller.selectMetric(TrendsMetric.stress);
+
+      expect(controller.stressValueText, '32');
+    });
+
     test('reports the day state with both zone splits', () async {
       final service = _MockTrendsService();
       when(
@@ -728,7 +764,7 @@ void main() {
       expect(controller.loadZones4to5Text, '0h 18m');
     });
 
-    test('reports W, M and 6M and counts a null day as easy', () async {
+    test('reports W, M and 6M and leaves a day with no load out', () async {
       final service = _MockTrendsService();
       when(() => service.loadDay(any())).thenAnswer((_) async => _loadDay());
       when(
@@ -753,10 +789,10 @@ void main() {
       expect(controller.loadRangeTodayText, '12.4');
       expect(controller.loadRangeHardText, '2');
       expect(controller.loadRangeSteadyText, '1');
-      expect(controller.loadRangeEasyText, '4');
+      expect(controller.loadRangeEasyText, '2');
       expect(controller.bandCounts.good, 2);
       expect(controller.dots, hasLength(7));
-      expect(controller.dots.first, TrendBand.low);
+      expect(controller.dots.first, isNull);
       expect(controller.dots[1], TrendBand.good);
       expect(controller.loadTrend.value!.dailyValues.first, isNull);
 
@@ -767,9 +803,9 @@ void main() {
 
       await controller.selectPeriod(TrendPeriod.sixMonths);
       expect(controller.screenState, TrendsScreenState.loadSixMonths);
-      expect(controller.bandCounts.low, 180);
+      expect(controller.bandCounts.low, 0);
       expect(controller.dots, hasLength(12));
-      expect(controller.dots.every((band) => band == TrendBand.low), isTrue);
+      expect(controller.dots.every((band) => band == null), isTrue);
     });
   });
 
@@ -890,7 +926,7 @@ void main() {
     });
 
     test(
-      'every range other than Day is disabled and fetches nothing',
+      'every range other than Day is disabled and keeps the day value',
       () async {
         final service = _MockTrendsService();
         when(
@@ -913,7 +949,7 @@ void main() {
           expect(controller.screenState, TrendsScreenState.avgHrDisabled);
         }
 
-        verify(() => service.avgHrDay(_dayKey)).called(1);
+        verify(() => service.avgHrDay(_dayKey)).called(4);
         expect(controller.avgHrValueText, '68');
       },
     );
@@ -943,7 +979,7 @@ void main() {
     });
 
     test(
-      'every range other than Day is disabled and fetches nothing',
+      'every range other than Day is disabled and keeps the day value',
       () async {
         final service = _MockTrendsService();
         when(
@@ -966,7 +1002,7 @@ void main() {
           expect(controller.screenState, TrendsScreenState.efficiencyDisabled);
         }
 
-        verify(() => service.efficiencyDay(_dayKey)).called(1);
+        verify(() => service.efficiencyDay(_dayKey)).called(4);
         expect(controller.efficiencyValueText, '95');
       },
     );

@@ -65,24 +65,30 @@ void main() {
     expect(tester.getSize(find.byType(TdToast)).height, 40);
   });
 
-  testWidgets('the icon colour can be overridden', (tester) async {
-    const ink = Color(0xFF556611);
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: tdTheme(TdMode.light, TdDayState.on),
-        home: const Center(
-          child: SizedBox(
-            width: 328,
-            child: TdToast(
-              icon: TdIcons.check,
-              label: 'API settings saved.',
-              iconColor: ink,
+  testWidgets('the icon can be read in every theme', (tester) async {
+    for (final mode in TdMode.values) {
+      for (final state in TdDayState.values) {
+        await tester.pumpWidget(
+          MaterialApp(
+            key: ValueKey((mode, state)),
+            home: themed(
+              mode,
+              state,
+              const TdToast(icon: TdIcons.check, label: 'Saved'),
             ),
           ),
-        ),
-      ),
-    );
+        );
 
-    expect(tester.widget<Icon>(find.byIcon(TdIcons.check)).color, ink);
+        final icon = tester.widget<Icon>(find.byIcon(TdIcons.check)).color!;
+        final surface = TdColors.of(mode, state).ink;
+        final light = [icon.computeLuminance(), surface.computeLuminance()]
+          ..sort();
+        expect(
+          (light.last + 0.05) / (light.first + 0.05),
+          greaterThan(3),
+          reason: '$mode $state',
+        );
+      }
+    }
   });
 }

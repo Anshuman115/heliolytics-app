@@ -1,12 +1,20 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+import 'package:mocktail/mocktail.dart';
 
+import 'package:heliolytics/core/theme/td_theme.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
+import 'package:heliolytics/data/models/sport.dart';
+import 'package:heliolytics/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/modules/workouts/controllers/ready_controller.dart';
 import 'package:heliolytics/modules/workouts/views/ready_view.dart';
+import 'package:heliolytics/routes/app_routes.dart';
 
 import '../../../core/support/component_harness.dart';
 import '../../../support/getx_test_helpers.dart';
@@ -87,6 +95,24 @@ void main() {
       expect(find.text('Start anyway'), findsOneWidget);
     });
 
+    testWidgets('a strap still linking says so, not that there is none', (
+      tester,
+    ) async {
+      final fixture = ReadyScreenFixture.strapNotConnected();
+      final linked = Completer<void>();
+      when(
+        () => fixture.harness.liveHr.startMonitoring(),
+      ).thenAnswer((_) => linked.future);
+      await _pump(tester, fixture, mode: mode);
+
+      expect(find.text('No strap'), findsNothing);
+      expect(find.text('Connecting…'), findsNWidgets(2));
+
+      linked.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('No strap'), findsOneWidget);
+    });
+
     testWidgets('loading keeps Start ready', (tester) async {
       await _pump(tester, ReadyScreenFixture.loading(), mode: mode);
 
@@ -137,5 +163,80 @@ void main() {
 
     expect(find.text('Distance from your steps'), findsOneWidget);
     expect(find.text('Start treadmill run'), findsOneWidget);
+  });
+
+  testWidgets('the sport picked in the chooser replaces the one shown', (
+    tester,
+  ) async {
+    final fixture = ReadyScreenFixture.run()..put();
+    addTearDown(resetGetx);
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: tdTheme(TdMode.light, TdDayState.on),
+        initialRoute: Routes.workoutReady,
+        getPages: [
+          GetPage<void>(
+            name: Routes.workoutReady,
+            page: () => const ReadyView(),
+          ),
+          GetPage<void>(
+            name: Routes.workoutSportChooser,
+            page: () => TextButton(
+              onPressed: () => Get.back<Sport>(result: sportById('badminton')),
+              child: const Text('pick'),
+            ),
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Run'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('pick'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Badminton'), findsOneWidget);
+    expect(find.text('Just play'), findsOneWidget);
+    expect(find.text('Start badminton'), findsOneWidget);
+    // The last run's distance does not stay on a badminton page.
+    expect(find.text('6.9 km'), findsNothing);
+    verify(() => fixture.harness.storage.read('badminton')).called(1);
+  });
+
+  testWidgets('Connect shows Connecting, then why it failed', (tester) async {
+    final fixture = ReadyScreenFixture.strapNotConnected();
+    await _pump(tester, fixture);
+    final reply = Completer<void>();
+    when(
+      () => fixture.harness.liveHr.startMonitoring(),
+    ).thenAnswer((_) => reply.future);
+
+    await tester.tap(find.text('Connect'));
+    await tester.pump();
+    expect(find.text('Connecting\u2026'), findsNWidgets(2));
+
+    fixture.harness.liveHr.state.value = const LiveHrState(
+      errorMessage: 'Bluetooth is off. Turn it on to connect to your strap.',
+    );
+    reply.complete();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Bluetooth is off'), findsOneWidget);
+    expect(find.text('Connect'), findsOneWidget);
+  });
+
+  testWidgets('coming back with location allowed clears the banner', (
+    tester,
+  ) async {
+    final fixture = ReadyScreenFixture.locationOff();
+    await _pump(tester, fixture);
+    expect(find.text('Turn on'), findsOneWidget);
+
+    fixture.harness.locationAllowed = true;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Turn on'), findsNothing);
   });
 }

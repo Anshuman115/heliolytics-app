@@ -1,5 +1,6 @@
 // ignore_for_file: deprecated_member_use
 
+import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -46,6 +47,7 @@ Future<ManageStrapController> _pump(
 
 Future<void> _tap(WidgetTester tester, String text) async {
   await tester.ensureVisible(find.text(text).first);
+  await tester.pump();
   await tester.tap(find.text(text).first);
   await tester.pump();
   await tester.pump();
@@ -392,7 +394,7 @@ void main() {
 
       await _tap(tester, 'Scan');
 
-      expect(harness.scanStarts, 1);
+      expect(harness.connects, 1);
     });
   });
 
@@ -547,7 +549,9 @@ void main() {
 
   group('pair another', () {
     testWidgets('lists straps found and pairs one once', (tester) async {
-      final harness = ManageStrapHarness()..pairGate = Completer<void>();
+      final harness = ManageStrapHarness()
+        ..pairGate = Completer<void>()
+        ..scanGate = Completer<void>();
       await _pump(tester, harness);
       await _tap(tester, 'Pair another');
       harness.scanHits.add(const [
@@ -581,7 +585,7 @@ void main() {
     });
 
     testWidgets('Stop scanning closes the sheet', (tester) async {
-      final harness = ManageStrapHarness();
+      final harness = ManageStrapHarness()..scanGate = Completer<void>();
       await _pump(tester, harness);
       await _tap(tester, 'Pair another');
 
@@ -597,5 +601,60 @@ void main() {
     await _pump(tester, ManageStrapHarness(), mode: TdMode.dark);
 
     expect(find.text('Helio strap'), findsOneWidget);
+  });
+
+  testWidgets('a failed connect names the cause on the banner', (tester) async {
+    final harness = ManageStrapHarness(connected: false);
+    when(
+      () => harness.band.open(any()),
+    ).thenThrow(const BandUnavailable('Turn Bluetooth on'));
+    await _pump(tester, harness);
+
+    await _tap(tester, 'Scan');
+
+    expect(find.text('Turn Bluetooth on'), findsOneWidget);
+  });
+
+  testWidgets('a strap out of range can still be forgotten', (tester) async {
+    await _pump(tester, ManageStrapHarness(connected: false));
+
+    await _tap(tester, 'Forget');
+
+    expect(find.text('Forget strap?'), findsOneWidget);
+  });
+
+  testWidgets('pairing lists only straps and offers a new scan', (
+    tester,
+  ) async {
+    final harness = ManageStrapHarness()..scanGate = Completer<void>();
+    await _pump(tester, harness);
+    await _tap(tester, 'Pair another');
+    harness.scanHits.add(const [
+      BandScanHit(id: 'EE:FF', name: 'Galaxy Watch', rssi: -50),
+    ]);
+    await tester.pump();
+    harness.scanGate!.complete();
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Galaxy Watch'), findsNothing);
+    expect(find.text('No straps found.'), findsOneWidget);
+    await _tap(tester, 'Scan again');
+    expect(harness.scanStarts, 2);
+  });
+
+  testWidgets('a failed forget says so and keeps the sheet', (tester) async {
+    await _pump(tester, ManageStrapHarness(forgetFails: true));
+    await _tap(tester, 'Forget');
+
+    await tester.tap(find.text('Forget').last);
+    await tester.pump();
+    await tester.pump();
+
+    expect(
+      find.text("Couldn't forget the strap. Try again."),
+      findsOneWidget,
+    );
+    expect(find.text('Forget strap?'), findsOneWidget);
   });
 }

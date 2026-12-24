@@ -1,5 +1,6 @@
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/ist_time.dart';
+import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/core/utils/hr_zones.dart';
 import 'package:heliolytics/core/utils/sample_window.dart';
 import 'package:heliolytics/core/utils/sleep_thresholds.dart';
@@ -24,7 +25,8 @@ import 'package:heliolytics/data/services/health/sleep_service.dart';
 /// the day and range values, compact series for stress readings, sleep days
 /// for the stage timeline, heart rate for the load zones and activities for
 /// the calories rows. Nothing falls back to a fixture; a failed route is
-/// reported to the screen as an error.
+/// reported to the screen as an error, except where a method says one of its
+/// secondary reads stays empty.
 class TrendsService {
   TrendsService({
     required DailyMetricsService dailyMetrics,
@@ -332,20 +334,27 @@ class TrendsService {
   }
 
   /// The Sleep day and Stages partial frames.
+  ///
+  /// Only the night's sleep read can fail it. A failed daily-metrics range
+  /// leaves the comparisons empty, and a failed stress series leaves the
+  /// sleep stress empty.
   Future<SleepDaySummary> sleepDay(String dayKey) async {
-    final previousKey = shiftDayKey(dayKey, -1);
-    final daysFuture = _dailyMetrics.fetchRange(
-      from: shiftDayKey(dayKey, -priorDays),
-      to: dayKey,
+    final daysFuture = _orEmpty(
+      _dailyMetrics.fetchRange(
+        from: shiftDayKey(dayKey, -priorDays),
+        to: dayKey,
+      ),
+      'Sleep day daily metrics',
     );
     final sleepFuture = _sleep.fetchDay(dayKey);
-    final previousSeriesFuture = _series.fetchSeriesForDay(previousKey);
-    final seriesFuture = _series.fetchSeriesForDay(dayKey);
+    final stressFuture = _orEmpty(
+      _stressAround(dayKey),
+      'Sleep day stress series',
+    );
 
-    final days = await daysFuture;
     final sleepDay = await sleepFuture;
-    final previousSamples = _stressOnly(await previousSeriesFuture);
-    final samples = _stressOnly(await seriesFuture);
+    final days = await daysFuture;
+    final stress = await stressFuture;
 
     final day = _findDay(days, dayKey);
     final main = sleepDay?.main;
@@ -384,7 +393,7 @@ class TrendsService {
       stagesTruncated: truncated,
       stages: stages,
       sleepStress: StressZoneBreakdown.fromSamples(
-        _samplesInSessions([...previousSamples, ...samples], sessions),
+        _samplesInSessions(stress, sessions),
       ),
       vsPrior30AsleepMins: totalMins != null && priorAsleep != null
           ? (totalMins - priorAsleep).round()
@@ -617,8 +626,10 @@ class TrendsService {
   /// The Load day frame: the served load, its 30-day mean, the day's steps and
   /// the heart-rate zones it spent time in.
   ///
-  /// A null load means no training and counts as 0. The zone split uses the
-  /// app's usual five zones from the day's minute heart rate.
+  /// The server gives a rest day a number, so a null load means the strap was
+  /// not worn long enough to know: it is left out of the mean, never read as 0.
+  /// The zone split uses the app's usual five zones from the day's minute heart
+  /// rate.
   Future<LoadDaySummary> loadDay(String dayKey) async {
     final from = shiftDayKey(dayKey, 1 - priorDays);
     final daysFuture = _dailyMetrics.fetchRange(from: from, to: dayKey);
@@ -627,8 +638,10 @@ class TrendsService {
     final heartRate = await heartRateFuture;
     final day = _findDay(days, dayKey);
 
-    final value = day?.trainingLoad ?? 0;
-    final baseline = _mean([for (final entry in days) entry.trainingLoad ?? 0]);
+    final value = day?.trainingLoad;
+    final baseline = _mean(
+      days.map((entry) => entry.trainingLoad).whereType<double>(),
+    );
     final zones = heartRate.isEmpty ? null : computeHrZones(heartRate);
 
     return LoadDaySummary(
@@ -636,7 +649,7 @@ class TrendsService {
         dayKey: dayKey,
         value: value,
         baseline: baseline,
-        delta: baseline == null ? null : value - baseline,
+        delta: value == null || baseline == null ? null : value - baseline,
       ),
       steps: day?.steps,
       zones1to3Sec: zones == null ? null : _zoneSeconds(zones, 1, 3),
@@ -651,8 +664,7 @@ class TrendsService {
   }) => _metricTrend(
     dayKey: dayKey,
     period: period,
-    valueOf: (day) => day?.trainingLoad ?? 0,
-    dailyValueOf: (day) => day?.trainingLoad,
+    valueOf: (day) => day?.trainingLoad,
   );
 
   /// The Calories day frame: the served workout calories, its 30-day mean, the
@@ -821,6 +833,28 @@ class TrendsService {
       ),
       chip: chipOf?.call(day),
     );
+  }
+
+  /// [read], or an empty list with the failure logged, for a part of a page
+  /// that must not fail the rest.
+  Future<List<T>> _orEmpty<T>(Future<List<T>> read, String what) async {
+    try {
+      return await read;
+    } catch (error) {
+      AppLogger.instance.log('$what failed', tag: 'trends', error: error);
+      return <T>[];
+    }
+  }
+
+  /// The stress readings of [dayKey] and the day before, which a night spans.
+  /// Either failed series fails both, so no breakdown is built from half a
+  /// night.
+  Future<List<HealthSample>> _stressAround(String dayKey) async {
+    final series = await Future.wait([
+      _series.fetchSeriesForDay(shiftDayKey(dayKey, -1)),
+      _series.fetchSeriesForDay(dayKey),
+    ]);
+    return _stressOnly([...series.first, ...series.last]);
   }
 
   int _zoneSeconds(HrZoneBreakdown zones, int first, int last) {

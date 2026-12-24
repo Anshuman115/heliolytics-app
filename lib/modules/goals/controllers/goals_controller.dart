@@ -171,13 +171,15 @@ class GoalsController extends GetxController {
     return value == null || limit == null || limit.allows(value);
   });
 
-  /// True while the goals can be changed: read, and not the saved copy.
-  bool get editable => status.value == LoadStatus.ready && !offline.value;
+  /// True while the goals can be changed: read, not the saved copy, and no
+  /// save running.
+  bool get editable =>
+      status.value == LoadStatus.ready && !offline.value && !saving.value;
 
   /// True when Save may send the draft. The server stores all five goals at
   /// once, so every row needs a number; a shown suggestion counts and is
   /// saved with the rest.
-  bool get canSave => editable && !saving.value && unset.isEmpty && inRange;
+  bool get canSave => editable && unset.isEmpty && inRange;
 
   /// The slider's step for [kind]; one before the read lands.
   int stepOf(GoalKind kind) => limit(kind)?.step ?? 1;

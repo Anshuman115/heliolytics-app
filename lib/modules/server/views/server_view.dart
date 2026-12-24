@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
@@ -19,6 +20,11 @@ import 'package:heliolytics/routes/app_routes.dart';
 /// Setup, first step: the address of the owner's server.
 class ServerUrlView extends GetView<ServerController> {
   const ServerUrlView({super.key});
+
+  static final Uri _guide = Uri.https(
+    'heliolytics.anshuman115.in',
+    '/self-hosting/',
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -52,8 +58,12 @@ class ServerUrlView extends GetView<ServerController> {
             disabled: empty,
             onPressed: controller.submitAddress,
           ),
-          footer: const SetupCaption(
-            'No server yet? See heliolytics.anshuman115.in',
+          footer: TdTap(
+            onTap: () =>
+                launchUrl(_guide, mode: LaunchMode.externalApplication),
+            child: const SetupCaption(
+              'No server yet? See heliolytics.anshuman115.in',
+            ),
           ),
         ),
       );

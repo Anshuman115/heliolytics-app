@@ -7,6 +7,7 @@ import 'package:heliolytics/core/utils/unit_formatters.dart';
 
 /// The words the You screen puts around its numbers.
 abstract final class YouCopy {
+  static const String editProfile = 'Edit profile';
   static const String title = 'You';
   static const String percent = '%';
   static const String empty = '\u2014';
@@ -82,6 +83,7 @@ abstract final class YouCopy {
   static const String setupRequired = 'Setup required';
   static const String off = 'Off';
   static const String disconnected = 'Disconnected';
+  static const String paused = 'Paused';
   static const String required = 'Required';
   static const String saved = 'Saved';
 

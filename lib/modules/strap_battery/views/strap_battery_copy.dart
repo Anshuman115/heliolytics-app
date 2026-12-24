@@ -8,6 +8,10 @@ import 'package:heliolytics/modules/strap_battery/controllers/strap_battery_cont
 
 /// The words the Battery page puts around its numbers.
 abstract final class StrapBatteryCopy {
+  static const String retrying = 'Retrying…';
+  static const String connecting = 'Connecting…';
+  static const String reading = 'Reading…';
+  static const String snoozeFailed = "Couldn't snooze. Try again.";
   static const String title = 'Battery';
   static const String batteryCaps = 'BATTERY';
   static const String percent = '%';

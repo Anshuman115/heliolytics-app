@@ -357,12 +357,12 @@ class AllMetricsController extends GetxController {
       AllMetricId.floors => _int(day.floors?.total),
       AllMetricId.onYourFeet => _onYourFeet(day.onYourFeet?.totals?.onFeetMin),
       AllMetricId.heartRate => _int(latestHr),
-      AllMetricId.restingHr => _decimal(day.day?.restingHr),
-      AllMetricId.hrv => _decimal(day.day?.hrvRmssd),
+      AllMetricId.restingHr => _int(day.day?.restingHr?.round()),
+      AllMetricId.hrv => _int(day.day?.hrvRmssd?.round()),
       AllMetricId.spo2 => _decimal(day.day?.spo2Avg),
       AllMetricId.skinTemp => _signed(day.day?.skinTempDeviationC),
       AllMetricId.breath => _decimal(day.day?.respRate),
-      AllMetricId.stress => _decimal(day.day?.stressAvg),
+      AllMetricId.stress => _int(day.day?.stressAvg?.round()),
     };
   }
 
@@ -386,8 +386,7 @@ class AllMetricsController extends GetxController {
       AllMetricId.activeMinutes => _activeMinutes(day)?.toDouble(),
       AllMetricId.distance => distanceM == null ? null : distanceM / 1000,
       AllMetricId.floors => day.floors?.total?.toDouble(),
-      AllMetricId.onYourFeet =>
-        day.onYourFeet?.totals?.onFeetMin?.toDouble(),
+      AllMetricId.onYourFeet => day.onYourFeet?.totals?.onFeetMin?.toDouble(),
       AllMetricId.heartRate => latestHr?.toDouble(),
       AllMetricId.restingHr => day.day?.restingHr,
       AllMetricId.hrv => day.day?.hrvRmssd,

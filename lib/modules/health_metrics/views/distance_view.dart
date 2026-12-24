@@ -3,13 +3,13 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/utils/display_format.dart';
 import 'package:heliolytics/core/widgets/components/td_dot.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/distance_day.dart';
 import 'package:heliolytics/modules/health_metrics/controllers/distance_controller.dart';
+import 'package:heliolytics/modules/health_metrics/controllers/metric_span.dart';
 import 'package:heliolytics/modules/health_metrics/views/distance_copy.dart';
 import 'package:heliolytics/modules/health_metrics/views/distance_parts.dart';
 import 'package:heliolytics/modules/health_metrics/views/health_metrics_copy.dart';
@@ -29,7 +29,13 @@ class DistanceView extends GetView<DistanceController> {
         status: _status(state),
         statusMuted: _muted(state),
         switcher: DistanceCopy.switcher,
-        period: const MetricPeriodControl(selected: DistanceCopy.periodDay),
+        dayKey: controller.dayKey.value,
+        period: MetricPeriodControl(
+          selected: controller.span.value.index,
+          onChanged: (index) =>
+              controller.span.value = MetricSpan.values[index],
+          count: MetricSpan.values.length,
+        ),
         content: _content(context, state),
       );
     });
@@ -93,19 +99,26 @@ class DistanceView extends GetView<DistanceController> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: TdSize.sp10,
-                children: [_hero(context, state), _dots()],
+                children: [
+                  if (_ranged) _span() else _hero(context, state),
+                  _dots(),
+                ],
               ),
             ),
           ],
           DistancePageState.dayTotal ||
           DistancePageState.fromRoute ||
           DistancePageState.strapOnly => [
-            _hero(context, state),
-            DistanceChartCard(
-              controller: controller,
-              state: state,
-              onActivity: _openRouteActivity,
-            ),
+            if (_ranged)
+              _span()
+            else ...[
+              _hero(context, state),
+              DistanceChartCard(
+                controller: controller,
+                state: state,
+                onActivity: _openRouteActivity,
+              ),
+            ],
             _dots(),
           ],
         },
@@ -113,6 +126,21 @@ class DistanceView extends GetView<DistanceController> {
       ],
     );
   }
+
+  bool get _ranged => controller.span.value != MetricSpan.day;
+
+  Widget _span() => MetricSpanSection(
+    label: DistanceCopy.label,
+    endKey: controller.dayKey.value,
+    days: controller.span.value.days,
+    values: {
+      for (final day in controller.totals30)
+        if (day.m != null) day.dayKey: distanceInChosenUnit(day.m! / 1000),
+    },
+    format: (value) => value.toStringAsFixed(1),
+    unit: distanceUnitLabel(),
+    icon: TdIcons.route,
+  );
 
   Widget _hero(BuildContext context, DistancePageState state) {
     final total = controller.totalKm;
@@ -124,50 +152,17 @@ class DistanceView extends GetView<DistanceController> {
     return HealthMetricsHero(
       caption: caption,
       dayHeader: '',
-      trailing: _dateNav(context),
+      trailing: HealthMetricsDateNav(
+        label: controller.dayLabel,
+        onPrevious: controller.previousDay,
+        onNext: controller.nextDay,
+        atEnd: controller.isToday,
+      ),
       value: total == null
           ? null
           : distanceInChosenUnit(total).toStringAsFixed(1),
       unit: distanceUnitLabel(),
       chip: _chip(state),
-    );
-  }
-
-  /// `‹ MON 30 NOV ›`; the half over each arrow moves the day, and the right
-  /// half stops on today.
-  Widget _dateNav(BuildContext context) {
-    return Stack(
-      alignment: Alignment.center,
-      children: [
-        Text(
-          HealthMetricsCopy.dayHeader(controller.dayLabel),
-          style: TextStyle(
-            fontFamily: TdFont.fontSans,
-            fontSize: TdSize.fsXs,
-            fontWeight: TdWeight.fwRegular,
-            color: context.td.mut,
-            letterSpacing: 1,
-          ),
-        ),
-        Positioned.fill(
-          child: Row(
-            children: [
-              Expanded(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: controller.previousDay,
-                ),
-              ),
-              Expanded(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: controller.nextDay,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
     );
   }
 

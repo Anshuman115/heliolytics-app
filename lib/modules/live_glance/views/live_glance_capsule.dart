@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/live_glance/controllers/live_glance_controller.dart';
 import 'package:heliolytics/modules/live_glance/views/live_glance_copy.dart';
@@ -19,7 +20,15 @@ import 'package:heliolytics/routes/app_routes.dart';
 /// resume action. While the phone asks whether the workout is still going it
 /// shows the question with end and keep going.
 class LiveGlanceCapsule extends GetView<LiveGlanceController> {
-  const LiveGlanceCapsule({super.key, this.gap = TdSize.sp10});
+  const LiveGlanceCapsule({
+    super.key,
+    this.gap = TdSize.sp10,
+    this.underHero = false,
+  });
+
+  /// True on a page that also draws the live hero: the capsule then shows
+  /// only the Still going? question, which the hero leaves out.
+  final bool underHero;
 
   /// The gap the capsule leaves under itself, matching its page's spacing.
   final double gap;
@@ -43,6 +52,9 @@ class LiveGlanceCapsule extends GetView<LiveGlanceController> {
     }
     return Obx(() {
       final state = controller.state;
+      if (underHero && state != LiveGlanceState.stillQuestion) {
+        return const SizedBox.shrink();
+      }
       if (state == LiveGlanceState.none) {
         return controller.notSaved
             ? _notSavedRow(context)
@@ -56,8 +68,7 @@ class LiveGlanceCapsule extends GetView<LiveGlanceController> {
       };
       return Padding(
         padding: EdgeInsets.only(bottom: gap),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
+        child: TdTap(
           onTap: _open,
           child: ClipRRect(
             borderRadius: BorderRadius.circular(TdSize.r22),
@@ -114,8 +125,7 @@ class LiveGlanceCapsule extends GetView<LiveGlanceController> {
               ),
             ),
           ),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          TdTap(
             onTap: controller.pause,
             child: Container(
               width: _pauseSize,
@@ -218,17 +228,21 @@ class LiveGlanceCapsule extends GetView<LiveGlanceController> {
                 spacing: TdSize.sp10,
                 children: [
                   _Pulse(color: td.dim),
-                  const Expanded(
+                  Expanded(
                     child: _Lines(
                       title: LiveGlanceCopy.notSaved,
-                      subtitle: LiveGlanceCopy.notSavedCheck,
+                      subtitle: controller.retryFailed.value
+                          ? LiveGlanceCopy.stillNotSaved
+                          : LiveGlanceCopy.notSavedCheck,
                     ),
                   ),
                   _CapsuleButton(
-                    label: LiveGlanceCopy.retry,
+                    label: controller.retrying.value
+                        ? LiveGlanceCopy.sending
+                        : LiveGlanceCopy.retry,
                     fill: td.ac,
                     labelColor: td.onac,
-                    onTap: controller.retry,
+                    onTap: controller.retrying.value ? null : controller.retry,
                   ),
                 ],
               ),
@@ -340,14 +354,13 @@ class _CapsuleButton extends StatelessWidget {
 
   final String label;
   final Color labelColor;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final Color? fill;
   final Color? border;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: Container(
         height: LiveGlanceCapsule._actionHeight,

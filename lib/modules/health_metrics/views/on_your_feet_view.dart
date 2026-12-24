@@ -39,8 +39,10 @@ class OnYourFeetView extends GetView<OnYourFeetController> {
                   : HealthMetricsCopy.statusThirtyDays,
               statusMuted: state == OnYourFeetPageState.failed,
             ),
-            const MetricSwitcher(labels: OnYourFeetCopy.switcher),
-            const MetricPeriodControl(),
+            MetricSwitcher(
+              labels: OnYourFeetCopy.switcher,
+              dayKey: controller.dayKey.value,
+            ),
             Expanded(child: _content(context, state)),
             TdNav(
               active: NavTab.trends,
@@ -63,10 +65,7 @@ class OnYourFeetView extends GetView<OnYourFeetController> {
   List<Widget> _body(BuildContext context, OnYourFeetPageState state) {
     return switch (state) {
       OnYourFeetPageState.loading => [
-        _HeroSkeleton(
-          caption: OnYourFeetCopy.caption,
-          dayHeader: HealthMetricsCopy.dayHeader(controller.dayLabel),
-        ),
+        _HeroSkeleton(caption: OnYourFeetCopy.caption, trailing: _dateNav()),
         OnYourFeetChartCard(controller: controller, loading: true),
         const _RowsSkeleton(),
       ],
@@ -100,7 +99,8 @@ class OnYourFeetView extends GetView<OnYourFeetController> {
     final onFeet = controller.onFeetMin;
     final hero = HealthMetricsHero(
       caption: OnYourFeetCopy.caption,
-      dayHeader: HealthMetricsCopy.dayHeader(controller.dayLabel),
+      dayHeader: '',
+      trailing: _dateNav(),
       value: onFeet == null ? null : OnYourFeetCopy.duration(onFeet),
       unit: OnYourFeetCopy.unit,
     );
@@ -125,19 +125,23 @@ class OnYourFeetView extends GetView<OnYourFeetController> {
   }
 
   Widget _heroHeader() {
-    return _HeroHeader(
-      caption: OnYourFeetCopy.caption,
-      dayHeader: HealthMetricsCopy.dayHeader(controller.dayLabel),
-    );
+    return _HeroHeader(caption: OnYourFeetCopy.caption, trailing: _dateNav());
   }
+
+  Widget _dateNav() => HealthMetricsDateNav(
+    label: controller.dayLabel,
+    onPrevious: controller.previousDay,
+    onNext: controller.nextDay,
+    atEnd: !controller.canGoNext,
+  );
 }
 
 /// The caption and the day, without the number row.
 class _HeroHeader extends StatelessWidget {
-  const _HeroHeader({required this.caption, required this.dayHeader});
+  const _HeroHeader({required this.caption, required this.trailing});
 
   final String caption;
-  final String dayHeader;
+  final Widget trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -158,17 +162,7 @@ class _HeroHeader extends StatelessWidget {
               letterSpacing: 1.3,
             ),
           ),
-          Text(
-            dayHeader,
-            maxLines: 1,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsXs,
-              fontWeight: TdWeight.fwRegular,
-              color: td.mut,
-              letterSpacing: 1.2,
-            ),
-          ),
+          trailing,
         ],
       ),
     );
@@ -177,10 +171,10 @@ class _HeroHeader extends StatelessWidget {
 
 /// The loading hero: the header, then one 220 x 62 block for the number.
 class _HeroSkeleton extends StatelessWidget {
-  const _HeroSkeleton({required this.caption, required this.dayHeader});
+  const _HeroSkeleton({required this.caption, required this.trailing});
 
   final String caption;
-  final String dayHeader;
+  final Widget trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -189,7 +183,7 @@ class _HeroSkeleton extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: TdSize.sp2,
       children: [
-        _HeroHeader(caption: caption, dayHeader: dayHeader),
+        _HeroHeader(caption: caption, trailing: trailing),
         Container(
           width: 220,
           height: 62,

@@ -1,13 +1,17 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import 'package:heliolytics/core/ist_time.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
+import 'package:heliolytics/core/widgets/td_time_picker.dart';
 import 'package:heliolytics/data/models/edit_workout_request.dart';
 import 'package:heliolytics/modules/edit_workout/controllers/edit_workout_controller.dart';
 import 'package:heliolytics/modules/edit_workout/views/edit_workout_copy.dart';
@@ -61,7 +65,7 @@ class _EditWorkoutTrimBarState extends State<EditWorkoutTrimBar> {
           return GestureDetector(
             behavior: HitTestBehavior.opaque,
             onHorizontalDragDown: (details) =>
-                _grab(details.localPosition.dx, width),
+                _grab(details.localPosition, width),
             onHorizontalDragStart: (_) => _begin(),
             onHorizontalDragUpdate: (details) => _move(details.delta.dx, width),
             onHorizontalDragEnd: (_) => _release(),
@@ -93,11 +97,31 @@ class _EditWorkoutTrimBarState extends State<EditWorkoutTrimBar> {
     return inset + _fraction(at, from, to) * travel;
   }
 
-  void _grab(double x, double width) {
+  /// True when the handles' time labels open a time picker.
+  bool get _picksTimes => controller.mode == EditWorkoutMode.add;
+
+  Future<void> _pickTime(EditWorkoutHandle handle) async {
+    if (!controller.editable) return;
+    final at = handle == EditWorkoutHandle.start
+        ? controller.start.value
+        : controller.end.value;
+    if (at == null) return;
+    final picked = await showTdTimePicker(
+      context,
+      TimeOfDay.fromDateTime(istWallClock(at)),
+    );
+    if (picked == null || !mounted) return;
+    controller.setTime(handle, hour: picked.hour, minute: picked.minute);
+  }
+
+  void _grab(Offset at, double width) {
     _handle = null;
     _origin = null;
     _travel = 0;
     if (!controller.editable) return;
+    // A touch on a time label is a tap for the picker, not a drag.
+    if (_picksTimes && at.dy < EditWorkoutTrimBar._handleTop) return;
+    final x = at.dx;
     final from = controller.axisStart.value;
     final to = controller.axisEnd.value;
     final start = controller.start.value;
@@ -254,23 +278,32 @@ class _EditWorkoutTrimBarState extends State<EditWorkoutTrimBar> {
           : (centre - EditWorkoutTrimBar._labelWidth / 2)
                 .clamp(0.0, maxLeft)
                 .toDouble();
+      final text = Text(
+        at == null ? EditWorkoutCopy.dash : EditWorkoutCopy.clock(at),
+        maxLines: 1,
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          fontFamily: TdFont.fontSans,
+          fontSize: TdSize.fsXs,
+          fontWeight: TdWeight.fwRegular,
+          height: 13 / TdSize.fsXs,
+          color: colors.mut,
+        ),
+      );
       widgets.add(
         Positioned(
           left: left,
           top: 3,
           width: EditWorkoutTrimBar._labelWidth,
-          child: Text(
-            at == null ? EditWorkoutCopy.dash : EditWorkoutCopy.clock(at),
-            maxLines: 1,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsXs,
-              fontWeight: TdWeight.fwRegular,
-              height: 13 / TdSize.fsXs,
-              color: colors.mut,
-            ),
-          ),
+          child: _picksTimes
+              ? TdTap(
+                  label: handle == EditWorkoutHandle.start
+                      ? EditWorkoutCopy.startTime
+                      : EditWorkoutCopy.endTime,
+                  onTap: () => unawaited(_pickTime(handle)),
+                  child: text,
+                )
+              : text,
         ),
       );
     }

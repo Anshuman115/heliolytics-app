@@ -8,6 +8,7 @@ import 'package:heliolytics/data/models/backup_status.dart';
 import 'package:heliolytics/data/models/hr_zones.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/app/app_version_service.dart';
+import 'package:heliolytics/data/services/backup/backup_capabilities_service.dart';
 import 'package:heliolytics/data/services/backup/backup_settings_storage.dart';
 import 'package:heliolytics/data/services/backup/export_service.dart';
 import 'package:heliolytics/data/services/health/hr_zones_service.dart';
@@ -30,6 +31,7 @@ class SettingsHubController extends GetxController {
     required ConnectivityState connectivity,
     required ExportService exports,
     required BackupSettingsStorage settings,
+    required BackupCapabilitiesService capabilities,
     required DisplayPrefsService display,
     required HrZonesService hrZones,
     int additionalFixes = 0,
@@ -39,6 +41,7 @@ class SettingsHubController extends GetxController {
        _connectivity = connectivity,
        _exports = exports,
        _settings = settings,
+       _capabilities = capabilities,
        _display = display,
        _hrZones = hrZones,
        _additionalFixes = additionalFixes,
@@ -49,6 +52,7 @@ class SettingsHubController extends GetxController {
   final ConnectivityState _connectivity;
   final ExportService _exports;
   final BackupSettingsStorage _settings;
+  final BackupCapabilitiesService _capabilities;
   final DisplayPrefsService _display;
   final HrZonesService _hrZones;
   final int _additionalFixes;
@@ -162,8 +166,10 @@ class SettingsHubController extends GetxController {
   int get additionalFixes => _additionalFixes;
 
   /// True when the Data row needs a fix: no folder, a failed last run, or a
-  /// status read that failed.
-  bool get dataNeedsFix => backup.value?.needsFix ?? false;
+  /// status read that failed. A phone that cannot back up yet has nothing the
+  /// owner can fix.
+  bool get dataNeedsFix =>
+      _capabilities.available && (backup.value?.needsFix ?? false);
 
   /// The shared backup status the Data row reads, or null before it loads.
   BackupStatus? get backupStatus => backup.value;

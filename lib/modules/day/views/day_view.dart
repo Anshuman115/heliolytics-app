@@ -27,7 +27,7 @@ class DayView extends GetView<DayController> {
       final colors = context.td;
       final open = controller.strainSheetOpen.value;
       // The sheets sit outside TdScreen's Scaffold: the Material gives their text the theme's style instead of the debug underline.
-      return Material(
+      final page = Material(
         type: MaterialType.transparency,
         child: Stack(
           fit: StackFit.expand,
@@ -62,6 +62,7 @@ class DayView extends GetView<DayController> {
             if (open) ...[
               Positioned.fill(
                 child: GestureDetector(
+                  excludeFromSemantics: true,
                   behavior: HitTestBehavior.opaque,
                   onTap: controller.closeStrainSheet,
                   child: ColoredBox(color: colors.ink.withValues(alpha: 0.45)),
@@ -76,6 +77,12 @@ class DayView extends GetView<DayController> {
             ],
           ],
         ),
+      );
+      // Back closes the strain sheet before it leaves the page.
+      return TdSheetScope(
+        open: open,
+        onClose: controller.closeStrainSheet,
+        child: page,
       );
     });
   }

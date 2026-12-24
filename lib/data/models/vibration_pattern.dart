@@ -38,6 +38,10 @@ class VibrationPattern {
 
   int get totalMs => onOffMs.fold(0, (sum, ms) => sum + ms);
 
+  /// How long the strap is busy with one play: the pattern without its last
+  /// pause. A test shows as buzzing this long, not just while it is sent.
+  Duration get playTime => Duration(milliseconds: totalMs - onOffMs.last);
+
   @override
   bool operator ==(Object other) =>
       other is VibrationPattern && _sameMs(onOffMs, other.onOffMs);

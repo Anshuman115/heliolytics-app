@@ -8,6 +8,7 @@ import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/utils/sport_display.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
+import 'package:heliolytics/data/services/workouts/workout_track_math.dart';
 import 'package:heliolytics/modules/live_glance/controllers/live_glance_controller.dart';
 import 'package:heliolytics/modules/live_glance/views/live_glance_copy.dart';
 import 'package:heliolytics/routes/app_routes.dart';
@@ -159,7 +160,9 @@ class LiveGlanceHero extends StatelessWidget {
 
   /// The big elapsed clock.
   Widget _clock(BuildContext context, LiveGlanceController controller) {
-    return Align(
+    // A clock past an hour is wider than the card.
+    return FittedBox(
+      fit: BoxFit.scaleDown,
       alignment: Alignment.centerLeft,
       child: Text(
         LiveGlanceCopy.clock(controller.elapsedSec),
@@ -188,7 +191,10 @@ class LiveGlanceHero extends StatelessWidget {
         Expanded(
           child: _Signal(
             label: LiveGlanceCopy.paceLabel,
-            value: _clockOrDash(controller.paceSecPerKm),
+            value: _clockOrDash(switch (controller.paceSecPerKm) {
+              null => null,
+              final pace => paceInChosenUnit(pace),
+            }),
           ),
         ),
         Expanded(
@@ -224,7 +230,7 @@ class LiveGlanceHero extends StatelessWidget {
       spacing: TdSize.sp8,
       children: [
         SizedBox(
-          width: 120,
+          width: 108,
           child: TdButton(
             label: paused ? LiveGlanceCopy.resume : LiveGlanceCopy.pause,
             icon: paused ? TdIcons.play : TdIcons.pause,
@@ -276,7 +282,9 @@ class LiveGlanceHero extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  LiveGlanceCopy.notSavedCheck,
+                  controller.retryFailed.value
+                      ? LiveGlanceCopy.stillNotSaved
+                      : LiveGlanceCopy.notSavedCheck,
                   style: TextStyle(
                     fontFamily: TdFont.fontSans,
                     fontSize: TdSize.fsCaption,
@@ -287,9 +295,11 @@ class LiveGlanceHero extends StatelessWidget {
             ),
           ),
           TdPill(
-            label: LiveGlanceCopy.retry,
+            label: controller.retrying.value
+                ? LiveGlanceCopy.sending
+                : LiveGlanceCopy.retry,
             size: PillSize.compact,
-            onTap: controller.retry,
+            onTap: controller.retrying.value ? null : controller.retry,
           ),
         ],
       ),

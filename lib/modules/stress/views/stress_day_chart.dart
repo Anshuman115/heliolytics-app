@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 import 'package:heliolytics/core/ist_time.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
@@ -26,14 +27,19 @@ class StressDayChart extends StatelessWidget {
   final StressPageState state;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Obx(() => _card(context));
+
+  /// The Rx reads sit inside this Obx, so a late reply redraws the card.
+  Widget _card(BuildContext context) {
     final colors = context.td;
     final oneSample = state == StressPageState.oneSample;
+    // Read in every state, so this Obx always watches the note.
+    final served = controller.note;
     final note = oneSample
         ? null
         : state == StressPageState.noSleepStress
         ? StressCopy.noSleepSplit
-        : controller.note;
+        : served;
     return TdCard(
       padding: const EdgeInsets.symmetric(
         horizontal: TdSize.sp20,

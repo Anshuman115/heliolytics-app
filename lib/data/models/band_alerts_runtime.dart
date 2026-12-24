@@ -18,21 +18,30 @@ enum BandAlertsRuntime {
 }
 
 /// Where an enabled Band alerts run stands, from the runtime and the link.
-enum BandAlertsRunState { forwarding, actionNeeded, connecting, disconnected }
+enum BandAlertsRunState {
+  forwarding,
+  actionNeeded,
+  connecting,
+  disconnected,
 
-/// The one runtime-to-link rule shared by every screen that reports Band
-/// alerts: a forwarding run is [BandAlertsRunState.forwarding] even while the
-/// link is opening, a blocked run is [BandAlertsRunState.actionNeeded], and a
-/// run that is waiting, busy or off is [BandAlertsRunState.connecting] while
-/// the link opens, else [BandAlertsRunState.disconnected].
+  /// Another strap operation, usually a sync, holds the strap for now.
+  paused,
+}
+
+/// The one runtime-to-link rule shared by every screen that reports enabled
+/// Band alerts. A forwarding, blocked or busy run says so itself. A run that
+/// has not reported yet is still being set up, and so is one waiting for the
+/// strap while the link opens or, once open, takes its setup: both are
+/// [BandAlertsRunState.connecting]. Only a run waiting with no link is
+/// [BandAlertsRunState.disconnected].
 BandAlertsRunState bandAlertsRunState({
   required BandAlertsRuntime runtime,
-  required bool linkOpening,
+  required bool linkUp,
 }) => switch (runtime) {
   BandAlertsRuntime.forwarding => BandAlertsRunState.forwarding,
   BandAlertsRuntime.actionNeeded => BandAlertsRunState.actionNeeded,
-  BandAlertsRuntime.waitingForStrap ||
-  BandAlertsRuntime.busy ||
-  BandAlertsRuntime.off =>
-    linkOpening ? BandAlertsRunState.connecting : BandAlertsRunState.disconnected,
+  BandAlertsRuntime.busy => BandAlertsRunState.paused,
+  BandAlertsRuntime.off => BandAlertsRunState.connecting,
+  BandAlertsRuntime.waitingForStrap =>
+    linkUp ? BandAlertsRunState.connecting : BandAlertsRunState.disconnected,
 };

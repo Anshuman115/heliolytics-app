@@ -100,6 +100,13 @@ void main() {
     expect(find.text('Synced 12m ago'), findsNothing);
   });
 
+  testWidgets('a failed start says why', (tester) async {
+    const reason = 'Wait for sync to finish before live HR';
+    await _pump(tester, BodyFixture()..latest()..startFailed(reason));
+
+    expect(find.text(reason), findsOneWidget);
+  });
+
   testWidgets('a lost strap shows the disconnect toast', (tester) async {
     await _pump(tester, BodyFixture()..latest()..strapLost());
 

@@ -10,6 +10,7 @@ import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/settings_hub/controllers/settings_hub_controller.dart';
 import 'package:heliolytics/modules/settings_hub/views/settings_hub_copy.dart';
 import 'package:heliolytics/routes/app_routes.dart';
+import 'package:heliolytics/routes/release_hidden.dart';
 
 /// The five area rows, in OpenPencil's order: Preferences, Data, Data dump, Help,
 /// About.
@@ -88,7 +89,8 @@ class SettingsHubCard extends StatelessWidget {
               onTap: loading ? null : () => _openHrZones(),
             );
           }),
-          TdAreaRow(
+          if (!releaseHidden(Routes.backup))
+            TdAreaRow(
             icon: TdIcons.database,
             label: SettingsHubCopy.data,
             value: loading

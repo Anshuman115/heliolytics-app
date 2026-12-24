@@ -105,6 +105,45 @@ void main() {
     },
   );
 
+  test('another strap job is waited for, then the key is read', () async {
+    final f = _Fixture([_reported(1)]);
+    var busy = true;
+    when(() => f.band.withLink<int?>(any(), any())).thenAnswer((call) async {
+      if (busy) {
+        throw const BandUnavailable(
+          'Strap busy',
+          heldBy: BandSessionOp.strapConfig,
+        );
+      }
+      return (call.positionalArguments[1] as Future<int?> Function(BandLink))(
+        f.link,
+      );
+    });
+    when(
+      () => f.band.waitWhileHeldBy(any(), timeout: any(named: 'timeout')),
+    ).thenAnswer((_) async => busy = false);
+
+    expect(await f.service.reportsKey(), isTrue);
+    expect(f.sent, [_query]);
+  });
+
+  test('a link that closes while waiting is not opened again', () async {
+    final f = _Fixture([]);
+    when(() => f.band.withLink<int?>(any(), any())).thenThrow(
+      const BandUnavailable('Strap busy', heldBy: BandSessionOp.sync),
+    );
+    when(
+      () => f.band.waitWhileHeldBy(any(), timeout: any(named: 'timeout')),
+    ).thenAnswer((_) async {
+      when(
+        () => f.band.snapshot,
+      ).thenReturn(const BandSessionSnapshot().obs);
+    });
+
+    await expectLater(f.service.reportsKey(), throwsA(isA<BandUnavailable>()));
+    verify(() => f.band.withLink<int?>(any(), any())).called(1);
+  });
+
   test(
     'a lost ACK is an unknown outcome and the write is not resent',
     () async {

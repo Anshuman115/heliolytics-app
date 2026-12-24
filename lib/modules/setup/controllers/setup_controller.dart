@@ -31,13 +31,18 @@ class SetupController extends GetxController {
   final aboutYouSaveFailed = false.obs;
   final aboutYouLoad = LoadStatus.loading.obs;
 
+  /// The wire names of the fields typed on this step. A served profile never
+  /// replaces them. Names, not the fields: two Rx with one value are equal.
+  final Set<String> _typed = {};
+
   @override
   void onInit() {
     super.onInit();
     unawaited(load());
   }
 
-  /// Reads the saved profile to prefill About you.
+  /// Prefills About you from the profile saved on this phone, then from the
+  /// server's when it has one.
   Future<void> load() async {
     aboutYouLoad.value = LoadStatus.loading;
     try {
@@ -46,16 +51,34 @@ class SetupController extends GetxController {
     } catch (_) {
       aboutYouLoad.value = LoadStatus.failed;
     }
+    try {
+      _applyProfile(await Get.find<ProfileService>().serverProfile());
+    } catch (error) {
+      AppLogger.instance.log(
+        'Setup profile cloud read failed',
+        tag: 'setup',
+        error: error,
+      );
+    }
   }
 
   void _applyProfile(UserProfile? profile) {
     if (profile == null) return;
-    name.value = profile.name ?? '';
     final birth = profile.birthDate;
-    birthDate.value = birth == null ? '' : dayKeyFor(birth);
-    sex.value = profile.sex;
-    height.value = _formatNumber(profile.heightCm);
-    weight.value = _formatNumber(profile.weightKg);
+    _prefill('name', name, profile.name ?? '');
+    _prefill('birthDate', birthDate, birth == null ? '' : dayKeyFor(birth));
+    _prefill('sex', sex, profile.sex);
+    _prefill('heightCm', height, _formatNumber(profile.heightCm));
+    _prefill('weightKg', weight, _formatNumber(profile.weightKg));
+  }
+
+  void _prefill<T>(String key, Rx<T> field, T value) {
+    if (!_typed.contains(key)) field.value = value;
+  }
+
+  void _type<T>(String key, Rx<T> field, T value) {
+    _typed.add(key);
+    field.value = value;
   }
 
   static String _formatNumber(double? value) {
@@ -65,15 +88,15 @@ class SetupController extends GetxController {
         : value.toString();
   }
 
-  void setName(String value) => name.value = value;
+  void setName(String value) => _type('name', name, value);
 
-  void setBirthDate(String value) => birthDate.value = value;
+  void setBirthDate(String value) => _type('birthDate', birthDate, value);
 
-  void setSex(String? value) => sex.value = value;
+  void setSex(String? value) => _type('sex', sex, value);
 
-  void setHeight(String value) => height.value = value;
+  void setHeight(String value) => _type('heightCm', height, value);
 
-  void setWeight(String value) => weight.value = value;
+  void setWeight(String value) => _type('weightKg', weight, value);
 
   ProfileFieldIssue? get nameProblem => nameIssue(name.value);
 
@@ -123,15 +146,21 @@ class SetupController extends GetxController {
       aboutYouSaveFailed.value = true;
       return false;
     }
-    unawaited(_submitProfile(profile));
+    unawaited(_submitProfile(profile, edited: {..._typed}));
     return true;
   }
 
   /// The local save completes onboarding; the cloud copy is best effort and
-  /// never blocks the gate. A failure is logged, not drawn.
-  Future<void> _submitProfile(UserProfile profile) async {
+  /// never blocks the gate. A profile nobody typed here is sent only to a
+  /// server that has none. A failure is logged, not drawn.
+  Future<void> _submitProfile(
+    UserProfile profile, {
+    required Set<String> edited,
+  }) async {
     try {
-      await Get.find<ProfileService>().submitProfile(profile);
+      final service = Get.find<ProfileService>();
+      if (edited.isEmpty && await service.serverProfile() != null) return;
+      await service.submitProfile(profile, edited: edited);
     } catch (error) {
       AppLogger.instance.log(
         'Setup profile cloud save failed',

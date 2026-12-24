@@ -27,10 +27,7 @@ class AllowedAppsView extends GetView<BandAlertsController> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: TdSize.sp10,
           children: [
-            const TdBackBar(
-              title: BandAlertsCopy.appsTitle,
-              actions: [TdIconButton(icon: TdIcons.slidersHorizontal)],
-            ),
+            const TdBackBar(title: BandAlertsCopy.appsTitle),
             _Hero(controller: controller, state: state),
             _SuggestedHead(controller: controller),
             _SuggestedCard(controller: controller),
@@ -205,8 +202,8 @@ class _AppRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
+      selected: selected,
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: TdSize.sp9),
@@ -266,8 +263,8 @@ class _AppRow extends StatelessWidget {
                 ),
               ),
             ),
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
+            TdTap(
+              label: BandAlertsCopy.chooseBuzz,
               onTap: onWaveTap,
               child: Container(
                 width: TdSize.sp32 - TdSize.sp2,

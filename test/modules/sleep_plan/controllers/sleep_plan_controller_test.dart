@@ -6,6 +6,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/data/models/day_metric.dart';
+import 'package:heliolytics/data/models/goals.dart';
 import 'package:heliolytics/data/models/readiness_components.dart';
 import 'package:heliolytics/data/models/sleep_plan.dart';
 import 'package:heliolytics/data/models/user_profile_details.dart';
@@ -22,6 +23,7 @@ void main() {
   late MockSleepService sleep;
   late MockProfileService profile;
   late MockDailyMetricsService daily;
+  late MockGoalsService goals;
   late MockNotesService notes;
   late FakeAlarmStrap strap;
   late StrapAlarmService alarms;
@@ -40,6 +42,8 @@ void main() {
     sleep = MockSleepService();
     profile = MockProfileService();
     daily = MockDailyMetricsService();
+    goals = MockGoalsService();
+    when(() => goals.fetch()).thenAnswer((_) async => _goals());
     notes = MockNotesService();
     when(() => notes.fetchDay(any())).thenAnswer((_) async => notesFixture());
     when(
@@ -66,6 +70,7 @@ void main() {
   }) => SleepPlanController(
     sleep: sleep,
     profile: profile,
+    goals: goals,
     daily: daily,
     notes: notes,
     connectivity: connectivity ?? ConnectivityState(),
@@ -295,6 +300,16 @@ void main() {
     expect(controller.draftDays[6], isFalse);
   });
 
+  test('the first plan is previewed with the saved sleep goal', () async {
+    when(() => goals.fetch()).thenAnswer((_) async => _goals(sleepMin: 360));
+    final controller = await loaded(plan: const SleepPlan());
+    controller.openEditWake();
+    controller.setDraftWake('08:00');
+
+    expect(controller.draftBedtime, '02:00');
+    expect(controller.targetSource, SleepTargetSource.goal);
+  });
+
   test('the wake save sends both wakes and the mask', () async {
     final stored = planFixture(
       wakeWeekday: '07:00',
@@ -489,6 +504,7 @@ void main() {
     final controller = SleepPlanController(
       sleep: sleep,
       profile: profile,
+      goals: goals,
       daily: daily,
       notes: notes,
       connectivity: ConnectivityState(),
@@ -1015,3 +1031,14 @@ void main() {
     },
   );
 }
+
+Goals _goals({int? sleepMin}) => Goals(
+  sleepMin: sleepMin,
+  limits: const GoalLimits(
+    steps: GoalLimit(min: 1000, max: 50000, step: 500),
+    sleepMin: GoalLimit(min: 300, max: 720, step: 15),
+    activeHours: GoalLimit(min: 1, max: 24, step: 1),
+    workoutsPerWeek: GoalLimit(min: 1, max: 14, step: 1),
+    activeKcal: GoalLimit(min: 100, max: 2000, step: 50),
+  ),
+);

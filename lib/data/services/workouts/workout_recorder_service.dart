@@ -265,8 +265,13 @@ class WorkoutRecorderService extends GetxService {
   WorkoutTrackEngine _track = WorkoutTrackEngine();
   WorkoutStepCounter _stepCounter = WorkoutStepCounter();
   StreamSubscription<WorkoutPosition>? _positionSub;
+  StreamSubscription<void>? _turnedOnSub;
   StreamSubscription<int>? _stepSub;
   int _sensorGeneration = 0;
+
+  /// The step count at the last good fix. Steps after it are the ground GPS
+  /// has not measured.
+  int _stepsAtFix = 0;
   String? _activeClientId;
   int? _latestHr;
   int _persistedSteps = -1;
@@ -274,10 +279,25 @@ class WorkoutRecorderService extends GetxService {
   /// Serialises uploads so they reach the server in the order they were made.
   final Lock _uploadLock = Lock();
 
+  /// Keeps one [retryPending] pass running at a time.
+  final Lock _retryLock = Lock();
+
   final Rx<WorkoutRecording?> recording = Rxn<WorkoutRecording>();
 
   /// True while the server holds an older copy than the phone.
   final RxBool notSaved = false.obs;
+
+  /// True while a retry the user asked for is uploading.
+  final RxBool retrying = false.obs;
+
+  /// Why the newest [retryUpload] failed; null while one runs and once one
+  /// lands.
+  final Rxn<Object> retryError = Rxn<Object>();
+  Object? _uploadError;
+
+  /// True after the GPS stream failed, as when the phone's Location is turned
+  /// off. The next [startGpsTracking] opens a new stream.
+  final RxBool positionFailed = false.obs;
 
   /// True once the user kept the workout going after the still question, so
   /// every live screen stops asking. Cleared by the next [start].
@@ -290,6 +310,7 @@ class WorkoutRecorderService extends GetxService {
 
   Worker? _liveWorker;
   Worker? _connectivityWorker;
+  StreamSubscription<void>? _regained;
   Timer? _reconnect;
   int _reconnectTries = 0;
 
@@ -311,6 +332,9 @@ class WorkoutRecorderService extends GetxService {
       _connectivityWorker = ever(connectivity.offline, (offline) {
         if (!offline) unawaited(retryPending());
       });
+      _regained = connectivity.connectionRegained.listen(
+        (_) => unawaited(retryPending()),
+      );
     }
   }
 
@@ -320,6 +344,7 @@ class WorkoutRecorderService extends GetxService {
     _cancelReconnect();
     _liveWorker?.dispose();
     _connectivityWorker?.dispose();
+    unawaited(_regained?.cancel());
     super.onClose();
   }
 
@@ -382,11 +407,25 @@ class WorkoutRecorderService extends GetxService {
     return steps ? value.estimateDistanceM : value.session.distanceM;
   }
 
-  /// The pace the live screens draw, on the same rule as [distanceFor].
+  /// How long without movement before the route's pace is an old one.
+  static const Duration paceHold = Duration(seconds: 15);
+
+  /// The pace the live screens draw, on the same rule as [distanceFor]; null
+  /// once the route has stood still for [paceHold].
   int? paceFor({required bool steps}) {
     final value = current;
     if (value == null) return null;
-    return steps ? value.estimatePaceSecPerKm : value.session.paceSecPerKm;
+    final still = value.stillSince;
+    if (!steps && still != null && _now().difference(still) >= paceHold) {
+      return null;
+    }
+    final pace = steps
+        ? value.estimatePaceSecPerKm
+        : value.session.paceSecPerKm;
+    // Slower than an hour per kilometre is standing around, not a pace.
+    return pace == null || pace <= 0 || pace >= Duration.secondsPerHour
+        ? null
+        : pace;
   }
 
   /// Attaches to the workout already running for [sportId], or starts one.
@@ -424,13 +463,15 @@ class WorkoutRecorderService extends GetxService {
     if (isRunning) unawaited(stop());
     final stopping = _stopSensors();
     _cancelReconnect();
-    _track = WorkoutTrackEngine();
+    _track = _trackFor(sportId);
     _stepCounter = WorkoutStepCounter();
     _latestHr = null;
+    _stepsAtFix = 0;
     _persistedSteps = -1;
     stillDismissed.value = false;
     notSaved.value = false;
-    _revision = 0;
+    // A new workout is unsent until the server takes it.
+    _revision = 1;
     _uploadedRevision = 0;
     final value = _empty(sportId, outdoor: outdoor);
     final id = value.clientId;
@@ -444,6 +485,9 @@ class WorkoutRecorderService extends GetxService {
     await _startSensors(id);
     return recording.value ?? value;
   }
+
+  static WorkoutTrackEngine _trackFor(String sportId) =>
+      WorkoutTrackEngine(maxSpeedMps: WorkoutTrackMath.maxSpeedMps(sportId));
 
   /// True when this recording should use GPS: a GPS sport recorded outdoors.
   bool _usesGps(WorkoutRecording value) =>
@@ -525,10 +569,24 @@ class WorkoutRecorderService extends GetxService {
     final clientId = _activeClientId;
     if (clientId == null || _positionSub != null) return;
     final generation = _sensorGeneration;
+    _turnedOnSub ??= _positionSource.turnedOn().listen(
+      (_) {
+        if (positionFailed.value) unawaited(startGpsTracking());
+      },
+      onError: (Object error, StackTrace stack) => AppLogger.instance.log(
+        'Workout location status failed',
+        tag: 'workouts',
+        error: error,
+      ),
+    );
     try {
       _positionSub = _positionSource.positions().listen(
-        (position) => unawaited(_onPosition(position, generation, clientId)),
+        (position) {
+          positionFailed.value = false;
+          unawaited(_onPosition(position, generation, clientId));
+        },
         onError: (Object error, StackTrace stack) {
+          if (generation == _sensorGeneration) positionFailed.value = true;
           AppLogger.instance.log(
             'Workout location stream failed',
             tag: 'workouts',
@@ -587,9 +645,13 @@ class WorkoutRecorderService extends GetxService {
     _sensorGeneration++;
     final position = _positionSub;
     _positionSub = null;
+    final turnedOn = _turnedOnSub;
+    _turnedOnSub = null;
+    positionFailed.value = false;
     final steps = _stepSub;
     _stepSub = null;
     await position?.cancel();
+    await turnedOn?.cancel();
     await steps?.cancel();
     try {
       await _positionSource.stop();
@@ -623,6 +685,13 @@ class WorkoutRecorderService extends GetxService {
     }
     if (value.session.gps.isEmpty && value.gpsAccuracyM == null) {
       _setFinding(value, true);
+    }
+    if (positionFailed.value) {
+      final failed = _positionSub;
+      _positionSub = null;
+      positionFailed.value = false;
+      await failed?.cancel();
+      if (!_isRecording(clientId)) return;
     }
     _listenPositions();
   }
@@ -675,8 +744,10 @@ class WorkoutRecorderService extends GetxService {
             elapsedSec: elapsed,
           )
         : null;
+    if (update.valid) _stepsAtFix = session.steps ?? 0;
     final next = value.copyWith(
       session: nextSession,
+      estimateDistanceM: update.valid ? update.distanceM : null,
       gpsAccuracyM: update.accuracyM,
       findingGps: update.findingGps,
       stillSince: update.stillSince,
@@ -700,12 +771,17 @@ class WorkoutRecorderService extends GetxService {
     final steps = _stepCounter.add(total);
     if (steps == session.steps) return;
     final elapsed = _elapsed(_now(), session);
-    final distance = WorkoutTrackMath.stepsDistanceM(steps);
-    final pace = WorkoutTrackMath.stepsPaceSecPerKm(
-      steps: steps,
-      elapsedSec: elapsed,
-    );
     final usesGps = _usesGps(value);
+    final distance = usesGps
+        ? (session.distanceM ?? 0) +
+              WorkoutTrackMath.stepsDistanceM(steps - _stepsAtFix)
+        : WorkoutTrackMath.stepsDistanceM(steps);
+    final pace =
+        WorkoutTrackMath.paceSecPerKm(
+          distanceM: distance,
+          elapsedSec: elapsed,
+        ) ??
+        0;
     final nextSession = session.copyWith(
       steps: steps,
       distanceM: usesGps ? session.distanceM : distance,
@@ -794,7 +870,9 @@ class WorkoutRecorderService extends GetxService {
       state: WorkoutSessionState.recording,
       elapsedSec: _elapsed(now, resumed),
     );
-    _track.markMoved(now);
+    _track
+      ..markMoved(now)
+      ..reanchor();
     final emitted = _emit(
       // Only a route shows movement, so only a route can look still.
       value.copyWith(session: next, stillSince: _usesGps(value) ? now : null),
@@ -855,6 +933,14 @@ class WorkoutRecorderService extends GetxService {
       state: WorkoutSessionState.finished,
       endedAt: now,
       elapsedSec: _elapsed(now, stopped),
+      // GPS never answered or was lost before the end: keep the distance the
+      // live page showed.
+      distanceM:
+          value.estimateDistanceM > 0 &&
+              (session.distanceM == null ||
+                  _usesGps(value) && (positionFailed.value || weakFix))
+          ? value.estimateDistanceM
+          : session.distanceM,
     );
     final emitted = _emit(value.copyWith(session: next));
     _cancelReconnect();
@@ -878,8 +964,19 @@ class WorkoutRecorderService extends GetxService {
     await _upload(value.clientId, value.session, _revision, current: true);
   }
 
-  /// Sends the current session again after a failed upload.
-  Future<void> retryUpload() => push();
+  /// Sends the current session again after a failed upload. Calls while one
+  /// is running do nothing; [retryError] says why it failed.
+  Future<void> retryUpload() async {
+    if (retrying.value) return;
+    retrying.value = true;
+    retryError.value = null;
+    try {
+      await push();
+      if (notSaved.value) retryError.value = _uploadError;
+    } finally {
+      retrying.value = false;
+    }
+  }
 
   /// Restores the workout that was running when the app was killed and sends
   /// every workout the server does not have yet. Call it once at startup.
@@ -894,7 +991,7 @@ class WorkoutRecorderService extends GetxService {
         } else {
           recording.value = restored;
           _activeClientId = restored.clientId;
-          _track = WorkoutTrackEngine()
+          _track = _trackFor(restored.session.sportId)
             ..restore(
               route: restored.session.gps,
               findingGps: restored.findingGps,
@@ -902,8 +999,28 @@ class WorkoutRecorderService extends GetxService {
               stillSince: restored.stillSince,
               distanceM: restored.session.distanceM,
             );
+          // Resumed, then killed before a fix: the route still ends where
+          // the pause began.
+          final pauses = restored.session.pauses;
+          final resumedAt = pauses.isEmpty ? null : pauses.last.endedAt;
+          final route = restored.session.gps;
+          if (resumedAt != null &&
+              route.isNotEmpty &&
+              route.last.at.isBefore(resumedAt)) {
+            _track.reanchor();
+          }
+          _revision = storage.readMeta(active)?['needsUpload'] == true ? 1 : 0;
+          _uploadedRevision = 0;
           _stepCounter = WorkoutStepCounter()
             ..restore(restored.session.steps ?? 0);
+          // The estimate holds the steps after the last fix.
+          _stepsAtFix =
+              (restored.session.steps ?? 0) -
+              ((restored.estimateDistanceM -
+                          (restored.session.distanceM ?? 0)) /
+                      WorkoutTrackMath.stepLengthM)
+                  .round()
+                  .clamp(0, restored.session.steps ?? 0);
           final samples = restored.session.hrSamples;
           _latestHr = samples.isEmpty ? null : samples.last.hr;
           _ensureMonitoring();
@@ -915,9 +1032,10 @@ class WorkoutRecorderService extends GetxService {
   }
 
   /// Sends the workouts the server does not have the newest copy of: older
-  /// ones kept on the phone first, then the current one. Runs at startup and
-  /// when the phone reaches the server again.
-  Future<void> retryPending() async {
+  /// ones kept on the phone first, then the current one. Runs at startup, on
+  /// sign-in, when a connection returns and when the server answers again;
+  /// calls that overlap send each copy once.
+  Future<void> retryPending() => _retryLock.synchronized(() async {
     final storage = _storage;
     final current = clientId;
     if (storage != null) {
@@ -940,15 +1058,30 @@ class WorkoutRecorderService extends GetxService {
         await _upload(id, stored.session, 0, current: false);
       }
     }
-    await push();
-  }
+    final value = recording.value;
+    if (value == null) return;
+    await _upload(
+      value.clientId,
+      value.session,
+      _revision,
+      current: true,
+      unsentOnly: true,
+    );
+  });
 
   Future<void> _upload(
     String clientId,
     WorkoutSession session,
     int revision, {
     required bool current,
+    bool unsentOnly = false,
   }) => _uploadLock.synchronized(() async {
+    // An upload queued ahead of this one may have sent this copy already.
+    if (unsentOnly &&
+        this.clientId == clientId &&
+        revision <= _uploadedRevision) {
+      return;
+    }
     try {
       final stored = await _uploader.upsert(clientId, session);
       _activities?.markChanged(dayKeyFor(istWallClock(session.startedAt)));
@@ -965,6 +1098,7 @@ class WorkoutRecorderService extends GetxService {
         landed.value = (clientId: clientId, serverId: serverId);
       }
     } catch (error) {
+      _uploadError = error;
       // Another workout may have started while this one uploaded.
       if (current && this.clientId == clientId) notSaved.value = true;
       AppLogger.instance.log(

@@ -1,5 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -8,12 +10,14 @@ import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/workouts/controllers/ready_controller.dart';
+import 'package:heliolytics/modules/workouts/views/on_resume.dart';
 import 'package:heliolytics/modules/workouts/views/ready_copy.dart';
 import 'package:heliolytics/modules/workouts/views/ready_header.dart';
 import 'package:heliolytics/modules/workouts/views/ready_hero_card.dart';
 import 'package:heliolytics/modules/workouts/views/ready_last_time.dart';
 import 'package:heliolytics/modules/workouts/views/ready_outdoor_switch.dart';
 import 'package:heliolytics/modules/workouts/views/ready_status_views.dart';
+import 'package:heliolytics/modules/workouts/views/running_workout_dialog.dart';
 
 /// Workouts › Ready: the last time the sport was done, and the start button.
 class ReadyView extends GetView<ReadyController> {
@@ -32,7 +36,7 @@ class ReadyView extends GetView<ReadyController> {
       final state = controller.state;
       final banner = _banner(state);
       final lastStartedAt = controller.lastStartedAt;
-      final page = TdScreen(
+      final screen = TdScreen(
         bottom: TdButton(
           label: state == ReadyPageState.strapNotConnected
               ? ReadyCopy.startAnyway
@@ -41,7 +45,7 @@ class ReadyView extends GetView<ReadyController> {
                   outdoor: controller.setup.value.outdoor,
                 ),
           icon: TdIcons.play,
-          onPressed: controller.beginWorkout,
+          onPressed: () => unawaited(_start()),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -66,19 +70,45 @@ class ReadyView extends GetView<ReadyController> {
           ],
         ),
       );
-      return _problemStates.contains(state)
-          ? DayTone(state: TdDayState.off, child: page)
-          : page;
+      final page = _problemStates.contains(state)
+          ? DayTone(state: TdDayState.off, child: screen)
+          : screen;
+      return OnResume(
+        onResume: () => unawaited(controller.recheckLocation()),
+        child: page,
+      );
     });
+  }
+
+  /// Starts, but asks first while a workout of another sport is running.
+  Future<void> _start() async {
+    final running = controller.runningOther;
+    if (running == null) {
+      controller.beginWorkout();
+      return;
+    }
+    final choice = await Get.dialog<RunningWorkoutChoice>(
+      RunningWorkoutDialog(running: running),
+    );
+    switch (choice) {
+      case RunningWorkoutChoice.open:
+        controller.openRunning(running);
+      case RunningWorkoutChoice.end:
+        await controller.endRunningAndBegin();
+      case null:
+        break;
+    }
   }
 
   Widget? _banner(ReadyPageState state) => switch (state) {
     ReadyPageState.strapNotConnected => TdBanner(
       icon: TdIcons.bluetoothOff,
       title: ReadyCopy.strapNotConnected,
-      subtitle: ReadyCopy.strapSyncSub,
-      actionLabel: ReadyCopy.connect,
-      onAction: controller.startLive,
+      subtitle: controller.live.value.errorMessage ?? ReadyCopy.strapSyncSub,
+      actionLabel: controller.connecting.value
+          ? ReadyCopy.connecting
+          : ReadyCopy.connect,
+      onAction: controller.connecting.value ? null : controller.connect,
       size: TdBannerSize.compact,
     ),
     ReadyPageState.error => TdBanner(

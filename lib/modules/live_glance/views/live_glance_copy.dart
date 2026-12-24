@@ -1,5 +1,7 @@
+import 'package:heliolytics/core/utils/display_format.dart';
 import 'package:heliolytics/core/utils/formatters.dart';
 import 'package:heliolytics/data/models/sport.dart';
+import 'package:heliolytics/data/services/workouts/workout_track_math.dart';
 
 /// Every string the live workout capsule draws.
 abstract final class LiveGlanceCopy {
@@ -27,6 +29,10 @@ abstract final class LiveGlanceCopy {
   static const String notSavedCheck = 'Check your connection';
 
   static const String retry = 'Retry';
+
+  static const String sending = 'Sending…';
+
+  static const String stillNotSaved = 'Could not send. Check your connection';
 
   /// The value a signal tile shows when the workout has no reading.
   static const String dash = '\u2014';
@@ -64,7 +70,9 @@ abstract final class LiveGlanceCopy {
   /// only its heart rate.
   static String signals({required int? paceSecPerKm, required int? bpm}) {
     final parts = <String>[
-      if (paceSecPerKm != null) '${formatClockDuration(paceSecPerKm)} /km',
+      if (paceSecPerKm != null)
+        '${formatClockDuration(paceInChosenUnit(paceSecPerKm))} '
+            '/${distanceUnitLabel()}',
       if (bpm != null) '$bpm bpm',
     ];
     return parts.join(separator);

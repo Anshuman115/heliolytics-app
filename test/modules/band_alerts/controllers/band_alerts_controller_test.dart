@@ -149,7 +149,7 @@ void main() {
       expect(controller.pageState, BandAlertsPageState.disconnected);
     });
 
-    test('on and busy with no link attempt is disconnected', () {
+    test('on and busy with no link attempt is paused', () {
       final controller = BandAlertsFixture(
         alerts: stateWith(
           config: const BandAlertsConfig(
@@ -160,7 +160,7 @@ void main() {
         ),
       ).put();
 
-      expect(controller.pageState, BandAlertsPageState.disconnected);
+      expect(controller.pageState, BandAlertsPageState.paused);
     });
   });
 

@@ -1,11 +1,16 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
+import 'package:heliolytics/data/services/sync/sync_run.dart';
+import 'package:heliolytics/modules/stress/controllers/stress_controller.dart';
 import 'package:heliolytics/modules/stress/views/stress_loading.dart';
 import 'package:heliolytics/modules/stress/views/stress_view.dart';
 
@@ -257,5 +262,36 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Stress scale'), findsNothing);
+  });
+
+  testWidgets('Sync now is busy at once and ignores a second tap', (
+    tester,
+  ) async {
+    final fixture = StressFixture.noData();
+    await _pump(tester, fixture);
+    final running = Completer<SyncRunOutcome>();
+    when(() => fixture.sync.manualSync()).thenAnswer((_) => running.future);
+
+    await tester.tap(find.text('Sync now'));
+    await tester.pump();
+    await tester.tap(find.text('Syncing'));
+    await tester.pump();
+
+    verify(() => fixture.sync.manualSync()).called(1);
+    running.complete(const SyncFailed('Strap not found'));
+    await tester.pumpAndSettle();
+    expect(find.text('Strap not found'), findsOneWidget);
+  });
+
+  testWidgets('a note that arrives after the page is drawn shows', (
+    tester,
+  ) async {
+    await _pump(tester, StressFixture.calm(note: null));
+    expect(find.text('calm day'), findsNothing);
+
+    Get.find<StressController>().dayNotes.value = stressNotes('calm day');
+    await tester.pump();
+
+    expect(find.text('calm day'), findsOneWidget);
   });
 }

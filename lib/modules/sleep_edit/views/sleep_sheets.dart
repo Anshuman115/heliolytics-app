@@ -177,20 +177,16 @@ class SleepSheetButtons extends StatelessWidget {
     required this.confirmIcon,
     required this.onCancel,
     required this.onConfirm,
-    this.cancelDisabled = false,
-    this.confirmDisabled = false,
   });
 
   final String confirmLabel;
   final IconData confirmIcon;
-  final VoidCallback onCancel;
-  final VoidCallback onConfirm;
 
-  /// Draws the cancel button disabled, for a write that must not be left.
-  final bool cancelDisabled;
+  /// Null while a write runs that must not be left.
+  final VoidCallback? onCancel;
 
-  /// Draws the confirm button disabled while its write runs.
-  final bool confirmDisabled;
+  /// Null while the confirm button's work runs; pass [TdIcons.loader] then.
+  final VoidCallback? onConfirm;
 
   @override
   Widget build(BuildContext context) {
@@ -201,7 +197,6 @@ class SleepSheetButtons extends StatelessWidget {
           child: TdButton(
             label: SleepEditCopy.cancel,
             kind: ButtonKind.secondary,
-            disabled: cancelDisabled,
             onPressed: onCancel,
           ),
         ),
@@ -209,7 +204,6 @@ class SleepSheetButtons extends StatelessWidget {
           child: TdButton(
             label: confirmLabel,
             icon: confirmIcon,
-            disabled: confirmDisabled,
             onPressed: onConfirm,
           ),
         ),
@@ -220,7 +214,13 @@ class SleepSheetButtons extends StatelessWidget {
 
 /// Delete sleep: the confirm sheet, and its failed save.
 class DeleteSleepSheet extends StatelessWidget {
-  const DeleteSleepSheet({super.key, required this.controller});
+  const DeleteSleepSheet({
+    super.key,
+    required this.controller,
+    required this.onDelete,
+  });
+
+  final VoidCallback onDelete;
 
   /// The sheet keeps the drawn height when the effects give way to the
   /// failure banner.
@@ -231,17 +231,47 @@ class DeleteSleepSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Obx(() => _sheet(context));
 
-  /// The sheet's content. The reads here redraw it when the delete fails.
+  /// The sheet's content. The reads here redraw it when the night arrives,
+  /// while the delete runs and when it fails.
   Widget _sheet(BuildContext context) {
     final colors = context.td;
-    final failed = controller.pageState == DeleteSleepState.deleteFailed;
+    final state = controller.pageState;
+    final failed = state == DeleteSleepState.deleteFailed;
+    final loading = state == DeleteSleepState.loading;
+    final unread = state == DeleteSleepState.error;
+    final deleting = controller.deleting.value;
+    const title = SleepSheetTitle(
+      caption: SleepEditCopy.deleteSleep,
+      title: SleepEditCopy.deleteTitle,
+    );
+    if (loading || unread) {
+      return SleepSheet(
+        children: [
+          title,
+          if (loading)
+            const TdSkeleton(height: 66, radius: TdSize.rButton)
+          else
+            const TdBanner(
+              icon: TdIcons.cloudOff,
+              title: SleepEditCopy.couldNotLoad,
+              subtitle: SleepEditCopy.nightDidNotArrive,
+              size: TdBannerSize.problem,
+              tone: TdBannerTone.accent,
+              radius: TdSize.r22,
+            ),
+          SleepSheetButtons(
+            confirmLabel: loading ? SleepEditCopy.delete : SleepEditCopy.retry,
+            confirmIcon: loading ? TdIcons.loader : TdIcons.refreshCw,
+            onCancel: Get.back<void>,
+            onConfirm: loading ? null : controller.load,
+          ),
+        ],
+      );
+    }
     return SleepSheet(
       minHeight: failed ? failedHeight : null,
       children: [
-        const SleepSheetTitle(
-          caption: SleepEditCopy.deleteSleep,
-          title: SleepEditCopy.deleteTitle,
-        ),
+        title,
         SleepSheetLine(
           label: SleepEditCopy.sheetLine(
             controller.title,
@@ -261,7 +291,7 @@ class DeleteSleepSheet extends StatelessWidget {
             size: TdBannerSize.problem,
             tone: TdBannerTone.accent,
             radius: TdSize.r22,
-            actionColor: colors.ac,
+            actionColor: colors.acOnInk,
           ),
         if (!failed)
           Column(
@@ -285,10 +315,18 @@ class DeleteSleepSheet extends StatelessWidget {
             ],
           ),
         SleepSheetButtons(
-          confirmLabel: failed ? SleepEditCopy.tryAgain : SleepEditCopy.delete,
-          confirmIcon: failed ? TdIcons.refreshCw : TdIcons.trash2,
-          onCancel: Get.back<void>,
-          onConfirm: controller.delete,
+          confirmLabel: deleting
+              ? SleepEditCopy.deleting
+              : failed
+              ? SleepEditCopy.tryAgain
+              : SleepEditCopy.delete,
+          confirmIcon: deleting
+              ? TdIcons.loader
+              : failed
+              ? TdIcons.refreshCw
+              : TdIcons.trash2,
+          onCancel: deleting ? null : Get.back<void>,
+          onConfirm: deleting ? null : onDelete,
         ),
       ],
     );
@@ -336,7 +374,7 @@ class RestoreSleepSheet extends StatelessWidget {
             size: TdBannerSize.problem,
             tone: TdBannerTone.accent,
             radius: TdSize.r22,
-            actionColor: colors.ac,
+            actionColor: colors.acOnInk,
           )
         else
           Column(
@@ -357,12 +395,12 @@ class RestoreSleepSheet extends StatelessWidget {
             ],
           ),
         SleepSheetButtons(
-          confirmLabel: SleepEditCopy.restore,
-          confirmIcon: TdIcons.rotateCcw,
-          onCancel: controller.closeRestore,
-          onConfirm: controller.restore,
-          cancelDisabled: restoring,
-          confirmDisabled: restoring,
+          confirmLabel: restoring
+              ? SleepEditCopy.restoring
+              : SleepEditCopy.restore,
+          confirmIcon: restoring ? TdIcons.loader : TdIcons.rotateCcw,
+          onCancel: restoring ? null : controller.closeRestore,
+          onConfirm: restoring ? null : controller.restore,
         ),
       ],
     );

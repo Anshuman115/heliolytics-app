@@ -8,7 +8,7 @@ import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/data/models/phone_alert_options.dart';
 import 'package:heliolytics/data/models/vibration_pattern.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
-import 'package:heliolytics/data/services/band_alerts/band_alerts_service.dart';
+import 'package:heliolytics/data/services/band_alerts/band_alerts_call_pattern_storage.dart';
 import 'package:heliolytics/data/services/setup/setup_permissions.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/strap/link/band_link.dart';
@@ -18,13 +18,12 @@ import 'package:heliolytics/data/services/strap/vibration/vibration_pattern_serv
 import 'package:heliolytics/modules/phone_alert_options/controllers/phone_alert_options_controller.dart';
 
 import '../../../support/getx_test_helpers.dart';
+import '../../../support/memory_settings.dart';
+import '../phone_alert_options_test_support.dart'
+    show FakePhoneAccess, MockBandAlertsService, bandAlertsMock;
 
 class MockPhoneAlertOptionsService extends Mock
     implements PhoneAlertOptionsService {}
-
-class MockBandAlertsService extends Mock implements BandAlertsService {}
-
-class MockBandAlertsCallPattern extends Mock implements BandAlertsCallPattern {}
 
 class MockBandSessionService extends Mock implements BandSessionService {}
 
@@ -63,12 +62,12 @@ PhoneAlertOptions _options({
 
 void main() {
   late MockPhoneAlertOptionsService options;
-  late MockBandAlertsService alerts;
-  late MockBandAlertsCallPattern callPattern;
   late MockBandSessionService band;
   late MockVibrationPatternService patterns;
   late MockSetupPermissions permissions;
   late ConnectivityState connectivity;
+  late MockBandAlertsService alerts;
+  late FakePhoneAccess phoneAccess;
   late Rx<BandSessionSnapshot> snapshot;
 
   setUpAll(() {
@@ -82,12 +81,12 @@ void main() {
 
   setUp(() {
     options = MockPhoneAlertOptionsService();
-    alerts = MockBandAlertsService();
-    callPattern = MockBandAlertsCallPattern();
     band = MockBandSessionService();
     patterns = MockVibrationPatternService();
     permissions = MockSetupPermissions();
     connectivity = ConnectivityState();
+    alerts = bandAlertsMock();
+    phoneAccess = FakePhoneAccess(SetupPermissionStatus.granted);
     snapshot = Rx(
       const BandSessionSnapshot(linkState: BandLinkState.connected),
     );
@@ -96,26 +95,20 @@ void main() {
     when(() => options.save(any())).thenAnswer((inv) async {
       return inv.positionalArguments.first as PhoneAlertOptions;
     });
-    when(() => alerts.callPattern).thenReturn(callPattern);
-    when(() => alerts.setForwardCalls(any())).thenAnswer((_) async {});
-    when(() => callPattern.setPattern(any())).thenAnswer((_) async {});
     when(() => band.snapshot).thenAnswer((_) => snapshot);
-    when(
-      () => permissions.nearbyStatus(),
-    ).thenAnswer((_) async => SetupPermissionStatus.granted);
     when(() => permissions.openSettings()).thenAnswer((_) async {});
-    when(() => permissions.requestNearby()).thenAnswer((_) async {});
   });
 
   tearDown(resetGetx);
 
   PhoneAlertOptionsController build() => PhoneAlertOptionsController(
     options: options,
-    alerts: alerts,
     band: band,
     patterns: patterns,
     permissions: permissions,
     connectivity: connectivity,
+    alerts: alerts,
+    phoneAccess: phoneAccess,
   );
 
   Future<PhoneAlertOptionsController> loaded() async {
@@ -144,9 +137,7 @@ void main() {
     });
 
     test('phone access blocked wins over editing', () async {
-      when(
-        () => permissions.nearbyStatus(),
-      ).thenAnswer((_) async => SetupPermissionStatus.blocked);
+      phoneAccess.current = SetupPermissionStatus.blocked;
       final controller = await loaded();
 
       expect(controller.pageState, PhoneAlertPageState.phoneAccessBlocked);
@@ -340,14 +331,36 @@ void main() {
       expect((sent.last as PhoneAlertOptions).quietHours?.to, '06:30');
     });
 
-    test('the calls switch saves to band alerts once', () async {
+    test('the calls switch saves only the quiet hours choice, once', () async {
       final controller = await loaded();
 
       await controller.setCallsToo(true);
       await controller.setCallsToo(true);
 
-      verify(() => alerts.setForwardCalls(true)).called(1);
+      final sent = verify(() => options.save(captureAny())).captured;
+      expect((sent.single as PhoneAlertOptions).callsToo, isTrue);
       expect(controller.callsToo.value, isTrue);
+    });
+
+    test('saving an app buzz leaves the call pattern unchanged', () async {
+      await testSettings.set(bandAlertsCallPatternKey, '[500,500]');
+      final service = PhoneAlertOptionsService(testSettings);
+      final controller = PhoneAlertOptionsController(
+        options: service,
+        band: band,
+        patterns: patterns,
+        permissions: permissions,
+        connectivity: connectivity,
+        alerts: alerts,
+        phoneAccess: phoneAccess,
+      );
+      await controller.load();
+
+      controller.setAppBuzz(AppBuzzPreset.triple);
+      await controller.save();
+
+      expect(testSettings.getString(bandAlertsCallPatternKey), '[500,500]');
+      expect(service.current.appBuzz?.preset, 'triple');
     });
   });
 }

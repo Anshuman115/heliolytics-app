@@ -73,7 +73,7 @@ class HeartRateTrendView extends StatelessWidget {
               Container(
                 width: 42,
                 height: 42,
-                alignment: Alignment.topLeft,
+                alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: td.ac,
                   borderRadius: BorderRadius.circular(TdSize.rTile),

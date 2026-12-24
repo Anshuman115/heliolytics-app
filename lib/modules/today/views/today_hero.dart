@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/utils/formatters.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/readiness_components.dart';
@@ -100,8 +101,7 @@ class TodayHero extends StatelessWidget {
         if (tap == null)
           sections
         else
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          TdTap(
             onTap: tap,
             child: sections,
           ),
@@ -341,10 +341,12 @@ class TodayHero extends StatelessWidget {
                 : _dotKind(dots[index]),
           );
     return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: future ? null : () => Get.toNamed<void>(Routes.day(dayKey)),
       onLongPress: future ? null : controller.openCalendar,
-      child: dot,
+      child: TdTap(
+        label: formatDayLabel(dayKey),
+        onTap: future ? null : () => Get.toNamed<void>(Routes.day(dayKey)),
+        child: dot,
+      ),
     );
   }
 

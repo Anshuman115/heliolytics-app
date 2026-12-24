@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:synchronized/synchronized.dart';
 
@@ -13,6 +15,17 @@ class GoalsService extends ApiService {
   static const String path = '/api/goals';
 
   final Lock _writeLock = Lock();
+
+  final StreamController<void> _changes = StreamController<void>.broadcast();
+
+  /// One event per saved write, so open pages can read their targets again.
+  Stream<void> get changes => _changes.stream;
+
+  @override
+  void onClose() {
+    unawaited(_changes.close());
+    super.onClose();
+  }
 
   /// The goals as stored, with every range and suggestion.
   Future<Goals> fetch() async {
@@ -32,6 +45,7 @@ class GoalsService extends ApiService {
       final fresh = await fetch();
       final targets = _merge(fresh, changes);
       await save(targets);
+      if (!_changes.isClosed) _changes.add(null);
       return targets;
     });
   }

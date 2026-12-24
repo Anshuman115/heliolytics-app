@@ -73,8 +73,7 @@ class TodayDayCard extends StatelessWidget {
                 style: todaySans(size: TdSize.fsXs, color: td.mut),
               ),
               if (showEdit)
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
+                TdTap(
                   onTap: onEdit,
                   child: const TdPill(
                     label: TodayCopy.edit,

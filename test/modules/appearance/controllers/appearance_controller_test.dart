@@ -93,4 +93,25 @@ void main() {
     expect(controller.saved.value, isFalse);
     expect(controller.pageState, AppearancePageState.theme);
   });
+
+  test('a choice that cannot be stored says so and Retry stores it', () async {
+    final platform = RecordingSettingsPlatform();
+    final failing = await openRecordingSettings(platform);
+    final controller = AppearanceController(
+      numberStyle: NumberStyleStorage(failing),
+      theme: ThemeService(failing),
+    );
+    platform.failWrites = true;
+
+    await controller.selectTheme(ThemeMode.dark);
+
+    expect(controller.saveFailed.value, isTrue);
+    expect(controller.saved.value, isFalse);
+
+    platform.failWrites = false;
+    await controller.retry();
+
+    expect(controller.saveFailed.value, isFalse);
+    expect(controller.saved.value, isTrue);
+  });
 }

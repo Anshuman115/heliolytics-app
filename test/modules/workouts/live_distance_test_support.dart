@@ -11,6 +11,7 @@ import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/health/hr_zones_service.dart';
 import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
+import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/data/services/workouts/workout_session_service.dart';
@@ -107,6 +108,9 @@ class _NoopPositionSource implements WorkoutPositionSource {
 
   @override
   Stream<WorkoutPosition> positions() => const Stream.empty();
+
+  @override
+  Stream<void> turnedOn() => const Stream.empty();
 
   @override
   Future<void> stop() async {}
@@ -249,10 +253,19 @@ class FakeWorkoutPositionSource implements WorkoutPositionSource {
     return _controller.stream;
   }
 
+  final StreamController<void> _turnedOn = StreamController<void>.broadcast();
+
+  @override
+  Stream<void> turnedOn() => _turnedOn.stream;
+
+  /// The user turns the phone's Location on.
+  void turnOn() => _turnedOn.add(null);
+
   @override
   Future<void> stop() async {}
 
   void add(WorkoutPosition position) => _controller.add(position);
+  void fail(Object error) => _controller.addError(error);
 
   Future<void> dispose() => _controller.close();
 }
@@ -339,6 +352,7 @@ class LiveDistanceFixture {
     final liveHr = MockLiveHrService();
     final uploader = MockWorkoutSessionService();
     final band = MockBandSessionService();
+    when(() => band.snapshot).thenReturn(const BandSessionSnapshot().obs);
     final setupStorage = MockWorkoutSetupStorage();
     final connectivity = MockConnectivityState();
     final notes = MockNotesService();

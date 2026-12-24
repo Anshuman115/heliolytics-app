@@ -26,32 +26,20 @@ abstract final class HelpCopy {
   static const String feedbackRow = 'Send feedback';
 
   // FAQ list.
-  static const String answersChip = '6 answers';
-  static const String searchHint = 'Search help';
+  static String get answersChip =>
+      questions.length == 1 ? '1 answer' : '${questions.length} answers';
 
-  /// The six questions, in OpenPencil's order. Only the first has answer text in
-  /// OpenPencil; the rest are questions the owner still has to answer.
-  static const List<String> questions = [
-    'Why is today a ring?',
-    'What does recovery mean?',
-    'Why is my sleep score low?',
-    'How does the strap sync?',
-    "Does it need my phone's GPS?",
-    'Where is my data kept?',
-  ];
+  /// The questions that have an answer, in [answers] order.
+  static const List<String> questions = ['Why is today a ring?'];
 
   /// The answer OpenPencil draws for the first question.
   static const String ringAnswer =
       'A ring means fair: a steady day. Filled is good, pale is low. Today glows until sleep is scored.';
 
-  /// The answer under a question OpenPencil draws no text for yet.
-  static const String noAnswerYet = '';
+  static const List<String> answers = [ringAnswer];
 
-  /// The answer text for [index]; empty until the owner supplies it.
-  static String answerFor(int index) => switch (index) {
-    0 => ringAnswer,
-    _ => noAnswerYet,
-  };
+  /// The answer text for [index].
+  static String answerFor(int index) => answers[index];
 
   static const String answerCaption = 'ANSWER';
   static const String ringNote = 'a ring is fair';

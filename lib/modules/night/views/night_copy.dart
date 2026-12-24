@@ -1,5 +1,7 @@
 /// The words the Night screen puts around its numbers.
 abstract final class NightCopy {
+  static const String adjustSleep = 'Adjust sleep';
+  static const String deleteSleep = 'Delete sleep';
   static const String title = 'Night';
   static const String caption = 'SLEEP';
   static const String slept = 'SLEPT';
@@ -34,7 +36,10 @@ abstract final class NightCopy {
 
   static const String napHead = 'NAPS';
 
-  static const String notWorn = 'Not worn';
+  static const String noSleep = 'No sleep';
+  static const String notYet = 'Not yet';
+  static const String showsAfterWake = 'Shows after you wake.';
+  static const String noNightSleep = 'No night sleep recorded';
   static const String noRecord = 'No sleep recorded this night.';
   static const String wearTonight = 'Wear it tonight';
   static const String noTimeline = 'No stage timeline';
@@ -42,7 +47,6 @@ abstract final class NightCopy {
   static const String couldNotLoad = "Couldn't load this night";
   static const String retry = 'Retry';
   static const String nothingToShow = 'Nothing to show.';
-  static const String notWornNote = 'strap stayed on the desk';
   static const String errorNote = 'check your connection';
 
   static const String dash = '\u2014';

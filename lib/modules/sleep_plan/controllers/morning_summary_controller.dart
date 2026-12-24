@@ -167,8 +167,14 @@ class MorningSummaryController extends GetxController {
   /// The planned wake time.
   String? get wakePlan => summary.value?.plan?.wake;
 
-  /// The sleep need the plan asked for.
-  int? get needMin => summary.value?.plan?.sleepNeedMin;
+  /// The sleep the plan asked for: the goal once one is set, else the need.
+  int? get needMin => summary.value?.plan?.askedMin;
+
+  /// True when the plan runs on the sleep goal and not on the need.
+  bool get fromGoal {
+    final plan = summary.value?.plan;
+    return plan?.targetMin != null && plan?.targetMin != plan?.sleepNeedMin;
+  }
 
   /// The clock time sleep began.
   String? get bedActual => summary.value?.actual?.bed;

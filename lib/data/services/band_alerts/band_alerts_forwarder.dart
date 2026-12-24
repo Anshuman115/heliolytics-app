@@ -2,11 +2,13 @@ import 'dart:async';
 
 import 'package:heliolytics/data/models/band_alert_event.dart';
 import 'package:heliolytics/data/models/band_alerts_config.dart';
+import 'package:heliolytics/data/models/phone_alert_options.dart';
 import 'package:heliolytics/data/services/band_alerts/band_alerts_platform.dart';
 import 'package:heliolytics/data/services/band_alerts/band_notification_service.dart';
 import 'package:heliolytics/data/models/notification_caps.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/data/services/strap/link/band_link.dart';
+import 'package:heliolytics/data/services/strap/vibration/find_device_service.dart';
 import 'package:heliolytics/data/models/vibration_pattern.dart';
 import 'package:heliolytics/data/services/strap/vibration/vibration_pattern_service.dart';
 
@@ -33,9 +35,16 @@ const Duration bandAlertsCallWriteWait = Duration(seconds: 2);
 class _CallRun {
   final Set<String> sources = <String>{};
   bool stopped = false;
+
+  /// The strap was told to stop; the call may still ring on the phone.
+  bool silenced = false;
+
+  /// The strap's steady vibration was started and not yet stopped.
+  bool steady = false;
   Future<void>? inFlight;
 
   bool get isRinging => sources.isNotEmpty && !stopped;
+  bool get isBuzzing => isRinging && !silenced;
 }
 
 /// Forwards Android phone/notification events to [link], which band alerts
@@ -48,6 +57,7 @@ class BandAlertsForwarder {
     required this.setStatus,
     required this.appPattern,
     required this.callPattern,
+    required this.readOptions,
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now;
 
@@ -59,6 +69,7 @@ class BandAlertsForwarder {
   final void Function(String) setStatus;
   final VibrationPattern Function(String packageId) appPattern;
   final VibrationPattern Function() callPattern;
+  final PhoneAlertOptions Function() readOptions;
   final DateTime Function() _now;
 
   final _notify = BandNotificationService(log: _log);
@@ -74,8 +85,9 @@ class BandAlertsForwarder {
   Timer? _pulseTimer;
   Completer<void>? _pulseGap;
   Timer? _watchdog;
+  Timer? _lengthTimer;
 
-  /// True while a call is buzzing on the strap.
+  /// True while a call rings, also after its buzz length ran out.
   bool get inCall => _callRun != null;
 
   static void _log(String msg) =>
@@ -108,11 +120,14 @@ class BandAlertsForwarder {
     } else {
       final run = _callRun;
       _callRun = null;
+      _cancelCallTimers();
       if (run != null) {
         run.stopped = true;
         run.sources.clear();
+        // An open link would leave a steady vibration running.
+        await _settle(run);
+        await _stopSteady(run);
       }
-      _cancelCallTimers();
     }
     try {
       await _tail.timeout(bandAlertsCallWriteWait);
@@ -128,14 +143,18 @@ class BandAlertsForwarder {
   }
 
   /// Handles one event. Exposed so the forwarder can be driven directly.
-  Future<void> handle(BandAlertEvent event) => _serial(() => _onEvent(event));
+  Future<void> handle(BandAlertEvent event) {
+    // Quiet hours count when the event arrives, not when its turn comes.
+    final arrived = _now();
+    return _serial(() => _onEvent(event, arrived));
+  }
 
   void _status(String msg) {
     _log(msg);
     setStatus(msg);
   }
 
-  Future<void> _onEvent(BandAlertEvent event) async {
+  Future<void> _onEvent(BandAlertEvent event, DateTime arrived) async {
     if (_stopped || event.type == BandAlertEventType.unknown) return;
 
     final age = _ageMs(event);
@@ -157,13 +176,13 @@ class BandAlertsForwarder {
     try {
       switch (event.type) {
         case BandAlertEventType.callRing:
-          await _onCallRing(config, event);
+          await _onCallRing(config, event, arrived);
         case BandAlertEventType.callAnswered:
           await _finishCall('Call pattern stopped — answered');
         case BandAlertEventType.callEnd:
           await _onCallEnd(event);
         case BandAlertEventType.appNotification:
-          await _forwardAppNotification(config, event);
+          await _forwardAppNotification(config, event, arrived);
         case BandAlertEventType.unknown:
           break;
       }
@@ -192,6 +211,7 @@ class BandAlertsForwarder {
   Future<void> _onCallRing(
     BandAlertsConfig config,
     BandAlertEvent event,
+    DateTime arrived,
   ) async {
     final source = _sourceOf(event);
     final ringing = _callRun;
@@ -202,6 +222,12 @@ class BandAlertsForwarder {
     }
     if (!config.forwardCalls) {
       _status('ignored call — forward calls off');
+      return;
+    }
+    final options = readOptions();
+    if ((options.callsToo ?? false) &&
+        (options.quietHours?.contains(arrived) ?? false)) {
+      _status('ignored call — quiet hours');
       return;
     }
     if (!await _waitForLink()) {
@@ -234,14 +260,72 @@ class BandAlertsForwarder {
     // The call may have ended while the ring was being sent.
     if (!identical(_callRun, run) || !run.isRinging) return;
 
-    unawaited(_pulse(run));
+    final buzz = readOptions().callBuzz;
     _watchdog?.cancel();
     _watchdog = Timer(bandAlertsCallWatchdog, () {
       if (identical(_callRun, run)) {
         unawaited(_serial(() => _finishCall('Call pattern stopped — time limit')));
       }
     });
+    final seconds = CallBuzzLength.tryFromWireName(buzz?.length)?.seconds;
+    if (seconds != null) {
+      // The run stays, so the call is not buzzed again while it rings.
+      _lengthTimer = Timer(Duration(seconds: seconds), () {
+        unawaited(
+          _serial(() async {
+            if (!identical(_callRun, run)) return;
+            await _silence(run);
+            _status('Call pattern stopped — time limit');
+          }),
+        );
+      });
+    }
     _status('Call pattern buzzing');
+
+    // A strap whose service list lacks the motor endpoint gets the pattern.
+    if (buzz?.pulsed == false &&
+        (link.endpointList?.isListed(findDeviceEndpoint) ?? true)) {
+      await _startSteady(run);
+    } else {
+      unawaited(_pulse(run));
+    }
+  }
+
+  /// Starts the continuous vibration Find device uses.
+  Future<void> _startSteady(_CallRun run) async {
+    // Marked before the send, so a call ending meanwhile still sends the stop.
+    run.steady = true;
+    try {
+      await _track(run, () => link.sendEndpointPayload(findDeviceEndpoint, const [
+        findDeviceStart,
+      ], encrypt: true));
+    } catch (e) {
+      _log('✗ call steady start failed: $e');
+      await _stopSteady(run);
+      _failCall(run);
+    }
+  }
+
+  /// Stops the steady vibration while the link is usable.
+  Future<void> _stopSteady(_CallRun run) async {
+    if (!run.steady || !link.isCommsReady) return;
+    run.steady = false;
+    try {
+      await link.sendEndpointPayload(findDeviceEndpoint, const [
+        findDeviceStopFromPhone,
+      ], encrypt: true);
+    } catch (e) {
+      _log('✗ call steady stop failed: $e');
+    }
+  }
+
+  void _failCall(_CallRun run) {
+    if (!identical(_callRun, run)) return;
+    _callRun = null;
+    run.stopped = true;
+    run.sources.clear();
+    _cancelCallTimers();
+    _status('Call pattern failed');
   }
 
   Future<void> _onCallEnd(BandAlertEvent event) async {
@@ -265,15 +349,17 @@ class BandAlertsForwarder {
     run.stopped = true;
     run.sources.clear();
     _cancelCallTimers();
+    await _silence(run);
+    _status(status);
+  }
 
-    final pending = run.inFlight;
-    if (pending != null) {
-      try {
-        await pending.timeout(bandAlertsCallWriteWait);
-      } catch (_) {
-        // A failed write already retired the link.
-      }
-    }
+  /// Stops what the strap plays for [run] and sends the call end, once.
+  Future<void> _silence(_CallRun run) async {
+    if (run.silenced) return;
+    run.silenced = true;
+    _cancelPulse();
+    await _settle(run);
+    await _stopSteady(run);
     if (link.isCommsReady) {
       try {
         await _notify.sendCallEnd(link);
@@ -281,11 +367,21 @@ class BandAlertsForwarder {
         _log('✗ call end send failed: $e');
       }
     }
-    _status(status);
+  }
+
+  /// Waits for [run]'s open write, so a stop is never overtaken by it.
+  Future<void> _settle(_CallRun run) async {
+    final pending = run.inFlight;
+    if (pending == null) return;
+    try {
+      await pending.timeout(bandAlertsCallWriteWait);
+    } catch (_) {
+      // A failed write already retired the link.
+    }
   }
 
   Future<void> _pulse(_CallRun run) async {
-    while (identical(_callRun, run) && run.isRinging) {
+    while (identical(_callRun, run) && run.isBuzzing) {
       final pattern = callPattern();
       try {
         await _track(run, () => _patterns.buzz(
@@ -295,16 +391,10 @@ class BandAlertsForwarder {
         ));
       } catch (e) {
         _log('✗ call pattern send failed: $e');
-        if (identical(_callRun, run)) {
-          _callRun = null;
-          run.stopped = true;
-          run.sources.clear();
-          _cancelCallTimers();
-          _status('Call pattern failed');
-        }
+        _failCall(run);
         return;
       }
-      if (!identical(_callRun, run) || !run.isRinging) return;
+      if (!identical(_callRun, run) || !run.isBuzzing) return;
 
       final gap = Completer<void>();
       _pulseGap = gap;
@@ -318,7 +408,7 @@ class BandAlertsForwarder {
       );
       await gap.future;
       if (identical(_pulseGap, gap)) _pulseGap = null;
-      if (!identical(_callRun, run) || !run.isRinging) return;
+      if (!identical(_callRun, run) || !run.isBuzzing) return;
     }
   }
 
@@ -333,13 +423,19 @@ class BandAlertsForwarder {
   }
 
   void _cancelCallTimers() {
+    _cancelPulse();
+    _watchdog?.cancel();
+    _watchdog = null;
+    _lengthTimer?.cancel();
+    _lengthTimer = null;
+  }
+
+  void _cancelPulse() {
     _pulseTimer?.cancel();
     _pulseTimer = null;
     final gap = _pulseGap;
     _pulseGap = null;
     if (gap != null && !gap.isCompleted) gap.complete();
-    _watchdog?.cancel();
-    _watchdog = null;
   }
 
   /// Waits up to [bandAlertsCallConnectWait] for the link. Notifications never
@@ -358,10 +454,15 @@ class BandAlertsForwarder {
   Future<void> _forwardAppNotification(
     BandAlertsConfig config,
     BandAlertEvent event,
+    DateTime arrived,
   ) async {
     final pkg = event.packageId ?? '';
     if (pkg.isEmpty || !config.allowedPackages.contains(pkg)) {
       _status('ignored ${pkg.isEmpty ? 'notification' : pkg} — not in allowlist');
+      return;
+    }
+    if (readOptions().quietHours?.contains(arrived) ?? false) {
+      _status('ignored ${_appLabel(pkg)} — quiet hours');
       return;
     }
     if (!link.isCommsReady) {

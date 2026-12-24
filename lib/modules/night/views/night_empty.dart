@@ -8,8 +8,8 @@ import 'package:heliolytics/modules/night/controllers/night_controller.dart';
 import 'package:heliolytics/modules/night/views/night_copy.dart';
 import 'package:heliolytics/modules/night/views/night_style.dart';
 
-/// The night with no session: the word, the dashes, and the ask to wear the
-/// strap.
+/// The night with no session: the word, the dashes, and that nothing was
+/// recorded. A day with a nap was worn, so it says only that.
 class NightEmpty extends StatelessWidget {
   const NightEmpty({super.key, required this.controller});
 
@@ -18,6 +18,7 @@ class NightEmpty extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
+    final napOnly = controller.napSessions.isNotEmpty;
     return NightCard(
       gap: TdSize.sp14,
       children: [
@@ -38,29 +39,40 @@ class NightEmpty extends StatelessWidget {
             ],
           ),
         ),
-        Text(
-          NightCopy.notWorn,
-          maxLines: 1,
-          softWrap: false,
-          style: nightSans(
-            size: TdSize.fsNum44,
-            weight: TdWeight.fwBold,
-            color: colors.ink,
-            letterSpacing: -1,
-            height: 56 / TdSize.fsNum44,
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(
+            controller.nightAhead
+                ? NightCopy.notYet
+                : napOnly
+                ? NightCopy.noNightSleep
+                : NightCopy.noSleep,
+            maxLines: 1,
+            softWrap: false,
+            style: nightSans(
+              size: TdSize.fsNum44,
+              weight: TdWeight.fwBold,
+              color: colors.ink,
+              letterSpacing: -1,
+              height: 56 / TdSize.fsNum44,
+            ),
           ),
         ),
         const NightDashes(count: 12, height: 8, radius: TdSize.rXs),
-        Text(
-          NightCopy.noRecord,
-          maxLines: 1,
-          softWrap: false,
-          style: nightSans(
-            size: TdSize.fsLabel,
-            color: colors.mut,
-            height: 17 / TdSize.fsLabel,
+        if (!napOnly || controller.nightAhead)
+          Text(
+            controller.nightAhead
+                ? NightCopy.showsAfterWake
+                : NightCopy.noRecord,
+            maxLines: 1,
+            softWrap: false,
+            style: nightSans(
+              size: TdSize.fsLabel,
+              color: colors.mut,
+              height: 17 / TdSize.fsLabel,
+            ),
           ),
-        ),
       ],
     );
   }

@@ -52,13 +52,16 @@ void main() {
         notes: fixture.notes,
         find: fixture.find,
         alarms: fixture.alarms,
+        permissions: fixture.permissions,
         now: () => strapNow,
       ),
     );
   }
 
-  StrapFixture fixture({bool hasKey = true}) => StrapFixture(
+  StrapFixture fixture({bool hasKey = true, bool pending = false}) =>
+      StrapFixture(
     initialHasKey: hasKey,
+    initialHasPendingUpload: pending,
     initialLastSyncAt: strapNow.subtract(const Duration(minutes: 12)),
     healthState: healthReady(reported: 85, choice: 85),
   );
@@ -129,7 +132,7 @@ void main() {
   });
 
   testWidgets('upload retries the held bytes', (tester) async {
-    final strap = fixture();
+    final strap = fixture(pending: true);
     wire(strap);
     await openStrap(tester);
     clearInteractions(strap.sync);

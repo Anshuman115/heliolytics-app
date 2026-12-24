@@ -15,6 +15,7 @@ Future<void> _pump(
   FakeViewPadding? padding,
   FakeViewPadding? insets,
   Widget? top,
+  Widget? bottom,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(360, 760);
@@ -29,7 +30,7 @@ Future<void> _pump(
   await tester.pumpWidget(
     MaterialApp(
       theme: tdTheme(TdMode.light, TdDayState.on),
-      home: TdScreen(top: top, child: child),
+      home: TdScreen(top: top, bottom: bottom, child: child),
     ),
   );
   await tester.pumpAndSettle();
@@ -39,6 +40,18 @@ ScrollPosition _position(WidgetTester tester) =>
     tester.state<ScrollableState>(find.byType(Scrollable).first).position;
 
 void main() {
+  testWidgets('the pinned action stays above the keyboard', (tester) async {
+    await _pump(
+      tester,
+      const SizedBox(height: 100),
+      insets: const FakeViewPadding(bottom: 300),
+      bottom: const Text('send', key: _footerKey),
+    );
+
+    final footer = tester.getRect(find.byKey(_footerKey));
+    expect(footer.bottom, 760 - 300 - TdScreen.screenPadding.bottom);
+  });
+
   testWidgets('a short page fills the screen and pushes its footer down', (
     tester,
   ) async {

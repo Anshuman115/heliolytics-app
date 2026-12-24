@@ -7,6 +7,7 @@ import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/ist_time.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
+import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/sync/pending_upload.dart';
 import 'package:heliolytics/data/services/sync/sync_orchestrator_service.dart';
@@ -173,11 +174,36 @@ class UploadQueueController extends GetxController {
 
   bool get uploadingNow => hasPending && _sync.run.value.isUploading;
 
-  /// True when the last send stopped with the upload still held.
+  /// True when the last send stopped with the upload still on the phone. An
+  /// upload that waits by the owner's upload choices did not fail.
   bool get lastSendFailed {
     final run = _sync.run.value;
-    return hasPending && !run.isRunning && run.outcome is SyncFailed;
+    final outcome = run.outcome;
+    return hasPending &&
+        !run.isRunning &&
+        outcome is SyncFailed &&
+        !outcome.held;
   }
+
+  /// Why the last send failed, when the server did not refuse the data; null
+  /// when it did.
+  String? get sendError {
+    final outcome = _sync.run.value.outcome;
+    if (outcome is! SyncFailed || _refused(outcome)) return null;
+    return outcome.message;
+  }
+
+  static bool _refused(SyncFailed outcome) =>
+      outcome.requestRejected ||
+      outcome.isBlocked ||
+      switch (outcome.failureType) {
+        ApiFailureType.unauthorized ||
+        ApiFailureType.forbidden ||
+        ApiFailureType.notFound ||
+        ApiFailureType.conflict ||
+        ApiFailureType.clientError => true,
+        _ => false,
+      };
 
   /// True while an upload waits, Wi-Fi only is on and the phone is on mobile
   /// data.

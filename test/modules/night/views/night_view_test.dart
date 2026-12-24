@@ -1,12 +1,13 @@
 // ignore_for_file: deprecated_member_use
 
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
+import 'package:heliolytics/data/models/trend_summaries.dart';
 import 'package:heliolytics/modules/night/controllers/night_controller.dart';
 import 'package:heliolytics/modules/night/views/night_hero.dart';
 import 'package:heliolytics/modules/night/views/night_links.dart';
@@ -145,11 +146,11 @@ void main() {
       expect(find.text('22:58'), findsNothing);
     });
 
-    testWidgets('a night without a session asks for the strap', (tester) async {
+    testWidgets('a night without a session does not claim the strap was off', (tester) async {
       await _pump(tester, NightFixture.notWorn(), mode: mode);
 
       expect(find.text('Tue 1 Dec'), findsOneWidget);
-      expect(find.text('Not worn'), findsOneWidget);
+      expect(find.text('No sleep'), findsOneWidget);
       expect(find.text('No sleep recorded this night.'), findsOneWidget);
       expect(find.text('Wear it tonight'), findsNothing);
       expect(find.byIcon(TdIcons.moon), findsNothing);
@@ -157,7 +158,6 @@ void main() {
       expect(find.text('Wakes'), findsOneWidget);
       expect(find.text('Naps'), findsOneWidget);
       expect(find.text('\u2014'), findsNWidgets(3));
-      expect(find.text('strap stayed on the desk'), findsOneWidget);
       expect(find.text('SLEEP CYCLE'), findsNothing);
       expect(find.text('Vitals'), findsNothing);
     });
@@ -200,17 +200,11 @@ void main() {
     await _pump(tester, NightFixture.good());
 
     expect(
-      find.descendant(
-        of: find.byType(NightHero),
-        matching: find.text('Plan'),
-      ),
+      find.descendant(of: find.byType(NightHero), matching: find.text('Plan')),
       findsNothing,
     );
     expect(
-      find.descendant(
-        of: find.byType(NightLinks),
-        matching: find.text('Plan'),
-      ),
+      find.descendant(of: find.byType(NightLinks), matching: find.text('Plan')),
       findsOneWidget,
     );
   });
@@ -228,11 +222,7 @@ void main() {
             name: '/',
             page: () => SizedBox.fromSize(
               size: const Size(360, 864),
-              child: themed(
-                TdMode.light,
-                TdDayState.on,
-                const NightView(),
-              ),
+              child: themed(TdMode.light, TdDayState.on, const NightView()),
             ),
           ),
           GetPage<void>(
@@ -265,5 +255,27 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('regularity page'), findsOneWidget);
+  });
+
+  testWidgets('a day with only a nap still lists it', (tester) async {
+    final naps = NightFixture.withNaps().summary!.napSessions;
+    final fixture = NightFixture.notWorn();
+    final controller = await _pump(tester, fixture);
+    when(() => fixture.trends.sleepDay(fixture.dayKey)).thenAnswer(
+      (_) async => SleepDaySummary(
+        dayKey: fixture.dayKey,
+        naps: naps.length,
+        napSessions: naps,
+      ),
+    );
+
+    await controller.load();
+    await tester.pumpAndSettle();
+
+    expect(controller.pageState, NightPageState.notWorn);
+    expect(find.text('NAPS'), findsOneWidget);
+    expect(find.text('42m'), findsOneWidget);
+    expect(find.text('No night sleep recorded'), findsOneWidget);
+    expect(find.text('Not worn'), findsNothing);
   });
 }

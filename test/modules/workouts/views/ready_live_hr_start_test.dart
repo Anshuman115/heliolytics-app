@@ -33,7 +33,7 @@ class _StrapWatcher extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(
     children: [
-      Obx(() => Text('lease ${band.snapshot.value.activeOp.name}')),
+      Obx(() => Text('live ${band.snapshot.value.liveHr}')),
       Obx(() => Text('hr ${live.state.value.phase.name}')),
       TextButton(
         onPressed: () => Get.toNamed<void>('/ready'),
@@ -117,7 +117,7 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(rig.live.state.value.isMonitoring, isTrue);
     expect(find.text('hr waiting', skipOffstage: false), findsOneWidget);
-    expect(find.text('lease liveHr', skipOffstage: false), findsOneWidget);
+    expect(find.text('live true', skipOffstage: false), findsOneWidget);
     expect(find.text('Strap not connected'), findsNothing);
     expect(rig.writePhases, isNotEmpty);
     expect(
@@ -133,26 +133,26 @@ void main() {
     final rig = await _openReady(tester, failConnects: 1);
 
     expect(rig.live.state.value.isMonitoring, isFalse);
-    expect(rig.band.snapshot.value.activeOp, BandSessionOp.none);
+    expect(rig.band.snapshot.value.liveHr, isFalse);
     expect(find.text('Strap not connected'), findsOneWidget);
 
     await tester.tap(find.text('Connect'));
     await tester.pumpAndSettle();
 
     expect(rig.live.state.value.isMonitoring, isTrue);
-    expect(rig.band.snapshot.value.activeOp, BandSessionOp.liveHr);
+    expect(rig.band.snapshot.value.liveHr, isTrue);
     expect(find.text('Strap not connected'), findsNothing);
   });
 
   testWidgets('closing Ready frees the strap for a sync', (tester) async {
     final rig = await _openReady(tester);
-    expect(rig.band.snapshot.value.activeOp, BandSessionOp.liveHr);
+    expect(rig.band.snapshot.value.liveHr, isTrue);
 
     Get.back<void>();
     await tester.pumpAndSettle();
 
     expect(rig.live.state.value.isMonitoring, isFalse);
-    expect(rig.band.snapshot.value.activeOp, BandSessionOp.none);
+    expect(rig.band.snapshot.value.liveHr, isFalse);
     final lease = await rig.band.open(BandSessionOp.sync);
     lease.release();
   });

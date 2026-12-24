@@ -22,6 +22,8 @@ import 'package:heliolytics/data/services/profile/profile_service.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/modules/day/controllers/day_controller.dart';
 
+import '../../../support/sync_runs_mock.dart';
+
 const String dayToday = '2026-11-30';
 const String dayPast = '2026-11-28';
 
@@ -213,6 +215,7 @@ class DayViewFixture {
       auth: _auth,
       notes: _notes,
       sleep: _sleep,
+      sync: SyncRunsMock(),
       trends: TrendsService(
         dailyMetrics: _metrics,
         series: _series,

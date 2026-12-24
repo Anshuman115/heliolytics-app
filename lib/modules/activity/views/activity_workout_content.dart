@@ -58,6 +58,7 @@ class ActivityWorkoutContent extends StatelessWidget {
               bounds: controller.chartBounds,
             ),
             ActivityZonesCard(
+              onEdit: controller.editZones,
               tiles: controller.zoneTiles,
               empty: noZones
                   ? const ActivityEmptyBlock(

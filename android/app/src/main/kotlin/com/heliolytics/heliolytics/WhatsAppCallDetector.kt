@@ -13,25 +13,15 @@ object WhatsAppCallDetector {
         val notification = sbn.notification ?: return false
         val extras = notification.extras ?: return false
 
-        if (Notification.CATEGORY_CALL == notification.category) {
-            return true
-        }
-
-        val channelId = notification.channelId ?: ""
-        if (channelId.contains("call", ignoreCase = true)) return true
-
-        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: ""
-        val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: ""
-        val combined = "$title $text".lowercase()
-        val keywords = listOf(
-            "incoming voice call",
-            "incoming video call",
-            "incoming call",
-            "voice call",
-            "video call",
-            "calling",
+        return NotificationRules.isRinging(
+            category = notification.category,
+            channelId = notification.channelId,
+            callType = extras.getInt(
+                NotificationRules.EXTRA_CALL_TYPE,
+                NotificationRules.CALL_TYPE_UNKNOWN,
+            ),
+            actionCount = notification.actions?.size ?: 0,
         )
-        return keywords.any { combined.contains(it) }
     }
 
     fun callerName(sbn: StatusBarNotification): String {

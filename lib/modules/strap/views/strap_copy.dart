@@ -8,6 +8,7 @@ import 'package:heliolytics/modules/strap/controllers/strap_controller.dart';
 
 /// The words the Strap screen puts around its numbers.
 abstract final class StrapCopy {
+  static const String connectStrap = 'Connect a strap';
   static const String title = 'Strap';
   static const String separator = ' \u00b7 ';
   static const String dash = '\u2014';
@@ -34,6 +35,8 @@ abstract final class StrapCopy {
   static const String upload = 'Upload';
   static const String scan = 'Scan';
   static const String readAgain = 'Read again';
+  static const String reading = 'Reading…';
+  static const String readDone = 'Up to date';
   static const String findDevice = 'Find device';
   static const String stopFinding = 'Stop';
   static const String findStartFailed = "Couldn't start Find";
@@ -55,6 +58,12 @@ abstract final class StrapCopy {
   static const String bluetoothOffSubline = BluetoothOffCopy.body;
   static const String turnOn = BluetoothOffCopy.turnOn;
   static const String bluetoothOffNote = 'bluetooth off';
+  static const String permissionTitle = 'Permission needed';
+  static const String permissionSubline =
+      'Allow Nearby devices to reach the strap.';
+  static const String notAllowed = 'Not allowed';
+  static const String allow = 'Allow';
+  static const String openSettings = 'Open settings';
   static const String outOfRange = 'Out of range';
   static const String bluetoothOff = 'Bluetooth off';
   static const String syncStopped = 'Sync stopped';
@@ -84,6 +93,7 @@ abstract final class StrapCopy {
   static const String notUploaded = 'Not uploaded';
   static const String syncStoppedTitle = 'Sync stopped';
   static const String uploadWaitingTitle = 'Upload waiting';
+  static const String waitingForWifiTitle = 'Waiting for Wi-Fi';
   static const String syncInterruptedTitle = 'Sync interrupted';
   static const String strapLostDuringSync = 'Strap lost during sync.';
   static const String syncFailedTitle = 'Sync failed';
@@ -110,9 +120,16 @@ abstract final class StrapCopy {
   static String linkDroppedAt(SyncKindsSnapshot kinds) =>
       'Link dropped$separator${kindsCount(kinds)}';
 
-  /// `No internet \u00b7 16 kinds ready`, the upload waiting banner line.
-  static String uploadWaitingLine(SyncKindsSnapshot kinds) =>
-      'No internet$separator${kinds.total} kinds ready';
+  /// `No internet \u00b7 16 kinds ready`, the upload waiting banner line. An
+  /// upload [held] by the upload choices waits for no network, so it says only
+  /// what is ready.
+  static String uploadWaitingLine(
+    SyncKindsSnapshot kinds, {
+    bool held = false,
+  }) {
+    final ready = '${kinds.total} kinds ready';
+    return held ? ready : 'No internet$separator$ready';
+  }
 
   /// `Syncing sleep`, or the bare word before a kind is reached.
   static String syncingKind(SyncKind? kind) =>
@@ -138,6 +155,7 @@ abstract final class StrapCopy {
     StrapPageState.readyNeverSynced => 'Ready to connect',
     StrapPageState.disconnected => 'Disconnected',
     StrapPageState.bluetoothOff => bluetoothOff,
+    StrapPageState.permissionMissing => notAllowed,
     StrapPageState.connecting => 'Connecting',
     StrapPageState.syncing => 'Syncing $progress$percent',
     StrapPageState.syncError => 'Sync error',
@@ -181,6 +199,7 @@ abstract final class StrapCopy {
     StrapPageState.spo2Error => 'read failed',
     StrapPageState.disconnected => outOfRange ? 'out of range' : null,
     StrapPageState.bluetoothOff => bluetoothOffNote,
+    StrapPageState.permissionMissing => null,
     StrapPageState.connecting => 'finding strap',
     StrapPageState.syncing when kinds =>
       kind == null ? null : 'pulling ${kind.label.toLowerCase()}',
@@ -237,6 +256,7 @@ abstract final class StrapCopy {
     StrapPageState.readyNeverSynced => connect,
     StrapPageState.disconnected => reconnect,
     StrapPageState.bluetoothOff => turnOn,
+    StrapPageState.permissionMissing => allow,
     StrapPageState.connecting => 'Connecting',
     StrapPageState.syncing => 'Syncing',
     StrapPageState.syncError || StrapPageState.linkDropped => retrySync,
@@ -274,6 +294,7 @@ abstract final class StrapCopy {
     StrapPageState.connecting ||
     StrapPageState.disconnected ||
     StrapPageState.bluetoothOff ||
+    StrapPageState.permissionMissing ||
     StrapPageState.readyNeverSynced ||
     StrapPageState.keyRequired => syncProgressEntry,
     _ => syncDetailsEntry,
@@ -307,8 +328,9 @@ abstract final class StrapCopy {
     StrapPageState state,
     StrapHealthCaption caption,
     int choice,
-    int? reported,
-  ) => switch (caption) {
+    int? reported, [
+    String? error,
+  ]) => switch (caption) {
     _ when state == StrapPageState.statusUnavailable => strapSettingsUnknown,
     StrapHealthCaption.neverRead => settingsNotReadYet,
     StrapHealthCaption.reading => null,
@@ -318,7 +340,7 @@ abstract final class StrapCopy {
     StrapHealthCaption.mismatch =>
       'You $choice${separator}strap ${reported ?? choice}',
     StrapHealthCaption.strapUnknown => strapReportsNothing,
-    StrapHealthCaption.failed => couldNotReadSettings,
+    StrapHealthCaption.failed => error ?? couldNotReadSettings,
   };
 
   /// `HELIO ..A3F2`, from the saved name and the last four MAC digits.

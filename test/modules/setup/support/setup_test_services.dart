@@ -87,7 +87,9 @@ class SetupTestServices {
     ).thenAnswer((_) async => BandRadioState.off);
     when(() => band.bluetoothChanges).thenAnswer((_) => changes.stream);
     when(() => band.turnBluetoothOn()).thenAnswer((_) async {});
-    when(() => profileService.submitProfile(any())).thenAnswer((_) async {});
+    when(
+      () => profileService.submitProfile(any(), edited: any(named: 'edited')),
+    ).thenAnswer((_) async {});
     when(
       () => permissions.nearbyStatus(),
     ).thenAnswer((_) async => permissionStatus);
@@ -107,9 +109,9 @@ class SetupTestServices {
     when(() => band.stopScan()).thenAnswer((_) async {
       stops++;
     });
-    when(
-      () => band.pairWith(any(), name: any(named: 'name')),
-    ).thenAnswer((_) async {
+    when(() => band.pairWith(any(), name: any(named: 'name'))).thenAnswer((
+      _,
+    ) async {
       paired = true;
     });
     when(() => band.connectPhase).thenAnswer((_) => phase);
@@ -172,6 +174,7 @@ class SetupTestServices {
   }
 
   SetupController create() {
+    when(() => profileService.serverProfile()).thenAnswer((_) async => null);
     Get.put<ProfileService>(profileService);
     return SetupController(setup: setup);
   }
@@ -189,7 +192,8 @@ class SetupTestServices {
 
   FindStrapController findStrapController() => FindStrapController(band: band);
 
-  StagedConnectController stagedConnect() => StagedConnectController(band: band);
+  StagedConnectController stagedConnect() =>
+      StagedConnectController(band: band);
 
   ConnectController connectController() => ConnectController(band: band);
 

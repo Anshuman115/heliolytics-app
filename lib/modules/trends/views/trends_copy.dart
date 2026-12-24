@@ -6,6 +6,14 @@ import 'package:heliolytics/modules/trends/controllers/trends_controller.dart';
 
 /// The words the Trends frames put around their numbers.
 abstract final class TrendsCopy {
+  static const String previousDay = 'Previous day';
+  static const String nextDay = 'Next day';
+  static const String previousMetric = 'Previous metric';
+  static const String nextMetric = 'Next metric';
+  static const String previousPeriod = 'Previous period';
+  static const String nextPeriod = 'Next period';
+  static const String close = 'Close';
+
   /// Use the same precision as the displayed delta; suppress missing values.
   static String? monthComparison(double? delta, {required int decimals}) {
     if (delta == null) return null;

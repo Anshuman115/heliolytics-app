@@ -243,4 +243,24 @@ void main() {
     expect(Get.currentRoute, Routes.profileExtras);
     expect(find.text('profile extras page'), findsOneWidget);
   });
+
+  testWidgets('offline, a choice chip takes no tap', (tester) async {
+    final controller = await _pump(tester, PreferencesFixture.offline());
+    final before = controller.units.value;
+
+    await tester.tap(find.text('Imperial'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+
+    expect(controller.units.value, before);
+  });
+
+  testWidgets('the Appearance row follows a change of theme', (tester) async {
+    final fixture = PreferencesFixture.unitsMetric();
+    await _pump(tester, fixture);
+
+    await fixture.theme.setMode(ThemeMode.dark);
+    await tester.pump();
+
+    expect(find.text('Plain numbers \u00b7 Dark'), findsOneWidget);
+  });
 }

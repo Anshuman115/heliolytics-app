@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/data/models/strap_firmware.dart';
+import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/strap/link/band_scanner.dart';
 import 'package:heliolytics/modules/manage_strap/controllers/manage_strap_controller.dart';
 
@@ -539,7 +540,7 @@ void main() {
   });
 
   group('scan and toast', () {
-    test('scanStrap opens one window and a second call joins it', () async {
+    test('scanStrap connects once and a second call joins it', () async {
       final harness = ManageStrapHarness();
       final controller = harness.controller();
       await controller.loaded;
@@ -548,20 +549,21 @@ void main() {
       final second = controller.scanStrap();
       await Future.wait([first, second]);
 
-      expect(harness.scanStarts, 1);
+      expect(harness.connects, 1);
     });
 
-    test('a failed scan is logged and the state stays', () async {
+    test('a failed connect names the cause and the state stays', () async {
       final harness = ManageStrapHarness(connected: false);
       when(
-        () => harness.band.startScan(window: any(named: 'window')),
-      ).thenAnswer((_) async => throw StateError('scan failed'));
+        () => harness.band.open(any()),
+      ).thenThrow(const BandUnavailable('Turn Bluetooth on'));
       final controller = harness.controller();
       await controller.loaded;
 
       await controller.scanStrap();
 
       expect(controller.state, ManageStrapState.strapAway);
+      expect(controller.connectError.value, 'Turn Bluetooth on');
     });
 
     test('dismissRenamed clears the Renamed state', () async {

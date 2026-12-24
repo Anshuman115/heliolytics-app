@@ -2,6 +2,7 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/health/daily_metrics_service.dart';
+import 'package:heliolytics/data/services/health/goals_service.dart';
 import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/health/sleep_service.dart';
 import 'package:heliolytics/data/services/profile/profile_service.dart';
@@ -18,6 +19,7 @@ class SleepPlanBinding extends Bindings {
       () => SleepPlanController(
         sleep: Get.find<SleepService>(),
         profile: Get.find<ProfileService>(),
+        goals: Get.find<GoalsService>(),
         daily: Get.find<DailyMetricsService>(),
         notes: Get.find<NotesService>(),
         connectivity: Get.find<ConnectivityState>(),

@@ -44,7 +44,8 @@ class StrapBatteryView extends GetView<StrapBatteryController> {
             children: [
               const StrapHeader(title: StrapBatteryCopy.title),
               if (_banner(state) != null &&
-                  !(state == StrapBatteryPageState.critical5 &&
+                  !((state == StrapBatteryPageState.critical5 ||
+                          state == StrapBatteryPageState.low15) &&
                       controller.bannerDismissed.value))
                 _banner(state)!,
               _Hero(controller: controller, state: state),
@@ -59,10 +60,16 @@ class StrapBatteryView extends GetView<StrapBatteryController> {
                 _Signals(controller: controller, state: state),
               if (state == StrapBatteryPageState.historyFailed)
                 TdButton(
-                  label: StrapBatteryCopy.retry,
-                  icon: TdIcons.refreshCw,
+                  label: controller.retrying.value
+                      ? StrapBatteryCopy.retrying
+                      : StrapBatteryCopy.retry,
+                  icon: controller.retrying.value
+                      ? TdIcons.loader
+                      : TdIcons.refreshCw,
                   kind: ButtonKind.secondary,
-                  onPressed: controller.retryHistory,
+                  onPressed: controller.retrying.value
+                      ? null
+                      : controller.retryHistory,
                 ),
               if (_showReminder(state)) _Reminder(controller: controller),
               const Spacer(),
@@ -101,29 +108,40 @@ class StrapBatteryView extends GetView<StrapBatteryController> {
       icon: TdIcons.wifiOff,
       title: StrapBatteryCopy.offlineTitle,
       subtitle: StrapBatteryCopy.showingSavedCopy,
-      actionLabel: StrapBatteryCopy.retry,
-      onAction: controller.retryHistory,
+      actionLabel: controller.retrying.value
+          ? StrapBatteryCopy.retrying
+          : StrapBatteryCopy.retry,
+      onAction: controller.retrying.value ? null : controller.retryHistory,
     ),
     StrapBatteryPageState.historyFailed => TdBanner(
       icon: TdIcons.cloudOff,
       title: StrapBatteryCopy.historyFailedTitle,
       subtitle: StrapBatteryCopy.cloudDidNotAnswer,
-      actionLabel: StrapBatteryCopy.retry,
-      onAction: controller.retryHistory,
+      actionLabel: controller.retrying.value
+          ? StrapBatteryCopy.retrying
+          : StrapBatteryCopy.retry,
+      onAction: controller.retrying.value ? null : controller.retryHistory,
     ),
     StrapBatteryPageState.strapAway => TdBanner(
       icon: TdIcons.bluetoothOff,
       title: StrapBatteryCopy.strapNotConnected,
-      subtitle: StrapBatteryCopy.outOfRangeLine(controller.shownLevel),
-      actionLabel: StrapBatteryCopy.scan,
-      onAction: controller.scanStrap,
+      subtitle:
+          controller.connectError.value ??
+          StrapBatteryCopy.outOfRangeLine(controller.shownLevel),
+      actionLabel: controller.connecting.value
+          ? StrapBatteryCopy.connecting
+          : StrapBatteryCopy.scan,
+      onAction: controller.connecting.value ? null : controller.readStrap,
     ),
     StrapBatteryPageState.unknown => TdBanner(
       icon: TdIcons.battery,
       title: StrapBatteryCopy.batteryUnknownTitle,
-      subtitle: StrapBatteryCopy.strapNotReadYet,
-      actionLabel: StrapBatteryCopy.read,
-      onAction: controller.readStrap,
+      subtitle:
+          controller.connectError.value ?? StrapBatteryCopy.strapNotReadYet,
+      actionLabel: controller.connecting.value
+          ? StrapBatteryCopy.reading
+          : StrapBatteryCopy.read,
+      onAction: controller.connecting.value ? null : controller.readStrap,
     ),
     StrapBatteryPageState.critical5 => TdBanner(
       icon: TdIcons.batteryWarning,
@@ -135,13 +153,16 @@ class StrapBatteryView extends GetView<StrapBatteryController> {
     StrapBatteryPageState.low15 => TdBanner(
       icon: TdIcons.batteryLow,
       title: StrapBatteryCopy.batteryLowTitle,
-      subtitle:
-          StrapBatteryCopy.daysLeftChip(
-            controller.shownLevel,
-            controller.drainPerDay,
-          ) ??
-          '',
-      actionLabel: StrapBatteryCopy.snooze,
+      subtitle: controller.snoozeFailed.value
+          ? StrapBatteryCopy.snoozeFailed
+          : StrapBatteryCopy.daysLeftChip(
+                  controller.shownLevel,
+                  controller.drainPerDay,
+                ) ??
+                '',
+      actionLabel: controller.reminder.value == null
+          ? null
+          : StrapBatteryCopy.snooze,
       onAction: controller.snoozeReminder,
     ),
     StrapBatteryPageState.drainingFast => TdBanner(
@@ -598,8 +619,11 @@ class _DrainCard extends StatelessWidget {
                 ),
                 const Spacer(),
                 TdToggle(
+                  label: StrapBatteryCopy.allDaySpo2,
                   value: controller.allDayChoice,
-                  onChanged: controller.setAllDay,
+                  onChanged: controller.allDaySaving
+                      ? null
+                      : controller.setAllDay,
                 ),
               ],
             ),
@@ -1017,6 +1041,7 @@ class _Reminder extends StatelessWidget {
             ),
           ),
           TdToggle(
+            label: StrapBatteryCopy.remindAt15,
             value: controller.reminderEnabled ?? false,
             onChanged: controller.setReminder,
           ),

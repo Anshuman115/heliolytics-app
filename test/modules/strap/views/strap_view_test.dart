@@ -11,6 +11,7 @@ import 'package:heliolytics/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/core/widgets/components/td_toast.dart';
 import 'package:heliolytics/core/widgets/components/td_toggle.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
+import 'package:heliolytics/data/services/setup/setup_permissions.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/strap/health_config/strap_health_config.dart';
 import 'package:heliolytics/data/services/strap/link/band_radio.dart';
@@ -168,6 +169,23 @@ void main() {
         expect(find.text('84'), findsNothing);
       },
     );
+
+    testWidgets('a missing permission is named and can be given', (
+      tester,
+    ) async {
+      final fixture = StrapFixture(
+        bandState: unlinked,
+        healthState: healthReady(reported: 85, choice: 85),
+      )..nearby = SetupPermissionStatus.blocked;
+      when(() => fixture.permissions.openSettings()).thenAnswer((_) async {});
+      await _pump(tester, fixture, mode: mode, size: const Size(360, 800));
+
+      expect(find.text('Permission needed'), findsOneWidget);
+      expect(find.text('Bluetooth is off'), findsNothing);
+      await tester.tap(find.text('Open settings'));
+      await tester.pump();
+      verify(() => fixture.permissions.openSettings()).called(1);
+    });
 
     testWidgets('Bluetooth off explains the radio and offers Turn on', (
       tester,
@@ -663,6 +681,9 @@ void main() {
     await tester.pump();
 
     verify(() => fixture.health.load()).called(1);
+    expect(find.text('Up to date'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+    expect(find.text('Read again'), findsOneWidget);
   });
 
   Future<void> pumpClockPage(
@@ -716,7 +737,7 @@ void main() {
 
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
     now = strapNow.add(const Duration(hours: 2));
-    fixture.lastSyncAt = now.subtract(const Duration(minutes: 7));
+    fixture.lastSyncDoneRx.value = now.subtract(const Duration(minutes: 7));
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
 
@@ -798,5 +819,33 @@ void main() {
     await tester.pump();
 
     verify(() => fixture.auth.hasKey()).called(1);
+  });
+
+  testWidgets('Upload is off with nothing waiting', (tester) async {
+    await _pump(tester, _connected());
+
+    await tester.tap(find.text('Upload'));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester
+          .widget<TdButton>(find.widgetWithText(TdButton, 'Upload'))
+          .onPressed,
+      isNull,
+    );
+  });
+
+  testWidgets('a failed settings write shows its cause', (tester) async {
+    await _pump(
+      tester,
+      StrapFixture(
+        healthState: const StrapHealthConfigState(
+          phase: StrapHealthConfigPhase.error,
+          error: 'Could not save the health setting.',
+        ),
+      ),
+    );
+
+    expect(find.text('Could not save the health setting.'), findsOneWidget);
   });
 }

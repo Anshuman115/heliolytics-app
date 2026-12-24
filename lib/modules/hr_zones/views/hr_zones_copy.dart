@@ -1,10 +1,12 @@
 /// The words the Heart zones screen draws.
 abstract final class HrZonesCopy {
+  static const String close = 'Close';
   static const String title = 'Heart zones';
   static const String maxHrCaption = 'MAX HEART RATE';
   static const String bpm = 'bpm';
   static const String setMax = 'Set max';
   static const String learnAgain = 'Learn it again';
+  static const String learning = 'Learning\u2026';
 
   static const String zonesCaption = 'ZONES';
   static const String tapToMoveEdges = 'Tap to move edges';

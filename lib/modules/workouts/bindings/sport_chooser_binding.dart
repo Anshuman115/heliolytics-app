@@ -13,6 +13,12 @@ class SportChooserBinding extends Bindings {
   static const String _currentParam = 'current';
   static const String _detailParam = 'detail';
 
+  /// The tag the chooser's controller is registered under. The change chooser
+  /// opens over the Ready page, which may itself sit over the chooser that
+  /// started it: without its own tag it would get that one, in start mode.
+  static String? get tag =>
+      Get.parameters[_modeParam] == 'change' ? 'change' : null;
+
   @override
   void dependencies() {
     Get.lazyPut<SportChooserController>(() {
@@ -26,6 +32,6 @@ class SportChooserBinding extends Bindings {
         currentSportId: Get.parameters[_currentParam],
         currentDetail: Get.parameters[_detailParam],
       );
-    });
+    }, tag: tag);
   }
 }

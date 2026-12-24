@@ -33,7 +33,7 @@ class ApiService extends GetxService {
   static Dio _defaultDio() =>
       Dio(
           BaseOptions(
-            connectTimeout: const Duration(seconds: 15),
+            connectTimeout: const Duration(seconds: 10),
             receiveTimeout: const Duration(seconds: 30),
             sendTimeout: const Duration(seconds: 30),
           ),
@@ -157,6 +157,18 @@ class ApiService extends GetxService {
     return response;
   }
 
+  /// Uploads and exports move large bodies, so they alone may outlast the 30
+  /// second limit a write has.
+  static const List<String> _bulkRoutes = [
+    '/api/ingest',
+    '/api/imports',
+    '/api/exports',
+  ];
+
+  /// How long a read waits for a silent server before the saved copy takes
+  /// its place. The server answers a read well within a second.
+  static const Duration _readLimit = Duration(seconds: 10);
+
   Future<Response<dynamic>> _dispatch(ApiRequest request) async {
     if (demo) {
       AppLogger.instance.log('demo: ${request.method} ${request.uri.path}');
@@ -175,6 +187,7 @@ class ApiService extends GetxService {
     if (request.contentType.isNotEmpty) {
       headers[Headers.contentTypeHeader] = request.contentType;
     }
+    final bulk = _bulkRoutes.any(request.uri.path.contains);
     try {
       final response = await _dio.requestUri<dynamic>(
         request.uri,
@@ -186,8 +199,10 @@ class ApiService extends GetxService {
           receiveDataWhenStatusError: true,
           responseType: ResponseType.plain,
           validateStatus: (_) => true,
-          sendTimeout: const Duration(minutes: 10),
-          receiveTimeout: const Duration(minutes: 2),
+          sendTimeout: bulk ? const Duration(minutes: 10) : null,
+          receiveTimeout: bulk
+              ? const Duration(minutes: 2)
+              : (request.method == 'GET' ? _readLimit : null),
         ),
       );
       if (response.statusCode == 401) server.expire(token);
@@ -219,7 +234,7 @@ class ApiService extends GetxService {
       }
       return Map<String, dynamic>.from(raw);
     } catch (error) {
-      throw ApiException.malformed(path: path, cause: error);
+      throw _unreadable(path, error);
     }
   }
 
@@ -245,8 +260,14 @@ class ApiService extends GetxService {
     } on ApiException {
       rethrow;
     } catch (error) {
-      throw ApiException.malformed(path: path, cause: error);
+      throw _unreadable(path, error);
     }
+  }
+
+  /// Logged here, since pages show the same words for every failed read.
+  ApiException _unreadable(String path, Object cause) {
+    AppLogger.instance.log('Unreadable reply from $path', error: cause);
+    return ApiException.malformed(path: path, cause: cause);
   }
 
   /// Fixtures for routes the server does not serve yet. Tests replace this.

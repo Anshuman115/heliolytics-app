@@ -125,6 +125,64 @@ void main() {
     });
   });
 
+  group('GPS jumps', () {
+    final start = DateTime.utc(2026, 12, 11, 9);
+    WorkoutPosition at(int sec, double metresNorth) => WorkoutPosition(
+      at: start.add(Duration(seconds: sec)),
+      lat: 12.9710 + metresNorth / 111320,
+      lng: 77.5940,
+      accuracyM: 4,
+    );
+
+    test('a jump there and back adds no distance and no route point', () {
+      final engine = WorkoutTrackEngine();
+      engine.add(at(0, 0), elapsedSec: 0);
+      engine.add(at(1, 3), elapsedSec: 1);
+      final jump = engine.add(at(2, 90), elapsedSec: 2);
+      final back = engine.add(at(3, 9), elapsedSec: 3);
+
+      expect(jump.valid, isFalse);
+      expect(jump.weakFix, isFalse);
+      expect(jump.point, isNull);
+      expect(back.valid, isTrue);
+      expect(back.distanceM, closeTo(9, 1));
+    });
+
+    test('a wrong first fix is left behind without adding distance', () {
+      final engine = WorkoutTrackEngine();
+      engine.add(at(0, 250), elapsedSec: 0);
+      for (var sec = 1; sec <= 5; sec++) {
+        final update = engine.add(at(sec, sec * 3), elapsedSec: sec);
+        expect(update.valid, isFalse);
+      }
+      final moved = engine.add(at(6, 18), elapsedSec: 6);
+      expect(moved.valid, isTrue);
+      expect(moved.point, isNotNull);
+      expect(moved.distanceM, 0);
+      expect(engine.add(at(10, 30), elapsedSec: 10).distanceM, 12);
+    });
+
+    test('ground covered while GPS was silent still counts', () {
+      final engine = WorkoutTrackEngine();
+      engine.add(at(0, 0), elapsedSec: 0);
+      final after = engine.add(at(60, 180), elapsedSec: 60);
+      expect(after.distanceM, closeTo(180, 1));
+    });
+
+    test('a fast ride is kept, a run at that speed is not', () {
+      WorkoutTrackUpdate twoSecondsAt25(String sport) {
+        final engine = WorkoutTrackEngine(
+          maxSpeedMps: WorkoutTrackMath.maxSpeedMps(sport),
+        );
+        engine.add(at(0, 0), elapsedSec: 0);
+        return engine.add(at(2, 50), elapsedSec: 2);
+      }
+
+      expect(twoSecondsAt25('outdoor_cycling').distanceM, closeTo(50, 1));
+      expect(twoSecondsAt25('run').distanceM, 0);
+    });
+  });
+
   group('still question and auto-pause resume', () {
     test('still time grows after the last movement and resets on movement', () {
       final engine = WorkoutTrackEngine();
@@ -164,15 +222,10 @@ void main() {
     });
   });
 
-  group('steps distance and pace', () {
-    test('converts steps to distance and pace', () {
+  group('steps distance', () {
+    test('converts steps to distance', () {
       expect(WorkoutTrackMath.stepsDistanceM(1000), 780);
-      expect(
-        WorkoutTrackMath.stepsPaceSecPerKm(steps: 1000, elapsedSec: 390),
-        500,
-      );
       expect(WorkoutTrackMath.stepsDistanceM(0), 0);
-      expect(WorkoutTrackMath.stepsPaceSecPerKm(steps: 0, elapsedSec: 0), 0);
     });
 
     test('counts only steps after the first reading and while running', () {

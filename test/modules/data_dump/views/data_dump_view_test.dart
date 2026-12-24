@@ -326,4 +326,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(Get.currentRoute, Routes.setupFirstSync);
   });
+
+  testWidgets('Android back during a run stops it and stays', (tester) async {
+    final gate = Completer<DumpResult>();
+    when(
+      () => service.run(onProgress: any(named: 'onProgress')),
+    ).thenAnswer((_) => gate.future);
+    put();
+    await pump(tester);
+    await tester.tap(find.text('Start dump'));
+    await tester.pump();
+
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+
+    verify(() => service.stop()).called(1);
+    expect(find.text('Stopping\u2026'), findsOneWidget);
+
+    gate.complete(dumpResult());
+    await tester.pumpAndSettle();
+  });
 }

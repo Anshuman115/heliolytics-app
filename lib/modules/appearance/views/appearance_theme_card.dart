@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_card.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/appearance/controllers/appearance_controller.dart';
 import 'package:heliolytics/modules/appearance/views/appearance_copy.dart';
@@ -108,8 +109,8 @@ class _ThemeTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
+      selected: selected,
       onTap: onTap,
       child: Container(
         decoration: BoxDecoration(
@@ -120,7 +121,7 @@ class _ThemeTile extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           spacing: TdSize.sp8,
           children: [
-            Icon(icon, size: 22, color: selected ? colors.ac : colors.acx),
+            Icon(icon, size: 22, color: selected ? colors.acOnInk : colors.acx),
             Text(
               label,
               style: TextStyle(

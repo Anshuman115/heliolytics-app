@@ -7,6 +7,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/data/services/sync/sync_kinds.dart';
 import 'package:heliolytics/data/services/sync/sync_run.dart';
+import 'package:heliolytics/data/services/sync/upload_network_gate.dart';
 import 'package:heliolytics/modules/strap/views/strap_view.dart';
 
 import '../../../core/support/component_harness.dart';
@@ -20,13 +21,17 @@ Future<StrapFixture> _pump(
   SyncKindsSnapshot? kinds,
   TdMode mode = TdMode.light,
   Duration lastSync = const Duration(minutes: 12),
+  UploadHold? hold,
 }) async {
   final fixture = StrapFixture(
     runState: run,
     kindsState: kinds,
     initialLastSyncAt: strapNow.subtract(lastSync),
     healthState: healthReady(reported: 85, choice: 85),
+    initialHasPendingUpload: hold != null,
+    initialUploadHeld: hold != null,
   );
+  when(() => fixture.sync.uploadHold).thenReturn(hold);
   await fixture.putAndLoad();
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(360, 830);
@@ -160,6 +165,21 @@ void main() {
         expect(find.text('safe on phone'), findsOneWidget);
         expect(find.text('Sync now'), findsOneWidget);
       });
+    });
+
+    testWidgets('an upload held by a choice says what it waits for, '
+        '${mode.name}', (tester) async {
+      for (final (hold, title) in [
+        (UploadHold.waitingForWifi, 'Waiting for Wi-Fi'),
+        (UploadHold.afterSyncOff, 'Upload waiting'),
+      ]) {
+        await _pump(tester, mode: mode, run: const SyncRunSnapshot(), hold: hold);
+
+        expect(find.text(title), findsOneWidget);
+        expect(find.textContaining('No internet'), findsNothing);
+        await tester.pumpWidget(const SizedBox.shrink());
+        resetGetx();
+      }
     });
 
     group('Sync failures on the Strap page, ${mode.name}', () {

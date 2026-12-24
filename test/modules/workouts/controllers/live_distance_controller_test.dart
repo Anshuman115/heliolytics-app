@@ -49,7 +49,9 @@ void main() {
 
   group('load', () {
     test('starts the run on the fixture numbers', () async {
-      final harness = await _loaded();
+      final harness = await _loaded(
+        fixture: recordingFixture(stillSinceSec: 2),
+      );
       final controller = harness.controller;
 
       expect(controller.status.value, LoadStatus.ready);
@@ -70,7 +72,7 @@ void main() {
       expect(controller.batteryPercent.value, 84);
       expect(controller.offline, isFalse);
       expect(controller.notSaved.value, isFalse);
-      expect(controller.stillSec, 482);
+      expect(controller.stillSec, 2);
       expect(controller.note, 'smooth');
       expect(controller.noteSlot, 'workouts.live-distance.00-recording');
     });
@@ -346,12 +348,24 @@ void main() {
     });
 
     test('a 25 metre fix is still good', () async {
-      final harness = await _loaded(fixture: recordingFixture(accuracyM: 25));
+      final harness = await _loaded(
+        fixture: recordingFixture(accuracyM: 25, stillSinceSec: 2),
+      );
 
       expect(harness.controller.gpsWeak, isFalse);
       expect(harness.controller.state, LiveDistanceState.recording);
       expect(harness.controller.distanceM, 4320);
       expect(harness.controller.paceSecPerKm, 342);
+    });
+
+    test('the pace clears once the route has stood still', () async {
+      final moving = await _loaded(fixture: recordingFixture(stillSinceSec: 14));
+      expect(moving.controller.paceSecPerKm, 342);
+
+      final still = await _loaded(fixture: recordingFixture(stillSinceSec: 15));
+      expect(still.controller.paceSecPerKm, isNull);
+      expect(still.controller.averagePaceSecPerKm, 341);
+      expect(still.controller.distanceM, 4320);
     });
 
     test('finding GPS hides distance until the phone has a fix', () async {
@@ -380,6 +394,23 @@ void main() {
       expect(harness.controller.distanceM, 4300);
       expect(harness.controller.paceSecPerKm, 350);
       expect(harness.controller.note, isNull);
+    });
+
+    test('the page follows the GPS stream, not a late system answer', () async {
+      // The phone still answers "on" when asked right after the switch.
+      final harness = LiveDistanceFixture.create();
+      harness.controller.onInit();
+      await pumpEventQueue();
+      expect(harness.controller.state, LiveDistanceState.recording);
+
+      harness.recorder.positionFailed.value = true;
+      await pumpEventQueue();
+      expect(harness.controller.state, LiveDistanceState.locationOff);
+
+      harness.recorder.positionFailed.value = false;
+      await pumpEventQueue();
+      expect(harness.controller.state, LiveDistanceState.recording);
+      harness.controller.onClose();
     });
 
     test('a paused workout outranks location off', () async {

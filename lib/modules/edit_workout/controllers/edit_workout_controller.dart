@@ -107,10 +107,12 @@ class EditWorkoutController extends GetxController {
   final RxString dayKey = ''.obs;
   final RxString sportId = ''.obs;
 
+  /// True while a trim Undo is being sent, and after one failed.
+  final RxBool undoing = false.obs;
+  final RxBool undoFailed = false.obs;
+
   DateTime? _previousStart;
   DateTime? _previousEnd;
-  bool _undoUsed = false;
-  bool _undoing = false;
   _FailedAction? _failedAction;
 
   EditWorkoutMode get mode => _request.mode;
@@ -153,8 +155,7 @@ class EditWorkoutController extends GetxController {
   /// True while the saved toast offers Undo for a trim.
   bool get canUndo =>
       saved.value &&
-      !_undoUsed &&
-      !_undoing &&
+      !undoing.value &&
       switch (mode) {
         EditWorkoutMode.trim => true,
         EditWorkoutMode.add ||
@@ -162,21 +163,66 @@ class EditWorkoutController extends GetxController {
         EditWorkoutMode.delete => false,
       };
 
-  /// The add sheet's day choice; shifts the draft times with the day.
+  /// The add sheet's day choice; shifts the draft times with the day, never
+  /// into the future, and reads that day's heart rate.
   void chooseDay(String key) {
     if (mode != EditWorkoutMode.add || saving.value) return;
     final current = dayKey.value.isEmpty ? todayKey : dayKey.value;
     if (key == current) return;
     final delta = dayKeyToDate(key).difference(dayKeyToDate(current));
     dayKey.value = key;
-    final from = start.value;
-    if (from != null) start.value = from.add(delta);
-    final to = end.value;
-    if (to != null) end.value = to.add(delta);
-    final fromAxis = axisStart.value;
-    if (fromAxis != null) axisStart.value = fromAxis.add(delta);
-    final toAxis = axisEnd.value;
-    if (toAxis != null) axisEnd.value = toAxis.add(delta);
+    final from = start.value?.add(delta);
+    final to = end.value?.add(delta);
+    if (from != null && to != null) {
+      final latest = _latest;
+      if (to.isAfter(latest)) {
+        // Keeps the length, ending now.
+        end.value = latest;
+        start.value = _laterOf(
+          latest.subtract(to.difference(from)),
+          _dayStart(key),
+        );
+        _frameAxis(start.value!, latest);
+      } else {
+        start.value = from;
+        end.value = to;
+        axisStart.value = axisStart.value?.add(delta);
+        axisEnd.value = axisEnd.value?.add(delta);
+      }
+    }
+    samples.clear();
+    unawaited(loadSamples());
+  }
+
+  /// The add sheet's time picker: puts one end of the workout at [hour]:
+  /// [minute] of the chosen day, never later than now, and moves the other end
+  /// with it when they would cross.
+  void setTime(
+    EditWorkoutHandle handle, {
+    required int hour,
+    required int minute,
+  }) {
+    if (mode != EditWorkoutMode.add || saving.value) return;
+    var from = start.value;
+    var to = end.value;
+    if (from == null || to == null) return;
+    final day = _dayStart(dayKey.value);
+    final latest = _latest;
+    final span = to.difference(from);
+    var at = day.add(Duration(hours: hour, minutes: minute));
+    if (at.isAfter(latest)) at = latest;
+    if (handle == EditWorkoutHandle.start) {
+      from = at;
+      if (!to.isAfter(from)) to = _earlierOf(from.add(span), latest);
+      if (!to.isAfter(from)) from = to.subtract(_minimumSpan);
+    } else {
+      to = at;
+      if (!from.isBefore(to)) from = _laterOf(to.subtract(span), day);
+      if (!to.isAfter(from)) to = from.add(_minimumSpan);
+    }
+    start.value = from;
+    end.value = to;
+    _frameAxis(from, to);
   }
 
   /// The add sheet's sport choice from the phone catalog.
@@ -264,7 +310,8 @@ class EditWorkoutController extends GetxController {
     if (key == null) return;
     try {
       final all = await _series.fetchHeartRateForDay(key);
-      samples.assignAll(all);
+      // The day may have changed while this one was read.
+      if (key == _samplesDayKey()) samples.assignAll(all);
     } catch (error) {
       AppLogger.instance.log(
         'Edit workout heart rate failed',
@@ -506,7 +553,8 @@ class EditWorkoutController extends GetxController {
     return ok;
   }
 
-  /// Undoes a trim: PATCHes the served times back. Runs at most once.
+  /// Undoes a trim: PATCHes the served times back. A failed one may be sent
+  /// again; [undoFailed] says it did not land.
   Future<bool> undo() async {
     if (!canUndo) return false;
     final id = activityId;
@@ -514,8 +562,8 @@ class EditWorkoutController extends GetxController {
     final from = _previousStart;
     final to = _previousEnd;
     if (from == null || to == null) return false;
-    _undoUsed = true;
-    _undoing = true;
+    undoing.value = true;
+    undoFailed.value = false;
     try {
       await _activities.updateActivityTimes(id, start: from, end: to);
       start.value = from;
@@ -532,9 +580,10 @@ class EditWorkoutController extends GetxController {
         tag: 'edit_workout',
         error: error,
       );
+      undoFailed.value = true;
       return false;
     } finally {
-      _undoing = false;
+      undoing.value = false;
     }
   }
 
@@ -581,21 +630,14 @@ class EditWorkoutController extends GetxController {
         final draftEnd =
             _request.end?.toUtc() ?? _floorTo(now, const Duration(minutes: 5));
         var draftStart =
-            _request.start?.toUtc() ?? draftEnd.subtract(_defaultAddSpan);
+            _request.start?.toUtc() ??
+            _laterOf(draftEnd.subtract(_defaultAddSpan), _dayStart(key));
         var endAt = draftEnd;
         if (!endAt.isAfter(draftStart)) endAt = draftStart.add(_minimumSpan);
-        final axisFrom = _floorToIstHour(
-          draftStart,
-        ).subtract(const Duration(hours: 1));
-        var axisTo = axisFrom.add(const Duration(hours: 4));
-        if (endAt.isAfter(axisTo)) {
-          axisTo = _floorToIstHour(endAt).add(const Duration(hours: 2));
-        }
-        axisStart.value = axisFrom;
-        axisEnd.value = axisTo;
-        draftStart = _clampStart(draftStart, axisFrom, axisTo);
+        _frameAxis(draftStart, endAt);
+        draftStart = _clampStart(draftStart, axisStart.value!, axisEnd.value!);
         start.value = draftStart;
-        end.value = _clampEnd(endAt, draftStart, axisTo);
+        end.value = _clampEnd(endAt, draftStart, axisEnd.value!);
       case EditWorkoutMode.suggested:
         final served = _request.suggestion;
         if (served != null) {
@@ -631,14 +673,43 @@ class EditWorkoutController extends GetxController {
   void _placeEnd(DateTime next) {
     if (!editable) return;
     final startAt = start.value;
-    final to = axisEnd.value;
+    var to = axisEnd.value;
     if (startAt == null || to == null) return;
+    // An added workout cannot end later than now.
+    if (mode == EditWorkoutMode.add) to = _earlierOf(to, _latest);
     final earliest = startAt.add(_minimumSpan);
     if (earliest.isAfter(to)) return;
     final value = next.isBefore(earliest)
         ? earliest
         : (next.isAfter(to) ? to : next);
     end.value = value;
+  }
+
+  /// Now, to the whole minute: the latest an added workout may reach.
+  DateTime get _latest => _floorTo(_now(), const Duration(minutes: 1));
+
+  /// Midnight IST at the start of [key].
+  static DateTime _dayStart(String key) =>
+      dayKeyToDate(key).subtract(const Duration(seconds: istOffsetSec));
+
+  static DateTime _earlierOf(DateTime a, DateTime b) => a.isBefore(b) ? a : b;
+
+  static DateTime _laterOf(DateTime a, DateTime b) => a.isAfter(b) ? a : b;
+
+  /// The add bar's window around [from]–[to]: from the hour before the start,
+  /// four hours unless the workout runs longer, inside the chosen day.
+  void _frameAxis(DateTime from, DateTime to) {
+    final day = _dayStart(dayKey.value);
+    final axisFrom = _laterOf(
+      _floorToIstHour(from).subtract(const Duration(hours: 1)),
+      _earlierOf(day, from),
+    );
+    var axisTo = axisFrom.add(const Duration(hours: 4));
+    if (to.isAfter(axisTo)) {
+      axisTo = _floorToIstHour(to).add(const Duration(hours: 2));
+    }
+    axisStart.value = axisFrom;
+    axisEnd.value = axisTo;
   }
 
   static DateTime _clampStart(DateTime value, DateTime from, DateTime to) {

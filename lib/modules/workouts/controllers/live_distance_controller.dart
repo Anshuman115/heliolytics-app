@@ -14,6 +14,7 @@ import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/data/services/workouts/workout_location_permission.dart';
+import 'package:heliolytics/data/services/workouts/strap_release.dart';
 import 'package:heliolytics/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/data/services/workouts/workout_setup_storage.dart';
 import 'package:heliolytics/routes/app_routes.dart';
@@ -116,13 +117,33 @@ class LiveDistanceController extends GetxController {
   /// recording meanwhile.
   final endAsked = false.obs;
 
+  /// Bumped once a second while the page is open, so the clocks move without
+  /// a sensor update.
+  final tick = 0.obs;
+
   Worker? _liveWorker;
+  Worker? _strapWorker;
+  Worker? _endWorker;
+  Worker? _positionWorker;
   int? _bpmBeforePause;
+
+  /// The workout this page shows while it has not ended it itself.
+  String? _attachedId;
 
   @override
   void onInit() {
     super.onInit();
     _liveWorker = ever(_liveHr.state, (value) => live.value = value);
+    _strapWorker = onStrapReleased(_band, () {
+      if (!isClosed) unawaited(startLive());
+    });
+    _endWorker = ever(_recorder.recording, _onRecording);
+    // The stream knows first: right after the switch moves, the phone can
+    // still answer the old way when asked.
+    _positionWorker = ever(
+      _recorder.positionFailed,
+      (failed) => locationGranted.value = !failed,
+    );
     // Built lazily inside a build: wait for it to finish before the strap
     // state writes that notify other widgets.
     unawaited(
@@ -136,6 +157,9 @@ class LiveDistanceController extends GetxController {
   @override
   void onClose() {
     _liveWorker?.dispose();
+    _strapWorker?.dispose();
+    _endWorker?.dispose();
+    _positionWorker?.dispose();
     // A running workout keeps its strap heart rate after the page closes.
     if (!_recorder.isRunning) unawaited(_liveHr.stopMonitoring());
     super.onClose();
@@ -165,6 +189,7 @@ class LiveDistanceController extends GetxController {
         outdoor: setup.value.outdoor,
       );
       setup.value = WorkoutSetup(outdoor: recording.outdoor);
+      _attachedId = recording.clientId;
     } catch (error) {
       AppLogger.instance.log(
         'Live workout recording failed',
@@ -185,6 +210,7 @@ class LiveDistanceController extends GetxController {
 
   /// The page state OpenPencil names, in the documented priority order.
   LiveDistanceState get state {
+    tick.value;
     final value = _recorder.current;
     if (value == null) return LiveDistanceState.recording;
     if (value.session.state == WorkoutSessionState.paused) {
@@ -236,9 +262,16 @@ class LiveDistanceController extends GetxController {
   /// The id the workout is stored under; empty until the recording starts.
   String get clientId => _recorder.clientId ?? '';
 
-  int get elapsedSec => session == null ? 0 : _recorder.elapsedSecAt(_now());
+  int get elapsedSec {
+    tick.value;
+    return session == null ? 0 : _recorder.elapsedSecAt(_now());
+  }
 
   int? get steps => session?.steps;
+
+  /// Why the strap sends no heart rate, or null while it does or may yet.
+  String? get heartRateReason =>
+      live.value.isMonitoring ? null : live.value.errorMessage;
 
   /// The newest strap heart rate, kept after it ages.
   int? get bpm => live.value.bpm;
@@ -255,9 +288,11 @@ class LiveDistanceController extends GetxController {
 
   bool get findingGps => _recorder.current?.findingGps ?? false;
 
+  /// True when this workout records a route: a GPS sport with Outdoor on.
+  bool get usesRoute => sport.gps && setup.value.outdoor;
+
   /// True when the sport records a route and location permission is denied.
-  bool get locationOff =>
-      sport.gps && setup.value.outdoor && !locationGranted.value;
+  bool get locationOff => usesRoute && !locationGranted.value;
 
   /// True when the latest fix is worse than [weakAccuracyM].
   bool get gpsWeak => _recorder.weakFix;
@@ -266,7 +301,8 @@ class LiveDistanceController extends GetxController {
   bool get usesSteps =>
       locationOff || gpsWeak || (sport.gps && !setup.value.outdoor);
 
-  /// The distance the frame draws: steps while GPS is weak or absent.
+  /// The distance the frame draws. While GPS is weak or absent it is what GPS
+  /// measured plus the steps since.
   int? get distanceM => _recorder.distanceFor(steps: usesSteps);
 
   double? get distanceKm {
@@ -289,12 +325,14 @@ class LiveDistanceController extends GetxController {
 
   /// How long the phone has seen no movement.
   int get stillSec {
+    tick.value;
     final since = stillSince;
     return since == null ? 0 : _now().difference(since).inSeconds;
   }
 
   /// How long the workout has been paused.
   int get pausedSec {
+    tick.value;
     final current = session;
     if (current == null) return 0;
     for (final pause in current.pauses.reversed) {
@@ -349,11 +387,36 @@ class LiveDistanceController extends GetxController {
     endAsked.value = false;
     final clientId = _recorder.clientId;
     if (clientId == null || !_recorder.isRunning) return;
+    _attachedId = null;
     await end();
     _openSummary(clientId);
   }
 
+  /// Opens the summary when the workout ends elsewhere, as from the
+  /// notification's End.
+  void _onRecording(WorkoutRecording? value) {
+    if (value == null || value.clientId != _attachedId) return;
+    if (value.session.state != WorkoutSessionState.finished) return;
+    _attachedId = null;
+    _openSummary(value.clientId);
+  }
+
   void toggleMap() => mapOpen.value = !mapOpen.value;
+
+  /// True while a retry of a failed upload is running.
+  bool get retrying => _recorder.retrying.value;
+
+  /// Why the newest retry failed, or null.
+  Object? get retryError => _recorder.retryError.value;
+
+  /// Reads location again after the user may have changed it in settings, and
+  /// starts GPS when it is on again.
+  Future<void> recheckLocation() async {
+    await _loadLocationPermission();
+    if (!isClosed && locationGranted.value) {
+      await _recorder.startGpsTracking();
+    }
+  }
 
   /// Requests the location permission the recording needs and starts the GPS
   /// source once it is granted.
@@ -436,12 +499,12 @@ class LiveDistanceController extends GetxController {
     }
   }
 
-  static const WorkoutLocationPermission _locationPermission =
+  static const PlatformWorkoutLocationPermission _locationPermission =
       PlatformWorkoutLocationPermission();
 
   static Future<bool> _defaultLocationAllowed() =>
-      _locationPermission.isAllowed();
+      _locationPermission.isUsable();
 
   static Future<bool> _defaultRequestLocationPermission() =>
-      _locationPermission.request();
+      _locationPermission.turnOn();
 }

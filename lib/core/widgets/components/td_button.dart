@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_spinning.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 
 /// Button variants: the accent primary and the quiet secondary.
@@ -49,6 +50,8 @@ class TdButton extends StatelessWidget {
   final double radius;
 
   /// Draws the OpenPencil disabled treatment: a `well` fill with `dim` content.
+  /// A button with no [onPressed] is drawn so too, unless it shows a loader:
+  /// a control that cannot act never looks as if it could.
   final bool disabled;
 
   /// Draws the OpenPencil offline treatment: the button as it looks enabled, at 40 %
@@ -59,12 +62,14 @@ class TdButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
+    final disabled =
+        this.disabled ||
+        (onPressed == null && !dimmed && icon != TdIcons.loader);
     final primary = kind == ButtonKind.primary && !disabled;
     final content = disabled
         ? colors.dim
         : (primary ? colors.onac : colors.ink);
-    final button = GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    final button = TdTap(
       onTap: disabled || dimmed ? null : onPressed,
       child: Container(
         width: double.infinity,

@@ -26,8 +26,8 @@ void main() {
       expect(trendBand(BandedMetric.load, 0), TrendBand.low);
     });
 
-    test('a null load is a day without training and counts as zero', () {
-      expect(trendBand(BandedMetric.load, null), TrendBand.low);
+    test('a null load is unknown and has no band', () {
+      expect(trendBand(BandedMetric.load, null), isNull);
     });
   });
 
@@ -65,12 +65,12 @@ void main() {
       expect(counts.low, 1);
     });
 
-    test('a null load day counts as a low day', () {
+    test('a day with no load is not counted as an easy day', () {
       final counts = countBands(BandedMetric.load, [null, 14, 7, 6.9]);
 
       expect(counts.good, 1);
       expect(counts.fair, 1);
-      expect(counts.low, 2);
+      expect(counts.low, 1);
     });
   });
 
@@ -140,7 +140,7 @@ void main() {
       expect(dots.last, isNull);
     });
 
-    test('a gap inside a bucket counts as zero for load', () {
+    test('a bucket with no load at all has no dot', () {
       final values = <double?>[
         for (var index = 0; index < 15; index++) null,
         for (var index = 0; index < 15; index++) 21,
@@ -149,9 +149,9 @@ void main() {
 
       final dots = sixMonthDots(BandedMetric.load, values);
 
-      expect(dots.first, TrendBand.low);
+      expect(dots.first, isNull);
       expect(dots[1], TrendBand.good);
-      expect(dots[2], TrendBand.low);
+      expect(dots[2], isNull);
     });
 
     test('a bucket with no value at all stays null for temp', () {

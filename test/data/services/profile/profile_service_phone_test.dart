@@ -272,6 +272,70 @@ void main() {
       expect(jsonDecode(utf8.decode(hits.bodies.single)), _ana.toWireJson());
     });
 
+    test('an old phone copy never replaces the server profile', () async {
+      final dio = _dio();
+      final hits = _putHits(dio, serverName: 'Server');
+      final mocked = _service(dio, phone: _ana);
+
+      await mocked.service.uploadPhoneProfile();
+
+      expect(hits.bodies, isEmpty);
+    });
+
+    test('an edit made offline is sent after a restart, then forgotten', () async {
+      final offline = _dio()
+        ..httpClientAdapter = _RecordingAdapter(
+          (options, body) async => throw DioException.connectionError(
+            requestOptions: options,
+            reason: 'down',
+          ),
+        );
+      await expectLater(
+        _service(offline).service.submitProfile(_ana),
+        throwsA(isA<DioException>()),
+      );
+      final dio = _dio();
+      final hits = _putHits(dio, serverName: 'Server');
+      final restarted = _service(dio);
+
+      await restarted.service.uploadPhoneProfile();
+      await restarted.service.uploadPhoneProfile();
+
+      expect(hits.bodies, hasLength(1));
+      expect(jsonDecode(utf8.decode(hits.bodies.single)), _ana.toWireJson());
+    });
+
+    test('an owed edit is shown over the served profile until sent', () async {
+      final dio = _dio();
+      _putHits(dio, status: 500, serverName: 'Server');
+      final mocked = _service(dio);
+      await expectLater(
+        mocked.service.submitProfile(_ana),
+        throwsA(isA<ApiException>()),
+      );
+
+      expect((await mocked.service.fetchProfile()).name, 'Ana');
+    });
+
+    test('extras the server refused are not sent again', () async {
+      final dio = _dio();
+      final hits = _putHits(dio, status: 422);
+      final mocked = _service(dio);
+      await expectLater(
+        mocked.service.submitProfileExtras(
+          activityLevel: null,
+          onBetaBlockers: true,
+          pregnant: false,
+          sleepNeedMin: 450,
+        ),
+        throwsA(isA<ApiException>()),
+      );
+
+      await mocked.service.uploadPhoneProfile();
+
+      expect(hits.bodies, hasLength(1));
+    });
+
     test('an upload with no phone profile sends nothing', () async {
       final dio = _dio();
       final hits = _putHits(dio);
@@ -313,9 +377,19 @@ void main() {
   Dio dio, {
   int status = 204,
   Duration? delay,
+  String? serverName,
 }) {
   final hits = (bodies: <Uint8List>[]);
   dio.httpClientAdapter = _RecordingAdapter((options, body) async {
+    if (options.method == 'GET') {
+      return ResponseBody.fromString(
+        jsonEncode({
+          for (final key in _servedKeys) key: null,
+          'name': serverName,
+        }),
+        200,
+      );
+    }
     if (options.method == 'PUT') hits.bodies.add(body);
     if (delay != null) await Future<void>.delayed(delay);
     return ResponseBody.fromString('', status);

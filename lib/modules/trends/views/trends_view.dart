@@ -229,9 +229,17 @@ class _MetricSwitcher extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          _Arrow(icon: TdIcons.chevronLeft, onTap: () => _step(-1)),
+          _Arrow(
+            icon: TdIcons.chevronLeft,
+            label: TrendsCopy.previousMetric,
+            onTap: () => _step(-1),
+          ),
           for (final (metric, label) in chips) _chip(context, metric, label),
-          _Arrow(icon: TdIcons.chevronRight, onTap: () => _step(1)),
+          _Arrow(
+            icon: TdIcons.chevronRight,
+            label: TrendsCopy.nextMetric,
+            onTap: () => _step(1),
+          ),
         ],
       ),
     );
@@ -255,8 +263,8 @@ class _MetricSwitcher extends StatelessWidget {
   Widget _chip(BuildContext context, TrendsMetric? metric, String label) {
     final td = context.td;
     final selected = metric != null && controller.metric.value == metric;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
+      selected: selected,
       onTap: metric == null
           ? null
           : () {
@@ -295,16 +303,21 @@ class _MetricSwitcher extends StatelessWidget {
 }
 
 class _Arrow extends StatelessWidget {
-  const _Arrow({required this.icon, required this.onTap});
+  const _Arrow({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
 
   final IconData icon;
+  final String label;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
+      label: label,
       onTap: onTap,
       child: Container(
         width: TdSize.sp28,
@@ -334,7 +347,11 @@ class _DayNav extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        _Arrow(icon: TdIcons.chevronLeft, onTap: controller.previousDay),
+        _Arrow(
+          icon: TdIcons.chevronLeft,
+          label: TrendsCopy.previousDay,
+          onTap: controller.previousDay,
+        ),
         Text(
           today ? 'TODAY' : stamp,
           style: TextStyle(
@@ -347,7 +364,11 @@ class _DayNav extends StatelessWidget {
         ),
         Opacity(
           opacity: today ? 0.35 : 1,
-          child: _Arrow(icon: TdIcons.chevronRight, onTap: controller.nextDay),
+          child: _Arrow(
+            icon: TdIcons.chevronRight,
+            label: TrendsCopy.nextDay,
+            onTap: controller.nextDay,
+          ),
         ),
       ],
     );
@@ -411,8 +432,8 @@ class _PeriodControl extends StatelessWidget {
         : _offRanges
         ? period == TrendPeriod.day
         : current == period;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
+      selected: selected,
       // A day-only metric draws Day as the selected period even when a range
       // was tapped, since the range tiles are off. A minute-only metric draws
       // the ranges locked instead. Day stays tappable so the frame can return
@@ -456,8 +477,8 @@ class _PeriodControl extends StatelessWidget {
     final available = controller.metric.value.hasYear;
     final selected = controller.isYearFrame;
     final off = _offRanges || !available;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
+      selected: selected,
       onTap: available && !selected
           ? () => controller.selectPeriod(TrendPeriod.year)
           : null,

@@ -23,6 +23,8 @@ ThemeData tdTheme(TdMode mode, TdDayState state) {
       tall: _withoutHeight(Typography.tall2021),
     ),
     extensions: <ThemeExtension<dynamic>>[colors],
+    datePickerTheme: _datePicker(colors),
+    timePickerTheme: _timePicker(colors),
     textTheme: const TextTheme(
       displayLarge: TextStyle(
         fontSize: TdSize.fsHero,
@@ -85,6 +87,77 @@ ThemeData tdTheme(TdMode mode, TdDayState state) {
         fontWeight: TdWeight.fwMedium,
       ),
     ),
+  );
+}
+
+/// The accent under a picked value, else [rest].
+WidgetStateProperty<Color?> _picked(Color? accent, Color? rest) =>
+    WidgetStateProperty.resolveWith(
+      (states) => states.contains(WidgetState.selected) ? accent : rest,
+    );
+
+DatePickerThemeData _datePicker(TdColors colors) {
+  final button = TextButton.styleFrom(foregroundColor: colors.ink);
+  final dayText = WidgetStateProperty.resolveWith((states) {
+    if (states.contains(WidgetState.selected)) return colors.onac;
+    return states.contains(WidgetState.disabled) ? colors.dim : colors.ink;
+  });
+  return DatePickerThemeData(
+    backgroundColor: colors.card,
+    surfaceTintColor: Colors.transparent,
+    headerForegroundColor: colors.ink,
+    weekdayStyle: TextStyle(color: colors.mut),
+    subHeaderForegroundColor: colors.ink,
+    dayForegroundColor: dayText,
+    dayBackgroundColor: _picked(colors.ac, null),
+    todayForegroundColor: dayText,
+    todayBackgroundColor: _picked(colors.ac, null),
+    todayBorder: BorderSide(color: colors.mut),
+    yearForegroundColor: dayText,
+    yearBackgroundColor: _picked(colors.ac, null),
+    dividerColor: colors.line,
+    cancelButtonStyle: button,
+    confirmButtonStyle: button,
+  );
+}
+
+TimePickerThemeData _timePicker(TdColors colors) {
+  final button = TextButton.styleFrom(foregroundColor: colors.ink);
+  return TimePickerThemeData(
+    backgroundColor: colors.card,
+    // The theme's display sizes do not fit the picker's fixed boxes.
+    hourMinuteTextStyle: const TextStyle(
+      fontSize: TdSize.fsNum52,
+      fontWeight: TdWeight.fwBold,
+    ),
+    hourMinuteColor: WidgetStateColor.resolveWith(
+      (states) =>
+          states.contains(WidgetState.selected) ? colors.ac : colors.well,
+    ),
+    hourMinuteTextColor: WidgetStateColor.resolveWith(
+      (states) =>
+          states.contains(WidgetState.selected) ? colors.onac : colors.ink,
+    ),
+    timeSelectorSeparatorColor: WidgetStatePropertyAll(colors.mut),
+    dayPeriodColor: WidgetStateColor.resolveWith(
+      (states) =>
+          states.contains(WidgetState.selected) ? colors.ac : colors.well,
+    ),
+    dayPeriodTextColor: WidgetStateColor.resolveWith(
+      (states) =>
+          states.contains(WidgetState.selected) ? colors.onac : colors.ink,
+    ),
+    dayPeriodBorderSide: BorderSide(color: colors.line),
+    dialBackgroundColor: colors.well,
+    dialHandColor: colors.ac,
+    dialTextColor: WidgetStateColor.resolveWith(
+      (states) =>
+          states.contains(WidgetState.selected) ? colors.onac : colors.ink,
+    ),
+    entryModeIconColor: colors.mut,
+    helpTextStyle: TextStyle(fontSize: TdSize.fsSm, color: colors.mut),
+    cancelButtonStyle: button,
+    confirmButtonStyle: button,
   );
 }
 

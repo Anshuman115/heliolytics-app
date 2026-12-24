@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/core/controllers/load_status.dart';
@@ -9,6 +10,7 @@ import 'package:heliolytics/data/models/sport.dart';
 import 'package:heliolytics/data/models/strap_battery_status.dart';
 import 'package:heliolytics/data/models/workout_setup.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
+import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/modules/workouts/controllers/ready_controller.dart';
 import 'package:heliolytics/modules/workouts/views/ready_copy.dart';
@@ -50,7 +52,30 @@ void main() {
       expect(controller.state, ReadyPageState.free);
     });
 
-    test('error, offline, location, strap and battery rank in order', () async {
+    test('live heart rate starts again once a sync gives the strap back', () async {
+      final harness = ReadyHarness(live: const LiveHrState());
+      final controller = Get.put(harness.controller());
+      await pumpEventQueue();
+      clearInteractions(harness.liveHr);
+
+      // Its own failed start must not start it again.
+      for (final next in const [
+        BandSessionSnapshot(liveHr: true),
+        BandSessionSnapshot(),
+        BandSessionSnapshot(activeOp: BandSessionOp.sync),
+      ]) {
+        harness.snapshot.value = next;
+      }
+      await pumpEventQueue();
+      verifyNever(harness.liveHr.startMonitoring);
+
+      harness.snapshot.value = const BandSessionSnapshot();
+      await pumpEventQueue();
+      verify(harness.liveHr.startMonitoring).called(1);
+      expect(controller.isClosed, isFalse);
+    });
+
+    test('error, location, offline, strap and battery rank in order', () async {
       Future<ReadyPageState> state({
         bool error = false,
         bool offline = false,
@@ -72,13 +97,14 @@ void main() {
         await state(error: true, offline: true, location: true, strap: true),
         ReadyPageState.error,
       );
+      // Location off can be fixed from here, so it is not hidden by offline.
       expect(
         await state(offline: true, location: true, strap: true),
-        ReadyPageState.offline,
+        ReadyPageState.locationOff,
       );
       expect(
-        await state(location: true, strap: true),
-        ReadyPageState.locationOff,
+        await state(offline: true, strap: true),
+        ReadyPageState.offline,
       );
       expect(await state(strap: true), ReadyPageState.strapNotConnected);
       expect(await state(), ReadyPageState.strapBatteryLow);

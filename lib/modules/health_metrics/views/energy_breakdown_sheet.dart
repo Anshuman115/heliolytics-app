@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_card.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/health_metrics/controllers/energy_controller.dart';
 import 'package:heliolytics/modules/health_metrics/views/health_metrics_copy.dart';
@@ -24,6 +25,7 @@ class EnergyBreakdownSheet extends StatelessWidget {
       fit: StackFit.expand,
       children: [
         GestureDetector(
+          excludeFromSemantics: true,
           behavior: HitTestBehavior.opaque,
           onTap: controller.closeBreakdown,
           child: ColoredBox(color: context.td.ink.withValues(alpha: 0.45)),
@@ -87,8 +89,8 @@ class EnergyBreakdownSheet extends StatelessWidget {
                     ),
                   ),
                 ),
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
+                TdTap(
+                  label: HealthMetricsCopy.close,
                   onTap: controller.closeBreakdown,
                   child: Container(
                     width: 32,
@@ -129,8 +131,7 @@ class EnergyBreakdownSheet extends StatelessWidget {
           _split(context),
           _parts(context),
           _dominantLabel(context),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          TdTap(
             onTap: controller.closeBreakdown,
             child: Container(
               height: 48,

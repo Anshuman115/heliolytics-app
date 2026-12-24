@@ -7,9 +7,10 @@ import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/utils/sport_display.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
+import 'package:heliolytics/modules/workouts/views/live_distance_copy.dart';
 import 'package:heliolytics/modules/workouts/views/workout_summary_copy.dart';
 
-/// The page's top row: back, the workout title and the share and edit entries.
+/// The page's top row: back, the workout title and the edit entry.
 class WorkoutSummaryBar extends StatelessWidget {
   const WorkoutSummaryBar({
     super.key,
@@ -35,8 +36,12 @@ class WorkoutSummaryBar extends StatelessWidget {
       onBack: onBack,
       actions: [
         if (showEdit)
-          TdIconButton(icon: TdIcons.pencil, iconSize: 17, onPressed: onEdit),
-        const TdIconButton(icon: TdIcons.share2, iconSize: 17),
+          TdIconButton(
+            icon: TdIcons.pencil,
+            iconSize: 17,
+            label: WorkoutSummaryCopy.editWorkout,
+            onPressed: onEdit,
+          ),
       ],
     );
   }
@@ -162,9 +167,18 @@ class WorkoutOfflineBanner extends StatelessWidget {
 
 /// The not-saved strip: the workout is still on the phone, with its retry.
 class WorkoutNotSavedBanner extends StatelessWidget {
-  const WorkoutNotSavedBanner({super.key, required this.onRetry});
+  const WorkoutNotSavedBanner({
+    super.key,
+    required this.onRetry,
+    this.retrying = false,
+    this.error,
+  });
 
   final VoidCallback onRetry;
+  final bool retrying;
+
+  /// Why the newest retry failed, or null.
+  final Object? error;
 
   @override
   Widget build(BuildContext context) {
@@ -172,9 +186,14 @@ class WorkoutNotSavedBanner extends StatelessWidget {
       size: TdBannerSize.compact,
       icon: TdIcons.triangleAlert,
       title: WorkoutSummaryCopy.notSavedTitle,
-      subtitle: WorkoutSummaryCopy.notSavedBody,
-      actionLabel: WorkoutSummaryCopy.retry,
-      onAction: onRetry,
+      subtitle: switch (error) {
+        final Object failure => LiveDistanceCopy.retryFailed(failure),
+        null => WorkoutSummaryCopy.notSavedBody,
+      },
+      actionLabel: retrying
+          ? LiveDistanceCopy.saving
+          : WorkoutSummaryCopy.retry,
+      onAction: retrying ? null : onRetry,
     );
   }
 }

@@ -42,8 +42,8 @@ enum StrapActionsNotice {
 /// link and an on-demand connect.
 ///
 /// The link and the saved strap details come from the services in main.dart.
-/// The background link and the reconnect count come from the
-/// `strap-actions-background` capability until the phone has a real source.
+/// The background link comes from the `strap-actions-background` capability
+/// until the phone has a real source, and is read only while it is shown.
 /// [restart] writes General key `0x2D` once, through the restart service,
 /// then waits for a new session.
 class StrapActionsController extends GetxController {
@@ -136,6 +136,16 @@ class StrapActionsController extends GetxController {
   /// True when the last connect or link attempt failed.
   final RxBool connectFailed = false.obs;
 
+  /// Why the last connect from the Connect button failed.
+  final RxnString connectError = RxnString();
+
+  /// True while a disconnect or forget runs.
+  final RxBool writing = false.obs;
+
+  /// True when the last read of the restart support failed.
+  final RxBool probeFailed = false.obs;
+  bool _probing = false;
+
   /// The last write notice; the view shows it once and calls [clearNotice].
   final Rxn<StrapActionsNotice> notice = Rxn<StrapActionsNotice>();
 
@@ -161,6 +171,9 @@ class StrapActionsController extends GetxController {
 
   /// True while the link is open.
   bool get strapConnected => _band.snapshot.value.isConnected;
+
+  /// True after the user pressed Disconnect, until the next connect.
+  bool get disconnectedByOwner => _band.disconnectedByOwner;
 
   /// True while a connection attempt runs.
   bool get connecting => _band.snapshot.value.isConnecting;
@@ -217,8 +230,8 @@ class StrapActionsController extends GetxController {
     ]);
   }
 
-  /// Reads the strap label, battery, last sync, background link and link
-  /// state. A reply from an older load never replaces a newer one.
+  /// Reads the strap label, battery, last sync, the shown background link and
+  /// link state. A reply from an older load never replaces a newer one.
   Future<void> load() {
     final generation = ++_generation;
     status.value = LoadStatus.loading;
@@ -234,7 +247,11 @@ class StrapActionsController extends GetxController {
     try {
       final (identity, backgroundValue, _) = await (
         _readIdentity(),
-        _background.fetch(),
+        // Only sample data fills the background link, so a build that hides it
+        // never reads it.
+        backgroundLinkShown
+            ? _background.fetch()
+            : Future<StrapActionsBackground?>.value(),
         // The page's first build creates this controller; the probe takes the
         // strap lease, which rebuilds watchers, so it starts after the build.
         Future.microtask(_probeRestart),
@@ -260,17 +277,23 @@ class StrapActionsController extends GetxController {
   }
 
   /// Asks a connected strap whether it reports General key `0x2D`. A failed
-  /// read leaves the answer unknown, which keeps Restart off.
+  /// read leaves the answer unknown, which keeps Restart off. The link reports
+  /// several changes while it opens, so a question in flight is not repeated.
   Future<void> _probeRestart() async {
-    if (!strapConnected) return;
+    if (!strapConnected || _probing) return;
+    _probing = true;
+    probeFailed.value = false;
     try {
       restartSupported.value = await _restartService.reportsKey();
     } catch (error) {
+      probeFailed.value = true;
       AppLogger.instance.log(
         'Strap restart support read failed',
         tag: _logTag,
         error: error,
       );
+    } finally {
+      _probing = false;
     }
   }
 
@@ -324,15 +347,25 @@ class StrapActionsController extends GetxController {
   }
 
   Future<void> _disconnect() async {
+    // Cancel while reconnecting after a restart stops the reconnect.
+    _reconnect++;
+    restartReconnecting.value = false;
+    update();
     disconnectFailed.value = false;
     notice.value = null;
+    writing.value = true;
     try {
       await _band.disconnect();
     } catch (_) {
       disconnectFailed.value = true;
       notice.value = StrapActionsNotice.disconnectFailed;
+    } finally {
+      writing.value = false;
     }
   }
+
+  /// Bumped by each reconnect and by Cancel, which ends the one running.
+  int _reconnect = 0;
 
   /// Restarts the strap. A second tap while one runs returns the open call.
   ///
@@ -397,11 +430,13 @@ class StrapActionsController extends GetxController {
   /// Shows Reconnecting until the link has dropped and come back, opening it
   /// again while the strap boots. Never sends another restart.
   Future<void> _awaitNewSession() async {
+    final reconnect = ++_reconnect;
     restartReconnecting.value = true;
     _dropSeen = !strapConnected;
     try {
       for (var attempt = 0; attempt < _reconnectAttempts; attempt++) {
         await _delay(_reconnectDelay);
+        if (reconnect != _reconnect) return;
         if (_dropSeen && strapConnected) return;
         if (!_dropSeen) continue;
         try {
@@ -413,12 +448,12 @@ class StrapActionsController extends GetxController {
             error: error,
           );
         }
-        if (strapConnected) return;
+        if (strapConnected || reconnect != _reconnect) return;
       }
       connectFailed.value = true;
       notice.value = StrapActionsNotice.connectFailed;
     } finally {
-      restartReconnecting.value = false;
+      if (reconnect == _reconnect) restartReconnecting.value = false;
     }
   }
 
@@ -448,6 +483,7 @@ class StrapActionsController extends GetxController {
   Future<void> _forget() async {
     forgetFailed.value = false;
     notice.value = null;
+    writing.value = true;
     try {
       await _setupState.forgetStrap();
       strapLabel.value = _label(null, null);
@@ -456,6 +492,8 @@ class StrapActionsController extends GetxController {
     } catch (_) {
       forgetFailed.value = true;
       notice.value = StrapActionsNotice.forgetFailed;
+    } finally {
+      writing.value = false;
     }
   }
 
@@ -497,15 +535,19 @@ class StrapActionsController extends GetxController {
 
   Future<void> _connect() async {
     connectFailed.value = false;
+    connectError.value = null;
     notice.value = null;
     try {
-      await _openLink();
+      connectError.value = (await _band.connectStrap())?.message;
     } catch (error) {
       AppLogger.instance.log(
         'Strap connect failed',
         tag: _logTag,
         error: error,
       );
+      connectError.value = bandFailureMessage(BandFailure.unreachable);
+    }
+    if (connectError.value != null) {
       connectFailed.value = true;
       notice.value = StrapActionsNotice.connectFailed;
     }

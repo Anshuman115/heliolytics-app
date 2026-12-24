@@ -16,6 +16,7 @@ void main() {
 
   setUp(() async {
     preferences = UploadPreferencesStorage(await openMemorySettings());
+    preferences.wifiOnly.value = true;
     now = [ConnectivityResult.mobile];
     gate = UploadNetworkGate(
       preferences: preferences,

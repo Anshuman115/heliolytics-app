@@ -5,7 +5,8 @@ import 'package:permission_handler/permission_handler.dart';
 abstract interface class NotificationPermission {
   Future<bool> isGranted();
 
-  /// Shows the OS dialog when the phone still allows it.
+  /// Shows the OS dialog when the phone still allows it, else the app's
+  /// settings page.
   Future<void> request();
 }
 
@@ -16,5 +17,8 @@ class PlatformNotificationPermission implements NotificationPermission {
   Future<bool> isGranted() => Permission.notification.status.isGranted;
 
   @override
-  Future<void> request() => Permission.notification.request();
+  Future<void> request() async {
+    final status = await Permission.notification.request();
+    if (status.isPermanentlyDenied) await openAppSettings();
+  }
 }

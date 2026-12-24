@@ -7,6 +7,7 @@ import 'package:heliolytics/data/models/strap_alarm.dart';
 
 /// The words the Alarms page puts around its numbers.
 abstract final class StrapAlarmsCopy {
+  static const String close = 'Close';
   static const String title = 'Alarms';
   static const String onTheStrap = 'ON THE STRAP';
   static const String readJustNow = 'Read just now';
@@ -46,6 +47,7 @@ abstract final class StrapAlarmsCopy {
   static const String tryAgain = 'Try again';
   static const String alarmsStay = 'Alarms stay on the strap.';
 
+  static const String newCaption = 'NEW ALARM';
   static const String editCaption = 'EDIT ALARM';
   static const String repeatCaption = 'REPEAT';
   static const String cancel = 'Cancel';
@@ -53,6 +55,7 @@ abstract final class StrapAlarmsCopy {
   static const String saving = 'Saving\u2026';
   static const String retry = 'Retry';
   static const String deleteAlarm = 'Delete alarm';
+  static const String notSaved = 'Not saved';
   static const String strapDidNotAnswer = "Strap didn't answer.";
   static const String colon = ':';
 
@@ -128,7 +131,7 @@ abstract final class StrapAlarmsCopy {
     return 'next';
   }
 
-  /// The next enabled alarm and its days ahead of [now] in IST.
+  /// The next enabled alarm and its days ahead of the instant [now], in IST.
   static (StrapAlarm, List<bool>)? nextAlarm(
     List<StrapAlarm> slots,
     DateTime now,

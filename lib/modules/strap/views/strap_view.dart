@@ -30,6 +30,7 @@ class _StrapViewState extends State<StrapView> with WidgetsBindingObserver {
   static const Set<StrapPageState> _offTone = {
     StrapPageState.disconnected,
     StrapPageState.bluetoothOff,
+    StrapPageState.permissionMissing,
     StrapPageState.syncError,
     StrapPageState.keyRequired,
     StrapPageState.linkDropped,
@@ -63,10 +64,10 @@ class _StrapViewState extends State<StrapView> with WidgetsBindingObserver {
   }
 
   /// A timer can stall while the app sleeps, so coming back reads the clock
-  /// and the last sync again.
+  /// again.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) unawaited(controller.onResumed());
+    if (state == AppLifecycleState.resumed) controller.resumed();
   }
 
   @override
@@ -92,7 +93,10 @@ class _StrapViewState extends State<StrapView> with WidgetsBindingObserver {
                   StrapBatteryHero(controller: controller),
                   StrapPrimaryControl(controller: controller),
                   StrapActionRow(controller: controller),
-                  StrapSpo2Card(controller: controller),
+                  StrapSpo2Card(
+                    controller: controller,
+                    locked: controller.settingsLocked,
+                  ),
                   if (toast != null)
                     SizedBox(height: 35, child: Center(child: toast)),
                   StrapSecondaryRow(controller: controller),

@@ -31,6 +31,9 @@ enum BandAlertsPageState {
   /// Alerts are on and the strap is not reachable.
   disconnected,
 
+  /// Alerts are on and wait while a sync holds the strap.
+  paused,
+
   /// The switch is off with one gate closed, or on but blocked by one.
   enableBlocked,
 
@@ -117,17 +120,19 @@ class BandAlertsController extends GetxController {
   /// not counted, because OpenPencil only draws the suggested list.
   int get selectedApps => suggestedPackages.where(isSelected).length;
 
-  /// True while a strap connection attempt is opening or authenticating.
-  bool get linkConnecting =>
-      _band.snapshot.value.isConnecting || _band.connectPhase.value != null;
+  /// True while the strap link is open or opening.
+  bool get linkUp =>
+      _band.snapshot.value.isConnected ||
+      _band.snapshot.value.isConnecting ||
+      _band.connectPhase.value != null;
 
   /// The Y3 state OpenPencil draws. The first match wins:
   /// 1. the service is still reading its saved switch and permissions,
   /// 2. the switch is off, calls are not forwarded and no app is allowed
   ///    (nothing to forward),
   /// 3. the switch is off: two or more missing gates, exactly one, or none,
-  /// 4. the switch is on: calls only, a blocked gate, forwarding, the link
-  ///    opening, or the strap out of reach.
+  /// 4. the switch is on: calls only, a blocked gate, forwarding, paused for
+  ///    a sync, the link opening, or the strap out of reach.
   BandAlertsPageState get pageState {
     final state = alerts;
     if (state.isLoading) return BandAlertsPageState.bootstrapping;
@@ -144,12 +149,13 @@ class BandAlertsController extends GetxController {
     if (current.callsOnly) return BandAlertsPageState.callsOnly;
     return switch (bandAlertsRunState(
       runtime: state.runtime,
-      linkOpening: linkConnecting,
+      linkUp: linkUp,
     )) {
       BandAlertsRunState.forwarding => BandAlertsPageState.onConnected,
       BandAlertsRunState.actionNeeded => BandAlertsPageState.enableBlocked,
       BandAlertsRunState.connecting => BandAlertsPageState.onConnecting,
       BandAlertsRunState.disconnected => BandAlertsPageState.disconnected,
+      BandAlertsRunState.paused => BandAlertsPageState.paused,
     };
   }
 

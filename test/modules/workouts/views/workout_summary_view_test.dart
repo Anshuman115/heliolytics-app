@@ -2,15 +2,20 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:heliolytics/core/theme/td_theme.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/activity_detail.dart';
+import 'package:heliolytics/modules/workouts/views/workout_summary_charts.dart';
 import 'package:heliolytics/modules/workouts/views/workout_summary_states.dart';
 import 'package:heliolytics/modules/workouts/views/workout_summary_view.dart';
+import 'package:heliolytics/routes/app_routes.dart';
 
 import '../../../core/support/component_harness.dart';
+import '../../../support/display_prefs.dart';
 import '../../../support/getx_test_helpers.dart';
 import '../support/workout_summary_fixture.dart';
 import 'workout_summary_scenes.dart';
@@ -39,6 +44,41 @@ Future<void> _pump(
 void main() {
   setUpAll(loadOpenPencilFonts);
   tearDown(resetGetx);
+
+  testWidgets('the load bar fills in proportion to the usual load', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Center(
+          child: SizedBox(
+            width: 300,
+            child: themeWithoutMaterial(
+              TdMode.light,
+              TdDayState.on,
+              const WorkoutLoadTrack(load: 25, usual: 100),
+            ),
+          ),
+        ),
+      ),
+    );
+    final fill = tester.widget<FractionallySizedBox>(
+      find.descendant(
+        of: find.byType(WorkoutLoadTrack),
+        matching: find.byType(FractionallySizedBox),
+      ),
+    );
+    expect(fill.widthFactor, 0.25);
+  });
+
+  testWidgets('miles convert the compared pace, not the splits', (tester) async {
+    await chooseDisplayPrefs(units: 'imperial');
+    await _pump(tester, WorkoutSummaryScene.run());
+
+    expect(find.text('11:21'), findsOneWidget);
+    expect(find.text('0:14'), findsOneWidget);
+    expect(find.text('7:20'), findsOneWidget);
+  });
 
   testWidgets('a run draws its distance, drop, splits, load and note', (
     tester,
@@ -385,7 +425,36 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Not saved yet'), findsOneWidget);
+    expect(find.text("Can't reach the server"), findsOneWidget);
     expect(find.text('6.0'), findsOneWidget);
     verifyNever(() => scene.harness.readActivities.fetchDetail(any()));
+  });
+
+  testWidgets('Edit zones opens the Heart zones page', (tester) async {
+    WorkoutSummaryScene.run().put();
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 760);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: tdTheme(TdMode.light, TdDayState.on),
+        home: const WorkoutSummaryView(),
+        getPages: [
+          GetPage<void>(
+            name: Routes.hrZones,
+            page: () => const Text('zones stub'),
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byIcon(TdIcons.share2), findsNothing);
+
+    await tester.ensureVisible(find.text('Edit zones'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit zones'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('zones stub'), findsOneWidget);
   });
 }

@@ -4,6 +4,8 @@ import 'package:heliolytics/modules/body/controllers/body_controller.dart';
 /// The words the Body screen puts around its numbers. Copy lives in the
 /// views; the controller only supplies numbers and states.
 abstract final class BodyCopy {
+  static const String back = 'Back';
+  static const String heartRateChart = 'Heart rate chart';
   static const String heartRate = 'HEART RATE';
   static const String startLive = 'Start live';
   static const String live = 'Live';

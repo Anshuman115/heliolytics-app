@@ -11,10 +11,9 @@ enum BandedMetric { temp, load, calories, sleepHrs, inBed }
 
 /// The band of one value for [metric].
 ///
-/// A null Load or Calories value means a day with no training or no workout
-/// and counts as 0. A null Temp, Sleep hrs or In bed value means the day has no
-/// reading and stays null, so the caller can leave the day out of tiles and
-/// dots.
+/// A null Calories value means a day with no workout and counts as 0. Any other
+/// null means the day has no reading and stays null, so the caller can leave
+/// the day out of tiles and dots.
 TrendBand? trendBand(BandedMetric metric, double? value) {
   final resolved = value ?? (_countsNullAsZero(metric) ? 0 : null);
   if (resolved == null) return null;
@@ -78,8 +77,8 @@ class BandCounts {
 
 /// Counts the three bands over [values] for [metric].
 ///
-/// A null Temp, Sleep hrs or In bed value is skipped. A null Load or Calories
-/// value counts as 0, so it lands in the low band.
+/// A null value is skipped, except for Calories, where it counts as 0 and lands
+/// in the low band.
 BandCounts countBands(BandedMetric metric, Iterable<double?> values) {
   var good = 0;
   var fair = 0;
@@ -103,9 +102,8 @@ BandCounts countBands(BandedMetric metric, Iterable<double?> values) {
 ///
 /// [dailyValues] holds one value per day from the first day of the range, so
 /// its first 15 entries are the oldest bucket. A bucket's band comes from the
-/// mean of its days: a null Load or Calories day counts as 0, a null Temp,
-/// Sleep hrs or In bed day is left out, and a bucket with no reading at all is
-/// null.
+/// mean of its days: a null Calories day counts as 0, any other null day is left
+/// out, and a bucket with no reading at all is null.
 List<TrendBand?> sixMonthDots(BandedMetric metric, List<double?> dailyValues) =>
     [
       for (var bucket = 0; bucket < 12; bucket++)
@@ -134,4 +132,4 @@ TrendBand? _bucketBand(
 }
 
 bool _countsNullAsZero(BandedMetric metric) =>
-    metric == BandedMetric.load || metric == BandedMetric.calories;
+    metric == BandedMetric.calories;

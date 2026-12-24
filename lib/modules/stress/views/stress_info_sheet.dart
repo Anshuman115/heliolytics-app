@@ -22,6 +22,7 @@ class StressInfoSheet extends StatelessWidget {
       children: [
         Positioned.fill(
           child: GestureDetector(
+            excludeFromSemantics: true,
             behavior: HitTestBehavior.opaque,
             onTap: onClose,
             child: ColoredBox(color: colors.ink.withValues(alpha: 0.45)),
@@ -66,8 +67,8 @@ class StressInfoSheet extends StatelessWidget {
                           height: 24 / TdSize.fsValue,
                         ),
                       ),
-                      GestureDetector(
-                        behavior: HitTestBehavior.opaque,
+                      TdTap(
+                        label: StressCopy.close,
                         onTap: onClose,
                         child: Container(
                           width: 30,

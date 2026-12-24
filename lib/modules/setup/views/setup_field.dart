@@ -149,6 +149,7 @@ class SetupFieldState extends State<SetupField> {
                 child: TdIconButton(
                   icon: obscured ? TdIcons.eye : TdIcons.eyeOff,
                   kind: IconButtonKind.well,
+                  label: '${obscured ? 'Show' : 'Hide'} ${widget.label}',
                   onPressed: widget.onToggleObscured,
                 ),
               ),
@@ -169,15 +170,13 @@ class SetupFieldState extends State<SetupField> {
     );
     final onTap = widget.onTap;
     if (onTap != null) {
-      return GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      return TdTap(
         onTap: onTap,
         child: IgnorePointer(child: field),
       );
     }
     return MergeSemantics(
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      child: TdTap(
         onTap: _focus.requestFocus,
         child: field,
       ),

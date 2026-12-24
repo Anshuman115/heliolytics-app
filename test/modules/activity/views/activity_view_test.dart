@@ -257,7 +257,6 @@ void main() {
     expect(find.text('Outdoor Running'), findsNothing);
     expect(find.text('AVG HR'), findsNothing);
     expect(find.text('ZONES'), findsNothing);
-    expect(find.byIcon(TdIcons.share2), findsOneWidget);
   });
 
   testWidgets('the pencil opens trim with the original recorded span', (

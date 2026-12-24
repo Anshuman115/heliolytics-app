@@ -133,8 +133,8 @@ class _WeekPicker extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       spacing: TdSize.sp6,
       children: [
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
+        TdTap(
+          label: YourWeekCopy.previousWeek,
           onTap: () => controller.selectDay(
             shiftDayKey(controller.weekStart, -YourWeekController.weekDays),
           ),
@@ -148,8 +148,8 @@ class _WeekPicker extends StatelessWidget {
             color: td.ink,
           ),
         ),
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
+        TdTap(
+          label: YourWeekCopy.nextWeek,
           onTap: thisWeek
               ? null
               : () => controller.selectDay(
@@ -369,8 +369,7 @@ class _DayByDayLink extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: controller.openDayByDay,
       child: TdCard(
         padding: const EdgeInsets.all(TdSize.sp14),

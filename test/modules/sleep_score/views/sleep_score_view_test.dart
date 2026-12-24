@@ -69,6 +69,19 @@ void main() {
       expect(find.byType(TdHandNote), findsOneWidget);
     });
 
+    testWidgets('a note that lands after the score is drawn', (tester) async {
+      await _pump(tester, SleepScoreFixture.rated(), mode: mode);
+      final controller = Get.find<SleepScoreController>();
+      final late_ = controller.dayNotes.value;
+      controller.dayNotes.value = null;
+      await tester.pump();
+      expect(find.byType(TdHandNote), findsNothing);
+
+      controller.dayNotes.value = late_;
+      await tester.pump();
+      expect(find.byType(TdHandNote), findsOneWidget);
+    });
+
     testWidgets('the detail opens the night and its scale', (tester) async {
       await _pump(tester, SleepScoreFixture.detail(), mode: mode);
 

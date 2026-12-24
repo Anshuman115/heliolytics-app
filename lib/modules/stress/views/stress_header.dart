@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/stress/controllers/stress_controller.dart';
 import 'package:heliolytics/modules/stress/views/stress_copy.dart';
@@ -33,6 +34,7 @@ class StressHeader extends StatelessWidget {
         children: [
           _CircleButton(
             icon: TdIcons.chevronLeft,
+            label: StressCopy.back,
             size: 17,
             onTap: Get.back<void>,
           ),
@@ -72,6 +74,7 @@ class StressHeader extends StatelessWidget {
           ),
           _CircleButton(
             icon: TdIcons.info,
+            label: StressCopy.about,
             size: 16,
             onTap: controller.openInfo,
           ),
@@ -85,18 +88,20 @@ class _CircleButton extends StatelessWidget {
   const _CircleButton({
     required this.icon,
     required this.size,
+    required this.label,
     required this.onTap,
   });
 
   final IconData icon;
+  final String label;
   final double size;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
+      label: label,
       onTap: onTap,
       child: Container(
         width: 34,

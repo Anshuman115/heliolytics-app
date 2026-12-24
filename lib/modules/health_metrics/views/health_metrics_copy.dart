@@ -1,11 +1,19 @@
 import 'package:intl/intl.dart';
 
 import 'package:heliolytics/core/day_key.dart';
+import 'package:heliolytics/routes/app_routes.dart';
+import 'package:heliolytics/routes/release_hidden.dart';
 
 /// Every word and number format on the Health metrics › Energy and Steps
 /// rows. OpenPencil's frames for `health-metrics/energy` and `health-metrics/steps`
 /// carry the text; the controllers carry the numbers and the rules.
 abstract final class HealthMetricsCopy {
+  static const String back = 'Back';
+  static const String close = 'Close';
+  static const String previousDayLabel = 'Previous day';
+  static const String nextDayLabel = 'Next day';
+  static const String previousMetric = 'Previous metric';
+  static const String nextMetric = 'Next metric';
   static const String pageTitle = 'Trends';
 
   /// The dot the captions and the day header join their parts with.
@@ -36,7 +44,6 @@ abstract final class HealthMetricsCopy {
   static const int switcherNext = 2;
 
   static const List<String> periods = ['Day', 'W', 'M', '6M', 'Y'];
-  static const int periodSelected = 0;
 
   /// `30 NOV`, a day key as a range's end label; the key itself when it
   /// cannot be read.
@@ -69,6 +76,7 @@ abstract final class HealthMetricsCopy {
       '$withData of $total days';
 
   static const String gapsDays = 'Blank bars are days with no steps counted.';
+  static const String gapsReadings = 'Blank bars are days with no reading.';
   static const String gapsWeeks =
       'Weekly average of the days with steps. Blank bars are weeks with none.';
 
@@ -307,7 +315,12 @@ abstract final class HealthMetricsCopy {
 /// controller carries the numbers and the rules.
 abstract final class OnYourFeetCopy {
   /// The metric switcher: this row and the two neighbours OpenPencil draws.
-  static const List<String> switcher = ['Floors', 'On your feet', 'VO2 max'];
+  /// Distance stands in for VO2 max while that page is hidden.
+  static List<String> get switcher => [
+    'Floors',
+    'On your feet',
+    if (releaseHidden(Routes.healthVo2Max)) 'Distance' else 'VO2 max',
+  ];
 
   static const String caption = 'TODAY';
   static const String unit = 'on your feet';

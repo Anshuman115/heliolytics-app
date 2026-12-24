@@ -11,6 +11,7 @@ import 'package:heliolytics/data/models/workout_session.dart';
 import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/strap/live_hr/live_hr_service.dart';
+import 'package:heliolytics/data/services/workouts/strap_release.dart';
 import 'package:heliolytics/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
@@ -78,21 +79,35 @@ class LiveModesController extends GetxController {
   /// recording meanwhile.
   final endAsked = false.obs;
 
+  /// True while a Retry the user tapped is connecting.
+  final connecting = false.obs;
+
   /// Bumped every [tickInterval] so the clock redraws.
   final tick = 0.obs;
 
   Worker? _liveWorker;
+  Worker? _strapWorker;
+  Worker? _endWorker;
+
+  /// The workout this page shows while it has not ended it itself.
+  String? _attachedId;
 
   @override
   void onInit() {
     super.onInit();
     _liveWorker = ever(_liveHr.state, (value) => live.value = value);
+    _strapWorker = onStrapReleased(_band, () {
+      if (!isClosed) unawaited(startLive());
+    });
+    _endWorker = ever(_recorder.recording, _onRecording);
     unawaited(load());
   }
 
   @override
   void onClose() {
     _liveWorker?.dispose();
+    _strapWorker?.dispose();
+    _endWorker?.dispose();
     // A running workout keeps its strap heart rate after the page closes.
     if (!_recorder.isRunning) unawaited(_liveHr.stopMonitoring());
     super.onClose();
@@ -111,6 +126,19 @@ class LiveModesController extends GetxController {
     }
   }
 
+  /// The strap strip's Retry: a fresh live heart-rate run, busy until it has
+  /// started or failed. A stale run is stopped first, or nothing would start.
+  Future<void> retryLive() async {
+    if (connecting.value) return;
+    connecting.value = true;
+    try {
+      if (_liveHr.state.value.isStale) await _liveHr.stopMonitoring();
+      await startLive();
+    } finally {
+      connecting.value = false;
+    }
+  }
+
   /// Attaches to the running workout, or starts one, then reads the strap
   /// battery and the day's notes.
   Future<void> load() async {
@@ -119,7 +147,7 @@ class LiveModesController extends GetxController {
     // writes that notify other widgets.
     await Future<void>.value();
     try {
-      await _recorder.startOrAttach(sport.id);
+      _attachedId = (await _recorder.startOrAttach(sport.id)).clientId;
     } catch (error) {
       AppLogger.instance.log(
         'Live workout recording failed',
@@ -152,6 +180,7 @@ class LiveModesController extends GetxController {
   /// True when the strap is not streaming, so the screen shows the strap
   /// away frame and pauses every heart-rate value.
   bool get strapAway =>
+      connecting.value ||
       live.value.phase == LiveHrPhase.idle ||
       live.value.phase == LiveHrPhase.stale;
 
@@ -205,8 +234,18 @@ class LiveModesController extends GetxController {
     endAsked.value = false;
     final clientId = _recorder.clientId;
     if (clientId == null || !_recorder.isRunning) return;
+    _attachedId = null;
     await _recorder.stop();
     _openSummary(clientId);
+  }
+
+  /// Opens the summary when the workout ends elsewhere, as from the
+  /// notification's End.
+  void _onRecording(WorkoutRecording? value) {
+    if (value == null || value.clientId != _attachedId) return;
+    if (value.session.state != WorkoutSessionState.finished) return;
+    _attachedId = null;
+    _openSummary(value.clientId);
   }
 
   Future<void> _loadBattery() async {

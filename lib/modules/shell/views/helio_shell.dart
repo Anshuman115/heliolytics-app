@@ -1,10 +1,14 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/lifecycle/app_lifecycle_scope.dart';
 import 'package:heliolytics/core/widgets/components/td_nav.dart';
+import 'package:heliolytics/data/services/band_alerts/band_alerts_service.dart';
 import 'package:heliolytics/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/modules/shell/controllers/shell_nav_controller.dart';
 import 'package:heliolytics/modules/trends/bindings/trends_binding.dart';
@@ -41,7 +45,14 @@ class _HelioShellState extends State<HelioShell> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      Get.find<SyncOrchestratorService>().scheduleAutoConnect();
+      final alerts = Get.find<BandAlertsService>();
+      // Alerts left on start after the sync, so they never take the strap
+      // first, and also when the sync returns early.
+      unawaited(
+        Get.find<SyncOrchestratorService>().scheduleAutoConnect().whenComplete(
+          alerts.start,
+        ),
+      );
     });
   }
 
@@ -49,14 +60,16 @@ class _HelioShellState extends State<HelioShell> {
   Widget build(BuildContext context) {
     return AppLifecycleScope(
       child: Scaffold(
-        backgroundColor: Colors.transparent,
+        // Fills the strip behind the clock, which the pages leave free.
+        backgroundColor: context.td.bg,
         body: Obx(() {
           final selected = _nav.tab.value;
           _visited.add(selected);
           return PopScope(
             canPop: selected == NavTab.today,
             onPopInvokedWithResult: (didPop, _) {
-              if (!didPop) _nav.go(NavTab.today);
+              // Back closes a sheet the tab draws before it leaves the tab.
+              if (!didPop && !_nav.closeTabSheet()) _nav.go(NavTab.today);
             },
             child: SafeArea(
               top: true,

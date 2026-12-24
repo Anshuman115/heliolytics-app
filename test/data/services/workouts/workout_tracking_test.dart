@@ -73,6 +73,85 @@ void main() {
   setUpAll(() => registerFallbackValue(liveFallbackSession()));
 
   group('GPS fixes', () {
+    test('a failed stream is reported and opened again on request', () async {
+      final rig = _Rig();
+      await rig.recorder.start('run');
+      expect(rig.positions.positionSubscriptions, 1);
+
+      rig.positions.fail(StateError('location off'));
+      await _flush();
+      expect(rig.recorder.positionFailed.value, isTrue);
+      expect(rig.recorder.isRunning, isTrue);
+
+      await rig.recorder.startGpsTracking();
+      expect(rig.positions.positionSubscriptions, 2);
+      expect(rig.recorder.positionFailed.value, isFalse);
+
+      await rig.feedPosition(const Duration(seconds: 5), 12.9710, 77.5940);
+      expect(rig.recorder.session?.gps, hasLength(1));
+    });
+
+    test('GPS starts again by itself when Location is turned on', () async {
+      final rig = _Rig();
+      await rig.recorder.start('run');
+      rig.positions.turnOn();
+      await _flush();
+      expect(rig.positions.positionSubscriptions, 1);
+
+      rig.positions.fail(StateError('location off'));
+      await _flush();
+      rig.positions.turnOn();
+      await _flush();
+      expect(rig.positions.positionSubscriptions, 2);
+      expect(rig.recorder.positionFailed.value, isFalse);
+
+      await rig.recorder.pause();
+      rig.positions.turnOn();
+      await _flush();
+      expect(rig.positions.positionSubscriptions, 2);
+    });
+
+    test('losing GPS keeps the measured distance and adds steps', () async {
+      final rig = _Rig();
+      await rig.recorder.start('run');
+      rig.steps.add(1000);
+      await rig.feedPosition(Duration.zero, 12.9710, 77.5940);
+      await rig.feedPosition(const Duration(seconds: 10), 12.9720, 77.5940);
+      rig.steps.add(1140);
+      await _flush();
+      await rig.feedPosition(const Duration(seconds: 20), 12.9730, 77.5940);
+      final measured = rig.recorder.session!.distanceM!;
+      expect(measured, closeTo(222, 2));
+      expect(rig.recorder.distanceFor(steps: true), measured);
+
+      rig.positions.fail(StateError('location off'));
+      await _flush();
+      expect(rig.recorder.distanceFor(steps: true), measured);
+
+      rig.clock.advance(const Duration(seconds: 60));
+      rig.steps.add(1240);
+      await _flush();
+      expect(rig.recorder.session!.distanceM, measured);
+      expect(rig.recorder.distanceFor(steps: true), measured + 78);
+
+      final finished = await rig.recorder.stop();
+      expect(finished!.session.distanceM, measured + 78);
+    });
+
+    test('a workout that ends with GPS keeps the GPS distance', () async {
+      final rig = _Rig();
+      await rig.recorder.start('run');
+      rig.steps.add(1000);
+      await rig.feedPosition(Duration.zero, 12.9710, 77.5940);
+      await rig.feedPosition(const Duration(seconds: 10), 12.9720, 77.5940);
+      rig.steps.add(1500);
+      await _flush();
+      final measured = rig.recorder.session!.distanceM;
+
+      final finished = await rig.recorder.stop();
+      expect(finished!.session.distanceM, measured);
+    });
+
     test('a fed position track records distance, pace and route points', () async {
       final rig = _Rig();
       await rig.recorder.start('run');
@@ -221,6 +300,30 @@ void main() {
       expect(samples, hasLength(3));
       expect(samples.first['hr'], 140);
       expect(samples.first, isNot(contains('lat')));
+    });
+  });
+
+  group('pause', () {
+    test('ground covered while paused adds no distance', () async {
+      final rig = _Rig();
+      await rig.recorder.start('run');
+      await rig.feedPosition(Duration.zero, 12.9710, 77.5940);
+      await rig.feedPosition(const Duration(seconds: 10), 12.9720, 77.5940);
+      final before = rig.recorder.session!.distanceM!;
+
+      rig.clock.advance(const Duration(seconds: 20));
+      await rig.recorder.pause();
+      rig.clock.advance(const Duration(seconds: 300));
+      await rig.recorder.resume();
+      // About 500 m north of where the pause began.
+      await rig.feedPosition(const Duration(seconds: 321), 12.9765, 77.5940);
+
+      expect(rig.recorder.session!.distanceM, before);
+      expect(rig.recorder.session!.gps.last.distanceM, before);
+
+      await rig.feedPosition(const Duration(seconds: 331), 12.9775, 77.5940);
+
+      expect(rig.recorder.session!.distanceM, closeTo(before + 111, 2));
     });
   });
 

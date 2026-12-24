@@ -205,23 +205,18 @@ void main() {
       });
     });
 
-    test('retry resends the stored note unchanged', () async {
-      await pending.save(formNote());
-      var sends = 0;
-      when(() => feedback.submit(any())).thenAnswer((_) async {
-        sends++;
-        return sends == 1 ? throw server : receivedReply(id: 'fb_03');
-      });
+    test('a sent note is not left in the form', () async {
+      when(() => feedback.submit(any())).thenAnswer((_) async => receivedReply());
       final controller = newController();
       controller.openFeedbackForm();
+      controller.setKind(FeedbackKind.bug);
+      controller.setText('Sleep strip is hard to read at night.');
+      await controller.send();
 
-      await controller.retry();
-      expect(controller.state, HelpState.sendFailed);
+      controller.dismissSent();
 
-      await controller.retry();
-      expect(sends, 2);
-      expect(controller.state, HelpState.feedbackSent);
-      expect(await pending.read(), isNull);
+      expect(controller.text.value, isEmpty);
+      expect(controller.kind.value, isNull);
       controller.onClose();
     });
   });
@@ -290,6 +285,21 @@ void main() {
         inFlight.complete(receivedReply());
         async.flushMicrotasks();
         unawaited(sendingFuture);
+        controller.onClose();
+      });
+    });
+
+    test('a resend of an owed note leaves the page alone', () {
+      fakeAsync((async) {
+        pending.save(formNote());
+        async.flushMicrotasks();
+        when(() => feedback.submit(any())).thenAnswer((_) async => throw server);
+        final controller = newController();
+
+        controller.onInit();
+        async.flushMicrotasks();
+
+        expect(controller.state, HelpState.readTheDots);
         controller.onClose();
       });
     });

@@ -284,7 +284,7 @@ class _SleepTrimBarState extends State<SleepTrimBar> {
             child: Icon(
               TdIcons.gripVertical,
               size: active ? 16 : 14,
-              color: colors.ac,
+              color: colors.acOnInk,
             ),
           ),
         ),

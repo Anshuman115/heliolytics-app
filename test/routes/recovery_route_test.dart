@@ -9,11 +9,13 @@ import 'package:heliolytics/data/models/day_metric.dart';
 import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/data/services/health/notes_service.dart';
+import 'package:heliolytics/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/modules/recovery/controllers/recovery_controller.dart';
 import 'package:heliolytics/modules/recovery/views/recovery_view.dart';
 import 'package:heliolytics/routes/app_pages.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
+import '../modules/setup/support/setup_test_services.dart';
 import '../support/getx_test_helpers.dart';
 import '../support/setup_state_support.dart';
 import '../support/test_server.dart';
@@ -57,6 +59,7 @@ void main() {
     Get.put<DailyMetricsService>(metrics);
     notes = _StubNotesService();
     Get.put<NotesService>(notes);
+    Get.lazyPut<SyncOrchestratorService>(MockSyncOrchestratorService.new);
   });
 
   tearDown(() {

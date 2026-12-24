@@ -1,5 +1,6 @@
 /// The words the HRV detail screen puts around its numbers.
 abstract final class HrvDetailCopy {
+  static const String back = 'Back';
   static const String title = 'HRV';
   static const String unit = 'ms';
   static const String bpm = 'bpm';

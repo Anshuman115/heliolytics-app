@@ -287,4 +287,25 @@ void main() {
     expect(find.text(ProfileExtrasCopy.optionalChip), findsOneWidget);
     expect(find.text('8h'), findsOneWidget);
   });
+
+  testWidgets('Back with edits asks, and the stepper stops at its ends', (
+    tester,
+  ) async {
+    final controller = await _pump(tester, ProfileExtrasFixture.defaults());
+    for (var i = 0; i < 20; i++) {
+      controller.decreaseNeed();
+    }
+    await tester.pump();
+
+    final minus = find.ancestor(
+      of: find.byIcon(TdIcons.minus),
+      matching: find.byType(TdTap),
+    );
+    expect(tester.widget<TdTap>(minus.first).onTap, isNull);
+
+    await tester.tap(find.byIcon(TdIcons.chevronLeft));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Discard changes?'), findsOneWidget);
+  });
 }

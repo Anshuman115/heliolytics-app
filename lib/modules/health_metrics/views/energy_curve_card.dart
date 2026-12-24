@@ -7,6 +7,7 @@ import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_card.dart';
 import 'package:heliolytics/core/widgets/components/td_signal.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/data/models/energy.dart';
 import 'package:heliolytics/modules/health_metrics/views/health_metrics_copy.dart';
 
@@ -36,8 +37,7 @@ class EnergyCurveCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: TdCard(
         padding: const EdgeInsets.symmetric(

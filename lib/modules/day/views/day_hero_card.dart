@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
@@ -8,6 +9,8 @@ import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/day/controllers/day_controller.dart';
 import 'package:heliolytics/modules/day/views/day_bars.dart';
+import 'package:heliolytics/modules/day/views/day_copy.dart';
+import 'package:heliolytics/routes/app_routes.dart';
 
 /// The load hero: the 30-day comparison, the baseline and the recover entry.
 /// The needs-profile variant replaces the number and chart with the profile
@@ -74,7 +77,9 @@ class _LoadHero extends StatelessWidget {
             ],
           ),
           DayBars(values: controller.comparisonBars, barWidth: TdSize.sp6),
-          const _BarLabels(),
+          _BarLabels(
+            last: controller.isToday ? 'today' : controller.barsEndText,
+          ),
         ],
       ),
     );
@@ -123,28 +128,34 @@ class _ProfileHero extends StatelessWidget {
               const _Baseline(value: null),
             ],
           ),
-          Container(
-            height: TdSize.sp40,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: colors.ac,
-              borderRadius: BorderRadius.circular(TdSize.rTile),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: TdSize.sp8,
-              children: [
-                Icon(TdIcons.user, size: TdSize.sp18, color: colors.onac),
-                Text(
-                  'Open profile',
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsTitleSm,
-                    fontWeight: TdWeight.fwBold,
-                    color: colors.onac,
+          TdTap(
+            onTap: () async {
+              await Get.toNamed<void>(Routes.profileEdit);
+              await controller.load();
+            },
+            child: Container(
+              height: TdSize.sp40,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: colors.ac,
+                borderRadius: BorderRadius.circular(TdSize.rTile),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: TdSize.sp8,
+                children: [
+                  Icon(TdIcons.user, size: TdSize.sp18, color: colors.onac),
+                  Text(
+                    'Open profile',
+                    style: TextStyle(
+                      fontFamily: TdFont.fontSans,
+                      fontSize: TdSize.fsTitleSm,
+                      fontWeight: TdWeight.fwBold,
+                      color: colors.onac,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
           Text(
@@ -188,10 +199,10 @@ class DayHeroCaption extends StatelessWidget {
             letterSpacing: TdSize.lsCaps,
           ),
         ),
-        if (chip != null) chip!,
+        if (chip != null) ...[const SizedBox(width: TdSize.sp8), chip!],
         const Spacer(),
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
+        TdTap(
+          label: DayCopy.aboutStrain,
           onTap: onInfo,
           child: Icon(TdIcons.info, size: TdSize.sp14, color: colors.mut),
         ),
@@ -313,7 +324,10 @@ class _Baseline extends StatelessWidget {
 }
 
 class _BarLabels extends StatelessWidget {
-  const _BarLabels();
+  const _BarLabels({required this.last});
+
+  /// Names the last bar: the day on the page.
+  final String last;
 
   @override
   Widget build(BuildContext context) {
@@ -331,7 +345,7 @@ class _BarLabels extends StatelessWidget {
         ),
         const Spacer(),
         Text(
-          'today',
+          last,
           style: TextStyle(
             fontFamily: TdFont.fontSans,
             fontSize: TdSize.fsXs,

@@ -19,7 +19,6 @@ class PhoneAlertOptionsBinding extends Bindings {
       fenix: true,
       () => PhoneAlertOptionsController(
         options: Get.find<PhoneAlertOptionsService>(),
-        alerts: Get.find<BandAlertsService>(),
         band: Get.find<BandSessionService>(),
         patterns: VibrationPatternService(
           log: (line) =>
@@ -27,6 +26,7 @@ class PhoneAlertOptionsBinding extends Bindings {
         ),
         permissions: Get.find<SetupPermissions>(),
         connectivity: Get.find<ConnectivityState>(),
+        alerts: Get.find<BandAlertsService>(),
       ),
     );
   }

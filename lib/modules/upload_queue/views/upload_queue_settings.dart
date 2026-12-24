@@ -67,7 +67,7 @@ class UploadQueueSetting extends StatelessWidget {
               ],
             ),
           ),
-          TdToggle(value: value, onChanged: onChanged),
+          TdToggle(label: title, value: value, onChanged: onChanged),
         ],
       ),
     );

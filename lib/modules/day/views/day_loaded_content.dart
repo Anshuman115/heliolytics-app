@@ -13,6 +13,7 @@ import 'package:heliolytics/modules/day/views/day_copy.dart';
 import 'package:heliolytics/modules/day/views/day_hero_card.dart';
 import 'package:heliolytics/modules/day/views/day_weekly_card.dart';
 import 'package:heliolytics/routes/app_routes.dart';
+import 'package:heliolytics/routes/release_hidden.dart';
 
 /// The loaded family of the Day screen: hero, signals, metric entries, the
 /// activities card and the weekly chart. The state picks the variants.
@@ -22,7 +23,10 @@ class DayLoadedContent extends StatelessWidget {
   final DayController controller;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Obx(() => _content(context));
+
+  /// The Rx reads sit inside this Obx, so a late reply redraws the card.
+  Widget _content(BuildContext context) {
     final state = controller.pageState;
     final hrMissing = state == DayPageState.hrMissing;
     final note = switch (state) {
@@ -150,7 +154,7 @@ class _MissingSignal extends StatelessWidget {
 class _MetricEntries extends StatelessWidget {
   const _MetricEntries({required this.dayKey});
 
-  /// The day the page shows; Steps opens on it.
+  /// The day the page shows; every metric page but Goals opens on it.
   final String dayKey;
 
   @override
@@ -164,9 +168,26 @@ class _MetricEntries extends StatelessWidget {
             onTap: () => Get.toNamed<void>(Routes.steps(dayKey)),
           ),
         ),
-        const Expanded(child: _MetricEntry('Heart pts')),
-        const Expanded(child: _MetricEntry('Active min')),
-        const Expanded(child: _MetricEntry('Distance')),
+        if (!releaseHidden(Routes.healthHeartPoints))
+          Expanded(
+            child: _MetricEntry(
+              'Heart pts',
+              onTap: () => Get.toNamed<void>(Routes.heartPoints(dayKey)),
+            ),
+          ),
+        if (!releaseHidden(Routes.healthActiveMinutes))
+          Expanded(
+            child: _MetricEntry(
+              'Active min',
+              onTap: () => Get.toNamed<void>(Routes.activeMinutes(dayKey)),
+            ),
+          ),
+        Expanded(
+          child: _MetricEntry(
+            'Distance',
+            onTap: () => Get.toNamed<void>(Routes.distance(dayKey)),
+          ),
+        ),
         Expanded(
           child: _MetricEntry(
             'Goals',
@@ -181,16 +202,15 @@ class _MetricEntries extends StatelessWidget {
 /// The OpenPencil's compact metric entry: a 62.5 px well pill, tighter than the
 /// shared pill's 12 px horizontal padding.
 class _MetricEntry extends StatelessWidget {
-  const _MetricEntry(this.label, {this.onTap});
+  const _MetricEntry(this.label, {required this.onTap});
 
   final String label;
-  final VoidCallback? onTap;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: Container(
         alignment: Alignment.center,
@@ -211,7 +231,7 @@ class _MetricEntry extends StatelessWidget {
             fontFamily: TdFont.fontSans,
             fontSize: TdSize.fsSm,
             fontWeight: TdWeight.fwBold,
-            color: onTap == null ? colors.dim : colors.ink,
+            color: colors.ink,
           ),
         ),
       ),

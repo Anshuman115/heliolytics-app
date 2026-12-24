@@ -82,6 +82,17 @@ void main() {
     expect(find.text(LiveGlanceCopy.backToWorkout), findsOneWidget);
   });
 
+  testWidgets('a clock past an hour stays inside the card', (tester) async {
+    final fixture = LiveGlanceFixture.create(
+      recording: glanceRecording(),
+      elapsedNow: 5078,
+    );
+    await _pump(tester, fixture);
+
+    final clock = find.text('1:24:38');
+    expect(tester.getTopRight(clock).dx, lessThanOrEqualTo(360 - 20));
+  });
+
   testWidgets('Pause calls the controller', (tester) async {
     final fixture = LiveGlanceFixture.create(recording: glanceRecording());
     await _pump(tester, fixture);

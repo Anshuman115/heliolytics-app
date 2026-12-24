@@ -25,7 +25,7 @@ class RegularityView extends GetView<RegularityController> {
         status: _status(state),
         statusMuted: _muted(state),
         switcher: RegularityCopy.switcher,
-        onSwitch: _openNeighbor,
+        dayKey: controller.dayKey.value,
         period: MetricPeriodControl(
           selected: controller.period.value.index,
           dayLocked: true,
@@ -35,14 +35,6 @@ class RegularityView extends GetView<RegularityController> {
         content: _content(state),
       );
     });
-  }
-
-  void _openNeighbor(int index) {
-    if (index == HealthMetricsCopy.switcherPrevious) {
-      controller.openSleep();
-    } else if (index == HealthMetricsCopy.switcherNext) {
-      controller.openStress();
-    }
   }
 
   String _status(RegularityPageState state) => switch (state) {

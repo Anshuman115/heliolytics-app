@@ -209,7 +209,7 @@ void main() {
     },
   );
 
-  test('a failed trim undo keeps the save and does not retry', () async {
+  test('a failed trim undo keeps the save and may be sent again', () async {
     final controller = trim();
     controller.setStart(trimDraggedStart);
     await controller.save();
@@ -225,7 +225,8 @@ void main() {
 
     expect(controller.saved.value, isTrue);
     expect(controller.pageState, EditWorkoutPageState.saved);
-    expect(controller.canUndo, isFalse);
+    expect(controller.undoFailed.value, isTrue);
+    expect(controller.canUndo, isTrue);
   });
 
   test('a 4xx trim save shows the server message without Retry', () async {
@@ -347,6 +348,31 @@ void main() {
       ),
     ).called(1);
     verify(() => fixture.activities.markChanged(editWorkoutDayKey)).called(1);
+  });
+
+  test('an add time may be any time of the chosen day, never later', () async {
+    final controller = fixture.controller(addRequest());
+
+    controller.setTime(EditWorkoutHandle.start, hour: 7, minute: 0);
+
+    // 07:00 IST, outside the four hours the sheet opened on.
+    expect(controller.start.value, DateTime.utc(2026, 11, 30, 1, 30));
+    expect(controller.axisStart.value!.isAfter(controller.start.value!), false);
+
+    controller.setTime(EditWorkoutHandle.end, hour: 23, minute: 0);
+
+    expect(controller.end.value, editWorkoutNow);
+  });
+
+  test('choosing another day reads that day\'s heart rate', () async {
+    final controller = fixture.controller(addRequest());
+
+    controller.chooseDay('2026-11-25');
+    await Future<void>.delayed(Duration.zero);
+
+    verify(
+      () => fixture.series.fetchHeartRateForDay('2026-11-25'),
+    ).called(1);
   });
 
   test('add sheet picks another day and sport for the POST', () async {

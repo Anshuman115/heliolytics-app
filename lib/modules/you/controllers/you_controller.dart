@@ -8,6 +8,7 @@ import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/data/models/band_alerts_runtime.dart';
 import 'package:heliolytics/data/models/day_metric.dart';
 import 'package:heliolytics/data/models/day_notes.dart';
+import 'package:heliolytics/data/models/strap_battery_status.dart';
 import 'package:heliolytics/data/models/user_profile_details.dart';
 import 'package:heliolytics/data/models/your_normal.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
@@ -46,10 +47,10 @@ enum YouBandAlertsStatus {
   /// The alert service has not read its saved state yet.
   unknown,
 
-  /// Alerts are off and every setup gate passes.
+  /// Alerts are off.
   off,
 
-  /// A permission or a forwarding target is missing.
+  /// Alerts are on and a permission or a forwarding target is missing.
   setupRequired,
 
   /// Alerts are on and the strap link is being made.
@@ -60,6 +61,9 @@ enum YouBandAlertsStatus {
 
   /// Alerts are on and the strap is not reachable.
   disconnected,
+
+  /// Alerts are on and wait while a sync holds the strap.
+  paused,
 }
 
 /// You & settings › You: the profile hero, the user's usual bands, the 30-day
@@ -138,8 +142,10 @@ class YouController extends GetxController {
   final RxnBool authKeySaved = RxnBool();
   final RxnString strapName = RxnString();
   final RxnString strapSuffix = RxnString();
-  final Rxn<DateTime> syncedAt = Rxn<DateTime>();
   final RxnInt batteryPercent = RxnInt();
+
+  /// When the last full sync finished, the same time Today and Strap show.
+  Rxn<DateTime> get syncedAt => _sync.lastSyncDone;
 
   /// Moves on every [load], so a slow earlier read cannot write over a
   /// newer one.
@@ -157,16 +163,22 @@ class YouController extends GetxController {
   /// the old last-sync time.
   Worker? _syncEnded;
 
+  /// Follows the level the connected strap reports.
+  Worker? _liveBattery;
+
   @override
   void onInit() {
     super.onInit();
     _newDay = ever<String>(_dayKey.today, (_) => unawaited(load()));
     _syncEnded = ever<SyncRunSnapshot>(_sync.run, _onSyncRun);
+    _liveBattery = ever<StrapBatteryStatus?>(_band.batteryStatus, (status) {
+      if (status != null) batteryPercent.value = status.level;
+    });
     unawaited(load());
   }
 
-  /// A run that ended moved the battery and the last-sync time, and an
-  /// accepted upload also moved the scores, so it reloads the whole page. A
+  /// A run that ended may have moved the battery, and an accepted upload also
+  /// moved the scores, so it reloads the whole page. A
   /// run with nothing uploaded only re-reads the strap row, so the page does
   /// not blank on every quiet auto-sync.
   void _onSyncRun(SyncRunSnapshot run) {
@@ -182,6 +194,7 @@ class YouController extends GetxController {
   void onClose() {
     _newDay?.dispose();
     _syncEnded?.dispose();
+    _liveBattery?.dispose();
     _generation++;
     super.onClose();
   }
@@ -200,7 +213,6 @@ class YouController extends GetxController {
     authKeySaved.value = null;
     strapName.value = null;
     strapSuffix.value = null;
-    syncedAt.value = null;
     batteryPercent.value = null;
     await Future.wait([
       _readDevice(generation),
@@ -212,11 +224,19 @@ class YouController extends GetxController {
     _syncOffline(generation);
   }
 
-  /// Reads the records card again after its own error. It belongs to the
-  /// current load, so it does not drop that load's other reads.
-  Future<void> retryRecords() async {
+  /// Reads again every part of the page whose last read failed: one Retry, or
+  /// a return to the tab, clears them all. Does nothing when none failed.
+  Future<void> retryFailed() async {
     final generation = _generation;
-    await _readRecords(generation);
+    final records = recordsStatus.value == LoadStatus.failed;
+    final profile = profileStatus.value == LoadStatus.failed;
+    if (!records && !profile) return;
+    await Future.wait([
+      if (records) _readRecords(generation),
+      if (profile) _readProfile(generation),
+      if (normal.value == null) _readNormal(generation),
+      if (dayNotes.value == null) _readNotes(generation),
+    ]);
     _syncOffline(generation);
   }
 
@@ -236,7 +256,8 @@ class YouController extends GetxController {
   /// 3. `profileFailed`: the profile read failed; the card says so and the
   ///    rest of the page stays.
   /// 4. `offline`: the page shows saved copies.
-  /// 5. `bandSetup`: a permission or a forwarding target is missing.
+  /// 5. `bandSetup`: alerts on, and a permission or a forwarding target is
+  ///    missing.
   /// 6. `profileEmpty`: the profile has no name.
   /// 7. `scoresMissing`: today has neither a readiness nor a sleep score.
   /// 8. `noRecords`: fewer than [recordMinDays] days carry a card value.
@@ -274,12 +295,17 @@ class YouController extends GetxController {
       case YouBandAlertsStatus.unknown:
       case YouBandAlertsStatus.connecting:
       case YouBandAlertsStatus.setupRequired:
+      case YouBandAlertsStatus.paused:
         return YouPageState.loaded;
     }
   }
 
   /// True when the profile read failed and the profile card says so.
   bool get profileFailed => profileStatus.value == LoadStatus.failed;
+
+  /// True until the first profile read answers.
+  bool get profileLoading =>
+      profile.value == null && profileStatus.value == LoadStatus.loading;
 
   /// The profile hero's name; null until the profile has one.
   String? get name => profile.value?.name;
@@ -381,17 +407,21 @@ class YouController extends GetxController {
   YouBandAlertsStatus get bandAlertsStatus {
     final alerts = _bandAlerts.alerts.value;
     if (alerts.isLoading) return YouBandAlertsStatus.unknown;
-    if (!alerts.isReady) return YouBandAlertsStatus.setupRequired;
     if (!alerts.config.enabled) return YouBandAlertsStatus.off;
+    if (!alerts.isReady) return YouBandAlertsStatus.setupRequired;
     final link = _band.snapshot.value;
     return switch (bandAlertsRunState(
       runtime: alerts.runtime,
-      linkOpening: link.isConnecting || _band.connectPhase.value != null,
+      linkUp:
+          link.isConnected ||
+          link.isConnecting ||
+          _band.connectPhase.value != null,
     )) {
       BandAlertsRunState.forwarding => YouBandAlertsStatus.forwarding,
       BandAlertsRunState.actionNeeded => YouBandAlertsStatus.setupRequired,
       BandAlertsRunState.connecting => YouBandAlertsStatus.connecting,
       BandAlertsRunState.disconnected => YouBandAlertsStatus.disconnected,
+      BandAlertsRunState.paused => YouBandAlertsStatus.paused,
     };
   }
 
@@ -483,7 +513,6 @@ class YouController extends GetxController {
     final readings = await Future.wait<Object?>([
       _read(() => _auth.readName()),
       _read(() => _auth.readMac()),
-      _read(() => _auth.readLastFetchAt()),
       _read(() => _auth.readBattery()),
       _read(() => _auth.hasKey()),
     ]);
@@ -491,9 +520,9 @@ class YouController extends GetxController {
     strapName.value = readings[0] as String?;
     final mac = readings[1] as String?;
     strapSuffix.value = mac == null ? null : _lastFour(mac);
-    syncedAt.value = readings[2] as DateTime?;
-    batteryPercent.value = readings[3] as int?;
-    authKeySaved.value = readings[4] as bool?;
+    batteryPercent.value =
+        _band.batteryStatus.value?.level ?? readings[2] as int?;
+    authKeySaved.value = readings[3] as bool?;
   }
 
   /// A phone setting read; a failing store leaves the value null.

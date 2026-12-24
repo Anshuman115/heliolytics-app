@@ -11,6 +11,8 @@ class YouEntryPills extends StatelessWidget {
   const YouEntryPills({super.key, this.onGoals, this.onHabitAge});
 
   final VoidCallback? onGoals;
+
+  /// Opens Habit Age; null draws no pill.
   final VoidCallback? onHabitAge;
 
   @override
@@ -19,7 +21,12 @@ class YouEntryPills extends StatelessWidget {
       spacing: TdSize.sp8,
       children: [
         TdPill(label: YouCopy.goals, tone: PillTone.well, onTap: onGoals),
-        TdPill(label: YouCopy.habitAge, tone: PillTone.well, onTap: onHabitAge),
+        if (onHabitAge != null)
+          TdPill(
+            label: YouCopy.habitAge,
+            tone: PillTone.well,
+            onTap: onHabitAge,
+          ),
       ],
     );
   }

@@ -217,4 +217,25 @@ void main() {
       expect(strap.value, 82);
     },
   );
+
+  test('reads the alerts again when Today reads again', () async {
+    final reloads = 0.obs;
+    final strap = StrapAlertController(
+      nudges: nudges,
+      notes: notes,
+      selectedDay: selected,
+      reloads: reloads,
+    )..onInit();
+    addTearDown(strap.onClose);
+    await pumpEventQueue();
+    expect(strap.alerts, isEmpty);
+    when(
+      () => nudges.fetchHealthDay(any(), allowFixture: false),
+    ).thenAnswer((_) async => replies([nudge('highStress', value: 82)]));
+
+    reloads.value++;
+    await pumpEventQueue();
+
+    expect(strap.value, 82);
+  });
 }

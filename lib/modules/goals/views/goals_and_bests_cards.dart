@@ -457,14 +457,12 @@ class _BestTile extends StatelessWidget {
       ),
     );
     if (set) {
-      return GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      return TdTap(
         onTap: onTap,
         child: tile,
       );
     }
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: TdDashed(
         color: colors.df,
@@ -675,8 +673,7 @@ class BadgesCard extends StatelessWidget {
               controller.badgesTotal,
             ),
           ),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          TdTap(
             onTap: onAllBadges,
             child: SizedBox(
               height: 18,
@@ -731,16 +728,6 @@ class BestsRowsCard extends StatelessWidget {
             onTap: onGoals,
             first: true,
           ),
-          const _Row(
-            icon: TdIcons.calendarDays,
-            label: GoalsAndBestsCopy.lastWeek,
-            value: GoalsAndBestsCopy.recap,
-          ),
-          const _Row(
-            icon: TdIcons.sparkles,
-            label: GoalsAndBestsCopy.celebrations,
-            value: GoalsAndBestsCopy.on,
-          ),
         ],
       ),
     );
@@ -765,8 +752,7 @@ class _Row extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: Container(
         height: 44,
@@ -867,8 +853,7 @@ class OfflineBanner extends StatelessWidget {
               ],
             ),
           ),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          TdTap(
             onTap: controller.load,
             child: Container(
               padding: const EdgeInsets.symmetric(
@@ -1128,6 +1113,7 @@ class BestsAboutSheet extends StatelessWidget {
       children: [
         Positioned.fill(
           child: GestureDetector(
+            excludeFromSemantics: true,
             behavior: HitTestBehavior.opaque,
             onTap: onClose,
             child: ColoredBox(color: colors.ink.withValues(alpha: 0.45)),
@@ -1238,6 +1224,7 @@ class BestSheet extends StatelessWidget {
       children: [
         Positioned.fill(
           child: GestureDetector(
+            excludeFromSemantics: true,
             behavior: HitTestBehavior.opaque,
             onTap: controller.closeBest,
             child: ColoredBox(color: colors.ink.withValues(alpha: 0.45)),

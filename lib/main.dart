@@ -77,6 +77,7 @@ import 'package:heliolytics/core/build_config.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/core/theme/td_theme.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/data/services/health/activities_service.dart';
 import 'package:heliolytics/data/services/health/check_ins_service.dart';
 import 'package:heliolytics/data/services/health/all_metrics_service.dart';
@@ -178,13 +179,19 @@ Future<void> main() async {
     ),
     permanent: true,
   );
+  final phoneAlertOptions = Get.put(
+    PhoneAlertOptionsService(settings),
+    permanent: true,
+  );
   final bandAlerts = Get.put(
     BandAlertsService(
       band: band,
       prefs: BandAlertsPrefsStorage(settings),
       appPatterns: BandAlertsAppPatterns(
         BandAlertsAppPatternsStorage(settings),
+        fallback: () => phoneAlertOptions.current.appBuzz?.pattern,
       ),
+      phoneOptions: phoneAlertOptions,
       callPattern: BandAlertsCallPattern(
         BandAlertsCallPatternStorage(settings),
       ),
@@ -262,10 +269,6 @@ Future<void> main() async {
       transitions: WearTransitionLog(settings),
       notifier: LocalOffBodyNotifier(),
     ),
-    permanent: true,
-  );
-  Get.put(
-    PhoneAlertOptionsService(Get.find<ApiService>(), settings),
     permanent: true,
   );
   Get.put(DailyMetricsService(server), permanent: true);
@@ -376,9 +379,12 @@ Future<void> main() async {
   // A workout the app was killed in the middle of comes back, and workouts
   // the server never got are sent again.
   unawaited(recorder.restore());
-  // A profile saved in setup while the server was unreachable never reached
-  // it; send the phone copy once per start.
+  // An edit the server never accepted is sent again, as is the phone copy to
+  // a server that has no profile.
   unawaited(profileService.uploadPhoneProfile());
+  ever(Get.find<ConnectivityState>().offline, (offline) {
+    if (!offline) unawaited(profileService.uploadPhoneProfile());
+  });
   Get.put(userProfile, permanent: true);
   Get.put(await AppVersionService().init(), permanent: true);
   Get.put(SportHistoryStorage(settings), permanent: true);
@@ -490,7 +496,7 @@ GetMaterialApp buildApp({required ThemeMode themeMode, Widget? home}) {
       textHeightBehavior: const TextHeightBehavior(
         leadingDistribution: TextLeadingDistribution.even,
       ),
-      child: child!,
+      child: TdTapScope(child: child!),
     ),
     theme: themes.light,
     darkTheme: themes.dark,

@@ -64,10 +64,13 @@ class SetupStateService extends GetxService {
   /// it open. A save clears it so the gate moves forward again.
   String? backTo;
 
-  /// Moves on after a sign-in: to About you in setup, else Home, where every
-  /// page loads again from the server.
+  /// Moves on after a sign-in: to About you from a setup step, else Home,
+  /// where every page loads again from the server.
   void serverConnected() {
-    final inSetup = !onboardingDone.value || backTo != null;
+    // A Back press in a finished setup must not reopen it on a later sign-in,
+    // so the page that signed in decides, not [backTo].
+    final inSetup =
+        !onboardingDone.value || Get.currentRoute.startsWith('/setup/');
     backTo = null;
     _goTo(inSetup ? Routes.setupAboutYou : Routes.home);
   }

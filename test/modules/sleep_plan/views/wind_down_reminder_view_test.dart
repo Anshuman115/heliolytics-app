@@ -4,9 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/td_toggle.dart';
 import 'package:heliolytics/data/models/wind_down_pattern.dart';
 import 'package:heliolytics/data/services/storage/wind_down_reminder_storage.dart';
 import 'package:heliolytics/modules/sleep_plan/controllers/wind_down_reminder_controller.dart';
+import 'package:heliolytics/modules/sleep_plan/views/wind_down_copy.dart';
 import 'package:heliolytics/modules/sleep_plan/views/wind_down_reminder_view.dart';
 
 import '../../../core/support/component_harness.dart';
@@ -83,5 +85,32 @@ void main() {
     );
     expect(find.text('STRAP PATTERN'), findsNothing);
     expect(find.text('One long'), findsOneWidget);
+  });
+
+  testWidgets('a buzz toggle moves at once', (tester) async {
+    WindDownFixture.on().put();
+    await _pump(tester, const WindDownReminderView());
+    bool phone() =>
+        tester.widget<TdToggle>(find.byType(TdToggle).first).value;
+    final before = phone();
+
+    await tester.tap(find.byType(TdToggle).first);
+    await tester.pumpAndSettle();
+
+    expect(phone(), !before);
+  });
+
+  testWidgets('a lead time that did not save says so and offers Retry', (
+    tester,
+  ) async {
+    final fixture = WindDownFixture.on();
+    final controller = fixture.put();
+    await _pump(tester, const WindDownReminderView());
+
+    await controller.setLeadMin(15);
+    await tester.pumpAndSettle();
+
+    expect(find.text(WindDownCopy.leadNotSaved), findsOneWidget);
+    expect(find.text(WindDownCopy.retry), findsOneWidget);
   });
 }

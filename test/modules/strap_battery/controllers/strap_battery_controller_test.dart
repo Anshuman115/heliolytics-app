@@ -52,8 +52,6 @@ BatteryHistory _history({
   ],
   int charges = 2,
 }) => BatteryHistory(
-  from: '2026-11-28',
-  to: '2026-12-11',
   points: [
     for (var index = 0; index < levels.length; index++)
       BatteryHistoryPoint(

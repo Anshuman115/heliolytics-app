@@ -25,6 +25,7 @@ class WorkoutLoadInfoSheet extends StatelessWidget {
       children: [
         Positioned.fill(
           child: GestureDetector(
+            excludeFromSemantics: true,
             behavior: HitTestBehavior.opaque,
             onTap: onClose,
             child: ColoredBox(color: colors.ink.withValues(alpha: 0.45)),
@@ -113,6 +114,7 @@ class WorkoutLoadInfoSheet extends StatelessWidget {
                     SizedBox(
                       height: TdSize.sp8,
                       child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         spacing: TdSize.sp3,
                         children: [
                           for (var index = 0; index < _scaleSegments; index++)

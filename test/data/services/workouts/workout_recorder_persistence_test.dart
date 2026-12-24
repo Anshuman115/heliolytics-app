@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:io';
 
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:hive/hive.dart';
@@ -568,6 +570,67 @@ void main() {
       offline = false;
       connectivity.markSavedCopy(clock.now);
       connectivity.markNetworkReply();
+      await pumpEventQueue();
+
+      expect(rig.recorder.notSaved.value, isFalse);
+    });
+
+    test('a connection and a server reply together upload once', () async {
+      final clock = TestClock();
+      final changes = StreamController<List<ConnectivityResult>>.broadcast();
+      addTearDown(changes.close);
+      final connectivity = ConnectivityState(changes: changes.stream);
+      var offline = true;
+      var sent = 0;
+      final uploader = MockWorkoutSessionService();
+      when(() => uploader.upsert(any(), any())).thenAnswer((invocation) async {
+        if (offline) throw StateError('offline');
+        sent++;
+        return invocation.positionalArguments[1] as WorkoutSession;
+      });
+      final rig = _Rig(
+        box,
+        clock: clock,
+        uploader: uploader,
+        connectivity: connectivity,
+      );
+      await rig.recorder.start(_strength);
+      clock.advance(const Duration(seconds: 10));
+      await rig.recorder.stop();
+      await pumpEventQueue();
+
+      offline = false;
+      changes.add([ConnectivityResult.wifi]);
+      connectivity.markSavedCopy(clock.now);
+      connectivity.markNetworkReply();
+      await pumpEventQueue();
+
+      expect(sent, 1);
+      expect(rig.recorder.notSaved.value, isFalse);
+    });
+
+    test('a connection alone sends the finished workout', () async {
+      final clock = TestClock();
+      final changes = StreamController<List<ConnectivityResult>>.broadcast();
+      addTearDown(changes.close);
+      var offline = true;
+      final uploader = MockWorkoutSessionService();
+      when(() => uploader.upsert(any(), any())).thenAnswer((invocation) async {
+        if (offline) throw StateError('offline');
+        return invocation.positionalArguments[1] as WorkoutSession;
+      });
+      final rig = _Rig(
+        box,
+        clock: clock,
+        uploader: uploader,
+        connectivity: ConnectivityState(changes: changes.stream),
+      );
+      await rig.recorder.start(_strength);
+      await rig.recorder.stop();
+      await pumpEventQueue();
+
+      offline = false;
+      changes.add([ConnectivityResult.mobile]);
       await pumpEventQueue();
 
       expect(rig.recorder.notSaved.value, isFalse);

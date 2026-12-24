@@ -300,7 +300,11 @@ class StrapOffBodyService extends GetxService {
       _queryWhenFree = true;
       _startPolling();
     }
-    if (_queryWhenFree && _connected && next.activeOp == BandSessionOp.none) {
+    final holder = next.activeOp;
+    if (_queryWhenFree &&
+        _connected &&
+        (holder == BandSessionOp.none ||
+            BandSessionOp.strapConfig.canShareLinkHeldBy(holder))) {
       _queryWhenFree = false;
       scheduleMicrotask(() => unawaited(fetch()));
     }

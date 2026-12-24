@@ -66,14 +66,15 @@ class NightView extends GetView<NightController> {
     spacing: TdSize.sp10,
     children: [
       NightEmpty(controller: controller),
-      NightSignals(controller: controller, missing: true),
-      const SizedBox(
-        height: 30,
-        child: Align(
-          alignment: Alignment.centerRight,
-          child: TdHandNote(NightCopy.notWornNote),
-        ),
+      // A day with only a nap has no night, but its naps still show.
+      NightSignals(
+        controller: controller,
+        missing: true,
+        napsText: controller.napSessions.isEmpty
+            ? null
+            : NightCopy.count(controller.naps),
       ),
+      if (controller.napSessions.isNotEmpty) NightNaps(controller: controller),
     ],
   );
 

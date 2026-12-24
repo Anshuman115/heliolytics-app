@@ -11,6 +11,7 @@ import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/health/activities_service.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
+import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/data/services/workouts/workout_setup_storage.dart';
@@ -110,6 +111,7 @@ class ReadyHarness {
     when(() => storage.save(any(), any())).thenAnswer((invocation) async {
       savedSetup = invocation.positionalArguments[1] as WorkoutSetup;
     });
+    when(() => band.snapshot).thenReturn(snapshot);
     when(() => band.savedBattery()).thenAnswer((_) async => battery);
     when(
       () => band.batteryStatus,
@@ -122,7 +124,7 @@ class ReadyHarness {
   final WorkoutSetup? storedSetup;
   final List<ActivityMetric> activities;
   bool activitiesFail;
-  final bool locationAllowed;
+  bool locationAllowed;
   final bool locationAfterRequest;
   final Completer<List<ActivityMetric>>? activitiesGate;
   final ConnectivityState connectivity;
@@ -131,6 +133,7 @@ class ReadyHarness {
   final storage = MockReadySetupStorage();
   final liveHr = MockReadyLiveHr();
   final band = MockReadyBand();
+  final snapshot = const BandSessionSnapshot().obs;
   final hrZones = resolvedHrZones();
   final positions = FakeWorkoutPositionSource();
   late final uploader = acceptingUploader();

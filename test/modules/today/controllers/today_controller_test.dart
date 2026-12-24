@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
@@ -10,6 +11,7 @@ import 'package:heliolytics/core/utils/stress_zones.dart';
 import 'package:heliolytics/data/models/day_bundle.dart';
 import 'package:heliolytics/data/models/day_metric.dart';
 import 'package:heliolytics/data/models/day_notes.dart';
+import 'package:heliolytics/data/models/steps.dart';
 import 'package:heliolytics/data/models/deleted_sleep.dart';
 import 'package:heliolytics/data/models/readiness_components.dart';
 import 'package:heliolytics/data/models/sleep_day.dart';
@@ -20,6 +22,7 @@ import 'package:heliolytics/data/models/wear_segments.dart';
 import 'package:heliolytics/data/models/verdict.dart';
 import 'package:heliolytics/data/models/your_normal.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
+import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/strap/link/band_radio.dart';
 import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/data/services/sync/sync_kinds.dart';
@@ -368,6 +371,20 @@ void main() {
       await pending;
 
       expect(controller.state, TodayPageState.goodMorning);
+    });
+
+    test('retryFailed reads the lost history once', () async {
+      final fixture = TodayFixture()..historyFail = true;
+      final controller = fixture.put();
+      await controller.load();
+      expect(controller.history, isEmpty);
+
+      fixture.historyFail = false;
+      final before = controller.loadCount.value;
+      await controller.retryFailed();
+      expect(controller.history, isNotEmpty);
+      await controller.retryFailed();
+      expect(controller.loadCount.value, before + 1);
     });
 
     test('a failed body card is bodySectionError and retries alone', () async {
@@ -1577,20 +1594,35 @@ void main() {
     }
 
     test(
-      'the week request sends Monday with Sunday or Saturday week start',
+      'the week request sends the chosen week start',
       () async {
         addTearDown(Get.reset);
-        for (final preference in ['sunday', 'saturday']) {
+        for (final (preference, daysBack) in [
+          ('monday', 0),
+          ('sunday', 1),
+          ('saturday', 2),
+        ]) {
           await chooseDisplayPrefs(weekStart: preference);
           final fixture = TodayFixture();
           clearInteractions(fixture.weekService);
           final controller = fixture.put();
           await controller.load();
 
-          verify(() => fixture.weekService.fetchWeek(todayKey)).called(1);
+          verify(
+            () => fixture.weekService.fetchWeek(
+              shiftDayKey(todayKey, -daysBack),
+            ),
+          ).called(1);
         }
       },
     );
+
+    test('showsYourWeek follows the chosen week start', () async {
+      addTearDown(Get.reset);
+      await chooseDisplayPrefs(weekStart: 'sunday');
+      expect(await yourWeekAt(21, 35, dayKey: '2026-11-28'), isTrue);
+      expect(await yourWeekAt(21, 35, dayKey: '2026-11-29'), isFalse);
+    });
 
     test('showsYourWeek needs the Sunday evening and a loaded week', () async {
       // 21:35 is the Evening on the selected day.
@@ -1914,6 +1946,73 @@ void main() {
         );
       await low.put().load();
       expect(low.controller.strapChipState, TodayStrapChipState.lowBattery);
+    });
+
+    test('the battery and its low banner follow the strap', () async {
+      final live = Rxn<StrapBatteryStatus>();
+      final fixture = TodayFixture()..battery = 84;
+      final controller = fixture.put();
+      when(() => fixture.band.batteryStatus).thenReturn(live);
+      controller.onInit();
+      addTearDown(controller.onClose);
+      await pumpEventQueue();
+      expect(controller.batteryPercent.value, 84);
+
+      live.value = const StrapBatteryStatus(flags: 0, level: 9);
+
+      expect(controller.batteryPercent.value, 9);
+      expect(controller.batteryLow, isTrue);
+    });
+
+    test('an upload held by the upload choices is not a failed sync', () async {
+      final fixture = TodayFixture()
+        ..syncRun = Rx(
+          const SyncRunSnapshot(
+            outcome: SyncFailed('held', hasPendingUpload: true, held: true),
+          ),
+        );
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.syncFailed, isNull);
+    });
+
+    test('a returned connection reloads a page of saved data once, and the '
+        'saved replies are not written back', () async {
+      final changes = StreamController<List<ConnectivityResult>>.broadcast();
+      addTearDown(changes.close);
+      var reads = 0;
+      var online = false;
+      final fixture = TodayFixture()
+        ..connectivity = ConnectivityState(changes: changes.stream);
+      fixture.metric = (key) {
+        reads++;
+        if (online) {
+          fixture.connectivity.markNetworkReply();
+        } else {
+          fixture.connectivity.markSavedCopy(DateTime.utc(2026, 12, 9, reads));
+        }
+        return defaultDayMetric(key);
+      };
+      final controller = fixture.put();
+      controller.onInit();
+      addTearDown(controller.onClose);
+      await pumpEventQueue();
+      expect(controller.offline, isTrue);
+      verifyNever(
+        () => fixture.cache.write(any(), any(), savedAt: any(named: 'savedAt')),
+      );
+      clearInteractions(fixture.metrics);
+
+      online = true;
+      changes.add([ConnectivityResult.wifi]);
+      await pumpEventQueue();
+      changes.add([ConnectivityResult.mobile]);
+      await pumpEventQueue();
+
+      verify(() => fixture.metrics.fetchDay(todayKey)).called(1);
+      expect(controller.offline, isFalse);
     });
 
     test('strap chip: charging and battery unknown', () async {
@@ -2832,5 +2931,40 @@ void main() {
         expect(controller.bluetoothPromptOpen.value, isFalse);
       });
     });
+  });
+
+  test('a saved goal reads the step goal again', () async {
+    final fixture = TodayFixture()
+      ..goalChanges = StreamController<void>.broadcast();
+    addTearDown(fixture.goalChanges!.close);
+    final controller = fixture.put()..onInit();
+    addTearDown(controller.onClose);
+    await pumpEventQueue();
+    expect(controller.stepsGoal, 8000);
+
+    fixture.stepsDay = const StepsDay(dayKey: todayKey, goal: 12000);
+    fixture.goalChanges!.add(null);
+    await pumpEventQueue();
+
+    expect(controller.stepsGoal, 12000);
+  });
+
+  test('a late body retry does not replace the next day', () async {
+    final fixture = TodayFixture()..bodyFail = true;
+    final controller = fixture.put()..onInit();
+    addTearDown(controller.onClose);
+    await pumpEventQueue();
+    final late_ = Completer<YourNormal>();
+    fixture.bodyCompleter = late_;
+    final retry = controller.retryBody();
+    fixture
+      ..bodyCompleter = null
+      ..bodyFail = false;
+    await controller.selectDay(shiftDayKey(todayKey, -1));
+
+    late_.completeError(StateError('old day failed'));
+    await retry;
+
+    expect(controller.bodyStatus.value, TodayBodyStatus.ready);
   });
 }

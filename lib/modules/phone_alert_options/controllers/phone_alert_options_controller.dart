@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:get/get.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
@@ -13,6 +14,28 @@ import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/data/services/strap/phone_alert_options_service.dart';
 import 'package:heliolytics/data/services/strap/vibration/vibration_pattern_service.dart';
+
+/// The phone permission call buzz needs. Android tells a refusal for good
+/// only in the answer to a request.
+class PhoneAccess {
+  const PhoneAccess();
+
+  Future<SetupPermissionStatus> status() async =>
+      _read(await Permission.phone.status);
+
+  Future<SetupPermissionStatus> request() async =>
+      _read(await Permission.phone.request());
+
+  static SetupPermissionStatus _read(PermissionStatus status) =>
+      status.isGranted
+      ? SetupPermissionStatus.granted
+      : status.isPermanentlyDenied || status.isRestricted
+      ? SetupPermissionStatus.blocked
+      : SetupPermissionStatus.askable;
+}
+
+/// The values Save sends, to tell an edited draft from a saved one.
+typedef _Draft = (bool, String, String, CallBuzzLength?, bool, AppBuzzPreset?);
 
 /// The Phone alert options states OpenPencil draws, in priority order.
 enum PhoneAlertPageState {
@@ -37,7 +60,7 @@ enum PhoneAlertPageState {
   /// The last save failed and still holds the owner's edits.
   saveFailed,
 
-  /// The phone is offline; a save waits until it is back.
+  /// The phone is offline; saving still works.
   offline,
 
   /// The strap buzz test or pattern write failed.
@@ -55,24 +78,27 @@ enum PhoneAlertPageState {
 class PhoneAlertOptionsController extends GetxController {
   PhoneAlertOptionsController({
     required PhoneAlertOptionsService options,
-    required BandAlertsService alerts,
     required BandSessionService band,
     required VibrationPatternService patterns,
     required SetupPermissions permissions,
     required ConnectivityState connectivity,
+    required BandAlertsService alerts,
+    PhoneAccess phoneAccess = const PhoneAccess(),
   }) : _options = options,
        _alerts = alerts,
+       _phoneAccess = phoneAccess,
        _band = band,
        _patterns = patterns,
        _permissions = permissions,
        _connectivity = connectivity;
 
   final PhoneAlertOptionsService _options;
-  final BandAlertsService _alerts;
   final BandSessionService _band;
   final VibrationPatternService _patterns;
   final SetupPermissions _permissions;
   final ConnectivityState _connectivity;
+  final BandAlertsService _alerts;
+  final PhoneAccess _phoneAccess;
 
   /// The options read's state.
   final Rx<LoadStatus> status = LoadStatus.loading.obs;
@@ -99,8 +125,14 @@ class PhoneAlertOptionsController extends GetxController {
   /// True for a pulsed call buzz, false for steady.
   final RxBool callPulsed = true.obs;
 
-  /// True while the phone still allows the call access prompt.
-  final RxBool phoneAccessAskable = true.obs;
+  /// True once Android refused the phone permission for good.
+  final RxBool phoneBlocked = false.obs;
+
+  /// True while the call forwarding switch is being saved.
+  final RxBool forwarding = false.obs;
+
+  /// The draft as last read or saved.
+  final Rxn<_Draft> _stored = Rxn<_Draft>();
 
   /// True after the quiet hours save landed, until the next edit.
   final RxBool saved = false.obs;
@@ -136,10 +168,29 @@ class PhoneAlertOptionsController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    _alerts.start();
     unawaited(load());
   }
 
-  /// Reads the options, the call access state and the current call pattern.
+  /// Whether call buzz is on: the band alerts choice to forward calls.
+  bool get forwardCalls => _alerts.alerts.value.config.forwardCalls;
+
+  /// True once the saved call forwarding choice has been read.
+  bool get forwardCallsReady => !_alerts.alerts.value.isLoading;
+
+  _Draft get _draft => (
+    quietOn.value,
+    quietFrom.value,
+    quietTo.value,
+    callBuzz.value,
+    callPulsed.value,
+    appBuzz.value,
+  );
+
+  /// True while the draft differs from what was last read or saved.
+  bool get dirty => _stored.value != null && _stored.value != _draft;
+
+  /// Reads the options and the call access state.
   Future<void> load() async {
     final generation = ++_loadGeneration;
     status.value = LoadStatus.loading;
@@ -147,6 +198,7 @@ class PhoneAlertOptionsController extends GetxController {
       final read = await _options.load();
       if (generation != _loadGeneration) return;
       _applyDraft(read);
+      _stored.value = _draft;
       status.value = LoadStatus.ready;
     } catch (error) {
       if (generation != _loadGeneration) return;
@@ -154,9 +206,7 @@ class PhoneAlertOptionsController extends GetxController {
       status.value = LoadStatus.failed;
       return;
     }
-    final askable = await _readPhoneAccess();
-    if (generation != _loadGeneration) return;
-    phoneAccessAskable.value = askable;
+    await refreshAccess();
   }
 
   void _applyDraft(PhoneAlertOptions read) {
@@ -170,14 +220,41 @@ class PhoneAlertOptionsController extends GetxController {
     appBuzz.value = AppBuzzPreset.tryFromWireName(read.appBuzz?.preset);
   }
 
-  /// True when the phone allows the call access prompt or already has it.
-  Future<bool> _readPhoneAccess() async {
+  /// Reads the phone permission again. A plain read cannot tell a refusal for
+  /// good from a first one, so only a grant clears that.
+  Future<void> refreshAccess() async {
     try {
-      final nearby = await _permissions.nearbyStatus();
-      return nearby != SetupPermissionStatus.blocked;
+      switch (await _phoneAccess.status()) {
+        case SetupPermissionStatus.granted:
+          phoneBlocked.value = false;
+        case SetupPermissionStatus.blocked:
+          phoneBlocked.value = true;
+        case SetupPermissionStatus.askable:
+          break;
+      }
     } catch (error) {
-      _log('call access state failed', error);
-      return true;
+      _log('phone access state failed', error);
+    }
+  }
+
+  /// Turns call buzz on or off. Turning it on asks for the phone permission,
+  /// and opens the app's settings when Android will not ask again.
+  Future<void> setForwardCalls(bool on) async {
+    if (forwarding.value) return;
+    forwarding.value = true;
+    _clearReports();
+    try {
+      if (on && await _phoneAccess.status() != SetupPermissionStatus.granted) {
+        final answer = await _phoneAccess.request();
+        phoneBlocked.value = answer == SetupPermissionStatus.blocked;
+        if (phoneBlocked.value) await openSettings();
+      }
+      await _alerts.setForwardCalls(on);
+    } catch (error) {
+      saveFailed.value = true;
+      _log('call forwarding save failed', error);
+    } finally {
+      forwarding.value = false;
     }
   }
 
@@ -191,7 +268,7 @@ class PhoneAlertOptionsController extends GetxController {
       case LoadStatus.ready:
         break;
     }
-    if (!phoneAccessAskable.value) {
+    if (phoneBlocked.value && forwardCalls) {
       return PhoneAlertPageState.phoneAccessBlocked;
     }
     if (buzzFailed.value) return PhoneAlertPageState.buzzFailed;
@@ -202,22 +279,11 @@ class PhoneAlertOptionsController extends GetxController {
     return PhoneAlertPageState.editing;
   }
 
-  /// Minutes from midnight for a local `HH:MM`, or null when it is not one.
-  static int? minutesOf(String hhmm) {
-    final parts = hhmm.split(':');
-    if (parts.length != 2) return null;
-    final hour = int.tryParse(parts[0]);
-    final minute = int.tryParse(parts[1]);
-    if (hour == null || minute == null) return null;
-    if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
-    return hour * 60 + minute;
-  }
-
   /// The quiet length in minutes from [quietFrom] to [quietTo], wrapping past
   /// midnight; zero when either time is unreadable or they are equal.
   int get quietMinutes {
-    final from = minutesOf(quietFrom.value);
-    final to = minutesOf(quietTo.value);
+    final from = QuietHours.minutesOf(quietFrom.value);
+    final to = QuietHours.minutesOf(quietTo.value);
     if (from == null || to == null) return 0;
     final span = (to - from) % (24 * 60);
     return span;
@@ -234,8 +300,8 @@ class PhoneAlertOptionsController extends GetxController {
 
   /// The 24 hour dots, [on] for the hours inside the quiet range.
   List<bool> get quietHourDots {
-    final from = minutesOf(quietFrom.value);
-    final to = minutesOf(quietTo.value);
+    final from = QuietHours.minutesOf(quietFrom.value);
+    final to = QuietHours.minutesOf(quietTo.value);
     if (!quietOn.value || from == null || to == null || from == to) {
       return List<bool>.filled(24, false);
     }
@@ -249,19 +315,9 @@ class PhoneAlertOptionsController extends GetxController {
     ];
   }
 
-  /// The pattern for [preset] from the capability steps; the custom steps
-  /// when it is custom. Null when the steps are not a valid pattern.
-  VibrationPattern? patternFor(AppBuzzPreset preset) {
-    if (preset == AppBuzzPreset.custom) {
-      final on = options.value?.appBuzz?.customOnMs;
-      final off = options.value?.appBuzz?.customOffMs;
-      if (on == null || off == null) return null;
-      return VibrationPattern.tryFrom([on, off]);
-    }
-    final steps = options.value?.appBuzz?.presets?[preset.wireName];
-    if (steps == null) return null;
-    return VibrationPattern.forBuzz(steps);
-  }
+  /// The pattern [preset] buzzes; null when the steps are not a valid pattern.
+  VibrationPattern? patternFor(AppBuzzPreset preset) =>
+      options.value?.appBuzz?.patternFor(preset);
 
   /// The pattern the test now button buzzes.
   VibrationPattern? get testPattern {
@@ -287,13 +343,12 @@ class PhoneAlertOptionsController extends GetxController {
     _clearReports();
   }
 
-  /// Turns the calls switch on or off, saving it to band alerts.
+  /// Sets whether quiet hours quiet calls too, and saves it at once.
   Future<void> setCallsToo(bool value) {
     if (callsToo.value == value) return Future.value();
     callsToo.value = value;
     _clearReports();
     return _saving(() async {
-      await _alerts.setForwardCalls(value);
       await _options.save(PhoneAlertOptions(callsToo: value));
     });
   }
@@ -326,9 +381,8 @@ class PhoneAlertOptionsController extends GetxController {
     final open = _saveInFlight;
     if (open != null) return open;
     if (!canSave) return Future.value();
+    final sent = _draft;
     final call = _saving(() async {
-      final preset = appBuzz.value;
-      final pattern = preset == null ? null : patternFor(preset);
       await _options.save(
         PhoneAlertOptions(
           quietHours: QuietHours(
@@ -340,12 +394,10 @@ class PhoneAlertOptionsController extends GetxController {
             length: callBuzz.value?.wireName,
             pulsed: callPulsed.value,
           ),
-          appBuzz: AppBuzz(preset: preset?.wireName),
+          appBuzz: AppBuzz(preset: appBuzz.value?.wireName),
         ),
       );
-      if (pattern != null) {
-        await _alerts.callPattern.setPattern(pattern);
-      }
+      _stored.value = sent;
     });
     _saveInFlight = call.whenComplete(() => _saveInFlight = null);
     return _saveInFlight!;
@@ -384,6 +436,7 @@ class PhoneAlertOptionsController extends GetxController {
           pattern: pattern,
         );
       });
+      await Future<void>.delayed(pattern.playTime);
     } catch (error) {
       buzzFailed.value = true;
       _log('test buzz failed', error);
@@ -418,22 +471,12 @@ class PhoneAlertOptionsController extends GetxController {
     buzzFailed.value = false;
   }
 
-  /// Opens the phone's settings for the blocked call access.
+  /// Opens the phone's settings for the blocked phone permission.
   Future<void> openSettings() async {
     try {
       await _permissions.openSettings();
     } catch (error) {
       _log('open settings failed', error);
     }
-  }
-
-  /// Asks the phone for call access once more and rereads its answer.
-  Future<void> requestAccess() async {
-    try {
-      await _permissions.requestNearby();
-    } catch (error) {
-      _log('call access request failed', error);
-    }
-    phoneAccessAskable.value = await _readPhoneAccess();
   }
 }

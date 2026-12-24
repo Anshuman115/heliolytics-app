@@ -99,6 +99,16 @@ class BandAlertPatternsController extends GetxController {
   /// True while a save is open.
   final RxBool saving = false.obs;
 
+  /// True after the last save failed, until the next edit or save.
+  final RxBool saveFailed = false.obs;
+
+  /// Why the last test could not reach the strap; null when it got no reply.
+  final RxnString testError = RxnString();
+
+  /// True while the typed steps differ from the stored pattern.
+  bool get dirty =>
+      status.value == LoadStatus.ready && draft.value.pattern != stored;
+
   /// Counts loads so a slower read cannot replace a newer one.
   int _generation = 0;
 
@@ -242,13 +252,14 @@ class BandAlertPatternsController extends GetxController {
   /// Saves the draft through the pattern service. A second tap while a save
   /// is open does nothing; an invalid draft is not saved.
   ///
-  /// A failure logs and keeps the stored pattern and the draft; the page
-  /// stays on its state and another tap sends the same save again.
+  /// A failure sets [saveFailed] and keeps the stored pattern and the draft;
+  /// another tap sends the same save again.
   Future<void> save() async {
     final pattern = draft.value.pattern;
     if (pattern == null || saving.value) return;
     saving.value = true;
     saved.value = false;
+    saveFailed.value = false;
     try {
       switch (_slot) {
         case PatternSlot.whatsApp:
@@ -258,6 +269,7 @@ class BandAlertPatternsController extends GetxController {
       }
       saved.value = true;
     } catch (error) {
+      saveFailed.value = true;
       AppLogger.instance.log(
         'Pattern save failed',
         tag: 'band_alert_patterns',
@@ -280,17 +292,20 @@ class BandAlertPatternsController extends GetxController {
     final pattern = buzzPattern!;
     testing.value = true;
     testFailed.value = false;
+    testError.value = null;
     try {
       await _band.withLink(
         BandSessionOp.motorProof,
         (link) => _patterns.buzz(link, slot: vibrationSlot, pattern: pattern),
       );
+      await Future<void>.delayed(pattern.playTime);
     } catch (error) {
       AppLogger.instance.log(
         'Pattern test failed',
         tag: 'band_alert_patterns',
         error: error,
       );
+      testError.value = error is BandUnavailable ? error.message : null;
       testFailed.value = true;
     } finally {
       testing.value = false;
@@ -299,6 +314,8 @@ class BandAlertPatternsController extends GetxController {
 
   void _clearReports() {
     saved.value = false;
+    saveFailed.value = false;
     testFailed.value = false;
+    testError.value = null;
   }
 }

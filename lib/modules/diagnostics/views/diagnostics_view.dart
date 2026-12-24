@@ -41,8 +41,10 @@ class DiagnosticsView extends GetView<DiagnosticsController> {
                 actions: [
                   Tooltip(
                     message: DiagnosticsCopy.logsActionTooltip,
+                    excludeFromSemantics: true,
                     child: TdIconButton(
                       icon: TdIcons.scrollText,
+                      label: DiagnosticsCopy.logsActionTooltip,
                       onPressed: () => Get.toNamed<void>(Routes.settingsLogs),
                     ),
                   ),
@@ -66,12 +68,12 @@ class DiagnosticsView extends GetView<DiagnosticsController> {
                 ),
               _Hero(state: state, controller: controller),
               if (controller.dumpState.value != null)
-                const _ToolPills()
+                _ToolPills(controller: controller)
               else
                 _Tools(controller: controller),
               _DumpCard(controller: controller),
               if (controller.dumpState.value == null)
-                _SessionCard(controller: controller),
+                Obx(() => _SessionCard.of(controller)),
               TdHandNote(DiagnosticsCopy.note(state)),
             ],
           ),
@@ -258,8 +260,7 @@ class _ToolCard extends StatelessWidget {
     final colors = context.td;
     final ink = colors.ink;
     final mut = colors.mut;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.all(TdSize.sp11),
@@ -296,11 +297,10 @@ class _ToolCard extends StatelessWidget {
                     label: pill!,
                     tone: toolPillTone(pill!),
                     size: PillSize.status,
-                    labelColor: active && pill == DiagnosticsCopy.findActivePill
-                        ? colors.ac
-                        : (pill == DiagnosticsCopy.findActivePill
-                              ? colors.ac
-                              : mut),
+                    // Accent on the ink fill cannot be read in either theme.
+                    labelColor: pill == DiagnosticsCopy.findActivePill
+                        ? null
+                        : mut,
                   ),
               ],
             ),
@@ -337,43 +337,79 @@ class _ToolCard extends StatelessWidget {
 
 /// The collapsed find and pattern pills the dump states draw.
 class _ToolPills extends StatelessWidget {
-  const _ToolPills();
+  const _ToolPills({required this.controller});
+
+  final DiagnosticsController controller;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    Widget pill(IconData icon, String label) => Container(
-      padding: const EdgeInsets.symmetric(
-        vertical: TdSize.sp7,
-        horizontal: TdSize.sp11,
-      ),
-      decoration: BoxDecoration(
-        color: colors.well,
-        borderRadius: BorderRadius.circular(TdSize.rPill),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: TdSize.sp6,
-        children: [
-          Icon(icon, size: 13, color: colors.acx),
-          Text(
-            label,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsCaption,
-              fontWeight: TdWeight.fwSemibold,
-              color: colors.mut,
-              height: 14 / TdSize.fsCaption,
-            ),
+    final dumping = controller.dumpBusy;
+    Widget pill(IconData icon, String label, VoidCallback? onTap) => TdTap(
+      onTap: onTap,
+      child: Opacity(
+        opacity: onTap == null ? 0.45 : 1,
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+            vertical: TdSize.sp7,
+            horizontal: TdSize.sp11,
           ),
-        ],
+          decoration: BoxDecoration(
+            color: colors.well,
+            borderRadius: BorderRadius.circular(TdSize.rPill),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: TdSize.sp6,
+            children: [
+              Icon(icon, size: 13, color: colors.acx),
+              Text(
+                label,
+                style: TextStyle(
+                  fontFamily: TdFont.fontSans,
+                  fontSize: TdSize.fsCaption,
+                  fontWeight: TdWeight.fwSemibold,
+                  color: colors.mut,
+                  height: 14 / TdSize.fsCaption,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
+    // The dump keeps the hero, so each pill says how its own test went.
+    final find = switch (controller.findState.value) {
+      DiagnosticsPageState.findConnecting => DiagnosticsCopy.pillConnecting,
+      DiagnosticsPageState.findBuzzing => DiagnosticsCopy.pillStop,
+      DiagnosticsPageState.findError => DiagnosticsCopy.pillFindFailed,
+      _ => 'Find',
+    };
+    final pattern = switch (controller.patternState.value) {
+      DiagnosticsPageState.patternBuzzing => DiagnosticsCopy.pillBuzzing,
+      DiagnosticsPageState.patternError => DiagnosticsCopy.pillPatternFailed,
+      _ => 'Pattern',
+    };
     return Row(
       spacing: TdSize.sp8,
       children: [
-        pill(TdIcons.vibrate, 'Find'),
-        pill(TdIcons.audioWaveform, 'Pattern'),
+        pill(
+          TdIcons.vibrate,
+          find,
+          dumping ||
+                  controller.patternBusy ||
+                  controller.findState.value ==
+                      DiagnosticsPageState.findConnecting
+              ? null
+              : () => unawaited(controller.buzzFind()),
+        ),
+        pill(
+          TdIcons.audioWaveform,
+          pattern,
+          dumping || controller.busy
+              ? null
+              : () => unawaited(controller.buzzPattern()),
+        ),
       ],
     );
   }
@@ -846,18 +882,26 @@ class _LogPane extends StatelessWidget {
 
 /// The session card: linked state, battery, sync age and MAC tail.
 class _SessionCard extends StatelessWidget {
-  const _SessionCard({required this.controller});
+  const _SessionCard({
+    required this.linked,
+    required this.battery,
+    required this.line,
+  });
 
-  final DiagnosticsController controller;
+  /// Reads the live values here, so the [Obx] around it follows them.
+  factory _SessionCard.of(DiagnosticsController controller) => _SessionCard(
+    linked: controller.linked,
+    battery: controller.batteryPercent.value,
+    line: DiagnosticsCopy.sessionLine(controller),
+  );
+
+  final bool linked;
+  final int? battery;
+  final String line;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    final linked =
-        controller.batteryPercent.value != null ||
-        controller.macTail != null ||
-        controller.minutesSinceSync != null;
-    final battery = controller.batteryPercent.value;
     return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp12,
@@ -875,7 +919,7 @@ class _SessionCard extends StatelessWidget {
                 height: 8,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: linked ? colors.ac : colors.acx,
+                  color: linked ? colors.ac : colors.mut,
                 ),
               ),
               Expanded(
@@ -910,7 +954,7 @@ class _SessionCard extends StatelessWidget {
             ],
           ),
           Text(
-            DiagnosticsCopy.sessionLine(controller),
+            line,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(

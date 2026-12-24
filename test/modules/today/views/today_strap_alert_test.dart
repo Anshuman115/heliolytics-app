@@ -9,6 +9,9 @@ import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/nudges.dart';
+import 'package:heliolytics/data/models/trend_summaries.dart';
+import 'package:heliolytics/core/widgets/td_icons.dart';
+import 'package:heliolytics/routes/app_routes.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/health/nudges_service.dart';
 import 'package:heliolytics/modules/today/controllers/strap_alert_controller.dart';
@@ -230,6 +233,7 @@ void main() {
         any(),
         metric: any(named: 'metric'),
         dayKey: any(named: 'dayKey'),
+        period: any(named: 'period'),
       ),
     ).thenAnswer((_) async {});
     Get.put<ShellNavController>(nav);
@@ -266,7 +270,49 @@ void main() {
         NavTab.trends,
         metric: 'stress',
         dayKey: any(named: 'dayKey'),
+        period: TrendPeriod.day,
       ),
     ).called(1);
+  });
+
+  testWidgets('Alert settings closes the sheet and opens band alerts', (
+    tester,
+  ) async {
+    final controller = build([_stress]);
+    await controller.load();
+    await tester.pumpWidget(
+      GetMaterialApp(
+        getPages: [
+          GetPage<void>(
+            name: Routes.bandAlerts,
+            page: () => const Text('band alerts page'),
+          ),
+        ],
+        home: themed(
+          TdMode.light,
+          TdDayState.on,
+          StrapAlertSheetLayer(controller: controller),
+        ),
+      ),
+    );
+    controller.openSheet();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(StrapAlertCopy.alertSettings));
+    await tester.pumpAndSettle();
+
+    expect(find.text('band alerts page'), findsOneWidget);
+    expect(controller.sheetOpen.value, isFalse);
+  });
+
+  testWidgets('an alert with nowhere to go draws no chevron', (tester) async {
+    final controller = await pumpCard(tester, [
+      Nudge(id: 'ndg', type: 'highStress', at: istAt(11, 20), value: 82),
+    ]);
+    controller.openSheet();
+    await tester.pumpAndSettle();
+
+    // The only chevron left is the row's on the card behind the sheet.
+    expect(find.byIcon(TdIcons.chevronRight), findsOneWidget);
   });
 }

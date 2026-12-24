@@ -6,6 +6,7 @@ import 'package:heliolytics/data/services/health/activities_service.dart';
 import 'package:heliolytics/data/services/health/check_ins_service.dart';
 import 'package:heliolytics/data/services/health/daily_bundle_cache_storage.dart';
 import 'package:heliolytics/data/services/health/daily_metrics_service.dart';
+import 'package:heliolytics/data/services/health/goals_service.dart';
 import 'package:heliolytics/data/services/health/nudges_service.dart';
 import 'package:heliolytics/data/services/health/sleep_service.dart';
 import 'package:heliolytics/data/services/health/today_cards_service.dart';
@@ -33,6 +34,7 @@ class TodayBinding extends Bindings {
         nudges: Get.find<NudgesService>(),
         selectedDay: today.selectedDayKey,
         notes: today.dayNotes,
+        reloads: today.loadCount,
       );
     });
     final pending = Get.find<CheckInPendingStorage>();
@@ -41,6 +43,7 @@ class TodayBinding extends Bindings {
         service: Get.find<CheckInsService>(),
         connectivity: Get.find<ConnectivityState>(),
         pending: pending,
+        today: Get.find<TodayDayKeyService>().today,
       ),
     );
     // A queued answer must retry even outside the morning card's hours.
@@ -65,5 +68,6 @@ class TodayBinding extends Bindings {
     dayKey: Get.find<TodayDayKeyService>(),
     profile: Get.find<ProfileService>(),
     checkIns: Get.find<CheckInsService>(),
+    goalChanges: Get.find<GoalsService>().changes,
   );
 }

@@ -44,7 +44,13 @@ class BadgesView extends GetView<BadgesController> {
     return Obx(() {
       final state = controller.state;
       // The sheets sit outside TdScreen's Scaffold: the Material gives their text the theme's style instead of the debug underline.
-      return Material(
+      final sheet =
+          state == BadgesPageState.badgeSheet ||
+          state == BadgesPageState.lockedSheet;
+      return TdSheetScope(
+        open: sheet,
+        onClose: controller.closeSheet,
+        child: Material(
         type: MaterialType.transparency,
         child: Stack(
           fit: StackFit.expand,
@@ -55,20 +61,19 @@ class BadgesView extends GetView<BadgesController> {
                 child: TdBackBar(
                   title: BadgesCopy.title,
                   padding: EdgeInsets.zero,
-                  actions: [TdIconButton(icon: TdIcons.info, iconSize: 17)],
                 ),
               ),
               padding: TdScreen.screenPadding.copyWith(top: 0),
               bottom: _bottom(context, state),
               child: _body(state),
             ),
-            if (state == BadgesPageState.badgeSheet ||
-                state == BadgesPageState.lockedSheet)
+            if (sheet)
               _BadgeSheet(
                 badge: controller.openBadgeValue!,
                 onClose: controller.closeSheet,
               ),
           ],
+        ),
         ),
       );
     });
@@ -94,13 +99,11 @@ class BadgesView extends GetView<BadgesController> {
       children: [
         if (justEarned.isNotEmpty) const TdHandNote(BadgesCopy.noteJustEarned),
         if (controller.showToast && toast != null)
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          TdTap(
             onTap: controller.dismissToast,
             child: TdToast(
               icon: TdIcons.award,
               label: BadgesCopy.toast(toast.name ?? toast.id),
-              iconColor: context.td.acx,
             ),
           ),
       ],
@@ -323,6 +326,7 @@ class _BadgeChip extends StatelessWidget {
     final state = badge.chipState;
     if (justEarned) {
       return _TapTarget(
+        label: badge.name,
         onTap: onTap,
         child: Container(
           width: 40,
@@ -352,6 +356,7 @@ class _BadgeChip extends StatelessWidget {
       BadgeChipState.locked => colors.dim,
     };
     return _TapTarget(
+      label: badge.name,
       onTap: onTap,
       child: SizedBox(
         width: 40,
@@ -380,14 +385,15 @@ class _BadgeChip extends StatelessWidget {
 }
 
 class _TapTarget extends StatelessWidget {
-  const _TapTarget({required this.onTap, required this.child});
+  const _TapTarget({required this.onTap, required this.child, this.label});
 
+  final String? label;
   final VoidCallback onTap;
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
-    behavior: HitTestBehavior.opaque,
+  Widget build(BuildContext context) => TdTap(
+    label: label,
     onTap: onTap,
     child: child,
   );
@@ -510,6 +516,7 @@ class _BadgeSheet extends StatelessWidget {
       children: [
         Positioned.fill(
           child: GestureDetector(
+            excludeFromSemantics: true,
             behavior: HitTestBehavior.opaque,
             onTap: onClose,
             child: ColoredBox(color: colors.ink.withValues(alpha: 0.45)),

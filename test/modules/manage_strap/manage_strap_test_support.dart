@@ -13,11 +13,14 @@ import 'package:heliolytics/data/services/strap/firmware/strap_firmware_service.
 import 'package:heliolytics/data/services/strap/link/band_scanner.dart';
 import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/modules/manage_strap/controllers/manage_strap_controller.dart';
+import '../../support/band_connect_stub.dart';
 
 mixin _ServiceLifecycle {
   final onStart = InternalFinalCallback<void>(callback: () {});
   final onDelete = InternalFinalCallback<void>(callback: () {});
 }
+
+class MockLease extends Mock implements BandLease {}
 
 class MockBand extends Mock
     with _ServiceLifecycle
@@ -36,6 +39,7 @@ class MockFirmware extends Mock
 /// Registers the values mocktail needs for `any()` matchers.
 void registerManageStrapFallbacks() {
   registerFallbackValue(const Duration(seconds: 1));
+  registerFallbackValue(BandSessionOp.none);
 }
 
 /// 14:30 IST on 11 December 2026.
@@ -81,6 +85,12 @@ class ManageStrapHarness {
       call,
     ) async {
       scanStarts++;
+      await scanGate?.future;
+    });
+    stubConnectStrap(band);
+    when(() => band.open(any())).thenAnswer((_) async {
+      connects++;
+      return MockLease();
     });
     when(() => band.stopScan()).thenAnswer((_) async {
       scanStops++;
@@ -153,6 +163,10 @@ class ManageStrapHarness {
   final List<({String mac, String? name})> pairCalls =
       <({String mac, String? name})>[];
   int scanStarts = 0;
+  int connects = 0;
+
+  /// Holds a scan window open; without it a scan ends at once.
+  Completer<void>? scanGate;
   int scanStops = 0;
   int installCalls = 0;
   int forgetCalls = 0;

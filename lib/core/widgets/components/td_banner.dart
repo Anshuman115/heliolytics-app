@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 
 /// The banner colours: the default card strip and the accent problem strip
 /// the shared Trends pages draw.
@@ -183,8 +184,7 @@ class TdBanner extends StatelessWidget {
           ),
           if (actionLabel != null) ...[
             SizedBox(width: compact ? TdSize.sp10 : TdSize.sp12),
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
+            TdTap(
               onTap: onAction,
               child: Container(
                 padding: EdgeInsets.symmetric(

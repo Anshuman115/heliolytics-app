@@ -13,9 +13,12 @@ void main() {
 
   const fixtureOnly = [
     Routes.strapHrAlerts,
-    Routes.strapOffBody,
-    Routes.strapActions,
-    Routes.phoneAlertOptions,
+    Routes.backup,
+    Routes.healthEnergy,
+    Routes.healthVo2Max,
+    Routes.healthHeartPoints,
+    Routes.healthActiveMinutes,
+    Routes.healthHabitAge,
   ];
 
   test(
@@ -41,6 +44,11 @@ void main() {
         Routes.manageStrap,
         Routes.strapAlarms,
         Routes.sleepWakeBuzz,
+        Routes.phoneAlertOptions,
+        Routes.callBuzz,
+        Routes.buzzPatterns,
+        Routes.strapOffBody,
+        Routes.strapActions,
       ]),
     );
   });

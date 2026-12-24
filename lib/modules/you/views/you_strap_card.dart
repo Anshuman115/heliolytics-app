@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_card.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/you/controllers/you_controller.dart';
 import 'package:heliolytics/modules/you/views/you_copy.dart';
@@ -26,8 +27,7 @@ class YouStrapCard extends StatelessWidget {
     final colors = context.td;
     final name = controller.strapName.value;
     final syncedAt = controller.syncedAt.value;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: () => Get.toNamed<void>(Routes.strap),
       child: _card(context, colors, name, syncedAt),
     );

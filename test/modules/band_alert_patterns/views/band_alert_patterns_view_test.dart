@@ -119,8 +119,15 @@ void main() {
       expect(find.text('Buzzing'), findsOneWidget);
       expect(find.text('Test now'), findsNothing);
       expect(find.text('feel it'), findsOneWidget);
+
+      // Sent, and the strap still plays: the page says so until it ends.
       fixture.testBuzzGate!.complete();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('Buzzing'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 2));
       await call;
+      await tester.pump();
+      expect(find.text('Test now'), findsOneWidget);
     });
 
     testWidgets('test error shows No buzz and the no reply strip', (
@@ -277,7 +284,7 @@ void main() {
       ).called(1);
       fixture.testBuzzGate!.complete();
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(seconds: 2));
     });
 
     testWidgets('Save saves once while busy', (tester) async {
@@ -360,5 +367,26 @@ void main() {
       expect(find.text('0.9'), findsOneWidget);
       expect(find.text('one quiet nudge'), findsOneWidget);
     });
+  });
+
+  testWidgets('a failed save says so', (tester) async {
+    final fixture = PatternFixture()..saveGate = Completer<void>();
+    final controller = await pumpPattern(tester, fixture, edit: editWhatsApp);
+
+    final save = controller.save();
+    fixture.saveGate!.completeError(StateError('x'));
+    await save;
+    await tester.pump();
+
+    expect(find.text("Couldn't save pattern"), findsOneWidget);
+  });
+
+  testWidgets('leaving an edited pattern asks first', (tester) async {
+    await pumpPattern(tester, PatternFixture(), edit: editWhatsApp);
+
+    await tester.tap(find.byIcon(TdIcons.chevronLeft));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Discard changes?'), findsOneWidget);
   });
 }

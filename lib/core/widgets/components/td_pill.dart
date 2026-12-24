@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 
 /// The three pill colour treatments.
 enum PillTone { accent, well, ink }
@@ -38,6 +39,7 @@ class TdPill extends StatelessWidget {
     this.tone = PillTone.accent,
     this.size = PillSize.regular,
     this.onTap,
+    this.selected,
     this.centered = false,
     this.labelColor,
     this.fillColor,
@@ -52,6 +54,9 @@ class TdPill extends StatelessWidget {
   final PillTone tone;
   final PillSize size;
   final VoidCallback? onTap;
+
+  /// Whether this pill is the chosen filter; null for a pill that is no choice.
+  final bool? selected;
 
   /// Centres the label when the pill is stretched to a full-width segment.
   final bool centered;
@@ -111,8 +116,8 @@ class TdPill extends StatelessWidget {
       PillSize.status => TdSize.sp13 / TdSize.fsXs,
       PillSize.hero => 17 / TdSize.fsTitle,
     };
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
+      selected: selected,
       onTap: onTap,
       child: Container(
         padding: EdgeInsets.symmetric(

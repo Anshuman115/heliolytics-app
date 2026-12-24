@@ -11,6 +11,7 @@ import 'package:heliolytics/data/models/phone_alert_options.dart';
 import 'package:heliolytics/modules/phone_alert_options/controllers/phone_alert_options_controller.dart';
 import 'package:heliolytics/modules/phone_alert_options/views/phone_alert_options_copy.dart';
 import 'package:heliolytics/modules/phone_alert_options/views/phone_alert_header.dart';
+import 'package:heliolytics/modules/strap_wear/views/on_resume.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
 /// Strap › Phone alert options › Call buzz: incoming calls, the buzz style
@@ -19,7 +20,10 @@ class CallBuzzView extends GetView<PhoneAlertOptionsController> {
   const CallBuzzView({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      OnResume(onResume: controller.refreshAccess, child: _page(context));
+
+  Widget _page(BuildContext context) {
     return Obx(() {
       final state = controller.pageState;
       final blocked = state == PhoneAlertPageState.phoneAccessBlocked;
@@ -44,6 +48,7 @@ class CallBuzzView extends GetView<PhoneAlertOptionsController> {
                   PhoneAlertHeader(
                     title: PhoneAlertOptionsCopy.callBuzz,
                     actionIcon: TdIcons.phone,
+                    actionLabel: PhoneAlertOptionsCopy.buzzPatterns,
                     onAction: () => Get.toNamed<void>(Routes.buzzPatterns),
                   ),
                   if (blocked)
@@ -61,15 +66,19 @@ class CallBuzzView extends GetView<PhoneAlertOptionsController> {
                   else ...[
                     SizedBox(
                       height: TdSize.fsDisplaySm,
-                      child: Text(
-                        PhoneAlertOptionsCopy.callBuzzHero(length.wireName),
-                        maxLines: 1,
-                        style: TextStyle(
-                          fontFamily: TdFont.fontSans,
-                          fontSize: TdSize.fsDisplaySm,
-                          fontWeight: TdWeight.fwBold,
-                          color: context.td.ink,
-                          height: 1,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          PhoneAlertOptionsCopy.callBuzzHero(length.wireName),
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontFamily: TdFont.fontSans,
+                            fontSize: TdSize.fsDisplaySm,
+                            fontWeight: TdWeight.fwBold,
+                            color: context.td.ink,
+                            height: 1,
+                          ),
                         ),
                       ),
                     ),
@@ -202,11 +211,16 @@ class _IncomingCard extends StatelessWidget {
                   ],
                 ),
               ),
-              TdToggle(
-                value: !blocked,
-                onChanged: blocked
-                    ? (_) => controller.requestAccess()
-                    : (_) => controller.requestAccess(),
+              Obx(
+                () => TdToggle(
+                  label: PhoneAlertOptionsCopy.incomingCalls,
+                  value: controller.forwardCalls,
+                  onChanged:
+                      controller.forwardCallsReady &&
+                          !controller.forwarding.value
+                      ? controller.setForwardCalls
+                      : null,
+                ),
               ),
             ],
           ),
@@ -287,8 +301,8 @@ class _StyleCard extends StatelessWidget {
     required VoidCallback onTap,
   }) {
     final colors = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
+      selected: selected,
       onTap: onTap,
       child: Container(
         height: 28,
@@ -379,8 +393,8 @@ class _LengthRow extends StatelessWidget {
       CallBuzzLength.fifteen => 64.0,
       CallBuzzLength.untilAnswered => 70.0,
     };
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
+      selected: selected,
       onTap: onTap,
       child: SizedBox(
         height: 46,
@@ -407,7 +421,7 @@ class _LengthRow extends StatelessWidget {
                   border: Border.all(color: colors.dl, width: 1.5),
                 ),
               ),
-            Flexible(
+            Expanded(
               child: Text(
                 label,
                 maxLines: 1,
@@ -421,7 +435,6 @@ class _LengthRow extends StatelessWidget {
                 ),
               ),
             ),
-            const Spacer(),
             SizedBox(
               width: 104,
               child: Row(

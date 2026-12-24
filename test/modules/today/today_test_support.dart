@@ -331,6 +331,7 @@ class TodayFixture {
   ApiFailureType failureType = ApiFailureType.serverError;
   bool notesFail = false;
   bool bodyFail = false;
+  bool historyFail = false;
   Completer<YourNormal>? bodyCompleter;
 
   String? newestSaved;
@@ -356,6 +357,7 @@ class TodayFixture {
   StreamController<String>? activityChanges;
   StreamController<String>? checkInChanges;
   StreamController<void>? profileChanges;
+  StreamController<void>? goalChanges;
   final MockMetrics metrics = MockMetrics();
   final MockSleep sleepService = MockSleep();
   final MockActivities activitiesService = MockActivities();
@@ -385,7 +387,7 @@ class TodayFixture {
   final MockDailySteps stepsService = MockDailySteps();
   final MockWeek weekService = MockWeek();
   final MockRecorder recorder = MockRecorder();
-  final ConnectivityState connectivity = ConnectivityState();
+  ConnectivityState connectivity = ConnectivityState();
   late final TodayLayoutStorage layout = TodayLayoutStorage(testSettings);
   TodayLayout initialLayout = const TodayLayout();
 
@@ -408,6 +410,7 @@ class TodayFixture {
     ).thenAnswer((invocation) {
       final from = invocation.namedArguments[#from] as String;
       final to = invocation.namedArguments[#to] as String;
+      if (historyFail) return Future.error(StateError('history away'));
       return Future.value(_daysBetween(from, to));
     });
     when(() => metrics.fetchDay(any())).thenAnswer((invocation) async {
@@ -564,6 +567,7 @@ class TodayFixture {
       dayKey: dayKeyService,
       profile: profile,
       checkIns: checkIns,
+      goalChanges: goalChanges?.stream,
       initialDayKey: initialDayKey,
       now: () => _now,
     );

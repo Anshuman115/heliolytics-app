@@ -22,7 +22,9 @@ import 'package:heliolytics/data/services/workouts/workout_recorder_service.dart
 import 'package:heliolytics/data/services/health/activities_service.dart';
 import 'package:heliolytics/data/services/health/daily_bundle_cache_storage.dart';
 import 'package:heliolytics/data/services/app/today_day_key_service.dart';
+import 'package:heliolytics/data/services/band_alerts/band_alerts_service.dart';
 import 'package:heliolytics/data/services/health/daily_metrics_service.dart';
+import 'package:heliolytics/data/services/health/goals_service.dart';
 import 'package:heliolytics/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/health/nudges_service.dart';
@@ -63,6 +65,7 @@ import 'package:heliolytics/routes/app_routes.dart';
 import '../../../core/support/component_harness.dart';
 import '../../../support/memory_settings.dart';
 import '../../live_glance/live_glance_test_support.dart' show registerLiveGlanceServices;
+import '../../../support/test_server.dart';
 import '../../today/today_test_support.dart';
 import '../../you/you_test_support.dart';
 
@@ -71,6 +74,8 @@ class _MockSeries extends Mock implements MetricSeriesService {}
 class _MockCheckIns extends Mock implements CheckInsService {}
 
 class _MockNudges extends Mock implements NudgesService {}
+
+class _MockAlerts extends Mock implements BandAlertsService {}
 
 void _stubLifecycle<T extends GetLifeCycleBase>(T service) {
   when(
@@ -81,7 +86,7 @@ void _stubLifecycle<T extends GetLifeCycleBase>(T service) {
   ).thenReturn(InternalFinalCallback<void>(callback: () {}));
 }
 
-TodayFixture _putServices({DateTime? now}) {
+TodayFixture _putServices({DateTime? now, BandAlertsService? bandAlerts}) {
   final fixture = TodayFixture()..now = now;
   registerFallbackValue(const DayBundle());
   fixture.put();
@@ -126,6 +131,7 @@ TodayFixture _putServices({DateTime? now}) {
   Get.put<DailyMetricsService>(fixture.metrics);
   Get.put<MetricSeriesService>(series);
   Get.put<SleepService>(fixture.sleepService);
+  Get.put(GoalsService(testServer()));
   Get.put<ActivitiesService>(fixture.activitiesService);
   Get.put<ProfileService>(fixture.profile);
   Get.put(
@@ -169,6 +175,9 @@ TodayFixture _putServices({DateTime? now}) {
   when(() => fixture.sync.run).thenReturn(Rx(const SyncRunSnapshot()));
   when(() => fixture.sync.lastError).thenReturn(Rxn<String>());
   when(() => fixture.sync.scheduleAutoConnect()).thenAnswer((_) async {});
+  final alerts = bandAlerts ?? _MockAlerts();
+  _stubLifecycle(alerts);
+  Get.put<BandAlertsService>(alerts);
   Get.lazyPut<YouController>(() => YouFixture.loaded().build());
   return fixture;
 }
@@ -234,6 +243,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(TodayView), findsOneWidget);
     expect(Get.isRegistered<YourWeekController>(tag: YourWeekBinding.tag), isFalse);
+  });
+
+  testWidgets('alerts left on start only after the automatic sync', (
+    tester,
+  ) async {
+    final alerts = _MockAlerts();
+    final fixture = _putServices(now: istAt(14, 0), bandAlerts: alerts);
+    final synced = Completer<void>();
+    when(
+      () => fixture.sync.scheduleAutoConnect(),
+    ).thenAnswer((_) => synced.future);
+
+    await tester.pumpWidget(_shellApp(tab: NavTab.today));
+    await tester.pumpAndSettle();
+    verifyNever(alerts.start);
+
+    synced.complete();
+    await tester.pump();
+    verify(alerts.start).called(1);
   });
 
   testWidgets('a hidden check-in still sends a queued answer on launch', (
@@ -310,6 +338,11 @@ void main() {
 
     expect(find.byType(TodayView), findsOneWidget);
     expect(tester.widget<TodayView>(find.byType(TodayView)).tag, 'today-tab');
+    // The clock sits above the page, on the shell's own colour.
+    expect(
+      tester.widget<Scaffold>(find.byType(Scaffold).first).backgroundColor,
+      TdColors.lightOn.bg,
+    );
     expect(Get.isRegistered<TodayController>(tag: 'today-tab'), isTrue);
     expect(find.byType(TrendsView), findsNothing);
   });

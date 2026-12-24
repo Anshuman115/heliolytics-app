@@ -86,6 +86,10 @@ class LogsController extends GetxController {
   final RxList<LogRecord> entries = <LogRecord>[].obs;
   final RxList<LogsRow> rows = <LogsRow>[].obs;
 
+  /// True until the history has been read, so an unread list is never called
+  /// empty.
+  final RxBool loading = true.obs;
+
   /// True while the trash action runs.
   final RxBool clearing = false.obs;
 
@@ -145,6 +149,7 @@ class LogsController extends GetxController {
 
   Future<void> _load() async {
     final generation = ++_generation;
+    loading.value = true;
     loadError.value = null;
     _closeFeed();
 
@@ -156,6 +161,7 @@ class LogsController extends GetxController {
       _all = <LogRecord>[];
       _seenSequences = <int>{};
       loadError.value = error;
+      loading.value = false;
       _apply();
       return;
     }
@@ -181,6 +187,7 @@ class LogsController extends GetxController {
     };
     loadError.value = feed.page.failed ? feed.page.error : null;
     _apply();
+    loading.value = false;
     ready = true;
     for (final record in pending) {
       _insertLive(record, generation);

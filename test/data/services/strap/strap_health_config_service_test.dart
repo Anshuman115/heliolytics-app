@@ -509,8 +509,6 @@ void main() {
 
   for (final holder in [
     BandSessionOp.sync,
-    BandSessionOp.liveHr,
-    BandSessionOp.bandAlerts,
     BandSessionOp.strapConfig,
   ]) {
     test('$holder blocks health commands and releases its lock', () async {
@@ -528,6 +526,20 @@ void main() {
     });
   }
 
+  test('a read works while band alerts hold the link', () async {
+    final port = FakeHealthPort([_frame(_f090)]);
+    final (h, _, _) = await harness(
+      TestBandSession(() => HealthBandLink(port)),
+    );
+    await h.band.open(BandSessionOp.bandAlerts);
+
+    await h.health.load();
+
+    expect(port.sent, isNotEmpty);
+    expect(h.health.state.value.phase, StrapHealthConfigPhase.ready);
+    expect(h.band.snapshot.value.activeOp, BandSessionOp.bandAlerts);
+  });
+
   test(
     'a read refused by another operation runs when the strap frees',
     () async {
@@ -535,7 +547,7 @@ void main() {
       final (h, _, preferences) = await harness(
         TestBandSession(() => HealthBandLink(port)),
       );
-      final live = await h.band.open(BandSessionOp.liveHr);
+      final live = await h.band.open(BandSessionOp.dump);
 
       await h.health.load();
 

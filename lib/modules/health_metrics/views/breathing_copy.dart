@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 /// OpenPencil's frames for `health-metrics/breathing-disturbances` carry the text;
 /// the controller carries last night, the band and the seven nights.
 abstract final class BreathingCopy {
+  static const String about = 'About breathing';
   static const String title = 'Breathing disturbances';
 
   // Hero.

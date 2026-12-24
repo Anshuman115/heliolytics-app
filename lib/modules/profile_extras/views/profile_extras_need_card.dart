@@ -7,6 +7,7 @@ import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/utils/formatters.dart';
 import 'package:heliolytics/core/widgets/components/td_card.dart';
 import 'package:heliolytics/core/widgets/components/td_stepper.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/profile_extras/views/profile_extras_copy.dart';
 
@@ -32,8 +33,9 @@ class ProfileExtrasNeedCard extends StatelessWidget {
   /// Whether the need follows the age default.
   final bool isDefault;
   final bool loading;
-  final VoidCallback onDecrease;
-  final VoidCallback onIncrease;
+  /// Null at the end of the range, which draws the button disabled.
+  final VoidCallback? onDecrease;
+  final VoidCallback? onIncrease;
   final VoidCallback onUseDefault;
 
   @override
@@ -159,8 +161,7 @@ class ProfileExtrasNeedCard extends StatelessWidget {
                             ProfileExtrasCopy.defaultForAdults,
                             bold: true,
                           )
-                        : GestureDetector(
-                            behavior: HitTestBehavior.opaque,
+                        : TdTap(
                             onTap: onUseDefault,
                             child: _RangeLabel(
                               ProfileExtrasCopy.useDefault,

@@ -9,6 +9,7 @@ import 'package:heliolytics/data/services/health/sleep_service.dart';
 import 'package:heliolytics/data/services/health/trends_service.dart';
 import 'package:heliolytics/data/services/profile/profile_service.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
+import 'package:heliolytics/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/modules/day/controllers/day_controller.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
@@ -27,6 +28,7 @@ class DayBinding extends Bindings {
         notes: Get.find<NotesService>(),
         sleep: Get.find<SleepService>(),
         trends: Get.find<TrendsService>(),
+        sync: Get.find<SyncOrchestratorService>(),
       ),
     );
   }

@@ -3,6 +3,7 @@ import 'package:heliolytics/modules/workouts/controllers/live_modes_controller.d
 
 /// The words the Live · modes screen puts around its numbers.
 abstract final class LiveModesCopy {
+  static const String back = 'Back';
   static const String separator = ' \u00b7 ';
   static const String percent = '%';
 
@@ -26,6 +27,7 @@ abstract final class LiveModesCopy {
   static const String strapNotConnected = 'Strap not connected';
   static const String recordingGoesOn = 'Recording goes on';
   static const String retry = 'Retry';
+  static const String connecting = 'Connecting\u2026';
   static const String heartRatePaused = 'HEART RATE PAUSED';
   static const String missedMinutes = 'Missed minutes sync from strap';
 

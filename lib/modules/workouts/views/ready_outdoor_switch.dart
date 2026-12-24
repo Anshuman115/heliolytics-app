@@ -69,6 +69,7 @@ class ReadyOutdoorSwitch extends StatelessWidget {
               ),
             ),
             TdToggle(
+              label: ReadyCopy.outdoor,
               value: outdoor,
               onChanged: (_) => controller.toggleOutdoor(),
             ),

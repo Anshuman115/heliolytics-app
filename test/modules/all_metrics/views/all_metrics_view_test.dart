@@ -249,4 +249,16 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('a search hides the collapse toggle it would ignore', (
+    tester,
+  ) async {
+    final fixture = await _pump(tester);
+    expect(find.byIcon(TdIcons.chevronsUpDown), findsOneWidget);
+
+    fixture.controller.query.value = 'h';
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(TdIcons.chevronsUpDown), findsNothing);
+  });
 }

@@ -182,7 +182,9 @@ class _HttpTodayFixture {
       activities: activities,
     );
     checkIns = CheckInsService(config, dio: dio);
-    profile = ProfileService(config, phone: MockUserProfileStorage(), dio: dio);
+    final phone = MockUserProfileStorage();
+    when(() => phone.readOwed()).thenReturn(const {});
+    profile = ProfileService(config, phone: phone, dio: dio);
 
     when(() => auth.readBattery()).thenAnswer((_) async => 84);
     when(() => sync.lastSyncDone).thenReturn(Rxn<DateTime>(fixedNow()));

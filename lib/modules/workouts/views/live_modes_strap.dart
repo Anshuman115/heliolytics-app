@@ -70,9 +70,9 @@ class LiveModesStrapStrip extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  LiveModesCopy.recordingGoesOn,
-                  maxLines: 1,
-                  softWrap: false,
+                  controller.live.value.errorMessage ??
+                      LiveModesCopy.recordingGoesOn,
+                  maxLines: 3,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontFamily: TdFont.fontSans,
@@ -86,10 +86,12 @@ class LiveModesStrapStrip extends StatelessWidget {
             ),
           ),
           TdPill(
-            label: LiveModesCopy.retry,
+            label: controller.connecting.value
+                ? LiveModesCopy.connecting
+                : LiveModesCopy.retry,
             tone: PillTone.ink,
             size: PillSize.compact,
-            onTap: controller.startLive,
+            onTap: controller.connecting.value ? null : controller.retryLive,
           ),
         ],
       ),

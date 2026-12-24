@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_dot.dart';
+import 'package:heliolytics/core/widgets/components/td_sheet_scope.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/health_metrics/controllers/heart_points_controller.dart';
 import 'package:heliolytics/modules/health_metrics/views/health_metrics_copy.dart';
@@ -21,22 +22,23 @@ class HeartPointsView extends GetView<HeartPointsController> {
   Widget build(BuildContext context) {
     return Obx(() {
       final state = controller.pageState;
-      return Stack(
-        fit: StackFit.expand,
-        children: [
-          HealthMetricsShell(
-            status: _status(state),
-            statusMuted: _muted(state),
-            switcher: HealthMetricsCopy.heartPointsSwitcher,
-            period: const MetricPeriodControl(
-              selected: HealthMetricsCopy.periodWeek,
-              dayLocked: true,
+      return TdSheetScope(
+        open: state == HeartPointsPageState.detail,
+        onClose: controller.closeSources,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            HealthMetricsShell(
+              status: _status(state),
+              statusMuted: _muted(state),
+              switcher: HealthMetricsCopy.heartPointsSwitcher,
+              dayKey: controller.dayKey.value,
+              content: _content(state),
             ),
-            content: _content(state),
-          ),
-          if (state == HeartPointsPageState.detail)
-            HeartPointsSourcesSheet(controller: controller),
-        ],
+            if (state == HeartPointsPageState.detail)
+              HeartPointsSourcesSheet(controller: controller),
+          ],
+        ),
       );
     });
   }

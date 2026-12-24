@@ -4,10 +4,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:mocktail/mocktail.dart';
 
+import 'package:heliolytics/core/theme/td_theme.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/modules/sleep_edit/controllers/delete_sleep_controller.dart';
 import 'package:heliolytics/modules/sleep_edit/views/delete_sleep_view.dart';
+import 'package:heliolytics/modules/sleep_edit/views/sleep_edit_copy.dart';
+import 'package:heliolytics/modules/sleep_edit/views/sleep_undo_toast.dart';
 
 import '../../../core/support/component_harness.dart';
 import '../../../support/getx_test_helpers.dart';
@@ -162,5 +166,84 @@ void main() {
 
     expect(find.text('night behind'), findsOneWidget);
     expect(controller.pageState, isNot(DeleteSleepState.restoreConfirm));
+  });
+
+  testWidgets('a delete leaves a toast that goes and fails its undo aloud', (
+    tester,
+  ) async {
+    final fixture = DeleteSleepFixture.confirm();
+    fixture.put();
+    when(
+      () => fixture.sleep.restoreSession(any()),
+    ).thenThrow(Exception('offline'));
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 864);
+    addTearDown(tester.view.reset);
+    var taps = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        // The toast outlives the page, so it draws under the app theme.
+        theme: tdTheme(TdMode.light, TdDayState.on),
+        home: Builder(
+          builder: (context) => Column(
+            children: [
+              TextButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => themed(
+                      TdMode.light,
+                      TdDayState.on,
+                      const DeleteSleepView(),
+                    ),
+                  ),
+                ),
+                child: const Text('open'),
+              ),
+              TextButton(onPressed: () => taps++, child: const Text('beneath')),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('beneath'));
+    expect(taps, 1);
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(find.text(SleepEditCopy.couldNotRestore), findsOneWidget);
+    expect(find.text(SleepEditCopy.retry), findsOneWidget);
+
+    await tester.pump(SleepUndoToast.stay);
+    await tester.pumpAndSettle();
+    expect(find.text(SleepEditCopy.couldNotRestore), findsNothing);
+  });
+
+  testWidgets('a night that did not arrive offers Retry and Cancel', (
+    tester,
+  ) async {
+    final fixture = DeleteSleepFixture.confirm();
+    final controller = fixture.put();
+    when(
+      () => fixture.trends.sleepDay(any()),
+    ).thenThrow(Exception('offline'));
+    await controller.load();
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 864);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: themed(TdMode.light, TdDayState.on, const DeleteSleepView()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(SleepEditCopy.nightDidNotArrive), findsOneWidget);
+    expect(find.text(SleepEditCopy.retry), findsOneWidget);
+    expect(find.text('Cancel'), findsOneWidget);
   });
 }

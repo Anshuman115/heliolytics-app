@@ -213,6 +213,21 @@ void main() {
     });
   });
 
+  test('a new link clears the failure of an earlier find', () {
+    fakeAsync((async) {
+      final f = _Fixture()..failSend = 0x03;
+      f.service.start();
+      async.flushMicrotasks();
+      f.snapshot.value = const BandSessionSnapshot();
+      async.flushMicrotasks();
+      expect(f.service.failure.value, FindDeviceFailure.startFailed);
+
+      f.snapshot.value = _connected;
+      async.flushMicrotasks();
+      expect(f.service.failure.value, isNull);
+    });
+  });
+
   test('a second start while finding sends nothing more', () {
     fakeAsync((async) {
       final f = _Fixture();
@@ -221,6 +236,29 @@ void main() {
       async.flushMicrotasks();
 
       expect(f.sent, [0x03]);
+    });
+  });
+
+  test('a start that has to connect first keeps showing finding', () {
+    fakeAsync((async) {
+      final f = _Fixture()..snapshot.value = const BandSessionSnapshot();
+      when(() => f.band.withLink<void>(any(), any())).thenAnswer((call) async {
+        f.snapshot.value = const BandSessionSnapshot(
+          linkState: BandLinkState.connecting,
+        );
+        f.snapshot.value = _connected;
+        final body =
+            call.positionalArguments[1] as Future<void> Function(BandLink);
+        await body(f.link);
+      });
+      async.flushMicrotasks();
+
+      f.service.start();
+      async.flushMicrotasks();
+
+      expect(f.service.finding.value, isTrue);
+      f.service.stop();
+      async.flushMicrotasks();
     });
   });
 }

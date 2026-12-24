@@ -9,6 +9,8 @@ import 'package:heliolytics/core/widgets/components/td_back_bar.dart';
 import 'package:heliolytics/core/widgets/components/td_card.dart';
 import 'package:heliolytics/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/core/widgets/components/td_pill.dart';
+import 'package:heliolytics/core/widgets/components/td_sheet_scope.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/components/td_verdict.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/core/widgets/td_screen.dart';
@@ -37,71 +39,77 @@ class RecoveryContributorsView extends GetView<RecoveryContributorsController> {
         RecoveryContributorsPageState.loading => null,
         _ => controller.note,
       };
-      return TdScreen(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: TdSize.sp10,
-          children: [
-            TdBackBar(
-              title: state == RecoveryContributorsPageState.oneDetail
-                  ? RecoveryContributorsCopy.label(
-                      controller.detailRow?.name ?? '',
-                    )
-                  : RecoveryContributorsCopy.title,
-              padding: EdgeInsets.zero,
-            ),
-            ...switch (state) {
-              RecoveryContributorsPageState.loading => const [
-                _HeroSkeleton(),
-                _ContributorsSkeleton(),
-              ],
-              RecoveryContributorsPageState.failed => [
-                HealthMetricsBanner(
-                  failed: false,
-                  prominent: true,
-                  title: RecoveryContributorsCopy.couldNotLoad,
-                  subtitle: RecoveryContributorsCopy.title,
-                  icon: TdIcons.triangleAlert,
-                  actionLabel: RecoveryContributorsCopy.retry,
-                  onRetry: controller.retry,
-                ),
-                const _FailedHero(),
-                const _StatusCard(),
-                _NoteRow(note!),
-              ],
-              RecoveryContributorsPageState.offline => [
-                HealthMetricsBanner(
-                  failed: false,
-                  prominent: true,
-                  title: HealthMetricsCopy.offlineTitle,
-                  subtitle: RecoveryContributorsCopy.savedCopyAt(
-                    controller.savedCopyClock ?? HealthMetricsCopy.dash,
+      final detail = state == RecoveryContributorsPageState.oneDetail;
+      return TdSheetScope(
+        open: detail,
+        onClose: controller.closeDetail,
+        child: TdScreen(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: TdSize.sp10,
+            children: [
+              TdBackBar(
+                onBack: detail ? controller.closeDetail : null,
+                title: detail
+                    ? RecoveryContributorsCopy.label(
+                        controller.detailRow?.name ?? '',
+                      )
+                    : RecoveryContributorsCopy.title,
+                padding: EdgeInsets.zero,
+              ),
+              ...switch (state) {
+                RecoveryContributorsPageState.loading => const [
+                  _HeroSkeleton(),
+                  _ContributorsSkeleton(),
+                ],
+                RecoveryContributorsPageState.failed => [
+                  HealthMetricsBanner(
+                    failed: false,
+                    prominent: true,
+                    title: RecoveryContributorsCopy.couldNotLoad,
+                    subtitle: RecoveryContributorsCopy.title,
+                    icon: TdIcons.triangleAlert,
+                    actionLabel: RecoveryContributorsCopy.retry,
+                    onRetry: controller.retry,
                   ),
-                  icon: TdIcons.wifiOff,
-                  actionLabel: RecoveryContributorsCopy.retry,
-                  onRetry: controller.retry,
-                ),
-                Opacity(
-                  opacity: HealthMetricsCopy.cachedFade,
-                  child: _HeroCard(controller: controller, note: note),
-                ),
-                Opacity(
-                  opacity: HealthMetricsCopy.cachedFade,
-                  child: _ContributorsCard(controller: controller),
-                ),
-              ],
-              RecoveryContributorsPageState.oneDetail => [
-                _DetailHeroCard(controller: controller, note: note),
-                _WeekCard(controller: controller),
-                _RelatedCard(controller: controller),
-              ],
-              RecoveryContributorsPageState.nine ||
-              RecoveryContributorsPageState.someMissing => [
-                _HeroCard(controller: controller, note: note),
-                _ContributorsCard(controller: controller),
-              ],
-            },
-          ],
+                  const _FailedHero(),
+                  const _StatusCard(),
+                  _NoteRow(note!),
+                ],
+                RecoveryContributorsPageState.offline => [
+                  HealthMetricsBanner(
+                    failed: false,
+                    prominent: true,
+                    title: HealthMetricsCopy.offlineTitle,
+                    subtitle: RecoveryContributorsCopy.savedCopyAt(
+                      controller.savedCopyClock ?? HealthMetricsCopy.dash,
+                    ),
+                    icon: TdIcons.wifiOff,
+                    actionLabel: RecoveryContributorsCopy.retry,
+                    onRetry: controller.retry,
+                  ),
+                  Opacity(
+                    opacity: HealthMetricsCopy.cachedFade,
+                    child: _HeroCard(controller: controller, note: note),
+                  ),
+                  Opacity(
+                    opacity: HealthMetricsCopy.cachedFade,
+                    child: _ContributorsCard(controller: controller),
+                  ),
+                ],
+                RecoveryContributorsPageState.oneDetail => [
+                  _DetailHeroCard(controller: controller, note: note),
+                  _WeekCard(controller: controller),
+                  _RelatedCard(controller: controller),
+                ],
+                RecoveryContributorsPageState.nine ||
+                RecoveryContributorsPageState.someMissing => [
+                  _HeroCard(controller: controller, note: note),
+                  _ContributorsCard(controller: controller),
+                ],
+              },
+            ],
+          ),
         ),
       );
     });
@@ -226,8 +234,7 @@ class _ContributorsCard extends StatelessWidget {
         : row.isLearning
         ? RecoveryContributorsCopy.learning(row.n ?? 0, 7)
         : RecoveryContributorsCopy.noReading;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: reading ? () => controller.openDetail(row.name) : null,
       child: Container(
         height: 49,
@@ -679,8 +686,7 @@ class _RelatedCard extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           for (var index = 0; index < rows.length; index++)
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
+            TdTap(
               onTap: rows[index].name == 'sleep'
                   ? controller.openSleep
                   : controller.openRestingHr,

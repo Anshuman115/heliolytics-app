@@ -615,4 +615,15 @@ void main() {
       expect(controller.state, ProfileEditState.filled);
     });
   });
+
+  test('a save the phone cannot store says so', () async {
+    when(() => storage.saveProfile(any())).thenThrow(StateError('full'));
+    final controller = await loaded();
+    controller.setName('Anshuman');
+
+    await controller.save();
+
+    expect(controller.phoneSaveFailed.value, isTrue);
+    expect(controller.isDirty, isTrue);
+  });
 }

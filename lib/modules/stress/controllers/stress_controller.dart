@@ -139,17 +139,16 @@ class StressController extends GetxController {
   void closeInfo() => infoOpen.value = false;
 
   /// Connects the strap, then reloads the day whatever the run reports.
-  Future<void> syncNow() async {
-    try {
-      await runManualSyncPromptingBluetooth(_sync);
-    } catch (error) {
-      AppLogger.instance.log('Stress sync failed', tag: 'stress', error: error);
-    }
-    await load();
-  }
+  Future<void> syncNow() => manualSync.run(load);
 
-  void openTrends() =>
-      Get.find<ShellNavController>().open(NavTab.trends, metric: 'stress');
+  /// The busy and failure state of "Sync now".
+  late final ManualSync manualSync = ManualSync(_sync);
+
+  void openTrends() => Get.find<ShellNavController>().open(
+    NavTab.trends,
+    metric: 'stress',
+    dayKey: dayKey,
+  );
 
   Future<void> _readNotes() async {
     try {

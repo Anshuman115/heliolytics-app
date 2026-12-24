@@ -7,9 +7,12 @@ import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
+import 'package:heliolytics/core/widgets/td_time_picker.dart';
+import 'package:heliolytics/data/models/phone_alert_options.dart';
 import 'package:heliolytics/modules/phone_alert_options/controllers/phone_alert_options_controller.dart';
 import 'package:heliolytics/modules/phone_alert_options/views/phone_alert_options_copy.dart';
 import 'package:heliolytics/modules/phone_alert_options/views/phone_alert_header.dart';
+import 'package:heliolytics/modules/strap_wear/views/on_resume.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
 /// Strap › Phone alert options: quiet hours, the calls switch and the entries
@@ -18,7 +21,14 @@ class PhoneAlertOptionsView extends GetView<PhoneAlertOptionsController> {
   const PhoneAlertOptionsView({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => OnResume(
+    onResume: controller.refreshAccess,
+    child: Obx(
+      () => TdDiscardScope(dirty: controller.dirty, child: _page()),
+    ),
+  );
+
+  Widget _page() {
     return Obx(() {
       final state = controller.pageState;
       final off =
@@ -41,6 +51,7 @@ class PhoneAlertOptionsView extends GetView<PhoneAlertOptionsController> {
                   PhoneAlertHeader(
                     title: PhoneAlertOptionsCopy.alertOptions,
                     actionIcon: TdIcons.bell,
+                    actionLabel: PhoneAlertOptionsCopy.callBuzz,
                     onAction: () => Get.toNamed<void>(Routes.callBuzz),
                   ),
                   if (state == PhoneAlertPageState.phoneAccessBlocked)
@@ -68,7 +79,10 @@ class PhoneAlertOptionsView extends GetView<PhoneAlertOptionsController> {
                       opacity: controller.quietOn.value ? 1 : 0.45,
                       child: _CallsCard(controller: controller),
                     ),
-                    _FinePrint(controller: controller, state: state),
+                    if (controller.quietOn.value &&
+                        (controller.sameStartAndEnd ||
+                            controller.callsToo.value))
+                      _FinePrint(controller: controller),
                     const Spacer(),
                     _SaveButton(controller: controller, state: state),
                   ],
@@ -219,7 +233,11 @@ class _QuietCard extends StatelessWidget {
                 ),
               ),
               const Spacer(),
-              TdToggle(value: on, onChanged: controller.setQuietOn),
+              TdToggle(
+                label: PhoneAlertOptionsCopy.quietHours,
+                value: on,
+                onChanged: controller.setQuietOn,
+              ),
             ],
           ),
           Opacity(
@@ -277,10 +295,10 @@ class _QuietCard extends StatelessWidget {
     final current = isFrom
         ? controller.quietFrom.value
         : controller.quietTo.value;
-    final minutes = PhoneAlertOptionsController.minutesOf(current) ?? 0;
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60),
+    final minutes = QuietHours.minutesOf(current) ?? 0;
+    final picked = await showTdTimePicker(
+      context,
+      TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60),
     );
     if (picked == null) return;
     final hhmm =
@@ -329,11 +347,13 @@ class _DayDots extends StatelessWidget {
         ),
         Row(
           children: [
-            _scale(PhoneAlertOptionsCopy.hourScale0, colors),
-            _scale(PhoneAlertOptionsCopy.hourScale6, colors),
-            _scale(PhoneAlertOptionsCopy.hourScale12, colors),
-            _scale(PhoneAlertOptionsCopy.hourScale18, colors),
-            const Spacer(),
+            for (final label in const [
+              PhoneAlertOptionsCopy.hourScale0,
+              PhoneAlertOptionsCopy.hourScale6,
+              PhoneAlertOptionsCopy.hourScale12,
+              PhoneAlertOptionsCopy.hourScale18,
+            ])
+              Expanded(child: _scale(label, colors)),
             _scale(PhoneAlertOptionsCopy.hourScale24, colors),
           ],
         ),
@@ -369,8 +389,7 @@ class _TimeBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.fromLTRB(
@@ -472,7 +491,11 @@ class _CallsCard extends StatelessWidget {
                 ],
               ),
             ),
-            TdToggle(value: callsToo, onChanged: controller.setCallsToo),
+            TdToggle(
+              label: PhoneAlertOptionsCopy.callsToo,
+              value: callsToo,
+              onChanged: controller.setCallsToo,
+            ),
           ],
         ),
       ),
@@ -481,27 +504,19 @@ class _CallsCard extends StatelessWidget {
 }
 
 class _FinePrint extends StatelessWidget {
-  const _FinePrint({required this.controller, required this.state});
+  const _FinePrint({required this.controller});
 
   final PhoneAlertOptionsController controller;
-  final PhoneAlertPageState state;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    final String text;
-    if (!controller.quietOn.value) {
-      text = PhoneAlertOptionsCopy.followsDoNotDisturb;
-    } else if (controller.sameStartAndEnd) {
-      text = PhoneAlertOptionsCopy.callsStillBuzzLine;
-    } else if (controller.callsToo.value) {
-      text = PhoneAlertOptionsCopy.callsSilentLine(
-        controller.quietFrom.value,
-        controller.quietTo.value,
-      );
-    } else {
-      text = PhoneAlertOptionsCopy.followsDoNotDisturb;
-    }
+    final text = controller.sameStartAndEnd
+        ? PhoneAlertOptionsCopy.callsStillBuzzLine
+        : PhoneAlertOptionsCopy.callsSilentLine(
+            controller.quietFrom.value,
+            controller.quietTo.value,
+          );
     return Text(
       text,
       style: TextStyle(
@@ -526,14 +541,10 @@ class _SaveButton extends StatelessWidget {
     final invalid = state == PhoneAlertPageState.quietWindowInvalid;
     final offline = state == PhoneAlertPageState.offline;
     final failed = state == PhoneAlertPageState.saveFailed;
-    final label = offline
-        ? PhoneAlertOptionsCopy.saveOnPhone
-        : (failed
-              ? PhoneAlertOptionsCopy.retrySave
-              : PhoneAlertOptionsCopy.save);
-    final icon = offline
-        ? TdIcons.smartphone
-        : (failed ? TdIcons.refreshCw : TdIcons.check);
+    final label = failed
+        ? PhoneAlertOptionsCopy.retrySave
+        : PhoneAlertOptionsCopy.save;
+    final icon = failed ? TdIcons.refreshCw : TdIcons.check;
     if (invalid) {
       return Opacity(
         opacity: 0.5,

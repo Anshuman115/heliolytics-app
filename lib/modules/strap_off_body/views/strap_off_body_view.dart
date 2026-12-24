@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
@@ -12,6 +13,7 @@ import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/strap/views/strap_header.dart';
 import 'package:heliolytics/modules/strap_off_body/controllers/strap_off_body_controller.dart';
 import 'package:heliolytics/modules/strap_off_body/views/strap_off_body_copy.dart';
+import 'package:heliolytics/modules/strap_wear/views/on_resume.dart';
 
 /// Strap › Off-body reminder: whether the strap buzzes when it leaves the
 /// wrist, and whether the phone shows its own note.
@@ -24,10 +26,16 @@ class StrapOffBodyView extends GetView<StrapOffBodyController> {
   };
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      OnResume(onResume: () => unawaited(controller.load()), child: _page());
+
+  Widget _page() {
     return Obx(() {
       final state = controller.state;
       final togglesOn = controller.buzz ?? true;
+      final read = controller.reminder.value != null;
+      final failed = controller.status.value == LoadStatus.failed;
+      final connecting = controller.connecting.value;
       return DayTone(
         state: _offTone.contains(state) ? TdDayState.off : TdDayState.on,
         child: Stack(
@@ -44,8 +52,21 @@ class StrapOffBodyView extends GetView<StrapOffBodyController> {
                       icon: TdIcons.bluetoothOff,
                       title: StrapOffBodyCopy.disconnectedTitle,
                       subtitle: StrapOffBodyCopy.reminderNeedsStrap,
-                      actionLabel: StrapOffBodyCopy.connect,
-                      onAction: () => unawaited(controller.connect()),
+                      actionLabel: connecting
+                          ? StrapOffBodyCopy.connecting
+                          : StrapOffBodyCopy.connect,
+                      onAction: connecting
+                          ? null
+                          : () => unawaited(controller.connect()),
+                      size: TdBannerSize.problem,
+                    ),
+                  if (controller.strapBusy)
+                    TdBanner(
+                      icon: TdIcons.bluetooth,
+                      title: StrapOffBodyCopy.busyTitle,
+                      subtitle: StrapOffBodyCopy.busySub,
+                      actionLabel: StrapOffBodyCopy.retry,
+                      onAction: () => unawaited(controller.load()),
                       size: TdBannerSize.problem,
                     ),
                   if (state == StrapOffBodyPageState.phoneNoteBlocked)
@@ -58,23 +79,41 @@ class StrapOffBodyView extends GetView<StrapOffBodyController> {
                           unawaited(controller.allowNotifications()),
                       size: TdBannerSize.problem,
                     ),
-                  _Hero(controller: controller, state: state),
-                  const _HowCard(),
-                  _SettingsCard(
-                    controller: controller,
-                    state: state,
-                    togglesOn: togglesOn,
-                  ),
-                  Text(
-                    _footer(state),
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsXs,
-                      fontWeight: TdWeight.fwRegular,
-                      color: context.td.mut,
-                      height: 13 / TdSize.fsXs,
+                  if (!read && failed)
+                    TdLoadFailed(
+                      caption: StrapOffBodyCopy.failedCaption,
+                      title: StrapOffBodyCopy.failedTitle,
+                      message: StrapOffBodyCopy.failedMessage,
+                      tryAgainLabel: StrapOffBodyCopy.retry,
+                      onTryAgain: () => unawaited(controller.load()),
+                    )
+                  else if (!read)
+                    const TdSkeleton(
+                      width: double.infinity,
+                      height: 160,
+                      radius: TdSize.rLg,
+                    )
+                  else ...[
+                    _Hero(controller: controller, state: state),
+                    const _HowCard(),
+                    _SettingsCard(
+                      controller: controller,
+                      state: state,
+                      togglesOn: togglesOn,
                     ),
-                  ),
+                    Builder(
+                      builder: (context) => Text(
+                        _footer(state),
+                        style: TextStyle(
+                          fontFamily: TdFont.fontSans,
+                          fontSize: TdSize.fsXs,
+                          fontWeight: TdWeight.fwRegular,
+                          color: context.td.mut,
+                          height: 13 / TdSize.fsXs,
+                        ),
+                      ),
+                    ),
+                  ],
                   const Spacer(),
                 ],
               ),
@@ -84,8 +123,7 @@ class StrapOffBodyView extends GetView<StrapOffBodyController> {
                 left: TdSize.sp16 + TdSize.sp20,
                 right: TdSize.sp16 + TdSize.sp20,
                 bottom: 24,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
+                child: TdTap(
                   onTap: controller.dismissSaved,
                   child: const SizedBox(
                     height: 46,
@@ -102,8 +140,7 @@ class StrapOffBodyView extends GetView<StrapOffBodyController> {
                 left: TdSize.sp16 + TdSize.sp20,
                 right: TdSize.sp16 + TdSize.sp20,
                 bottom: 24,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
+                child: TdTap(
                   onTap: controller.dismissSaved,
                   child: const SizedBox(
                     height: 46,
@@ -120,8 +157,7 @@ class StrapOffBodyView extends GetView<StrapOffBodyController> {
                 left: TdSize.sp16 + TdSize.sp20,
                 right: TdSize.sp16 + TdSize.sp20,
                 bottom: 24,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
+                child: TdTap(
                   onTap: controller.dismissSaved,
                   child: const SizedBox(
                     height: 46,
@@ -321,7 +357,8 @@ class _SettingsCard extends StatelessWidget {
           _Row(
             icon: TdIcons.vibrate,
             title: StrapOffBodyCopy.buzzTitle,
-            sub: controller.strapSwitchReported
+            // A busy strap gave no answer, which says nothing about support.
+            sub: controller.strapSwitchReported || controller.strapBusy
                 ? StrapOffBodyCopy.buzzSub
                 : StrapOffBodyCopy.buzzUnsupported,
             showToggle: true,
@@ -409,7 +446,8 @@ class _Row extends StatelessWidget {
               ],
             ),
           ),
-          if (showToggle) TdToggle(value: value, onChanged: onChanged),
+          if (showToggle)
+            TdToggle(label: title, value: value, onChanged: onChanged),
         ],
       ),
     );

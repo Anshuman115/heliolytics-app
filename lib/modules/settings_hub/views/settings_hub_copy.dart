@@ -20,6 +20,10 @@ abstract final class SettingsHubCopy {
   static const String subAllSet = 'Six areas, all in sync';
   static const String subBackup = 'Your backup needs a folder';
   static const String subReading = 'Reading your settings';
+  static const String subAllSetNoData = 'Five areas, all in sync';
+  static const String subBackupFailed = 'Your backup needs attention';
+  static const String subPreferences = 'Preferences did not load';
+  static const String loadFailedTitle = "Couldn't load";
   static const String subStale = 'Labels may be out of date';
 
   // Offline banner.

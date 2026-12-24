@@ -65,6 +65,8 @@ class HelpController extends GetxController {
   final Rxn<Object> _sendError = Rxn<Object>();
 
   int _sendToken = 0;
+  int _savedNotes = 0;
+  bool _resending = false;
   bool _closed = false;
   StreamSubscription<bool>? _offlineSub;
   bool? _wasOffline;
@@ -115,8 +117,9 @@ class HelpController extends GetxController {
     _sendError.value = null;
     if (_page.value == HelpState.anAnswer) {
       _page.value = HelpState.faqList;
-    } else if (_page.value == HelpState.feedbackForm ||
-        _page.value == HelpState.feedbackSent) {
+    } else if (_page.value == HelpState.feedbackSent) {
+      dismissSent();
+    } else {
       _page.value = HelpState.readTheDots;
     }
   }
@@ -126,11 +129,14 @@ class HelpController extends GetxController {
     _page.value = HelpState.feedbackForm;
   }
 
-  /// Leaves the sent frame for the dots guide.
+  /// Leaves the sent frame for the dots guide, with an empty form for the
+  /// next note.
   void dismissSent() {
-    if (_page.value == HelpState.feedbackSent) {
-      _page.value = HelpState.readTheDots;
-    }
+    if (_page.value != HelpState.feedbackSent) return;
+    _page.value = HelpState.readTheDots;
+    kind.value = null;
+    text.value = '';
+    attachLog.value = false;
   }
 
   // -------------------------------------------------------------------- form
@@ -177,26 +183,34 @@ class HelpController extends GetxController {
     await _deliver(note);
   }
 
-  /// Resends the stored note: the failed frame's Retry, and what init and a
-  /// reconnect do with a note still owed. A second resend while one runs
-  /// does nothing.
-  Future<void> retry() async {
-    if (sending.value) return;
-    final stored = await _pending.read();
-    if (_closed || sending.value) return;
-    if (stored != null) await _deliver(stored);
-  }
-
   void _onConnectivity(bool offline) {
     if (_closed) return;
     final wasOffline = _wasOffline ?? offline;
     _wasOffline = offline;
-    if (wasOffline && !offline) unawaited(retry());
+    if (wasOffline && !offline) unawaited(_resendPending());
   }
 
+  /// Posts the note still owed, on opening and on a reconnect, without
+  /// touching the page: the person may be typing another one.
   Future<void> _resendPending() async {
-    if (_closed || _connectivity.offline.value) return;
-    await retry();
+    if (_resending || sending.value || _connectivity.offline.value) return;
+    _resending = true;
+    try {
+      final stored = await _pending.read();
+      if (stored == null || _closed || sending.value) return;
+      final savedNotes = _savedNotes;
+      final reply = await _feedback.submit(stored);
+      // A note sent meanwhile has taken the stored place.
+      if (reply.received && savedNotes == _savedNotes) await _pending.clear();
+    } catch (error) {
+      AppLogger.instance.log(
+        'Feedback resend failed',
+        tag: 'help',
+        error: error,
+      );
+    } finally {
+      _resending = false;
+    }
   }
 
   Future<void> _deliver(FeedbackNote note) async {
@@ -206,16 +220,17 @@ class HelpController extends GetxController {
     _sendError.value = null;
     _page.value = HelpState.feedbackForm;
     try {
+      _savedNotes++;
       await _pending.save(note);
       if (_closed || token != _sendToken) return;
       final reply = await _feedback.submit(note);
+      // Cleared even after the page is left, or the note would be sent twice.
+      if (reply.received) await _pending.clear();
       if (_closed || token != _sendToken) return;
       if (!reply.received) {
         _sendError.value = const FormatException('Feedback not received');
         return;
       }
-      await _pending.clear();
-      if (_closed || token != _sendToken) return;
       _page.value = HelpState.feedbackSent;
     } on ApiException catch (error) {
       if (_closed || token != _sendToken) return;

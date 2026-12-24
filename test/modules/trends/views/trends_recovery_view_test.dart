@@ -84,6 +84,8 @@ void main() {
     expect(find.text('LOW'), findsOneWidget);
     expect(find.text('1'), findsOneWidget);
     expect(find.byType(BarChart), findsOneWidget);
+    // The one arrow left steps the metric; the range draws none.
+    expect(find.byIcon(TdIcons.chevronLeft), findsOneWidget);
   });
 
   testWidgets('Recovery M shows the month average, chart and counts', (

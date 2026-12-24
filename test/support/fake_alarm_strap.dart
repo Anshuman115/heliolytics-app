@@ -199,6 +199,21 @@ class FakeAlarmBand extends Fake
   int leases = 0;
   Object? unavailable;
 
+  /// The job that holds the strap until [free] is called.
+  BandSessionOp? heldBy;
+  final Completer<void> _freed = Completer<void>();
+
+  void free() {
+    heldBy = null;
+    _freed.complete();
+  }
+
+  @override
+  Future<void> waitWhileHeldBy(
+    BandSessionOp op, {
+    Duration timeout = const Duration(seconds: 30),
+  }) => _freed.future.timeout(timeout, onTimeout: () {});
+
   @override
   Stream<void> get alarmsChanged => push.stream;
 
@@ -210,6 +225,10 @@ class FakeAlarmBand extends Fake
     expectSync(op, BandSessionOp.alarms);
     final failure = unavailable;
     if (failure != null) throw failure;
+    final holder = heldBy;
+    if (holder != null) {
+      throw BandUnavailable('Strap busy (${holder.name})', heldBy: holder);
+    }
     leases++;
     return body(link);
   }

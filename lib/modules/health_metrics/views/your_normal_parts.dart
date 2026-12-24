@@ -9,6 +9,7 @@ import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_card.dart';
 import 'package:heliolytics/core/widgets/components/td_pill.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/your_normal.dart';
 import 'package:heliolytics/modules/health_metrics/controllers/your_normal_controller.dart';
@@ -109,8 +110,7 @@ class _RangeBlock extends StatelessWidget {
     final high = signal.high;
     final today = signal.today;
     final dashed = building || low == null || high == null;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -205,8 +205,7 @@ class YourNormalExpandedCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp10,
         children: [
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          TdTap(
             onTap: controller.collapse,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
@@ -364,8 +363,7 @@ class YourNormalExpandedCard extends StatelessWidget {
               ),
           ],
           for (final other in others)
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
+            TdTap(
               onTap: () => controller.toggle(other.id),
               child: Container(
                 padding: const EdgeInsets.symmetric(vertical: TdSize.sp12),

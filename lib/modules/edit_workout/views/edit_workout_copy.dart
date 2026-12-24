@@ -42,6 +42,11 @@ abstract final class EditWorkoutCopy {
   static const String discard = 'Discard';
   static const String keepIt = 'Keep it';
   static const String undo = 'Undo';
+  static const String undoing = 'Undoing\u2026';
+  static const String couldNotUndo = "Couldn't undo";
+  static const String close = 'Close';
+  static const String startTime = 'Start time';
+  static const String endTime = 'End time';
 
   static const String couldNotSave = "Couldn't save";
   static const String couldNotDismiss = "Couldn't dismiss";

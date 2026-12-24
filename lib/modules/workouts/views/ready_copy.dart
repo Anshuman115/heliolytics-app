@@ -1,12 +1,15 @@
 import 'package:intl/intl.dart';
 
+import 'package:heliolytics/core/utils/display_format.dart';
 import 'package:heliolytics/core/ist_time.dart';
 import 'package:heliolytics/core/utils/formatters.dart';
 import 'package:heliolytics/data/models/sport.dart';
+import 'package:heliolytics/data/services/workouts/workout_track_math.dart';
 import 'package:heliolytics/modules/workouts/controllers/ready_controller.dart';
 
 /// The words the Ready screen puts around its numbers.
 abstract final class ReadyCopy {
+  static const String back = 'Back';
   static const String separator = ' \u00b7 ';
 
   static const String time = 'TIME';
@@ -28,6 +31,17 @@ abstract final class ReadyCopy {
   static const String lastTimeFailed = "Last time didn't load";
   static const String lastTimeFailedSub = 'You can still start';
   static const String retry = 'Retry';
+  static const String connecting = 'Connecting\u2026';
+  static const String endRunningBody = 'It is saved before the new one starts.';
+  static const String goToWorkout = 'Go to workout';
+  static const String endIt = 'End it';
+
+  static String endRunningTitle(Sport running) {
+    final name = running.name == running.name.toUpperCase()
+        ? running.name
+        : running.name.toLowerCase();
+    return 'End your $name?';
+  }
   static const String offline = "You're offline";
   static const String offlineSub = 'Saved on phone, uploads later';
   static const String locationOffTitle = 'Location is off';
@@ -36,6 +50,9 @@ abstract final class ReadyCopy {
   static const String strapBatterySub =
       'Charge it first or it may stop mid-workout.';
   static const String noStrap = 'No strap';
+
+  /// The strap is linked and its first heart rate is still on the way.
+  static const String connected = 'Connected';
 
   static String strapBatteryLow(int percent) => 'Strap battery $percent%';
 
@@ -61,7 +78,7 @@ abstract final class ReadyCopy {
   ) => switch (figure) {
     LastTimeFigure.time => _clock(controller.lastDurationSec),
     LastTimeFigure.distance => _km(controller.lastDistanceM),
-    LastTimeFigure.pace => _clock(controller.lastPaceSecPerKm),
+    LastTimeFigure.pace => _pace(controller.lastPaceSecPerKm),
     LastTimeFigure.averageBpm => controller.lastAverageBpm?.toString(),
     LastTimeFigure.peakBpm => controller.lastPeakBpm?.toString(),
     LastTimeFigure.calories => controller.lastCalories?.toString(),
@@ -102,6 +119,9 @@ abstract final class ReadyCopy {
   static String? _clock(int? seconds) =>
       seconds == null ? null : formatClockDuration(seconds);
 
+  static String? _pace(int? secPerKm) =>
+      secPerKm == null ? null : _clock(paceInChosenUnit(secPerKm));
+
   static String? _km(double? meters) =>
-      meters == null ? null : '${(meters / 1000).toStringAsFixed(1)} km';
+      meters == null ? null : displayDistance(meters);
 }
