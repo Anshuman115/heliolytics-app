@@ -168,7 +168,7 @@ class StrapHealthSettingsService extends GetxService {
 
   Future<List<StrapHealthUnconfirmed>> _change(
     Map<StrapHealthSetting, int> Function(StrapSettingsGroup before) valuesFor,
-  ) => _withStrap((link, protocolVersion) async {
+  ) => _withStrap(byHand: true, (link, protocolVersion) async {
     final before = await _read(link, protocolVersion);
     final requested = valuesFor(before);
     final target = _coupled(before, requested);
@@ -319,8 +319,10 @@ class StrapHealthSettingsService extends GetxService {
   ];
 
   Future<T> _withStrap<T>(
-    Future<T> Function(BandLink link, int protocolVersion) body,
-  ) async {
+    Future<T> Function(BandLink link, int protocolVersion) body, {
+    bool byHand = false,
+  }) async {
+    if (byHand) _band.endOwnerHold();
     try {
       return await _band.withLinkWhenFree(
         BandSessionOp.strapConfig,

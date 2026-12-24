@@ -184,6 +184,7 @@ class WakeBuzzController extends GetxController {
   /// keeps the write for a retry and reads the strap again, so the page shows
   /// what the strap holds.
   Future<void> _write(Future<Object?> Function() write) async {
+    _band.endOwnerHold();
     if (writing.value) return;
     writing.value = true;
     failedWrite.value = null;

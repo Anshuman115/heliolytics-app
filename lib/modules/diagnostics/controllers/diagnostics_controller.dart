@@ -256,6 +256,7 @@ class DiagnosticsController extends GetxController {
   }
 
   Future<void> _buzzPattern() async {
+    _band.endOwnerHold();
     patternState.value = DiagnosticsPageState.patternBuzzing;
     try {
       await _band.withLink<void>(BandSessionOp.motorProof, (link) async {
@@ -299,6 +300,7 @@ class DiagnosticsController extends GetxController {
     dumpResult.value = null;
     dumpStopReason.value = null;
     try {
+      _band.endOwnerHold();
       final result = await _dump.run(
         onProgress: (progress) {
           if (generation != _dumpGeneration) return;

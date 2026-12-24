@@ -268,6 +268,7 @@ class BandAlertsService extends GetxService implements StrapYielder {
   /// the choice and shows [BandAlertsRuntime.waitingForStrap],
   /// [BandAlertsRuntime.busy] or [BandAlertsRuntime.actionNeeded].
   Future<bool> setEnabled(bool enabled) => _serial(() async {
+    if (enabled) _band.endOwnerHold();
     if (!enabled) {
       final next = _state.config.copyWith(enabled: false);
       await _prefs.save(next);
@@ -290,6 +291,7 @@ class BandAlertsService extends GetxService implements StrapYielder {
   /// One manual attempt to forward again after a failure.
   Future<void> retry() => _serial(() async {
     if (!_state.config.enabled) return;
+    _band.endOwnerHold();
     await refreshReadiness();
     await _reconcile(_state.config, _state.readiness);
   });

@@ -81,6 +81,9 @@ class _StrapWait {
 
 final _macPattern = RegExp(r'^[0-9A-F]{2}(:[0-9A-F]{2}){5}$');
 
+const String strapDisconnectedMessage =
+    'Strap is disconnected. Connect to use it.';
+
 class BandSessionService extends GetxService {
   BandSessionService({
     required BandSession session,
@@ -117,12 +120,12 @@ class BandSessionService extends GetxService {
 
   _StrapWait? _strapWait;
 
-  /// Set by an explicit disconnect or a pairing change, until the next
-  /// connect: the strap must not be waited for.
-  bool _disconnectedByOwner = false;
+  /// True after the owner's disconnect, also from an earlier run of the app,
+  /// until [endOwnerHold]. Nothing connects or waits for the strap meanwhile.
+  bool get disconnectedByOwner => _auth.ownerHold;
 
-  /// True after the user disconnected the strap, until the next connect.
-  bool get disconnectedByOwner => _disconnectedByOwner;
+  /// The owner asked something of the strap by hand, so it may connect again.
+  void endOwnerHold() => unawaited(_auth.saveConnectHold(false));
 
   /// True after the owner's disconnect or a rejected key, also from an earlier
   /// run of the app: a background start must not connect the strap.
@@ -323,6 +326,7 @@ class BandSessionService extends GetxService {
   /// null when another operation holds the strap. A call while one runs
   /// returns that one.
   Future<BandUnavailable?> connectStrap() => _userConnect ??= () async {
+    endOwnerHold();
     try {
       (await open(BandSessionOp.strapConfig)).release();
       return null;
@@ -426,8 +430,15 @@ class BandSessionService extends GetxService {
   Future<BandLink> _ensureConnected() {
     final existing = _connecting;
     if (existing != null) return existing;
-    _disconnectedByOwner = false;
-    unawaited(_auth.saveConnectHold(false));
+    if (disconnectedByOwner) {
+      return Future<BandLink>.error(
+        const BandUnavailable(
+          strapDisconnectedMessage,
+          failure: BandFailure.interrupted,
+        ),
+      );
+    }
+    unawaited(_auth.saveKeyRejected(false));
     // A strap wait that has reached the strap is in its handshake; dropping
     // that link to open another one only loses it.
     final reached = _state.isConnecting ? _strapWait?.attempt : null;
@@ -587,7 +598,7 @@ class BandSessionService extends GetxService {
     final rejected = failure == BandFailure.keyRejected;
     if (rejected) {
       _keyRejected = true;
-      unawaited(_auth.saveConnectHold(true));
+      unawaited(_auth.saveKeyRejected(true));
     }
     _state = _state.copyWith(
       linkState: BandLinkState.error,
@@ -609,7 +620,7 @@ class BandSessionService extends GetxService {
   bool get canWaitForStrap =>
       !isClosed &&
       !_keyRejected &&
-      !_disconnectedByOwner &&
+      !disconnectedByOwner &&
       switch (_state.failure) {
         BandFailure.notPaired ||
         BandFailure.invalidAddress ||
@@ -798,7 +809,6 @@ class BandSessionService extends GetxService {
 
   /// Disconnects the strap for the owner; ends [waitForStrap] too.
   Future<void> disconnect() {
-    _disconnectedByOwner = true;
     unawaited(_auth.saveConnectHold(true));
     _setupFailedInRange = false;
     _finishStrapWait(back: false);
@@ -818,9 +828,13 @@ class BandSessionService extends GetxService {
   }
 
   /// Called after the saved strap or auth key changed.
-  Future<void> pairingChanged() {
+  Future<void> pairingChanged() async {
     _keyRejected = false;
-    return disconnect();
+    unawaited(_auth.saveKeyRejected(false));
+    // Held while the old link drops, so nothing waits on it.
+    await disconnect();
+    // A new pairing is the owner asking for that strap.
+    endOwnerHold();
   }
 
   /// A link replaced or disconnected by the session is not "lost".
@@ -839,7 +853,7 @@ class BandSessionService extends GetxService {
 
   Future<void> onAppResumed() async {
     _foreground = true;
-    if (_keyRejected) return;
+    if (_keyRejected || disconnectedByOwner) return;
     try {
       final link = await _ensureConnected();
       await _enableLiveActivityIfForeground(link);

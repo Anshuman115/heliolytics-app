@@ -183,6 +183,7 @@ class ReadyController extends GetxController {
   /// Starts live heart rate, busy until it has started or failed. The page
   /// opening and the banner's Connect both use it.
   Future<void> connect() async {
+    _liveHr.endOwnerHold();
     if (connecting.value) return;
     connecting.value = true;
     try {

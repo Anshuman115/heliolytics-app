@@ -1932,7 +1932,19 @@ void main() {
       expect(h.service.lastError.value, isNull);
     }
 
+    test('after the owner disconnected the strap, until Sync now', () async {
+      final h = await _harness();
+      await h.band.disconnect();
+
+      await expectSkipped(h);
+      await h.service.manualSync();
+
+      expect(h.session.connects, 1);
+      expect(h.band.disconnectedByOwner, isFalse);
+    });
+
     test('without a paired strap', () async {
+
       await expectSkipped(await _harness(paired: false));
     });
 

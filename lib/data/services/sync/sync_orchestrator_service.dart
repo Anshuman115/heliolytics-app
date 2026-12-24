@@ -605,7 +605,12 @@ class SyncOrchestratorService extends GetxService {
   /// Bluetooth off arms the run for one ready signal and is explained; a
   /// dismissal cancels it. A missing permission is explained and stays
   /// retryable.
-  Future<SyncRunOutcome> manualSync() => _manualRequest ??= _manualOnce()
+  Future<SyncRunOutcome> manualSync() {
+    _band.endOwnerHold();
+    return _requestSync();
+  }
+
+  Future<SyncRunOutcome> _requestSync() => _manualRequest ??= _manualOnce()
       .whenComplete(() => _manualRequest = null);
 
   Future<SyncRunOutcome> _manualOnce() async {
@@ -705,7 +710,7 @@ class SyncOrchestratorService extends GetxService {
         cancelManualResume();
         if (_closed) return;
         unawaited(
-          manualSync().catchError((Object e) {
+          _requestSync().catchError((Object e) {
             syncLog('• Bluetooth resume failed', error: e);
             return const SyncFailed(
               'Sync failed after Bluetooth turned on. Try again.',
@@ -732,6 +737,7 @@ class SyncOrchestratorService extends GetxService {
   /// settings, so a bad pairing fails before the first sync.
   /// Returns false after recording the failure in [lastError].
   Future<bool> connectForSetup() {
+    _band.endOwnerHold();
     syncLog('Connecting for initial setup');
     return _guarded(
       () => _band.withLink(BandSessionOp.strapConfig, (link) async {
@@ -745,6 +751,7 @@ class SyncOrchestratorService extends GetxService {
   /// Final setup step: the first sync, which fetches everything the strap
   /// holds.
   Future<SyncRunOutcome> startSetupSync() async {
+    _band.endOwnerHold();
     await _auth.markSetupPending();
     return _sync(trigger: 'setup');
   }
@@ -775,7 +782,7 @@ class SyncOrchestratorService extends GetxService {
     if (!await _autoEligible() || _closed || _running || _pending != null) {
       return;
     }
-    if (_strapBusy || _band.automaticConnectBlocked) return;
+    if (_strapBusy || _automaticBlocked) return;
     if (await _fetchedRecently()) {
       syncLog(
         'Auto-sync skipped: last fetch is within '
@@ -789,7 +796,7 @@ class SyncOrchestratorService extends GetxService {
         _running ||
         _pending != null ||
         _strapBusy ||
-        _band.automaticConnectBlocked) {
+        _automaticBlocked) {
       return;
     }
     syncLog('Auto-sync: connecting to saved strap');
@@ -863,6 +870,10 @@ class SyncOrchestratorService extends GetxService {
       _endActiveRun();
     }
   }
+
+  /// A rejected key or the owner's disconnect.
+  bool get _automaticBlocked =>
+      _band.automaticConnectBlocked || _band.disconnectedByOwner;
 
   /// True when an automatic run would be refused: live HR is running, or some
   /// operation holds the strap other than band alerts that can pause now.

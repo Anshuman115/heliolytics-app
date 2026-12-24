@@ -124,6 +124,9 @@ class LiveHrService extends GetxService {
     }
   }
 
+  /// The strap may connect again: the owner asked for heart rate by hand.
+  void endOwnerHold() => _band.endOwnerHold();
+
   /// Starts a run. Calling it while a run is starting, waiting or fresh does
   /// nothing. A stale run has stopped hearing the strap, so it is ended and a
   /// new one is started.

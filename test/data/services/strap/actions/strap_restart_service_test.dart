@@ -83,6 +83,7 @@ void main() {
 
     expect(outcome, StrapRestartOutcome.unsupported);
     expect(f.sent, [_query]);
+    verify(() => f.band.endOwnerHold()).called(1);
   });
 
   test(

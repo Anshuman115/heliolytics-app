@@ -150,6 +150,7 @@ void main() {
 
     expect(link.sent, [_switchQuery, '05 0a 01 00 01 2c 0b 01', _switchQuery]);
     expect(result.buzz, isTrue);
+    verify(() => band.endOwnerHold()).called(1);
   });
 
   test('a read-back that differs is a failure', () async {

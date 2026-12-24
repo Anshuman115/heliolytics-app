@@ -939,7 +939,34 @@ void main() {
     });
   });
 
+  test('a cold start leaves a strap the owner disconnected alone', () async {
+    await testSettings.set(strapConnectHoldStorageKey, true);
+    final (service, session) = await _service();
+
+    await service.onAppResumed();
+    await expectLater(
+      service.open(BandSessionOp.liveHr),
+      throwsA(isA<BandUnavailable>()),
+    );
+    expect(await service.waitForStrap((_) {}), isFalse);
+    expect(service.disconnectedByOwner, isTrue);
+    expect(session.connects, 0);
+
+    expect(await service.connectStrap(), isNull);
+    expect(service.disconnectedByOwner, isFalse);
+    expect(session.connects, 1);
+  });
+
+  test('a cold start connects when nothing holds the strap', () async {
+    final (service, session) = await _service();
+
+    await service.onAppResumed();
+
+    expect(session.connects, 1);
+  });
+
   test('a stale attempt does not clear the phase of a newer one', () async {
+
     final (service, session) = await _service();
     final firstGate = session.gate = Completer<void>();
     final first = service.onAppResumed();
@@ -947,6 +974,7 @@ void main() {
     await service.disconnect();
 
     final secondGate = session.gate = Completer<void>();
+    service.endOwnerHold();
     final second = service.onAppResumed();
     await _settle();
     expect(session.connects, 2);
@@ -1069,6 +1097,13 @@ void main() {
       await connected;
 
       expect(await rig.auth.isConnectHeld(), isFalse);
+    });
+
+    test('a rejected key is not the owner\'s disconnect', () async {
+      await startWait();
+      await strapReturns(BandFailure.keyRejected);
+
+      expect(rig.service.disconnectedByOwner, isFalse);
     });
 
     test('a rejected key is kept as a hold', () async {

@@ -112,6 +112,7 @@ class StrapOffBodyService extends GetxService {
   /// Throws [StrapSwitchUnsupported], without any write, when the strap does
   /// not report the key.
   Future<StrapOffBodyReminder> setBuzz(bool enabled) => _serial(() async {
+    _band.endOwnerHold();
     await _band.withLink<void>(BandSessionOp.strapConfig, (link) async {
       final read = await _query(link, generalGroup, wearSwitchKey);
       final current = read?.bools[wearSwitchKey];

@@ -232,7 +232,10 @@ class BodyController extends GetxController {
   late final ManualSync manualSync = ManualSync(_sync);
 
   /// Starts the live heart-rate run, or retries after a failed start.
-  void startLive() => unawaited(_liveHr.startMonitoring());
+  void startLive() {
+    _liveHr.endOwnerHold();
+    unawaited(_liveHr.startMonitoring());
+  }
 
   /// Asks for the ten-minute window that starts at [from]'s minute.
   Future<void> openDetailAt(DateTime from) async {

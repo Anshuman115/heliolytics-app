@@ -451,6 +451,8 @@ class _ActionsCard extends StatelessWidget {
         ? StrapActionsCopy.declined
         : !linked
         ? StrapActionsCopy.notLinked
+        : controller.disconnectedByOwner
+        ? StrapActionsCopy.linkedPaused
         : controller.strapConnected
         ? StrapActionsCopy.linkedOn
         : StrapActionsCopy.linkedWaiting;

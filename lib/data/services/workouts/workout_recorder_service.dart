@@ -502,6 +502,7 @@ class WorkoutRecorderService extends GetxService {
     final id = value.clientId;
     _activeClientId = id;
     recording.value = value;
+    _liveHr?.endOwnerHold();
     _ensureMonitoring();
     unawaited(_readProfile(id));
     await _storage?.setActive(id);

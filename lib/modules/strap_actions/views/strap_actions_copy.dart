@@ -13,6 +13,7 @@ abstract final class StrapActionsCopy {
   static const String backgroundLink = 'Background link';
   static const String linkedOn = 'Linked \u00b7 stays on when closed';
   static const String linkedWaiting = 'Linked \u00b7 waiting for strap';
+  static const String linkedPaused = 'Linked \u00b7 paused';
   static const String notLinked = 'Not linked';
   static const String declined = 'Declined';
   static const String notAvailable = 'Not available on this phone';

@@ -676,7 +676,27 @@ void main() {
       expect(rig.band.snapshot.value.isConnected, isFalse);
     });
 
+    for (final MapEntry(key: name, value: action) in {
+      'turning alerts on': (BandAlertsService s) => s.setEnabled(true),
+      'Retry': (BandAlertsService s) => s.retry(),
+    }.entries) {
+      test('a cold start stays off a disconnected strap until $name', () async {
+        await testSettings.set(strapConnectHoldStorageKey, true);
+        final rig = await _Rig.create(enabled: true);
+        await rig.service.onAppResumed();
+        expect(rig.session.connects, 0);
+        expect(rig.session.waits, 0);
+
+        await action(rig.service);
+        await settle();
+
+        expect(rig.session.connects, 1);
+        expect(rig.state.runtime, BandAlertsRuntime.forwarding);
+      });
+    }
+
     test('losing the strap pauses forwarding and keeps the choice', () async {
+
       final rig = await _Rig.create();
       expect(await rig.service.setEnabled(true), isTrue);
       await rig.session.current!.disconnect();

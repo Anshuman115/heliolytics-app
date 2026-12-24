@@ -321,6 +321,7 @@ void main() {
         final rig = _LiveRig();
         unawaited(rig.recorder.start('badminton'));
         async.flushMicrotasks();
+        verify(() => rig.liveHr.endOwnerHold()).called(1);
         rig.starts = 0;
 
         for (final (index, wait) in [5, 10, 20, 30, 30].indexed) {
