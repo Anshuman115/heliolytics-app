@@ -19,8 +19,9 @@ Future<void> _pump(
   WidgetTester tester,
   DayViewFixture fixture, {
   TdMode mode = TdMode.light,
+  Size size = const Size(360, 760),
 }) async {
-  tester.view.physicalSize = const Size(360, 760);
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   fixture.put();
@@ -29,7 +30,7 @@ Future<void> _pump(
       debugShowCheckedModeBanner: false,
       home: Center(
         child: SizedBox.fromSize(
-          size: const Size(360, 760),
+          size: size,
           child: themeWithoutMaterial(mode, TdDayState.on, const DayView()),
         ),
       ),
@@ -213,6 +214,21 @@ void main() {
     expect(find.text('—'), findsOneWidget);
     expect(find.text('1h 24m'), findsOneWidget);
     expect(find.text('rest is data too'), findsOneWidget);
+  });
+
+  testWidgets('a short phone scrolls the day instead of clipping it', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      DayViewFixture()..noActivities(),
+      size: const Size(360, 640),
+    );
+
+    await tester.drag(find.text('WEEKLY LOAD'), const Offset(0, -300));
+    await tester.pumpAndSettle();
+
+    expect(find.text('rest is data too').hitTestable(), findsOneWidget);
   });
 
   testWidgets('heart-rate missing outlines the zone tiles and shows the note', (
