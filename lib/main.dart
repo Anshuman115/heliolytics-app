@@ -47,6 +47,7 @@ import 'package:heliolytics/data/services/band_alerts/band_alerts_call_pattern_s
 import 'package:heliolytics/data/services/band_alerts/band_alerts_prefs_storage.dart';
 import 'package:heliolytics/data/services/band_alerts/band_alerts_service.dart';
 import 'package:heliolytics/data/services/strap/health_config/strap_health_preferences_storage.dart';
+import 'package:heliolytics/data/services/strap/health_config/strap_health_settings_service.dart';
 import 'package:heliolytics/data/services/sync/pending_upload_store.dart';
 import 'package:heliolytics/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/data/services/sync/sync_service.dart';
@@ -271,6 +272,13 @@ Future<void> main() async {
   Get.put(StrapHrAlertsService(server), permanent: true);
   Get.put(AfMonitoringService(settings, band), permanent: true);
   Get.put(StrapDetectionService(settings, band), permanent: true);
+  Get.put(
+    StrapHealthSettingsService(
+      band: band,
+      preferences: StrapHealthPreferencesStorage(settings),
+    ),
+    permanent: true,
+  );
   Get.put(
     StrapOffBodyService(
       band: band,

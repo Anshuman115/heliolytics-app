@@ -25,4 +25,11 @@ class StrapHealthPreferencesStorage {
 
   Future<void> saveLowAlert(int value) =>
       store.set(lowAlertKey, requireStrapHealthLowAlertChoice(value));
+
+  /// Follows a choice from the strap's own options. One [load] would not
+  /// accept leaves nothing saved, so a sync does not undo it.
+  Future<void> followLowAlert(int value) =>
+      strapHealthLowAlertChoices.contains(value)
+      ? saveLowAlert(value)
+      : store.remove(lowAlertKey);
 }
