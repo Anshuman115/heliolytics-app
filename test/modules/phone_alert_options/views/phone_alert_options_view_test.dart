@@ -112,6 +112,12 @@ void main() {
         expect(find.text('Off'), findsOneWidget);
         expect(find.text('buzz any time'), findsOneWidget);
         expect(find.text('Quiet hours'), findsOneWidget);
+        // The hours stand apart, under the dots they name.
+        expect(
+          tester.getTopLeft(find.text('12')).dx -
+              tester.getTopLeft(find.text('6')).dx,
+          greaterThan(30),
+        );
         expect(find.text('22:30'), findsOneWidget);
         expect(find.text('07:00'), findsOneWidget);
         expect(find.textContaining('Do Not Disturb'), findsNothing);

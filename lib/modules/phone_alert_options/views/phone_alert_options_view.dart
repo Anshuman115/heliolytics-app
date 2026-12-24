@@ -347,11 +347,13 @@ class _DayDots extends StatelessWidget {
         ),
         Row(
           children: [
-            _scale(PhoneAlertOptionsCopy.hourScale0, colors),
-            _scale(PhoneAlertOptionsCopy.hourScale6, colors),
-            _scale(PhoneAlertOptionsCopy.hourScale12, colors),
-            _scale(PhoneAlertOptionsCopy.hourScale18, colors),
-            const Spacer(),
+            for (final label in const [
+              PhoneAlertOptionsCopy.hourScale0,
+              PhoneAlertOptionsCopy.hourScale6,
+              PhoneAlertOptionsCopy.hourScale12,
+              PhoneAlertOptionsCopy.hourScale18,
+            ])
+              Expanded(child: _scale(label, colors)),
             _scale(PhoneAlertOptionsCopy.hourScale24, colors),
           ],
         ),
