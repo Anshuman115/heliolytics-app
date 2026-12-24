@@ -217,6 +217,36 @@ void main() {
     },
   );
 
+  testWidgets('a room full of devices keeps Connect on the screen', (
+    tester,
+  ) async {
+    final services = start();
+    final controller = services.stagedFindStrap();
+    controller.devices.assignAll([
+      _devices.first,
+      for (var i = 0; i < 9; i++)
+        ScanDevice(
+          id: 'AA:BB:CC:DD:EE:1$i',
+          name: 'Stranger $i',
+          rssi: -60 - i,
+          isStrap: false,
+          near: false,
+        ),
+    ]);
+    controller.choose(controller.devices.first);
+    controller.state.value = FindStrapState.results;
+    await _pump(tester, controller);
+
+    expect(find.text('One strap, nine strangers.'), findsOneWidget);
+    expect(find.text('Helio Strap ..A3F2'), findsOneWidget);
+    expect(find.text('Stranger 2'), findsOneWidget);
+    expect(find.text('Stranger 3'), findsNothing);
+    expect(
+      tester.getBottomLeft(find.text('Scan again')).dy,
+      lessThan(tester.view.physicalSize.height / tester.view.devicePixelRatio),
+    );
+  });
+
   testWidgets('scan failed: says the radio comes first', (tester) async {
     final services = start();
     final controller = services.stagedFindStrap();

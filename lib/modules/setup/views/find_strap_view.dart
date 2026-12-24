@@ -113,6 +113,12 @@ class _FindStrapBody extends StatelessWidget {
   static String _count(int count) =>
       count < _numbers.length ? _numbers[count] : '$count';
 
+  /// Every strap and the three nearest others. Only a strap can be picked, and
+  /// a room full of devices pushed Connect off the screen.
+  Iterable<ScanDevice> get _shown => devices
+      .where((device) => device.isStrap)
+      .followedBy(devices.where((device) => !device.isStrap).take(3));
+
   int get _straps => devices.where((device) => device.isStrap).length;
 
   /// Such as `One strap, two strangers.`, counted from the list.
@@ -180,7 +186,7 @@ class _FindStrapBody extends StatelessWidget {
           ),
         if (results || scanningAgain)
           _DeviceList(
-            devices: devices,
+            devices: _shown,
             gap: results ? TdSize.sp2 : 0,
             selectedId: selectedId,
             onChoose: onChoose,
@@ -224,7 +230,7 @@ class _DeviceList extends StatelessWidget {
     required this.onChoose,
   });
 
-  final List<ScanDevice> devices;
+  final Iterable<ScanDevice> devices;
   final double gap;
   final String? selectedId;
   final ValueChanged<ScanDevice> onChoose;
