@@ -114,6 +114,7 @@ class WorkoutLoadInfoSheet extends StatelessWidget {
                     SizedBox(
                       height: TdSize.sp8,
                       child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         spacing: TdSize.sp3,
                         children: [
                           for (var index = 0; index < _scaleSegments; index++)

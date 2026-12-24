@@ -297,6 +297,7 @@ class HrZonesScale extends StatelessWidget {
                 child: SizedBox(
                   height: 14,
                   child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       for (var i = 0; i < 5; i++)
                         Expanded(
