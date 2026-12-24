@@ -382,10 +382,11 @@ void main() {
       expect(controller.mindSeriesFailed, isTrue);
     });
 
-    test('a non-mind workout never reads the series', () async {
-      final harness = WorkoutSummaryHarness();
-      await _loaded(harness);
-      verifyNever(() => harness.readSeries.fetchHeartRateForDay(any()));
+    test('every served workout keeps the heart rate of its window', () async {
+      final controller = await _loaded(
+        WorkoutSummaryHarness(samples: mindSamples()),
+      );
+      expect([for (final sample in controller.samples) sample.bpm], [78, 59, 62, 95]);
     });
   });
 

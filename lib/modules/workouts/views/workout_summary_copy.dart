@@ -85,6 +85,17 @@ abstract final class WorkoutSummaryCopy {
 
   static const String heartRate = 'HEART RATE';
   static const String minimum = 'Min';
+
+  static String minMax(int low, int? high) =>
+      high == null ? '$minimum $low' : '$minimum $low${separator}Max $high';
+
+  static String zoneDetail(String range, int percent) =>
+      '$range bpm$separator$percent%';
+
+  static String chartLabel(String caption, int bpm) => '$caption $bpm';
+  static const String chartMin = 'MIN';
+  static const String chartAvg = 'AVG';
+  static const String chartMax = 'MAX';
   static const String start = 'START';
   static const String mindfulThisWeek = 'MINDFUL THIS WEEK';
   static const String thisWeek = 'THIS WEEK';

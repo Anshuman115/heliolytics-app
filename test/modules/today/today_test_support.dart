@@ -171,6 +171,7 @@ SleepDay defaultSleep() => SleepDay(
 
 List<ActivityMetric> defaultActivities() => [
   ActivityMetric(
+    id: 'w1796000001',
     kind: ActivityKind.workout,
     dayKey: todayKey,
     startedAt: _ist(30, 18, 5),
@@ -183,6 +184,7 @@ List<ActivityMetric> defaultActivities() => [
     maxHr: 128,
   ),
   ActivityMetric(
+    id: 'w1796000002',
     kind: ActivityKind.workout,
     dayKey: todayKey,
     startedAt: _ist(30, 7, 10),
@@ -702,6 +704,7 @@ ActivityMetric _openPencilActivity({
   required int minutes,
   double? metres,
 }) => ActivityMetric(
+  id: 'w1796000003',
   kind: ActivityKind.workout,
   dayKey: todayKey,
   startedAt: _ist(30, hour, minute),

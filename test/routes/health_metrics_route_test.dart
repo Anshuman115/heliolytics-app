@@ -54,7 +54,6 @@ import 'package:heliolytics/modules/health_metrics/views/steps_view.dart';
 import 'package:heliolytics/modules/health_metrics/views/distance_view.dart';
 import 'package:heliolytics/modules/health_metrics/views/vo2_max_view.dart';
 import 'package:heliolytics/modules/health_metrics/views/your_normal_view.dart';
-import 'package:heliolytics/modules/activity/views/activity_view.dart';
 import 'package:heliolytics/routes/app_pages.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
@@ -368,9 +367,12 @@ void main() {
                 page.name == Routes.healthYourNormal ||
                 page.name == Routes.healthVo2Max ||
                 page.name == Routes.healthDistance ||
-                page.name == Routes.activityDayPattern ||
                 page.name == Routes.healthRecoveryContributors ||
                 page.name == Routes.healthNightVitals,
+          ),
+          GetPage<void>(
+            name: Routes.workoutSummaryPattern,
+            page: () => const Text('summary stub'),
           ),
         ],
       ),
@@ -531,6 +533,6 @@ void main() {
     await tester.tap(find.text('Outdoor Running'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(ActivityView), findsOneWidget);
+    expect(Get.currentRoute, Routes.workoutSummary('act_01J'));
   });
 }

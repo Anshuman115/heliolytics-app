@@ -31,8 +31,6 @@ import 'package:heliolytics/modules/diagnostics/bindings/diagnostics_binding.dar
 import 'package:heliolytics/modules/diagnostics/bindings/logs_binding.dart';
 import 'package:heliolytics/modules/diagnostics/views/diagnostics_view.dart';
 import 'package:heliolytics/modules/diagnostics/views/logs_view.dart';
-import 'package:heliolytics/modules/activity/bindings/activity_binding.dart';
-import 'package:heliolytics/modules/activity/views/activity_view.dart';
 import 'package:heliolytics/modules/day/bindings/day_binding.dart';
 import 'package:heliolytics/modules/day/views/day_view.dart';
 import 'package:heliolytics/modules/body/bindings/body_binding.dart';
@@ -360,11 +358,6 @@ abstract final class AppPages {
       binding: RecoveryBinding(),
     ),
     _page(Routes.dayPattern, () => const DayView(), binding: DayBinding()),
-    _page(
-      Routes.activityDayPattern,
-      () => const ActivityView(),
-      binding: ActivityBinding(),
-    ),
     _page(
       Routes.workoutSummaryLocalPattern,
       () => const WorkoutSummaryView(),

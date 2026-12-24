@@ -237,9 +237,7 @@ abstract final class Routes {
   static String liveFor(SportFamily family) =>
       family == SportFamily.distance ? workoutLive : workoutLiveModes;
 
-  static const dayPattern = '/day/:$dayKeyParam';
-  static const activityDayPattern = '/activity-day/:$dayKeyParam';
-  static const recoveryPattern = '/recovery/:$dayKeyParam';
+  static const dayPattern = '/day/:$dayKeyParam';  static const recoveryPattern = '/recovery/:$dayKeyParam';
   static const bodyPattern = '/body/:$dayKeyParam';
   static const stressPattern = '/stress/:$dayKeyParam';
   static const nightPattern = '/night/:$dayKeyParam';
@@ -297,9 +295,7 @@ abstract final class Routes {
   static String editTodayFor(String dayKey) =>
       '$editToday?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
 
-  static String day(String dayKey) => '/day/$dayKey';
-  static String activityDay(String dayKey) => '/activity-day/$dayKey';
-  static String recovery(String dayKey) => '/recovery/$dayKey';
+  static String day(String dayKey) => '/day/$dayKey';  static String recovery(String dayKey) => '/recovery/$dayKey';
   static String body(String dayKey) => '/body/$dayKey';
   static String stress(String dayKey) => '/stress/$dayKey';
   static String steps(String dayKey) =>

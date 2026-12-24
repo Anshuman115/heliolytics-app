@@ -6,6 +6,7 @@ import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/ist_time.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
+import 'package:heliolytics/core/utils/hr_zones.dart';
 import 'package:heliolytics/core/route/route_geometry.dart';
 import 'package:heliolytics/core/utils/activity_origin.dart';
 import 'package:heliolytics/core/utils/sport_display.dart';
@@ -20,6 +21,7 @@ import 'package:heliolytics/data/models/sport.dart';
 import 'package:heliolytics/data/models/workout_session.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/health/activities_service.dart';
+import 'package:heliolytics/data/services/health/hr_zones_service.dart';
 import 'package:heliolytics/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/health/recovery_time_summary_service.dart';
@@ -74,6 +76,7 @@ class WorkoutSummaryController extends GetxController {
     required MetricSeriesService series,
     required RecoveryTimeSummaryService recovery,
     required ConnectivityState connectivity,
+    required HrZonesService hrZones,
     DateTime Function()? now,
   }) : _recorder = recorder,
        _serverId = localClientId == null ? id : null,
@@ -82,6 +85,7 @@ class WorkoutSummaryController extends GetxController {
        _series = series,
        _recovery = recovery,
        _connectivity = connectivity,
+       _hrZones = hrZones,
        _now = now ?? DateTime.now;
 
   /// The server activity id the page was opened for; empty when the page was
@@ -98,6 +102,7 @@ class WorkoutSummaryController extends GetxController {
   final MetricSeriesService _series;
   final RecoveryTimeSummaryService _recovery;
   final ConnectivityState _connectivity;
+  final HrZonesService _hrZones;
   final DateTime Function() _now;
 
   /// The server id the summary reads. Null while the page shows the phone's
@@ -149,8 +154,9 @@ class WorkoutSummaryController extends GetxController {
       deletedToast.value && !_deleteUndoUsed && !_deleteUndoing.value;
 
   ActivityDetail? _lastGood;
-  List<HeartRateSample> _mindSamples = const [];
-  bool _mindSamplesFailed = false;
+  /// The heart rate inside the workout's span, for the charts.
+  final RxList<HeartRateSample> samples = <HeartRateSample>[].obs;
+  bool _samplesFailed = false;
   int _generation = 0;
   StreamSubscription<String>? _activityChanges;
   Worker? _landedWorker;
@@ -174,6 +180,7 @@ class WorkoutSummaryController extends GetxController {
       if (_deleteRouteOpen.value || deletedToast.value) return;
       unawaited(load());
     });
+    if (_hrZones.current.value == null) unawaited(_hrZones.resolve());
     unawaited(load());
   }
 
@@ -185,10 +192,9 @@ class WorkoutSummaryController extends GetxController {
     super.onClose();
   }
 
-  /// Reads the workout detail and, in parallel, the day's hand notes. A mind
-  /// workout also reads the day heart rate series for its window. A failed
-  /// note read leaves the notes null; a failed series read leaves the mind
-  /// heart rate values null; neither fails the screen. A failed detail read
+  /// Reads the workout detail and, in parallel, the day's hand notes and the
+  /// heart rate series of the workout's window. A failed note or series read
+  /// leaves those values empty; neither fails the screen. A failed detail read
   /// keeps the last good detail, so Retry and the offline state still have
   /// something to show. While the page holds the phone's copy the read comes
   /// from the recorder or its storage instead of the server.
@@ -200,8 +206,8 @@ class WorkoutSummaryController extends GetxController {
     recoverySummary.value = null;
     route.value = null;
     routeFailed.value = false;
-    _mindSamples = const [];
-    _mindSamplesFailed = false;
+    samples.clear();
+    _samplesFailed = false;
 
     final serverId = _serverId ??= _landedServerId;
     if (serverId == null) {
@@ -263,9 +269,7 @@ class WorkoutSummaryController extends GetxController {
     status.value = LoadStatus.ready;
 
     final notesLoad = _loadNotes(loaded.dayKey, generation);
-    final seriesLoad = _isMind(loaded)
-        ? _loadMindSamples(loaded, generation)
-        : Future<void>.value();
+    final seriesLoad = _loadSamples(loaded, generation);
     final recoveryLoad = _loadRecovery(loaded.dayKey, generation);
     final routeLoad = sportFamily == SportFamily.distance
         ? _loadRoute(loaded.id ?? _serverId!, generation)
@@ -343,7 +347,7 @@ class WorkoutSummaryController extends GetxController {
         end: loaded.endedAt,
         recordedStart: loaded.originalStart,
         recordedEnd: loaded.originalEnd,
-        samples: _mindSamples,
+        samples: samples.toList(),
       ),
     );
   }
@@ -644,20 +648,58 @@ class WorkoutSummaryController extends GetxController {
   ActivityMindfulWeek? get mindfulWeek => detail.value?.mindfulWeek;
 
   /// Heart rate at the start of a mind workout, from the series window.
-  int? get hrStart => _mindSamples.isEmpty ? null : _mindSamples.first.bpm;
+  int? get hrStart => samples.isEmpty ? null : samples.first.bpm;
 
   /// Heart rate at the end of a mind workout, from the series window.
-  int? get hrEnd => _mindSamples.isEmpty ? null : _mindSamples.last.bpm;
+  int? get hrEnd => samples.isEmpty ? null : samples.last.bpm;
 
-  /// Lowest heart rate inside a mind workout: from the series window, else
-  /// the one served with the workout.
+  /// Lowest heart rate inside the workout: from the series window, else the
+  /// one served with the workout.
   int? get hrMin {
-    if (_mindSamples.isEmpty) return detail.value?.minHr;
-    var lowest = _mindSamples.first.bpm;
-    for (final sample in _mindSamples) {
+    if (samples.isEmpty) return detail.value?.minHr;
+    var lowest = samples.first.bpm;
+    for (final sample in samples) {
       if (sample.bpm < lowest) lowest = sample.bpm;
     }
     return lowest;
+  }
+
+  // --- Heart rate and zones ------------------------------------------------
+
+  /// The min under the heart rate chart: the served one, else the window's.
+  int? get minHr => detail.value?.minHr ?? hrMin;
+
+  /// The chart's bpm axis, from the workout's min and max; null scales the
+  /// line to its own samples.
+  (double, double)? get chartBounds {
+    final low = minHr;
+    final high = maxHr;
+    if (low == null || high == null || high <= low) return null;
+    return (low.toDouble(), high.toDouble());
+  }
+
+  /// The bpm range of [zone] under the personal profile; 0 is below zone 1.
+  String zoneRange(int zone) {
+    final model =
+        _hrZones.current.value?.model ??
+        const HrZoneModel(maxHr: defaultMaxHrFallback);
+    if (zone <= 0) return '<${model.startBpm(1)}';
+    if (zone >= 5) return '${model.startBpm(5)}+';
+    return '${model.startBpm(zone)}\u2013${model.startBpm(zone + 1) - 1}';
+  }
+
+  /// Opens the heart-rate zones, then reads the page again with them.
+  Future<void> openZones() async {
+    await Get.toNamed<void>(Routes.hrZones);
+    await load();
+  }
+
+  /// The server's line for this workout, or null when it sent none.
+  String? get workoutNote {
+    final workoutId = detail.value?.id;
+    return workoutId == null
+        ? null
+        : dayNotes.value?.text('day-details.activity.$workoutId');
   }
 
   // --- Time to recover -----------------------------------------------------
@@ -691,7 +733,7 @@ class WorkoutSummaryController extends GetxController {
     }
   }
 
-  Future<void> _loadMindSamples(ActivityDetail loaded, int generation) async {
+  Future<void> _loadSamples(ActivityDetail loaded, int generation) async {
     try {
       final all = await _series.fetchHeartRateForDay(loaded.dayKey);
       if (generation != _generation) return;
@@ -702,8 +744,8 @@ class WorkoutSummaryController extends GetxController {
             sample,
       ];
       // The strap's minutes arrive with its next sync.
-      _mindSamples = served.isEmpty ? _phoneSamples() : served;
-      _mindSamplesFailed = false;
+      samples.assignAll(served.isEmpty ? _phoneSamples() : served);
+      _samplesFailed = false;
     } catch (error) {
       if (generation != _generation) return;
       AppLogger.instance.log(
@@ -711,8 +753,8 @@ class WorkoutSummaryController extends GetxController {
         tag: 'workouts',
         error: error,
       );
-      _mindSamples = const [];
-      _mindSamplesFailed = true;
+      samples.clear();
+      _samplesFailed = true;
     }
   }
 
@@ -741,7 +783,7 @@ class WorkoutSummaryController extends GetxController {
   );
 
   /// True when the mind heart rate read failed.
-  bool get mindSeriesFailed => _mindSamplesFailed;
+  bool get mindSeriesFailed => _samplesFailed;
 
   /// The injected clock, for the view's now based values.
   DateTime get now => _now();
@@ -780,7 +822,7 @@ class WorkoutSummaryController extends GetxController {
     }
     final local = _localDetail(recording);
     _localCopy = true;
-    if (_isMind(local)) _mindSamples = _phoneSamples();
+    samples.assignAll(_phoneSamples());
     detail.value = local;
     status.value = LoadStatus.ready;
     await _loadNotes(local.dayKey, generation);

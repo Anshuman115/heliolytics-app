@@ -191,7 +191,7 @@ void main() {
     expect(find.text('HEART SETTLED'), findsOneWidget);
     expect(find.text('\u221216'), findsOneWidget);
     expect(find.text('78 \u2192 62 bpm'), findsOneWidget);
-    expect(find.text('Min 59'), findsOneWidget);
+    expect(find.textContaining('Min 59'), findsOneWidget);
     expect(find.text('MINDFUL THIS WEEK'), findsOneWidget);
     expect(find.text('3 of 4'), findsOneWidget);
     expect(find.text('settled well'), findsOneWidget);
@@ -297,6 +297,8 @@ void main() {
   ) async {
     await _pump(tester, WorkoutSummaryScene.run());
 
+    await tester.ensureVisible(find.byIcon(TdIcons.info).last);
+    await tester.pumpAndSettle();
     await tester.tap(find.byIcon(TdIcons.info).last);
     await tester.pumpAndSettle();
 

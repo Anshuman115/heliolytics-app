@@ -98,7 +98,10 @@ final List<GetPage<void>> _routeTargets = [
   GetPage<void>(name: Routes.bodyPattern, page: () => const SizedBox()),
   GetPage<void>(name: Routes.stressPattern, page: () => const SizedBox()),
   GetPage<void>(name: Routes.nightPattern, page: () => const SizedBox()),
-  GetPage<void>(name: Routes.activityDayPattern, page: () => const SizedBox()),
+  GetPage<void>(
+    name: Routes.workoutSummaryPattern,
+    page: () => const SizedBox(),
+  ),
   GetPage<void>(name: Routes.healthSteps, page: () => const SizedBox()),
   GetPage<void>(name: Routes.sleepDeleted, page: () => const SizedBox()),
   GetPage<void>(name: Routes.sleepPlan, page: () => const Text('plan page')),
@@ -1141,20 +1144,7 @@ void main() {
     expect(Get.currentRoute, Routes.stress(todayKey));
   });
 
-  testWidgets('an activity row opens the page for the shown day', (
-    tester,
-  ) async {
-    await _pumpRouted(tester, openPencilGoodMorning());
-
-    await tester.ensureVisible(find.byType(TodayActivityRow).first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byType(TodayActivityRow).first);
-    await tester.pumpAndSettle();
-
-    expect(Get.currentRoute, Routes.activityDay(todayKey));
-  });
-
-  testWidgets('an activity row opens the page on that row\'s activity', (
+  testWidgets('an activity row opens the summary of that workout', (
     tester,
   ) async {
     await _pumpRouted(tester, openPencilGoodMorning());
@@ -1167,7 +1157,7 @@ void main() {
     await tester.tap(rows.last);
     await tester.pumpAndSettle();
 
-    expect(Get.arguments, same(tapped));
+    expect(Get.currentRoute, Routes.workoutSummary(tapped.id!));
   });
 
   testWidgets('pinned cards come first and hidden cards stay away', (

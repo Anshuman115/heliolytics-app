@@ -27,6 +27,7 @@ class WorkoutSummaryView extends GetView<WorkoutSummaryController> {
       // Reading the note here keeps the handwritten line tracked when the
       // day notes answer after the detail.
       final note = controller.note;
+      final workoutNote = controller.workoutNote;
       // The sheets sit outside TdScreen's Scaffold: the Material gives their text the theme's style instead of the debug underline.
       final page = Material(
         type: MaterialType.transparency,
@@ -43,6 +44,8 @@ class WorkoutSummaryView extends GetView<WorkoutSummaryController> {
                     onBack: _back,
                     onEdit: controller.openEdit,
                     showEdit:
+                        state == WorkoutSummaryState.run ||
+                        state == WorkoutSummaryState.hiitRounds ||
                         state == WorkoutSummaryState.strength ||
                         state == WorkoutSummaryState.mind ||
                         state == WorkoutSummaryState.noHrReadings,
@@ -56,6 +59,7 @@ class WorkoutSummaryView extends GetView<WorkoutSummaryController> {
                       controller: controller,
                       state: state,
                       note: note,
+                      workoutNote: workoutNote,
                     ),
                 ],
               ),

@@ -110,11 +110,11 @@ class TodayView extends GetView<TodayController> {
   void _openSteps() =>
       Get.toNamed<void>(Routes.steps(controller.displayedDayKey));
 
-  /// The activity page for the day on screen, on the tapped [activity].
-  void _openActivityDay(ActivityMetric activity) => Get.toNamed<void>(
-    Routes.activityDay(controller.displayedDayKey),
-    arguments: activity,
-  );
+  /// The summary of the tapped [activity].
+  void _openWorkout(ActivityMetric activity) {
+    final id = activity.id;
+    if (id != null) Get.toNamed<void>(Routes.workoutSummary(id));
+  }
 
   /// Add on an empty day: today starts a workout, a past day adds one to
   /// that day.
@@ -905,7 +905,7 @@ class TodayView extends GetView<TodayController> {
         TodayEveningDayCard(
           controller: controller,
           onAdd: _addActivity,
-          onActivityTap: _openActivityDay,
+          onActivityTap: _openWorkout,
         ),
         if (controller.showsYourWeek)
           YourWeekCard(
@@ -1019,7 +1019,7 @@ class TodayView extends GetView<TodayController> {
                 showEdit: !editing,
                 onEdit: onEdit,
                 onAdd: editing ? null : _addActivity,
-                onActivityTap: _openActivityDay,
+                onActivityTap: _openWorkout,
               ),
             },
       if (!editing)

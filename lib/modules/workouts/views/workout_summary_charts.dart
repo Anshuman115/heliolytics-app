@@ -121,8 +121,8 @@ class WorkoutSplitBars extends StatelessWidget {
     final slowest = splits.reduce((a, b) => a > b ? a : b);
     final fastest = splits.reduce((a, b) => a < b ? a : b);
     final spread = slowest - fastest;
-    return SizedBox(
-      height: 100,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 100),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -307,8 +307,8 @@ class WorkoutRoundBars extends StatelessWidget {
     final high = rounds.reduce((a, b) => a > b ? a : b);
     final spread = high - low;
     final hardest = rounds.indexOf(high);
-    return SizedBox(
-      height: 112,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 112),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -601,8 +601,8 @@ class WorkoutPlaceholder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return SizedBox(
-      height: 55,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 55),
       child: DottedBorder(
         options: RoundedRectDottedBorderOptions(
           radius: const Radius.circular(TdSize.rXl),

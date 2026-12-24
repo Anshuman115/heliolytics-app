@@ -569,10 +569,11 @@ class DayController extends GetxController {
 
   void openStrainSheet() => strainSheetOpen.value = true;
 
-  /// Opens the activity page for the row at [index].
+  /// Opens the summary of the workout at [index].
   void openActivityAt(int index) {
     if (index < 0 || index >= activities.length) return;
-    Get.toNamed<void>(Routes.activityDay(dayKey), arguments: activities[index]);
+    final id = activities[index].id;
+    if (id != null) Get.toNamed<void>(Routes.workoutSummary(id));
   }
 
   /// Opens the suggested editor for [row], carrying the day's already-read

@@ -436,6 +436,7 @@ class WorkoutSummaryHarness {
         series: readSeries,
         recovery: readRecovery,
         connectivity: connectivity,
+        hrZones: resolvedHrZones(),
         now: workoutSummaryNow,
       );
 }

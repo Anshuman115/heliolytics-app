@@ -6,7 +6,6 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
-import 'package:heliolytics/data/models/activity_metric.dart';
 import 'package:heliolytics/data/models/edit_workout_request.dart';
 import 'package:heliolytics/modules/day/views/day_activities_card.dart';
 import 'package:heliolytics/modules/day/views/day_view.dart';
@@ -82,11 +81,8 @@ Future<void> _pumpRouted(WidgetTester tester, DayViewFixture fixture) async {
           },
         ),
         GetPage<void>(
-          name: Routes.activityDayPattern,
-          page: () => Text(
-            'activity ${Get.parameters[Routes.dayKeyParam]} '
-            '${(Get.arguments as ActivityMetric).title}',
-          ),
+          name: Routes.workoutSummaryPattern,
+          page: () => Text('workout ${Get.parameters[Routes.idParam]}'),
         ),
       ],
     ),
@@ -341,14 +337,14 @@ void main() {
     expect(find.text('goals stub'), findsOneWidget);
   });
 
-  testWidgets('an activity row opens its activity page', (tester) async {
+  testWidgets('an activity row opens its workout summary', (tester) async {
     await _pumpRouted(tester, DayViewFixture()..loaded());
 
     await tester.tap(find.text('Outdoor Running'));
     await tester.pumpAndSettle();
 
-    expect(Get.currentRoute, Routes.activityDay(dayToday));
-    expect(find.text('activity $dayToday Outdoor Running'), findsOneWidget);
+    expect(find.textContaining('workout '), findsOneWidget);
+    expect(Get.currentRoute, startsWith('/workouts/summary/'));
   });
 
   testWidgets('the count leaves room for All', (tester) async {
