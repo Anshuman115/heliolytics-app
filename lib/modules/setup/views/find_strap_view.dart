@@ -236,6 +236,7 @@ class _DeviceList extends StatelessWidget {
       children: [
         for (final device in devices)
           TdTap(
+            selected: device.id == selectedId,
             onTap: device.isStrap ? () => onChoose(device) : null,
             child: _DeviceRow(
               device: device,

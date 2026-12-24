@@ -86,6 +86,7 @@ class _RecentChip extends StatelessWidget {
     final labelColor = chosen ? colors.onac : colors.ink;
     final pinColor = chosen ? colors.onac : colors.mut;
     return TdTap(
+      selected: chosen,
       onTap: () => controller.select(item.sport),
       child: Container(
         height: 33,

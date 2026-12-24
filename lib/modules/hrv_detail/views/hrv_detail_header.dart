@@ -121,6 +121,7 @@ class _Day extends StatelessWidget {
     final colors = context.td;
     final date = dayKeyToDate(dayKey);
     return TdTap(
+      selected: selected,
       onTap: onTap,
       child: Column(
         spacing: TdSize.sp4,

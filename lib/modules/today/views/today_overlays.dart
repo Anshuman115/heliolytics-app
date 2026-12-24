@@ -203,6 +203,7 @@ class _DayCell extends StatelessWidget {
       ),
     );
     return TdTap(
+      selected: selected,
       onTap: future ? null : () => controller.selectDay(dayKey),
       child: Center(
         child: selected

@@ -308,6 +308,7 @@ class _AlarmPicker extends StatelessWidget {
           for (final alarm in controller.alarms)
             TdTap(
               key: ValueKey<String>('wake-alarm-${alarm.index}'),
+              selected: alarm.index == selected.index,
               onTap: () => controller.select(alarm),
               child: SizedBox(
                 height: 36,

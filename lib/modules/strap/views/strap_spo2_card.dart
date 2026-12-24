@@ -93,6 +93,7 @@ class StrapSpo2Card extends StatelessWidget {
                   )
                 else
                   TdToggle(
+                    label: StrapCopy.allDaySpo2,
                     value: controller.allDayChoice,
                     onChanged: locked ? null : controller.setAllDay,
                   ),
@@ -256,6 +257,7 @@ class _SegmentChoice extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     return TdTap(
+      selected: selected,
       onTap: onTap,
       child: Container(
         alignment: Alignment.center,

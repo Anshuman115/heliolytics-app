@@ -12,12 +12,12 @@ void main() {
   componentGolden('td_toggle', {
     for (final value in [true, false])
       (value ? 'on' : 'off'): () =>
-          TdToggle(value: value, onChanged: (_) {}),
+          TdToggle(label: 'Sync', value: value, onChanged: (_) {}),
   });
 
   openPencilCaptureTests('toggle', {
-    'state-on': () => TdToggle(value: true, onChanged: (_) {}),
-    'state-off': () => TdToggle(value: false, onChanged: (_) {}),
+    'state-on': () => TdToggle(label: 'Sync', value: true, onChanged: (_) {}),
+    'state-off': () => TdToggle(label: 'Sync', value: false, onChanged: (_) {}),
   });
 
   testWidgets('TdToggle tap reports the flipped value', (tester) async {
@@ -27,7 +27,11 @@ void main() {
         home: themed(
           TdMode.light,
           TdDayState.on,
-          TdToggle(value: false, onChanged: (value) => reported = value),
+          TdToggle(
+            label: 'Sync',
+            value: false,
+            onChanged: (value) => reported = value,
+          ),
         ),
       ),
     );
@@ -42,11 +46,35 @@ void main() {
         home: themed(
           TdMode.light,
           TdDayState.on,
-          TdToggle(value: true, onChanged: (value) => reported = value),
+          TdToggle(
+            label: 'Sync',
+            value: true,
+            onChanged: (value) => reported = value,
+          ),
         ),
       ),
     );
     await tester.tap(find.byType(TdToggle));
     expect(reported, isFalse);
+  });
+
+  testWidgets('TdToggle says its name and whether it is on', (tester) async {
+    final semantics = tester.ensureSemantics();
+    for (final value in [true, false]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: themed(
+            TdMode.light,
+            TdDayState.on,
+            TdToggle(label: 'Sync', value: value, onChanged: (_) {}),
+          ),
+        ),
+      );
+      expect(
+        tester.getSemantics(find.byType(TdToggle)),
+        isSemantics(label: 'Sync', isToggled: value, hasTapAction: true),
+      );
+    }
+    semantics.dispose();
   });
 }

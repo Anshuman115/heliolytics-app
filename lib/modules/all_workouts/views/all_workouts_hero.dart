@@ -108,6 +108,7 @@ class AllWorkoutsFilters extends StatelessWidget {
             TdPill(
               label: option.label,
               tone: option == selected ? PillTone.ink : PillTone.well,
+              selected: option == selected,
               fillColor: option == selected ? null : colors.card,
               labelColor: option == selected ? colors.bg : colors.ink,
               onTap: () => unawaited(controller.selectFilter(option)),

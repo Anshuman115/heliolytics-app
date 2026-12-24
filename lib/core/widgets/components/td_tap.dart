@@ -12,6 +12,7 @@ class TdTap extends StatefulWidget {
     required this.onTap,
     required this.child,
     this.label,
+    this.selected,
     this.behavior = HitTestBehavior.opaque,
   });
 
@@ -22,6 +23,9 @@ class TdTap extends StatefulWidget {
 
   /// What a screen reader says, for a target that draws no text.
   final String? label;
+
+  /// Whether this choice is the chosen one; null for a target that is no choice.
+  final bool? selected;
 
   final HitTestBehavior behavior;
   final Widget child;
@@ -89,6 +93,9 @@ class _TdTapState extends State<TdTap> with SingleTickerProviderStateMixin {
     return _TapArea(
       enabled: onTap != null,
       child: Semantics(
+        // A choice with no tap still needs its own node to carry its state.
+        container: widget.selected != null,
+        selected: widget.selected,
         button: onTap != null ? true : null,
         label: widget.label,
         child: Listener(

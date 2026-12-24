@@ -582,6 +582,7 @@ class _AlarmRow extends StatelessWidget {
                 ),
               ),
               TdToggle(
+                label: slot.time,
                 value: slot.enabled,
                 onChanged: enabled && onToggle != null
                     ? (_) => onToggle!()
@@ -768,6 +769,7 @@ class _EditSheetState extends State<_EditSheet> {
         children: [
           Positioned.fill(
             child: GestureDetector(
+              excludeFromSemantics: true,
               behavior: HitTestBehavior.opaque,
               onTap: saving ? null : controller.closeAlarm,
               child: ColoredBox(color: colors.ink.withValues(alpha: 0.45)),
@@ -879,6 +881,7 @@ class _EditSheetState extends State<_EditSheet> {
                     children: [
                       for (var index = 0; index < 7; index++)
                         TdTap(
+                          selected: _days[index],
                           onTap: saving
                               ? null
                               : () => _edit(
@@ -1076,6 +1079,7 @@ class _DeleteAllDialog extends StatelessWidget {
       children: [
         Positioned.fill(
           child: GestureDetector(
+            excludeFromSemantics: true,
             behavior: HitTestBehavior.opaque,
             onTap: controller.cancelDeleteAll,
             child: ColoredBox(color: colors.ink.withValues(alpha: 0.45)),

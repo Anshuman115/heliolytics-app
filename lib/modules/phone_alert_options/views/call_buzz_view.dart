@@ -209,6 +209,7 @@ class _IncomingCard extends StatelessWidget {
               ),
               Obx(
                 () => TdToggle(
+                  label: PhoneAlertOptionsCopy.incomingCalls,
                   value: controller.forwardCalls,
                   onChanged:
                       controller.forwardCallsReady &&
@@ -297,6 +298,7 @@ class _StyleCard extends StatelessWidget {
   }) {
     final colors = context.td;
     return TdTap(
+      selected: selected,
       onTap: onTap,
       child: Container(
         height: 28,
@@ -388,6 +390,7 @@ class _LengthRow extends StatelessWidget {
       CallBuzzLength.untilAnswered => 70.0,
     };
     return TdTap(
+      selected: selected,
       onTap: onTap,
       child: SizedBox(
         height: 46,

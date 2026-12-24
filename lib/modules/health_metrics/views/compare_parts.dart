@@ -352,6 +352,7 @@ class _ComparePickerSheetState extends State<ComparePickerSheet> {
       children: [
         Positioned.fill(
           child: GestureDetector(
+            excludeFromSemantics: true,
             behavior: HitTestBehavior.opaque,
             onTap: controller.closePicker,
             child: ColoredBox(color: td.ink.withValues(alpha: 0.45)),
@@ -543,6 +544,7 @@ class _PickerRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final td = context.td;
     return TdTap(
+      selected: picked,
       onTap: onTap,
       child: Container(
         height: 44,

@@ -688,6 +688,7 @@ class _OffBodySetting extends StatelessWidget {
             ),
           ),
           TdToggle(
+            label: StrapWearCopy.offBodyReminder,
             value: controller.reminderEnabled ?? false,
             onChanged: controller.reminderSaving.value
                 ? null

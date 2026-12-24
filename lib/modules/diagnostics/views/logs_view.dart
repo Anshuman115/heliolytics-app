@@ -308,6 +308,7 @@ class _Filters extends StatelessWidget {
             TdPill(
               label: LogsCopy.filterLabel(chip),
               tone: chip == current ? PillTone.accent : PillTone.well,
+              selected: chip == current,
               size: PillSize.regular,
               labelColor: chip == current ? null : colors.ink,
               onTap: chip == current ? null : () => controller.setFilter(chip),

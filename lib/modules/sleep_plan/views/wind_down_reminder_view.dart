@@ -288,6 +288,7 @@ class _BuzzCard extends StatelessWidget {
             height: blocked ? 51 : 50,
             pill: blocked ? WindDownCopy.blocked : null,
             toggle: TdToggle(
+              label: WindDownCopy.phone,
               value: controller.phoneBuzzOn,
               onChanged: blocked ? null : controller.setPhoneBuzz,
             ),
@@ -299,6 +300,7 @@ class _BuzzCard extends StatelessWidget {
             height: noStrap ? 51 : 50,
             pill: noStrap ? WindDownCopy.noStrap : null,
             toggle: TdToggle(
+              label: WindDownCopy.strap,
               value: controller.strapBuzzOn,
               onChanged: noStrap ? null : controller.setStrapBuzz,
             ),
@@ -461,6 +463,7 @@ class _LeadCard extends StatelessWidget {
                 for (final lead in controller.leadOptionsMin)
                   Expanded(
                     child: TdTap(
+                      selected: lead == selected,
                       onTap: controller.canSetLead
                           ? () => controller.setLeadMin(lead)
                           : null,

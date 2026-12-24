@@ -232,7 +232,11 @@ class _QuietCard extends StatelessWidget {
                 ),
               ),
               const Spacer(),
-              TdToggle(value: on, onChanged: controller.setQuietOn),
+              TdToggle(
+                label: PhoneAlertOptionsCopy.quietHours,
+                value: on,
+                onChanged: controller.setQuietOn,
+              ),
             ],
           ),
           Opacity(
@@ -484,7 +488,11 @@ class _CallsCard extends StatelessWidget {
                 ],
               ),
             ),
-            TdToggle(value: callsToo, onChanged: controller.setCallsToo),
+            TdToggle(
+              label: PhoneAlertOptionsCopy.callsToo,
+              value: callsToo,
+              onChanged: controller.setCallsToo,
+            ),
           ],
         ),
       ),

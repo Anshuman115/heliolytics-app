@@ -44,6 +44,7 @@ class GoalsView extends GetView<GoalsController> {
               else ...[
                 Positioned.fill(
                   child: GestureDetector(
+                    excludeFromSemantics: true,
                     behavior: HitTestBehavior.opaque,
                     onTap: saving ? null : _cancel,
                     child: ColoredBox(

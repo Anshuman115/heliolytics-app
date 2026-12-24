@@ -356,6 +356,7 @@ class _LinkCard extends StatelessWidget {
                 ),
               ),
               TdToggle(
+                label: StrapActionsCopy.backgroundLink,
                 value: false,
                 onChanged: (on) =>
                     unawaited(controller.setBackgroundLinked(on)),
@@ -446,6 +447,7 @@ class _ActionsCard extends StatelessWidget {
               first: true,
               enabled: linkEnabled,
               trailing: TdToggle(
+                label: StrapActionsCopy.backgroundLink,
                 value: supported && linked,
                 onChanged: linkEnabled
                     ? (on) => unawaited(controller.setBackgroundLinked(on))
@@ -621,6 +623,7 @@ class _Dialog extends StatelessWidget {
       children: [
         Positioned.fill(
           child: GestureDetector(
+            excludeFromSemantics: true,
             behavior: HitTestBehavior.opaque,
             onTap: controller.closeDialog,
             child: ColoredBox(color: colors.ink.withValues(alpha: 0.45)),

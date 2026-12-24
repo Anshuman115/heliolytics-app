@@ -557,6 +557,7 @@ class _ForwardingCard extends StatelessWidget {
                 ),
               ),
               TdToggle(
+                label: BandAlertsCopy.forwardCalls,
                 value: controller.forwardCalls,
                 onChanged: controller.setForwardCalls,
               ),
@@ -757,6 +758,7 @@ class _AllowedAppsCard extends StatelessWidget {
               label: BandAlertsCopy.callsOnly,
               icon: TdIcons.check,
               size: PillSize.action,
+              selected: controller.callsOnly,
               onTap: () => controller.setCallsOnly(!controller.callsOnly),
             ),
           ),

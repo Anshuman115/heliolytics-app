@@ -952,6 +952,7 @@ class _SheetFrame extends StatelessWidget {
         children: [
           Positioned.fill(
             child: GestureDetector(
+              excludeFromSemantics: true,
               behavior: HitTestBehavior.opaque,
               onTap: onScrim,
               child: ColoredBox(color: colors.ink.withValues(alpha: 0.45)),

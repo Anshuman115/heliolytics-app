@@ -619,6 +619,7 @@ class _DrainCard extends StatelessWidget {
                 ),
                 const Spacer(),
                 TdToggle(
+                  label: StrapBatteryCopy.allDaySpo2,
                   value: controller.allDayChoice,
                   onChanged: controller.setAllDay,
                 ),
@@ -1038,6 +1039,7 @@ class _Reminder extends StatelessWidget {
             ),
           ),
           TdToggle(
+            label: StrapBatteryCopy.remindAt15,
             value: controller.reminderEnabled ?? false,
             onChanged: controller.setReminder,
           ),

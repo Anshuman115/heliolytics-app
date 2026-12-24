@@ -154,6 +154,7 @@ class _PeriodPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     return TdTap(
+      selected: active,
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(

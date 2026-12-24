@@ -24,6 +24,7 @@ class HabitAgeInfoSheet extends StatelessWidget {
       fit: StackFit.expand,
       children: [
         GestureDetector(
+          excludeFromSemantics: true,
           behavior: HitTestBehavior.opaque,
           onTap: onClose,
           child: ColoredBox(color: td.ink.withValues(alpha: 0.45)),

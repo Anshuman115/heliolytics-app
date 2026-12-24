@@ -111,6 +111,7 @@ class _ResultRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     return TdTap(
+      selected: chosen,
       onTap: () => controller.select(sport),
       child: SizedBox(
         height: 58,

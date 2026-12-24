@@ -670,6 +670,7 @@ class TrendsMetricInfoSheet extends StatelessWidget {
       fit: StackFit.expand,
       children: [
         GestureDetector(
+          excludeFromSemantics: true,
           behavior: HitTestBehavior.opaque,
           onTap: controller.hideInfoSheet,
           child: ColoredBox(color: td.ink.withValues(alpha: 0.45)),

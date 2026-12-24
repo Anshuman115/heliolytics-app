@@ -169,6 +169,7 @@ class StrapAlertSheetLayer extends StatelessWidget {
         children: [
           Positioned.fill(
             child: GestureDetector(
+              excludeFromSemantics: true,
               behavior: HitTestBehavior.opaque,
               onTap: controller.closeSheet,
               child: ColoredBox(color: td.ink.withValues(alpha: 0.45)),

@@ -779,6 +779,7 @@ class _FeedbackFormState extends State<_FeedbackForm> {
                 ),
               ),
               TdToggle(
+                label: HelpCopy.attachLog,
                 value: controller.attachLog.value,
                 onChanged: controller.setAttachLog,
               ),
@@ -805,6 +806,7 @@ class _Segment extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     return TdTap(
+      selected: selected,
       onTap: onTap,
       child: Container(
         height: 38,

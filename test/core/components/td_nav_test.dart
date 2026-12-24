@@ -29,7 +29,10 @@ void main() {
       );
 
       expect(find.bySemanticsLabel('Today'), findsOneWidget);
-      expect(find.bySemanticsLabel('Trends, selected'), findsOneWidget);
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Trends')),
+        isSemantics(isSelected: true),
+      );
       expect(find.bySemanticsLabel('You'), findsOneWidget);
       semantics.dispose();
     });

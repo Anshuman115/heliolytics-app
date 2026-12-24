@@ -239,6 +239,7 @@ class HrvTrendView extends StatelessWidget {
             label: 'RMSSD',
             centered: true,
             tone: measure == HrvMeasure.rmssd ? PillTone.ink : PillTone.well,
+            selected: measure == HrvMeasure.rmssd,
             onTap: measure == HrvMeasure.rmssd
                 ? null
                 : () => controller.selectHrvMeasure(HrvMeasure.rmssd),
@@ -249,6 +250,7 @@ class HrvTrendView extends StatelessWidget {
             label: 'SDNN',
             centered: true,
             tone: measure == HrvMeasure.sdnn ? PillTone.ink : PillTone.well,
+            selected: measure == HrvMeasure.sdnn,
             onTap: measure == HrvMeasure.sdnn
                 ? null
                 : () => controller.selectHrvMeasure(HrvMeasure.sdnn),

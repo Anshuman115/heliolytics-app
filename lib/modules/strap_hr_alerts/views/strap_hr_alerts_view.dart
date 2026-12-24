@@ -711,7 +711,13 @@ class _AlertBlock extends StatelessWidget {
                   ),
                 ),
                 const Spacer(),
-                TdToggle(value: enabled, onChanged: onToggle),
+                TdToggle(
+                  label: high
+                      ? StrapHrAlertsCopy.highAlert
+                      : StrapHrAlertsCopy.lowAlert,
+                  value: enabled,
+                  onChanged: onToggle,
+                ),
               ],
             ),
             Row(
@@ -913,6 +919,7 @@ class _IrregularRhythmCard extends StatelessWidget {
             Opacity(
               opacity: sending ? 0.45 : 1,
               child: TdToggle(
+                label: StrapHrAlertsCopy.irregularRhythm,
                 value: controller.afOn,
                 onChanged: sending
                     ? null
@@ -1069,6 +1076,7 @@ class _IntervalSheet extends StatelessWidget {
         children: [
           Positioned.fill(
             child: GestureDetector(
+              excludeFromSemantics: true,
               behavior: HitTestBehavior.opaque,
               onTap: controller.closeInterval,
               child: ColoredBox(color: colors.ink.withValues(alpha: 0.45)),
@@ -1177,6 +1185,7 @@ class _IntervalOption extends StatelessWidget {
     final colors = context.td;
     final on = interval.alertsOn;
     return TdTap(
+      selected: selected,
       onTap: onTap,
       child: SizedBox(
         height: 48,

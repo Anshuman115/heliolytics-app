@@ -72,6 +72,7 @@ class BackupSwitchCard extends StatelessWidget {
                   ),
                 ),
                 TdToggle(
+                  label: BackupCopy.dailyTitle,
                   value: controller.daily,
                   onChanged: controller.settingDaily.value
                       ? null

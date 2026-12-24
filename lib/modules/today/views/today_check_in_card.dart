@@ -194,6 +194,7 @@ class _Choice extends StatelessWidget {
         ? td.acx
         : td.dl;
     return TdTap(
+      selected: selected,
       onTap: onTap,
       child: SizedBox(
         width: TdSize.sp40 + TdSize.sp8,

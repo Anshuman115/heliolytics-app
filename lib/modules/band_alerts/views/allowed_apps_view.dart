@@ -203,6 +203,7 @@ class _AppRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     return TdTap(
+      selected: selected,
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: TdSize.sp9),

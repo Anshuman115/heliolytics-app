@@ -52,9 +52,8 @@ class TdNav extends StatelessWidget {
           for (final tab in NavTab.values)
             TdTap(
               onTap: onTap == null ? null : () => onTap!(tab),
-              label: tab == active
-                  ? '${_nameFor(tab)}, selected'
-                  : _nameFor(tab),
+              label: _nameFor(tab),
+              selected: tab == active,
               child: Container(
                 width: _tabWidth,
                 height: _tabHeight,

@@ -10,7 +10,15 @@ import 'package:heliolytics/core/widgets/components/td_tap.dart';
 ///
 /// A null [onChanged] leaves the switch looking the same but untappable.
 class TdToggle extends StatelessWidget {
-  const TdToggle({super.key, required this.value, required this.onChanged});
+  const TdToggle({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.onChanged,
+  });
+
+  /// What a screen reader calls the switch: its row's title.
+  final String label;
 
   final bool value;
   final ValueChanged<bool>? onChanged;
@@ -20,26 +28,33 @@ class TdToggle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return TdTap(
-      onTap: onChanged == null ? null : () => onChanged!(!value),
-      child: Container(
-        width: 42,
-        height: 26,
-        padding: const EdgeInsets.all(TdSize.sp3),
-        decoration: BoxDecoration(
-          color: value ? td.ac : td.well,
-          borderRadius: BorderRadius.circular(TdSize.rToggle),
-        ),
-        child: AnimatedAlign(
-          duration: _duration,
-          curve: Curves.easeOut,
-          alignment: value ? Alignment.centerRight : Alignment.centerLeft,
+    return MergeSemantics(
+      child: Semantics(
+        toggled: value,
+        enabled: onChanged != null,
+        child: TdTap(
+          label: label,
+          onTap: onChanged == null ? null : () => onChanged!(!value),
           child: Container(
-            width: TdSize.sp20,
-            height: TdSize.sp20,
+            width: 42,
+            height: 26,
+            padding: const EdgeInsets.all(TdSize.sp3),
             decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: value ? td.onac : td.dim,
+              color: value ? td.ac : td.well,
+              borderRadius: BorderRadius.circular(TdSize.rToggle),
+            ),
+            child: AnimatedAlign(
+              duration: _duration,
+              curve: Curves.easeOut,
+              alignment: value ? Alignment.centerRight : Alignment.centerLeft,
+              child: Container(
+                width: TdSize.sp20,
+                height: TdSize.sp20,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: value ? td.onac : td.dim,
+                ),
+              ),
             ),
           ),
         ),

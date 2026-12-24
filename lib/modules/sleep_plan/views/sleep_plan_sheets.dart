@@ -34,6 +34,7 @@ class SleepPlanWakeSheet extends StatelessWidget {
       children: [
         Positioned.fill(
           child: GestureDetector(
+            excludeFromSemantics: true,
             behavior: HitTestBehavior.opaque,
             onTap: controller.closeEditWake,
             child: ColoredBox(color: td.ink.withValues(alpha: 0.45)),
@@ -328,6 +329,7 @@ class SleepPlanNeedSheet extends StatelessWidget {
       children: [
         Positioned.fill(
           child: GestureDetector(
+            excludeFromSemantics: true,
             behavior: HitTestBehavior.opaque,
             onTap: controller.closeEditNeed,
             child: ColoredBox(color: td.ink.withValues(alpha: 0.45)),

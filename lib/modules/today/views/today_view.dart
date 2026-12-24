@@ -297,6 +297,7 @@ class TodayView extends GetView<TodayController> {
 
   /// The wash behind a sheet; a tap on it closes the sheet.
   Widget _closingScrim(VoidCallback onClose) => GestureDetector(
+    excludeFromSemantics: true,
     behavior: HitTestBehavior.opaque,
     onTap: onClose,
     child: const TodayScrim(),

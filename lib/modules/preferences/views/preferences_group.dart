@@ -73,6 +73,7 @@ class PreferencesGroup extends StatelessWidget {
               for (var i = 0; i < labels.length; i++)
                 Expanded(
                   child: TdTap(
+                    selected: i == selected,
                     onTap: () => onSelect(i),
                     child: Container(
                       height: 36,

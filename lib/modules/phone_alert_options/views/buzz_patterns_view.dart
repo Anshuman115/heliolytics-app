@@ -236,6 +236,7 @@ class _PresetTile extends StatelessWidget {
     final steps = pattern?.onOffMs ?? const <int>[];
     final onSteps = <int>[for (var i = 0; i < steps.length; i += 2) steps[i]];
     return TdTap(
+      selected: selected,
       onTap: () => controller.setAppBuzz(preset),
       child: Container(
         height: 92,
@@ -299,6 +300,7 @@ class _CustomRow extends StatelessWidget {
     final offMs = controller.options.value?.appBuzz?.customOffMs ?? 600;
     final isCustom = selected == AppBuzzPreset.custom;
     return TdTap(
+      selected: isCustom,
       onTap: () => controller.setAppBuzz(AppBuzzPreset.custom),
       child: TdCard(
         padding: const EdgeInsets.fromLTRB(

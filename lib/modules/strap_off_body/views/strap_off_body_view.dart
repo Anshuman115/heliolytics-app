@@ -445,7 +445,8 @@ class _Row extends StatelessWidget {
               ],
             ),
           ),
-          if (showToggle) TdToggle(value: value, onChanged: onChanged),
+          if (showToggle)
+            TdToggle(label: title, value: value, onChanged: onChanged),
         ],
       ),
     );

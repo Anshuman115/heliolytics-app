@@ -60,10 +60,12 @@ class HrZonesView extends GetView<HrZonesController> {
             ),
             if (overlay)
               Positioned.fill(
-                child: TdTap(
-                  onTap: closeOverlay,
-                  child: ColoredBox(
-                    color: colors.ink.withValues(alpha: hrZonesScrimAlpha),
+                child: ExcludeSemantics(
+                  child: TdTap(
+                    onTap: closeOverlay,
+                    child: ColoredBox(
+                      color: colors.ink.withValues(alpha: hrZonesScrimAlpha),
+                    ),
                   ),
                 ),
               ),

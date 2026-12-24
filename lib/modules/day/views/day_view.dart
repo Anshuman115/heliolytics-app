@@ -62,6 +62,7 @@ class DayView extends GetView<DayController> {
             if (open) ...[
               Positioned.fill(
                 child: GestureDetector(
+                  excludeFromSemantics: true,
                   behavior: HitTestBehavior.opaque,
                   onTap: controller.closeStrainSheet,
                   child: ColoredBox(color: colors.ink.withValues(alpha: 0.45)),

@@ -130,6 +130,7 @@ class _Choice extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     return TdTap(
+      selected: selected,
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.fromLTRB(

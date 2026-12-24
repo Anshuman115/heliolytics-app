@@ -49,9 +49,11 @@ class DataExportCustomSheet extends StatelessWidget {
     return Stack(
       children: [
         Positioned.fill(
-          child: TdTap(
-            onTap: controller.closeCustomRange,
-            child: Container(color: colors.ink.withValues(alpha: 0.45)),
+          child: ExcludeSemantics(
+            child: TdTap(
+              onTap: controller.closeCustomRange,
+              child: Container(color: colors.ink.withValues(alpha: 0.45)),
+            ),
           ),
         ),
         Align(

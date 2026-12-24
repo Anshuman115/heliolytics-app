@@ -264,6 +264,7 @@ class _MetricSwitcher extends StatelessWidget {
     final td = context.td;
     final selected = metric != null && controller.metric.value == metric;
     return TdTap(
+      selected: selected,
       onTap: metric == null
           ? null
           : () {
@@ -432,6 +433,7 @@ class _PeriodControl extends StatelessWidget {
         ? period == TrendPeriod.day
         : current == period;
     return TdTap(
+      selected: selected,
       // A day-only metric draws Day as the selected period even when a range
       // was tapped, since the range tiles are off. A minute-only metric draws
       // the ranges locked instead. Day stays tappable so the frame can return
@@ -476,6 +478,7 @@ class _PeriodControl extends StatelessWidget {
     final selected = controller.isYearFrame;
     final off = _offRanges || !available;
     return TdTap(
+      selected: selected,
       onTap: available && !selected
           ? () => controller.selectPeriod(TrendPeriod.year)
           : null,

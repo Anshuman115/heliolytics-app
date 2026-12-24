@@ -133,6 +133,7 @@ class MetricSwitcher extends StatelessWidget {
   ) {
     final td = context.td;
     return TdTap(
+      selected: selected,
       onTap: onTap,
       child: Container(
         height: 31,
@@ -251,6 +252,7 @@ class MetricPeriodControl extends StatelessWidget {
       ),
     );
     return TdTap(
+      selected: isSelected,
       onTap: isLocked ? null : () => onChanged(index),
       child: Container(
         height: TdSize.sp32,

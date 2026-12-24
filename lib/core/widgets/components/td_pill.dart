@@ -39,6 +39,7 @@ class TdPill extends StatelessWidget {
     this.tone = PillTone.accent,
     this.size = PillSize.regular,
     this.onTap,
+    this.selected,
     this.centered = false,
     this.labelColor,
     this.fillColor,
@@ -53,6 +54,9 @@ class TdPill extends StatelessWidget {
   final PillTone tone;
   final PillSize size;
   final VoidCallback? onTap;
+
+  /// Whether this pill is the chosen filter; null for a pill that is no choice.
+  final bool? selected;
 
   /// Centres the label when the pill is stretched to a full-width segment.
   final bool centered;
@@ -113,6 +117,7 @@ class TdPill extends StatelessWidget {
       PillSize.hero => 17 / TdSize.fsTitle,
     };
     return TdTap(
+      selected: selected,
       onTap: onTap,
       child: Container(
         padding: EdgeInsets.symmetric(

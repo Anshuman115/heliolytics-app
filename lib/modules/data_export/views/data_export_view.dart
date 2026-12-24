@@ -635,6 +635,7 @@ class _RangePill extends StatelessWidget {
       child: TdPill(
         label: label,
         tone: selected ? PillTone.ink : PillTone.well,
+        selected: selected,
         size: PillSize.compact,
         centered: true,
         onTap: onTap,

@@ -110,6 +110,7 @@ class _ThemeTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     return TdTap(
+      selected: selected,
       onTap: onTap,
       child: Container(
         decoration: BoxDecoration(

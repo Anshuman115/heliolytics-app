@@ -457,6 +457,7 @@ class Vo2MaxSourcesSheet extends StatelessWidget {
       fit: StackFit.expand,
       children: [
         GestureDetector(
+          excludeFromSemantics: true,
           behavior: HitTestBehavior.opaque,
           onTap: controller.closeSourceSheet,
           child: ColoredBox(color: context.td.ink.withValues(alpha: 0.45)),

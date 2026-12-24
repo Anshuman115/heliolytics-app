@@ -594,6 +594,7 @@ class _SportPickerSheet extends StatelessWidget {
                 itemBuilder: (context, index) {
                   final sport = sportCatalog[index];
                   return TdTap(
+                    selected: sport.id == current,
                     onTap: () => Navigator.of(context).pop(sport.id),
                     child: SizedBox(
                       height: 48,

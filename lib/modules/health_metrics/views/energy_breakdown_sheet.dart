@@ -25,6 +25,7 @@ class EnergyBreakdownSheet extends StatelessWidget {
       fit: StackFit.expand,
       children: [
         GestureDetector(
+          excludeFromSemantics: true,
           behavior: HitTestBehavior.opaque,
           onTap: controller.closeBreakdown,
           child: ColoredBox(color: context.td.ink.withValues(alpha: 0.45)),

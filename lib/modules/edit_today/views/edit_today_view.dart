@@ -60,6 +60,7 @@ class EditTodayView extends GetView<EditTodayController> {
             ],
             if (state == EditTodayPageState.longPressMenu) ...[
               GestureDetector(
+                excludeFromSemantics: true,
                 behavior: HitTestBehavior.opaque,
                 onTap: controller.closeMenu,
                 child: const TodayScrim(),
@@ -469,6 +470,7 @@ class EditTodayView extends GetView<EditTodayController> {
                 onTap: () => controller.pin(id),
               ),
             TdToggle(
+              label: EditTodayCopy.cardLabel(id),
               value: !controller.isHidden(id),
               onChanged: (shown) => controller.setHidden(id, hidden: !shown),
             ),
