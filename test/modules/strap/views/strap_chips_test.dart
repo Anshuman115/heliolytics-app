@@ -108,6 +108,19 @@ void main() {
     }
   });
 
+  testWidgets('the alarms chip follows a list read on its own page', (
+    tester,
+  ) async {
+    final fixture = _connected();
+    await _pump(tester, fixture);
+    expect(find.text('Alarms \u00b7 Not read yet'), findsOneWidget);
+
+    fixture.alarms.list.value = _list([_alarm(0, 9)]);
+    await tester.pump();
+
+    expect(find.text('Alarms \u00b7 09:30'), findsOneWidget);
+  });
+
   group('alarm summary', () {
     test('is the first enabled alarm by time and the count of the others', () {
       expect(
