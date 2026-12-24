@@ -1,5 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
@@ -312,6 +314,42 @@ class LiveRoutePainter extends CustomPainter {
   /// True for the full map card, which pads the route further from the edge.
   final bool mapSize;
 
+  static const EdgeInsets _hintInset = EdgeInsets.all(5);
+
+  /// Keeps the route clear of the chips above it and the panel below it.
+  static const EdgeInsets _mapInset = EdgeInsets.fromLTRB(26, 58, 26, 80);
+
+  static const double _metresPerDegree = 111320;
+
+  /// The least ground the drawing covers, so GPS drift while standing still
+  /// does not fill the map.
+  static const double _minSpanM = 50;
+
+  /// Fits [points] into [area] with north up and one scale both ways, so the
+  /// route keeps its real shape.
+  static List<Offset> project(List<WorkoutTrackPoint> points, Rect area) {
+    final lats = points.map((point) => point.lat);
+    final lngs = points.map((point) => point.lng);
+    final midLat = (lats.reduce(math.min) + lats.reduce(math.max)) / 2;
+    final midLng = (lngs.reduce(math.min) + lngs.reduce(math.max)) / 2;
+    final lngMetres = _metresPerDegree * math.cos(midLat * math.pi / 180);
+    final spanX = (lngs.reduce(math.max) - lngs.reduce(math.min)) * lngMetres;
+    final spanY =
+        (lats.reduce(math.max) - lats.reduce(math.min)) * _metresPerDegree;
+    final scale = math.min(
+      area.width / math.max(spanX, _minSpanM),
+      area.height / math.max(spanY, _minSpanM),
+    );
+    return [
+      for (final point in points)
+        area.center +
+            Offset(
+              (point.lng - midLng) * lngMetres * scale,
+              (midLat - point.lat) * _metresPerDegree * scale,
+            ),
+    ];
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     canvas.drawRect(Offset.zero & size, Paint()..color = well);
@@ -333,21 +371,8 @@ class LiveRoutePainter extends CustomPainter {
     }
     if (points.isEmpty) return;
 
-    final inset = mapSize ? 26.0 : 5.0;
-    final width = size.width - inset * 2;
-    final height = size.height - inset * 2;
-    final lats = points.map((point) => point.lat);
-    final lngs = points.map((point) => point.lng);
-    final minLat = lats.reduce((a, b) => a < b ? a : b);
-    final maxLat = lats.reduce((a, b) => a > b ? a : b);
-    final minLng = lngs.reduce((a, b) => a < b ? a : b);
-    final maxLng = lngs.reduce((a, b) => a > b ? a : b);
-    final latSpan = maxLat - minLat;
-    final lngSpan = maxLng - minLng;
-    Offset project(WorkoutTrackPoint point) => Offset(
-      inset + (lngSpan == 0 ? 0.5 : (point.lng - minLng) / lngSpan) * width,
-      inset + (latSpan == 0 ? 0.5 : (maxLat - point.lat) / latSpan) * height,
-    );
+    final offsets = project(points, (mapSize ? _mapInset : _hintInset)
+        .deflateRect(Offset.zero & size));
 
     final routePaint = Paint()
       ..color = route
@@ -355,15 +380,13 @@ class LiveRoutePainter extends CustomPainter {
       ..strokeWidth = 2
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
-    final path = Path()
-      ..moveTo(project(points.first).dx, project(points.first).dy);
-    for (final point in points.skip(1)) {
-      final offset = project(point);
+    final path = Path()..moveTo(offsets.first.dx, offsets.first.dy);
+    for (final offset in offsets.skip(1)) {
       path.lineTo(offset.dx, offset.dy);
     }
     canvas.drawPath(path, routePaint);
 
-    final here = project(points.last);
+    final here = offsets.last;
     final radius = mapSize ? 8.0 : 4.0;
     canvas.drawCircle(here, radius, Paint()..color = dot);
     canvas.drawCircle(

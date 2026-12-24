@@ -110,6 +110,9 @@ class _NoopPositionSource implements WorkoutPositionSource {
   Stream<WorkoutPosition> positions() => const Stream.empty();
 
   @override
+  Stream<void> turnedOn() => const Stream.empty();
+
+  @override
   Future<void> stop() async {}
 }
 
@@ -249,6 +252,14 @@ class FakeWorkoutPositionSource implements WorkoutPositionSource {
     positionSubscriptions++;
     return _controller.stream;
   }
+
+  final StreamController<void> _turnedOn = StreamController<void>.broadcast();
+
+  @override
+  Stream<void> turnedOn() => _turnedOn.stream;
+
+  /// The user turns the phone's Location on.
+  void turnOn() => _turnedOn.add(null);
 
   @override
   Future<void> stop() async {}

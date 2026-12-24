@@ -138,9 +138,12 @@ class LiveDistanceController extends GetxController {
       if (!isClosed) unawaited(startLive());
     });
     _endWorker = ever(_recorder.recording, _onRecording);
-    _positionWorker = ever(_recorder.positionFailed, (failed) {
-      if (failed) unawaited(_loadLocationPermission());
-    });
+    // The stream knows first: right after the switch moves, the phone can
+    // still answer the old way when asked.
+    _positionWorker = ever(
+      _recorder.positionFailed,
+      (failed) => locationGranted.value = !failed,
+    );
     // Built lazily inside a build: wait for it to finish before the strap
     // state writes that notify other widgets.
     unawaited(
@@ -298,7 +301,8 @@ class LiveDistanceController extends GetxController {
   bool get usesSteps =>
       locationOff || gpsWeak || (sport.gps && !setup.value.outdoor);
 
-  /// The distance the frame draws: steps while GPS is weak or absent.
+  /// The distance the frame draws. While GPS is weak or absent it is what GPS
+  /// measured plus the steps since.
   int? get distanceM => _recorder.distanceFor(steps: usesSteps);
 
   double? get distanceKm {

@@ -54,7 +54,10 @@ void main() {
   testWidgets('the recording frame draws the pace, average and route hint', (
     tester,
   ) async {
-    await _pump(tester, LiveDistanceFixture.create());
+    await _pump(
+      tester,
+      LiveDistanceFixture.create(fixture: recordingFixture(stillSinceSec: 2)),
+    );
 
     expect(find.text('Run'), findsOneWidget);
     expect(find.text('REC'), findsOneWidget);
@@ -134,7 +137,10 @@ void main() {
 
   testWidgets('miles convert the pace, average and distance', (tester) async {
     await chooseDisplayPrefs(units: 'imperial');
-    await _pump(tester, LiveDistanceFixture.create());
+    await _pump(
+      tester,
+      LiveDistanceFixture.create(fixture: recordingFixture(stillSinceSec: 2)),
+    );
 
     expect(find.text('9:10'), findsOneWidget);
     expect(find.text('/mi'), findsOneWidget);

@@ -265,8 +265,13 @@ class WorkoutRecorderService extends GetxService {
   WorkoutTrackEngine _track = WorkoutTrackEngine();
   WorkoutStepCounter _stepCounter = WorkoutStepCounter();
   StreamSubscription<WorkoutPosition>? _positionSub;
+  StreamSubscription<void>? _turnedOnSub;
   StreamSubscription<int>? _stepSub;
   int _sensorGeneration = 0;
+
+  /// The step count at the last good fix. Steps after it are the ground GPS
+  /// has not measured.
+  int _stepsAtFix = 0;
   String? _activeClientId;
   int? _latestHr;
   int _persistedSteps = -1;
@@ -402,10 +407,18 @@ class WorkoutRecorderService extends GetxService {
     return steps ? value.estimateDistanceM : value.session.distanceM;
   }
 
-  /// The pace the live screens draw, on the same rule as [distanceFor].
+  /// How long without movement before the route's pace is an old one.
+  static const Duration paceHold = Duration(seconds: 15);
+
+  /// The pace the live screens draw, on the same rule as [distanceFor]; null
+  /// once the route has stood still for [paceHold].
   int? paceFor({required bool steps}) {
     final value = current;
     if (value == null) return null;
+    final still = value.stillSince;
+    if (!steps && still != null && _now().difference(still) >= paceHold) {
+      return null;
+    }
     final pace = steps
         ? value.estimatePaceSecPerKm
         : value.session.paceSecPerKm;
@@ -450,9 +463,10 @@ class WorkoutRecorderService extends GetxService {
     if (isRunning) unawaited(stop());
     final stopping = _stopSensors();
     _cancelReconnect();
-    _track = WorkoutTrackEngine();
+    _track = _trackFor(sportId);
     _stepCounter = WorkoutStepCounter();
     _latestHr = null;
+    _stepsAtFix = 0;
     _persistedSteps = -1;
     stillDismissed.value = false;
     notSaved.value = false;
@@ -471,6 +485,9 @@ class WorkoutRecorderService extends GetxService {
     await _startSensors(id);
     return recording.value ?? value;
   }
+
+  static WorkoutTrackEngine _trackFor(String sportId) =>
+      WorkoutTrackEngine(maxSpeedMps: WorkoutTrackMath.maxSpeedMps(sportId));
 
   /// True when this recording should use GPS: a GPS sport recorded outdoors.
   bool _usesGps(WorkoutRecording value) =>
@@ -552,6 +569,16 @@ class WorkoutRecorderService extends GetxService {
     final clientId = _activeClientId;
     if (clientId == null || _positionSub != null) return;
     final generation = _sensorGeneration;
+    _turnedOnSub ??= _positionSource.turnedOn().listen(
+      (_) {
+        if (positionFailed.value) unawaited(startGpsTracking());
+      },
+      onError: (Object error, StackTrace stack) => AppLogger.instance.log(
+        'Workout location status failed',
+        tag: 'workouts',
+        error: error,
+      ),
+    );
     try {
       _positionSub = _positionSource.positions().listen(
         (position) {
@@ -618,10 +645,13 @@ class WorkoutRecorderService extends GetxService {
     _sensorGeneration++;
     final position = _positionSub;
     _positionSub = null;
+    final turnedOn = _turnedOnSub;
+    _turnedOnSub = null;
     positionFailed.value = false;
     final steps = _stepSub;
     _stepSub = null;
     await position?.cancel();
+    await turnedOn?.cancel();
     await steps?.cancel();
     try {
       await _positionSource.stop();
@@ -714,8 +744,10 @@ class WorkoutRecorderService extends GetxService {
             elapsedSec: elapsed,
           )
         : null;
+    if (update.valid) _stepsAtFix = session.steps ?? 0;
     final next = value.copyWith(
       session: nextSession,
+      estimateDistanceM: update.valid ? update.distanceM : null,
       gpsAccuracyM: update.accuracyM,
       findingGps: update.findingGps,
       stillSince: update.stillSince,
@@ -739,12 +771,17 @@ class WorkoutRecorderService extends GetxService {
     final steps = _stepCounter.add(total);
     if (steps == session.steps) return;
     final elapsed = _elapsed(_now(), session);
-    final distance = WorkoutTrackMath.stepsDistanceM(steps);
-    final pace = WorkoutTrackMath.stepsPaceSecPerKm(
-      steps: steps,
-      elapsedSec: elapsed,
-    );
     final usesGps = _usesGps(value);
+    final distance = usesGps
+        ? (session.distanceM ?? 0) +
+              WorkoutTrackMath.stepsDistanceM(steps - _stepsAtFix)
+        : WorkoutTrackMath.stepsDistanceM(steps);
+    final pace =
+        WorkoutTrackMath.paceSecPerKm(
+          distanceM: distance,
+          elapsedSec: elapsed,
+        ) ??
+        0;
     final nextSession = session.copyWith(
       steps: steps,
       distanceM: usesGps ? session.distanceM : distance,
@@ -896,10 +933,14 @@ class WorkoutRecorderService extends GetxService {
       state: WorkoutSessionState.finished,
       endedAt: now,
       elapsedSec: _elapsed(now, stopped),
-      // Location never answered: keep the distance the live page showed.
+      // GPS never answered or was lost before the end: keep the distance the
+      // live page showed.
       distanceM:
-          session.distanceM ??
-          (value.estimateDistanceM > 0 ? value.estimateDistanceM : null),
+          value.estimateDistanceM > 0 &&
+              (session.distanceM == null ||
+                  _usesGps(value) && (positionFailed.value || weakFix))
+          ? value.estimateDistanceM
+          : session.distanceM,
     );
     final emitted = _emit(value.copyWith(session: next));
     _cancelReconnect();
@@ -950,7 +991,7 @@ class WorkoutRecorderService extends GetxService {
         } else {
           recording.value = restored;
           _activeClientId = restored.clientId;
-          _track = WorkoutTrackEngine()
+          _track = _trackFor(restored.session.sportId)
             ..restore(
               route: restored.session.gps,
               findingGps: restored.findingGps,
@@ -972,6 +1013,14 @@ class WorkoutRecorderService extends GetxService {
           _uploadedRevision = 0;
           _stepCounter = WorkoutStepCounter()
             ..restore(restored.session.steps ?? 0);
+          // The estimate holds the steps after the last fix.
+          _stepsAtFix =
+              (restored.session.steps ?? 0) -
+              ((restored.estimateDistanceM -
+                          (restored.session.distanceM ?? 0)) /
+                      WorkoutTrackMath.stepLengthM)
+                  .round()
+                  .clamp(0, restored.session.steps ?? 0);
           final samples = restored.session.hrSamples;
           _latestHr = samples.isEmpty ? null : samples.last.hr;
           _ensureMonitoring();
