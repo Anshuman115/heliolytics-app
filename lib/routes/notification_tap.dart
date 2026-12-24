@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:get/get.dart';
@@ -11,6 +13,8 @@ import 'package:heliolytics/data/services/notifications/reminder_rules.dart';
 import 'package:heliolytics/data/services/storage/setup_state_service.dart';
 import 'package:heliolytics/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/modules/shell/controllers/shell_nav_controller.dart';
+import 'package:heliolytics/modules/today/bindings/today_binding.dart';
+import 'package:heliolytics/modules/today/controllers/today_controller.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
 /// A tap that started a closed app reaches no callback; this opens its page
@@ -79,7 +83,15 @@ void _openReminderPage(ReminderPage page) {
     case ReminderPage.strap:
       Get.toNamed<void>(Routes.strap);
     case ReminderPage.today:
-      if (!_overWorkout) Get.find<ShellNavController>().open(NavTab.today);
+      if (_overWorkout) return;
+      Get.find<ShellNavController>().open(NavTab.today);
+      // Today may be left on a past day, which has no check-in.
+      if (Get.isRegistered<TodayController>(tag: TodayBinding.tag) &&
+          !Get.isPrepared<TodayController>(tag: TodayBinding.tag)) {
+        unawaited(
+          Get.find<TodayController>(tag: TodayBinding.tag).goToToday(),
+        );
+      }
     case ReminderPage.healthAlert:
       break;
   }

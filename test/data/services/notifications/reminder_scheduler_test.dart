@@ -25,6 +25,13 @@ void main() {
   Future<void> off(ReminderScheduler on) =>
       on.raise(Reminder.strapOff, episode: 'off');
 
+  /// Off for long enough that the note is out.
+  Future<void> offAndDue(ReminderScheduler on) async {
+    await off(on);
+    now = now.add(const Duration(minutes: 15));
+    plugin.fire(now);
+  }
+
   setUp(() async {
     store = await openMemorySettings();
     plugin = FakeReminderPlugin();
@@ -33,22 +40,40 @@ void main() {
   });
 
   test('one post per episode, across a restart in the middle of it', () async {
-    await off(scheduler());
+    await offAndDue(scheduler());
     now = ist(10, 15);
     await off(scheduler());
 
     expect(plugin.posts, 1);
-    expect(plugin.shown[id], Reminder.strapOff.payload);
   });
 
-  test('clearing removes it and the next episode posts again', () async {
+  test('off for 14 minutes then on says nothing', () async {
     final reminders = scheduler();
     await off(reminders);
+    expect(plugin.scheduled[id], ist(10, 14, 15));
+
+    now = ist(10, 14, 14);
+    await reminders.clear(Reminder.strapOff);
+    plugin.fire(ist(10, 15));
+
+    expect(plugin.posts, 0);
+  });
+
+  test('off again waits its 15 minutes again', () async {
+    final reminders = scheduler();
+    await offAndDue(reminders);
     await reminders.clear(Reminder.strapOff);
     expect(plugin.shown, isEmpty);
 
-    await off(reminders);
+    await offAndDue(reminders);
     expect(plugin.posts, 2);
+  });
+
+  test('off across midnight waits for the morning', () async {
+    now = ist(10, 23, 50);
+    await off(scheduler());
+
+    expect(plugin.scheduled[id], ist(11, 8));
   });
 
   test('quiet at night, delivered at 08:00', () async {
@@ -99,6 +124,7 @@ void main() {
     expect(plugin.posts, 0);
 
     permission.granted = true;
+    now = ist(10, 14, 20);
     await scheduler().refresh(Reminder.strapOff);
     expect(plugin.posts, 1);
   });

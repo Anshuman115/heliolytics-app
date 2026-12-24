@@ -57,17 +57,19 @@ class NightWindow {
     return at.toUtc();
   }
 
+  /// The wake time on [day], or null when the plan is not on for it.
+  int? wakeMinFor(DateTime day) {
+    final mask = daysMask;
+    if (mask == null || mask.length != 7 || mask[day.weekday - 1] != '1') {
+      return null;
+    }
+    return day.weekday >= DateTime.saturday ? wakeWeekendMin : wakeWeekdayMin;
+  }
+
   (DateTime, DateTime) _nightEnding(DateTime day) {
     final bed = bedtimeMin;
-    final wake = day.weekday >= DateTime.saturday
-        ? wakeWeekendMin
-        : wakeWeekdayMin;
-    final mask = daysMask;
-    if (bed != null &&
-        wake != null &&
-        mask != null &&
-        mask.length == 7 &&
-        mask[day.weekday - 1] == '1') {
+    final wake = wakeMinFor(day);
+    if (bed != null && wake != null) {
       final start = day.add(
         Duration(minutes: bed >= 12 * 60 ? bed - 24 * 60 : bed),
       );

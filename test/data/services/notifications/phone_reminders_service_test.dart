@@ -19,6 +19,14 @@ class _MockSleep extends Mock implements SleepService {}
 
 class _MockCheckIns extends Mock implements CheckInsService {}
 
+/// Weekday wake at [wake], weekend at 09:30, every night on.
+SleepPlan _plan(String wake) => SleepPlan(
+  wakeWeekday: wake,
+  wakeWeekend: '09:30',
+  bedtime: '23:00',
+  daysMask: '1111111',
+);
+
 void main() {
   late SettingsStore store;
   late FakeReminderPlugin plugin;
@@ -27,6 +35,7 @@ void main() {
   late _MockSleep sleep;
   late _MockCheckIns checkIns;
   late DateTime now;
+  var onboarded = true;
   final syncId = Reminder.oldSync.post!.id;
   final checkInId = Reminder.checkIn.post!.id;
 
@@ -43,6 +52,7 @@ void main() {
     pending: pending,
     checkIns: checkIns,
     sleep: sleep,
+    onboarded: () => onboarded,
     now: () => now,
   );
 
@@ -53,20 +63,30 @@ void main() {
     pending = CheckInPendingStorage(store);
     sleep = _MockSleep();
     checkIns = _MockCheckIns();
+    onboarded = true;
     when(sleep.fetchPlan).thenAnswer((_) async => const SleepPlan());
     when(() => checkIns.fetchDay(any())).thenAnswer(
       (call) async => CheckIn(dayKey: call.positionalArguments[0] as String),
     );
-    now = ist(10, 9);
+    // Thursday 10 December, 07:00 IST.
+    now = ist(10, 7);
+  });
+
+  test('every channel exists after start', () async {
+    await start().start();
+
+    expect(
+      plugin.android.created,
+      [for (final reminder in Reminder.values) reminder.channel.id],
+    );
   });
 
   test('old sync is scheduled a day ahead and moved by the next', () async {
-    await clocks.saveSyncDone(now);
+    await clocks.saveSyncDone(ist(10, 9));
     await start().sync();
     expect(plugin.scheduled[syncId], ist(11, 9));
 
-    now = ist(10, 18);
-    await clocks.saveSyncDone(now);
+    await clocks.saveSyncDone(ist(10, 18));
     await start().sync();
     expect(plugin.scheduled[syncId], ist(11, 18));
   });
@@ -80,81 +100,102 @@ void main() {
   });
 
   test('old sync comes once, and the next sync removes it', () async {
-    await clocks.saveSyncDone(now);
+    await clocks.saveSyncDone(ist(10, 9));
     await start().sync();
     plugin.fire(ist(11, 9));
     now = ist(11, 12);
     await start().sync();
+    plugin.shown.remove(syncId);
     await start().sync();
-    expect(plugin.shown.keys, [syncId]);
-
-    plugin.shown.clear();
-    await start().sync();
-    expect(plugin.shown, isEmpty);
-    plugin.shown[syncId] = null;
-
-    await clocks.saveSyncDone(now);
-    await start().sync();
-    expect(plugin.shown, isEmpty);
+    expect(plugin.shown.keys, isNot(contains(syncId)));
+    expect(plugin.scheduled.keys, isNot(contains(syncId)));
   });
 
-  test('the check-in waits for the night to sync', () async {
-    await clocks.saveSyncDone(ist(9, 20));
+  test('the check-in needs no sync: 09:00 while no plan is on', () async {
     await start().sync();
-    expect(plugin.scheduled.keys, isNot(contains(checkInId)));
 
-    await clocks.saveSyncDone(now);
-    await start().sync();
-    expect(plugin.scheduled[checkInId], ist(10, 9, 30));
-
-    now = ist(10, 9, 20);
-    await clocks.saveSyncDone(now);
-    await start().sync();
-    expect(plugin.scheduled[checkInId], ist(10, 9, 30));
+    expect(plugin.scheduled[checkInId], ist(10, 9));
   });
 
-  test('a night synced before wake is asked about at wake', () async {
-    now = ist(10, 6);
-    await clocks.saveSyncDone(now);
+  test('an hour after wake, by the day of the week', () async {
+    when(sleep.fetchPlan).thenAnswer((_) async => _plan('06:30'));
     await start().sync();
+    expect(plugin.scheduled[checkInId], ist(10, 7, 30));
 
+    // Friday noon: the next is Saturday, on the weekend wake time.
+    now = ist(11, 12, 30);
+    await start().sync();
+    expect(plugin.scheduled[checkInId], ist(12, 10, 30));
+  });
+
+  test('a changed wake time moves the scheduled one', () async {
+    when(sleep.fetchPlan).thenAnswer((_) async => _plan('07:00'));
+    await start().sync();
     expect(plugin.scheduled[checkInId], ist(10, 8));
+
+    when(sleep.fetchPlan).thenAnswer((_) async => _plan('08:00'));
+    await start().sync();
+    expect(plugin.scheduled[checkInId], ist(10, 9));
   });
 
-  test('giving the check-in cancels it for the day', () async {
-    await clocks.saveSyncDone(now);
+  test('answering at 08:30 schedules tomorrow', () async {
     final service = start();
     await service.start();
+    expect(plugin.scheduled[checkInId], ist(10, 9));
+
+    now = ist(10, 8, 30);
     await pending.save('2026-12-10', 4);
     await service.sync();
     await pending.clear('2026-12-10');
     await start().sync();
 
-    expect(plugin.scheduled.keys, isNot(contains(checkInId)));
+    expect(plugin.scheduled[checkInId], ist(11, 9));
   });
 
-  test('a check-in the server already has is not asked for', () async {
+  test('a check-in the server already has moves to tomorrow', () async {
     when(() => checkIns.fetchDay(any())).thenAnswer(
       (_) async => const CheckIn(dayKey: '2026-12-10', score: 3),
     );
-    await clocks.saveSyncDone(now);
     await start().sync();
 
-    expect(plugin.scheduled.keys, isNot(contains(checkInId)));
+    expect(plugin.scheduled[checkInId], ist(11, 9));
   });
 
-  test('yesterday check-in goes at midnight, none after noon', () async {
-    await clocks.saveSyncDone(now);
+  test('a phone restart keeps the one that is due', () async {
     await start().sync();
-    plugin.fire(ist(10, 9, 30));
+    now = ist(10, 8, 50);
+    await start().sync();
 
-    now = ist(11, 0, 1);
-    await start().sync();
-    expect(plugin.shown.keys, isNot(contains(checkInId)));
+    expect(plugin.scheduled[checkInId], ist(10, 9));
+    expect(plugin.shown, isEmpty);
+  });
 
-    now = ist(11, 11, 45);
-    await clocks.saveSyncDone(now);
+  test('a shown one stays until noon and is not sent again', () async {
     await start().sync();
-    expect(plugin.scheduled.keys, isNot(contains(checkInId)));
+    plugin.fire(ist(10, 9));
+    now = ist(10, 10);
+    await start().sync();
+    expect(plugin.shown.keys, [checkInId]);
+    expect(plugin.posts, 1);
+
+    now = ist(10, 12);
+    await start().sync();
+    expect(plugin.shown, isEmpty);
+    expect(plugin.scheduled[checkInId], ist(11, 9));
+  });
+
+  test('opened after the time with none scheduled asks tomorrow', () async {
+    now = ist(10, 10);
+    await start().sync();
+
+    expect(plugin.shown, isEmpty);
+    expect(plugin.scheduled[checkInId], ist(11, 9));
+  });
+
+  test('nothing before onboarding', () async {
+    onboarded = false;
+    await start().sync();
+
+    expect(plugin.scheduled, isEmpty);
   });
 }

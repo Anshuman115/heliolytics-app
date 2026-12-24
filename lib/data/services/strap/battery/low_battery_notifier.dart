@@ -16,8 +16,6 @@ class LocalLowBatteryNotifier implements LowBatteryNotifier {
   LocalLowBatteryNotifier({FlutterLocalNotificationsPlugin? plugin})
     : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
 
-  static const String channelId = 'strap_low_battery';
-
   final FlutterLocalNotificationsPlugin _plugin;
 
   /// Run once at app start.
@@ -34,11 +32,11 @@ class LocalLowBatteryNotifier implements LowBatteryNotifier {
     title: LowBatteryCopy.title,
     body: LowBatteryCopy.body(level),
     payload: Reminder.lowBattery.payload,
-    notificationDetails: const NotificationDetails(
+    notificationDetails: NotificationDetails(
       android: AndroidNotificationDetails(
-        channelId,
-        LowBatteryCopy.channelName,
-        channelDescription: LowBatteryCopy.channelDescription,
+        Reminder.lowBattery.channel.id,
+        Reminder.lowBattery.channel.name,
+        channelDescription: Reminder.lowBattery.channel.description,
         icon: 'ic_stat_heliolytics',
         importance: Importance.defaultImportance,
         onlyAlertOnce: true,

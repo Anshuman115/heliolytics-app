@@ -16,7 +16,6 @@ typedef _Episode = ({
   String episode,
   DateTime from,
   DateTime due,
-  DateTime? notAfter,
   bool posted,
 });
 
@@ -49,17 +48,40 @@ class ReminderScheduler {
   Future<void> saveNight(NightWindow night) =>
       _store.set(nightKey, night.encode());
 
-  /// Makes [reminder] due from [from] (default now) for [episode]. The same
-  /// episode again keeps its first [from], follows a changed night, and is not
-  /// sent twice. Nothing is sent when it would be due at [notAfter] or later.
+  /// Makes [reminder] due from [from] for [episode]. Without [from] the episode
+  /// keeps the one it has, or starts after the reminder's delay. It follows a
+  /// changed time or night, and is not sent twice.
   Future<void> raise(
     Reminder reminder, {
     required String episode,
     DateTime? from,
-    DateTime? notAfter,
-  }) => _serial(
-    () => _raise(reminder, episode, from?.toUtc(), notAfter?.toUtc()),
-  );
+  }) => _serial(() => _raise(reminder, episode, from?.toUtc()));
+
+  /// The episode [reminder] is shown, scheduled or waiting for.
+  String? episodeOf(Reminder reminder) => _read(reminder)?.episode;
+
+  /// Creates every channel, so its switch is in Android settings before the
+  /// first post.
+  Future<void> createChannels() async {
+    try {
+      final android = _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
+      for (final reminder in Reminder.values) {
+        final channel = reminder.channel;
+        await android?.createNotificationChannel(
+          AndroidNotificationChannel(
+            channel.id,
+            channel.name,
+            description: channel.description,
+          ),
+        );
+      }
+    } catch (error) {
+      _log('✗ channels not created', error);
+    }
+  }
 
   /// Ends the episode and removes what was shown or scheduled for it.
   Future<void> clear(Reminder reminder) => _serial(() => _end(reminder));
@@ -69,14 +91,13 @@ class ReminderScheduler {
   Future<void> refresh(Reminder reminder) => _serial(() async {
     final open = _read(reminder);
     if (open == null) return;
-    await _raise(reminder, open.episode, open.from, open.notAfter);
+    await _raise(reminder, open.episode, open.from);
   });
 
   Future<void> _raise(
     Reminder reminder,
     String episode,
     DateTime? from,
-    DateTime? notAfter,
   ) async {
     final post = reminder.post!;
     final now = _now().toUtc();
@@ -91,13 +112,9 @@ class ReminderScheduler {
         !await _isPending(post.id)) {
       return;
     }
-    final first = prior?.from ?? from ?? now;
+    final first = from ?? prior?.from ?? now.add(reminder.delay);
     var due = first.isAfter(now) ? first : now;
     if (reminder.waitsForMorning) due = night.deliverAt(due);
-    if (notAfter != null && !due.isBefore(notAfter)) {
-      await _end(reminder);
-      return;
-    }
     var posted = false;
     if (await _permission.isGranted()) {
       try {
@@ -113,7 +130,6 @@ class ReminderScheduler {
         'episode': episode,
         'from': first.toIso8601String(),
         'due': due.toIso8601String(),
-        'notAfter': notAfter?.toIso8601String(),
         'posted': posted,
       }),
     );
@@ -127,9 +143,9 @@ class ReminderScheduler {
   ) async {
     final details = NotificationDetails(
       android: AndroidNotificationDetails(
-        post.channelId,
-        post.channelName,
-        channelDescription: post.channelDescription,
+        reminder.channel.id,
+        reminder.channel.name,
+        channelDescription: reminder.channel.description,
         icon: 'ic_stat_heliolytics',
         onlyAlertOnce: true,
       ),
@@ -182,12 +198,10 @@ class ReminderScheduler {
     final raw = _store.getString(keyFor(reminder));
     if (raw == null) return null;
     final json = jsonDecode(raw) as Map<String, dynamic>;
-    final notAfter = json['notAfter'] as String?;
     return (
       episode: json['episode'] as String,
       from: DateTime.parse(json['from'] as String),
       due: DateTime.parse(json['due'] as String),
-      notAfter: notAfter == null ? null : DateTime.parse(notAfter),
       posted: json['posted'] as bool,
     );
   }

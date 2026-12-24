@@ -61,7 +61,7 @@ class StrapStateCleaner {
     await _clocks.clear();
     _log('sync clocks cleared');
     await _reminders().forgetStrap();
-    _log('sync and check-in reminders cleared');
+    _log('sync reminder cleared');
     await _auth.clearReadings();
     _log('last battery and last fetch time cleared');
   }

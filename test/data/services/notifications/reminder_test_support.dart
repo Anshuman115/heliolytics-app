@@ -10,6 +10,12 @@ class FakeReminderPlugin extends Fake
   final Map<int, String?> shown = {};
   final Map<int, DateTime> scheduled = {};
   int posts = 0;
+  final FakeAndroidChannels android = FakeAndroidChannels();
+
+  @override
+  T? resolvePlatformSpecificImplementation<
+    T extends FlutterLocalNotificationsPlatform
+  >() => android as T?;
 
   /// The alarm manager firing everything due by [now].
   void fire(DateTime now) {
@@ -59,6 +65,16 @@ class FakeReminderPlugin extends Fake
   @override
   Future<List<PendingNotificationRequest>> pendingNotificationRequests() async =>
       [for (final id in scheduled.keys) PendingNotificationRequest(id, '', '', '')];
+}
+
+class FakeAndroidChannels extends Fake
+    implements AndroidFlutterLocalNotificationsPlugin {
+  final List<String> created = [];
+
+  @override
+  Future<void> createNotificationChannel(
+    AndroidNotificationChannel notificationChannel,
+  ) async => created.add(notificationChannel.id);
 }
 
 class FakeNotificationPermission implements NotificationPermission {

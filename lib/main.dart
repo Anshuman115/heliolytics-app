@@ -486,7 +486,9 @@ Future<void> main() async {
       pending: Get.find<CheckInPendingStorage>(),
       checkIns: Get.find<CheckInsService>(),
       sleep: Get.find<SleepService>(),
+      onboarded: () => Get.find<SetupStateService>().onboardingDone.value,
       changes: [
+        Get.find<SetupStateService>().onboardingDone.stream,
         syncOrchestrator.lastSyncDone.stream,
         Get.find<SleepService>().changes,
         Get.find<TodayDayKeyService>().today.stream,
