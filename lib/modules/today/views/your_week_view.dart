@@ -31,7 +31,6 @@ class YourWeekView extends StatelessWidget {
       weekStart: controller.weekStart,
       weekEnd: controller.weekEnd,
       stepsADayCount: controller.stepsPerDay,
-      activeMin: controller.activeMinTotal,
       workouts: controller.workoutsTotal,
       asleepMins: controller.avgAsleepMins,
     ),

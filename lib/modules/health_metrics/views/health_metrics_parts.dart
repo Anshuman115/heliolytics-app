@@ -18,7 +18,6 @@ import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/components/td_top_bar.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/core/widgets/td_screen.dart';
-import 'package:heliolytics/modules/health_metrics/controllers/metric_band.dart';
 import 'package:heliolytics/modules/health_metrics/views/health_metrics_copy.dart';
 import 'package:heliolytics/modules/health_metrics/views/metric_links.dart';
 import 'package:heliolytics/modules/shell/controllers/shell_nav_controller.dart';
@@ -1242,29 +1241,4 @@ class HealthMetricsDotsSkeleton extends StatelessWidget {
       ),
     );
   }
-}
-
-/// The 30 dot kinds for a set of seven day totals: a filled dot for a met
-/// aim, a ring for close, a pale dot for low, a hollow dot for a day with no
-/// reading, and the haloed accent on the day the page shows (a ring while
-/// that day has no reading yet).
-List<DotKind> healthMetricDots(List<HealthMetricBand?> bands) {
-  final dots = <DotKind>[
-    for (final band in bands)
-      switch (band) {
-        HealthMetricBand.met => DotKind.good,
-        HealthMetricBand.close => DotKind.fair,
-        HealthMetricBand.low => DotKind.low,
-        null => DotKind.empty,
-      },
-  ];
-  if (dots.isNotEmpty) {
-    dots[dots.length - 1] = bands.last == null
-        ? DotKind.pending
-        : DotKind.today;
-  }
-  while (dots.length < 30) {
-    dots.insert(0, DotKind.empty);
-  }
-  return dots;
 }

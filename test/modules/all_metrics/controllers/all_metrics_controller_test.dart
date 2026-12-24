@@ -33,7 +33,7 @@ void main() {
     expect(controller.visibleGroups.first.group, AllMetricGroup.recovery);
   });
 
-  test('typing a group name keeps the whole group and matching rows', () async {
+  test('typing a group name keeps the whole group', () async {
     final fixture = AllMetricsFixture();
     final controller = fixture.put();
     await controller.load();
@@ -41,21 +41,14 @@ void main() {
     controller.setQuery('heart');
 
     expect(controller.pageState, AllMetricsPageState.searchTyping);
-    final groups = controller.visibleGroups;
-    expect(groups.map((group) => group.group), [
-      AllMetricGroup.heart,
-      AllMetricGroup.activity,
-    ]);
-    final heart = groups.first;
+    final heart = controller.visibleGroups.single;
+    expect(heart.group, AllMetricGroup.heart);
     expect(heart.groupMatch, isTrue);
     expect(heart.rows, [
       AllMetricId.heartRate,
       AllMetricId.restingHr,
       AllMetricId.hrv,
     ]);
-    final activity = groups.last;
-    expect(activity.groupMatch, isFalse);
-    expect(activity.rows, [AllMetricId.heartPoints]);
   });
 
   test('resting heart rate, HRV and stress draw as whole numbers', () async {
@@ -171,19 +164,15 @@ void main() {
       AllMetricId.calories,
       AllMetricId.load,
     ]);
-    expect(controller.isServed(AllMetricId.energy), isFalse);
     expect(controller.isServed(AllMetricId.recoveryTime), isFalse);
     expect(controller.isServed(AllMetricId.vo2Max), isFalse);
-    expect(controller.isServed(AllMetricId.heartPoints), isFalse);
-    expect(controller.isServed(AllMetricId.activeMinutes), isFalse);
     expect(controller.isServed(AllMetricId.distance), isFalse);
     expect(controller.isServed(AllMetricId.floors), isFalse);
     expect(controller.isServed(AllMetricId.onYourFeet), isFalse);
-    expect(controller.valueFor(AllMetricId.energy), isNull);
     expect(controller.bandFor(AllMetricId.vo2Max), isNull);
     expect(controller.valueFor(AllMetricId.steps), '11,240');
 
-    controller.setQuery('energy');
+    controller.setQuery('floors');
     expect(controller.visibleGroups, isEmpty);
     expect(controller.pageState, AllMetricsPageState.noResults);
   });
@@ -196,21 +185,15 @@ void main() {
     expect(
       rows,
       containsAll([
-        AllMetricId.energy,
         AllMetricId.recoveryTime,
         AllMetricId.vo2Max,
-        AllMetricId.heartPoints,
-        AllMetricId.activeMinutes,
         AllMetricId.distance,
         AllMetricId.floors,
         AllMetricId.onYourFeet,
       ]),
     );
-    expect(controller.valueFor(AllMetricId.energy), '64');
     expect(controller.valueFor(AllMetricId.recoveryTime), '9');
     expect(controller.valueFor(AllMetricId.vo2Max), '46');
-    expect(controller.valueFor(AllMetricId.heartPoints), '38');
-    expect(controller.valueFor(AllMetricId.activeMinutes), '46');
     expect(controller.valueFor(AllMetricId.distance), '8.4');
     expect(controller.valueFor(AllMetricId.floors), '12');
     expect(controller.valueFor(AllMetricId.onYourFeet), '9 h 40');
@@ -232,14 +215,12 @@ void main() {
     await controller.load();
 
     expect(controller.valueFor(AllMetricId.recovery), '78');
-    expect(controller.valueFor(AllMetricId.energy), '64');
     expect(controller.valueFor(AllMetricId.recoveryTime), '9');
     expect(controller.valueFor(AllMetricId.vo2Max), '46');
     expect(controller.valueFor(AllMetricId.disturbances), '3');
     expect(controller.valueFor(AllMetricId.steps), '11,240');
     expect(controller.valueFor(AllMetricId.calories), '2,480');
     expect(controller.valueFor(AllMetricId.load), '12.4');
-    expect(controller.valueFor(AllMetricId.activeMinutes), '46');
     expect(controller.valueFor(AllMetricId.distance), '8.4');
     expect(controller.valueFor(AllMetricId.floors), '12');
     expect(controller.valueFor(AllMetricId.onYourFeet), '9 h 40');
@@ -247,9 +228,7 @@ void main() {
     expect(controller.valueFor(AllMetricId.skinTemp), '+0.1');
 
     expect(controller.bandFor(AllMetricId.recovery), AllMetricBand.good);
-    expect(controller.bandFor(AllMetricId.energy), AllMetricBand.fair);
     expect(controller.bandFor(AllMetricId.recoveryTime), AllMetricBand.fair);
-    expect(controller.bandFor(AllMetricId.heartPoints), AllMetricBand.fair);
     expect(controller.bandFor(AllMetricId.load), AllMetricBand.fair);
     expect(controller.bandFor(AllMetricId.steps), AllMetricBand.good);
     expect(controller.bandFor(AllMetricId.floors), AllMetricBand.good);

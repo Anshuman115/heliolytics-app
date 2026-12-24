@@ -58,17 +58,14 @@ abstract final class AllMetricsCopy {
 
   static String label(AllMetricId id) => switch (id) {
     AllMetricId.recovery => 'Recovery',
-    AllMetricId.energy => 'Energy',
     AllMetricId.recoveryTime => 'Recovery time',
     AllMetricId.vo2Max => 'VO2 max',
     AllMetricId.sleep => 'Sleep',
     AllMetricId.regularity => 'Regularity',
     AllMetricId.disturbances => 'Disturbances',
     AllMetricId.steps => 'Steps',
-    AllMetricId.heartPoints => 'Heart points',
     AllMetricId.calories => 'Calories',
     AllMetricId.load => 'Load',
-    AllMetricId.activeMinutes => 'Active min',
     AllMetricId.distance => 'Distance',
     AllMetricId.floors => 'Floors',
     AllMetricId.onYourFeet => 'On your feet',
@@ -82,11 +79,9 @@ abstract final class AllMetricsCopy {
   };
 
   static String unit(AllMetricId id) => switch (id) {
-    AllMetricId.energy => '%',
     AllMetricId.recoveryTime => 'h',
     AllMetricId.disturbances => '/h',
     AllMetricId.calories => 'kcal',
-    AllMetricId.activeMinutes => 'min',
     AllMetricId.distance => distanceUnitLabel(),
     AllMetricId.onYourFeet => 'min',
     AllMetricId.heartRate || AllMetricId.restingHr => 'bpm',

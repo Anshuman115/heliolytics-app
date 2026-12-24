@@ -748,11 +748,8 @@ class AllMetricsView extends GetView<AllMetricsController> {
 String? allMetricsDayRoute(AllMetricId id, String dayKey) => switch (id) {
   AllMetricId.recovery => Routes.recovery(dayKey),
   AllMetricId.recoveryTime => Routes.timeToRecover(dayKey),
-  AllMetricId.energy => Routes.energy(dayKey),
   AllMetricId.steps => Routes.steps(dayKey),
   AllMetricId.stress => Routes.stress(dayKey),
-  AllMetricId.heartPoints => Routes.heartPoints(dayKey),
-  AllMetricId.activeMinutes => Routes.activeMinutes(dayKey),
   AllMetricId.regularity => Routes.regularity(dayKey),
   AllMetricId.vo2Max => Routes.vo2Max(dayKey),
   AllMetricId.distance => Routes.distance(dayKey),

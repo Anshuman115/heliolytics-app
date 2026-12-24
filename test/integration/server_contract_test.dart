@@ -17,20 +17,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/data/models/compare_series.dart';
 import 'package:heliolytics/data/models/hr_zones.dart';
-import 'package:heliolytics/data/models/rewards.dart';
 import 'package:heliolytics/data/services/api/api_endpoint_policy.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/app/release_service.dart';
 import 'package:heliolytics/data/services/health/activities_service.dart';
 import 'package:heliolytics/data/services/health/check_ins_service.dart';
 import 'package:heliolytics/data/services/health/daily_metrics_service.dart';
-import 'package:heliolytics/data/services/health/energy_service.dart';
 import 'package:heliolytics/data/services/health/goals_service.dart';
 import 'package:heliolytics/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/health/recovery_time_service.dart';
-import 'package:heliolytics/data/services/health/rewards_service.dart';
 import 'package:heliolytics/data/services/health/sleep_service.dart';
 import 'package:heliolytics/data/services/health/steps_service.dart';
 import 'package:heliolytics/data/services/health/week_summary_service.dart';
@@ -47,14 +44,8 @@ const _to = String.fromEnvironment('HELIOLYTICS_TEST_SEED_TO');
 
 /// Routes the app reads quietly until milestone M3 builds them.
 const _planned = {
-  'energy',
   'vo2 max',
-  'heart points',
-  'active minutes',
   'habit age',
-  'rewards',
-  'badges',
-  'best',
   'release',
 };
 
@@ -71,14 +62,11 @@ void main() {
   final activities = ActivitiesService(server, dio: dio, policy: policy);
   final checkIns = CheckInsService(server, dio: dio, policy: policy);
   final daily = DailyMetricsService(server, dio: dio, policy: policy);
-  final energy = EnergyService(server, dio: dio, policy: policy);
   final goals = GoalsService(server, dio: dio, policy: policy);
   final health = HealthMetricsService(server, dio: dio, policy: policy);
   final series = MetricSeriesService(server, dio: dio, policy: policy);
   final notes = NotesService(server, dio: dio, policy: policy);
   final recovery = RecoveryTimeService(server, dio: dio, policy: policy);
-  final rewards = RewardsService(server, dio: dio, policy: policy)
-    ..fixturesAllowed = false;
   final release = ReleaseService(server, dio: dio, policy: policy)
     ..fixturesAllowed = false;
   final sleep = SleepService(server, dio: dio, policy: policy);
@@ -130,16 +118,7 @@ void main() {
   daily3('temperature', series.fetchTemperatureForDay);
   daily3('series', series.fetchSeriesForDay);
   daily3('wear', (day) => wear.fetch(date: day));
-  daily3('energy', (day) => energy.fetchDay(day, allowFixture: false));
   daily3('vo2 max', (day) => health.fetchVo2Max(day, allowFixture: false));
-  daily3(
-    'heart points',
-    (day) => health.fetchHeartPoints(day, allowFixture: false),
-  );
-  daily3(
-    'active minutes',
-    (day) => health.fetchActiveMinutes(day, allowFixture: false),
-  );
 
   reads('wear range', () => wear.fetchRange(from: _from, to: _to));
   reads('battery history', () => battery.fetch(from: _from, to: _to));
@@ -149,9 +128,6 @@ void main() {
   reads('workout suggestions', activities.fetchSuggestions);
   reads('week summary', () => week.fetchWeek(_monday(_from)));
   reads('habit age', () => health.fetchHabitAge(_monday(_from)));
-  reads('rewards', rewards.fetch);
-  reads('badges', rewards.fetchBadges);
-  reads('best', () => rewards.fetchBest(BestKind.values.first));
   reads('release', release.latest);
   reads('heart zones', () async {
     HrZones.fromJson(await activities.getJsonObject('/api/hr-zones'));

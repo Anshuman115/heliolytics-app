@@ -59,7 +59,6 @@ abstract final class TdIcons {
   static const IconData chevronUp = LucideIcons.chevronUp;
   static const IconData circle = LucideIcons.circle;
   static const IconData circleAlert = LucideIcons.circleAlert;
-  static const IconData circleDashed = LucideIcons.circleDashed;
   static const IconData clock = LucideIcons.clock;
   static const IconData clock3 = LucideIcons.clock3;
   static const IconData clockAlert = LucideIcons.clockAlert;
@@ -126,7 +125,6 @@ abstract final class TdIcons {
   static const IconData messagesSquare = LucideIcons.messagesSquare;
   static const IconData mapPinOff = LucideIcons.mapPinOff;
   static const IconData maximize2 = LucideIcons.maximize2;
-  static const IconData medal = LucideIcons.medal;
   static const IconData minus = LucideIcons.minus;
   static const IconData moon = LucideIcons.moon;
   static const IconData moonStar = LucideIcons.moonStar;
@@ -139,7 +137,6 @@ abstract final class TdIcons {
   static const IconData packageOpen = LucideIcons.packageOpen;
   static const IconData pause = LucideIcons.pause;
   static const IconData pencil = LucideIcons.pencil;
-  static const IconData paperclip = LucideIcons.paperclip;
   static const IconData personStanding = LucideIcons.personStanding;
   static const IconData phone = LucideIcons.phone;
   static const IconData phoneIncoming = LucideIcons.phoneIncoming;
@@ -160,7 +157,6 @@ abstract final class TdIcons {
   static const IconData save = LucideIcons.save;
   static const IconData scanLine = LucideIcons.scanLine;
   static const IconData scrollText = LucideIcons.scrollText;
-  static const IconData sendHorizontal = LucideIcons.sendHorizontal;
   static const IconData search = LucideIcons.search;
   static const IconData searchX = LucideIcons.searchX;
   static const IconData server = LucideIcons.server;
@@ -182,7 +178,6 @@ abstract final class TdIcons {
   static const IconData stethoscope = LucideIcons.stethoscope;
   static const IconData sun = LucideIcons.sun;
   static const IconData sunMoon = LucideIcons.sunMoon;
-  static const IconData sunrise = LucideIcons.sunrise;
   static const IconData sunset = LucideIcons.sunset;
   static const IconData tag = LucideIcons.tag;
   static const IconData tags = LucideIcons.tags;

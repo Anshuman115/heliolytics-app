@@ -30,14 +30,12 @@ WeekSummaryDay weekDay(
   bool recorded = true,
   int steps = 10000,
   bool goalMet = true,
-  int activeMin = 40,
   int workouts = 0,
 }) => WeekSummaryDay(
   dayKey: shiftDayKey(weekStart, index),
   recorded: recorded,
   steps: recorded ? steps : null,
   goalMet: recorded ? goalMet : null,
-  activeMin: recorded ? activeMin : null,
   workouts: recorded ? workouts : 0,
   asleepAfter: recorded ? '22:45' : null,
 );
@@ -53,7 +51,6 @@ WeekSummary weekSummary({
   days: days ?? [for (var i = 0; i < 7; i++) weekDay(i)],
   lastWeek: WeekSummaryLastWeek(
     steps: lastWeekSteps,
-    activeMin: 380,
     workouts: lastWeekWorkouts,
   ),
   busiestDay: busiestDay,
@@ -309,13 +306,13 @@ void main() {
   test('totals and the averages the story page draws', () async {
     final data = await loaded(
       days: [
-        weekDay(0, steps: 11240, activeMin: 48, workouts: 1, goalMet: true),
-        weekDay(1, steps: 8900, activeMin: 31),
-        weekDay(2, steps: 12300, activeMin: 62, workouts: 1),
+        weekDay(0, steps: 11240, workouts: 1, goalMet: true),
+        weekDay(1, steps: 8900),
+        weekDay(2, steps: 12300, workouts: 1),
         weekDay(3, recorded: false),
-        weekDay(4, steps: 10800, activeMin: 44, workouts: 1),
-        weekDay(5, steps: 13900, activeMin: 75),
-        weekDay(6, steps: 10860, activeMin: 52, workouts: 1),
+        weekDay(4, steps: 10800, workouts: 1),
+        weekDay(5, steps: 13900),
+        weekDay(6, steps: 10860, workouts: 1),
       ],
       busiestDay: shiftDayKey(weekStart, 5),
       now: endOfWeek(),
@@ -324,7 +321,6 @@ void main() {
     expect(data.goalDays, 6);
     expect(data.weekSteps, 68000);
     expect(data.stepsPerDay, 11333);
-    expect(data.activeMinTotal, 312);
     expect(data.workoutsTotal, 4);
     expect(data.lastWeekWorkouts, 3);
     expect(data.workoutsDelta, 1);

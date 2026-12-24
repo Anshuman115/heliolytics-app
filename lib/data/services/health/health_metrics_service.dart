@@ -1,9 +1,7 @@
-import 'package:heliolytics/data/models/active_minutes_day.dart';
 import 'package:heliolytics/data/models/breathing_day.dart';
 import 'package:heliolytics/data/models/distance_day.dart';
 import 'package:heliolytics/data/models/floors_day.dart';
 import 'package:heliolytics/data/models/habit_age_week.dart';
-import 'package:heliolytics/data/models/heart_points_day.dart';
 import 'package:heliolytics/data/models/on_your_feet_day.dart';
 import 'package:heliolytics/data/models/regularity_day.dart';
 import 'package:heliolytics/data/models/vo2_max_day.dart';
@@ -11,22 +9,19 @@ import 'package:heliolytics/data/services/api/api_service.dart';
 
 /// The metric detail routes the All metrics list and the Habit Age page read
 /// that no other service owns: VO2 max, regularity, breathing disturbances,
-/// heart points, active minutes, distance, floors, on your feet and Habit Age.
+/// distance, floors, on your feet and Habit Age.
 ///
 /// Regularity, breathing, distance, floors and on your feet are served live.
-/// VO2 max, heart points, active minutes and Habit Age are not registered on
-/// the server yet, so a 404 without an error body returns that metric's
-/// bundled fixture. Every other failure is rethrown unchanged. Energy and
-/// recovery time are read through the energy service and the recovery time
-/// service, which own those routes.
+/// VO2 max and Habit Age are not registered on the server yet, so a 404
+/// without an error body returns that metric's bundled fixture. Every other
+/// failure is rethrown unchanged. Recovery time is read through the recovery
+/// time service, which owns that route.
 class HealthMetricsService extends ApiService {
   HealthMetricsService(super.server, {super.dio, super.policy});
 
   static const String vo2MaxPath = '/api/vo2max';
   static const String regularityPath = '/api/regularity';
   static const String breathingPath = '/api/breathing';
-  static const String heartPointsPath = '/api/heart-points';
-  static const String activeMinutesPath = '/api/active-minutes';
   static const String distancePath = '/api/distance';
   static const String floorsPath = '/api/floors';
   static const String onYourFeetPath = '/api/on-your-feet';
@@ -51,28 +46,6 @@ class HealthMetricsService extends ApiService {
     path: breathingPath,
     dayKey: dayKey,
     parse: BreathingDay.fromJson,
-  );
-
-  Future<HeartPointsDay> fetchHeartPoints(
-    String dayKey, {
-    bool allowFixture = true,
-  }) => _fetchDay(
-    path: heartPointsPath,
-    fixture: 'heart-points',
-    dayKey: dayKey,
-    allowFixture: allowFixture,
-    parse: HeartPointsDay.fromJson,
-  );
-
-  Future<ActiveMinutesDay> fetchActiveMinutes(
-    String dayKey, {
-    bool allowFixture = true,
-  }) => _fetchDay(
-    path: activeMinutesPath,
-    fixture: 'active-minutes',
-    dayKey: dayKey,
-    allowFixture: allowFixture,
-    parse: ActiveMinutesDay.fromJson,
   );
 
   Future<DistanceDay> fetchDistance(String dayKey) => _fetchDay(

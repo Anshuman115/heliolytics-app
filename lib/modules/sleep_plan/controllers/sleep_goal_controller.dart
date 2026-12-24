@@ -162,14 +162,13 @@ class SleepGoalController extends GetxController {
     return range.allows(draft);
   }
 
-  /// True when the four goals beside the sleep goal are stored, so a save can
+  /// True when the goals beside the sleep goal are stored, so a save can
   /// send a full set.
   bool get otherGoalsSet {
     final stored = goals.value;
     if (stored == null) return false;
     return stored.steps != null &&
         stored.activeHours != null &&
-        stored.workoutsPerWeek != null &&
         stored.activeKcal != null;
   }
 

@@ -2,8 +2,8 @@ import 'package:json_annotation/json_annotation.dart';
 
 part 'goals.g.dart';
 
-/// The five goals the Goals sheet edits, in the order OpenPencil draws them.
-enum GoalKind { steps, sleepMin, activeHours, workoutsPerWeek, activeKcal }
+/// The goals the Goals sheet edits, in the order OpenPencil draws them.
+enum GoalKind { steps, sleepMin, activeHours, activeKcal }
 
 /// One goal's allowed range and the amount the slider moves by.
 @JsonSerializable()
@@ -47,7 +47,6 @@ class GoalLimits {
     GoalKind.steps => steps,
     GoalKind.sleepMin => sleepMin,
     GoalKind.activeHours => activeHours,
-    GoalKind.workoutsPerWeek => workoutsPerWeek,
     GoalKind.activeKcal => activeKcal,
   };
 
@@ -80,7 +79,6 @@ class GoalSuggestions {
     GoalKind.steps => steps,
     GoalKind.sleepMin => sleepMin,
     GoalKind.activeHours => activeHours,
-    GoalKind.workoutsPerWeek => workoutsPerWeek,
     GoalKind.activeKcal => activeKcal,
   };
 
@@ -90,7 +88,7 @@ class GoalSuggestions {
   Map<String, dynamic> toJson() => _$GoalSuggestionsToJson(this);
 }
 
-/// The five targets as one value, which is also what `PUT /api/goals` writes.
+/// Every stored target as one value, which is also what `PUT /api/goals` writes.
 @JsonSerializable()
 class GoalTargets {
   const GoalTargets({
@@ -111,7 +109,6 @@ class GoalTargets {
     GoalKind.steps => steps,
     GoalKind.sleepMin => sleepMin,
     GoalKind.activeHours => activeHours,
-    GoalKind.workoutsPerWeek => workoutsPerWeek,
     GoalKind.activeKcal => activeKcal,
   };
 
@@ -152,7 +149,6 @@ class Goals {
     GoalKind.steps => steps,
     GoalKind.sleepMin => sleepMin,
     GoalKind.activeHours => activeHours,
-    GoalKind.workoutsPerWeek => workoutsPerWeek,
     GoalKind.activeKcal => activeKcal,
   };
 

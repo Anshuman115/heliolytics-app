@@ -111,17 +111,10 @@ import 'package:heliolytics/modules/today/bindings/your_week_binding.dart';
 import 'package:heliolytics/modules/today/views/your_week_view.dart';
 import 'package:heliolytics/modules/edit_today/bindings/edit_today_binding.dart';
 import 'package:heliolytics/modules/edit_today/views/edit_today_view.dart';
-import 'package:heliolytics/modules/goals/bindings/badges_binding.dart';
-import 'package:heliolytics/modules/goals/bindings/goals_and_bests_binding.dart';
 import 'package:heliolytics/modules/goals/bindings/goals_binding.dart';
-import 'package:heliolytics/modules/goals/views/badges_view.dart';
-import 'package:heliolytics/modules/goals/views/goals_and_bests_view.dart';
 import 'package:heliolytics/modules/goals/views/goals_view.dart';
-import 'package:heliolytics/modules/health_metrics/bindings/active_minutes_binding.dart';
-import 'package:heliolytics/modules/health_metrics/bindings/energy_binding.dart';
 import 'package:heliolytics/modules/health_metrics/bindings/floors_binding.dart';
 import 'package:heliolytics/modules/health_metrics/bindings/habit_age_binding.dart';
-import 'package:heliolytics/modules/health_metrics/bindings/heart_points_binding.dart';
 import 'package:heliolytics/modules/health_metrics/bindings/on_your_feet_binding.dart';
 import 'package:heliolytics/modules/health_metrics/bindings/compare_binding.dart';
 import 'package:heliolytics/modules/health_metrics/bindings/regularity_binding.dart';
@@ -133,11 +126,8 @@ import 'package:heliolytics/modules/health_metrics/bindings/breathing_binding.da
 import 'package:heliolytics/modules/health_metrics/bindings/vo2_max_binding.dart';
 import 'package:heliolytics/modules/health_metrics/bindings/steps_binding.dart';
 import 'package:heliolytics/modules/health_metrics/bindings/your_normal_binding.dart';
-import 'package:heliolytics/modules/health_metrics/views/active_minutes_view.dart';
-import 'package:heliolytics/modules/health_metrics/views/energy_view.dart';
 import 'package:heliolytics/modules/health_metrics/views/floors_view.dart';
 import 'package:heliolytics/modules/health_metrics/views/habit_age_view.dart';
-import 'package:heliolytics/modules/health_metrics/views/heart_points_view.dart';
 import 'package:heliolytics/modules/health_metrics/views/on_your_feet_view.dart';
 import 'package:heliolytics/modules/health_metrics/views/compare_view.dart';
 import 'package:heliolytics/modules/health_metrics/views/regularity_view.dart';
@@ -403,22 +393,7 @@ abstract final class AppPages {
       () => StressView(tag: StressBinding.tag),
       binding: StressBinding(),
     ),
-    _page(
-      Routes.healthEnergy,
-      () => const EnergyView(),
-      binding: EnergyBinding(),
-    ),
     _page(Routes.healthSteps, () => const StepsView(), binding: StepsBinding()),
-    _page(
-      Routes.healthHeartPoints,
-      () => const HeartPointsView(),
-      binding: HeartPointsBinding(),
-    ),
-    _page(
-      Routes.healthActiveMinutes,
-      () => const ActiveMinutesView(),
-      binding: ActiveMinutesBinding(),
-    ),
     _page(
       Routes.healthFloors,
       () => const FloorsView(),
@@ -503,16 +478,6 @@ abstract final class AppPages {
       // A full-screen dialog keeps the page beneath from playing its exit
       // transition, which on Android fades it out and leaves a bare scrim.
       fullscreenDialog: true,
-    ),
-    _page(
-      Routes.goalsBests,
-      () => const GoalsAndBestsView(),
-      binding: GoalsAndBestsBinding(),
-    ),
-    _page(
-      Routes.goalsBadges,
-      () => const BadgesView(),
-      binding: BadgesBinding(),
     ),
     _page(
       Routes.allWorkouts,

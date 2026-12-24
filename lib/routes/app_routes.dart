@@ -183,12 +183,6 @@ abstract final class Routes {
   /// Goals & recaps › Goals, the goal sheet drawn over the current page.
   static const goals = '/goals';
 
-  /// Goals & recaps › Goals and bests.
-  static const goalsBests = '/goals/bests';
-
-  /// Goals & recaps › Badges, opened from the All badges row.
-  static const goalsBadges = '/goals/badges';
-
   static const workoutSportChooser = '/workouts/sport';
   static const workoutReady = '/workouts/ready';
   static const workoutLive = '/workouts/live';
@@ -241,18 +235,8 @@ abstract final class Routes {
   static const nightPattern = '/night/:$dayKeyParam';
   static const hrvPattern = '/hrv/:$dayKeyParam';
 
-  /// Health metrics › Energy. The day rides in the query so the row can open
-  /// on any day: /health/energy?dayKey=2026-11-30.
-  static const healthEnergy = '/health/energy';
-
   /// Health metrics › Steps, with the same day query.
   static const healthSteps = '/health/steps';
-
-  /// Health metrics › Heart points, with the same day query.
-  static const healthHeartPoints = '/health/heart-points';
-
-  /// Health metrics › Active minutes, with the same day query.
-  static const healthActiveMinutes = '/health/active-minutes';
 
   /// Health metrics › Floors, with the same day query.
   static const healthFloors = '/health/floors';
@@ -308,14 +292,8 @@ abstract final class Routes {
   static String recovery(String dayKey) => '/recovery/$dayKey';
   static String body(String dayKey) => '/body/$dayKey';
   static String stress(String dayKey) => '/stress/$dayKey';
-  static String energy(String dayKey) =>
-      '$healthEnergy?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
   static String steps(String dayKey) =>
       '$healthSteps?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
-  static String heartPoints(String dayKey) =>
-      '$healthHeartPoints?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
-  static String activeMinutes(String dayKey) =>
-      '$healthActiveMinutes?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
   static String floors(String dayKey) =>
       '$healthFloors?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
   static String onYourFeet(String dayKey) =>

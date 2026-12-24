@@ -9,9 +9,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:http_cache_hive_store/http_cache_hive_store.dart';
 import 'package:path_provider/path_provider.dart';
 
-import 'package:heliolytics/data/services/storage/badge_seen_storage.dart';
 import 'package:heliolytics/data/services/storage/check_in_pending_storage.dart';
-import 'package:heliolytics/data/services/storage/feedback_pending_storage.dart';
 import 'package:heliolytics/data/services/storage/number_style_storage.dart';
 import 'package:heliolytics/data/services/storage/settings_migration.dart';
 import 'package:heliolytics/data/services/storage/battery_reminder_storage.dart';
@@ -81,7 +79,6 @@ import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/api/server_sign_in.dart';
 import 'package:heliolytics/data/services/backup/backup_capabilities_service.dart';
 import 'package:heliolytics/data/services/backup/backup_settings_storage.dart';
-import 'package:heliolytics/data/services/app/feedback_service.dart';
 import 'package:heliolytics/data/services/backup/export_service.dart';
 import 'package:heliolytics/data/services/backup/import_service.dart';
 import 'package:heliolytics/core/build_config.dart';
@@ -94,14 +91,12 @@ import 'package:heliolytics/data/services/health/check_ins_service.dart';
 import 'package:heliolytics/data/services/health/all_metrics_service.dart';
 import 'package:heliolytics/data/services/health/daily_bundle_cache_storage.dart';
 import 'package:heliolytics/data/services/health/daily_metrics_service.dart';
-import 'package:heliolytics/data/services/health/energy_service.dart';
 import 'package:heliolytics/data/services/health/goals_service.dart';
 import 'package:heliolytics/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/health/recovery_time_service.dart';
 import 'package:heliolytics/data/services/health/recovery_time_summary_service.dart';
-import 'package:heliolytics/data/services/health/rewards_service.dart';
 import 'package:heliolytics/data/services/health/sleep_service.dart';
 import 'package:heliolytics/data/services/health/steps_service.dart';
 import 'package:heliolytics/data/services/health/today_cards_service.dart';
@@ -328,7 +323,6 @@ Future<void> main() async {
   Get.put(ActivitiesService(server), permanent: true);
   Get.put(MetricSeriesService(server), permanent: true);
   Get.put(YourNormalService(server), permanent: true);
-  Get.put(EnergyService(server), permanent: true);
   Get.put(StepsService(server), permanent: true);
   Get.put(WeekSummaryService(server), permanent: true);
   Get.put(NotesService(server), permanent: true);
@@ -342,11 +336,9 @@ Future<void> main() async {
     permanent: true,
   );
   Get.put(GoalsService(server), permanent: true);
-  Get.put(RewardsService(server), permanent: true);
   Get.put(ReleaseService(server), permanent: true);
   Get.put(AppUpdateCapabilitiesService(server), permanent: true);
   Get.put(ExportService(server), permanent: true);
-  Get.put(FeedbackService(server), permanent: true);
   Get.put(ImportService(server), permanent: true);
   Get.put(BackupCapabilitiesService(server), permanent: true);
   Get.put(ZeppSignInService(server), permanent: true);
@@ -354,7 +346,6 @@ Future<void> main() async {
   Get.put(
     AllMetricsService(
       dailyMetrics: Get.find<DailyMetricsService>(),
-      energy: Get.find<EnergyService>(),
       recoveryTime: Get.find<RecoveryTimeService>(),
       healthMetrics: Get.find<HealthMetricsService>(),
     ),
@@ -449,8 +440,6 @@ Future<void> main() async {
   Get.put(TodayLayoutStorage(settings), permanent: true);
   Get.put(UpdateCheckStorage(settings), permanent: true);
   Get.put(CheckInPendingStorage(settings), permanent: true);
-  Get.put(FeedbackPendingStorage(settings), permanent: true);
-  Get.put(BadgeSeenStorage(settings), permanent: true);
   Get.put(ThemeService(settings), permanent: true);
   Get.put(NumberStyleStorage(settings), permanent: true);
   // The units, clock and week start start from the phone copy; the profile

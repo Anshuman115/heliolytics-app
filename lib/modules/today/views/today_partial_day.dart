@@ -192,7 +192,6 @@ class TodayPartialDaySheet extends StatelessWidget {
             children: [
               _LoweredChip(TodayCopy.stepsChip),
               _LoweredChip(TodayCopy.caloriesChip),
-              _LoweredChip(TodayCopy.energyChip),
             ],
           ),
           Text(

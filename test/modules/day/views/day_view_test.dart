@@ -64,14 +64,6 @@ Future<void> _pumpRouted(WidgetTester tester, DayViewFixture fixture) async {
         ),
         GetPage<void>(name: Routes.goals, page: () => const Text('goals stub')),
         GetPage<void>(
-          name: Routes.healthHeartPoints,
-          page: () => const Text('heart points stub'),
-        ),
-        GetPage<void>(
-          name: Routes.healthActiveMinutes,
-          page: () => const Text('active minutes stub'),
-        ),
-        GetPage<void>(
           name: Routes.healthDistance,
           page: () => const Text('distance stub'),
         ),
@@ -460,8 +452,6 @@ void main() {
     await _pumpRouted(tester, DayViewFixture()..loaded());
 
     for (final entry in {
-      'Heart pts': 'heart points stub',
-      'Active min': 'active minutes stub',
       'Distance': 'distance stub',
     }.entries) {
       await tester.ensureVisible(find.text(entry.key));

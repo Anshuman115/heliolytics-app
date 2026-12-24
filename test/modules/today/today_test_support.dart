@@ -218,12 +218,11 @@ WeekSummary defaultWeek() => const WeekSummary(
       recorded: true,
       steps: 9210,
       goalMet: true,
-      activeMin: 62,
       workouts: 1,
       asleepAfter: '22:45',
     ),
   ],
-  lastWeek: WeekSummaryLastWeek(steps: 61200, activeMin: 380, workouts: 5),
+  lastWeek: WeekSummaryLastWeek(steps: 61200, workouts: 5),
 );
 
 YourNormal defaultNormal() => const YourNormal(

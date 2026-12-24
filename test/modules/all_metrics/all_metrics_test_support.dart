@@ -3,15 +3,12 @@ import 'dart:async';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
-import 'package:heliolytics/data/models/active_minutes_day.dart';
 import 'package:heliolytics/data/models/all_metrics_day.dart';
 import 'package:heliolytics/data/models/breathing_day.dart';
 import 'package:heliolytics/data/models/day_metric.dart';
 import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/distance_day.dart';
-import 'package:heliolytics/data/models/energy.dart';
 import 'package:heliolytics/data/models/floors_day.dart';
-import 'package:heliolytics/data/models/heart_points_day.dart';
 import 'package:heliolytics/data/models/hr_detail.dart';
 import 'package:heliolytics/data/models/on_your_feet_day.dart';
 import 'package:heliolytics/data/models/recovery_time.dart';
@@ -53,7 +50,6 @@ AllMetricsDay openPencilAllMetricsDay() => const AllMetricsDay(
     trainingLoad: 12.4,
     readiness: 78,
   ),
-  energy: EnergyDay(dayKey: allMetricsDayKey, now: 64),
   recoveryTime: RecoveryTime(
     dayKey: allMetricsDayKey,
     hoursLeft: 9,
@@ -61,12 +57,6 @@ AllMetricsDay openPencilAllMetricsDay() => const AllMetricsDay(
   vo2Max: Vo2MaxDay(dayKey: allMetricsDayKey, value: 46),
   regularity: RegularityDay(dayKey: allMetricsDayKey, index: 82),
   breathing: BreathingDay(dayKey: allMetricsDayKey, perHour: 3),
-  heartPoints: HeartPointsDay(dayKey: allMetricsDayKey, points: 38),
-  activeMinutes: ActiveMinutesDay(
-    dayKey: allMetricsDayKey,
-    moderate: 38,
-    vigorous: 8,
-  ),
   distance: DistanceDay(dayKey: allMetricsDayKey, totalM: 8400),
   floors: FloorsDay(dayKey: allMetricsDayKey, total: 12),
   onYourFeet: OnYourFeetDay(

@@ -85,32 +85,6 @@ Widget _offline() => goalsOverYou(
 
 Widget _loadFailed() => goalsOverYou(GoalsScreen(fails: true).view());
 
-Widget _bests() => BestsScreen().view();
-
-Widget _nextBadge() => ScrolledTo(
-  offset: 5000,
-  child: BestsScreen(note: 'eight more for fifty').view(),
-);
-
-Widget _empty() => BestsScreen(
-  value: rewards(
-    count: 0,
-    goal: 3,
-    days: const [],
-    current: 0,
-    bestStreak: null,
-    weeks: const [],
-    bests: const [],
-    nextBadge: null,
-  ),
-).view();
-
-Widget _aboutSheet() {
-  final screen = BestsScreen();
-  screen.controller.openInfo();
-  return screen.view();
-}
-
 void main() {
   screenCaptureTests('goals-recaps/goals', {
     '00-none-set': _noStoredSuggestions,
@@ -122,15 +96,5 @@ void main() {
     '06-save-failed': _saveFailed,
     '07-offline': _offline,
     '08-load-failed': _loadFailed,
-  });
-  screenCaptureTests('goals-recaps/goals-and-bests', {
-    '00-week-and-bests': _bests,
-    '01-next-badge': _nextBadge,
-    '02-empty': _empty,
-    '03-loading': () => BestsScreen(pending: true).view(),
-    '04-failed': () => BestsScreen(fails: true).view(),
-    '05-offline': () =>
-        BestsScreen(savedCopyAt: DateTime.utc(2026, 11, 29)).view(),
-    '06-about-sheet': _aboutSheet,
   });
 }

@@ -8,11 +8,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 
 import 'package:heliolytics/core/day_key.dart';
-import 'package:heliolytics/data/models/active_minutes_day.dart';
 import 'package:heliolytics/data/models/breathing_day.dart';
 import 'package:heliolytics/data/models/distance_day.dart';
 import 'package:heliolytics/data/models/floors_day.dart';
-import 'package:heliolytics/data/models/heart_points_day.dart';
 import 'package:heliolytics/data/models/on_your_feet_day.dart';
 import 'package:heliolytics/data/models/regularity_day.dart';
 import 'package:heliolytics/data/models/vo2_max_day.dart';
@@ -165,86 +163,6 @@ final _cases = <_RouteCase>[
       expect(day.nights7.last.dayKey, _dayKey);
       expect(day.nights7.last.perHour, 3.0);
       expect(day.reason, isNull);
-    },
-  ),
-  _RouteCase(
-    name: 'heart points',
-    path: HealthMetricsService.heartPointsPath,
-    response: {
-      'dayKey': _dayKey,
-      'points': 38,
-      'total7': 86,
-      'aim': 100,
-      'sources': [
-        {'kind': 'workout', 'label': 'Outdoor run', 'points': 11},
-      ],
-      'days7': [
-        {'dayKey': '2026-11-30', 'points': 12},
-        {'dayKey': _dayKey, 'points': 38},
-      ],
-      'series30': [
-        {'dayKey': '2026-11-07', 'total7': 74},
-      ],
-    },
-    fetch: (service) => service.fetchHeartPoints(_dayKey),
-    checkServed: (value) {
-      final day = value as HeartPointsDay;
-      expect(day.points, 38);
-      expect(day.total7, 86);
-      expect(day.sources.single.points, 11);
-      expect(day.days7, hasLength(2));
-      expect(day.days7.last.dayKey, _dayKey);
-      expect(day.days7.last.points, 38);
-    },
-    checkFixture: (value) {
-      final day = value as HeartPointsDay;
-      expect(day.points, 14);
-      expect(day.aim, 100);
-      expect(day.days7, hasLength(7));
-      expect(day.days7.last.points, 14);
-    },
-  ),
-  _RouteCase(
-    name: 'active minutes',
-    path: HealthMetricsService.activeMinutesPath,
-    response: {
-      'dayKey': _dayKey,
-      'moderate': 38,
-      'vigorous': 8,
-      'hourly': [
-        {'hour': 7, 'moderate': 14, 'vigorous': 0},
-      ],
-      'total7': 164,
-      'aim': 150,
-      'fromHrMin': 9,
-      'aimMetOn': _dayKey,
-      'days7': [
-        {'dayKey': '2026-11-30', 'moderate': 20, 'vigorous': 4},
-        {'dayKey': _dayKey, 'moderate': 38, 'vigorous': 8},
-      ],
-      'series30': [
-        {'dayKey': '2026-11-07', 'total7': 140},
-      ],
-    },
-    fetch: (service) => service.fetchActiveMinutes(_dayKey),
-    checkServed: (value) {
-      final day = value as ActiveMinutesDay;
-      expect(day.moderate, 38);
-      expect(day.vigorous, 8);
-      expect(day.total7, 164);
-      expect(day.hourly.single.hour, 7);
-      expect(day.fromHrMin, 9);
-      expect(day.aimMetOn, _dayKey);
-      expect(day.days7.last.vigorous, 8);
-    },
-    checkFixture: (value) {
-      final day = value as ActiveMinutesDay;
-      expect(day.moderate, 38);
-      expect(day.vigorous, 12);
-      expect(day.aim, 150);
-      expect(day.fromHrMin, 12);
-      expect(day.aimMetOn, '2026-12-05');
-      expect(day.days7, hasLength(7));
     },
   ),
   _RouteCase(
@@ -410,21 +328,13 @@ void main() {
       });
     }
 
-    test('allowFixture false leaves the three live-only routes unserved', () async {
+    test('allowFixture false leaves the live-only VO2 max route unserved', () async {
       for (final (path, fetch) in <
         (String, Future<Object> Function(HealthMetricsService))
       >[
         (
           HealthMetricsService.vo2MaxPath,
           (s) => s.fetchVo2Max(_dayKey, allowFixture: false),
-        ),
-        (
-          HealthMetricsService.heartPointsPath,
-          (s) => s.fetchHeartPoints(_dayKey, allowFixture: false),
-        ),
-        (
-          HealthMetricsService.activeMinutesPath,
-          (s) => s.fetchActiveMinutes(_dayKey, allowFixture: false),
         ),
       ]) {
         final dio = _dio();
@@ -647,8 +557,6 @@ FixtureStore _fixtures() => FixtureStore(
 
 const _assets = [
   'assets/fixtures/routes/vo2max.json',
-  'assets/fixtures/routes/heart-points.json',
-  'assets/fixtures/routes/active-minutes.json',
   'assets/fixtures/routes/habit-age.json',
   'assets/fixtures/demo/distance.json',
   'assets/fixtures/demo/floors.json',

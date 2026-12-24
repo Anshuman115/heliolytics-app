@@ -12,14 +12,12 @@ void main() {
           recorded: true,
           steps: 8120,
           goalMet: true,
-          activeMin: 42,
           workouts: 1,
           asleepAfter: '23:05',
         ),
       ],
       lastWeek: WeekSummaryLastWeek(
         steps: 60120,
-        activeMin: 280,
         workouts: 4,
       ),
       busiestDay: '2026-12-03',
@@ -35,7 +33,6 @@ void main() {
 
     expect(json['steps'], isNull);
     expect(json['goalMet'], isNull);
-    expect(json['activeMin'], isNull);
     expect(json['workouts'], isNull);
     expect(json['asleepAfter'], isNull);
     expect(WeekSummaryDay.fromJson(json).toJson(), json);

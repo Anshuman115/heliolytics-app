@@ -242,7 +242,6 @@ void main() {
 
     expect(fixture.controller.isCollapsed(AllMetricGroup.body), isFalse);
     expect(find.text('Stress'), findsOneWidget);
-    expect(find.text('Energy'), findsNothing);
     expect(find.text('Steps'), findsNothing);
     expect(
       find.text(AllMetricsCopy.groupTitle(AllMetricGroup.recovery)),

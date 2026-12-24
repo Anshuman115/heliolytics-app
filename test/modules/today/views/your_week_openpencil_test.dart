@@ -37,15 +37,6 @@ WeekSummary _storyWeek({bool rough = false, int recorded = 7}) {
     '2026-11-28': 13900,
     '2026-11-29': 10860,
   };
-  const active = {
-    '2026-11-23': 48,
-    '2026-11-24': 31,
-    '2026-11-25': 62,
-    '2026-11-26': 0,
-    '2026-11-27': 44,
-    '2026-11-28': 75,
-    '2026-11-29': 52,
-  };
   final total = recorded == 7
       ? steps.values.reduce((a, b) => a + b)
       : steps.entries
@@ -71,13 +62,11 @@ WeekSummary _storyWeek({bool rough = false, int recorded = 7}) {
                   '2026-11-28',
                   '2026-11-29',
                 }.contains(entry.key),
-          activeMin: active[entry.key],
           workouts: entry.key == '2026-11-24' ? 0 : 1,
         ),
     ],
     lastWeek: WeekSummaryLastWeek(
       steps: last,
-      activeMin: rough ? 480 : 380,
       workouts: rough ? 4 : 3,
     ),
     busiestDay: '2026-11-28',
@@ -94,7 +83,6 @@ WeekSummary _savedWeek() => WeekSummary(
         recorded: true,
         steps: 9780,
         goalMet: index < 4,
-        activeMin: 40,
         workouts: 1,
       ),
   ],

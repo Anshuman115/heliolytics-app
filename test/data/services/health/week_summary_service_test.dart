@@ -28,13 +28,12 @@ void main() {
                   'dayKey': shiftDayKey(_weekStart, i),
                   'steps': i == 0 ? 8120 : 6400,
                   'goalMet': i == 0,
-                  'activeMin': i == 0 ? 42 : 18,
                   'workouts': i == 0 ? 1 : 0,
                   'asleepAfter': i == 0 ? '23:05' : null,
                   'recorded': i < 2,
                 },
             ],
-            'lastWeek': {'steps': 60120, 'activeMin': 280, 'workouts': 4},
+            'lastWeek': {'steps': 60120, 'workouts': 4},
             'busiestDay': '2026-12-03',
           });
         },
@@ -47,7 +46,6 @@ void main() {
       expect(week.days.first.dayKey, _weekStart);
       expect(week.days.first.steps, 8120);
       expect(week.days.first.goalMet, isTrue);
-      expect(week.days.first.activeMin, 42);
       expect(week.days.first.workouts, 1);
       expect(week.days.first.asleepAfter, '23:05');
       expect(week.days.first.recorded, isTrue);

@@ -13,10 +13,7 @@ void main() {
 
   const fixtureOnly = [
     Routes.backup,
-    Routes.healthEnergy,
     Routes.healthVo2Max,
-    Routes.healthHeartPoints,
-    Routes.healthActiveMinutes,
     Routes.healthHabitAge,
   ];
 

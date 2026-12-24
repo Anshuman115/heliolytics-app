@@ -1,13 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import 'package:heliolytics/data/models/active_minutes_day.dart';
 import 'package:heliolytics/data/models/breathing_day.dart';
 import 'package:heliolytics/data/models/day_metric.dart';
 import 'package:heliolytics/data/models/distance_day.dart';
-import 'package:heliolytics/data/models/energy.dart';
 import 'package:heliolytics/data/models/floors_day.dart';
-import 'package:heliolytics/data/models/heart_points_day.dart';
 import 'package:heliolytics/data/models/on_your_feet_day.dart';
 import 'package:heliolytics/data/models/recovery_time.dart';
 import 'package:heliolytics/data/models/regularity_day.dart';
@@ -15,7 +12,6 @@ import 'package:heliolytics/data/models/vo2_max_day.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/health/all_metrics_service.dart';
 import 'package:heliolytics/data/services/health/daily_metrics_service.dart';
-import 'package:heliolytics/data/services/health/energy_service.dart';
 import 'package:heliolytics/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/data/services/health/recovery_time_service.dart';
 
@@ -23,26 +19,22 @@ const _dayKey = '2026-12-06';
 
 class _MockDailyMetrics extends Mock implements DailyMetricsService {}
 
-class _MockEnergy extends Mock implements EnergyService {}
-
 class _MockRecoveryTime extends Mock implements RecoveryTimeService {}
 
 class _MockHealthMetrics extends Mock implements HealthMetricsService {}
 
 void main() {
   late _MockDailyMetrics daily;
-  late _MockEnergy energy;
   late _MockRecoveryTime recoveryTime;
   late _MockHealthMetrics health;
   late AllMetricsService service;
 
   setUp(() {
     daily = _MockDailyMetrics();
-    energy = _MockEnergy();
     recoveryTime = _MockRecoveryTime();
     health = _MockHealthMetrics();
-    service = _serviceFor(daily, energy, recoveryTime, health);
-    _stubDefaults(daily, energy, recoveryTime, health);
+    service = _serviceFor(daily, recoveryTime, health);
+    _stubDefaults(daily, recoveryTime, health);
   });
 
   test('reads the summary and every metric detail for the day', () async {
@@ -50,21 +42,13 @@ void main() {
 
     expect(result.dayKey, _dayKey);
     expect(result.day?.readiness, 78);
-    expect(result.energy?.now, 64);
     expect(result.floors?.total, 12);
     expect(result.onYourFeet?.totals?.onFeetMin, 580);
     verify(() => daily.fetchDay(_dayKey)).called(1);
-    verify(() => energy.fetchDay(_dayKey, allowFixture: false)).called(1);
     verify(() => recoveryTime.fetchDay(_dayKey)).called(1);
     verify(() => health.fetchVo2Max(_dayKey, allowFixture: false)).called(1);
     verify(() => health.fetchRegularity(_dayKey)).called(1);
     verify(() => health.fetchBreathing(_dayKey)).called(1);
-    verify(
-      () => health.fetchHeartPoints(_dayKey, allowFixture: false),
-    ).called(1);
-    verify(
-      () => health.fetchActiveMinutes(_dayKey, allowFixture: false),
-    ).called(1);
     verify(() => health.fetchDistance(_dayKey)).called(1);
     verify(() => health.fetchFloors(_dayKey)).called(1);
     verify(() => health.fetchOnYourFeet(_dayKey)).called(1);
@@ -76,24 +60,12 @@ void main() {
       path: '/api/some-route',
     );
     when(
-      () => energy.fetchDay(_dayKey, allowFixture: false),
-    ).thenThrow(unserved);
-    when(
       () => health.fetchVo2Max(_dayKey, allowFixture: false),
-    ).thenThrow(unserved);
-    when(
-      () => health.fetchHeartPoints(_dayKey, allowFixture: false),
-    ).thenThrow(unserved);
-    when(
-      () => health.fetchActiveMinutes(_dayKey, allowFixture: false),
     ).thenThrow(unserved);
 
     final day = await service.fetchDay(_dayKey);
 
-    expect(day.energy, isNull);
     expect(day.vo2Max, isNull);
-    expect(day.heartPoints, isNull);
-    expect(day.activeMinutes, isNull);
     expect(day.regularity.dayKey, _dayKey);
     expect(day.breathing.dayKey, _dayKey);
   });
@@ -110,10 +82,9 @@ void main() {
       'on your feet',
     ]) {
       final d = _MockDailyMetrics();
-      final e = _MockEnergy();
       final r = _MockRecoveryTime();
       final h = _MockHealthMetrics();
-      _stubDefaults(d, e, r, h);
+      _stubDefaults(d, r, h);
       if (name == 'recovery time') {
         when(() => r.fetchDay(_dayKey)).thenThrow(unserved);
       } else if (name == 'distance') {
@@ -125,7 +96,7 @@ void main() {
       }
 
       await expectLater(
-        _serviceFor(d, e, r, h).fetchDay(_dayKey),
+        _serviceFor(d, r, h).fetchDay(_dayKey),
         throwsA(isA<ApiException>()),
         reason: name,
       );
@@ -197,28 +168,22 @@ void main() {
 
 AllMetricsService _serviceFor(
   _MockDailyMetrics daily,
-  _MockEnergy energy,
   _MockRecoveryTime recoveryTime,
   _MockHealthMetrics health,
 ) => AllMetricsService(
   dailyMetrics: daily,
-  energy: energy,
   recoveryTime: recoveryTime,
   healthMetrics: health,
 );
 
 void _stubDefaults(
   _MockDailyMetrics daily,
-  _MockEnergy energy,
   _MockRecoveryTime recoveryTime,
   _MockHealthMetrics health,
 ) {
   when(
     () => daily.fetchDay(_dayKey),
   ).thenAnswer((_) async => const DayMetric(dayKey: _dayKey, readiness: 78));
-  when(
-    () => energy.fetchDay(_dayKey, allowFixture: false),
-  ).thenAnswer((_) async => const EnergyDay(dayKey: _dayKey, now: 64));
   when(
     () => recoveryTime.fetchDay(_dayKey),
   ).thenAnswer((_) async => const RecoveryTime(dayKey: _dayKey));
@@ -231,12 +196,6 @@ void _stubDefaults(
   when(
     () => health.fetchBreathing(_dayKey),
   ).thenAnswer((_) async => const BreathingDay(dayKey: _dayKey));
-  when(
-    () => health.fetchHeartPoints(_dayKey, allowFixture: false),
-  ).thenAnswer((_) async => const HeartPointsDay(dayKey: _dayKey));
-  when(
-    () => health.fetchActiveMinutes(_dayKey, allowFixture: false),
-  ).thenAnswer((_) async => const ActiveMinutesDay(dayKey: _dayKey));
   when(
     () => health.fetchDistance(_dayKey),
   ).thenAnswer((_) async => const DistanceDay(dayKey: _dayKey));

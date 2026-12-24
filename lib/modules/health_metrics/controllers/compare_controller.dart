@@ -102,7 +102,6 @@ class CompareController extends GetxController {
   /// Workout links remain readable, but do not offer unavailable metrics.
   static const List<String> supportedIds = [
     ...pickerIds,
-    'energy',
     'vo2max',
     'recoveryTime',
   ];

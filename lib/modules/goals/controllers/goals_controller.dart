@@ -43,7 +43,7 @@ enum GoalsPageState {
   set,
 }
 
-/// Goals: the five goals, their ranges and the 30-day suggestions, with the
+/// Goals: the goals, their ranges and the 30-day suggestions, with the
 /// draft the sheet edits and the save it sends.
 ///
 /// The page state priority is: loading, failed, offline, out of range,
@@ -157,8 +157,8 @@ class GoalsController extends GetxController {
   /// The number a row shows: its value, else its suggestion.
   int? shown(GoalKind kind) => value(kind) ?? suggestion(kind);
 
-  /// The goals with neither a value nor a suggestion. The server stores all
-  /// five goals at once, so Save waits until the person sets these.
+  /// The goals with neither a value nor a suggestion. The server stores every
+  /// goal at once, so Save waits until the person sets these.
   List<GoalKind> get unset => [
     for (final kind in GoalKind.values)
       if (shown(kind) == null) kind,
@@ -176,7 +176,7 @@ class GoalsController extends GetxController {
   bool get editable =>
       status.value == LoadStatus.ready && !offline.value && !saving.value;
 
-  /// True when Save may send the draft. The server stores all five goals at
+  /// True when Save may send the draft. The server stores every goal at
   /// once, so every row needs a number; a shown suggestion counts and is
   /// saved with the rest.
   bool get canSave => editable && unset.isEmpty && inRange;

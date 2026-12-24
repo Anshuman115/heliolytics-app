@@ -323,7 +323,6 @@ abstract final class TodayCopy {
   static const String gotIt = 'Got it';
   static const String stepsChip = 'Steps';
   static const String caloriesChip = 'Calories';
-  static const String energyChip = 'Energy';
   static const String chargingLabel = 'charging';
   static const String offLabel = 'off';
 

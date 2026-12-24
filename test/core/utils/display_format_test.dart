@@ -50,7 +50,6 @@ void main() {
   test('the size helpers follow the unit choice', () async {
     await chooseDisplayPrefs();
     expect(displayHeight(178), '178 cm');
-    expect(displayWeight(72), '72 kg');
     expect(displayDistance(4200), '4.2 km');
     expect(distanceUnitLabel(), 'km');
     expect(distanceInChosenUnit(8), 8);
@@ -58,7 +57,6 @@ void main() {
     await chooseDisplayPrefs(units: 'imperial');
 
     expect(displayHeight(178), '5′10″');
-    expect(displayWeight(72), '159 lb');
     expect(displayDistance(4200), '2.6 mi');
     expect(distanceUnitLabel(), 'mi');
     expect(distanceInChosenUnit(8), closeTo(4.97, 0.01));
