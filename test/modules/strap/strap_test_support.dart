@@ -204,6 +204,7 @@ class StrapFixture {
     when(
       () => sync.retryLastUpload(),
     ).thenAnswer((_) async => const SyncNothingNew());
+    when(() => permissions.nearbyStatus()).thenAnswer((_) async => nearby);
     when(
       () => band.bluetoothState(),
     ).thenAnswer((_) async => bluetooth ?? BandRadioState.ready);
@@ -227,6 +228,9 @@ class StrapFixture {
   final Rxn<FindDeviceFailure> findFailureRx = Rxn<FindDeviceFailure>();
 
   final MockSetupPermissions permissions = MockSetupPermissions();
+
+  /// What the phone says about the Nearby devices permission.
+  SetupPermissionStatus nearby = SetupPermissionStatus.granted;
 
   /// The phone's Bluetooth state and its change stream.
   BandRadioState? bluetooth = BandRadioState.ready;

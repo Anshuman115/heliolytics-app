@@ -814,16 +814,13 @@ void main() {
 
     test('a missing permission is asked for, then the sync runs', () async {
       final fixture = StrapFixture(bandState: unlinked)
-        ..bluetooth = BandRadioState.permissionMissing;
-      when(
-        () => fixture.permissions.nearbyStatus(),
-      ).thenAnswer((_) async => SetupPermissionStatus.askable);
+        ..nearby = SetupPermissionStatus.askable;
       when(() => fixture.permissions.requestNearby()).thenAnswer((_) async {
-        fixture.bluetooth = BandRadioState.ready;
+        fixture.nearby = SetupPermissionStatus.granted;
       });
       final controller = await fixture.putAndLoad();
       expect(controller.state, StrapPageState.permissionMissing);
-      expect(controller.nearbyBlocked.value, isFalse);
+      expect(controller.nearbyBlocked, isFalse);
 
       await controller.allowNearby();
 
@@ -833,19 +830,15 @@ void main() {
 
     test('a final refusal leads to the phone settings', () async {
       final fixture = StrapFixture(bandState: unlinked)
-        ..bluetooth = BandRadioState.permissionMissing;
-      var status = SetupPermissionStatus.askable;
-      when(
-        () => fixture.permissions.nearbyStatus(),
-      ).thenAnswer((_) async => status);
+        ..nearby = SetupPermissionStatus.askable;
       when(() => fixture.permissions.requestNearby()).thenAnswer((_) async {
-        status = SetupPermissionStatus.blocked;
+        fixture.nearby = SetupPermissionStatus.blocked;
       });
       when(() => fixture.permissions.openSettings()).thenAnswer((_) async {});
       final controller = await fixture.putAndLoad();
 
       await controller.allowNearby();
-      expect(controller.nearbyBlocked.value, isTrue);
+      expect(controller.nearbyBlocked, isTrue);
       verifyNever(() => fixture.permissions.openSettings());
 
       await controller.allowNearby();
@@ -853,7 +846,7 @@ void main() {
       verifyNever(() => fixture.sync.manualSync());
 
       // Allowed in the settings; the app comes back.
-      fixture.bluetooth = BandRadioState.ready;
+      fixture.nearby = SetupPermissionStatus.granted;
       controller.resumed();
       await pumpEventQueue();
       expect(controller.state, StrapPageState.readyNeverSynced);

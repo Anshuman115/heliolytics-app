@@ -176,10 +176,7 @@ void main() {
       final fixture = StrapFixture(
         bandState: unlinked,
         healthState: healthReady(reported: 85, choice: 85),
-      )..bluetooth = BandRadioState.permissionMissing;
-      when(
-        () => fixture.permissions.nearbyStatus(),
-      ).thenAnswer((_) async => SetupPermissionStatus.blocked);
+      )..nearby = SetupPermissionStatus.blocked;
       when(() => fixture.permissions.openSettings()).thenAnswer((_) async {});
       await _pump(tester, fixture, mode: mode, size: const Size(360, 800));
 

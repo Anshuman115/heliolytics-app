@@ -9,6 +9,7 @@ import 'package:heliolytics/data/models/day_bundle.dart';
 import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/ingest_result.dart';
 import 'package:heliolytics/data/models/sync_coverage.dart';
+import 'package:heliolytics/data/services/setup/setup_permissions.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/storage/upload_preferences_storage.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
@@ -263,6 +264,10 @@ Future<StrapController> _controller(_Rig rig) async {
   when(
     () => notes.fetchDay(any()),
   ).thenAnswer((_) async => const DayNotes(dayKey: '2026-12-10', notes: {}));
+  final permissions = MockSetupPermissions();
+  when(
+    () => permissions.nearbyStatus(),
+  ).thenAnswer((_) async => SetupPermissionStatus.granted);
   final controller = StrapController(
     band: rig.band,
     sync: rig.sync,
@@ -271,7 +276,7 @@ Future<StrapController> _controller(_Rig rig) async {
     notes: notes,
     find: MockFind(),
     alarms: mockAlarms(),
-    permissions: MockSetupPermissions(),
+    permissions: permissions,
     now: () => rig.now,
   );
   controller.onInit();

@@ -186,8 +186,12 @@ class StrapController extends GetxController {
   /// The phone's Bluetooth state; null before the first read.
   final Rx<BandRadioState?> bluetoothState = Rx<BandRadioState?>(null);
 
+  /// What the phone says about the Nearby devices permission; null before the
+  /// first read.
+  final Rxn<SetupPermissionStatus> nearby = Rxn<SetupPermissionStatus>();
+
   /// True when only the phone's settings can allow nearby devices.
-  final RxBool nearbyBlocked = false.obs;
+  bool get nearbyBlocked => nearby.value == SetupPermissionStatus.blocked;
 
   /// Radio events the stream has reported. A radio read that began before an
   /// event is older than it, so it never overwrites the state the event set.
@@ -224,6 +228,7 @@ class StrapController extends GetxController {
       _readIdentity(),
       _readBattery(),
       _readNotes(),
+      _readNearby(),
       _readBluetooth(),
       health,
     ]);
@@ -259,11 +264,13 @@ class StrapController extends GetxController {
           ? StrapPageState.preparing
           : StrapPageState.syncing;
     }
+    // First, because Android refuses to turn Bluetooth on without it.
+    if (nearby.value case final status?
+        when status != SetupPermissionStatus.granted) {
+      return StrapPageState.permissionMissing;
+    }
     if (bluetoothState.value == BandRadioState.off) {
       return StrapPageState.bluetoothOff;
-    }
-    if (bluetoothState.value == BandRadioState.permissionMissing) {
-      return StrapPageState.permissionMissing;
     }
     if (band.isConnected) {
       final phase = healthState.phase;
@@ -419,6 +426,7 @@ class StrapController extends GetxController {
   /// phone's settings.
   void resumed() {
     tick();
+    unawaited(_readNearby());
     unawaited(_readBluetooth());
   }
 
@@ -559,7 +567,7 @@ class StrapController extends GetxController {
   /// settings instead.
   Future<void> allowNearby() async {
     try {
-      if (nearbyBlocked.value) {
+      if (nearbyBlocked) {
         await _permissions.openSettings();
         return;
       }
@@ -567,10 +575,8 @@ class StrapController extends GetxController {
     } catch (error) {
       _log('Strap permission request failed', error);
     }
-    await _readBluetooth();
-    if (bluetoothState.value != BandRadioState.permissionMissing) {
-      await syncNow();
-    }
+    await _readNearby();
+    if (nearby.value == SetupPermissionStatus.granted) await syncNow();
   }
 
   /// Sends the held upload again, without the strap.
@@ -640,9 +646,18 @@ class StrapController extends GetxController {
   Future<void> _run(Future<SyncRunOutcome> Function() action) async {
     refusal.value = null;
     await _guard('Strap sync failed', action);
+    await _readNearby();
     await _readBluetooth();
     await _readBattery();
     update();
+  }
+
+  Future<void> _readNearby() async {
+    try {
+      nearby.value = await _permissions.nearbyStatus();
+    } catch (error) {
+      _log('Strap permission state failed', error);
+    }
   }
 
   Future<void> _readBluetooth() async {
@@ -651,10 +666,6 @@ class StrapController extends GetxController {
     final radioEvents = _radioEvents;
     try {
       final read = await _band.bluetoothState();
-      if (read == BandRadioState.permissionMissing) {
-        nearbyBlocked.value =
-            await _permissions.nearbyStatus() == SetupPermissionStatus.blocked;
-      }
       if (radioEvents == _radioEvents) bluetoothState.value = read;
     } catch (error) {
       _log('Strap Bluetooth state failed', error);

@@ -46,7 +46,7 @@ class StrapPrimaryControl extends StatelessWidget {
     return TdButton(
       label:
           state == StrapPageState.permissionMissing &&
-              controller.nearbyBlocked.value
+              controller.nearbyBlocked
           ? StrapCopy.openSettings
           : StrapCopy.primary(state),
       icon: switch (state) {
