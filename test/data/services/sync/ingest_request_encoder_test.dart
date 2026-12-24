@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/data/services/strap/fetch/record_types.dart';
 import 'package:heliolytics/data/services/strap/probe/probe_entry.dart';
+import 'package:heliolytics/data/services/sync/dump_entry.dart';
+import 'package:heliolytics/data/services/sync/dump_status.dart';
 import 'package:heliolytics/data/services/sync/session.dart';
 import 'package:heliolytics/data/services/sync/session_catalog.dart';
 import 'package:heliolytics/data/services/sync/sync_payload.dart';
@@ -187,5 +189,70 @@ void main() {
     );
 
     expect(latin1.decode(encoded.body), contains('ch0022_0c_raw.bin'));
+  });
+
+  group('upload part limit', () {
+    final types = [for (final type in productionRecordTypes) type.key];
+    final probe = ProbeEntry(
+      kind: 'history_version',
+      receivedAt: DateTime.utc(2026, 12, 13, 8),
+      bytes: Uint8List(0),
+    );
+
+    /// Every record type, the probe, session and catalog (37 parts) and
+    /// [jobs].
+    Future<({List<String> jobs, String text})> encode(
+      List<String> jobs, {
+      int maxParts = 40,
+    }) async {
+      final base = _payload(
+        raw: {
+          for (final key in [...types, ...jobs]) key: Uint8List(1),
+        },
+      );
+      final encoded = await IngestRequestEncoder(maxParts: maxParts).encode(
+        SyncPayload(
+          session: base.session,
+          catalog: SessionCatalog(
+            chunked: [
+              for (final job in jobs)
+                DumpEntry(
+                  code: job,
+                  status: DumpStatus.ok,
+                  samples: 0,
+                  bytes: 1,
+                ),
+            ],
+          ),
+          rawByCode: base.rawByCode,
+          probe: [probe],
+        ),
+      );
+      return (jobs: encoded.jobParts, text: latin1.decode(encoded.body));
+    }
+
+    test('40 parts go whole', () async {
+      final sent = await encode(readinessParts);
+
+      expect(sent.jobs, readinessParts);
+    });
+
+    test('41 parts leave out 06', () async {
+      final sent = await encode(channelJobParts);
+
+      expect(sent.jobs, [
+        readinessScorePart,
+        readinessStressPart,
+        paiChannelJobPart,
+      ]);
+      expect(sent.text, isNot(contains(readinessDataPart)));
+    });
+
+    test('three over leaves out all readiness and keeps PAI', () async {
+      final sent = await encode(channelJobParts, maxParts: 38);
+
+      expect(sent.jobs, [paiChannelJobPart]);
+      expect(sent.text, isNot(contains('ch0049')));
+    });
   });
 }

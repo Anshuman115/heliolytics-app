@@ -96,12 +96,7 @@ final RegExp channelJobPartPattern = RegExp(
 
 /// Every channel job a production sync runs, by part name; the plan reads a
 /// cursor for each.
-const List<String> channelJobParts = [
-  readinessScorePart,
-  readinessStressPart,
-  readinessDataPart,
-  paiChannelJobPart,
-];
+const List<String> channelJobParts = [...readinessParts, paiChannelJobPart];
 
 /// Readiness module endpoint, its job opcodes and their part names. The stress
 /// threshold job needs module version 3.
@@ -112,6 +107,11 @@ const int readinessDataOp = 0x06;
 const String readinessScorePart = 'ch0049_08';
 const String readinessStressPart = 'ch0049_0c';
 const String readinessDataPart = 'ch0049_06';
+const List<String> readinessParts = [
+  readinessScorePart,
+  readinessStressPart,
+  readinessDataPart,
+];
 
 /// PAI module endpoint, the job opcode that lists its records, and the part
 /// name of that job (ticket 122). Channel job part names are lower-case hex

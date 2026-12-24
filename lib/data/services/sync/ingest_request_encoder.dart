@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 
 import 'package:heliolytics/data/services/strap/fetch/record_types.dart';
 import 'package:heliolytics/data/services/strap/probe/probe_entry.dart';
+import 'package:heliolytics/data/services/sync/sync_log.dart';
 import 'package:heliolytics/data/services/sync/sync_payload.dart';
 
 /// Raised when a session cannot be encoded as a C2 upload.
@@ -23,11 +24,15 @@ class EncodedIngestRequest {
     required this.sessionId,
     required this.body,
     required this.contentType,
+    this.jobParts = const [],
   });
 
   final String sessionId;
   final Uint8List body;
   final String contentType;
+
+  /// The channel job parts in the body.
+  final List<String> jobParts;
 }
 
 /// Builds the C2 multipart body exactly once, so signing and sending see the
@@ -71,21 +76,34 @@ class IngestRequestEncoder {
       if (raw == null || raw.isEmpty) continue;
       files.add(MapEntry(type, raw));
     }
-    final jobFiles = [
+    final jobParts = [
       for (final part in channelJobParts)
-        if (payload.rawByCode[part]?.isNotEmpty ?? false)
-          MapEntry(part, payload.rawByCode[part]!),
+        if (payload.rawByCode[part]?.isNotEmpty ?? false) part,
     ];
-    if (files.isEmpty && jobFiles.isEmpty) {
+    if (files.isEmpty && jobParts.isEmpty) {
       throw const IngestEncodingException(
         'This session has no data to upload.',
       );
     }
     final probePart = payload.probe.isEmpty ? 0 : 1;
-    if (files.length + jobFiles.length + 2 + probePart > maxParts) {
+    var excess = files.length + jobParts.length + 2 + probePart - maxParts;
+    // Readiness never fails an upload. A part left out here moves no cursor,
+    // so the next sync brings it.
+    final leftOut = <String>{};
+    for (final part in readinessParts.reversed) {
+      if (excess <= 0) break;
+      if (jobParts.remove(part)) {
+        leftOut.add(part);
+        excess--;
+      }
+    }
+    if (excess > 0) {
       throw const IngestEncodingException(
         'Too many upload parts for one session.',
       );
+    }
+    if (leftOut.isNotEmpty) {
+      syncLog('• upload part limit: left out ${leftOut.join(' ')}');
     }
 
     final form = FormData();
@@ -102,7 +120,7 @@ class IngestRequestEncoder {
       MapEntry(
         'catalog',
         MultipartFile.fromString(
-          jsonEncode(_catalogJson(payload)),
+          jsonEncode(_catalogJson(payload, leftOut)),
           filename: 'catalog.json',
         ),
       ),
@@ -116,11 +134,14 @@ class IngestRequestEncoder {
       );
     }
 
-    for (final job in jobFiles) {
+    for (final part in jobParts) {
       form.files.add(
         MapEntry(
-          '${job.key}_raw.bin',
-          MultipartFile.fromBytes(job.value, filename: '${job.key}_raw.bin'),
+          '${part}_raw.bin',
+          MultipartFile.fromBytes(
+            payload.rawByCode[part]!,
+            filename: '${part}_raw.bin',
+          ),
         ),
       );
     }
@@ -143,6 +164,7 @@ class IngestRequestEncoder {
       sessionId: sessionId,
       body: body,
       contentType: contentType,
+      jobParts: jobParts,
     );
   }
 
@@ -155,9 +177,12 @@ class IngestRequestEncoder {
   };
 
   /// The app never produces unsolicited entries, so that list is always empty.
-  Map<String, dynamic> _catalogJson(SyncPayload payload) => {
+  Map<String, dynamic> _catalogJson(SyncPayload payload, Set<String> leftOut) => {
     'sessionId': payload.session.sessionId,
-    'chunked': payload.catalog.chunked.map((e) => e.toJson()).toList(),
+    'chunked': [
+      for (final entry in payload.catalog.chunked)
+        if (!leftOut.contains(entry.code)) entry.toJson(),
+    ],
     'unsolicited': const [],
     if (payload.catalog.strapConfig != null)
       'strapConfig': payload.catalog.strapConfig!.toJson(),

@@ -831,11 +831,7 @@ Future<void> _readinessChannelJobs(
 ) async {
   if (!client.offersEndpoint(readinessEndpoint)) {
     log('• readiness skipped: strap does not offer it');
-    for (final part in const [
-      readinessScorePart,
-      readinessStressPart,
-      readinessDataPart,
-    ]) {
+    for (final part in readinessParts) {
       onType?.call(part);
       trace?.kindSkipped(kind: part, reason: 'not_offered');
     }
