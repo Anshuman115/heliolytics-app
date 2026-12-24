@@ -107,6 +107,10 @@ class FilePendingUploadStore implements PendingUploadStore {
       },
       blockedCode: j['blockedCode'] as String?,
       pairMarked: j['pairMarked'] == true,
+      readinessDigests:
+          (j['readinessDigests'] as Map<String, dynamic>?)
+              ?.cast<String, String>() ??
+          const {},
     );
   }
 
@@ -136,6 +140,8 @@ class FilePendingUploadStore implements PendingUploadStore {
         'bodySha256': sha256.convert(part.body).toString(),
         if (part.blockedCode != null) 'blockedCode': part.blockedCode,
         if (part.pairMarked) 'pairMarked': true,
+        if (part.readinessDigests.isNotEmpty)
+          'readinessDigests': part.readinessDigests,
         if (part.savedAt != null)
           'savedAt': part.savedAt!.toUtc().toIso8601String(),
       });

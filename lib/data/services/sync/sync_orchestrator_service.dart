@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:get/get.dart';
 
@@ -25,6 +27,7 @@ import 'package:heliolytics/data/services/sync/cloud_sync_repository.dart';
 import 'package:heliolytics/data/services/sync/ingest_request_encoder.dart';
 import 'package:heliolytics/data/services/sync/pending_upload.dart';
 import 'package:heliolytics/data/services/sync/pending_upload_store.dart';
+import 'package:heliolytics/data/services/sync/session_catalog.dart';
 import 'package:heliolytics/data/services/sync/sync_committer.dart';
 import 'package:heliolytics/data/services/sync/sync_fetcher.dart';
 import 'package:heliolytics/data/services/sync/sync_kinds.dart';
@@ -994,7 +997,9 @@ class SyncOrchestratorService extends GetxService {
               );
               await link.writeClock();
               // The clock replies of this write belong to this upload too.
-              return session.withProbe(link.probeEntries);
+              return _withoutKnownReadiness(
+                session.withProbe(link.probeEntries),
+              );
             } finally {
               link.onPageAccepted = null;
             }
@@ -1139,6 +1144,13 @@ class SyncOrchestratorService extends GetxService {
       _traceReasonHint = SyncTraceReason.coverageUnavailable;
       throw const CoverageUnavailableException();
     }
+    try {
+      await _clocks?.forgetReadinessConfirmed(
+        readinessParts.where((part) => !coverage.cursors.containsKey(part)),
+      );
+    } catch (e) {
+      syncLog('• confirmed readiness replies not cleared', error: e);
+    }
     final plan = SyncWindow.plan(
       coverage: coverage,
       now: _now(),
@@ -1153,6 +1165,85 @@ class SyncOrchestratorService extends GetxService {
       syncLog('Gap to fill: ${gap.inHours}h ${gap.inMinutes.remainder(60)}m');
     }
     return plan;
+  }
+
+  /// The strap answers its readiness jobs on every request, so a reply the
+  /// server already confirmed adds no part, and one without records (no
+  /// cursor) only travels with other data.
+  SyncPayload _withoutKnownReadiness(SyncPayload payload) {
+    final replies = [
+      for (final entry in payload.catalog.chunked)
+        if (readinessParts.contains(entry.code) &&
+            payload.rawByCode.containsKey(entry.code))
+          entry,
+    ];
+    if (replies.isEmpty) return payload;
+    final confirmed =
+        _clocks?.readinessConfirmed(
+          _readinessScope(
+            _repository().destination,
+            payload.session.deviceMac,
+          ),
+        ) ??
+        const {};
+    final drop = <String>{};
+    final recordless = <String>{};
+    var hasNewScore = false;
+    for (final entry in replies) {
+      if (entry.cursor == null) {
+        recordless.add(entry.code);
+      } else if (confirmed[entry.code] ==
+          _digest(payload.rawByCode[entry.code]!)) {
+        drop.add(entry.code);
+      } else {
+        hasNewScore = true;
+      }
+    }
+    if (!hasNewScore &&
+        payload.rawByCode.keys.every(readinessParts.contains)) {
+      drop.addAll(recordless);
+    }
+    if (drop.isEmpty) return payload;
+    return SyncPayload(
+      session: payload.session,
+      catalog: SessionCatalog(
+        chunked: List.unmodifiable([
+          for (final entry in payload.catalog.chunked)
+            if (!drop.contains(entry.code)) entry,
+        ]),
+        strapConfig: payload.catalog.strapConfig,
+      ),
+      rawByCode: Map.unmodifiable({
+        for (final entry in payload.rawByCode.entries)
+          if (!drop.contains(entry.key)) entry.key: entry.value,
+      }),
+      incompleteTypes: payload.incompleteTypes,
+      probe: payload.probe,
+    );
+  }
+
+  static String _readinessScope(String destination, String? mac) =>
+      '$destination $mac';
+
+  static String _digest(Uint8List bytes) => sha256.convert(bytes).toString();
+
+  Future<void> _confirmReadiness(
+    PendingUpload pending,
+    IngestResult result,
+  ) async {
+    final stored = {
+      for (final entry in pending.readinessDigests.entries)
+        if (!result.rejectedCodes.contains(entry.key)) entry.key: entry.value,
+    };
+    if (stored.isEmpty) return;
+    try {
+      await _clocks?.saveReadinessConfirmed(
+        _readinessScope(pending.destination, pending.deviceMac),
+        stored,
+      );
+    } catch (e) {
+      syncLog('• confirmed readiness replies not saved', error: e);
+    }
   }
 
   /// Freezes the fetched bytes, saves them on the phone, and only then sends.
@@ -1232,6 +1323,13 @@ class SyncOrchestratorService extends GetxService {
           deviceMac: part.session.deviceMac,
           missingTypes: missing,
           savedAt: _now(),
+          readinessDigests: {
+            for (final entry in part.catalog.chunked)
+              if (encoded.jobParts.contains(entry.code) &&
+                  readinessParts.contains(entry.code) &&
+                  entry.cursor != null)
+                entry.code: _digest(part.rawByCode[entry.code]!),
+          },
         ),
       );
     }
@@ -1347,6 +1445,7 @@ class SyncOrchestratorService extends GetxService {
         }
         await _keepKinds(kinds.value.uploaded(result, _now()));
         _relink.add(pending, result);
+        await _confirmReadiness(pending, result);
         final lastPart = _queue.isEmpty;
         await _clearRetry();
         if (lastPart) {
