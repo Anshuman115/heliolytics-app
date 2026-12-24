@@ -8,6 +8,7 @@ import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/ist_time.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/core/sync/manual_sync_prompt.dart';
+import 'package:heliolytics/core/utils/display_format.dart';
 import 'package:heliolytics/core/utils/stress_zones.dart';
 import 'package:heliolytics/data/models/activity_metric.dart';
 import 'package:heliolytics/data/models/day_bundle.dart';
@@ -965,12 +966,16 @@ class TodayController extends GetxController {
       _wallMinutes >= wakingStartMin &&
       _wallMinutes < wakingEndMin;
 
-  /// True on the evening of a Sunday (IST), when the week summary loaded:
-  /// the evening recaps the week that ends today.
+  /// True on the evening of the week's last day (IST), when the week summary
+  /// loaded: the evening recaps the week that ends today.
   bool get showsYourWeek =>
       isEvening &&
       weekSummary.value != null &&
-      dayKeyToDate(todayKey).weekday == DateTime.sunday;
+      daysSinceWeekStart(
+            dayKeyToDate(todayKey).weekday,
+            displayWeekStartDay(),
+          ) ==
+          6;
 
   /// The newest recorded workout of the loaded day.
   ActivityMetric? get lastWorkout {

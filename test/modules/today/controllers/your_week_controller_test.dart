@@ -15,6 +15,7 @@ import 'package:heliolytics/data/models/week_summary.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/modules/today/controllers/your_week_controller.dart';
+import 'package:heliolytics/modules/today/views/your_week_copy.dart';
 
 import '../today_test_support.dart';
 import '../../../support/display_prefs.dart';
@@ -457,22 +458,35 @@ void main() {
   });
 
   test(
-    'the week request sends Monday with Sunday or Saturday week start',
+    'the week request sends the chosen week start',
     () async {
       addTearDown(Get.reset);
       final sunday = shiftDayKey(weekStart, 6);
-      for (final preference in ['sunday', 'saturday']) {
+      for (final (preference, daysBack) in [
+        ('monday', 6),
+        ('sunday', 0),
+        ('saturday', 1),
+      ]) {
+        final start = shiftDayKey(sunday, -daysBack);
         await chooseDisplayPrefs(weekStart: preference);
         clearInteractions(week);
         final data = controller(dayKey: sunday);
         await data.load();
 
-        expect(YourWeekController.weekStartFor(sunday), weekStart);
-        expect(data.weekStart, weekStart);
-        verify(() => week.fetchWeek(weekStart)).called(1);
+        expect(data.weekStart, start);
+        expect(data.weekEnd, shiftDayKey(start, 6));
+        verify(() => week.fetchWeek(start)).called(1);
       }
     },
   );
+
+  test('the day letters start on the chosen day', () async {
+    addTearDown(Get.reset);
+    await chooseDisplayPrefs(weekStart: 'sunday');
+    expect(YourWeekCopy.dayLetters.join(), 'SMTWTFS');
+    await chooseDisplayPrefs(weekStart: 'monday');
+    expect(YourWeekCopy.dayLetters.join(), 'MTWTFSS');
+  });
 
   test('today draws Tonight until its night ends', () async {
     final data = await loaded();

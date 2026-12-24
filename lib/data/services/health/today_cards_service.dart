@@ -1,5 +1,6 @@
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
+import 'package:heliolytics/core/utils/display_format.dart';
 import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/steps.dart';
 import 'package:heliolytics/data/models/trend_summaries.dart';
@@ -49,7 +50,7 @@ class TodayCardsService {
 
   Future<WeekSummary?> week(String day) => _optional(
     'week',
-    () => _week.fetchWeek(weekStartKey(day, startWeekday: DateTime.monday)),
+    () => _week.fetchWeek(weekStartKey(day, startWeekday: displayWeekStartDay())),
   );
 
   Future<StressDaySummary?> stress(String day) =>

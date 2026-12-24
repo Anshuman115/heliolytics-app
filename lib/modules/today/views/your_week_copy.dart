@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 
 import 'package:heliolytics/core/day_key.dart';
+import 'package:heliolytics/core/utils/display_format.dart';
 import 'package:heliolytics/core/utils/formatters.dart';
 
 /// Every word the Your week row, its week story page and its day by day page
@@ -52,8 +53,9 @@ abstract final class YourWeekCopy {
     if (asleepMins != null) 'Avg asleep ${asleep(asleepMins)}',
   ].join('\n');
 
-  /// The day letters of a Monday-first week.
-  static const List<String> dayLetters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+  /// The day letters of a week, the chosen week start first.
+  static List<String> get dayLetters =>
+      weekOrdered(const ['M', 'T', 'W', 'T', 'F', 'S', 'S']);
 
   /// The dash between the two numbers of a week range.
   static const String rangeDash = '–';

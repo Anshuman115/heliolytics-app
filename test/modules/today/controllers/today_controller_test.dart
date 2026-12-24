@@ -1594,20 +1594,35 @@ void main() {
     }
 
     test(
-      'the week request sends Monday with Sunday or Saturday week start',
+      'the week request sends the chosen week start',
       () async {
         addTearDown(Get.reset);
-        for (final preference in ['sunday', 'saturday']) {
+        for (final (preference, daysBack) in [
+          ('monday', 0),
+          ('sunday', 1),
+          ('saturday', 2),
+        ]) {
           await chooseDisplayPrefs(weekStart: preference);
           final fixture = TodayFixture();
           clearInteractions(fixture.weekService);
           final controller = fixture.put();
           await controller.load();
 
-          verify(() => fixture.weekService.fetchWeek(todayKey)).called(1);
+          verify(
+            () => fixture.weekService.fetchWeek(
+              shiftDayKey(todayKey, -daysBack),
+            ),
+          ).called(1);
         }
       },
     );
+
+    test('showsYourWeek follows the chosen week start', () async {
+      addTearDown(Get.reset);
+      await chooseDisplayPrefs(weekStart: 'sunday');
+      expect(await yourWeekAt(21, 35, dayKey: '2026-11-28'), isTrue);
+      expect(await yourWeekAt(21, 35, dayKey: '2026-11-29'), isFalse);
+    });
 
     test('showsYourWeek needs the Sunday evening and a loaded week', () async {
       // 21:35 is the Evening on the selected day.
