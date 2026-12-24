@@ -20,6 +20,9 @@ object StrapEngine {
     /** Activities alive over the engine; it is not released under one. */
     var activities = 0
 
+    /** True while Dart records a workout, paused included. */
+    var workoutActive = false
+
     fun obtain(context: Context, inBackground: Boolean = false): FlutterEngine {
         val cache = FlutterEngineCache.getInstance()
         cache.get(ID)?.let { return it }

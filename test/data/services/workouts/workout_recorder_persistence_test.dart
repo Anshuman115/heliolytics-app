@@ -35,6 +35,7 @@ class _Rig {
     FakeWorkoutPositionSource? positionSource,
     FakeWorkoutStepSource? stepSource,
     this.activities,
+    Future<void> Function(bool)? keepRunning,
   }) : uploader = uploader ?? _recordingUploader(),
        live = Rx<LiveHrState>(const LiveHrState()),
        liveHr = MockLiveHrService() {
@@ -50,6 +51,7 @@ class _Rig {
       positionSource: positionSource ?? FakeWorkoutPositionSource(),
       stepSource: stepSource ?? FakeWorkoutStepSource(),
       activities: activities,
+      keepRunning: keepRunning,
       now: () => clock!.now,
     )..onInit();
   }
@@ -670,6 +672,31 @@ void main() {
 
       verify(() => activities.markChanged('2026-12-11')).called(1);
     });
+  });
+
+  test('the app is kept running until the workout ends', () async {
+    final clock = TestClock();
+    final told = <bool>[];
+    Future<void> tell(bool active) async => told.add(active);
+    final rig = _Rig(box, clock: clock, keepRunning: tell);
+    final started = await rig.recorder.start(_strength);
+    await rig.recorder.pause();
+    expect(told, [true]);
+
+    final restored = <bool>[];
+    final restarted = _Rig(
+      box,
+      clock: clock,
+      keepRunning: (active) async => restored.add(active),
+    );
+    await restarted.recorder.restore();
+    expect(restored, [true]);
+
+    await restarted.recorder.stop();
+    expect(restored, [true, false]);
+
+    await rig.recorder.discard(started.clientId);
+    expect(told, [true, false]);
   });
 
   test('a fix from during a pause is not added after resuming', () async {

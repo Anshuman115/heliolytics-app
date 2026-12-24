@@ -70,6 +70,10 @@ object StrapChannels {
                     CompanionLink.remove(context)
                     result.success(null)
                 }
+                "setWorkoutActive" -> {
+                    StrapEngine.workoutActive = call.arguments == true
+                    result.success(null)
+                }
                 else -> result.notImplemented()
             }
         }

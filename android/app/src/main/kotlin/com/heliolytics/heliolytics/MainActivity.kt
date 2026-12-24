@@ -42,13 +42,17 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 
-    /** The app keeps running unseen only for band alerts or the background link. */
+    /**
+     * The app keeps running unseen only for band alerts, the background link
+     * or a workout that is not finished.
+     */
     override fun onDestroy() {
         super.onDestroy()
         if (--StrapEngine.activities == 0 &&
             isFinishing &&
             !BandAlertsForegroundService.isRunning &&
-            !CompanionLink.isLinked(this)
+            !CompanionLink.isLinked(this) &&
+            !StrapEngine.workoutActive
         ) {
             StrapEngine.release()
         }

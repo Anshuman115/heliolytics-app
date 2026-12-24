@@ -114,6 +114,8 @@ import 'package:heliolytics/data/services/profile/user_profile_storage.dart';
 import 'package:heliolytics/data/services/setup/setup_permissions.dart';
 import 'package:heliolytics/data/services/notifications/notification_permission.dart';
 import 'package:heliolytics/data/services/notifications/wind_down_delivery_service.dart';
+import 'package:heliolytics/data/services/workouts/route_location_storage.dart';
+import 'package:heliolytics/data/services/workouts/workout_keep_alive.dart';
 import 'package:heliolytics/data/services/workouts/sport_history_storage.dart';
 import 'package:heliolytics/data/services/workouts/workout_live_glance.dart';
 import 'package:heliolytics/data/services/health/hr_zones_service.dart';
@@ -402,6 +404,7 @@ Future<void> main([List<String> args = const <String>[]]) async {
       profile: profileService,
       connectivity: Get.find<ConnectivityState>(),
       activities: Get.find<ActivitiesService>(),
+      keepRunning: setWorkoutActive,
     ),
     permanent: true,
   );
@@ -451,6 +454,7 @@ Future<void> main([List<String> args = const <String>[]]) async {
   Get.put(TodayLayoutStorage(settings), permanent: true);
   Get.put(UpdateCheckStorage(settings), permanent: true);
   Get.put(CheckInPendingStorage(settings), permanent: true);
+  Get.put(RouteLocationStorage(settings), permanent: true);
   Get.put(ThemeService(settings), permanent: true);
   Get.put(NumberStyleStorage(settings), permanent: true);
   // The units, clock and week start start from the phone copy; the profile

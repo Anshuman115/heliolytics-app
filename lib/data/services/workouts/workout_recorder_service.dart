@@ -230,8 +230,10 @@ class WorkoutRecorderService extends GetxService {
     WorkoutPositionSource? positionSource,
     WorkoutStepSource? stepSource,
     ActivitiesService? activities,
+    Future<void> Function(bool active)? keepRunning,
     DateTime Function()? now,
-  }) : _uploader = uploader,
+  }) : _keepRunning = keepRunning,
+       _uploader = uploader,
        _hrZones = hrZones,
        _storage = storage,
        _liveHr = liveHr,
@@ -268,7 +270,12 @@ class WorkoutRecorderService extends GetxService {
   final WorkoutPositionSource _positionSource;
   final WorkoutStepSource _stepSource;
   final ActivitiesService? _activities;
+  final Future<void> Function(bool active)? _keepRunning;
   final DateTime Function() _now;
+
+  /// What [_keepRunning] was last told.
+  bool _keptRunning = false;
+  Worker? _keepRunningWorker;
   WorkoutTrackEngine _track = WorkoutTrackEngine();
   WorkoutStepCounter _stepCounter = WorkoutStepCounter();
   StreamSubscription<WorkoutPosition>? _positionSub;
@@ -331,6 +338,7 @@ class WorkoutRecorderService extends GetxService {
 
   @override
   void onInit() {
+    _keepRunningWorker = ever(recording, _tellKeepRunning);
     super.onInit();
     final liveHr = _liveHr;
     if (liveHr != null) _liveWorker = ever(liveHr.state, _onLiveHr);
@@ -349,6 +357,7 @@ class WorkoutRecorderService extends GetxService {
   void onClose() {
     unawaited(_stopSensors());
     _cancelReconnect();
+    _keepRunningWorker?.dispose();
     _liveWorker?.dispose();
     _connectivityWorker?.dispose();
     unawaited(_regained?.cancel());
@@ -371,6 +380,15 @@ class WorkoutRecorderService extends GetxService {
     final value = recording.value;
     if (value != null && value.clientId == clientId) return value;
     return _readStored(clientId);
+  }
+
+  void _tellKeepRunning(WorkoutRecording? value) {
+    final keepRunning = _keepRunning;
+    final active =
+        value != null && value.session.state != WorkoutSessionState.finished;
+    if (keepRunning == null || active == _keptRunning) return;
+    _keptRunning = active;
+    unawaited(keepRunning(active));
   }
 
   /// Deletes the phone's copy of [clientId], in memory and storage. Used
