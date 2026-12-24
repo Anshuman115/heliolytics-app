@@ -35,9 +35,10 @@ Uint8List? encodeStrapProfile(UserProfileDetails profile) {
   final name = profile.name?.trim() ?? '';
   return Uint8List.fromList([
     ...fixed.buffer.asUint8List(),
-    ...utf8.encode(name.isEmpty ? _defaultName : name),
+    ...utf8.encode('unknown'),
     0x00,
     0x09,
+    ...utf8.encode(name.isEmpty ? _defaultName : name),
     0x00,
   ]);
 }

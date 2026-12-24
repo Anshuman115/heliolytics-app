@@ -58,7 +58,7 @@ void main() {
   test('the message holds the profile, weight in 200ths of a kilogram', () {
     expect(
       hex(encodeStrapProfile(_details(name: ' Asha é '))!),
-      '$fixed 41 73 68 61 20 c3 a9 00 09 00',
+      '$fixed 75 6e 6b 6e 6f 77 6e 00 09 41 73 68 61 20 c3 a9 00',
     );
     expect(encodeStrapProfile(_details(weightKg: null)), isNull);
   });
@@ -67,7 +67,8 @@ void main() {
     for (final name in [null, '', '   ']) {
       expect(
         hex(encodeStrapProfile(_details(name: name))!),
-        '$fixed 48 65 6c 69 6f 6c 79 74 69 63 73 00 09 00',
+        '$fixed 75 6e 6b 6e 6f 77 6e 00 09 '
+        '48 65 6c 69 6f 6c 79 74 69 63 73 00',
         reason: 'name: "$name"',
       );
     }
