@@ -680,6 +680,79 @@ void main() {
     expect(find.text('No sleep'), findsNothing);
   });
 
+  for (final (name, fixture) in [
+    ('with activities', openPencilGoodMorning),
+    ('without activities', openPencilNoActivities),
+  ]) {
+    testWidgets('Start opens the sport chooser $name at large text', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(360, 760);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      Get.put(fixture().put());
+      addTearDown(() => Get.delete<TodayController>(force: true));
+      await tester.pumpWidget(
+        GetMaterialApp(
+          getPages: [
+            GetPage<void>(
+              name: Routes.workoutSportChooser,
+              page: () => const Text('chooser'),
+            ),
+          ],
+          home: themed(TdMode.light, TdDayState.on, const TodayView()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('Start'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('chooser'), findsOneWidget);
+    });
+  }
+
+  testWidgets('a past day has no Start', (tester) async {
+    await _pump(tester, openPencilPastDay());
+
+    expect(find.text('Start'), findsNothing);
+  });
+
+  testWidgets('Start goes while a workout runs and returns when it ends', (
+    tester,
+  ) async {
+    final fixture = openPencilGoodMorning();
+    await _pump(tester, fixture);
+    expect(find.text('Start'), findsOneWidget);
+
+    fixture.recording.value = glanceRecording();
+    await tester.pumpAndSettle();
+    expect(find.text('Start'), findsNothing);
+
+    fixture.recording.value = null;
+    await tester.pumpAndSettle();
+    expect(find.text('Start'), findsOneWidget);
+  });
+
+  for (final (detection, line) in [
+    (false, 'Auto-detect is off'),
+    (null, null),
+  ]) {
+    testWidgets('an empty day says detection is $detection', (tester) async {
+      await _pump(tester, openPencilNoActivities()..autoDetect = detection);
+
+      expect(find.text('No activities'), findsOneWidget);
+      expect(
+        find.textContaining('Auto-detect'),
+        line == null ? findsNothing : findsOneWidget,
+      );
+      if (line != null) expect(find.text(line), findsOneWidget);
+    });
+  }
+
   testWidgets('a day without a workout offers to add one', (tester) async {
     await _pump(tester, openPencilNoActivities(), onOpenActivity: () {});
 
@@ -1296,15 +1369,13 @@ void main() {
   group('kept day on failure', () {
     testWidgets('night-gated vitals keep their waiting cell', (tester) async {
       final fixture = TodayFixture()
-        ..metric = (
-          (key) => dayMetric(
-            key,
-            hrv: null,
-            restingHr: null,
-            temp: null,
-            breath: null,
-          )
-        );
+        ..metric = ((key) => dayMetric(
+          key,
+          hrv: null,
+          restingHr: null,
+          temp: null,
+          breath: null,
+        ));
       await _pump(tester, fixture);
 
       expect(find.text('\u2014'), findsNWidgets(4));
@@ -1791,7 +1862,9 @@ void main() {
     final nudges = MockNudges();
     when(() => nudges.fetchHealthDay(any(), allowFixture: false)).thenAnswer(
       (_) async => Nudges(
-        items: [Nudge(id: 'n', type: 'highStress', at: istAt(11, 0), value: 82)],
+        items: [
+          Nudge(id: 'n', type: 'highStress', at: istAt(11, 0), value: 82),
+        ],
       ),
     );
     final alerts = Get.put(
@@ -1803,9 +1876,7 @@ void main() {
     );
     addTearDown(() => Get.delete<StrapAlertController>(force: true));
     await tester.pumpWidget(
-      MaterialApp(
-        home: themed(TdMode.light, TdDayState.on, const TodayView()),
-      ),
+      MaterialApp(home: themed(TdMode.light, TdDayState.on, const TodayView())),
     );
     await tester.pumpAndSettle();
     alerts.openSheet();

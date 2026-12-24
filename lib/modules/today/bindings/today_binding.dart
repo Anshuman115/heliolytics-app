@@ -16,6 +16,7 @@ import 'package:heliolytics/data/services/storage/check_in_pending_storage.dart'
 import 'package:heliolytics/data/services/storage/wind_down_reminder_storage.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
+import 'package:heliolytics/data/services/strap/workout/strap_detection_service.dart';
 import 'package:heliolytics/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/modules/today/controllers/check_in_controller.dart';
@@ -65,6 +66,7 @@ class TodayBinding extends Bindings {
     reminder: Get.find<WindDownReminderStorage>(),
     layout: Get.find<TodayLayoutStorage>(),
     recorder: Get.find<WorkoutRecorderService>(),
+    detection: Get.find<StrapDetectionService>(),
     dayKey: Get.find<TodayDayKeyService>(),
     profile: Get.find<ProfileService>(),
     checkIns: Get.find<CheckInsService>(),

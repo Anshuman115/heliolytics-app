@@ -306,6 +306,102 @@ void main() {
     });
   });
 
+  group('buzz above', () {
+    test('is off by default and saves 160 for this sport on Done', () async {
+      final harness = ReadyHarness();
+      final controller = await _loaded(harness);
+      expect(controller.setup.value.buzzAbove, isNull);
+
+      controller.openBuzzSheet();
+      expect(controller.buzzOn.value, isFalse);
+      expect(controller.buzzBpm.value, 160);
+      controller.setBuzzOn(true);
+      await controller.saveBuzz();
+
+      expect(controller.buzzSheetOpen.value, isFalse);
+      expect(harness.savedSetup?.buzzAbove, 160);
+      verify(() => harness.storage.save('run', any())).called(1);
+    });
+
+    test('holds at 100 and 220', () async {
+      final controller = await _loaded(ReadyHarness());
+      controller.openBuzzSheet();
+
+      controller.stepBuzz(-100);
+      expect(controller.buzzBpm.value, 100);
+      controller.stepBuzz(-1);
+      expect(controller.buzzBpm.value, 100);
+
+      controller.stepBuzz(100);
+      expect(controller.buzzBpm.value, 220);
+      controller.stepBuzz(1);
+      expect(controller.buzzBpm.value, 220);
+    });
+
+    test('Outdoor keeps it, and off again remembers the last value', () async {
+      final harness = ReadyHarness(
+        storedSetup: const WorkoutSetup(outdoor: true, buzzAbove: 175),
+      );
+      final controller = await _loaded(harness);
+
+      await controller.toggleOutdoor();
+      expect(controller.setup.value.buzzAbove, 175);
+
+      controller.openBuzzSheet();
+      controller.setBuzzOn(false);
+      await controller.saveBuzz();
+      expect(harness.savedSetup?.buzzAbove, isNull);
+      expect(harness.savedSetup?.outdoor, isFalse);
+
+      controller.openBuzzSheet();
+      expect(controller.buzzBpm.value, 175);
+    });
+
+    test('a failed save keeps the old value and says so', () async {
+      final harness = ReadyHarness(
+        storedSetup: const WorkoutSetup(buzzAbove: 150),
+      );
+      final controller = await _loaded(harness);
+      when(
+        () => harness.storage.save(any(), any()),
+      ).thenThrow(StateError('disk'));
+
+      controller.openBuzzSheet();
+      controller.stepBuzz(1);
+      await controller.saveBuzz();
+
+      expect(controller.setup.value.buzzAbove, 150);
+      expect(controller.buzzSaveFailed.value, isTrue);
+      expect(controller.buzzSheetOpen.value, isTrue);
+    });
+
+    test('a second Done while one saves is ignored', () async {
+      final harness = ReadyHarness();
+      final controller = await _loaded(harness);
+      final gate = Completer<void>();
+      when(
+        () => harness.storage.save(any(), any()),
+      ).thenAnswer((_) => gate.future);
+
+      controller.openBuzzSheet();
+      controller.setBuzzOn(true);
+      final first = controller.saveBuzz();
+      await controller.saveBuzz();
+      gate.complete();
+      await first;
+
+      verify(() => harness.storage.save(any(), any())).called(1);
+    });
+
+    test('cannot be set before the saved setup is read', () {
+      final controller = ReadyHarness().controller();
+
+      controller.openBuzzSheet();
+
+      expect(controller.buzzSheetOpen.value, isFalse);
+    });
+  });
+
   group('closing', () {
     test('without a workout it lets the strap go', () async {
       final harness = ReadyHarness();

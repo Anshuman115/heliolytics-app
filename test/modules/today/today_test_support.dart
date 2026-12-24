@@ -43,6 +43,7 @@ import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/strap/link/band_radio.dart';
 import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
+import 'package:heliolytics/data/services/strap/workout/strap_detection_service.dart';
 import 'package:heliolytics/data/services/strap/wear/wear_segments_service.dart';
 import 'package:heliolytics/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/data/services/sync/sync_run.dart';
@@ -293,6 +294,14 @@ class MockWeek extends Mock implements WeekSummaryService {}
 
 class MockRecorder extends Mock implements WorkoutRecorderService {}
 
+class MockDetection extends Mock implements StrapDetectionService {
+  @override
+  final onStart = InternalFinalCallback<void>(callback: () {});
+
+  @override
+  final onDelete = InternalFinalCallback<void>(callback: () {});
+}
+
 /// Stubs every service Today reads and builds the controller over them.
 class TodayFixture {
   TodayFixture();
@@ -313,6 +322,10 @@ class TodayFixture {
   StepsDay? stepsDay = defaultSteps();
   WeekSummary? week = defaultWeek();
   WorkoutRecording? liveRecording;
+  final recording = Rxn<WorkoutRecording>();
+
+  /// What the strap's workout detection was last set to.
+  bool? autoDetect = true;
 
   /// The live glance controller the page reads; mounted by [put] when set.
   LiveGlanceFixture? liveGlance;
@@ -387,6 +400,7 @@ class TodayFixture {
   final MockDailySteps stepsService = MockDailySteps();
   final MockWeek weekService = MockWeek();
   final MockRecorder recorder = MockRecorder();
+  final MockDetection detection = MockDetection();
   ConnectivityState connectivity = ConnectivityState();
   late final TodayLayoutStorage layout = TodayLayoutStorage(testSettings);
   TodayLayout initialLayout = const TodayLayout();
@@ -545,7 +559,8 @@ class TodayFixture {
     when(() => reminder.enabled).thenReturn(reminderOn.obs);
     when(() => stepsService.fetchDay(any())).thenAnswer((_) async => stepsDay!);
     when(() => weekService.fetchWeek(any())).thenAnswer((_) async => week!);
-    when(() => recorder.recording).thenReturn(Rxn(liveRecording));
+    when(() => recorder.recording).thenReturn(recording..value = liveRecording);
+    when(() => detection.enabled).thenReturn(Rxn(autoDetect));
     final glance = liveGlance;
     if (glance != null) Get.put<LiveGlanceController>(glance.controller);
     connectivity.offline.value = offline;
@@ -564,6 +579,7 @@ class TodayFixture {
       reminder: reminder,
       layout: layout,
       recorder: recorder,
+      detection: detection,
       dayKey: dayKeyService,
       profile: profile,
       checkIns: checkIns,

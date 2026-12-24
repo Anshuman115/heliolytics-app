@@ -227,6 +227,7 @@ class _HttpTodayFixture {
   final MockBand band = MockBand();
   final MockSync sync = MockSync();
   final MockRecorder recorder = MockRecorder();
+  final MockDetection detection = MockDetection();
   final MockReminder reminder = MockReminder();
   final ConnectivityState connectivity = ConnectivityState();
 
@@ -250,6 +251,7 @@ class _HttpTodayFixture {
     reminder: reminder,
     layout: TodayLayoutStorage(testSettings),
     recorder: recorder,
+    detection: detection,
     dayKey: TodayDayKeyService(now: fixedNow),
     profile: profile,
     checkIns: checkIns,

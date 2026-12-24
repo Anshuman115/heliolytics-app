@@ -42,6 +42,7 @@ import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/strap/link/band_radio.dart';
 import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
+import 'package:heliolytics/data/services/strap/workout/strap_detection_service.dart';
 import 'package:heliolytics/data/services/storage/today_layout_storage.dart';
 import 'package:heliolytics/data/models/workout_session.dart';
 import 'package:heliolytics/data/services/workouts/workout_recorder_service.dart';
@@ -180,6 +181,7 @@ class TodayController extends GetxController {
     required WindDownReminderStorage reminder,
     required TodayLayoutStorage layout,
     required WorkoutRecorderService recorder,
+    required StrapDetectionService detection,
     required TodayDayKeyService dayKey,
     required ProfileService profile,
     required CheckInsService checkIns,
@@ -198,6 +200,7 @@ class TodayController extends GetxController {
        _reminder = reminder,
        _layout = layout,
        _recorder = recorder,
+       _detection = detection,
        _dayKey = dayKey,
        _profile = profile,
        _checkIns = checkIns,
@@ -249,6 +252,7 @@ class TodayController extends GetxController {
   final WindDownReminderStorage _reminder;
   final TodayLayoutStorage _layout;
   final WorkoutRecorderService _recorder;
+  final StrapDetectionService _detection;
   final TodayDayKeyService _dayKey;
   final ProfileService _profile;
   final CheckInsService _checkIns;
@@ -261,7 +265,15 @@ class TodayController extends GetxController {
   Worker? _newDay;
   Worker? _syncEnded;
   Worker? _liveBattery;
+  Worker? _recording;
   StreamSubscription<void>? _regained;
+
+  /// True while a workout records or is paused. It changes only when one
+  /// starts or ends, so the page does not redraw on every recorder tick.
+  final RxBool workoutRunning = false.obs;
+
+  /// The strap's workout detection as last set; null when it is not known.
+  bool? get autoDetect => _detection.enabled.value;
 
   /// True when the last load could not read the day from the server, so the
   /// page shows saved data or its failed state.
@@ -415,6 +427,11 @@ class TodayController extends GetxController {
   void onInit() {
     super.onInit();
     _startClock();
+    workoutRunning.value = liveWorkout != null;
+    _recording = ever(
+      _recorder.recording,
+      (_) => workoutRunning.value = liveWorkout != null,
+    );
     _newDay = ever<String>(_dayKey.today, _onNewDay);
     _syncEnded = ever<SyncRunSnapshot>(_sync.run, _onSyncRun);
     _liveBattery = ever<StrapBatteryStatus?>(_band.batteryStatus, (status) {
@@ -442,6 +459,7 @@ class TodayController extends GetxController {
     _newDay?.dispose();
     _syncEnded?.dispose();
     _liveBattery?.dispose();
+    _recording?.dispose();
     unawaited(_regained?.cancel());
     _generation++;
     _clockTimer?.cancel();

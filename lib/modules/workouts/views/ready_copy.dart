@@ -24,6 +24,17 @@ abstract final class ReadyCopy {
   static const String indoorSub = 'Distance from your steps';
   static const String locationOffSub = 'Location is off';
 
+  static const String buzzAbove = 'Buzz above';
+  static const String heartRate = 'HEART RATE';
+  static const String buzzMyStrap = 'Buzz my strap';
+  static const String close = 'Close';
+  static const String bpm = 'bpm';
+  static const String buzzOff = 'Off';
+  static const String buzzSaveFailed = 'Not saved. Try again.';
+  static const String done = 'Done';
+
+  static String bpmLimit(int bpm) => '$bpm bpm';
+
   static const String strapNotConnected = 'Strap not connected';
   static const String strapSyncSub = 'Heart rate fills in after sync';
   static const String connect = 'Connect';

@@ -10,9 +10,13 @@ import 'package:mocktail/mocktail.dart';
 import 'package:heliolytics/core/theme/td_theme.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
+import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/sport.dart';
+import 'package:heliolytics/data/models/workout_setup.dart';
 import 'package:heliolytics/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/modules/workouts/controllers/ready_controller.dart';
+import 'package:heliolytics/modules/workouts/views/ready_buzz_sheet.dart';
+import 'package:heliolytics/modules/workouts/views/ready_setup_card.dart';
 import 'package:heliolytics/modules/workouts/views/ready_view.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
@@ -67,6 +71,8 @@ void main() {
       expect(find.text('beat monday?'), findsOneWidget);
       expect(find.text('Start badminton'), findsOneWidget);
       expect(find.byType(TdToggle), findsNothing);
+      expect(find.text('Buzz above'), findsOneWidget);
+      expect(find.text('Off'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -163,6 +169,100 @@ void main() {
 
     expect(find.text('Distance from your steps'), findsOneWidget);
     expect(find.text('Start treadmill run'), findsOneWidget);
+  });
+
+  testWidgets('Buzz above opens its sheet and Done saves the limit', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final fixture = ReadyScreenFixture.run();
+    await _pump(tester, fixture);
+
+    await tester.tap(find.text('Buzz above'));
+    await tester.pumpAndSettle();
+    final toggle = find.descendant(
+      of: find.byType(ReadyBuzzSheet),
+      matching: find.byType(TdToggle),
+    );
+    expect(tester.getSemantics(toggle).label, 'Buzz my strap');
+
+    // Switched off, the stepper does not react.
+    await tester.tap(find.byIcon(TdIcons.plus));
+    await tester.pumpAndSettle();
+    expect(find.text('160'), findsOneWidget);
+
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(TdIcons.plus));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(TdIcons.x));
+    await tester.pumpAndSettle();
+    expect(find.byType(ReadyBuzzSheet), findsNothing);
+    expect(find.text('Off'), findsOneWidget);
+    expect(fixture.harness.savedSetup, isNull);
+
+    await tester.tap(find.text('Buzz above'));
+    await tester.pumpAndSettle();
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(TdIcons.plus));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ReadyBuzzSheet), findsNothing);
+    expect(find.text('165 bpm'), findsOneWidget);
+    expect(fixture.harness.savedSetup?.buzzAbove, 165);
+    semantics.dispose();
+  });
+
+  testWidgets('the row and the sheet fit 360 px at twice the text size', (
+    tester,
+  ) async {
+    final fixture = ReadyScreenFixture.run(
+      setup: const WorkoutSetup(outdoor: true, buzzAbove: 160),
+    );
+    final controller = fixture.put();
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 760);
+    addTearDown(tester.view.reset);
+    addTearDown(resetGetx);
+    await controller.load();
+
+    Future<void> pumpLarge(Widget child) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, app) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: const TextScaler.linear(2)),
+            child: app!,
+          ),
+          home: themeWithoutMaterial(
+            TdMode.dark,
+            TdDayState.on,
+            Material(child: child),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await pumpLarge(
+      Center(
+        child: SizedBox(
+          width: 328,
+          child: ReadySetupCard(controller: controller),
+        ),
+      ),
+    );
+    expect(find.text('160 bpm'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    controller.openBuzzSheet();
+    await pumpLarge(ReadyBuzzSheet(controller: controller));
+    expect(find.text('Done'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('the sport picked in the chooser replaces the one shown', (

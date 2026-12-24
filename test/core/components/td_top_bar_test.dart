@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/widgets/components/td_top_bar.dart';
@@ -38,6 +39,73 @@ void main() {
       await tester.tap(find.text('Edit'));
 
       expect(calls, ['today', 'edit']);
+    });
+
+    testWidgets('Start sits before the status and reports its tap', (
+      tester,
+    ) async {
+      var started = 0;
+      await tester.pumpWidget(
+        _host(
+          SizedBox(
+            width: 328,
+            child: TdTopBar(
+              kind: TopBarKind.tab,
+              title: 'Mon 30 Nov',
+              status: '84%',
+              onStart: () => started++,
+            ),
+          ),
+        ),
+      );
+
+      expect(
+        tester.getCenter(find.text('Start')).dx,
+        lessThan(tester.getCenter(find.text('84%')).dx),
+      );
+      await tester.tap(find.text('Start'));
+      expect(started, 1);
+    });
+
+    testWidgets('at twice the text size only the status is shortened', (
+      tester,
+    ) async {
+      await loadOpenPencilFonts();
+      await tester.pumpWidget(
+        _host(
+          MediaQuery(
+            data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+            child: SizedBox(
+              width: 328,
+              child: TdTopBar(
+                kind: TopBarKind.todayEdit,
+                title: 'Wed 30 Sep',
+                status: 'Bluetooth off',
+                onPreviousDay: () {},
+                onStart: () {},
+                onEdit: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      for (final label in ['Wed 30 Sep', 'Start', 'Edit']) {
+        final paragraph = tester.renderObject<RenderParagraph>(
+          find.text(label),
+        );
+        expect(paragraph.didExceedMaxLines, isFalse, reason: label);
+        expect(
+          paragraph.size.width,
+          greaterThanOrEqualTo(paragraph.getMaxIntrinsicWidth(double.infinity)),
+          reason: label,
+        );
+      }
+      expect(
+        tester.getRect(find.text('Edit')).right,
+        lessThanOrEqualTo(tester.getRect(find.byType(TdTopBar)).right),
+      );
     });
 
     testWidgets('the Trends entries are drawn only with their callbacks', (

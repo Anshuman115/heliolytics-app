@@ -37,6 +37,7 @@ import 'package:heliolytics/data/services/storage/today_layout_storage.dart';
 import 'package:heliolytics/data/services/storage/wind_down_reminder_storage.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
+import 'package:heliolytics/data/services/strap/workout/strap_detection_service.dart';
 import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/data/services/sync/sync_run.dart';
@@ -154,6 +155,7 @@ TodayFixture _putServices({DateTime? now, BandAlertsService? bandAlerts}) {
   Get.put<WeekSummaryService>(fixture.weekService);
   Get.put<WearSegmentsService>(fixture.wearService);
   Get.put<WorkoutRecorderService>(fixture.recorder);
+  Get.put<StrapDetectionService>(fixture.detection);
   Get.put<TodayDayKeyService>(fixture.dayKeyService);
   addTearDown(fixture.dayKeyService.onClose);
   Get.put<TodayLayoutStorage>(fixture.layout);

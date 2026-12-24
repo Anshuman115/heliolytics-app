@@ -193,6 +193,9 @@ void main() {
     // The phone's radio is off: the header chip reads Bluetooth off.
     '26-bluetooth-off-chip': () =>
         _screen(openPencilGoodMorning()..bluetooth = BandRadioState.off),
+    '27-start-pill': () => _screen(openPencilGoodMorning()),
+    '28-start-pill-bluetooth-off': () =>
+        _screen(openPencilGoodMorning()..bluetooth = BandRadioState.off),
   });
   screenCaptureTests('today/check-in', {
     '00-how-do-you-feel': () =>

@@ -41,7 +41,7 @@ abstract final class TodayCopy {
   static const String sleepNotYet = 'Not yet';
   static const String sleepAfterWake = 'Shows after you wake';
   static const String noActivities = 'No activities';
-  static const String autoDetectOn = 'Auto-detect is on';
+  static String autoDetect(bool on) => 'Auto-detect is ${on ? 'on' : 'off'}';
   static const String stale = 'Stale';
   static const String staleNote = 'stale';
   static const String couldNotLoadBody = "Couldn't load body";
