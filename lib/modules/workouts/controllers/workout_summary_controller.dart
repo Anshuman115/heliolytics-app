@@ -37,6 +37,7 @@ enum WorkoutSummaryState {
   hiitRounds,
   mind,
   run,
+  saving,
   notSaved,
 }
 
@@ -52,8 +53,9 @@ class WorkoutExerciseSets {
 /// Workouts › Workout summary: one workout's recorded detail.
 ///
 /// State priority, strongest first: loading while the first read runs;
-/// failed when the read threw and nothing good is loaded; notSaved while the
-/// page shows the phone's copy of a workout the server has not saved yet;
+/// failed when the read threw and nothing good is loaded; saving while the
+/// page shows the phone's copy and its upload runs, and notSaved once that
+/// upload failed;
 /// offline while the phone is offline and this controller still holds the
 /// last good detail of this id; loadInfo while the Load info sheet is open;
 /// timeToRecover while the time to recover view is open; noHrReadings when the
@@ -126,8 +128,10 @@ class WorkoutSummaryController extends GetxController {
   Timer? _deleteToastTimer;
 
   /// True while the page may open the delete confirm. A committed delete, its
-  /// toast, a pending Undo and a failed restore all keep it closed.
+  /// toast, a pending Undo and a failed restore all keep it closed, and so
+  /// does a running upload: the server would store the workout after it.
   bool get canDelete =>
+      state != WorkoutSummaryState.saving &&
       !_deleteRouteOpen.value &&
       !deletedToast.value &&
       !_deleteUndoing.value &&
@@ -143,11 +147,20 @@ class WorkoutSummaryController extends GetxController {
   bool _mindSamplesFailed = false;
   int _generation = 0;
   StreamSubscription<String>? _activityChanges;
+  Worker? _landedWorker;
 
   @override
   void onInit() {
     super.onInit();
+    final recorder = _recorder;
+    if (recorder != null && localClientId != null) {
+      _landedWorker = ever(recorder.landed, (_) {
+        if (_localCopy) unawaited(_showServerCopy());
+      });
+    }
     _activityChanges = _activities.changes.listen((changed) {
+      // The upload marks the day changed before the server's id is known.
+      if (_localCopy) return;
       final key = detail.value?.dayKey ?? _lastGood?.dayKey;
       if (key == null || changed != key) return;
       // The delete flow owns its own refresh: keep the last good workout
@@ -161,6 +174,7 @@ class WorkoutSummaryController extends GetxController {
   @override
   void onClose() {
     unawaited(_activityChanges?.cancel());
+    _landedWorker?.dispose();
     _deleteToastTimer?.cancel();
     super.onClose();
   }
@@ -181,7 +195,7 @@ class WorkoutSummaryController extends GetxController {
     _mindSamples = const [];
     _mindSamplesFailed = false;
 
-    final serverId = _serverId;
+    final serverId = _serverId ??= _landedServerId;
     if (serverId == null) {
       await _loadLocal(generation);
       return;
@@ -198,6 +212,44 @@ class WorkoutSummaryController extends GetxController {
       return;
     }
     if (generation != _generation) return;
+    await _showServed(loaded, generation);
+  }
+
+  /// The server's id of the phone's copy, once its upload landed.
+  String? get _landedServerId {
+    final landed = _recorder?.landed.value;
+    return landed != null && landed.clientId == localClientId
+        ? landed.serverId
+        : null;
+  }
+
+  /// Replaces the phone's copy with the server's, which stays on the page
+  /// until the server's is read.
+  Future<void> _showServerCopy() async {
+    final serverId = _landedServerId;
+    if (serverId == null) return;
+    _serverId = serverId;
+    final generation = ++_generation;
+    final ActivityDetail loaded;
+    try {
+      loaded = await _activities.fetchDetail(serverId);
+    } catch (error) {
+      if (generation != _generation) return;
+      AppLogger.instance.log(
+        'Saved workout did not load',
+        tag: 'workouts',
+        error: error,
+      );
+      _localCopy = false;
+      status.value = LoadStatus.failed;
+      return;
+    }
+    if (generation != _generation) return;
+    _localCopy = false;
+    await _showServed(loaded, generation);
+  }
+
+  Future<void> _showServed(ActivityDetail loaded, int generation) async {
     _lastGood = loaded;
     detail.value = loaded;
     status.value = LoadStatus.ready;
@@ -217,7 +269,16 @@ class WorkoutSummaryController extends GetxController {
     }
     final loaded = detail.value;
     if (loaded == null) return WorkoutSummaryState.failed;
-    if (_localCopy) return WorkoutSummaryState.notSaved;
+    if (_localCopy) {
+      final recorder = _recorder;
+      final saving =
+          recorder != null &&
+          recorder.clientId == localClientId &&
+          !recorder.notSaved.value;
+      return saving ? WorkoutSummaryState.saving : WorkoutSummaryState.notSaved;
+    }
+    // Asked for by the user, so it shows over a saved or offline copy too.
+    if (loadInfoOpen.value) return WorkoutSummaryState.loadInfo;
     if (status.value == LoadStatus.failed) {
       return _connectivity.offline.value
           ? WorkoutSummaryState.offline
@@ -226,7 +287,6 @@ class WorkoutSummaryController extends GetxController {
     if (_connectivity.offline.value && loaded.id == _serverId) {
       return WorkoutSummaryState.offline;
     }
-    if (loadInfoOpen.value) return WorkoutSummaryState.loadInfo;
     if (timeToRecoverOpen.value) return WorkoutSummaryState.timeToRecover;
     if (loaded.avgHr == null && loaded.maxHr == null && loaded.zones.isEmpty) {
       return WorkoutSummaryState.noHrReadings;
@@ -365,24 +425,20 @@ class WorkoutSummaryController extends GetxController {
     if (navigator != null && navigator.canPop()) navigator.pop();
   }
 
-  /// Sends the phone's copy again. When the upload returns the server's id the
-  /// summary reloads from the server; a failed upload stays in the not-saved
-  /// state.
+  /// Sends the phone's copy again. The page moves to the server's copy when
+  /// the upload lands; a failed upload stays in the not-saved state.
   Future<void> retryUpload() async {
     final recorder = _recorder;
-    final clientId = localClientId;
-    if (!_localCopy || recorder == null || clientId == null) return;
-    if (recorder.clientId != clientId) return;
-    final generation = _generation;
+    if (!_localCopy || recorder == null) return;
+    if (recorder.clientId != localClientId) return;
     await recorder.retryUpload();
-    if (generation != _generation) return;
-    if (recorder.notSaved.value) return;
-    final serverId = recorder.current?.session.id;
-    if (serverId == null || serverId.isEmpty) return;
-    _serverId = serverId;
-    _localCopy = false;
-    await load();
   }
+
+  /// True while a retry of the upload is running.
+  bool get retrying => _recorder?.retrying.value ?? false;
+
+  /// Why the newest retry failed, or null.
+  Object? get retryError => _recorder?.retryError.value;
 
   /// Opens the Load info sheet.
   void openLoadInfo() => loadInfoOpen.value = true;
@@ -565,9 +621,10 @@ class WorkoutSummaryController extends GetxController {
   /// Heart rate at the end of a mind workout, from the series window.
   int? get hrEnd => _mindSamples.isEmpty ? null : _mindSamples.last.bpm;
 
-  /// Lowest heart rate inside a mind workout, from the series window.
+  /// Lowest heart rate inside a mind workout: from the series window, else
+  /// the one served with the workout.
   int? get hrMin {
-    if (_mindSamples.isEmpty) return null;
+    if (_mindSamples.isEmpty) return detail.value?.minHr;
     var lowest = _mindSamples.first.bpm;
     for (final sample in _mindSamples) {
       if (sample.bpm < lowest) lowest = sample.bpm;
@@ -610,12 +667,14 @@ class WorkoutSummaryController extends GetxController {
     try {
       final all = await _series.fetchHeartRateForDay(loaded.dayKey);
       if (generation != _generation) return;
-      _mindSamples = [
+      final served = [
         for (final sample in all)
           if (!sample.sampledAt.isBefore(loaded.startedAt) &&
               !sample.sampledAt.isAfter(loaded.endedAt))
             sample,
       ];
+      // The strap's minutes arrive with its next sync.
+      _mindSamples = served.isEmpty ? _phoneSamples() : served;
       _mindSamplesFailed = false;
     } catch (error) {
       if (generation != _generation) return;
@@ -661,6 +720,21 @@ class WorkoutSummaryController extends GetxController {
 
   // --- Phone copy ---------------------------------------------------------
 
+  /// The readings the phone kept of this workout; empty once it dropped them.
+  List<HeartRateSample> _phoneSamples() {
+    final clientId = localClientId;
+    final recording = clientId == null
+        ? null
+        : _recorder?.localRecording(clientId);
+    if (recording == null) return const [];
+    final session = recording.session;
+    final dayKey = dayKeyFor(istWallClock(session.startedAt));
+    return [
+      for (final sample in session.hrSamples)
+        HeartRateSample(dayKey: dayKey, sampledAt: sample.at, bpm: sample.hr),
+    ];
+  }
+
   /// Reads the finished workout from the recorder, or from its storage when
   /// the recording already left memory, into the same detail shape the
   /// server serves.
@@ -678,6 +752,7 @@ class WorkoutSummaryController extends GetxController {
     }
     final local = _localDetail(recording);
     _localCopy = true;
+    if (_isMind(local)) _mindSamples = _phoneSamples();
     detail.value = local;
     status.value = LoadStatus.ready;
     await _loadNotes(local.dayKey, generation);

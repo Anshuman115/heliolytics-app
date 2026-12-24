@@ -75,7 +75,7 @@ class SleepMetricTrendView extends StatelessWidget {
         _dayCard(context, day),
         _compareCard(context, day),
         TrendRowsCard(
-          caption: 'LAST NIGHT',
+          caption: TrendsCopy.nightName(controller).toUpperCase(),
           divided: true,
           rows: _dayRows(day),
         ),
@@ -91,7 +91,9 @@ class SleepMetricTrendView extends StatelessWidget {
         horizontal: TdSize.sp20,
       ),
       child: TrendCardHero(
-        caption: _isSleep ? 'SLEEP · LAST NIGHT' : 'TIME IN BED · LAST NIGHT',
+        caption:
+            '${_isSleep ? 'SLEEP' : 'TIME IN BED'} · '
+            '${TrendsCopy.nightName(controller).toUpperCase()}',
         value: _isSleep
             ? controller.sleepHrsValueText
             : controller.inBedValueText,
@@ -108,16 +110,6 @@ class SleepMetricTrendView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.end,
       spacing: TdSize.sp4,
       children: [
-        Text(
-          _dayLabel(controller.dayKey.value),
-          style: TextStyle(
-            fontFamily: TdFont.fontSans,
-            fontSize: TdSize.fsXs,
-            fontWeight: TdWeight.fwRegular,
-            color: td.mut,
-            letterSpacing: 1.2,
-          ),
-        ),
         if (pill != null)
           Container(
             padding: const EdgeInsets.symmetric(
@@ -379,11 +371,6 @@ class SleepMetricTrendView extends StatelessWidget {
       period == TrendPeriod.sixMonths
       ? DateFormat('MMM').format(dayKeyToDate(dayKey))
       : _shortDate(dayKey);
-
-  String _dayLabel(String dayKey) {
-    final date = DateFormat('EEE d MMM').format(dayKeyToDate(dayKey));
-    return '‹ ${date.toUpperCase()} ›';
-  }
 
   String _shortDate(String dayKey) =>
       DateFormat('d MMM').format(dayKeyToDate(dayKey));

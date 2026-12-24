@@ -14,6 +14,7 @@ import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/strap/dump/strap_dump_service.dart';
 import 'package:heliolytics/data/services/strap/link/band_link.dart';
+import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/data/services/strap/vibration/find_device_service.dart';
 import 'package:heliolytics/data/services/strap/vibration/vibration_pattern_service.dart';
 import 'package:heliolytics/modules/diagnostics/controllers/diagnostics_controller.dart';
@@ -93,7 +94,14 @@ class DiagnosticsFixture {
     int? battery = 84,
     String? mac = 'AA:BB:CC:DD:EE:A3:F2',
     DateTime? lastFetch,
+    bool linked = true,
   }) : clock = FakeClock(now ?? diagnosticsNow) {
+    snapshotRx.value = BandSessionSnapshot(
+      linkState: linked
+          ? BandLinkState.connected
+          : BandLinkState.disconnected,
+    );
+    when(() => band.snapshot).thenReturn(snapshotRx);
     when(() => auth.readBattery()).thenAnswer((_) async => battery);
     when(() => auth.readMac()).thenAnswer((_) async => mac);
     when(() => auth.readLastFetchAt()).thenAnswer((_) async => lastFetch);
@@ -130,6 +138,9 @@ class DiagnosticsFixture {
 
   final MockBand band = MockBand();
   final MockFind find = MockFind();
+
+  /// The strap's connection, as the session service publishes it.
+  final Rx<BandSessionSnapshot> snapshotRx = const BandSessionSnapshot().obs;
 
   /// The Find service's live values; the stubs move them like the service.
   final RxBool findingRx = false.obs;

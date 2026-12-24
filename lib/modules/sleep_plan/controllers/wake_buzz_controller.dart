@@ -68,6 +68,10 @@ class WakeBuzzController extends GetxController {
   /// True while a write runs; other edits wait.
   final RxBool writing = false.obs;
 
+  /// The last write the strap did not take, waiting for a retry.
+  final Rxn<Future<Object?> Function()> failedWrite =
+      Rxn<Future<Object?> Function()>();
+
   final Rxn<DayNotes> dayNotes = Rxn<DayNotes>();
 
   /// The day the page is reading; a load that started on another day
@@ -170,11 +174,19 @@ class WakeBuzzController extends GetxController {
     return _write(() => _alarms.setSmartWake(alarm.index, value));
   }
 
+  /// Sends the failed write again.
+  Future<void> retryWrite() {
+    final write = failedWrite.value;
+    return write == null ? Future<void>.value() : _write(write);
+  }
+
   /// Runs one write. A second call while one runs does nothing. A failure
-  /// reads the strap again, so the page shows what the strap holds.
+  /// keeps the write for a retry and reads the strap again, so the page shows
+  /// what the strap holds.
   Future<void> _write(Future<Object?> Function() write) async {
     if (writing.value) return;
     writing.value = true;
+    failedWrite.value = null;
     try {
       await write();
       status.value = LoadStatus.ready;
@@ -184,6 +196,7 @@ class WakeBuzzController extends GetxController {
         tag: 'wake_buzz',
         error: error,
       );
+      failedWrite.value = write;
       await load();
     } finally {
       writing.value = false;

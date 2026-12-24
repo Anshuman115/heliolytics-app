@@ -1,6 +1,11 @@
 import 'dart:math' as math;
 
+import 'package:heliolytics/core/utils/display_format.dart';
 import 'package:heliolytics/data/models/workout_session.dart';
+
+/// [secPerKm] as seconds per chosen distance unit.
+int paceInChosenUnit(int secPerKm) =>
+    (secPerKm / distanceInChosenUnit(1)).round();
 
 /// One phone position fix, before the accuracy filter.
 class WorkoutPosition {
@@ -31,7 +36,8 @@ class WorkoutTrackUpdate {
     required this.point,
   });
 
-  /// False when the fix is weaker than the accuracy filter and was ignored.
+  /// False when the fix was ignored: weaker than the accuracy filter, or a
+  /// jump no one could make.
   final bool valid;
 
   /// The newest fix's accuracy, rounded to whole metres.
@@ -62,13 +68,22 @@ class WorkoutTrackUpdate {
 /// The pure rules of live tracking: distance from fixes, the accuracy filter,
 /// weak GPS, movement for the still question, pace and the steps estimate.
 class WorkoutTrackEngine {
-  WorkoutTrackEngine();
+  WorkoutTrackEngine({this.maxSpeedMps = WorkoutTrackMath.maxFootSpeedMps});
+
+  /// The fastest this workout can really move. A fix further away than this
+  /// allows is a GPS jump and is ignored.
+  final double maxSpeedMps;
 
   bool _finding = true;
   int? _accuracyM;
   double _distanceM = 0;
   WorkoutPosition? _last;
   DateTime? _stillSince;
+  bool _reanchor = false;
+
+  /// The newest ignored jump, and how many fixes in a row agreed with it.
+  WorkoutPosition? _jump;
+  int _jumpFixes = 0;
   final List<({DateTime at, double distanceM})> _window = [];
 
   /// True until a fix has arrived.
@@ -101,6 +116,7 @@ class WorkoutTrackEngine {
     _finding = findingGps;
     _accuracyM = accuracyM;
     _stillSince = stillSince;
+    _reanchor = false;
     _window.clear();
     final last = route.isEmpty ? null : route.last;
     if (last == null) {
@@ -127,6 +143,10 @@ class WorkoutTrackEngine {
     _window.clear();
   }
 
+  /// Makes the next good fix only move the position, so the ground covered
+  /// during a pause adds no distance.
+  void reanchor() => _reanchor = true;
+
   /// Applies one fix at [elapsedSec] of active workout time.
   WorkoutTrackUpdate add(
     WorkoutPosition position, {
@@ -139,20 +159,50 @@ class WorkoutTrackEngine {
     final rejected =
         position.accuracyM <= 0 ||
         position.accuracyM > WorkoutTrackMath.weakAccuracyM;
-    if (rejected) {
+    if (rejected) return _ignored(accuracy, elapsedSec, weak: true);
+    final previous = _last;
+    if (previous != null && !_reanchor) {
+      final jump = _jump;
+      final delta = _metres(previous, position);
+      final atJump = jump != null && _metres(jump, position) < delta;
+      if (atJump && _jumpFixes >= WorkoutTrackMath.jumpFixes) {
+        // The place held, so the old one was wrong: go on from here without
+        // counting the way between them.
+        _reanchor = true;
+      } else if (delta > _reach(previous, position)) {
+        _jump = position;
+        _jumpFixes = atJump ? _jumpFixes + 1 : 1;
+        return _ignored(accuracy, elapsedSec, weak: false);
+      }
+    }
+    _jump = null;
+    _jumpFixes = 0;
+    final anchorOnly = _reanchor && previous != null;
+    _reanchor = false;
+    if (anchorOnly) {
+      _last = position;
+      _window
+        ..clear()
+        ..add((at: position.at, distanceM: _distanceM));
       return WorkoutTrackUpdate(
-        valid: false,
+        valid: true,
         accuracyM: accuracy,
         distanceM: distanceM,
         paceSecPerKm: _pace(elapsedSec),
         findingGps: false,
-        weakFix: true,
+        weakFix: false,
         moved: false,
         stillSince: _stillSince,
-        point: null,
+        point: WorkoutTrackPoint(
+          at: position.at,
+          lat: position.lat,
+          lng: position.lng,
+          accM: accuracy,
+          hr: hr,
+          distanceM: distanceM,
+        ),
       );
     }
-    final previous = _last;
     if (previous == null) {
       _last = position;
       _distanceM = 0;
@@ -179,12 +229,7 @@ class WorkoutTrackEngine {
         ),
       );
     }
-    final delta = WorkoutTrackMath.haversineM(
-      lat1: previous.lat,
-      lng1: previous.lng,
-      lat2: position.lat,
-      lng2: position.lng,
-    );
+    final delta = _metres(previous, position);
     final moved = delta >= WorkoutTrackMath.movementThresholdM;
     if (moved) {
       _distanceM += delta;
@@ -215,6 +260,36 @@ class WorkoutTrackEngine {
           : null,
     );
   }
+
+  static double _metres(WorkoutPosition a, WorkoutPosition b) =>
+      WorkoutTrackMath.haversineM(
+        lat1: a.lat,
+        lng1: a.lng,
+        lat2: b.lat,
+        lng2: b.lng,
+      );
+
+  /// The furthest [to] can be from [from] at [maxSpeedMps].
+  double _reach(WorkoutPosition from, WorkoutPosition to) {
+    final seconds = to.at.difference(from.at).inMilliseconds / 1000;
+    return maxSpeedMps * math.max(seconds, 1) + from.accuracyM + to.accuracyM;
+  }
+
+  WorkoutTrackUpdate _ignored(
+    int accuracy,
+    int elapsedSec, {
+    required bool weak,
+  }) => WorkoutTrackUpdate(
+    valid: false,
+    accuracyM: accuracy,
+    distanceM: distanceM,
+    paceSecPerKm: _pace(elapsedSec),
+    findingGps: false,
+    weakFix: weak,
+    moved: false,
+    stillSince: _stillSince,
+    point: null,
+  );
 
   void _trimWindow(DateTime latest) {
     final cutoff = latest.subtract(
@@ -292,6 +367,21 @@ abstract final class WorkoutTrackMath {
   /// A fix must move at least this many metres to count as movement.
   static const double movementThresholdM = 1.0;
 
+  /// Fixes in a row at a new place before the route moves there.
+  static const int jumpFixes = 5;
+
+  /// The fastest a sport on foot moves, a little above a sprint.
+  static const double maxFootSpeedMps = 12;
+
+  /// The fastest a sport on wheels or skis moves.
+  static const double maxGlideSpeedMps = 35;
+
+  /// The fastest [sportId] can really move.
+  static double maxSpeedMps(String sportId) => switch (sportId) {
+    'outdoor_cycling' || 'skiing' => maxGlideSpeedMps,
+    _ => maxFootSpeedMps,
+  };
+
   /// The recent seconds the running pace is measured over.
   static const int paceWindowSec = 30;
 
@@ -332,16 +422,4 @@ abstract final class WorkoutTrackMath {
   /// The distance the steps cover at the average stride.
   static int stepsDistanceM(int steps, {double strideM = stepLengthM}) =>
       math.max(0, (math.max(0, steps) * strideM).round());
-
-  /// The pace the steps imply over the active time.
-  static int stepsPaceSecPerKm({
-    required int steps,
-    required int elapsedSec,
-    double strideM = stepLengthM,
-  }) =>
-      paceSecPerKm(
-        distanceM: stepsDistanceM(steps, strideM: strideM).toDouble(),
-        elapsedSec: elapsedSec,
-      ) ??
-      0;
 }

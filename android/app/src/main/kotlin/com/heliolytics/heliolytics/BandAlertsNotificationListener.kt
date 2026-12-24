@@ -8,9 +8,18 @@ import android.service.notification.StatusBarNotification
 class BandAlertsNotificationListener : NotificationListenerService() {
     private val activeWhatsAppCalls = mutableSetOf<String>()
 
+    /** Keys of the notifications in the shade, to tell a new one from a repost. */
+    private val shown = mutableSetOf<String>()
+
+    override fun onListenerConnected() {
+        shown.clear()
+        activeNotifications?.forEach { shown.add(it.key) }
+    }
+
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         if (sbn == null) return
         if (sbn.packageName == packageName) return
+        val alreadyShown = !shown.add(sbn.key)
 
         if (WhatsAppCallDetector.isIncomingCall(sbn)) {
             val key = sbn.key
@@ -26,10 +35,13 @@ class BandAlertsNotificationListener : NotificationListenerService() {
             }
             return
         }
+        if (activeWhatsAppCalls.remove(sbn.key)) {
+            // The same notification without Answer: the call was taken.
+            BandAlertsEventHub.emit("call_answered", mapOf("source" to sbn.packageName))
+        }
 
         val n = sbn.notification ?: return
-        if (n.flags and Notification.FLAG_ONGOING_EVENT != 0) return
-        if (n.flags and Notification.FLAG_FOREGROUND_SERVICE != 0) return
+        if (!NotificationRules.alerts(n.flags, alreadyShown)) return
 
         val extras = n.extras ?: Bundle.EMPTY
         val title = readTitle(extras)
@@ -50,6 +62,7 @@ class BandAlertsNotificationListener : NotificationListenerService() {
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
         if (sbn == null) return
         val key = sbn.key
+        shown.remove(key)
         if (!activeWhatsAppCalls.remove(key)) return
         BandAlertsEventHub.emit(
             "call_end",

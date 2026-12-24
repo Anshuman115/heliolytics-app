@@ -8,7 +8,6 @@ import 'package:heliolytics/data/models/backup_zip.dart';
 import 'package:heliolytics/data/models/battery_history.dart';
 import 'package:heliolytics/data/models/wear_segments.dart';
 import 'package:heliolytics/data/models/strap_battery_reminder.dart';
-import 'package:heliolytics/data/models/strap_hr_alerts.dart';
 import 'package:heliolytics/data/models/nudges.dart';
 import 'package:heliolytics/data/models/energy.dart';
 import 'package:heliolytics/data/models/export_job.dart';
@@ -18,7 +17,6 @@ import 'package:heliolytics/data/models/habit_age_week.dart';
 import 'package:heliolytics/data/models/heart_points_day.dart';
 import 'package:heliolytics/data/models/vo2_max_day.dart';
 import 'package:heliolytics/data/models/import_result.dart';
-import 'package:heliolytics/data/models/phone_alert_options.dart';
 import 'package:heliolytics/data/models/rewards.dart';
 import 'package:heliolytics/data/models/steps.dart';
 import 'package:heliolytics/data/models/strap_firmware.dart';
@@ -40,10 +38,6 @@ final Map<String, FixtureModel> fixtureModels = {
   'capabilities/strap-actions-background': (
     fromJson: StrapActionsBackground.fromJson,
     toJson: (model) => (model as StrapActionsBackground).toJson(),
-  ),
-  'capabilities/strap-hr-alerts': (
-    fromJson: StrapHrAlerts.fromJson,
-    toJson: (alerts) => (alerts as StrapHrAlerts).toJson(),
   ),
   'live/wear-segments': (
     fromJson: WearSegmentsDay.fromJson,
@@ -68,10 +62,6 @@ final Map<String, FixtureModel> fixtureModels = {
   'capabilities/backup-schedule': (
     fromJson: BackupScheduleStatus.fromJson,
     toJson: (model) => (model as BackupScheduleStatus).toJson(),
-  ),
-  'capabilities/strap-phone-alert-options': (
-    fromJson: PhoneAlertOptions.fromJson,
-    toJson: (model) => (model as PhoneAlertOptions).toJson(),
   ),
   'capabilities/app-update-download': (
     fromJson: AppUpdateCapability.fromJson,

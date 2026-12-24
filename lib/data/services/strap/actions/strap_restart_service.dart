@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:heliolytics/data/services/strap/band_link_when_free.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/strap/health_config/strap_health_constants.dart';
 import 'package:heliolytics/data/services/strap/link/band_link.dart';
@@ -48,9 +49,10 @@ class StrapRestartService {
     if (!_band.snapshot.value.isConnected) {
       throw StateError('Strap is not connected');
     }
-    return await _band.withLink<int?>(
+    return await _band.withLinkWhenFree<int?>(
           BandSessionOp.restart,
           (link) => _queryVersion(link),
+          connect: false,
         ) !=
         null;
   }
@@ -60,7 +62,11 @@ class StrapRestartService {
     if (!_band.snapshot.value.isConnected) {
       throw StateError('Strap is not connected');
     }
-    return _band.withLink<StrapRestartOutcome>(BandSessionOp.restart, _restart);
+    return _band.withLinkWhenFree<StrapRestartOutcome>(
+      BandSessionOp.restart,
+      _restart,
+      connect: false,
+    );
   }
 
   Future<StrapRestartOutcome> _restart(BandLink link) async {

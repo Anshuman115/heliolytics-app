@@ -83,6 +83,7 @@ class NightDashes extends StatelessWidget {
     return SizedBox(
       height: height,
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: gap,
         children: [
           for (var index = 0; index < count; index++)

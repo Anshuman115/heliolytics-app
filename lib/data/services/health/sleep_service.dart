@@ -18,7 +18,7 @@ import 'package:heliolytics/data/services/api/api_service.dart';
 /// summary from `GET /api/morning-summary`, and the trimmed times and soft
 /// deletes of the Sleep times and Deleted sleep screens.
 class SleepService extends ApiService {
-  SleepService(super.config, {super.dio, super.policy, super.signer});
+  SleepService(super.server, {super.dio, super.policy});
 
   static const String planPath = '/api/sleep-plan';
 

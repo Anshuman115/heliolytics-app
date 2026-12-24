@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
@@ -39,6 +40,16 @@ class WakeBuzzView extends GetView<WakeBuzzController> {
               const TdBackBar(title: WakeBuzzCopy.title),
               _Hero(controller: controller, state: state),
               if (lost) _StrapLostBanner(state: state),
+              if (!lost && controller.failedWrite.value != null)
+                TdBanner(
+                  icon: TdIcons.cloudOff,
+                  title: WakeBuzzCopy.writeFailed,
+                  subtitle: WakeBuzzCopy.writeFailedLine,
+                  actionLabel: WakeBuzzCopy.retry,
+                  onAction: controller.retryWrite,
+                  size: TdBannerSize.problem,
+                  tone: TdBannerTone.accent,
+                ),
               if (shown) ...[
                 TdSwitchRow(
                   title: WakeBuzzCopy.switchTitle,
@@ -72,7 +83,11 @@ class WakeBuzzView extends GetView<WakeBuzzController> {
               if (controller.note != null)
                 TdHandNote(controller.note!, size: TdHandNoteSize.h3),
               const Spacer(),
-              _Action(controller: controller, state: state),
+              _Action(
+                controller: controller,
+                state: state,
+                reading: controller.status.value == LoadStatus.loading,
+              ),
             ],
           ),
         );
@@ -180,7 +195,7 @@ class _StrapLostBanner extends StatelessWidget {
       onAction: () => Get.toNamed<void>(Routes.strap),
       size: TdBannerSize.problem,
       tone: TdBannerTone.accent,
-      actionColor: context.td.ac,
+      actionColor: context.td.acOnInk,
     );
   }
 }
@@ -291,9 +306,9 @@ class _AlarmPicker extends StatelessWidget {
             ),
           ),
           for (final alarm in controller.alarms)
-            GestureDetector(
+            TdTap(
               key: ValueKey<String>('wake-alarm-${alarm.index}'),
-              behavior: HitTestBehavior.opaque,
+              selected: alarm.index == selected.index,
               onTap: () => controller.select(alarm),
               child: SizedBox(
                 height: 36,
@@ -329,10 +344,15 @@ class _AlarmPicker extends StatelessWidget {
 }
 
 class _Action extends StatelessWidget {
-  const _Action({required this.controller, required this.state});
+  const _Action({
+    required this.controller,
+    required this.state,
+    required this.reading,
+  });
 
   final WakeBuzzController controller;
   final WakeBuzzPageState state;
+  final bool reading;
 
   @override
   Widget build(BuildContext context) {
@@ -343,9 +363,9 @@ class _Action extends StatelessWidget {
         onPressed: controller.retry,
       ),
       WakeBuzzPageState.strapLost => TdButton(
-        label: WakeBuzzCopy.retryOnStrap,
-        icon: TdIcons.refreshCw,
-        onPressed: controller.retry,
+        label: reading ? WakeBuzzCopy.reading : WakeBuzzCopy.retryOnStrap,
+        icon: reading ? TdIcons.loader : TdIcons.refreshCw,
+        onPressed: reading ? null : controller.retry,
       ),
       WakeBuzzPageState.noAlarms => TdButton(
         label: WakeBuzzCopy.addAlarm,

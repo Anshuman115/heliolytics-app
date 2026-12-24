@@ -1,22 +1,30 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:heliolytics/data/models/band_alert_event.dart';
 import 'package:heliolytics/data/models/band_alerts_config.dart';
 import 'package:heliolytics/data/models/notification_caps.dart';
+import 'package:heliolytics/data/models/phone_alert_options.dart';
 import 'package:heliolytics/data/models/vibration_pattern.dart';
 import 'package:heliolytics/data/services/band_alerts/band_alerts_forwarder.dart';
+import 'package:heliolytics/data/services/strap/endpoint_list/strap_endpoint_list.dart';
 import 'package:heliolytics/data/services/strap/link/band_link.dart';
+import 'package:heliolytics/data/services/strap/phone_alert_options_service.dart';
 
 const int callEndpoint = 0x001e;
 const int patternEndpoint = 0x0018;
+const int motorEndpoint = 0x001a;
 
 class _RecordingLink extends BandLink {
   _RecordingLink() : super((_) {});
 
   bool ready = true;
   Completer<void>? gate;
+
+  /// Holds only the steady vibration start write.
+  Completer<void>? steadyGate;
   final List<(int, List<int>)> sent = [];
 
   @override
@@ -30,6 +38,9 @@ class _RecordingLink extends BandLink {
   }) async {
     final waiting = gate;
     if (waiting != null) await waiting.future;
+    if (endpoint == motorEndpoint && payload.first == 0x03) {
+      await steadyGate?.future;
+    }
     sent.add((endpoint, List<int>.of(payload)));
   }
 
@@ -45,6 +56,14 @@ class _RecordingLink extends BandLink {
       .where((s) =>
           s.$1 == patternEndpoint && s.$2.length > 3 && s.$2[1] == 0x01 && s.$2[3] == 1)
       .length;
+  List<int> get motor => [
+    for (final s in sent)
+      if (s.$1 == motorEndpoint) s.$2.single,
+  ];
+  int get appBuzzes => sent
+      .where((s) =>
+          s.$1 == patternEndpoint && s.$2.length > 3 && s.$2[1] == 0x00 && s.$2[3] == 1)
+      .length;
   int get appNotifications => sent
       .where((s) => s.$1 == callEndpoint && s.$2.length > 5 && s.$2[5] == 0xfa)
       .length;
@@ -59,6 +78,7 @@ class _Rig {
       setStatus: (msg) => statuses.add(msg),
       appPattern: (_) => VibrationSlot.appAlerts.defaultPattern,
       callPattern: () => VibrationSlot.incomingCall.defaultPattern,
+      readOptions: () => options,
       now: () => DateTime.fromMillisecondsSinceEpoch(nowMs, isUtc: true),
     );
   }
@@ -66,6 +86,10 @@ class _Rig {
   final link = _RecordingLink();
   final statuses = <String>[];
   late final BandAlertsForwarder forwarder;
+  PhoneAlertOptions options = PhoneAlertOptionsService.defaults;
+
+  void atClock(int hour, int minute) =>
+      nowMs = DateTime.utc(2026, 12, 10, hour, minute).millisecondsSinceEpoch;
   var nowMs = DateTime.utc(2026, 12, 10, 10).millisecondsSinceEpoch;
   BandAlertsConfig config = const BandAlertsConfig(
     enabled: true,
@@ -105,6 +129,18 @@ class _Rig {
     async.flushMicrotasks();
   }
 }
+
+PhoneAlertOptions _quietNights({bool callsToo = false}) => PhoneAlertOptions(
+  quietHours: const QuietHours(enabled: true, from: '22:00', to: '07:00'),
+  callsToo: callsToo,
+);
+
+PhoneAlertOptions _callBuzz({
+  CallBuzzLength length = CallBuzzLength.untilAnswered,
+  bool pulsed = true,
+}) => PhoneAlertOptions(
+  callBuzz: CallBuzz(length: length.wireName, pulsed: pulsed),
+);
 
 BandAlertEvent callRing({String source = 'phone', int? emittedAtMillis}) =>
     BandAlertEvent(
@@ -354,6 +390,201 @@ void main() {
 
       rig.ring(async);
       expect(rig.link.callStarts, 1);
+    });
+  });
+
+  group('quiet hours', () {
+    for (final (hour, minute, quiet) in [
+      (21, 59, false),
+      (22, 0, true),
+      (6, 59, true),
+      (7, 0, false),
+    ]) {
+      final clock = '$hour:${minute.toString().padLeft(2, '0')}';
+      test('22:00 to 07:00 at $clock is ${quiet ? 'quiet' : 'open'}', () {
+        fakeAsync((async) {
+          final rig = _Rig()..options = _quietNights();
+          rig.atClock(hour, minute);
+          rig.notification(async);
+
+          expect(rig.link.appNotifications, quiet ? 0 : 1);
+          expect(rig.link.appBuzzes, quiet ? 0 : 1);
+          expect(
+            rig.statuses.last,
+            quiet
+                ? 'ignored WhatsApp — quiet hours'
+                : 'Pattern buzzed WhatsApp',
+          );
+        });
+      });
+    }
+
+    for (final callsToo in [false, true]) {
+      test('calls ${callsToo ? 'are quiet' : 'still buzz'} with Calls too '
+          '${callsToo ? 'on' : 'off'}', () {
+        fakeAsync((async) {
+          final rig = _Rig()..options = _quietNights(callsToo: callsToo);
+          rig.atClock(23, 0);
+          rig.ring(async);
+
+          expect(rig.link.callStarts, callsToo ? 0 : 1);
+          expect(rig.link.callBuzzes, callsToo ? 0 : 1);
+          rig.end(async);
+        });
+      });
+    }
+
+    test('a call that began before quiet hours is not cut', () {
+      fakeAsync((async) {
+        final rig = _Rig()..options = _quietNights(callsToo: true);
+        rig.atClock(21, 59);
+        rig.ring(async);
+
+        rig.atClock(22, 0);
+        rig.ring(async, source: 'com.whatsapp');
+        async.elapse(const Duration(seconds: 10));
+
+        expect(rig.link.callEnds, 0);
+        expect(rig.link.callBuzzes, greaterThan(1));
+        rig.end(async);
+      });
+    });
+  });
+
+  group('call buzz length', () {
+    for (final length in [
+      CallBuzzLength.five,
+      CallBuzzLength.ten,
+      CallBuzzLength.fifteen,
+    ]) {
+      test('${length.wireName} stops the buzz and keeps the call ringing', () {
+        fakeAsync((async) {
+          final rig = _Rig()..options = _callBuzz(length: length);
+          rig.ring(async);
+
+          async.elapse(Duration(seconds: length.seconds! - 1));
+          expect(rig.link.callEnds, 0);
+          async.elapse(const Duration(seconds: 1));
+          expect(rig.link.callEnds, 1);
+          final buzzes = rig.link.callBuzzes;
+
+          rig.ring(async, source: 'com.whatsapp');
+          rig.notification(async);
+          async.elapse(const Duration(seconds: 5));
+          expect(rig.link.callStarts, 1, reason: 'the same call');
+          expect(rig.link.callBuzzes, buzzes);
+          expect(rig.link.appBuzzes, 0);
+          expect(rig.forwarder.inCall, isTrue);
+
+          rig.answered(async);
+          expect(rig.link.callEnds, 1, reason: 'already told to stop');
+          expect(rig.forwarder.inCall, isFalse);
+          rig.ring(async);
+          expect(rig.link.callStarts, 2);
+          rig.end(async);
+        });
+      });
+    }
+  });
+
+  group('steady call buzz', () {
+    test('starts once and sends no pattern', () {
+      fakeAsync((async) {
+        final rig = _Rig()..options = _callBuzz(pulsed: false);
+        rig.ring(async);
+        rig.ring(async, source: 'com.whatsapp');
+        async.elapse(const Duration(seconds: 30));
+
+        expect(rig.link.motor, [0x03]);
+        expect(rig.link.callBuzzes, 0);
+        rig.answered(async);
+      });
+    });
+
+    final stops = <String, void Function(_Rig, FakeAsync)>{
+      'the call ending': (rig, async) => rig.end(async),
+      'an answer': (rig, async) => rig.answered(async),
+      'the 60 s cap': (rig, async) => async.elapse(bandAlertsCallWatchdog),
+      'alerts off': (rig, async) {
+        rig.forwarder.stop(endCall: true);
+        async.flushMicrotasks();
+      },
+      'a stop on an open link': (rig, async) {
+        rig.forwarder.stop();
+        async.flushMicrotasks();
+      },
+    };
+    for (final stop in stops.entries) {
+      test('is stopped once by ${stop.key}', () {
+        fakeAsync((async) {
+          final rig = _Rig()..options = _callBuzz(pulsed: false);
+          rig.ring(async);
+
+          stop.value(rig, async);
+          async.elapse(const Duration(minutes: 2));
+
+          expect(rig.link.motor, [0x03, 0x06]);
+        });
+      });
+    }
+
+    test('is stopped when the buzz length runs out', () {
+      fakeAsync((async) {
+        final rig = _Rig()
+          ..options = _callBuzz(length: CallBuzzLength.five, pulsed: false);
+        rig.ring(async);
+        async.elapse(const Duration(seconds: 5));
+        expect(rig.link.motor, [0x03, 0x06]);
+
+        rig.ring(async, source: 'com.whatsapp');
+        rig.end(async);
+        async.elapse(const Duration(minutes: 2));
+        expect(rig.link.motor, [0x03, 0x06]);
+      });
+    });
+
+    test('a call ending while the start is sent still stops it', () {
+      fakeAsync((async) {
+        final rig = _Rig()..options = _callBuzz(pulsed: false);
+        rig.link.steadyGate = Completer<void>();
+        rig.ring(async);
+        rig.end(async);
+        expect(rig.link.motor, isEmpty);
+
+        rig.link.steadyGate!.complete();
+        async.flushMicrotasks();
+        expect(rig.link.motor, [0x03, 0x06]);
+        expect(rig.link.callEnds, 1);
+      });
+    });
+
+    test('alerts off while the start is sent stops it after the start', () {
+      fakeAsync((async) {
+        final rig = _Rig()..options = _callBuzz(pulsed: false);
+        rig.link.steadyGate = Completer<void>();
+        rig.ring(async);
+        rig.forwarder.stop(endCall: true);
+        async.flushMicrotasks();
+        expect(rig.link.motor, isEmpty);
+
+        rig.link.steadyGate!.complete();
+        async.flushMicrotasks();
+        expect(rig.link.motor, [0x03, 0x06]);
+      });
+    });
+
+    test('a strap without the motor endpoint gets the pattern', () {
+      fakeAsync((async) {
+        final rig = _Rig()..options = _callBuzz(pulsed: false);
+        rig.link.endpointList = StrapEndpointList.fromReply(
+          Uint8List.fromList([0x04, 0x01, 0x00, 0x18, 0x00, 0x00]),
+        );
+        rig.ring(async);
+
+        expect(rig.link.motor, isEmpty);
+        expect(rig.link.callBuzzes, 1);
+        rig.end(async);
+      });
     });
   });
 }

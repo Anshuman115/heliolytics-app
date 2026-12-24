@@ -15,7 +15,8 @@ import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/modules/recovery/controllers/recovery_controller.dart';
 
 import '../recovery_test_support.dart';
-import '../../../support/test_api_config.dart';
+import '../../../support/sync_runs_mock.dart';
+import '../../../support/test_server.dart';
 
 class _MockDailyMetricsService extends Mock implements DailyMetricsService {}
 
@@ -100,7 +101,12 @@ void main() {
   });
 
   RecoveryController newController() =>
-      RecoveryController(service, notes: notes, dayKey: _dayKey);
+      RecoveryController(
+        service,
+        notes: notes,
+        sync: SyncRunsMock(),
+        dayKey: _dayKey,
+      );
 
   group('OpenPencil states', () {
     test('both: our score and the strap estimate are shown apart', () async {
@@ -578,9 +584,9 @@ void main() {
 
   group('demo data', () {
     test('the bundled demo day parses through the real service', () async {
-      final demo = DailyMetricsService(testApiConfig)
+      final demo = DailyMetricsService(testServer())
         ..demo = true;
-      final controller = RecoveryController(demo, notes: notes);
+      final controller = RecoveryController(demo, notes: notes, sync: SyncRunsMock());
 
       await controller.load();
 

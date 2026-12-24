@@ -1,5 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
+import 'package:get/get.dart';
+import 'package:heliolytics/modules/strap_battery/controllers/strap_battery_controller.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -325,5 +327,18 @@ void main() {
     expect(fixture.reminderCalls, [false]);
     gate.complete(const StrapBatteryReminder(enabled: false));
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('Snooze is not drawn when there is no reminder', (tester) async {
+    final fixture = StrapBatteryFixture(savedLevel: 12);
+    await _pump(tester, fixture);
+    final controller = Get.find<StrapBatteryController>();
+    expect(find.text('Snooze'), findsOneWidget);
+
+    controller.reminder.value = null;
+    controller.update();
+    await tester.pump();
+
+    expect(find.text('Snooze'), findsNothing);
   });
 }

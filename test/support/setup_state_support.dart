@@ -1,6 +1,7 @@
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:heliolytics/data/services/api/server_connection.dart';
 import 'package:heliolytics/data/services/profile/user_profile_storage.dart';
 import 'package:heliolytics/data/services/storage/setup_state_service.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
@@ -9,6 +10,7 @@ import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'memory_settings.dart';
 import 'strap_state_cleaner_support.dart';
 import 'memory_store.dart';
+import 'test_server.dart';
 
 /// The strap link behind a [setupStateFor] gate.
 class MockSetupBand extends Mock implements BandSessionService {}
@@ -31,7 +33,9 @@ SetupStateService setupStateFor({
   UserProfileStorage? profiles,
   AuthKeyStorage? auth,
   BandSessionService? band,
+  ServerConnection? server,
 }) => SetupStateService(
+  server: server ?? testServer(),
   profiles: profiles ?? UserProfileStorage(testSettings),
   auth: auth ?? AuthKeyStorage(store: MemoryStore(), settings: testSettings),
   band: band ?? MockSetupBand(),

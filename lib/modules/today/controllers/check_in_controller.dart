@@ -33,10 +33,12 @@ class CheckInController extends GetxController {
     required ConnectivityState connectivity,
     required CheckInPendingStorage pending,
     String? dayKey,
+    RxString? today,
     DateTime Function()? now,
   }) : _service = service,
        _connectivity = connectivity,
        _pending = pending,
+       _today = today,
        _now = now ?? DateTime.now {
     _dayKey = dayKey ?? todayDayKey(now: _now());
   }
@@ -44,7 +46,11 @@ class CheckInController extends GetxController {
   /// The hand note slot the check-in frame carries; all its states share it.
   static const String noteSlot = 'today.check-in';
 
-  late final String _dayKey;
+  late String _dayKey;
+
+  /// The IST day, which moves the card on at midnight.
+  final RxString? _today;
+  Worker? _newDay;
 
   final CheckInsService _service;
   final ConnectivityState _connectivity;
@@ -85,6 +91,8 @@ class CheckInController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    final today = _today;
+    if (today != null) _newDay = ever<String>(today, _onNewDay);
     unawaited(load());
     _offline = _connectivity.offline.listen((offline) {
       if (!offline) unawaited(sendPending());
@@ -101,9 +109,22 @@ class CheckInController extends GetxController {
 
   @override
   void onClose() {
+    _newDay?.dispose();
     unawaited(_offline?.cancel());
     unawaited(_regained?.cancel());
     super.onClose();
+  }
+
+  /// A new day asks again: yesterday's answer stays owed to yesterday.
+  void _onNewDay(String day) {
+    if (day == _dayKey) return;
+    _dayKey = day;
+    _revision++;
+    checkIn.value = null;
+    selected.value = null;
+    saveFailed.value = false;
+    queued.value = false;
+    unawaited(load());
   }
 
   /// The score the card marks: the newest choice, else the stored one.
@@ -128,25 +149,30 @@ class CheckInController extends GetxController {
     loading.value = true;
     loadFailed.value = false;
     final revision = _revision;
-    final owed = (await _pending.read())[_dayKey];
+    final day = _dayKey;
+    final owed = (await _pending.read())[day];
+    if (day != _dayKey) return;
     if (owed != null && selected.value == null) {
       selected.value = owed;
       queued.value = true;
     }
     try {
-      final fetched = await _service.fetchDay(_dayKey);
+      final fetched = await _service.fetchDay(day);
       final local = selected.value;
-      final kept = (await _pending.read())[_dayKey];
+      final kept = (await _pending.read())[day];
+      // The day moved on while this read ran; the newer read owns the card.
+      if (day != _dayKey) return;
       // A choice picked while this read ran, or an answer the phone still
       // owes, is newer than the reply: do not draw the older score.
       if (_revision == revision && (local == null || fetched.score == local)) {
         checkIn.value = fetched;
         if (kept != null && fetched.score == kept) {
           queued.value = false;
-          await _clearIfKept(_dayKey, kept);
+          await _clearIfKept(day, kept);
         }
       }
     } on ApiException catch (error) {
+      if (day != _dayKey) return;
       if (!error.isUnservedRoute) {
         loadFailed.value = true;
         AppLogger.instance.log(
@@ -182,7 +208,9 @@ class CheckInController extends GetxController {
   }
 
   /// Reads today's stored answer again after a failed read.
-  void retryLoad() => unawaited(load());
+  void retryLoad() {
+    if (loadFailed.value) unawaited(load());
+  }
 
   /// Tries the failed answer again.
   void retry() {
@@ -216,38 +244,41 @@ class CheckInController extends GetxController {
   /// Writes the newest choice for this card's day, coalescing taps made while
   /// a request is in flight.
   Future<void> _sendToday() async {
+    final day = _dayKey;
     if (selected.value == null) {
-      final owed = (await _pending.read())[_dayKey];
+      final owed = (await _pending.read())[day];
+      if (day != _dayKey) return;
       if (owed != null) {
         selected.value = owed;
         queued.value = true;
       }
     }
-    while (true) {
+    while (day == _dayKey) {
       final desired = selected.value;
       if (desired == null) return;
       final stored = checkIn.value?.score;
       if (stored == desired && !queued.value && !saveFailed.value) {
         // The server already has this answer; drop any copy left by a crash.
-        await _clearIfKept(_dayKey, desired);
+        await _clearIfKept(day, desired);
         return;
       }
       saving.value = true;
       try {
         // Keep the choice before the request, so a restart still owes it.
-        await _pending.save(_dayKey, desired);
+        await _pending.save(day, desired);
         saveFailed.value = false;
         try {
           if (await _connectivity.hasNoConnection()) {
             queued.value = true;
             return;
           }
-          await _service.save(_dayKey, desired);
-          await _clearIfKept(_dayKey, desired);
+          await _service.save(day, desired);
+          await _clearIfKept(day, desired);
+          if (day != _dayKey) return;
           // Record what the server now has, even when a newer tap is waiting:
           // the next pass compares against this score, not the one it replaced.
           checkIn.value = CheckIn(
-            dayKey: _dayKey,
+            dayKey: day,
             score: desired,
             answeredAt: _now(),
           );

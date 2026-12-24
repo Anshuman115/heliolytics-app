@@ -25,7 +25,10 @@ class AdjustSleepView extends GetView<AdjustSleepController> {
         final ready =
             state != AdjustSleepPageState.loading &&
             state != AdjustSleepPageState.error;
-        return Column(
+        // Read here: the children below redraw with this Obx.
+        final saving = controller.saving.value;
+        final note = controller.note;
+        final page = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: TdSize.sp10,
           children: [
@@ -33,6 +36,7 @@ class AdjustSleepView extends GetView<AdjustSleepController> {
               title: controller.nap
                   ? SleepEditCopy.napTimes
                   : SleepEditCopy.sleepTimes,
+              onBack: () => TdDiscardScope.leave(context),
             ),
             if (state == AdjustSleepPageState.loading) const _Loading(),
             if (state == AdjustSleepPageState.error) _Error(controller),
@@ -57,21 +61,21 @@ class AdjustSleepView extends GetView<AdjustSleepController> {
                   size: TdBannerSize.problem,
                   tone: TdBannerTone.accent,
                   radius: TdSize.r22,
-                  actionColor: colors.ac,
+                  actionColor: colors.acOnInk,
                 ),
-              _TrimCard(controller: controller),
-              _Steppers(controller: controller),
+              _TrimCard(controller: controller, note: note),
+              _Steppers(controller: controller, saving: saving),
               const Spacer(),
-              _Actions(controller: controller),
+              _Actions(controller: controller, saving: saving),
               if (state == AdjustSleepPageState.saved)
                 TdToast(
                   icon: TdIcons.check,
-                  iconColor: colors.acx,
                   label: SleepEditCopy.savedToast(controller.savedScore.value),
                 ),
             ],
           ],
         );
+        return TdDiscardScope(dirty: controller.dirty, child: page);
       }),
     );
   }
@@ -163,14 +167,14 @@ class _Hero extends StatelessWidget {
 }
 
 class _TrimCard extends StatelessWidget {
-  const _TrimCard({required this.controller});
+  const _TrimCard({required this.controller, required this.note});
 
   final AdjustSleepController controller;
+  final String? note;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    final note = controller.note;
     final caption = TextStyle(
       fontFamily: TdFont.fontSans,
       fontSize: TdSize.fsCaption,
@@ -214,7 +218,7 @@ class _TrimCard extends StatelessWidget {
               color: colors.mut,
             ),
           ),
-          if (note != null) TdHandNote(note),
+          if (note != null) TdHandNote(note!),
         ],
       ),
     );
@@ -261,9 +265,10 @@ class _TrimCard extends StatelessWidget {
 }
 
 class _Steppers extends StatelessWidget {
-  const _Steppers({required this.controller});
+  const _Steppers({required this.controller, required this.saving});
 
   final AdjustSleepController controller;
+  final bool saving;
 
   static const int stepMin = AdjustSleepController.stepMin;
 
@@ -272,6 +277,12 @@ class _Steppers extends StatelessWidget {
     final colors = context.td;
     final nap = controller.nap;
     final invalid = controller.pageState == AdjustSleepPageState.invalidTimes;
+    final first = controller.strapStartMin;
+    final last = controller.strapEndMin;
+    // A handle stays inside the strap's times, so a step past one is no step.
+    bool canGoEarlier(int minutes) =>
+        !saving && first != null && minutes > first;
+    bool canGoLater(int minutes) => !saving && last != null && minutes < last;
     return Row(
       spacing: TdSize.sp8,
       children: [
@@ -280,8 +291,12 @@ class _Steppers extends StatelessWidget {
             caption: nap ? SleepEditCopy.start : SleepEditCopy.bed,
             clock: controller.startClockMin,
             color: invalid ? colors.dim : colors.ink,
-            onMinus: () => controller.setStart(controller.startMin - stepMin),
-            onPlus: () => controller.setStart(controller.startMin + stepMin),
+            onMinus: canGoEarlier(controller.startMin)
+                ? () => controller.setStart(controller.startMin - stepMin)
+                : null,
+            onPlus: canGoLater(controller.startMin)
+                ? () => controller.setStart(controller.startMin + stepMin)
+                : null,
           ),
         ),
         Expanded(
@@ -289,8 +304,12 @@ class _Steppers extends StatelessWidget {
             caption: nap ? SleepEditCopy.end : SleepEditCopy.up,
             clock: controller.endClockMin,
             color: colors.ink,
-            onMinus: () => controller.setEnd(controller.endMin - stepMin),
-            onPlus: () => controller.setEnd(controller.endMin + stepMin),
+            onMinus: canGoEarlier(controller.endMin)
+                ? () => controller.setEnd(controller.endMin - stepMin)
+                : null,
+            onPlus: canGoLater(controller.endMin)
+                ? () => controller.setEnd(controller.endMin + stepMin)
+                : null,
           ),
         ),
       ],
@@ -310,8 +329,8 @@ class _Step extends StatelessWidget {
   final String caption;
   final int clock;
   final Color color;
-  final VoidCallback onMinus;
-  final VoidCallback onPlus;
+  final VoidCallback? onMinus;
+  final VoidCallback? onPlus;
 
   @override
   Widget build(BuildContext context) {
@@ -356,9 +375,17 @@ class _Step extends StatelessWidget {
                   ),
                 ),
                 const Spacer(),
-                _RoundButton(icon: TdIcons.minus, onPressed: onMinus),
+                _RoundButton(
+                  icon: TdIcons.minus,
+                  label: SleepEditCopy.earlier(caption),
+                  onPressed: onMinus,
+                ),
                 const SizedBox(width: TdSize.sp6),
-                _RoundButton(icon: TdIcons.plus, onPressed: onPlus),
+                _RoundButton(
+                  icon: TdIcons.plus,
+                  label: SleepEditCopy.later(caption),
+                  onPressed: onPlus,
+                ),
               ],
             ),
           ),
@@ -369,32 +396,42 @@ class _Step extends StatelessWidget {
 }
 
 class _RoundButton extends StatelessWidget {
-  const _RoundButton({required this.icon, required this.onPressed});
+  const _RoundButton({
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+  });
 
   final IconData icon;
-  final VoidCallback onPressed;
+  final String label;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onPressed,
+      label: label,
       child: Container(
         width: 26,
         height: 26,
         alignment: Alignment.center,
         decoration: BoxDecoration(color: colors.card, shape: BoxShape.circle),
-        child: Icon(icon, size: 14, color: colors.ink),
+        child: Icon(
+          icon,
+          size: 14,
+          color: onPressed == null ? colors.dim : colors.ink,
+        ),
       ),
     );
   }
 }
 
 class _Actions extends StatelessWidget {
-  const _Actions({required this.controller});
+  const _Actions({required this.controller, required this.saving});
 
   final AdjustSleepController controller;
+  final bool saving;
 
   @override
   Widget build(BuildContext context) {
@@ -416,15 +453,15 @@ class _Actions extends StatelessWidget {
               child: TdButton(
                 label: SleepEditCopy.cancel,
                 kind: ButtonKind.secondary,
-                onPressed: Get.back<void>,
+                onPressed: () => TdDiscardScope.leave(context),
               ),
             ),
             Expanded(
               child: TdButton(
-                label: SleepEditCopy.save,
-                icon: TdIcons.check,
-                disabled: !controller.canSave,
-                onPressed: () => controller.save(),
+                label: saving ? SleepEditCopy.saving : SleepEditCopy.save,
+                icon: saving ? TdIcons.loader : TdIcons.check,
+                disabled: !saving && !controller.canSave,
+                onPressed: saving ? null : () => controller.save(),
               ),
             ),
           ],

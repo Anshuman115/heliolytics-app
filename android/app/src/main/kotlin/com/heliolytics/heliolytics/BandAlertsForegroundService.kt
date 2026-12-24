@@ -28,25 +28,36 @@ class BandAlertsForegroundService : Service() {
             phoneMonitor = BandAlertsPhoneMonitor(this).also { it.start() }
         }
         running = true
+        instance = this
         replyStart(null)
         return START_STICKY
     }
 
-    private fun enterForeground(): Boolean {
+    private fun buildNotification(): Notification {
         val launch = PendingIntent.getActivity(
             this,
             0,
             Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
+        return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("Band alerts active")
-            .setContentText("Heliolytics is connected to your strap")
+            .setContentText(
+                if (strapConnected) {
+                    "Heliolytics is connected to your strap"
+                } else {
+                    "Waiting for your strap"
+                },
+            )
             .setSmallIcon(R.drawable.ic_stat_heliolytics)
             .setContentIntent(launch)
             .setOngoing(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .build()
+    }
+
+    private fun enterForeground(): Boolean {
+        val notification = buildNotification()
         return try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 startForeground(
@@ -71,6 +82,7 @@ class BandAlertsForegroundService : Service() {
         phoneMonitor?.stop()
         phoneMonitor = null
         running = false
+        instance = null
         stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()
     }
@@ -93,6 +105,19 @@ class BandAlertsForegroundService : Service() {
 
         @Volatile
         private var running = false
+
+        /** Both are touched on the main thread only. */
+        private var instance: BandAlertsForegroundService? = null
+        private var strapConnected = false
+
+        /** Sets what the notification says about the strap. */
+        fun setStrapConnected(connected: Boolean) {
+            if (strapConnected == connected) return
+            strapConnected = connected
+            val service = instance ?: return
+            service.getSystemService(NotificationManager::class.java)
+                ?.notify(NOTIFICATION_ID, service.buildNotification())
+        }
 
         private var pendingStart: ((String?) -> Unit)? = null
 
@@ -125,6 +150,8 @@ class BandAlertsForegroundService : Service() {
         fun stop(context: Context) {
             pendingStart = null
             running = false
+            instance = null
+            strapConnected = false
             context.stopService(Intent(context, BandAlertsForegroundService::class.java))
         }
     }

@@ -3,14 +3,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 
 import 'package:heliolytics/data/models/workout_session.dart';
-import 'package:heliolytics/data/models/api_config.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
-import 'package:heliolytics/data/services/api/request_signer.dart';
 import 'package:heliolytics/data/services/workouts/workout_session_service.dart';
 
+import '../../../support/test_server.dart';
+
 const _baseUrl = 'https://example.test';
-const _apiKey =
-    'phone.000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
 const _clientId = 'w_01K';
 
 final _started = DateTime.utc(2026, 12, 6, 17, 31);
@@ -49,24 +47,6 @@ void main() {
           'paceSecPerKm': 348,
           'elapsedSec': 432,
           'steps': 3020,
-          'plan': {'sets': 3, 'reps': 10, 'restSec': 90},
-          'events': [
-            {
-              'type': 'set',
-              'n': 1,
-              'reps': 10,
-              'kg': 40,
-              'durationSec': 48,
-              'at': '2026-12-06T18:02:00Z',
-            },
-          ],
-          'peakHrByRound': [
-            {'round': 1, 'bpm': 162},
-          ],
-          'effort': 7,
-          'laps': [
-            {'n': 1, 'at': '2026-12-06T17:36:00Z', 'distanceM': 1000},
-          ],
           'pauses': <Object>[],
           'gps': [
             {
@@ -91,19 +71,6 @@ void main() {
       expect(stored.paceSecPerKm, 348);
       expect(stored.elapsedSec, 432);
       expect(stored.steps, 3020);
-      expect(stored.plan?.sets, 3);
-      expect(stored.plan?.reps, 10);
-      expect(stored.plan?.restSec, 90);
-      expect(stored.events.single.type, WorkoutEventType.set);
-      expect(stored.events.single.reps, 10);
-      expect(stored.events.single.kg, 40);
-      expect(stored.events.single.durationSec, 48);
-      expect(stored.events.single.at, DateTime.utc(2026, 12, 6, 18, 2));
-      expect(stored.peakHrByRound.single.round, 1);
-      expect(stored.peakHrByRound.single.bpm, 162);
-      expect(stored.effort, 7);
-      expect(stored.laps.single.n, 1);
-      expect(stored.laps.single.distanceM, 1000);
       expect(stored.pauses, isEmpty);
       expect(stored.gps.single.accM, 6);
     });
@@ -203,11 +170,7 @@ Dio _dio() => Dio(BaseOptions(validateStatus: (_) => true));
 
 WorkoutSessionService _service(Dio dio, {bool demo = false}) =>
     WorkoutSessionService(
-      ApiConfig.parse(_baseUrl, _apiKey),
+      testServer(url: _baseUrl),
       dio: dio,
-      signer: RequestSigner(
-        now: () => 1760000000,
-        nonce: () => '00112233445566778899aabbccddeeff',
-      ),
     )..demo = demo;
 

@@ -5,8 +5,8 @@
 /// reads into one request and drops the entry the moment it settles. It keeps
 /// no reply, so a later read always asks the server again.
 ///
-/// A read is only shared with the same origin and phone key, the same route
-/// and the same parameters. [invalidate] moves the registry to a new epoch:
+/// A read is only shared with the same server, the same route and the same
+/// parameters. [invalidate] moves the registry to a new epoch:
 /// `ApiService.send` calls it after every accepted write, so an ingest, an
 /// edit or a deletion is never answered by a read that started before it.
 library;
@@ -59,8 +59,8 @@ class ReadRequests {
   @visibleForTesting
   void reset() => invalidate();
 
-  /// The account is the origin plus the phone key fingerprint, so another
-  /// account or another server never shares a reply with this one.
+  /// The account is the server's ID, so another server never shares a reply
+  /// with this one.
   static String _key(String account, String path, Map<String, String>? query) {
     final buffer = StringBuffer(account)
       ..write('\n')

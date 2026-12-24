@@ -1,11 +1,10 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
-import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/modules/trends/views/trends_copy.dart';
 import 'package:heliolytics/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/trend_bands.dart';
@@ -67,10 +66,9 @@ class EfficiencyTrendView extends StatelessWidget {
   }
 
   Widget _heroCard(SleepMetricDaySummary? day) => TrendDayValueCard(
-    caption: 'EFFICIENCY · LAST NIGHT',
+    caption: 'EFFICIENCY · ${TrendsCopy.nightName(controller).toUpperCase()}',
     value: controller.efficiencyValueText,
     unit: '%',
-    dateText: _dayLabel(controller.dayKey.value),
     statusWord: _chipWord(day?.chip),
   );
 
@@ -95,7 +93,7 @@ class EfficiencyTrendView extends StatelessWidget {
   }
 
   Widget _rowsCard() => TrendRowsCard(
-    caption: 'LAST NIGHT',
+    caption: TrendsCopy.nightName(controller).toUpperCase(),
     divided: true,
     rows: [
       ('Asleep', controller.efficiencyAsleepText),
@@ -104,11 +102,6 @@ class EfficiencyTrendView extends StatelessWidget {
       ('Deep + REM', controller.efficiencyDeepRemText),
     ],
   );
-
-  String _dayLabel(String dayKey) {
-    final date = DateFormat('EEE d MMM').format(dayKeyToDate(dayKey));
-    return '‹ ${date.toUpperCase()} ›';
-  }
 
   String? _chipWord(EfficiencyChip? chip) => switch (chip) {
     null => null,

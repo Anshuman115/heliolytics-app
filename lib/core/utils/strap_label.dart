@@ -1,3 +1,6 @@
+/// Whether an advertised name is a strap's; other watches in the room are not.
+bool isStrapName(String name) => name.toLowerCase().contains('helio');
+
 /// The last four hex digits of a strap MAC, e.g. `A3F2`, or `''` without one.
 String strapMacSuffix(String? mac) {
   final hex = (mac ?? '')

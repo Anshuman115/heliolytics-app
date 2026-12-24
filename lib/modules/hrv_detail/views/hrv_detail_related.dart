@@ -21,7 +21,10 @@ class HrvRelatedRows extends StatelessWidget {
   final HrvDetailController controller;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Obx(() => _card(context));
+
+  /// The Rx reads sit inside this Obx, so a late reply redraws the card.
+  Widget _card(BuildContext context) {
     final colors = context.td;
     final state = controller.pageState;
     final dayKey = controller.selectedDayKey.value;
@@ -122,8 +125,7 @@ class _Row extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     final shown = value ?? HrvDetailCopy.emDash;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: Opacity(
         opacity: opacity,

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/core/controllers/load_status.dart';
@@ -7,6 +8,8 @@ import 'package:heliolytics/data/models/sport.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/health/activities_service.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
+import 'package:heliolytics/data/services/strap/band_session_service.dart';
+import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/data/services/workouts/sport_history_storage.dart';
 import 'package:heliolytics/modules/workouts/controllers/sport_chooser_controller.dart';
 
@@ -15,6 +18,10 @@ class _MockActivities extends Mock implements ActivitiesService {}
 class _MockHistory extends Mock implements SportHistoryStorage {}
 
 class _MockAuth extends Mock implements AuthKeyStorage {}
+
+class _MockBand extends Mock implements BandSessionService {}
+
+const _connected = BandSessionSnapshot(linkState: BandLinkState.connected);
 
 /// 11 December 2026, 06:00 UTC.
 DateTime _now() => DateTime.utc(2026, 12, 11, 6, 0);
@@ -27,6 +34,7 @@ class _Harness {
     String? key = 'auth-key',
   }) {
     when(() => auth.read()).thenAnswer((_) async => key);
+    when(() => band.snapshot).thenReturn(snapshot);
     when(() => history.read()).thenAnswer((_) async => copy);
     when(() => history.save(any())).thenAnswer((invocation) async {
       lastSaved = invocation.positionalArguments.first as List<ActivityMetric>;
@@ -48,6 +56,8 @@ class _Harness {
   final activities = _MockActivities();
   final history = _MockHistory();
   final auth = _MockAuth();
+  final band = _MockBand();
+  final snapshot = const BandSessionSnapshot().obs;
   List<ActivityMetric>? lastSaved;
 
   SportChooserController controller({
@@ -57,6 +67,7 @@ class _Harness {
     activities: activities,
     history: history,
     auth: auth,
+    band: band,
     mode: mode,
     currentSportId: currentSportId,
     now: _now,
@@ -83,6 +94,48 @@ ActivityMetric _workout({
 
 void main() {
   setUpAll(() => registerFallbackValue(<ActivityMetric>[]));
+
+  group('SportChooserController strap status', () {
+    test('a saved key with the strap connected', () async {
+      final harness = _Harness()..snapshot.value = _connected;
+      final controller = harness.controller()..onInit();
+      await pumpEventQueue();
+
+      expect(controller.strapReady.value, isTrue);
+      expect(controller.strapConnected.value, isTrue);
+    });
+
+    test('a saved key with the strap not connected', () async {
+      final harness = _Harness();
+      final controller = harness.controller()..onInit();
+      await pumpEventQueue();
+
+      expect(controller.strapReady.value, isTrue);
+      expect(controller.strapConnected.value, isFalse);
+    });
+
+    test('follows the link while open and stops once closed', () async {
+      final harness = _Harness();
+      final controller = harness.controller()..onInit();
+
+      harness.snapshot.value = _connected;
+      expect(controller.strapConnected.value, isTrue);
+      harness.snapshot.value = const BandSessionSnapshot();
+      expect(controller.strapConnected.value, isFalse);
+
+      controller.onClose();
+      harness.snapshot.value = _connected;
+      expect(controller.strapConnected.value, isFalse);
+    });
+
+    test('no saved key shows no strap status', () async {
+      final harness = _Harness(key: null)..snapshot.value = _connected;
+      final controller = harness.controller()..onInit();
+      await pumpEventQueue();
+
+      expect(controller.strapReady.value, isFalse);
+    });
+  });
 
   group('SportChooserController lists', () {
     test(

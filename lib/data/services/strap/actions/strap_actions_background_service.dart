@@ -12,10 +12,9 @@ import 'package:heliolytics/data/services/api/api_service.dart';
 /// session only.
 class StrapActionsBackgroundService extends ApiService {
   StrapActionsBackgroundService(
-    super.config, {
+    super.server, {
     super.dio,
     super.policy,
-    super.signer,
   });
 
   static const String capability = 'strap-actions-background';

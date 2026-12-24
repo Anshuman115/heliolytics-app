@@ -65,6 +65,8 @@ import 'package:heliolytics/modules/recovery/bindings/recovery_binding.dart';
 import 'package:heliolytics/modules/recovery/views/recovery_view.dart';
 import 'package:heliolytics/modules/strap/bindings/strap_binding.dart';
 import 'package:heliolytics/modules/strap/views/strap_view.dart';
+import 'package:heliolytics/modules/strap_workout_detection/bindings/strap_workout_detection_binding.dart';
+import 'package:heliolytics/modules/strap_workout_detection/views/strap_workout_detection_view.dart';
 import 'package:heliolytics/modules/sync_kinds/bindings/sync_kinds_binding.dart';
 import 'package:heliolytics/modules/strap_battery/bindings/strap_battery_binding.dart';
 import 'package:heliolytics/modules/strap_battery/views/strap_battery_view.dart';
@@ -168,6 +170,8 @@ import 'package:heliolytics/modules/sleep_edit/bindings/delete_sleep_binding.dar
 import 'package:heliolytics/modules/sleep_edit/views/adjust_sleep_view.dart';
 import 'package:heliolytics/modules/sleep_edit/views/delete_sleep_view.dart';
 import 'package:heliolytics/modules/sleep_edit/views/deleted_sleep_view.dart';
+import 'package:heliolytics/modules/server/bindings/server_binding.dart';
+import 'package:heliolytics/modules/server/views/server_view.dart';
 import 'package:heliolytics/routes/middlewares/route_params_middleware.dart';
 import 'package:heliolytics/routes/middlewares/setup_gate_middleware.dart';
 import 'package:heliolytics/routes/app_routes.dart';
@@ -259,6 +263,11 @@ abstract final class AppPages {
       Routes.strapOffBody,
       () => const StrapOffBodyView(),
       binding: StrapOffBodyBinding(),
+    ),
+    _page(
+      Routes.strapWorkoutDetection,
+      () => const StrapWorkoutDetectionView(),
+      binding: StrapWorkoutDetectionBinding(),
     ),
     _page(
       Routes.manageStrap,
@@ -374,7 +383,11 @@ abstract final class AppPages {
       () => const WorkoutSummaryView(),
       binding: WorkoutSummaryBinding(),
     ),
-    _page(Routes.bodyPattern, () => const BodyView(), binding: BodyBinding()),
+    _page(
+      Routes.bodyPattern,
+      () => BodyView(tag: BodyBinding.tag),
+      binding: BodyBinding(),
+    ),
     _page(
       Routes.nightPattern,
       () => const NightView(),
@@ -387,7 +400,7 @@ abstract final class AppPages {
     ),
     _page(
       Routes.stressPattern,
-      () => const StressView(),
+      () => StressView(tag: StressBinding.tag),
       binding: StressBinding(),
     ),
     _page(
@@ -524,7 +537,7 @@ abstract final class AppPages {
     ),
     _page(
       Routes.workoutSportChooser,
-      () => const SportChooserView(),
+      () => SportChooserView(tag: SportChooserBinding.tag),
       binding: SportChooserBinding(),
     ),
     _page(
@@ -552,6 +565,7 @@ abstract final class AppPages {
       () => const AuthKeySettingsView(),
       binding: AuthKeyBinding(),
     ),
+    _page(Routes.server, () => const ServerView(), binding: ServerBinding()),
     _page(
       Routes.settings,
       () => const SettingsHubView(),
@@ -585,6 +599,16 @@ abstract final class AppPages {
       Routes.settingsAbout,
       () => const AboutView(),
       binding: AboutBinding(),
+    ),
+    _page(
+      Routes.setupServer,
+      () => const ServerUrlView(),
+      binding: ServerBinding(),
+    ),
+    _page(
+      Routes.setupPassword,
+      () => const ServerPasswordView(),
+      binding: ServerBinding(),
     ),
     _page(
       Routes.setupAboutYou,

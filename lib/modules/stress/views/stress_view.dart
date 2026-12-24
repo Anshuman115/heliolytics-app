@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/utils/stress_zones.dart';
+import 'package:heliolytics/core/widgets/components/td_sheet_scope.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/core/widgets/td_screen.dart';
 import 'package:heliolytics/modules/stress/controllers/stress_controller.dart';
@@ -21,14 +22,19 @@ import 'package:heliolytics/modules/stress/views/stress_zone_card.dart';
 /// Day details › Stress: the latest reading, the half-hour day chart and the
 /// two zone splits.
 class StressView extends GetView<StressController> {
-  const StressView({super.key});
+  const StressView({super.key, String? tag}) : viewTag = tag;
+
+  final String? viewTag;
+
+  @override
+  String? get tag => viewTag;
 
   @override
   Widget build(BuildContext context) {
     return Obx(() {
       final state = controller.pageState;
       // The sheets sit outside TdScreen's Scaffold: the Material gives their text the theme's style instead of the debug underline.
-      return Material(
+      final page = Material(
         type: MaterialType.transparency,
         child: Stack(
           children: [
@@ -37,6 +43,12 @@ class StressView extends GetView<StressController> {
               StressInfoSheet(onClose: controller.closeInfo),
           ],
         ),
+      );
+      // Back closes the info sheet before it leaves the page.
+      return TdSheetScope(
+        open: controller.infoOpen.value,
+        onClose: controller.closeInfo,
+        child: page,
       );
     });
   }

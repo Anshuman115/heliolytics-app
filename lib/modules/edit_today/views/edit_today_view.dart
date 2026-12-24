@@ -39,7 +39,10 @@ class EditTodayView extends GetView<EditTodayController> {
       final state = controller.pageState;
       // The route has no Scaffold above it: the Material gives the page's text
       // the theme's style instead of the debug underline.
-      return Material(
+      return TdSheetScope(
+        open: state == EditTodayPageState.longPressMenu,
+        onClose: controller.closeMenu,
+        child: Material(
         type: MaterialType.transparency,
         child: Stack(
           fit: StackFit.expand,
@@ -57,6 +60,7 @@ class EditTodayView extends GetView<EditTodayController> {
             ],
             if (state == EditTodayPageState.longPressMenu) ...[
               GestureDetector(
+                excludeFromSemantics: true,
                 behavior: HitTestBehavior.opaque,
                 onTap: controller.closeMenu,
                 child: const TodayScrim(),
@@ -77,6 +81,7 @@ class EditTodayView extends GetView<EditTodayController> {
                 ),
               ),
           ],
+        ),
         ),
       );
     });
@@ -112,8 +117,7 @@ class EditTodayView extends GetView<EditTodayController> {
 
   Widget _editRow(BuildContext context) => Align(
     alignment: Alignment.center,
-    child: GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    child: TdTap(
       onTap: controller.startEdit,
       child: Container(
         padding: const EdgeInsets.symmetric(
@@ -252,8 +256,7 @@ class EditTodayView extends GetView<EditTodayController> {
             style: _sans(TdSize.fsTitle, TdWeight.fwBold, td.ink),
           ),
         ),
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
+        TdTap(
           onTap: () {
             controller.cancel();
             onClose?.call();
@@ -367,7 +370,7 @@ class EditTodayView extends GetView<EditTodayController> {
     onLongPress: () => controller.openMenu(id),
     child: Container(
       height: TdSize.sp40 + TdSize.sp4,
-      padding: const EdgeInsets.symmetric(horizontal: TdSize.sp10),
+      padding: const EdgeInsets.only(right: TdSize.sp10),
       decoration: BoxDecoration(
         color: td.well,
         borderRadius: BorderRadius.circular(TdSize.rXl),
@@ -377,7 +380,13 @@ class EditTodayView extends GetView<EditTodayController> {
         children: [
           ReorderableDragStartListener(
             index: index,
-            child: Icon(TdIcons.gripVertical, size: 18, color: td.mut),
+            // The whole left end of the row drags, not only the small grip.
+            child: Container(
+              color: Colors.transparent,
+              height: double.infinity,
+              padding: const EdgeInsets.only(left: TdSize.sp10),
+              child: Icon(TdIcons.gripVertical, size: 18, color: td.mut),
+            ),
           ),
           Icon(_cardIcon(id), size: 18, color: td.acx),
           Expanded(
@@ -423,7 +432,6 @@ class EditTodayView extends GetView<EditTodayController> {
     final td = context.td;
     final pinned = controller.isPinned(id);
     final full = controller.isFull(id);
-    final showGrip = controller.pinnedCards.length >= TodayLayout.maxPinned;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onLongPress: () => controller.openMenu(id),
@@ -437,12 +445,8 @@ class EditTodayView extends GetView<EditTodayController> {
         child: Row(
           spacing: TdSize.sp10,
           children: [
-            SizedBox(
-              width: 18,
-              child: showGrip
-                  ? Icon(TdIcons.gripVertical, size: 18, color: td.mut)
-                  : null,
-            ),
+            // Only pinned rows drag, so a rest row draws no grip.
+            const SizedBox(width: 18),
             Icon(_cardIcon(id), size: 18, color: td.acx),
             Expanded(
               child: Text(
@@ -472,6 +476,8 @@ class EditTodayView extends GetView<EditTodayController> {
                 onTap: () => controller.pin(id),
               ),
             TdToggle(
+              offTrack: td.dl,
+              label: EditTodayCopy.cardLabel(id),
               value: !controller.isHidden(id),
               onChanged: (shown) => controller.setHidden(id, hidden: !shown),
             ),
@@ -487,8 +493,7 @@ class EditTodayView extends GetView<EditTodayController> {
     IconData? icon,
     required Color color,
     VoidCallback? onTap,
-  }) => GestureDetector(
-    behavior: HitTestBehavior.opaque,
+  }) => TdTap(
     onTap: onTap,
     child: Container(
       padding: const EdgeInsets.symmetric(
@@ -558,8 +563,7 @@ class EditTodayView extends GetView<EditTodayController> {
     Color? fill,
   }) {
     final td = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: Container(
         height: TdSize.sp40 + TdSize.sp4,

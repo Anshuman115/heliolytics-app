@@ -5,6 +5,7 @@ on:
     branches: [upgrades-v4, main]
   pull_request:
     branches: [upgrades-v4, main]
+  workflow_dispatch:
 
 permissions:
   contents: read

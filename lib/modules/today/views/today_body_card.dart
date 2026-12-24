@@ -16,12 +16,16 @@ class TodayBodyCard extends StatelessWidget {
   const TodayBodyCard({
     super.key,
     required this.controller,
+    required this.onRetry,
     this.stale = false,
     this.caption = TodayCopy.body,
     this.height,
   });
 
   final TodayController controller;
+
+  /// Reads the page's failed parts again.
+  final VoidCallback onRetry;
 
   /// The card's caption; the Moments frames write BODY THIS MORNING or
   /// BODY TODAY.
@@ -113,7 +117,7 @@ class TodayBodyCard extends StatelessWidget {
               const TodayCaption(TodayCopy.body),
               TodayInkChip(
                 label: TodayCopy.retryAction,
-                onTap: controller.retryBody,
+                onTap: onRetry,
               ),
             ],
           ),

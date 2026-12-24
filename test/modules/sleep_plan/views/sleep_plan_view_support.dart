@@ -163,6 +163,7 @@ class SleepPlanFixture {
     final controller = SleepPlanController(
       sleep: sleep,
       profile: profile,
+      goals: MockGoalsService(),
       daily: daily,
       notes: notes,
       connectivity: connectivity,

@@ -18,7 +18,7 @@ import 'package:heliolytics/routes/app_routes.dart';
 
 import '../support/getx_test_helpers.dart';
 import '../support/setup_state_support.dart';
-import '../support/test_api_config.dart';
+import '../support/test_server.dart';
 
 const String _dayKey = '2026-11-30';
 
@@ -39,7 +39,7 @@ const SleepScore _score = SleepScore(
 );
 
 class _StubSleep extends SleepService {
-  _StubSleep() : super(testApiConfig);
+  _StubSleep() : super(testServer());
 
   final List<String> scored = [];
 
@@ -54,7 +54,7 @@ class _StubSleep extends SleepService {
 }
 
 class _StubNotes extends NotesService {
-  _StubNotes() : super(testApiConfig);
+  _StubNotes() : super(testServer());
 
   @override
   Future<DayNotes> fetchDay(String dayKey) async => DayNotes(dayKey: dayKey);

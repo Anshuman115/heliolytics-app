@@ -12,6 +12,7 @@ import 'package:heliolytics/data/models/hr_zones.dart';
 import 'package:heliolytics/modules/settings_hub/views/settings_hub_copy.dart';
 import 'package:heliolytics/modules/settings_hub/views/settings_hub_view.dart';
 import 'package:heliolytics/routes/app_routes.dart';
+import 'package:heliolytics/routes/release_hidden.dart';
 
 import '../../../core/support/component_harness.dart';
 import '../../../support/getx_test_helpers.dart';
@@ -113,6 +114,32 @@ void main() {
     expect(find.text(SettingsHubCopy.fixOne), findsOneWidget);
     expect(find.text(SettingsHubCopy.data), findsWidgets);
     expect(find.text(SettingsHubCopy.noteOneFix), findsOneWidget);
+  });
+
+  testWidgets('a release build draws no Data row', (tester) async {
+    debugSetRelease(true);
+    addTearDown(() => debugSetRelease(false));
+    await _pump(tester, SettingsHubFixture.list());
+
+    expect(find.text(SettingsHubCopy.data), findsNothing);
+    expect(find.text(SettingsHubCopy.dataDump), findsOneWidget);
+    expect(find.text(SettingsHubCopy.subAllSetNoData), findsOneWidget);
+  });
+
+  testWidgets('a failed preferences read is named and can be retried', (
+    tester,
+  ) async {
+    final fixture = SettingsHubFixture.list();
+    when(
+      () => fixture.profile.fetchProfile(),
+    ).thenAnswer((_) async => throw Exception('down'));
+    await _pump(tester, fixture);
+
+    expect(find.text(SettingsHubCopy.subPreferences), findsWidgets);
+    expect(find.text(SettingsHubCopy.subBackup), findsNothing);
+    await tester.tap(find.text(SettingsHubCopy.retry));
+    await tester.pumpAndSettle();
+    verify(() => fixture.profile.fetchProfile()).called(2);
   });
 
   testWidgets('a saved copy draws the offline banner and note', (tester) async {

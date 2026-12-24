@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -59,6 +60,20 @@ void main() {
       await first;
 
       expect(controller.batteryPercent.value, 51);
+    });
+  });
+
+  test('the pattern test shows as buzzing for as long as it plays', () {
+    fakeAsync((async) {
+      final fixture = DiagnosticsFixture();
+      final controller = fixture.build();
+      unawaited(controller.buzzPattern());
+
+      async.elapse(const Duration(milliseconds: 250));
+      expect(controller.state, DiagnosticsPageState.patternBuzzing);
+
+      async.elapse(const Duration(milliseconds: 100));
+      expect(controller.state, DiagnosticsPageState.idle);
     });
   });
 

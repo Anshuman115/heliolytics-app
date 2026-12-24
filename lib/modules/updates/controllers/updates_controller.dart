@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/data/models/app_release.dart';
 import 'package:heliolytics/data/models/app_update_capability.dart';
+import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/api/fixture_store.dart';
 import 'package:heliolytics/data/services/app/app_update_capabilities_service.dart';
@@ -31,7 +32,9 @@ import 'package:heliolytics/data/services/workouts/workout_recorder_service.dart
 /// 7. [offline]: the last check could not reach the server, or the phone is
 ///    offline with no release loaded.
 /// 8. [available]: a release newer than the installed version.
-/// 9. [upToDate]: nothing newer.
+/// 9. [notServed]: the server has no release route.
+/// 10. [checkFailed]: the server answered the last check with an error.
+/// 11. [upToDate]: nothing newer.
 enum UpdatesState {
   checking,
   installing,
@@ -41,6 +44,8 @@ enum UpdatesState {
   waitsForWorkout,
   offline,
   available,
+  notServed,
+  checkFailed,
   upToDate,
 }
 
@@ -123,6 +128,9 @@ class UpdatesController extends GetxController {
   bool _installed = false;
 
   bool _closed = false;
+
+  /// True when the last failed check found no release route on the server.
+  bool _unserved = false;
   StreamSubscription<WorkoutRecording?>? _recordingSub;
 
   @override
@@ -168,6 +176,7 @@ class UpdatesController extends GetxController {
       final latest = await _releases.latest();
       if (_staleCheck(token)) return;
       _applyRelease(latest);
+      _unserved = false;
       await _storage.recordCheck(_resultFor(latest), at: _now());
     } catch (error) {
       if (_staleCheck(token)) return;
@@ -176,6 +185,7 @@ class UpdatesController extends GetxController {
         tag: 'updates',
         error: error,
       );
+      _unserved = error is ApiException && error.isUnservedRoute;
       final result = _couldNotReach(error)
           ? UpdateCheckResult.offline
           : UpdateCheckResult.failed;
@@ -338,9 +348,6 @@ class UpdatesController extends GetxController {
     }
   }
 
-  /// Stores the daily check switch.
-  Future<void> setDaily(bool value) => _storage.setDaily(value);
-
   /// The recorder keeps a finished workout in memory, so a recording that is
   /// not finished is the only one an install has to wait for.
   static bool _workoutRunning(WorkoutRecording? value) =>
@@ -413,9 +420,6 @@ class UpdatesController extends GetxController {
   /// When the last check ran; null before the first.
   DateTime? get lastCheckedAt => _storage.lastCheckedAt.value;
 
-  /// The daily check switch.
-  bool get daily => _storage.daily.value;
-
   /// Why the last download or install stopped; null when none did.
   UpdateFailure? get failure => _failure.value;
 
@@ -437,6 +441,9 @@ class UpdatesController extends GetxController {
     final current = _release.value;
     if (current != null && current.isNewerThan(installedVersion)) {
       return UpdatesState.available;
+    }
+    if (_storage.lastResult.value == UpdateCheckResult.failed) {
+      return _unserved ? UpdatesState.notServed : UpdatesState.checkFailed;
     }
     return UpdatesState.upToDate;
   }

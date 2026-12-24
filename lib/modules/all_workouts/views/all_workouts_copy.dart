@@ -11,6 +11,7 @@ import 'package:heliolytics/modules/all_workouts/controllers/all_workouts_contro
 
 /// The words, icons and number formats of the All workouts frames.
 abstract final class AllWorkoutsCopy {
+  static const String addWorkout = 'Add workout';
   static const String title = 'Workouts';
   static const String recordedCaption = 'RECORDED \u00b7 30 DAYS';
   static const String workouts = 'workouts';
@@ -19,7 +20,14 @@ abstract final class AllWorkoutsCopy {
   static const String dash = '\u2014';
   static const String range = '\u2013';
 
-  static const String emptyTitle = 'No workouts yet';
+  /// The empty card's title: a selected sport says it found none of its own.
+  static String emptyTitle(AllWorkoutsFilter filter) => switch (filter) {
+    AllWorkoutsFilter.all => 'No workouts yet',
+    AllWorkoutsFilter.run => 'No runs in 30 days',
+    AllWorkoutsFilter.walk => 'No walks in 30 days',
+    AllWorkoutsFilter.strength => 'No strength workouts in 30 days',
+    AllWorkoutsFilter.yoga => 'No yoga in 30 days',
+  };
   static const String emptyBody = "Yours and the strap's show here.";
   static const String startWorkout = 'Start workout';
   static const String addOne = 'Add one';

@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
+import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/day/controllers/day_controller.dart';
 import 'package:heliolytics/modules/day/views/day_copy.dart';
 import 'package:heliolytics/modules/day/views/day_error_content.dart';
@@ -26,7 +27,7 @@ class DayView extends GetView<DayController> {
       final colors = context.td;
       final open = controller.strainSheetOpen.value;
       // The sheets sit outside TdScreen's Scaffold: the Material gives their text the theme's style instead of the debug underline.
-      return Material(
+      final page = Material(
         type: MaterialType.transparency,
         child: Stack(
           fit: StackFit.expand,
@@ -41,6 +42,9 @@ class DayView extends GetView<DayController> {
                     status: _statusText(controller),
                     onStart: _openStart,
                     statusMuted: controller.statusKind == DayStatusKind.syncing,
+                    statusIcon: controller.statusKind == DayStatusKind.battery
+                        ? TdIcons.batteryFor(controller.batteryPercent.value)
+                        : null,
                     statusDotColor: switch (controller.pageState) {
                       DayPageState.loading => colors.dim,
                       DayPageState.error => colors.ac,
@@ -58,6 +62,7 @@ class DayView extends GetView<DayController> {
             if (open) ...[
               Positioned.fill(
                 child: GestureDetector(
+                  excludeFromSemantics: true,
                   behavior: HitTestBehavior.opaque,
                   onTap: controller.closeStrainSheet,
                   child: ColoredBox(color: colors.ink.withValues(alpha: 0.45)),
@@ -72,6 +77,12 @@ class DayView extends GetView<DayController> {
             ],
           ],
         ),
+      );
+      // Back closes the strain sheet before it leaves the page.
+      return TdSheetScope(
+        open: open,
+        onClose: controller.closeStrainSheet,
+        child: page,
       );
     });
   }

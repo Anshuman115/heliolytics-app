@@ -9,6 +9,7 @@ import 'package:heliolytics/data/models/band_alerts_readiness.dart';
 import 'package:heliolytics/data/models/band_alerts_runtime.dart';
 import 'package:heliolytics/data/models/day_metric.dart';
 import 'package:heliolytics/data/models/day_notes.dart';
+import 'package:heliolytics/data/models/strap_battery_status.dart';
 import 'package:heliolytics/data/models/user_profile_details.dart';
 import 'package:heliolytics/data/models/your_normal.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
@@ -25,6 +26,8 @@ import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/data/services/sync/sync_run.dart';
 import 'package:heliolytics/modules/you/controllers/you_controller.dart';
+
+import '../../support/test_server.dart';
 
 /// The day the You page is opened on in the fixtures.
 const String youTodayKey = '2026-12-11';
@@ -317,6 +320,12 @@ class YouFixture {
   /// The sync run the controller follows; a test moves it to end a run.
   final Rx<SyncRunSnapshot> run = Rx<SyncRunSnapshot>(const SyncRunSnapshot());
 
+  /// When the last full sync finished, as the orchestrator holds it.
+  final Rxn<DateTime> lastSyncDone = Rxn<DateTime>();
+
+  /// What the connected strap reports; null with no live reading.
+  final Rxn<StrapBatteryStatus> batteryStatus = Rxn<StrapBatteryStatus>();
+
   /// The day key the controller listens to; a test moves [clock] and calls its
   /// `refresh` to cross midnight.
   DateTime clock = dayKeyToDate(youTodayKey);
@@ -341,6 +350,7 @@ class YouFixture {
       bandAlerts: mocks.bandAlerts,
       band: mocks.band,
       sync: mocks.sync,
+      server: testServer(),
     );
   }
 
@@ -398,13 +408,12 @@ class YouFixture {
       _failDevice();
       return 'AA:BB:CC:DD:A3:F2';
     });
-    when(() => mocks.auth.readLastFetchAt()).thenAnswer((_) async {
-      _failDevice();
-      final ago = syncedAgo;
-      return ago == null
-          ? DateTime.utc(2026, 12, 11, 5, 49)
-          : DateTime.now().subtract(ago);
-    });
+    final ago = syncedAgo;
+    lastSyncDone.value = ago == null
+        ? DateTime.utc(2026, 12, 11, 5, 49)
+        : DateTime.now().subtract(ago);
+    when(() => mocks.sync.lastSyncDone).thenReturn(lastSyncDone);
+    when(() => mocks.band.batteryStatus).thenReturn(batteryStatus);
     when(() => mocks.auth.readBattery()).thenAnswer((_) async {
       _failDevice();
       return 84;

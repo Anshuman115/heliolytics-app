@@ -7,7 +7,9 @@ import 'package:heliolytics/routes/app_routes.dart';
 
 /// Where the app must go instead of [location], or null to stay.
 ///
-/// Profile setup comes first; then a strap auth key is required. Once the key
+/// A server comes first, then the profile, then a strap auth key. The server
+/// pages always stay open. [connected] is false only on a phone that never
+/// signed in; one the server signed out keeps working with saved data. Once the key
 /// is saved, Auth key hands over to the strap steps ([SetupWizard.first]); the
 /// wizard ends at Home.
 ///
@@ -23,11 +25,21 @@ import 'package:heliolytics/routes/app_routes.dart';
 /// next save clears it and the gate moves forward again.
 String? setupRedirect({
   required String location,
+  required bool connected,
   required bool onboardingComplete,
   required bool hasKey,
   String? coldStartResume,
   String? backTo,
 }) {
+  if (location == Routes.setupServer ||
+      location == Routes.setupPassword ||
+      location == Routes.server) {
+    return null;
+  }
+  if (!connected) {
+    if (onboardingComplete) return Routes.setupServer;
+    return location == Routes.intro ? null : Routes.intro;
+  }
   if (!onboardingComplete) {
     if (location == Routes.intro ||
         location == Routes.setupAboutYou) {
@@ -98,6 +110,7 @@ class SetupGateMiddleware extends GetMiddleware {
     final setup = Get.find<SetupStateService>();
     final target = setupRedirect(
       location: Uri.parse(route ?? Routes.home).path,
+      connected: setup.connected,
       onboardingComplete: setup.onboardingDone.value,
       hasKey: setup.hasKey.value,
       coldStartResume: setup.takeColdStartResume(),

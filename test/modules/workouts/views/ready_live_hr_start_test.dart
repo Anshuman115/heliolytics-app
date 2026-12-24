@@ -9,13 +9,12 @@ import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/health/activities_service.dart';
 import 'package:heliolytics/data/services/health/hr_zones_service.dart';
-import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/modules/workouts/bindings/ready_binding.dart';
 import 'package:heliolytics/modules/workouts/views/ready_view.dart';
-import 'package:heliolytics/data/services/workouts/workout_plans_service.dart';
+import 'package:heliolytics/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/data/services/workouts/workout_setup_storage.dart';
 
 import '../../../core/support/component_harness.dart';
@@ -34,7 +33,7 @@ class _StrapWatcher extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(
     children: [
-      Obx(() => Text('lease ${band.snapshot.value.activeOp.name}')),
+      Obx(() => Text('live ${band.snapshot.value.liveHr}')),
       Obx(() => Text('hr ${live.state.value.phase.name}')),
       TextButton(
         onPressed: () => Get.toNamed<void>('/ready'),
@@ -66,9 +65,8 @@ Future<_Rig> _openReady(WidgetTester tester, {int failConnects = 0}) async {
 
   final harness = ReadyHarness();
   Get.put<ActivitiesService>(harness.readActivities);
-  Get.put<WorkoutPlansService>(harness.readPlans);
+  Get.put<WorkoutRecorderService>(harness.recorder);
   Get.put<WorkoutSetupStorage>(harness.storage);
-  Get.put<NotesService>(harness.readNotes);
   Get.put<ConnectivityState>(harness.connectivity);
   Get.put<HrZonesService>(harness.hrZones);
   Get.put<BandSessionService>(band);
@@ -119,7 +117,7 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(rig.live.state.value.isMonitoring, isTrue);
     expect(find.text('hr waiting', skipOffstage: false), findsOneWidget);
-    expect(find.text('lease liveHr', skipOffstage: false), findsOneWidget);
+    expect(find.text('live true', skipOffstage: false), findsOneWidget);
     expect(find.text('Strap not connected'), findsNothing);
     expect(rig.writePhases, isNotEmpty);
     expect(
@@ -135,26 +133,26 @@ void main() {
     final rig = await _openReady(tester, failConnects: 1);
 
     expect(rig.live.state.value.isMonitoring, isFalse);
-    expect(rig.band.snapshot.value.activeOp, BandSessionOp.none);
+    expect(rig.band.snapshot.value.liveHr, isFalse);
     expect(find.text('Strap not connected'), findsOneWidget);
 
     await tester.tap(find.text('Connect'));
     await tester.pumpAndSettle();
 
     expect(rig.live.state.value.isMonitoring, isTrue);
-    expect(rig.band.snapshot.value.activeOp, BandSessionOp.liveHr);
+    expect(rig.band.snapshot.value.liveHr, isTrue);
     expect(find.text('Strap not connected'), findsNothing);
   });
 
   testWidgets('closing Ready frees the strap for a sync', (tester) async {
     final rig = await _openReady(tester);
-    expect(rig.band.snapshot.value.activeOp, BandSessionOp.liveHr);
+    expect(rig.band.snapshot.value.liveHr, isTrue);
 
     Get.back<void>();
     await tester.pumpAndSettle();
 
     expect(rig.live.state.value.isMonitoring, isFalse);
-    expect(rig.band.snapshot.value.activeOp, BandSessionOp.none);
+    expect(rig.band.snapshot.value.liveHr, isFalse);
     final lease = await rig.band.open(BandSessionOp.sync);
     lease.release();
   });

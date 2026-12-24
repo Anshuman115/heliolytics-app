@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
@@ -39,11 +40,17 @@ class ProfileEditView extends GetView<ProfileEditController> {
             ],
           );
         }
-        return Column(
+        final loading = controller.loadStatus.value == LoadStatus.loading;
+        final page = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: TdSize.sp10,
           children: [
-            const TdBackBar(title: ProfileEditCopy.title),
+            Builder(
+              builder: (context) => TdBackBar(
+                title: ProfileEditCopy.title,
+                onBack: () => TdDiscardScope.leave(context),
+              ),
+            ),
             if (state == ProfileEditState.offline)
               TdBanner(
                 icon: TdIcons.cloudOff,
@@ -58,18 +65,32 @@ class ProfileEditView extends GetView<ProfileEditController> {
               empty: state == ProfileEditState.empty,
             ),
             const TdHandNote(ProfileEditCopy.note),
-            ProfileEditForm(controller: controller),
+            IgnorePointer(
+              ignoring: loading,
+              child: ProfileEditForm(controller: controller),
+            ),
             const ProfileExtrasRow(),
             const Spacer(),
             if (state == ProfileEditState.cloudSaveFailed)
               TdBanner(
                 icon: TdIcons.cloudOff,
                 title: ProfileEditCopy.savedOnDevice,
-                subtitle: ProfileEditCopy.cloudSaveFailed,
+                subtitle:
+                    controller.saveError.value?.message ??
+                    ProfileEditCopy.cloudSaveFailed,
                 actionLabel: ProfileEditCopy.retry,
                 onAction: controller.retryCloud,
                 radius: TdSize.r22,
-                actionColor: colors.ac,
+                actionColor: colors.acOnInk,
+              ),
+            if (controller.phoneSaveFailed.value)
+              TdBanner(
+                icon: TdIcons.triangleAlert,
+                title: ProfileEditCopy.notSaved,
+                subtitle: ProfileEditCopy.phoneSaveFailed,
+                actionLabel: ProfileEditCopy.retry,
+                onAction: controller.save,
+                size: TdBannerSize.problem,
               ),
             TdButton(
               label: state == ProfileEditState.saving
@@ -80,7 +101,12 @@ class ProfileEditView extends GetView<ProfileEditController> {
                   : TdIcons.check,
               disabled: state == ProfileEditState.empty,
               dimmed: state == ProfileEditState.offline,
-              onPressed: controller.save,
+              onPressed:
+                  controller.canSave ||
+                      state == ProfileEditState.saving ||
+                      state == ProfileEditState.offline
+                  ? controller.save
+                  : null,
             ),
             if (state == ProfileEditState.saved)
               const TdToast(
@@ -89,6 +115,7 @@ class ProfileEditView extends GetView<ProfileEditController> {
               ),
           ],
         );
+        return TdDiscardScope(dirty: controller.isDirty, child: page);
       }),
     );
   }

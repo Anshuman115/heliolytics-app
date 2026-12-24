@@ -64,8 +64,8 @@ class AllMetricsView extends GetView<AllMetricsController> {
       child: Row(
         spacing: TdSize.sp10,
         children: [
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          TdTap(
+            label: AllMetricsCopy.back,
             onTap: _goBack,
             child: Container(
               width: TdSize.sp32 + TdSize.sp4,
@@ -94,9 +94,10 @@ class AllMetricsView extends GetView<AllMetricsController> {
               ],
             ),
           ),
-          if (state != AllMetricsPageState.failedToLoad)
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
+          if (state != AllMetricsPageState.failedToLoad &&
+              controller.query.value.trim().isEmpty)
+            TdTap(
+              label: AllMetricsCopy.toggleGroups,
               onTap: controller.toggleAllGroups,
               child: Container(
                 width: TdSize.sp32 + TdSize.sp4,
@@ -109,7 +110,7 @@ class AllMetricsView extends GetView<AllMetricsController> {
                 child: Icon(
                   TdIcons.chevronsUpDown,
                   size: 17,
-                  color: collapsed ? td.ac : td.ink,
+                  color: collapsed ? td.acOnInk : td.ink,
                 ),
               ),
             ),
@@ -162,8 +163,7 @@ class AllMetricsView extends GetView<AllMetricsController> {
   Widget _searchBar(BuildContext context) {
     final td = context.td;
     final typed = controller.query.value.isNotEmpty;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: controller.focusSearch,
       child: Container(
         height: TdSize.sp40 + TdSize.sp4,
@@ -207,8 +207,8 @@ class AllMetricsView extends GetView<AllMetricsController> {
               ),
             ),
             if (typed)
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
+              TdTap(
+                label: AllMetricsCopy.clearSearch,
                 onTap: controller.clearQuery,
                 child: Container(
                   width: TdSize.sp22,
@@ -321,8 +321,7 @@ class AllMetricsView extends GetView<AllMetricsController> {
         controller.visibleGroups.first.rows.length == 1;
     final route = allMetricsDayRoute(id, controller.selectedDayKey);
     final trend = _trendId(id);
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: route == null && trend == null ? null : () => _open(id),
       child: SizedBox(
         height: TdSize.sp40,
@@ -362,6 +361,11 @@ class AllMetricsView extends GetView<AllMetricsController> {
                       ),
                     ),
                 ],
+              )
+            else if (controller.filling.value)
+              Text(
+                AllMetricsCopy.onTheWay,
+                style: _sans(TdSize.fsTitleSm, TdWeight.fwRegular, td.dim),
               ),
             Icon(TdIcons.chevronRight, size: 14, color: td.dim),
           ],
@@ -418,8 +422,7 @@ class AllMetricsView extends GetView<AllMetricsController> {
   Widget _collapsedCard(BuildContext context, AllMetricGroup group) {
     final td = context.td;
     final rows = controller.servedRowsOf(group);
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: () => controller.toggleGroup(group),
       child: TdCard(
         height: TdSize.sp40 + TdSize.sp12,
@@ -834,6 +837,7 @@ class _AllMetricsKeyboardState extends State<_AllMetricsKeyboard> {
             children: [
               _wideKey(
                 width: TdSize.sp40 + TdSize.sp2,
+                label: AllMetricsCopy.shift,
                 fill: _shift ? td.card : td.well,
                 onTap: () => setState(() => _shift = !_shift),
                 child: Icon(TdIcons.arrowBigUp, size: 16, color: td.ink),
@@ -843,6 +847,7 @@ class _AllMetricsKeyboardState extends State<_AllMetricsKeyboard> {
               _wideKey(
                 width: TdSize.sp40 + TdSize.sp2,
                 fill: td.well,
+                label: AllMetricsCopy.deleteLetter,
                 onTap: controller.backspace,
                 child: Icon(TdIcons.delete, size: 16, color: td.ink),
               ),
@@ -902,8 +907,9 @@ class _AllMetricsKeyboardState extends State<_AllMetricsKeyboard> {
     required Color fill,
     required Widget child,
     VoidCallback? onTap,
-  }) => GestureDetector(
-    behavior: HitTestBehavior.opaque,
+    String? label,
+  }) => TdTap(
+    label: label,
     onTap: onTap,
     child: Container(
       width: width,

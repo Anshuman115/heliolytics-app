@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
@@ -22,24 +23,26 @@ class SleepScoreNoScore extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final edited = controller.pageState == SleepScorePageState.editedNoScore;
-    final note = controller.note;
-    final factors = controller.factors.isEmpty
-        ? _emptyFactors
-        : controller.factors;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: TdSize.sp10,
-      children: [
-        _Hero(edited: edited),
-        _Factors(factors: factors),
-        if (edited)
-          const TdHandNote(SleepScoreCopy.editedNightBody)
-        else if (note != null)
-          TdHandNote(note),
-        if (edited) SleepScoreActions(controller: controller),
-      ],
-    );
+    return Obx(() {
+      final edited = controller.pageState == SleepScorePageState.editedNoScore;
+      final note = controller.note;
+      final factors = controller.factors.isEmpty
+          ? _emptyFactors
+          : controller.factors;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: TdSize.sp10,
+        children: [
+          _Hero(edited: edited),
+          _Factors(factors: factors),
+          if (edited)
+            const TdHandNote(SleepScoreCopy.editedNightBody)
+          else if (note != null)
+            TdHandNote(note),
+          if (edited) SleepScoreActions(controller: controller),
+        ],
+      );
+    });
   }
 
   static const List<SleepScoreFactor> _emptyFactors = [

@@ -96,8 +96,7 @@ class DayStrainSheet extends StatelessWidget {
               ),
             ],
           ),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          TdTap(
             onTap: onClose,
             child: Container(
               height: TdSize.sp40 + TdSize.sp4,

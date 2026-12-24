@@ -10,6 +10,7 @@ import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/user_profile.dart';
+import 'package:heliolytics/data/services/api/server_sign_in.dart';
 import 'package:heliolytics/data/services/profile/profile_service.dart';
 import 'package:heliolytics/data/services/setup/setup_permissions.dart';
 import 'package:heliolytics/data/services/strap/auth/zepp_sign_in_service.dart';
@@ -25,6 +26,7 @@ import 'package:heliolytics/routes/app_routes.dart';
 
 import '../support/getx_test_helpers.dart';
 import '../support/setup_state_support.dart';
+import '../support/test_server.dart';
 import '../modules/setup/support/setup_test_services.dart';
 
 class _MockAuthKeyStorage extends Mock implements AuthKeyStorage {}
@@ -46,6 +48,7 @@ void main() {
     when(() => services.band.saveAuthKey(any())).thenAnswer((_) async {});
     final auth = _MockAuthKeyStorage();
     when(() => auth.read()).thenAnswer((_) async => savedKey);
+    Get.put<ServerSignIn>(FakeServerSignIn(testServer()));
     Get.put(
       setupStateFor(hasKey: key, band: services.band, auth: auth),
       permanent: true,
@@ -62,7 +65,11 @@ void main() {
 
   tearDown(resetGetx);
 
-  Future<void> open(WidgetTester tester, String route) async {
+  Future<void> open(
+    WidgetTester tester,
+    String route, {
+    List<GetPage<dynamic>>? pages,
+  }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(800, 1600);
     addTearDown(tester.view.reset);
@@ -75,7 +82,7 @@ void main() {
           child: child!,
         ),
         initialRoute: route,
-        getPages: AppPages.pages,
+        getPages: pages ?? AppPages.pages,
       ),
     );
     await tester.pumpAndSettle();
@@ -88,7 +95,9 @@ void main() {
 
   group('Back lands on the previous step', () {
     final cases = {
-      Routes.setupAboutYou: Routes.intro,
+      Routes.setupServer: Routes.intro,
+      Routes.setupPassword: Routes.setupServer,
+      Routes.setupAboutYou: Routes.setupPassword,
       Routes.setupBluetooth: Routes.auth,
       Routes.setupPermission: Routes.setupBluetooth,
       Routes.setupScan: Routes.setupPermission,
@@ -120,12 +129,10 @@ void main() {
             matching: find.byType(MergeSemantics),
           )
           .first;
-      await tester.tapAt(
-        tester.getTopLeft(tapArea) + const Offset(2, 2),
-      );
+      await tester.tapAt(tester.getTopLeft(tapArea) + const Offset(2, 2));
       await tester.pumpAndSettle();
 
-      expect(Get.currentRoute, Routes.intro);
+      expect(Get.currentRoute, Routes.setupPassword);
     });
 
     testWidgets('Auth key goes back to About you while the key is missing', (
@@ -207,6 +214,32 @@ void main() {
   });
 
   group('how Back leaves', () {
+    for (final below in [
+      Routes.strap,
+      Routes.strapAlarms,
+      Routes.strapActions,
+      Routes.manageStrap,
+    ]) {
+      testWidgets('pairing opened from $below goes back there', (tester) async {
+        start(key: true);
+        await open(
+          tester,
+          below,
+          pages: [
+            GetPage<void>(name: below, page: () => const Text('strap page')),
+            ...AppPages.pages.where((page) => page.name != below),
+          ],
+        );
+        Get.toNamed<void>(Routes.setupBluetooth);
+        await tester.pumpAndSettle();
+
+        await tapBack(tester);
+
+        expect(Get.currentRoute, below);
+        expect(find.text('strap page'), findsOneWidget);
+      });
+    }
+
     testWidgets('it pops when the previous step is the route below', (
       tester,
     ) async {

@@ -1,7 +1,5 @@
 // ignore_for_file: deprecated_member_use
 
-import 'dart:async';
-
 import 'package:get/get.dart';
 
 import 'package:heliolytics/data/models/trend_summaries.dart';
@@ -19,13 +17,12 @@ import '../live_glance_test_support.dart';
 
 /// Puts the shell nav the tab pages read and the live glance the capsule
 /// reads. The controller reads its state from the recording, so the frame
-/// needs no ticker; `load` only fills the goal bar.
+/// needs no ticker.
 void _mount(LiveGlanceFixture fixture) {
   if (!Get.isRegistered<ShellNavController>()) {
     Get.put<ShellNavController>(ShellNavController());
   }
   Get.put<LiveGlanceController>(fixture.controller);
-  unawaited(fixture.controller.load());
 }
 
 LiveGlanceFixture _glance({

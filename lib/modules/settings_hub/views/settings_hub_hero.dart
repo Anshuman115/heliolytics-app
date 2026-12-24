@@ -8,6 +8,8 @@ import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/settings_hub/controllers/settings_hub_controller.dart';
 import 'package:heliolytics/modules/settings_hub/views/settings_hub_copy.dart';
+import 'package:heliolytics/routes/app_routes.dart';
+import 'package:heliolytics/routes/release_hidden.dart';
 
 /// The Settings hub hero: the state's word, its chip and a one-line sub.
 ///
@@ -18,10 +20,18 @@ class SettingsHubHero extends StatelessWidget {
     super.key,
     required this.state,
     required this.fixCount,
+    required this.preferencesFailed,
+    required this.hasFolder,
   });
 
   final SettingsHubPageState state;
   final int fixCount;
+
+  /// Whether the Preferences read is the failing row.
+  final bool preferencesFailed;
+
+  /// Whether a backup folder is chosen, so a Data warning names the right fix.
+  final bool hasFolder;
 
   static const double _line = 62;
 
@@ -109,14 +119,25 @@ class SettingsHubHero extends StatelessWidget {
   String? get _tag => switch (state) {
     SettingsHubPageState.loading => null,
     SettingsHubPageState.offline => SettingsHubCopy.tagCached,
-    SettingsHubPageState.warning => SettingsHubCopy.data,
+    SettingsHubPageState.warning =>
+      preferencesFailed
+          ? SettingsHubCopy.preferences
+          : SettingsHubCopy.data,
     SettingsHubPageState.list => SettingsHubCopy.tagLive,
   };
 
   String get _sub => switch (state) {
     SettingsHubPageState.loading => SettingsHubCopy.subReading,
     SettingsHubPageState.offline => SettingsHubCopy.subStale,
-    SettingsHubPageState.warning => SettingsHubCopy.subBackup,
-    SettingsHubPageState.list => SettingsHubCopy.subAllSet,
+    SettingsHubPageState.warning =>
+      preferencesFailed
+          ? SettingsHubCopy.subPreferences
+          : hasFolder
+          ? SettingsHubCopy.subBackupFailed
+          : SettingsHubCopy.subBackup,
+    SettingsHubPageState.list =>
+      releaseHidden(Routes.backup)
+          ? SettingsHubCopy.subAllSetNoData
+          : SettingsHubCopy.subAllSet,
   };
 }

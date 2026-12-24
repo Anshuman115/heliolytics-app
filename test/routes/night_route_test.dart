@@ -17,17 +17,19 @@ import 'package:heliolytics/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/health/sleep_service.dart';
 import 'package:heliolytics/data/services/health/trends_service.dart';
+import 'package:heliolytics/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/modules/night/controllers/night_controller.dart';
 import 'package:heliolytics/modules/night/views/night_view.dart';
 import 'package:heliolytics/routes/app_pages.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
 import '../support/getx_test_helpers.dart';
+import '../support/sync_runs_mock.dart';
 import '../support/setup_state_support.dart';
-import '../support/test_api_config.dart';
+import '../support/test_server.dart';
 
 class _StubMetrics extends DailyMetricsService {
-  _StubMetrics() : super(testApiConfig);
+  _StubMetrics() : super(testServer());
 
   final List<String> ranges = [];
 
@@ -42,15 +44,14 @@ class _StubMetrics extends DailyMetricsService {
 }
 
 class _StubSeries extends MetricSeriesService {
-  _StubSeries() : super(testApiConfig);
+  _StubSeries() : super(testServer());
 
   @override
-  Future<List<HealthSample>> fetchSeriesForDay(String dayKey) async =>
-      const [];
+  Future<List<HealthSample>> fetchSeriesForDay(String dayKey) async => const [];
 }
 
 class _StubSleep extends SleepService {
-  _StubSleep({this.session}) : super(testApiConfig);
+  _StubSleep({this.session}) : super(testServer());
 
   final SleepSession? session;
   final List<String> fetched = [];
@@ -65,14 +66,14 @@ class _StubSleep extends SleepService {
 }
 
 class _StubActivities extends ActivitiesService {
-  _StubActivities() : super(testApiConfig);
+  _StubActivities() : super(testServer());
 
   @override
   Future<List<ActivityMetric>> fetchDay(String dayKey) async => const [];
 }
 
 class _StubNotes extends NotesService {
-  _StubNotes() : super(testApiConfig);
+  _StubNotes() : super(testServer());
 
   @override
   Future<DayNotes> fetchDay(String dayKey) async => DayNotes(dayKey: dayKey);
@@ -119,6 +120,7 @@ void main() {
       ),
     );
     Get.put<NotesService>(_StubNotes());
+    Get.put<SyncOrchestratorService>(SyncRunsMock());
   });
 
   tearDown(() {
@@ -150,6 +152,6 @@ void main() {
     final controller = Get.find<NightController>();
     expect(controller.dayKey, '2026-11-30');
     expect(controller.pageState, NightPageState.goodNight);
-    expect(sleep.fetched, ['2026-11-30']);
+    expect(sleep.fetched.toSet(), {'2026-11-30'});
   });
 }

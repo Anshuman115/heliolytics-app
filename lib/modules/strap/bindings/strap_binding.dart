@@ -1,11 +1,14 @@
 import 'package:get/get.dart';
 
 import 'package:heliolytics/data/services/health/notes_service.dart';
+import 'package:heliolytics/data/services/setup/setup_permissions.dart';
 import 'package:heliolytics/data/services/strap/alarms/strap_alarm_service.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
+import 'package:heliolytics/data/services/strap/health_config/strap_health_settings_service.dart';
 import 'package:heliolytics/data/services/strap/strap_health_config_service.dart';
 import 'package:heliolytics/data/services/strap/vibration/find_device_service.dart';
+import 'package:heliolytics/data/services/strap/workout/strap_detection_service.dart';
 import 'package:heliolytics/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/modules/strap/controllers/strap_controller.dart';
 
@@ -22,6 +25,9 @@ class StrapBinding extends Bindings {
         notes: Get.find<NotesService>(),
         find: Get.find<FindDeviceService>(),
         alarms: Get.find<StrapAlarmService>(),
+        permissions: Get.find<SetupPermissions>(),
+        settings: Get.find<StrapHealthSettingsService>(),
+        detection: Get.find<StrapDetectionService>(),
       ),
     );
   }

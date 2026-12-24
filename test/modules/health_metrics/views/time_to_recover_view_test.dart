@@ -1,6 +1,6 @@
 // ignore_for_file: deprecated_member_use
 
-
+import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -142,5 +142,26 @@ void main() {
     await _pump(tester, RecoveryFixture.loading());
 
     expect(find.byType(TimeToRecoverSkeleton), findsOneWidget);
+  });
+
+  testWidgets('Android back closes the workouts list first', (tester) async {
+    await _pump(tester, RecoveryFixture.hoursLeft());
+    await tester.tap(find.text(TimeToRecoverCopy.recentWorkouts));
+    await tester.pumpAndSettle();
+    expect(find.text(TimeToRecoverCopy.longestSetsTime), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(find.text(TimeToRecoverCopy.longestSetsTime), findsNothing);
+  });
+
+  testWidgets('the saved copy draws no chevron on recent workouts', (
+    tester,
+  ) async {
+    await _pump(tester, RecoveryFixture.offline());
+
+    expect(find.text(TimeToRecoverCopy.recentWorkouts), findsOneWidget);
+    expect(find.byIcon(TdIcons.chevronRight), findsNothing);
   });
 }

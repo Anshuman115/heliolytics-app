@@ -63,8 +63,9 @@ class HrZonesController extends GetxController {
   /// The one-based zone whose edge sheet is open; null when closed.
   final RxnInt editingZone = RxnInt();
 
-  /// The draft zone starts in bpm while a sheet edits them.
-  final RxList<int> draftStartsBpm = <int>[].obs;
+  /// The draft zone starts, whole percents of the maximum as the server stores
+  /// them, while the edge sheet edits them.
+  final RxList<int> draftStartsPct = <int>[].obs;
 
   /// The draft maximum in the max sheet.
   final RxInt maxDraft = defaultMaxHrFallback.obs;
@@ -73,6 +74,9 @@ class HrZonesController extends GetxController {
   final RxBool resetConfirmOpen = false.obs;
 
   final RxBool saving = false.obs;
+
+  /// True while [learnAgain] is being sent.
+  final RxBool learning = false.obs;
 
   /// True when the last save failed; the draft stays for a retry.
   final RxBool saveFailed = false.obs;
@@ -98,7 +102,7 @@ class HrZonesController extends GetxController {
     editingZone.value = null;
     maxSheetOpen.value = false;
     resetConfirmOpen.value = false;
-    draftStartsBpm.clear();
+    draftStartsPct.clear();
     saving.value = false;
     saveFailed.value = false;
     saved.value = false;
@@ -168,8 +172,8 @@ class HrZonesController extends GetxController {
     saveError.value = null;
     maxSheetOpen.value = false;
     resetConfirmOpen.value = false;
-    draftStartsBpm.assignAll([
-      for (var z = 1; z <= 5; z++) loaded.model.startBpm(z),
+    draftStartsPct.assignAll([
+      for (final pct in loaded.zoneStartsPct) pct.round(),
     ]);
     editingZone.value = zone;
   }
@@ -178,7 +182,7 @@ class HrZonesController extends GetxController {
   void closeEdgeSheet() {
     if (saving.value) return;
     editingZone.value = null;
-    draftStartsBpm.clear();
+    draftStartsPct.clear();
     saveFailed.value = false;
     saveError.value = null;
   }
@@ -224,37 +228,40 @@ class HrZonesController extends GetxController {
   /// Hides the saved toast.
   void dismissSaved() => saved.value = false;
 
+  /// The bpm the draft's zone at [index] starts at.
+  int _startBpm(int index, int maxHr) =>
+      zoneStartBpmForPct(draftStartsPct[index].toDouble(), maxHr);
+
   /// The draft value of the edited zone's start edge.
   int? get draftStartBpm {
     final zone = editingZone.value;
-    if (zone == null || draftStartsBpm.length < 5) return null;
-    return draftStartsBpm[zone - 1];
+    final loaded = profile.value;
+    if (zone == null || loaded == null || draftStartsPct.length < 5) return null;
+    return _startBpm(zone - 1, loaded.maxHr);
   }
 
   /// The draft value of the edited zone's end edge; null for zone 5.
   int? get draftEndBpm {
     final zone = editingZone.value;
-    if (zone == null || zone >= 5 || draftStartsBpm.length < 5) return null;
-    return draftStartsBpm[zone] - 1;
+    final loaded = profile.value;
+    if (zone == null || loaded == null || zone >= 5) return null;
+    if (draftStartsPct.length < 5) return null;
+    return _startBpm(zone, loaded.maxHr) - 1;
   }
 
   int? get draftMaxBpm => maxSheetOpen.value ? maxDraft.value : null;
 
-  int _minStartBpm(int index, int maxHr) {
-    if (index == 0) return zoneStartBpmForPct(30, maxHr);
-    return draftStartsBpm[index - 1] + 2;
-  }
-
-  int _maxStartBpm(int index, int maxHr) {
-    if (index == 4) return maxHr - 1;
-    return draftStartsBpm[index + 1] - 2;
-  }
-
+  /// True when the start at [index] may move one percent: whole percents from
+  /// 30 to 99, neighbours at least 2 bpm apart, the last below the maximum.
   bool _canMoveBoundary(int index, int direction, int maxHr) {
-    if (draftStartsBpm.length < 5) return false;
-    final next = draftStartsBpm[index] + direction;
-    return next >= _minStartBpm(index, maxHr) &&
-        next <= _maxStartBpm(index, maxHr);
+    if (draftStartsPct.length < 5) return false;
+    final pct = draftStartsPct[index] + direction;
+    if (pct < 30 || pct > 99) return false;
+    final next = zoneStartBpmForPct(pct.toDouble(), maxHr);
+    if (index > 0 && next < _startBpm(index - 1, maxHr) + 2) return false;
+    return index == 4
+        ? next < maxHr
+        : next <= _startBpm(index + 1, maxHr) - 2;
   }
 
   /// True when the Starts at minus or plus moves the edited start.
@@ -265,8 +272,7 @@ class HrZonesController extends GetxController {
     return _canMoveBoundary(zone - 1, direction, loaded.maxHr);
   }
 
-  /// Steps the edited zone's start edge by [direction] bpm, staying at least
-  /// 2 bpm from its neighbours and inside 30 percent through max - 1.
+  /// Steps the edited zone's start edge by [direction] percent of the maximum.
   void stepStartsAt(int direction) {
     final loaded = profile.value;
     final zone = editingZone.value;
@@ -276,7 +282,7 @@ class HrZonesController extends GetxController {
     saved.value = false;
     saveFailed.value = false;
     saveError.value = null;
-    draftStartsBpm[index] = draftStartsBpm[index] + direction;
+    draftStartsPct[index] = draftStartsPct[index] + direction;
   }
 
   /// True when the Ends at minus or plus moves the edited end edge.
@@ -286,19 +292,10 @@ class HrZonesController extends GetxController {
     if (loaded == null || zone == null || zone >= 5 || saving.value) {
       return false;
     }
-    final end = draftEndBpm;
-    if (end == null) return false;
-    final next = end + direction;
-    return next >= draftStartsBpm[zone - 1] + 1 && next <= _maxEndBpm(zone);
+    return _canMoveBoundary(zone, direction, loaded.maxHr);
   }
 
-  int _maxEndBpm(int zone) {
-    final maxHr = profile.value?.maxHr ?? defaultMaxHrFallback;
-    if (zone >= 4) return maxHr - 2;
-    return draftStartsBpm[zone + 1] - 3;
-  }
-
-  /// Steps the edited zone's end edge by [direction] bpm.
+  /// Steps the edited zone's end edge by [direction] percent of the maximum.
   void stepEndsAt(int direction) {
     final loaded = profile.value;
     final zone = editingZone.value;
@@ -307,7 +304,7 @@ class HrZonesController extends GetxController {
     saved.value = false;
     saveFailed.value = false;
     saveError.value = null;
-    draftStartsBpm[zone] = (draftEndBpm! + direction) + 1;
+    draftStartsPct[zone] = draftStartsPct[zone] + direction;
   }
 
   /// Resets the sheet's draft edges to the usual 50 to 90 zones.
@@ -317,9 +314,8 @@ class HrZonesController extends GetxController {
     saved.value = false;
     saveFailed.value = false;
     saveError.value = null;
-    final usual = HrZoneModel(maxHr: loaded.maxHr);
-    draftStartsBpm.assignAll([
-      for (var z = 1; z <= 5; z++) usual.startBpm(z),
+    draftStartsPct.assignAll([
+      for (final pct in defaultZoneStartsPct) pct.round(),
     ]);
   }
 
@@ -344,19 +340,15 @@ class HrZonesController extends GetxController {
   Future<bool> saveEdgeDraft() {
     final loaded = profile.value;
     final zone = editingZone.value;
-    if (loaded == null || zone == null || saving.value || draftStartsBpm.length < 5) {
+    if (loaded == null || zone == null || saving.value || draftStartsPct.length < 5) {
       return Future<bool>.value(false);
     }
-    final pcts = zoneStartsPctForStartsBpm(
-      startsBpm: draftStartsBpm.toList(),
-      maxHr: loaded.maxHr,
-    );
     return _save(
       maxHrBpm: loaded.source == MaxHrSource.manual ? loaded.maxHr : null,
-      zoneStartsPct: [for (final pct in pcts) pct.toDouble()],
+      zoneStartsPct: [for (final pct in draftStartsPct) pct.toDouble()],
       close: () {
         editingZone.value = null;
-        draftStartsBpm.clear();
+        draftStartsPct.clear();
       },
     );
   }
@@ -386,13 +378,18 @@ class HrZonesController extends GetxController {
 
   /// Clears the manual maximum and asks the server to learn it again,
   /// keeping any custom zone edges.
-  Future<bool> learnAgain() {
+  Future<bool> learnAgain() async {
     final loaded = profile.value;
-    if (loaded == null || saving.value) return Future<bool>.value(false);
+    if (loaded == null || saving.value) return false;
     final starts = isDefaultZoneStarts(loaded.zoneStartsPct)
         ? null
         : [for (final pct in loaded.zoneStartsPct) pct.toDouble()];
-    return _save(maxHrBpm: null, zoneStartsPct: starts, close: () {});
+    learning.value = true;
+    try {
+      return await _save(maxHrBpm: null, zoneStartsPct: starts, close: () {});
+    } finally {
+      learning.value = false;
+    }
   }
 
   /// Sends the usual 50 to 90 zones and closes the confirm dialog when they

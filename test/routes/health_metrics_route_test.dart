@@ -1,6 +1,5 @@
 // ignore_for_file: deprecated_member_use
 
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -73,12 +72,12 @@ import '../core/support/component_harness.dart';
 import '../support/getx_test_helpers.dart';
 import '../support/hr_zones_support.dart';
 import '../support/setup_state_support.dart';
-import '../support/test_api_config.dart';
+import '../support/test_server.dart';
 import '../support/memory_settings.dart';
 
 /// The energy route as GetX sees it: a real service, with the read stubbed.
 class _StubEnergy extends EnergyService {
-  _StubEnergy() : super(testApiConfig);
+  _StubEnergy() : super(testServer());
 
   final List<String> fetched = [];
 
@@ -90,7 +89,7 @@ class _StubEnergy extends EnergyService {
 }
 
 class _StubSteps extends StepsService {
-  _StubSteps() : super(testApiConfig);
+  _StubSteps() : super(testServer());
 
   final List<String> fetched = [];
 
@@ -102,7 +101,7 @@ class _StubSteps extends StepsService {
 }
 
 class _StubHealthMetrics extends HealthMetricsService {
-  _StubHealthMetrics() : super(testApiConfig);
+  _StubHealthMetrics() : super(testServer());
 
   final List<String> fetched = [];
   final List<String> heartFetched = [];
@@ -201,7 +200,7 @@ class _StubHealthMetrics extends HealthMetricsService {
 class _StubProfile extends ProfileService {
   _StubProfile()
     : super(
-        testApiConfig,
+        testServer(),
         phone: UserProfileStorage(testSettings),
       );
 
@@ -214,7 +213,7 @@ class _StubProfile extends ProfileService {
 }
 
 class _StubActivities extends ActivitiesService {
-  _StubActivities() : super(testApiConfig);
+  _StubActivities() : super(testServer());
 
   @override
   Future<List<ActivityMetric>> fetchDay(String dayKey) async => [
@@ -233,7 +232,7 @@ class _StubActivities extends ActivitiesService {
 }
 
 class _StubNormal extends YourNormalService {
-  _StubNormal() : super(testApiConfig);
+  _StubNormal() : super(testServer());
 
   final List<String> fetched = [];
 
@@ -258,7 +257,7 @@ class _StubNormal extends YourNormalService {
 }
 
 class _StubSleep extends SleepService {
-  _StubSleep() : super(testApiConfig);
+  _StubSleep() : super(testServer());
 
   final List<String> nights = [];
 
@@ -288,7 +287,7 @@ class _StubSleep extends SleepService {
 }
 
 class _StubNotes extends NotesService {
-  _StubNotes() : super(testApiConfig);
+  _StubNotes() : super(testServer());
 
   final List<String> fetched = [];
 
@@ -300,7 +299,7 @@ class _StubNotes extends NotesService {
 }
 
 class _StubMetrics extends DailyMetricsService {
-  _StubMetrics() : super(testApiConfig);
+  _StubMetrics() : super(testServer());
 
   final List<String> fetched = [];
   final List<String> ranges = [];
@@ -379,7 +378,7 @@ void main() {
     metrics = _StubMetrics();
     Get.put<DailyMetricsService>(metrics);
     Get.put<MetricSeriesService>(
-      MetricSeriesService(testApiConfig),
+      MetricSeriesService(testServer()),
     );
     Get.put<ActivitiesService>(_StubActivities());
     Get.put<HrZonesService>(resolvedHrZones());

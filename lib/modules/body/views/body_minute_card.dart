@@ -2,10 +2,11 @@
 
 import 'package:flutter/material.dart';
 
+import 'package:heliolytics/core/ist_time.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/utils/formatters.dart';
-import 'package:heliolytics/core/widgets/components/td_card.dart';
+import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/hr_detail.dart';
 import 'package:heliolytics/modules/body/controllers/body_controller.dart';
@@ -76,6 +77,8 @@ class _Day extends StatelessWidget {
         ),
         BodyHrChart(
           values: [for (final sample in samples) sample.bpm],
+          // The axis below spans the whole day, so a sample sits at its time.
+          positions: [for (final sample in samples) dayFraction(sample.sampledAt)],
           height: BodyMinuteCard.dayChartHeight(state),
           onTapIndex: samples.isEmpty
               ? null
@@ -186,7 +189,9 @@ class _NoSecondBySecond extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    final window = controller.detailWindow;
+    final loading = controller.detailLoading.value;
+    final failed = controller.detailFailed.value;
+    final window = loading || failed ? null : controller.detailWindow;
     return _Card(
       children: [
         Row(
@@ -214,15 +219,32 @@ class _NoSecondBySecond extends StatelessWidget {
             color: colors.well,
             borderRadius: BorderRadius.circular(TdSize.rLg),
           ),
-          child: Text(
-            BodyCopy.notSyncedYet,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsSm,
-              fontWeight: TdWeight.fwRegular,
-              color: colors.mut,
-              height: 15 / TdSize.fsSm,
-            ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            spacing: TdSize.sp8,
+            children: [
+              Text(
+                loading
+                    ? BodyCopy.loading
+                    : failed
+                    ? BodyCopy.couldNotLoad
+                    : BodyCopy.notSyncedYet,
+                style: TextStyle(
+                  fontFamily: TdFont.fontSans,
+                  fontSize: TdSize.fsSm,
+                  fontWeight: TdWeight.fwRegular,
+                  color: colors.mut,
+                  height: 15 / TdSize.fsSm,
+                ),
+              ),
+              if (failed)
+                TdPill(
+                  label: BodyCopy.retry,
+                  tone: PillTone.ink,
+                  size: PillSize.compact,
+                  onTap: controller.retryDetail,
+                ),
+            ],
           ),
         ),
       ],
@@ -238,8 +260,7 @@ class _BackToDayPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(

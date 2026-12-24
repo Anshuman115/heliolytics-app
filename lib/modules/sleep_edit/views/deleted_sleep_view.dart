@@ -26,7 +26,7 @@ class DeletedSleepView extends GetView<DeleteSleepController> {
           state != DeleteSleepState.loading && state != DeleteSleepState.error;
       final last = controller.lastRestored.value;
       // The sheets sit outside TdScreen's Scaffold: the Material gives their text the theme's style instead of the debug underline.
-      return Material(
+      final page = Material(
         type: MaterialType.transparency,
         child: Stack(
           fit: StackFit.expand,
@@ -68,7 +68,6 @@ class DeletedSleepView extends GetView<DeleteSleepController> {
                 bottom: TdSize.sp16,
                 child: TdToast(
                   icon: TdIcons.rotateCcw,
-                  iconColor: colors.acx,
                   label: last == null
                       ? SleepEditCopy.restored
                       : SleepEditCopy.restoredToast(
@@ -78,6 +77,12 @@ class DeletedSleepView extends GetView<DeleteSleepController> {
               ),
           ],
         ),
+      );
+      // Back closes the restore sheet before it leaves the list.
+      return TdSheetScope(
+        open: state == DeleteSleepState.restoreConfirm,
+        onClose: controller.closeRestore,
+        child: page,
       );
     });
   }

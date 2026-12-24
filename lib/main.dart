@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:get/get.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:http_cache_hive_store/http_cache_hive_store.dart';
@@ -31,8 +32,8 @@ import 'package:heliolytics/data/services/phone/phone_settings_service.dart';
 import 'package:heliolytics/data/services/strap/actions/strap_restart_service.dart';
 import 'package:heliolytics/data/services/strap/alarms/strap_alarm_service.dart';
 import 'package:heliolytics/data/services/strap/af_monitoring/af_monitoring_service.dart';
-import 'package:heliolytics/data/services/strap/hr_alerts/strap_hr_alerts_service.dart';
 import 'package:heliolytics/data/services/strap/off_body/strap_off_body_service.dart';
+import 'package:heliolytics/data/services/strap/profile/strap_profile_service.dart';
 import 'package:heliolytics/data/services/notifications/off_body_notifier.dart';
 import 'package:heliolytics/data/services/strap/wear/wear_transition_log.dart';
 import 'package:heliolytics/data/services/strap/live_hr/live_hr_service.dart';
@@ -46,6 +47,7 @@ import 'package:heliolytics/data/services/band_alerts/band_alerts_call_pattern_s
 import 'package:heliolytics/data/services/band_alerts/band_alerts_prefs_storage.dart';
 import 'package:heliolytics/data/services/band_alerts/band_alerts_service.dart';
 import 'package:heliolytics/data/services/strap/health_config/strap_health_preferences_storage.dart';
+import 'package:heliolytics/data/services/strap/health_config/strap_health_settings_service.dart';
 import 'package:heliolytics/data/services/sync/pending_upload_store.dart';
 import 'package:heliolytics/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/data/services/sync/sync_service.dart';
@@ -54,18 +56,27 @@ import 'package:heliolytics/data/services/strap/strap_health_config_service.dart
 import 'package:heliolytics/data/services/strap/vibration/find_device_service.dart';
 import 'package:heliolytics/data/services/sync/upload_network_gate.dart';
 import 'package:heliolytics/routes/app_pages.dart';
+import 'package:heliolytics/routes/app_routes.dart';
 import 'package:heliolytics/routes/middlewares/setup_gate_middleware.dart';
+import 'package:heliolytics/routes/notification_tap.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/data/services/strap/battery/battery_history_service.dart';
 import 'package:heliolytics/data/services/strap/wear/wear_segments_service.dart';
+import 'package:heliolytics/data/services/notifications/health_event_notifier.dart';
+import 'package:heliolytics/data/services/notifications/notification_response.dart';
+import 'package:heliolytics/data/services/strap/health_events/strap_health_event_service.dart';
+import 'package:heliolytics/data/services/strap/health_events/strap_health_event_storage.dart';
+import 'package:heliolytics/data/services/strap/workout/strap_detection_service.dart';
+import 'package:heliolytics/data/services/strap/workout/strap_workout_service.dart';
 import 'package:heliolytics/data/services/strap/battery/strap_battery_reminder_service.dart';
 import 'package:heliolytics/data/services/strap/firmware/strap_firmware_service.dart';
 import 'package:heliolytics/data/services/strap/auth/zepp_sign_in_service.dart';
 import 'package:heliolytics/core/secure_store/secure_key_store.dart';
 import 'package:heliolytics/data/services/health/cache_box_bootstrap.dart';
-import 'package:heliolytics/data/models/api_config.dart';
+import 'package:heliolytics/data/services/api/server_connection.dart';
 import 'package:heliolytics/data/services/api/api_service.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
+import 'package:heliolytics/data/services/api/server_sign_in.dart';
 import 'package:heliolytics/data/services/backup/backup_capabilities_service.dart';
 import 'package:heliolytics/data/services/backup/backup_settings_storage.dart';
 import 'package:heliolytics/data/services/app/feedback_service.dart';
@@ -73,11 +84,9 @@ import 'package:heliolytics/data/services/backup/export_service.dart';
 import 'package:heliolytics/data/services/backup/import_service.dart';
 import 'package:heliolytics/core/build_config.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
-import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/td_theme.dart';
-import 'package:heliolytics/core/widgets/components/td_hand_note.dart';
-import 'package:heliolytics/core/widgets/td_screen.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/data/services/health/activities_service.dart';
 import 'package:heliolytics/data/services/health/check_ins_service.dart';
 import 'package:heliolytics/data/services/health/all_metrics_service.dart';
@@ -110,8 +119,8 @@ import 'package:heliolytics/data/services/notifications/notification_permission.
 import 'package:heliolytics/data/services/notifications/wind_down_delivery_service.dart';
 import 'package:heliolytics/data/services/workouts/sport_history_storage.dart';
 import 'package:heliolytics/data/services/workouts/workout_live_glance.dart';
-import 'package:heliolytics/data/services/workouts/workout_plans_service.dart';
 import 'package:heliolytics/data/services/health/hr_zones_service.dart';
+import 'package:heliolytics/data/services/workouts/workout_hr_buzz_service.dart';
 import 'package:heliolytics/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/data/services/workouts/workout_session_storage.dart';
 import 'package:heliolytics/data/services/workouts/workout_session_service.dart';
@@ -119,15 +128,6 @@ import 'package:heliolytics/data/services/workouts/workout_setup_storage.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final apiConfig = apiConfigOrNull(
-    url: buildApiUrl,
-    key: buildApiKey,
-    demo: demoMode,
-  );
-  if (apiConfig == null) {
-    runApp(const MissingConfigApp());
-    return;
-  }
   SystemChrome.setSystemUIOverlayStyle(
     SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
@@ -148,9 +148,17 @@ Future<void> main() async {
     permanent: true,
   );
 
-  // Secrets (strap key and address) stay in secure storage; every other
+  // Secrets (server token, strap key and address) stay in secure storage; every other
   // setting loads once here and is then read without waiting.
   final store = SecureKeyStore();
+  final server = demoMode
+      ? ServerConnection(
+          origin: Uri.https('demo.invalid'),
+          serverId: 'demo',
+          token: 'demo',
+        )
+      : await ServerConnection.load(store);
+  Get.put(server, permanent: true);
   final settings = await SettingsStore.open();
   await moveSettingsOutOfSecureStorage(secure: store.fss, settings: settings);
   final auth = AuthKeyStorage(store: store, settings: settings);
@@ -164,6 +172,7 @@ Future<void> main() async {
   final userProfile = UserProfileStorage(settings);
   Get.put(
     SetupStateService(
+      server: server,
       profiles: userProfile,
       auth: auth,
       band: band,
@@ -173,11 +182,17 @@ Future<void> main() async {
         clocks: SyncClocksStorage(settings),
         battery: Get.find<StrapBatteryReminderService>,
         offBody: Get.find<StrapOffBodyService>,
+        detection: Get.find<StrapDetectionService>,
+        healthEvents: Get.find<StrapHealthEventService>,
       ),
       onboardingDone: await userProfile.isOnboardingComplete(),
       hasKey: await readHasKeyAtBoot(auth),
       coldStartResume: await strapSetupResume(auth),
     ),
+    permanent: true,
+  );
+  final phoneAlertOptions = Get.put(
+    PhoneAlertOptionsService(settings),
     permanent: true,
   );
   final bandAlerts = Get.put(
@@ -186,7 +201,9 @@ Future<void> main() async {
       prefs: BandAlertsPrefsStorage(settings),
       appPatterns: BandAlertsAppPatterns(
         BandAlertsAppPatternsStorage(settings),
+        fallback: () => phoneAlertOptions.current.appBuzz?.pattern,
       ),
+      phoneOptions: phoneAlertOptions,
       callPattern: BandAlertsCallPattern(
         BandAlertsCallPatternStorage(settings),
       ),
@@ -203,7 +220,7 @@ Future<void> main() async {
   );
   Get.put(LiveHrService(band: band), permanent: true);
   final dailyBundleCache = Get.put(DailyBundleCacheStorage(), permanent: true);
-  final syncService = SyncService(apiConfig);
+  final syncService = SyncService(server);
   final uploadPreferences = Get.put(
     UploadPreferencesStorage(settings),
     permanent: true,
@@ -243,9 +260,9 @@ Future<void> main() async {
   );
 
   Get.put(TodayDayKeyService(), permanent: true);
-  Get.put(ApiService(apiConfig), permanent: true);
+  Get.put(ApiService(server), permanent: true);
   Get.put(StrapAlarmService(band: band), permanent: true);
-  Get.put(StrapActionsBackgroundService(apiConfig), permanent: true);
+  Get.put(StrapActionsBackgroundService(server), permanent: true);
   Get.put(
     StrapRestartService(
       band: band,
@@ -253,9 +270,17 @@ Future<void> main() async {
     ),
     permanent: true,
   );
-  Get.put(PhoneSettingsService(), permanent: true);
-  Get.put(StrapHrAlertsService(apiConfig), permanent: true);
+  final phone = Get.put(PhoneSettingsService(), permanent: true);
+  Get.put(ServerSignIn(server, deviceName: phone.model), permanent: true);
   Get.put(AfMonitoringService(settings, band), permanent: true);
+  Get.put(StrapDetectionService(settings, band), permanent: true);
+  Get.put(
+    StrapHealthSettingsService(
+      band: band,
+      preferences: StrapHealthPreferencesStorage(settings),
+    ),
+    permanent: true,
+  );
   Get.put(
     StrapOffBodyService(
       band: band,
@@ -266,16 +291,21 @@ Future<void> main() async {
     permanent: true,
   );
   Get.put(
-    PhoneAlertOptionsService(Get.find<ApiService>(), settings),
+    StrapHealthEventService(
+      band: band,
+      storage: StrapHealthEventStorage(),
+      notifier: LocalHealthEventNotifier(),
+    ),
     permanent: true,
   );
-  Get.put(DailyMetricsService(apiConfig), permanent: true);
-  Get.put(SleepService(apiConfig), permanent: true);
-  Get.put(BatteryHistoryService(apiConfig), permanent: true);
+  Get.put(DailyMetricsService(server), permanent: true);
+  Get.put(SleepService(server), permanent: true);
+  Get.put(BatteryHistoryService(server), permanent: true);
+  setHealthAlertTapHandler(openHealthAlert);
   final lowBattery = LocalLowBatteryNotifier();
   await lowBattery.initialize();
   final batteryReminder = StrapBatteryReminderService(
-    apiConfig,
+    server,
     episodes: BatteryReminderStorage(settings),
     notifier: lowBattery,
   );
@@ -290,18 +320,18 @@ Future<void> main() async {
       observedAt: DateTime.now(),
     );
   });
-  Get.put(StrapFirmwareService(apiConfig), permanent: true);
-  Get.put(WearSegmentsService(apiConfig), permanent: true);
-  Get.put(ActivitiesService(apiConfig), permanent: true);
-  Get.put(MetricSeriesService(apiConfig), permanent: true);
-  Get.put(YourNormalService(apiConfig), permanent: true);
-  Get.put(EnergyService(apiConfig), permanent: true);
-  Get.put(StepsService(apiConfig), permanent: true);
-  Get.put(WeekSummaryService(apiConfig), permanent: true);
-  Get.put(NotesService(apiConfig), permanent: true);
-  Get.put(NudgesService(apiConfig), permanent: true);
-  Get.put(CheckInsService(apiConfig), permanent: true);
-  Get.put(RecoveryTimeService(apiConfig), permanent: true);
+  Get.put(StrapFirmwareService(server), permanent: true);
+  Get.put(WearSegmentsService(server), permanent: true);
+  Get.put(ActivitiesService(server), permanent: true);
+  Get.put(MetricSeriesService(server), permanent: true);
+  Get.put(YourNormalService(server), permanent: true);
+  Get.put(EnergyService(server), permanent: true);
+  Get.put(StepsService(server), permanent: true);
+  Get.put(WeekSummaryService(server), permanent: true);
+  Get.put(NotesService(server), permanent: true);
+  Get.put(NudgesService(server), permanent: true);
+  Get.put(CheckInsService(server), permanent: true);
+  Get.put(RecoveryTimeService(server), permanent: true);
   Get.put(
     RecoveryTimeSummaryService(
       recoveryTime: Get.find<RecoveryTimeService>(),
@@ -309,17 +339,16 @@ Future<void> main() async {
     ),
     permanent: true,
   );
-  Get.put(GoalsService(apiConfig), permanent: true);
-  Get.put(RewardsService(apiConfig), permanent: true);
-  Get.put(ReleaseService(apiConfig), permanent: true);
-  Get.put(AppUpdateCapabilitiesService(apiConfig), permanent: true);
-  Get.put(ExportService(apiConfig), permanent: true);
-  Get.put(FeedbackService(apiConfig), permanent: true);
-  Get.put(ImportService(apiConfig), permanent: true);
-  Get.put(BackupCapabilitiesService(apiConfig), permanent: true);
-  Get.put(WorkoutPlansService(apiConfig), permanent: true);
-  Get.put(ZeppSignInService(apiConfig), permanent: true);
-  Get.put(HealthMetricsService(apiConfig), permanent: true);
+  Get.put(GoalsService(server), permanent: true);
+  Get.put(RewardsService(server), permanent: true);
+  Get.put(ReleaseService(server), permanent: true);
+  Get.put(AppUpdateCapabilitiesService(server), permanent: true);
+  Get.put(ExportService(server), permanent: true);
+  Get.put(FeedbackService(server), permanent: true);
+  Get.put(ImportService(server), permanent: true);
+  Get.put(BackupCapabilitiesService(server), permanent: true);
+  Get.put(ZeppSignInService(server), permanent: true);
+  Get.put(HealthMetricsService(server), permanent: true);
   Get.put(
     AllMetricsService(
       dailyMetrics: Get.find<DailyMetricsService>(),
@@ -349,9 +378,9 @@ Future<void> main() async {
     ),
     permanent: true,
   );
-  Get.put(WorkoutSessionService(apiConfig), permanent: true);
+  Get.put(WorkoutSessionService(server), permanent: true);
   final profileService = Get.put(
-    ProfileService(apiConfig, phone: userProfile),
+    ProfileService(server, phone: userProfile),
     permanent: true,
   );
   final hrZones = Get.put(
@@ -375,16 +404,43 @@ Future<void> main() async {
     ),
     permanent: true,
   );
+  Get.put(
+    StrapProfileService(band: band, profile: profileService, store: settings),
+    permanent: true,
+  );
+  final strapWorkout = Get.put(
+    StrapWorkoutService(
+      band: band,
+      store: settings,
+      recording: recorder.recording,
+    ),
+    permanent: true,
+  );
   // A workout the app was killed in the middle of comes back, and workouts
   // the server never got are sent again.
-  unawaited(recorder.restore());
-  // A profile saved in setup before the server was reachable never reached
-  // it; send the phone copy once per start.
+  unawaited(recorder.restore().whenComplete(strapWorkout.endOrphans));
+  // An edit the server never accepted is sent again, as is the phone copy to
+  // a server that has no profile.
   unawaited(profileService.uploadPhoneProfile());
+  ever(Get.find<ConnectivityState>().offline, (offline) {
+    if (!offline) unawaited(profileService.uploadPhoneProfile());
+  });
   Get.put(userProfile, permanent: true);
   Get.put(await AppVersionService().init(), permanent: true);
   Get.put(SportHistoryStorage(settings), permanent: true);
-  Get.put(WorkoutSetupStorage(settings), permanent: true);
+  final workoutSetups = Get.put(
+    WorkoutSetupStorage(settings),
+    permanent: true,
+  );
+  Get.put(
+    WorkoutHrBuzzService(
+      band: band,
+      live: Get.find<LiveHrService>().state,
+      recording: recorder.recording,
+      setups: workoutSetups,
+    ),
+    permanent: true,
+  );
   Get.put(WindDownReminderStorage(settings), permanent: true);
   Get.put(BackupSettingsStorage(settings), permanent: true);
   Get.put(WakeBuzzStorage(settings), permanent: true);
@@ -421,8 +477,29 @@ Future<void> main() async {
   );
   unawaited(windDown.start());
 
+  ever(server.status, (status) {
+    if (status != ServerStatus.signedIn) return _openSignIn();
+    unawaited(profileService.uploadPhoneProfile());
+    unawaited(displayPrefs.refresh());
+    unawaited(recorder.retryPending());
+    if (syncOrchestrator.hasPendingUpload) {
+      unawaited(syncOrchestrator.retryLastUpload());
+    }
+  });
   runApp(const HeliolyticsApp());
+  if (server.status.value == ServerStatus.signedOut) _openSignIn();
+  unawaited(
+    openNotificationThatStartedTheApp(FlutterLocalNotificationsPlugin()),
+  );
 }
+
+/// Opens the sign-in page over what is on screen; Back leaves it and the app
+/// keeps working with saved data.
+void _openSignIn() => WidgetsBinding.instance.addPostFrameCallback((_) {
+  if (Get.find<SetupStateService>().onboardingDone.value) {
+    unawaited(Get.toNamed<void>(Routes.server));
+  }
+});
 
 /// The Hive box that keeps the last good reply for every API GET. A box that
 /// cannot open leaves the cache empty, so reads go to the network as before.
@@ -474,7 +551,7 @@ GetMaterialApp buildApp({required ThemeMode themeMode, Widget? home}) {
       textHeightBehavior: const TextHeightBehavior(
         leadingDistribution: TextLeadingDistribution.even,
       ),
-      child: child!,
+      child: TdTapScope(child: child!),
     ),
     theme: themes.light,
     darkTheme: themes.dark,
@@ -492,43 +569,4 @@ class HeliolyticsApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return Obx(() => buildApp(themeMode: Get.find<ThemeService>().mode.value));
   }
-}
-
-/// The Cloud API origin and phone key this build was made with, or null when
-/// [url] or [key] is missing or invalid. A build without them cannot call the
-/// server, so main shows [MissingConfigApp] instead.
-ApiConfig? apiConfigOrNull({
-  required String url,
-  required String key,
-  required bool demo,
-}) {
-  if (demo && url.isEmpty) return ApiConfig.demo();
-  try {
-    return ApiConfig.parse(url, key);
-  } on Exception {
-    return null;
-  }
-}
-
-/// What [MissingConfigApp] says.
-const String missingConfigMessage =
-    'Missing config.json: set API_URL and API_KEY';
-
-/// The app a build without a usable `config.json` runs: one screen with the
-/// fix.
-class MissingConfigApp extends StatelessWidget {
-  const MissingConfigApp({super.key});
-
-  @override
-  Widget build(BuildContext context) => buildApp(
-    themeMode: ThemeMode.system,
-    home: const DayTone(
-      state: TdDayState.on,
-      child: TdScreen(
-        child: Center(
-          child: TdHandNote(missingConfigMessage, size: TdHandNoteSize.h2),
-        ),
-      ),
-    ),
-  );
 }

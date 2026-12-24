@@ -10,6 +10,11 @@ import 'package:heliolytics/modules/diagnostics/controllers/diagnostics_controll
 
 /// The words and figures the Diagnostics page draws, per OpenPencil state.
 abstract final class DiagnosticsCopy {
+  static const String pillConnecting = 'Connecting…';
+  static const String pillBuzzing = 'Buzzing…';
+  static const String pillStop = 'Stop';
+  static const String pillFindFailed = 'Find failed, retry';
+  static const String pillPatternFailed = 'Pattern failed, retry';
   static const String title = 'Diagnostics';
   static const String retry = 'Retry';
 
@@ -106,7 +111,9 @@ abstract final class DiagnosticsCopy {
   static String sessionLine(DiagnosticsController controller) {
     final minutes = controller.minutesSinceSync;
     final tail = controller.macTail;
-    if (minutes == null && tail == null) return sessionHint;
+    if (!controller.linked || (minutes == null && tail == null)) {
+      return sessionHint;
+    }
     final bits = <String>[
       if (minutes != null) 'Synced ${minutes}m ago',
       if (tail != null) '..$tail',

@@ -12,14 +12,15 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/core/day_key.dart';
-import 'package:heliolytics/data/models/api_config.dart';
 import 'package:heliolytics/data/services/api/api_endpoint_policy.dart';
 import 'package:heliolytics/data/services/health/activities_service.dart';
 import 'package:heliolytics/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/data/services/health/sleep_service.dart';
 
+import '../support/test_server.dart';
+
 const _url = String.fromEnvironment('HELIOLYTICS_TEST_API_URL');
-const _apiKey = String.fromEnvironment('HELIOLYTICS_TEST_API_KEY');
+const _token = String.fromEnvironment('HELIOLYTICS_TEST_TOKEN');
 const _seedFrom = String.fromEnvironment('HELIOLYTICS_TEST_SEED_FROM');
 const _seedTo = String.fromEnvironment('HELIOLYTICS_TEST_SEED_TO');
 
@@ -31,7 +32,7 @@ void main() {
   }
 
   const policy = ApiEndpointPolicy.development;
-  final config = ApiConfig.parse(_url, _apiKey);
+  final config = testServer(url: _url, token: _token);
   final dio = Dio(BaseOptions(validateStatus: (_) => true));
   final dailyMetrics = DailyMetricsService(config, dio: dio, policy: policy);
   final sleep = SleepService(config, dio: dio, policy: policy);
@@ -102,7 +103,7 @@ String? _prerequisiteError() {
   if (!loopback.contains(uri.host)) {
     return 'The local backend suite runs only against a loopback API URL.';
   }
-  if (_apiKey.isEmpty) return 'HELIOLYTICS_TEST_API_KEY is required.';
+  if (_token.isEmpty) return 'HELIOLYTICS_TEST_TOKEN is required.';
   return null;
 }
 

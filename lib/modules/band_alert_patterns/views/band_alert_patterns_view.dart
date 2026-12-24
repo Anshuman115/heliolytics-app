@@ -1,17 +1,24 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
+import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_back_bar.dart';
 import 'package:heliolytics/core/widgets/components/td_button.dart';
 import 'package:heliolytics/core/widgets/components/td_card.dart';
+import 'package:heliolytics/core/widgets/components/td_discard_scope.dart';
 import 'package:heliolytics/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/core/widgets/components/td_legend.dart';
+import 'package:heliolytics/core/widgets/components/td_load_failed.dart';
 import 'package:heliolytics/core/widgets/components/td_pill.dart';
+import 'package:heliolytics/core/widgets/components/td_skeleton.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/components/td_toast.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/core/widgets/td_screen.dart';
@@ -26,31 +33,62 @@ class BandAlertPatternsView extends GetView<BandAlertPatternsController> {
   @override
   Widget build(BuildContext context) {
     return Obx(() {
+      final status = controller.status.value;
       final state = controller.pageState;
+      final ready = status == LoadStatus.ready;
       final off =
-          state == PatternPageState.invalid ||
-          state == PatternPageState.testError;
-      return DayTone(
-        state: off ? TdDayState.off : TdDayState.on,
-        child: TdScreen(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: TdSize.sp10,
-            children: [
-              TdBackBar(
-                title:
-                    controller.packageLabel ??
-                    BandAlertPatternsCopy.title(controller.slot),
-              ),
-              _Hero(controller: controller, state: state),
-              _TimelineCard(controller: controller, state: state),
-              _PairsCard(controller: controller, state: state),
-              if (off) _Strip(controller: controller, state: state),
-              const Spacer(),
-              _Actions(controller: controller, state: state),
-              if (state == PatternPageState.saved) const _SavedToast(),
-              _Note(controller: controller, state: state),
-            ],
+          ready &&
+          (state == PatternPageState.invalid ||
+              state == PatternPageState.testError);
+      return TdDiscardScope(
+        dirty: controller.dirty,
+        child: DayTone(
+          state: off ? TdDayState.off : TdDayState.on,
+          child: TdScreen(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: TdSize.sp10,
+              children: [
+                Builder(
+                  builder: (context) => TdBackBar(
+                    title:
+                        controller.packageLabel ??
+                        BandAlertPatternsCopy.title(controller.slot),
+                    onBack: () => TdDiscardScope.leave(context),
+                  ),
+                ),
+                if (status == LoadStatus.loading)
+                  const TdSkeleton(
+                    width: double.infinity,
+                    height: 160,
+                    radius: TdSize.rLg,
+                  )
+                else if (status == LoadStatus.failed)
+                  TdLoadFailed(
+                    caption: BandAlertPatternsCopy.failedCaption,
+                    title: BandAlertPatternsCopy.failedTitle,
+                    message: BandAlertPatternsCopy.failedMessage,
+                    tryAgainLabel: BandAlertPatternsCopy.retry,
+                    onTryAgain: () => unawaited(controller.load()),
+                  )
+                else ...[
+                  _Hero(controller: controller, state: state),
+                  _TimelineCard(controller: controller, state: state),
+                  _PairsCard(controller: controller, state: state),
+                  if (off) _Strip(controller: controller, state: state),
+                  const Spacer(),
+                  _Actions(controller: controller, state: state),
+                  if (state == PatternPageState.saved) const _SavedToast(),
+                  if (controller.saveFailed.value)
+                    const TdToast(
+                      icon: TdIcons.triangleAlert,
+                      label: BandAlertPatternsCopy.toastSaveFailed,
+                      size: TdToastSize.card,
+                    ),
+                  _Note(controller: controller, state: state),
+                ],
+              ],
+            ),
           ),
         ),
       );
@@ -160,12 +198,15 @@ class _Hero extends StatelessWidget {
             ],
           ),
           Text(
-            BandAlertPatternsCopy.heroSub(
-              state,
-              controller.slot,
-              controller.pairCount,
-              totalMs,
-            ),
+            (state == PatternPageState.testError
+                    ? controller.testError.value
+                    : null) ??
+                BandAlertPatternsCopy.heroSub(
+                  state,
+                  controller.slot,
+                  controller.pairCount,
+                  totalMs,
+                ),
             style: TextStyle(
               fontFamily: TdFont.fontSans,
               fontSize: TdSize.fsLabel,
@@ -426,8 +467,7 @@ class _PairsCard extends StatelessWidget {
           ),
           for (var i = 0; i < controller.pairCount; i++)
             _PairRow(controller: controller, index: i),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          TdTap(
             onTap: dimmed ? null : controller.addPair,
             child: Container(
               height: 32,
@@ -506,8 +546,8 @@ class _PairRow extends StatelessWidget {
             label: BandAlertPatternsCopy.off,
           ),
         ),
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
+        TdTap(
+          label: BandAlertPatternsCopy.removeStep,
           onTap: () => controller.removePair(index),
           child: Container(
             width: 24,
@@ -669,7 +709,8 @@ class _Strip extends StatelessWidget {
             child: Text(
               invalid
                   ? BandAlertPatternsCopy.stripRangeOnly
-                  : BandAlertPatternsCopy.stripNoReply,
+                  : controller.testError.value ??
+                        BandAlertPatternsCopy.stripNoReply,
               style: TextStyle(
                 fontFamily: TdFont.fontSans,
                 fontSize: TdSize.fsSm,

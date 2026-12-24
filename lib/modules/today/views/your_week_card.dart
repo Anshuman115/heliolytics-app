@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/data/models/week_summary.dart';
 import 'package:heliolytics/modules/today/controllers/your_week_controller.dart';
 import 'package:heliolytics/modules/today/views/today_parts.dart';
@@ -95,8 +96,7 @@ class YourWeekCard extends StatelessWidget {
     );
     final tap = onOpen;
     if (tap == null) return card;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: tap,
       child: card,
     );

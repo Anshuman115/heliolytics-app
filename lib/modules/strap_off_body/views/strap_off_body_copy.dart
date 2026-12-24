@@ -2,6 +2,13 @@
 
 /// The words the Off-body reminder page puts around its numbers.
 abstract final class StrapOffBodyCopy {
+  static const String connecting = 'Connecting…';
+  static const String retry = 'Try again';
+  static const String busyTitle = 'Strap is busy';
+  static const String busySub = 'Read the switch again in a moment.';
+  static const String failedCaption = 'OFF-BODY';
+  static const String failedTitle = 'Not loaded';
+  static const String failedMessage = "The reminder didn't load.";
   static const String title = 'Off-body reminder';
   static const String howItWorks = 'HOW IT HAPPENS';
   static const String stepWatch = 'Strap leaves wrist';

@@ -44,7 +44,7 @@ void main() {
     controller.state.value = SetupPermissionState.ask;
     await _pump(tester, controller);
 
-    expect(find.text('STEP 4 OF 6'), findsOneWidget);
+    expect(find.text('STEP 5 OF 7'), findsOneWidget);
     expect(find.text('Allow'), findsNWidgets(2));
     expect(find.text('nearby scan'), findsOneWidget);
     expect(find.text('Android will ask once.'), findsOneWidget);

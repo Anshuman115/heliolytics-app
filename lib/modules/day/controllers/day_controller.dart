@@ -27,6 +27,8 @@ import 'package:heliolytics/data/services/health/sleep_service.dart';
 import 'package:heliolytics/data/services/health/trends_service.dart';
 import 'package:heliolytics/data/services/profile/profile_service.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
+import 'package:heliolytics/data/services/sync/sync_orchestrator_service.dart';
+import 'package:heliolytics/data/services/sync/sync_run.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
 /// The Day states OpenPencil draws.
@@ -87,6 +89,7 @@ class DayController extends GetxController {
     required NotesService notes,
     required SleepService sleep,
     required TrendsService trends,
+    required SyncOrchestratorService sync,
     DateTime Function()? now,
   }) : _metrics = metrics,
        _activities = activities,
@@ -96,6 +99,7 @@ class DayController extends GetxController {
        _notes = notes,
        _sleep = sleep,
        _trends = trends,
+       _sync = sync,
        _now = now ?? DateTime.now;
 
   /// The ranges the weekly load card offers: W, M and 6M.
@@ -120,10 +124,12 @@ class DayController extends GetxController {
   final NotesService _notes;
   final SleepService _sleep;
   final TrendsService _trends;
+  final SyncOrchestratorService _sync;
   final DateTime Function() _now;
 
   StreamSubscription<String>? _sleepChanges;
   StreamSubscription<String>? _activityChanges;
+  Worker? _syncEnded;
   int _periodRequest = 0;
   int _loadRequest = 0;
   int _refreshRequest = 0;
@@ -176,14 +182,60 @@ class DayController extends GetxController {
       if (dayKey != this.dayKey) return;
       unawaited(refreshActivities());
     });
+    _syncEnded = ever<SyncRunSnapshot>(_sync.run, _onSyncRun);
     unawaited(load());
   }
 
   @override
   void onClose() {
+    _syncEnded?.dispose();
+    // A read that lands after the page closes writes nothing.
+    _loadRequest++;
+    _refreshRequest++;
     unawaited(_sleepChanges?.cancel());
     unawaited(_activityChanges?.cancel());
     super.onClose();
+  }
+
+  /// An accepted upload can have changed this day. A page already drawn is
+  /// read again in place; any other starts its load over.
+  void _onSyncRun(SyncRunSnapshot run) {
+    if (run.outcome is! SyncAccepted) return;
+    unawaited(status.value == LoadStatus.ready ? _reloadShown() : load());
+  }
+
+  /// Reads everything an upload can change while the page stays drawn. A
+  /// failed read keeps what is shown.
+  Future<void> _reloadShown() async {
+    // Drops the note of the load this one replaces.
+    final request = ++_loadRequest;
+    final refresh = refreshActivities();
+    final heartRate = _readPart(() => _series.fetchHeartRateForDay(dayKey));
+    final battery = _readBattery();
+    final notes = _readNotes();
+    await refresh;
+    final samples = await heartRate;
+    final percent = await battery;
+    final notesValue = await notes;
+    if (request != _loadRequest) return;
+    final served = samples.value;
+    if (served == null) {
+      AppLogger.instance.log(
+        'Day heart rate reload failed',
+        tag: 'day',
+        error: samples.error,
+      );
+    } else {
+      _applyHeartRate(served);
+    }
+    if (percent != null) batteryPercent.value = percent;
+    if (notesValue != null) dayNotes.value = notesValue;
+  }
+
+  void _applyHeartRate(List<HeartRateSample> heartRate) {
+    _daySamples = heartRate;
+    _zones = computeHrZones(heartRate);
+    hrMissing.value = heartRate.isEmpty;
   }
 
   /// Loads the day, its history, heart rate, activities, suggestions and
@@ -231,9 +283,7 @@ class DayController extends GetxController {
           [...activityList]..sort((a, b) => a.startedAt.compareTo(b.startedAt)),
         );
       }
-      _daySamples = heartRate;
-      _zones = computeHrZones(heartRate);
-      hrMissing.value = heartRate.isEmpty;
+      _applyHeartRate(heartRate);
       status.value = LoadStatus.ready;
     } catch (_) {
       if (request != _loadRequest) return;
@@ -288,6 +338,8 @@ class DayController extends GetxController {
           request == _refreshRequest &&
           _periodRequest == periodRequest &&
           period.value == currentPeriod) {
+        // A range selection still in flight holds older numbers.
+        _periodRequest++;
         periodTrend.value = summary.value as MetricTrendSummary;
         periodStatus.value = LoadStatus.ready;
       }
@@ -472,6 +524,9 @@ class DayController extends GetxController {
       to: _rangeDay.format(dayKeyToDate(points.last.toDayKey)),
     );
   }
+
+  /// The day the comparison bars end on, as "23 Dec".
+  String get barsEndText => _rangeDay.format(dayKeyToDate(dayKey));
 
   /// The first letter of each weekly bar's weekday, oldest first.
   List<String> get weeklyDayInitials => [

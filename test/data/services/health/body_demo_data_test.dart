@@ -9,7 +9,7 @@ import 'package:heliolytics/data/services/api/fixture_store.dart';
 import 'package:heliolytics/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/data/services/health/your_normal_service.dart';
 import '../../../support/memory_asset_bundle.dart';
-import '../../../support/test_api_config.dart';
+import '../../../support/test_server.dart';
 
 const _assets = [
   'assets/fixtures/demo/metrics-hr.json',
@@ -43,12 +43,12 @@ void main() {
 }
 
 MetricSeriesService _series() =>
-    MetricSeriesService(testApiConfig, dio: _dio())
+    MetricSeriesService(testServer(), dio: _dio())
       ..demo = true
       ..fixtures = _fixtures();
 
 YourNormalService _yourNormal() =>
-    YourNormalService(testApiConfig, dio: _dio())
+    YourNormalService(testServer(), dio: _dio())
       ..demo = true
       ..fixtures = _fixtures();
 

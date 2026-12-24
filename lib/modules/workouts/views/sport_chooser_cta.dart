@@ -1,5 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -42,7 +44,7 @@ class SportChooserCta extends StatelessWidget {
           return TdButton(
             label: SportChooserCopy.start(target.name),
             icon: TdIcons.play,
-            onPressed: () => _openReady(target),
+            onPressed: () => openReady(target),
           );
         }
       }
@@ -64,13 +66,16 @@ class SportChooserCta extends StatelessWidget {
       return TdButton(
         label: label,
         icon: icon,
-        onPressed: () => _openReady(sport ?? controller.startSport),
+        onPressed: () => openReady(sport ?? controller.startSport),
       );
     });
   }
+}
 
-  void _openReady(Sport sport) => Get.toNamed<void>(
+/// Opens the Ready page of [sport].
+void openReady(Sport sport) => unawaited(
+  Get.toNamed<void>(
     Routes.workoutReady,
     parameters: {Routes.sportParam: sport.id},
-  );
-}
+  ),
+);

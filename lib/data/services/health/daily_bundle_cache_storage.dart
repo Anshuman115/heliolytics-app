@@ -53,9 +53,8 @@ class DailyBundleCacheStorage {
     return Hive.box<String>(cachedDaysBoxName);
   }
 
-  /// Binds the box to [account], the API origin plus key fingerprint. A
-  /// different account or server clears every saved day first, so a rebuilt
-  /// app never shows the earlier account's data.
+  /// Binds the box to [account], the server's ID. A different server clears
+  /// every saved day first, so its data never mixes with the earlier one's.
   Future<void> bindAccount(String account) async {
     final box = _box;
     if (box == null) return;

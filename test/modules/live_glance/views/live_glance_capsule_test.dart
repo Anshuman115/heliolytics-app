@@ -1,4 +1,5 @@
 // ignore_for_file: deprecated_member_use
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -66,10 +67,7 @@ void main() {
 
     expect(fixture.controller.state, LiveGlanceState.recording);
     expect(find.text('Run \u00b7 24:36'), findsOneWidget);
-    expect(
-      find.text('5:42 /km \u00b7 152 bpm \u00b7 3.7 km to go'),
-      findsOneWidget,
-    );
+    expect(find.text('5:42 /km \u00b7 152 bpm'), findsOneWidget);
     expect(find.bySemanticsLabel(LiveGlanceCopy.pause), findsOneWidget);
 
     await tester.tap(find.bySemanticsLabel(LiveGlanceCopy.pause));
@@ -118,21 +116,7 @@ void main() {
     verify(() => fixture.recorder.stopAtStill()).called(1);
   });
 
-  testWidgets('a distance goal fills the goal bar while recording', (
-    tester,
-  ) async {
-    final fixture = LiveGlanceFixture.create(recording: glanceRecording());
-    await _pump(tester, fixture);
-
-    final bar = find.descendant(
-      of: find.byType(FractionallySizedBox),
-      matching: find.byType(ColoredBox),
-    );
-    expect(fixture.controller.progress, closeTo(4320 / 8000, 0.0001));
-    expect(bar, findsOneWidget);
-  });
-
-  testWidgets('a modes session drops pace and kilometres', (tester) async {
+  testWidgets('a modes session drops pace', (tester) async {
     final fixture = LiveGlanceFixture.create(
       recording: glanceRecording(
         sportId: 'strength',
@@ -145,7 +129,7 @@ void main() {
 
     expect(find.text('Strength \u00b7 24:36'), findsOneWidget);
     expect(find.text('152 bpm'), findsOneWidget);
-    expect(find.byType(FractionallySizedBox), findsNothing);
+    expect(find.textContaining('/km'), findsNothing);
   });
 
   testWidgets('a failed end shows the row and retries the same workout', (
@@ -166,7 +150,6 @@ void main() {
       now: () => now,
     );
     final liveHr = live_support.MockLiveHrService();
-    final setupStorage = live_support.MockWorkoutSetupStorage();
     final band = live_support.MockBandSessionService();
     when(() => liveHr.state).thenReturn(
       Rx<LiveHrState>(
@@ -176,15 +159,12 @@ void main() {
     when(() => liveHr.startMonitoring()).thenAnswer((_) async {});
     when(() => liveHr.stopMonitoring()).thenAnswer((_) async {});
     when(() => band.savedBattery()).thenAnswer((_) async => 84);
-    when(() => setupStorage.read(any())).thenAnswer((_) async => null);
 
     final started = await recorder.start('run');
     final clientId = started.clientId;
-    await recorder.lap();
     final controller = LiveGlanceController(
       recorder: recorder,
       liveHr: liveHr,
-      setupStorage: setupStorage,
       band: band,
       now: () => now,
     );
@@ -263,6 +243,25 @@ void main() {
     expect(logged.last.name, contains('sport=run'));
     expect(find.text('live'), findsOneWidget);
     fixture.dispose();
+  });
+
+  testWidgets('Retry shows it is sending, then that it did not send', (
+    tester,
+  ) async {
+    final fixture = LiveGlanceFixture.create(recording: null);
+    fixture.answers.notSaved.value = true;
+    final sent = Completer<void>();
+    when(() => fixture.recorder.retryUpload()).thenAnswer((_) => sent.future);
+    await _pump(tester, fixture);
+
+    await tester.tap(find.text(LiveGlanceCopy.retry));
+    await tester.pump();
+    await tester.tap(find.text(LiveGlanceCopy.sending));
+    sent.complete();
+    await tester.pumpAndSettle();
+
+    expect(find.text(LiveGlanceCopy.stillNotSaved), findsOneWidget);
+    verify(() => fixture.recorder.retryUpload()).called(1);
   });
 }
 

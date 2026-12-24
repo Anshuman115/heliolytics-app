@@ -5,16 +5,13 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:heliolytics/data/models/api_config.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/api/read_requests.dart';
 import 'package:heliolytics/data/services/health/notes_service.dart';
 
+import '../../../support/test_server.dart';
+
 const String _baseUrl = 'https://example.test';
-const String _apiKey =
-    'phone.000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
-const String _otherKey =
-    'phone.ff0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
 const String _day = '2026-11-30';
 const String _path = NotesService.path;
 
@@ -54,7 +51,7 @@ class _RecordingAdapter implements HttpClientAdapter {
         ? bodyFor?.call(index) ?? {'value': index}
         : {
             'error': {
-              'code': status == 401 ? 'unauthorized' : 'failed',
+              'code': 'failed',
               'message': 'no',
             },
           };
@@ -74,8 +71,10 @@ Future<void> _waitFor(_RecordingAdapter adapter, int count) async {
   }
 }
 
-NotesService _service(Dio dio, {String url = _baseUrl, String key = _apiKey}) =>
-    NotesService(ApiConfig.parse(url, key), dio: dio);
+NotesService _service(Dio dio, {String serverId = 'server-a'}) => NotesService(
+  testServer(url: _baseUrl, serverId: serverId),
+  dio: dio,
+);
 
 void main() {
   late _RecordingAdapter adapter;
@@ -160,27 +159,25 @@ void main() {
     await Future.wait([first, second, third]);
   });
 
-  test('another account or server never shares a read', () async {
+  test('another server never shares a read', () async {
     adapter.hold = true;
 
     final sameAccount = _service(dio);
-    final otherAccount = _service(dio, key: _otherKey);
-    final otherServer = _service(dio, url: 'https://other.test');
+    final otherServer = _service(dio, serverId: 'server-b');
 
     final reads = [
       sameAccount.getJsonObject(_path, query: {'date': _day}),
-      otherAccount.getJsonObject(_path, query: {'date': _day}),
       otherServer.getJsonObject(_path, query: {'date': _day}),
     ];
-    await _waitFor(adapter, 3);
+    await _waitFor(adapter, 2);
 
-    expect(adapter.requests, hasLength(3));
+    expect(adapter.requests, hasLength(2));
     adapter.releaseAll();
     await Future.wait(reads);
   });
 
-  test('a refused key is never kept for the next read', () async {
-    adapter.statusFor = (index) => index == 0 ? 401 : 200;
+  test('a failure is never kept for the next read', () async {
+    adapter.statusFor = (index) => index == 0 ? 500 : 200;
     final service = _service(dio);
 
     await expectLater(
@@ -189,7 +186,7 @@ void main() {
         isA<ApiException>().having(
           (error) => error.type,
           'type',
-          ApiFailureType.unauthorized,
+          ApiFailureType.serverError,
         ),
       ),
     );

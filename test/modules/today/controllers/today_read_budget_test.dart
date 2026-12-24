@@ -7,7 +7,6 @@ import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/core/day_key.dart';
-import 'package:heliolytics/data/models/api_config.dart';
 import 'package:heliolytics/data/models/strap_battery_status.dart';
 import 'package:heliolytics/data/models/trend_summaries.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
@@ -40,10 +39,9 @@ import 'package:heliolytics/modules/today/controllers/today_controller.dart';
 
 import '../../../support/memory_settings.dart';
 import '../today_test_support.dart';
+import '../../../support/test_server.dart';
 
 const String _baseUrl = 'https://example.test';
-const String _apiKey =
-    'phone.000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
 
 class MockAuth extends Mock implements AuthKeyStorage {}
 
@@ -168,7 +166,7 @@ class _HttpTodayFixture {
     _adapter = adapter;
     final dio = Dio(BaseOptions(validateStatus: (_) => true))
       ..httpClientAdapter = adapter;
-    final config = ApiConfig.parse(_baseUrl, _apiKey);
+    final config = testServer(url: _baseUrl);
     metrics = DailyMetricsService(config, dio: dio);
     sleep = SleepService(config, dio: dio);
     activities = ActivitiesService(config, dio: dio);
@@ -184,7 +182,9 @@ class _HttpTodayFixture {
       activities: activities,
     );
     checkIns = CheckInsService(config, dio: dio);
-    profile = ProfileService(config, phone: MockUserProfileStorage(), dio: dio);
+    final phone = MockUserProfileStorage();
+    when(() => phone.readOwed()).thenReturn(const {});
+    profile = ProfileService(config, phone: phone, dio: dio);
 
     when(() => auth.readBattery()).thenAnswer((_) async => 84);
     when(() => sync.lastSyncDone).thenReturn(Rxn<DateTime>(fixedNow()));
@@ -227,6 +227,7 @@ class _HttpTodayFixture {
   final MockBand band = MockBand();
   final MockSync sync = MockSync();
   final MockRecorder recorder = MockRecorder();
+  final MockDetection detection = MockDetection();
   final MockReminder reminder = MockReminder();
   final ConnectivityState connectivity = ConnectivityState();
 
@@ -250,6 +251,7 @@ class _HttpTodayFixture {
     reminder: reminder,
     layout: TodayLayoutStorage(testSettings),
     recorder: recorder,
+    detection: detection,
     dayKey: TodayDayKeyService(now: fixedNow),
     profile: profile,
     checkIns: checkIns,

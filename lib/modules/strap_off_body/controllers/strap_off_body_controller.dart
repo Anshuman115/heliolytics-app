@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:get/get.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/ist_time.dart';
@@ -9,6 +10,7 @@ import 'package:heliolytics/data/models/strap_off_body_reminder.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/notifications/notification_permission.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
+import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/data/services/strap/off_body/strap_off_body_service.dart';
 import 'package:heliolytics/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/core/sync/manual_sync_prompt.dart';
@@ -29,7 +31,14 @@ class StrapOffBodyController extends GetxController {
     required NotificationPermission notifications,
     required BandSessionService band,
     required SyncOrchestratorService sync,
+    Future<bool> Function()? notificationsBlocked,
+    Future<void> Function()? openSettings,
   }) : _offBody = offBody,
+       _blocked =
+           notificationsBlocked ??
+           (() async =>
+               !await Permission.notification.shouldShowRequestRationale),
+       _openSettings = openSettings ?? openAppSettings,
        _notifications = notifications,
        _band = band,
        _sync = sync;
@@ -40,6 +49,10 @@ class StrapOffBodyController extends GetxController {
   final NotificationPermission _notifications;
   final BandSessionService _band;
   final SyncOrchestratorService _sync;
+
+  /// After a refused request, true when Android will not ask again.
+  final Future<bool> Function() _blocked;
+  final Future<void> Function() _openSettings;
 
   /// The setting read; null until it reads.
   final Rxn<StrapOffBodyReminder> reminder = Rxn<StrapOffBodyReminder>();
@@ -125,6 +138,15 @@ class StrapOffBodyController extends GetxController {
     return StrapOffBodyPageState.on;
   }
 
+  /// True when the strap could not report its switch because another task
+  /// holds the link, so the page offers another read instead of calling the
+  /// switch unsupported.
+  bool get strapBusy =>
+      strapConnected &&
+      reminder.value != null &&
+      reminder.value!.buzz == null &&
+      _band.snapshot.value.activeOp != BandSessionOp.none;
+
   /// Whether the strap buzzes when it leaves the wrist; null before the read.
   bool? get buzz => reminder.value?.buzz;
 
@@ -184,6 +206,9 @@ class StrapOffBodyController extends GetxController {
   Future<void> allowNotifications() async {
     try {
       await _notifications.request();
+      if (!await _notifications.isGranted() && await _blocked()) {
+        await _openSettings();
+      }
     } catch (error) {
       AppLogger.instance.log(
         'Off-body allow failed',

@@ -5,18 +5,16 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 
-/// The ten Top bar layouts OpenPencil draws.
+/// The Top bar layouts.
 enum TopBarKind {
   tab,
-  today,
   trends,
   trendsEntries,
-  todayBell,
   dayStart,
   eveningPlan,
   todayEdit,
-  todayBellEdit,
   youSettings,
 }
 
@@ -33,10 +31,11 @@ class TdTopBar extends StatelessWidget {
     this.statusMuted = false,
     this.statusDotColor,
     this.statusColor,
-    this.onBell,
+    this.statusIcon,
+    this.statusIconColor,
+    this.onToday,
     this.onStart,
     this.onPlan,
-    this.onTag,
     this.onEdit,
     this.onSettings,
     this.onRecaps,
@@ -70,10 +69,19 @@ class TdTopBar extends StatelessWidget {
   /// battery edges. Null keeps it `ink`.
   final Color? statusColor;
 
-  final VoidCallback? onBell;
+  /// Replaces the sync dot, e.g. the battery beside the strap's level.
+  final IconData? statusIcon;
+
+  /// Overrides the status icon's colour alone; null follows the text.
+  final Color? statusIconColor;
+
+  /// Draws the Today pill before the status; set only on another day.
+  final VoidCallback? onToday;
+
+  /// Draws the Start pill before the status. [TopBarKind.dayStart] always
+  /// draws it; the other kinds only with this set.
   final VoidCallback? onStart;
   final VoidCallback? onPlan;
-  final VoidCallback? onTag;
   final VoidCallback? onEdit;
   final VoidCallback? onSettings;
   final VoidCallback? onRecaps;
@@ -87,16 +95,28 @@ class TdTopBar extends StatelessWidget {
   static const double _iconSize = 16;
   static const double _dotSize = 8;
 
+  /// The most the text grows on a bar with a Start pill, so the title and the
+  /// pills still share a 360 dp row.
+  static const double _maxTextScale = 1.2;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return Padding(
+    final bar = Padding(
       padding: const EdgeInsets.fromLTRB(TdSize.sp6, TdSize.sp4, TdSize.sp6, 0),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         crossAxisAlignment: CrossAxisAlignment.center,
-        children: [_titleGroup(colors), _rightGroup(colors)],
+        children: [
+          _titleGroup(colors),
+          Flexible(child: _rightGroup(colors)),
+        ],
       ),
+    );
+    if (onStart == null) return bar;
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: _maxTextScale,
+      child: bar,
     );
   }
 
@@ -118,6 +138,7 @@ class TdTopBar extends StatelessWidget {
       _tap(
         previous,
         Icon(TdIcons.chevronLeft, size: _dayArrowSize, color: colors.mut),
+        label: 'Previous day',
       ),
       text,
       _tap(
@@ -127,21 +148,22 @@ class TdTopBar extends StatelessWidget {
           size: _dayArrowSize,
           color: onNextDay == null ? colors.dim : colors.mut,
         ),
+        label: 'Next day',
       ),
     ], TdSize.sp6);
   }
 
   Widget _rightGroup(TdColors colors) {
-    final status = _statusLine(colors);
+    final status = Flexible(child: _statusLine(colors));
     return switch (kind) {
-      TopBarKind.tab => status,
-      TopBarKind.today => _row([
-        _tap(onBell, Icon(TdIcons.bell, size: 17, color: colors.ink)),
+      TopBarKind.tab => _row([
+        if (onToday != null) _todayPill(colors),
+        if (onStart != null) _startPill(colors),
         status,
-      ], TdSize.sp12),
+      ], TdSize.sp10),
       TopBarKind.trends => _row([
         status,
-        _tap(onInfo, Icon(TdIcons.info, size: _iconSize, color: colors.mut)),
+        if (onInfo != null) _info(colors),
       ], TdSize.sp6),
       // Every entry of this kind is drawn only with its callback, so the bar
       // never shows an icon that does nothing.
@@ -150,6 +172,7 @@ class TdTopBar extends StatelessWidget {
           _entry(
             colors,
             icon: TdIcons.calendarDays,
+            label: 'Recaps',
             size: 30,
             radius: TdSize.rPill,
             onTap: onRecaps,
@@ -158,50 +181,29 @@ class TdTopBar extends StatelessWidget {
           _entry(
             colors,
             icon: TdIcons.layoutGrid,
+            label: 'All metrics',
             size: 30,
             radius: TdSize.rPill,
             onTap: onBoard,
           ),
         status,
-        if (onInfo != null)
-          _tap(onInfo, Icon(TdIcons.info, size: _iconSize, color: colors.mut)),
+        if (onInfo != null) _info(colors),
         if (onTagInsights != null)
           _entry(
             colors,
             icon: TdIcons.tags,
+            label: 'Tag insights',
             size: 28,
             radius: TdSize.rTile,
             onTap: onTagInsights,
           ),
       ], TdSize.sp6),
-      TopBarKind.todayBell => _row([
-        _entry(
-          colors,
-          icon: TdIcons.bell,
-          size: 32,
-          radius: TdSize.rXl,
-          onTap: onBell,
-        ),
-        status,
-      ], TdSize.sp6),
       TopBarKind.dayStart => _row([
-        _pill(
-          colors,
-          label: 'Start',
-          fill: colors.ac,
-          color: colors.onac,
-          onTap: onStart,
-        ),
+        _startPill(colors),
         status,
       ], TdSize.sp6),
       TopBarKind.eveningPlan => _row([
-        _entry(
-          colors,
-          icon: TdIcons.bell,
-          size: 32,
-          radius: TdSize.rXl,
-          onTap: onBell,
-        ),
+        if (onStart != null) _startPill(colors),
         status,
         _pill(
           colors,
@@ -212,37 +214,8 @@ class TdTopBar extends StatelessWidget {
         ),
       ], TdSize.sp6),
       TopBarKind.todayEdit => _row([
-        _entry(
-          colors,
-          icon: TdIcons.bell,
-          size: 32,
-          radius: TdSize.rXl,
-          onTap: onBell,
-        ),
-        status,
-        _pill(
-          colors,
-          label: '+ tag',
-          fill: colors.well,
-          color: colors.ink,
-          onTap: onTag,
-        ),
-        _pill(
-          colors,
-          label: 'Edit',
-          fill: colors.well,
-          color: colors.ink,
-          onTap: onEdit,
-        ),
-      ], TdSize.sp6),
-      TopBarKind.todayBellEdit => _row([
-        _entry(
-          colors,
-          icon: TdIcons.bell,
-          size: 32,
-          radius: TdSize.rXl,
-          onTap: onBell,
-        ),
+        if (onToday != null) _todayPill(colors),
+        if (onStart != null) _startPill(colors),
         status,
         _pill(
           colors,
@@ -256,6 +229,7 @@ class TdTopBar extends StatelessWidget {
         _entry(
           colors,
           icon: TdIcons.settings,
+          label: 'Settings',
           size: 32,
           radius: TdSize.rXl,
           onTap: onSettings,
@@ -265,16 +239,40 @@ class TdTopBar extends StatelessWidget {
     };
   }
 
-  /// The sync dot and its label; a tap when the page gives the chip one.
+  Widget _startPill(TdColors colors) => _pill(
+    colors,
+    label: 'Start',
+    fill: colors.ac,
+    color: colors.onac,
+    onTap: onStart,
+  );
+
+  Widget _todayPill(TdColors colors) => _pill(
+    colors,
+    label: 'Today',
+    fill: colors.well,
+    color: colors.ink,
+    onTap: onToday,
+  );
+
+  /// The sync dot or icon and its label; a tap when the page gives the chip
+  /// one.
   Widget _statusLine(TdColors colors) {
-    final line = _row([_dot(colors), _statusText(colors)], TdSize.sp6);
+    final icon = statusIcon;
+    final line = _row([
+      if (icon == null)
+        _dot(colors)
+      else
+        Icon(
+          icon,
+          size: 18,
+          color: statusIconColor ?? statusColor ?? colors.ink,
+        ),
+      Flexible(child: _statusText(colors)),
+    ], TdSize.sp6);
     final tap = onStatus;
     if (tap == null) return line;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: tap,
-      child: line,
-    );
+    return TdTap(onTap: tap, child: line);
   }
 
   Widget _row(List<Widget> children, double gap) => Row(
@@ -295,6 +293,8 @@ class TdTopBar extends StatelessWidget {
 
   Widget _statusText(TdColors colors) => Text(
     status,
+    maxLines: 1,
+    overflow: TextOverflow.ellipsis,
     style: TextStyle(
       fontFamily: TdFont.fontSans,
       fontSize: TdSize.fsLabel,
@@ -303,9 +303,16 @@ class TdTopBar extends StatelessWidget {
     ),
   );
 
+  Widget _info(TdColors colors) => _tap(
+    onInfo,
+    Icon(TdIcons.info, size: _iconSize, color: colors.mut),
+    label: 'About this page',
+  );
+
   Widget _entry(
     TdColors colors, {
     required IconData icon,
+    required String label,
     required double size,
     required double radius,
     VoidCallback? onTap,
@@ -321,6 +328,7 @@ class TdTopBar extends StatelessWidget {
       ),
       child: Icon(icon, size: _iconSize, color: colors.ink),
     ),
+    label: label,
   );
 
   Widget _pill(
@@ -352,9 +360,6 @@ class TdTopBar extends StatelessWidget {
     ),
   );
 
-  Widget _tap(VoidCallback? onTap, Widget child) => GestureDetector(
-    behavior: HitTestBehavior.opaque,
-    onTap: onTap,
-    child: child,
-  );
+  Widget _tap(VoidCallback? onTap, Widget child, {String? label}) =>
+      TdTap(label: label, onTap: onTap, child: child);
 }

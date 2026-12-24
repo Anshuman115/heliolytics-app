@@ -269,7 +269,6 @@ void main() {
         '\u2014',
         '\u2014',
         '\u2014',
-        '\u2014',
       ]);
       expect(controller.zoneTiles, isNotEmpty);
     });
@@ -370,6 +369,22 @@ void main() {
         expect(controller.note, isNull);
       },
     );
+
+    test('a failed heart-rate read keeps the page', () async {
+      final fixture = ActivityViewFixture()..daily();
+      fixture.failHeartRate(
+        const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/metrics/hr',
+        ),
+      );
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.state, ActivityState.loaded);
+      expect(controller.samples, isEmpty);
+    });
 
     test('a detail that fails is an error', () async {
       final fixture = ActivityViewFixture();

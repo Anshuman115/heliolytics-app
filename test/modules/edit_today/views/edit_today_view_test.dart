@@ -16,6 +16,7 @@ import 'package:heliolytics/modules/today/views/today_view.dart';
 
 import '../../../core/support/component_harness.dart';
 import '../../../support/getx_test_helpers.dart';
+import 'package:heliolytics/core/widgets/td_icons.dart';
 import '../edit_today_test_support.dart';
 
 Future<void> _pump(
@@ -308,5 +309,16 @@ void main() {
     expect(controller.pageState, EditTodayPageState.thirdPinRefused);
     expect(controller.sheetOpen.value, isTrue);
     expect(find.text(EditTodayCopy.twoPinned), findsOneWidget);
+  });
+
+  testWidgets('only pinned rows draw a grip', (tester) async {
+    final screen = EditTodayScreen(
+      layout: const TodayLayout(
+        pinned: [TodayCardId.sleep, TodayCardId.load],
+      ),
+    );
+    await _pump(tester, screen);
+
+    expect(find.byIcon(TdIcons.gripVertical), findsNWidgets(2));
   });
 }

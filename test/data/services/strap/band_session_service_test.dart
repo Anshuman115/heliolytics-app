@@ -255,6 +255,110 @@ void main() {
     expect(service.snapshot.value.activeOp, BandSessionOp.bandAlerts);
   });
 
+  test('short operations share the alerts link one at a time', () async {
+    final (service, _) = await _service();
+    await service.open(BandSessionOp.bandAlerts);
+    final gate = Completer<void>();
+    final order = <String>[];
+
+    final settings = service.withLink(BandSessionOp.strapConfig, (link) async {
+      order.add('settings starts');
+      await gate.future;
+      order.add('settings ends');
+    });
+    final alarms = service.withLink(BandSessionOp.alarms, (link) async {
+      order.add('alarms');
+    });
+    await _settle();
+    expect(order, ['settings starts']);
+
+    gate.complete();
+    await Future.wait([settings, alarms]);
+
+    expect(order, ['settings starts', 'settings ends', 'alarms']);
+    expect(service.snapshot.value.activeOp, BandSessionOp.bandAlerts);
+  });
+
+  test('a sync waits for the shared operation alerts let in', () async {
+    final (service, _) = await _service();
+    final alerts = await service.open(BandSessionOp.bandAlerts);
+    final shared = await service.open(BandSessionOp.alarms);
+    alerts.release();
+
+    var syncing = false;
+    final sync = service.open(BandSessionOp.sync).then((_) => syncing = true);
+    await _settle();
+    expect(syncing, isFalse);
+
+    shared.release();
+    await sync;
+    expect(syncing, isTrue);
+  });
+
+  test('connectStrap says what holds the strap, else connects', () async {
+    final (service, session) = await _service();
+    final sync = await service.open(BandSessionOp.sync);
+
+    final busy = await service.connectStrap();
+    expect(busy?.heldBy, BandSessionOp.sync);
+    expect(busy?.failure, isNull);
+
+    sync.release();
+    expect(await service.connectStrap(), isNull);
+    expect(service.snapshot.value.isConnected, isTrue);
+    expect(service.snapshot.value.activeOp, BandSessionOp.none);
+
+    await service.disconnect();
+    session.failure = BandFailure.unreachable;
+    expect(
+      (await service.connectStrap())?.failure,
+      BandFailure.unreachable,
+    );
+  });
+
+  for (final aloneFirst in [true, false]) {
+    final order = aloneFirst ? 'live HR first' : 'alerts first';
+    test('live HR and alerts share the link, $order', () async {
+      final (service, session) = await _service();
+      final ops = [BandSessionOp.liveHr, BandSessionOp.bandAlerts];
+      final leases = {
+        for (final op in aloneFirst ? ops : ops.reversed)
+          op: await service.open(op),
+      };
+      expect(session.connects, 1);
+      expect(service.snapshot.value.activeOp, BandSessionOp.bandAlerts);
+      expect(service.snapshot.value.liveHr, isTrue);
+
+      // Short operations keep working beside live HR.
+      await service.withLink(BandSessionOp.strapConfig, (_) async {});
+
+      Matcher refusal = throwsA(
+        isA<BandUnavailable>()
+            .having((e) => e.heldBy, 'heldBy', BandSessionOp.liveHr)
+            .having((e) => e.message, 'message', 'Stop live HR before syncing'),
+      );
+      await expectLater(service.open(BandSessionOp.sync), refusal);
+
+      // Stopping one leaves the other.
+      leases[BandSessionOp.bandAlerts]!.release();
+      expect(service.snapshot.value.liveHr, isTrue);
+      expect(service.snapshot.value.isConnected, isTrue);
+      await expectLater(service.open(BandSessionOp.sync), refusal);
+
+      leases[BandSessionOp.liveHr]!.release();
+      (await service.open(BandSessionOp.sync)).release();
+    });
+  }
+
+  test('a pause keeps the link live HR is using', () async {
+    final (service, _) = await _service();
+    await service.open(BandSessionOp.liveHr);
+
+    await service.onAppPaused();
+
+    expect(service.snapshot.value.isConnected, isTrue);
+  });
+
   test('a test vibration is refused while sync holds the strap', () async {
     final (service, _) = await _service();
     await service.open(BandSessionOp.sync);
@@ -784,6 +888,295 @@ void main() {
     });
   });
 
+  group('the attempt phase clears when the attempt ends', () {
+    late _Rig rig;
+    BandConnectPhase? phase() => rig.service.connectPhase.value;
+
+    setUp(() async => rig = await _Rig.create(auto: false));
+
+    test('on success, and it stays clear when the link is lost', () async {
+      final opened = rig.service.open(BandSessionOp.sync);
+      await _settle();
+      expect(phase(), BandConnectPhase.connecting);
+
+      rig.links.single.result.complete(null);
+      (await opened).release();
+      expect(phase(), isNull);
+
+      rig.links.single.lostCompleter.complete();
+      await _settle();
+      expect(rig.service.snapshot.value.failure, BandFailure.linkLost);
+      expect(phase(), isNull);
+    });
+
+    test('on failure', () async {
+      final opened = expectLater(
+        rig.service.open(BandSessionOp.sync),
+        throwsA(isA<BandUnavailable>()),
+      );
+      await _settle();
+      rig.links[0].result.complete(BandFailure.unreachable);
+      await _settle();
+      expect(phase(), BandConnectPhase.retrying);
+      rig.links[1].result.complete(BandFailure.unreachable);
+      await opened;
+      expect(phase(), isNull);
+    });
+
+    test('at once on a disconnect', () async {
+      final opened = expectLater(
+        rig.service.open(BandSessionOp.sync),
+        throwsA(isA<BandUnavailable>()),
+      );
+      await _settle();
+      final disconnected = rig.service.disconnect();
+      expect(phase(), isNull);
+
+      rig.links.single.result.complete(null);
+      await disconnected;
+      await opened;
+      expect(phase(), isNull);
+    });
+  });
+
+  test('a stale attempt does not clear the phase of a newer one', () async {
+    final (service, session) = await _service();
+    final firstGate = session.gate = Completer<void>();
+    final first = service.onAppResumed();
+    await _settle();
+    await service.disconnect();
+
+    final secondGate = session.gate = Completer<void>();
+    final second = service.onAppResumed();
+    await _settle();
+    expect(session.connects, 2);
+    session.onPhase!(BandConnectPhase.authenticating);
+
+    firstGate.complete();
+    await first;
+    await _settle();
+    expect(service.connectPhase.value, BandConnectPhase.authenticating);
+
+    secondGate.complete();
+    await second;
+    expect(service.connectPhase.value, isNull);
+  });
+
+  group('waitForStrap (real transport, fake links)', () {
+    late _Rig rig;
+    late List<String> log;
+    bool? ended;
+
+    BandSessionSnapshot state() => rig.service.snapshot.value;
+
+    Future<void> startWait() async {
+      unawaited(
+        rig.service.waitForStrap(log.add).then((back) => ended = back),
+      );
+      await _settle();
+    }
+
+    /// The strap comes back for the newest link; [failure] ends its setup.
+    Future<void> strapReturns([BandFailure? failure]) async {
+      rig.links.last
+        ..comeInRange()
+        ..result.complete(failure);
+      await _settle();
+      await _settle();
+    }
+
+    setUp(() async {
+      rig = await _Rig.create(auto: false);
+      log = [];
+      ended = null;
+    });
+
+    test('shows no attempt until the strap is back, then connects', () async {
+      await startWait();
+      expect(rig.links.single.lowPower, isTrue);
+      expect(state().isConnecting, isFalse);
+      expect(rig.service.connectPhase.value, isNull);
+
+      rig.links.single.comeInRange();
+      await _settle();
+      expect(state().isConnecting, isTrue);
+      expect(rig.service.connectPhase.value, BandConnectPhase.connecting);
+
+      rig.links.single.result.complete(null);
+      await _settle();
+      await _settle();
+      expect(ended, isTrue);
+      expect(state().isConnected, isTrue);
+      expect(rig.service.connectPhase.value, isNull);
+      expect(rig.links, hasLength(1));
+      expect(log.first, 'strap wait started');
+      expect(log, contains('strap handshake ok'));
+      expect(log, contains(startsWith('strap returned after')));
+      expect(log.last, contains('in total'));
+    });
+
+    test('an operation takes the strap; the wait ends after it', () async {
+      await startWait();
+      final opened = rig.service.open(BandSessionOp.sync);
+      await _settle();
+      expect(rig.links.first.disconnects, greaterThan(0));
+      expect(rig.links, hasLength(2));
+      expect(rig.links.last.lowPower, isFalse);
+
+      rig.links.last.result.complete(null);
+      final lease = await opened;
+      await _settle();
+      expect(ended, isNull);
+
+      lease.release();
+      await _settle();
+      expect(ended, isTrue);
+      expect(rig.links, hasLength(2));
+      expect(rig.probe.maxLive, 1);
+    });
+
+    test('an operation that finds no strap leaves the wait on', () async {
+      await startWait();
+      final opened = expectLater(
+        rig.service.open(BandSessionOp.sync),
+        throwsA(isA<BandUnavailable>()),
+      );
+      await _settle();
+      rig.links[1].result.complete(BandFailure.unreachable);
+      await _settle();
+      rig.links[2].result.complete(BandFailure.unreachable);
+      await opened;
+      await _settle();
+
+      expect(rig.links, hasLength(4));
+      expect(rig.links.last.lowPower, isTrue);
+      expect(ended, isNull);
+      expect(rig.probe.maxLive, 1);
+    });
+
+    test('a failed handshake is retried once, then holds until a resume '
+        'connects', () async {
+      await startWait();
+      await strapReturns(BandFailure.protocol);
+      expect(rig.links, hasLength(2));
+      await strapReturns(BandFailure.protocol);
+      for (var i = 0; i < 20; i++) {
+        await _settle();
+      }
+      expect(rig.links, hasLength(2));
+      expect(rig.probe.live, 0);
+      expect(state().failure, BandFailure.protocol);
+      expect(rig.service.connectPhase.value, isNull);
+      expect(ended, isNull);
+
+      final resumed = rig.service.onAppResumed();
+      await _settle();
+      expect(rig.links, hasLength(3));
+      expect(rig.links.last.lowPower, isFalse);
+      rig.links.last.result.complete(null);
+      await resumed;
+      await _settle();
+      expect(ended, isTrue);
+    });
+
+    test('a sync whose handshake fails in range does not re-arm', () async {
+      await startWait();
+      final opened = expectLater(
+        rig.service.open(BandSessionOp.sync),
+        throwsA(isA<BandUnavailable>()),
+      );
+      for (var i = 1; i <= 2; i++) {
+        await _settle();
+        rig.links[i]
+          ..strapAnswered = true
+          ..result.complete(BandFailure.protocol);
+      }
+      await opened;
+      await _settle();
+      expect(rig.links, hasLength(3));
+      expect(ended, isNull);
+    });
+
+    test('a rejected key ends it', () async {
+      await startWait();
+      await strapReturns(BandFailure.keyRejected);
+      expect(ended, isFalse);
+      expect(rig.links, hasLength(1));
+      expect(rig.service.automaticConnectBlocked, isTrue);
+      expect(rig.service.canWaitForStrap, isFalse);
+    });
+
+    test('pause keeps it, and stopping it ends the connect', () async {
+      await startWait();
+      await rig.service.onAppPaused();
+      expect(rig.probe.live, 1);
+      expect(ended, isNull);
+
+      await rig.service.stopWaitingForStrap();
+      await _settle();
+      expect(ended, isFalse);
+      expect(rig.probe.live, 0);
+      expect(rig.links, hasLength(1));
+    });
+
+    test('an owner disconnect ends it until the next connect', () async {
+      await startWait();
+      await rig.service.disconnect();
+      await _settle();
+      expect(ended, isFalse);
+      expect(rig.probe.live, 0);
+      expect(rig.links, hasLength(1));
+      expect(await rig.service.waitForStrap(log.add), isFalse);
+    });
+
+    test('closing the service ends it', () async {
+      await startWait();
+      rig.service.onDelete();
+      await _settle();
+      expect(ended, isFalse);
+      expect(rig.probe.live, 0);
+      expect(rig.radio.listeners, 0);
+    });
+
+    test('Bluetooth off drops the connect; on arms it once', () async {
+      await startWait();
+      rig.radio.emit(BandRadioState.off);
+      await _settle();
+      expect(rig.probe.live, 0);
+
+      rig.radio
+        ..emit(BandRadioState.ready)
+        ..emit(BandRadioState.ready);
+      await _settle();
+      expect(rig.links, hasLength(2));
+      expect(rig.links.last.lowPower, isTrue);
+      expect(ended, isNull);
+    });
+
+    test('Bluetooth already off is waited for', () async {
+      rig.radio.state = BandRadioState.off;
+      await startWait();
+      expect(rig.links, isEmpty);
+      rig.radio.emit(BandRadioState.ready);
+      await _settle();
+      expect(rig.links.single.lowPower, isTrue);
+    });
+
+    test('a discovery window has the air to itself', () async {
+      await startWait();
+      final window = rig.service.startScan(window: const Duration(seconds: 15));
+      await _settle();
+      expect(rig.probe.live, 0);
+      expect(rig.links, hasLength(1));
+
+      rig.scanner.closeWindow();
+      await window;
+      await _settle();
+      expect(rig.links, hasLength(2));
+      expect(rig.links.last.lowPower, isTrue);
+    });
+  });
+
   group('forget', () {
     test('disconnects, forgets the saved strap, then reports the pairing '
         'change', () async {
@@ -982,6 +1375,16 @@ class _RigLink extends BandLink {
   String? mac;
   int disconnects = 0;
   bool _live = false;
+  bool lowPower = false;
+  final _inRange = Completer<void>();
+
+  @override
+  bool strapAnswered = false;
+
+  void comeInRange() {
+    strapAnswered = true;
+    _inRange.complete();
+  }
 
   @override
   bool get isCommsReady => rig.ready && _live;
@@ -1001,6 +1404,14 @@ class _RigLink extends BandLink {
       rig.probe.maxLive = rig.probe.live;
     }
     if (rig.auto) result.complete(null);
+    lowPower = onInRange != null;
+    return lowPower ? _whenInRange() : result.future;
+  }
+
+  Future<BandFailure?> _whenInRange() async {
+    await Future.any([_inRange.future, lost]);
+    if (lostCompleter.isCompleted) return BandFailure.interrupted;
+    onInRange!();
     return result.future;
   }
 
@@ -1028,6 +1439,8 @@ class _Rig {
   late final BandSession session;
   late final BandSessionService service;
   late final AuthKeyStorage auth;
+  final radio = FakeBandRadio();
+  final scanner = FakeBandScanner();
 
   static Future<_Rig> create({bool auto = true, bool ready = true}) async {
     final rig = _Rig._(auto, ready);
@@ -1045,9 +1458,9 @@ class _Rig {
     rig.service = BandSessionService(
       session: rig.session,
       auth: rig.auth,
-      radio: FakeBandRadio(),
-    scanner: FakeBandScanner(),
-      );
+      radio: rig.radio,
+      scanner: rig.scanner,
+    );
     return rig;
   }
 }

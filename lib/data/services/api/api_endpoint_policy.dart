@@ -10,7 +10,7 @@ class ApiEndpointException implements Exception {
   String toString() => message;
 }
 
-/// Validates the Settings API origin and resolves the exact signed URI.
+/// Validates the server origin and resolves the exact request URI.
 /// Plain HTTP is limited to loopback development hosts and is always refused
 /// in release builds.
 class ApiEndpointPolicy {
@@ -43,36 +43,38 @@ class ApiEndpointPolicy {
   Uri parseOrigin(String raw) {
     final value = raw.trim();
     if (value.isEmpty) {
-      throw const ApiEndpointException('Set API_URL in config.json.');
+      throw const ApiEndpointException('Enter your server URL.');
     }
     final uri = Uri.tryParse(value);
     if (uri == null || !uri.hasScheme) {
-      throw const ApiEndpointException('Enter a valid API URL.');
+      throw const ApiEndpointException('Enter a valid server URL.');
     }
     if (uri.userInfo.isNotEmpty) {
       throw const ApiEndpointException(
-        'The API URL must not contain credentials.',
+        'The server URL must not contain credentials.',
       );
     }
     if (uri.hasQuery) {
-      throw const ApiEndpointException('The API URL must not contain a query.');
+      throw const ApiEndpointException(
+        'The server URL must not contain a query.',
+      );
     }
     if (uri.hasFragment) {
       throw const ApiEndpointException(
-        'The API URL must not contain a fragment.',
+        'The server URL must not contain a fragment.',
       );
     }
     if (uri.host.isEmpty) {
-      throw const ApiEndpointException('The API URL needs a host name.');
+      throw const ApiEndpointException('The server URL needs a host name.');
     }
     final scheme = uri.scheme.toLowerCase();
     if (scheme != 'https' && scheme != 'http') {
-      throw const ApiEndpointException('The API URL must start with https://.');
+      throw const ApiEndpointException(
+        'The server URL must start with https://.',
+      );
     }
     if (uri.path.isNotEmpty && uri.path != '/') {
-      throw const ApiEndpointException(
-        'The API URL must be an origin without a path.',
-      );
+      throw const ApiEndpointException('The server URL must not have a path.');
     }
     if (scheme == 'http') _requirePlainHttpAllowed(uri.host);
     return Uri(
@@ -105,7 +107,7 @@ class ApiEndpointPolicy {
 
   void _requirePlainHttpAllowed(String host) {
     if (!_mayUsePlainHttp) {
-      throw const ApiEndpointException('The API URL must use https://.');
+      throw const ApiEndpointException('The server URL must use https://.');
     }
     if (!_localHosts.contains(host)) {
       throw const ApiEndpointException(

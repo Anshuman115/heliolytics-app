@@ -7,15 +7,14 @@ import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_card.dart';
 import 'package:heliolytics/core/widgets/components/td_hand_note.dart';
 
-/// The live hero card: the state caption, the number with its unit, and the
-/// caption under it with the hand note beside it.
+/// The live hero card: the state caption, the number, and the caption under
+/// it with the hand note beside it.
 class LiveModesHero extends StatelessWidget {
   const LiveModesHero({
     super.key,
     required this.caption,
     required this.value,
     this.chip,
-    this.unit,
     this.foot,
     this.note,
   });
@@ -23,7 +22,6 @@ class LiveModesHero extends StatelessWidget {
   final String caption;
   final String value;
   final Widget? chip;
-  final String? unit;
   final String? foot;
   final String? note;
 
@@ -66,44 +64,25 @@ class LiveModesHero extends StatelessWidget {
           ),
           SizedBox(
             height: 86,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              spacing: TdSize.sp6,
-              children: [
-                Flexible(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.bottomLeft,
-                    child: Text(
-                      value,
-                      maxLines: 1,
-                      softWrap: false,
-                      style: TextStyle(
-                        fontFamily: TdFont.fontSans,
-                        fontSize: TdSize.fsHero,
-                        fontWeight: TdWeight.fwBold,
-                        color: colors.ink,
-                        letterSpacing: -5,
-                        height: 0.9,
-                      ),
-                    ),
+            child: Align(
+              alignment: Alignment.bottomLeft,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.bottomLeft,
+                child: Text(
+                  value,
+                  maxLines: 1,
+                  softWrap: false,
+                  style: TextStyle(
+                    fontFamily: TdFont.fontSans,
+                    fontSize: TdSize.fsHero,
+                    fontWeight: TdWeight.fwBold,
+                    color: colors.ink,
+                    letterSpacing: -5,
+                    height: 0.9,
                   ),
                 ),
-                if (unit != null)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: TdSize.sp8),
-                    child: Text(
-                      unit!,
-                      style: TextStyle(
-                        fontFamily: TdFont.fontSans,
-                        fontSize: TdSize.fsLabel,
-                        fontWeight: TdWeight.fwBold,
-                        color: colors.mut,
-                        height: 17 / TdSize.fsLabel,
-                      ),
-                    ),
-                  ),
-              ],
+              ),
             ),
           ),
           SizedBox(

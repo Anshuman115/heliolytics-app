@@ -1,6 +1,9 @@
 // ignore_for_file: deprecated_member_use
 
-
+import 'package:heliolytics/routes/app_routes.dart';
+import 'package:heliolytics/core/theme/td_theme.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:get/get.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -192,4 +195,35 @@ void main() {
       expect(find.text(Vo2MaxCopy.caption), findsNothing);
     });
   }
+
+  testWidgets('coming back from the profile reads the estimate again', (
+    tester,
+  ) async {
+    final fixture = Vo2MaxFixture.needsProfile();
+    fixture.put();
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 760);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: tdTheme(TdMode.light, TdDayState.on),
+        home: const Vo2MaxView(),
+        getPages: [
+          GetPage<void>(
+            name: Routes.profileEdit,
+            page: () => const Text('profile'),
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    clearInteractions(fixture.health);
+
+    await tester.tap(find.text(Vo2MaxCopy.profile).first);
+    await tester.pumpAndSettle();
+    Get.back<void>();
+    await tester.pumpAndSettle();
+
+    verify(() => fixture.health.fetchVo2Max(any())).called(1);
+  });
 }

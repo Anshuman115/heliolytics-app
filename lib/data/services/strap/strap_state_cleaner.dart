@@ -3,7 +3,9 @@ import 'package:heliolytics/data/services/storage/sync_clocks_storage.dart';
 import 'package:heliolytics/data/services/storage/sync_kinds_storage.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/data/services/strap/battery/strap_battery_reminder_service.dart';
+import 'package:heliolytics/data/services/strap/health_events/strap_health_event_service.dart';
 import 'package:heliolytics/data/services/strap/off_body/strap_off_body_service.dart';
+import 'package:heliolytics/data/services/strap/workout/strap_detection_service.dart';
 
 /// Removes what the phone kept about one strap, for Forget.
 ///
@@ -20,17 +22,23 @@ class StrapStateCleaner {
     required SyncClocksStorage clocks,
     required StrapBatteryReminderService Function() battery,
     required StrapOffBodyService Function() offBody,
+    required StrapDetectionService Function() detection,
+    required StrapHealthEventService Function() healthEvents,
   }) : _auth = auth,
        _kinds = kinds,
        _clocks = clocks,
        _battery = battery,
-       _offBody = offBody;
+       _offBody = offBody,
+       _detection = detection,
+       _healthEvents = healthEvents;
 
   final AuthKeyStorage _auth;
   final SyncKindsStorage _kinds;
   final SyncClocksStorage _clocks;
   final StrapBatteryReminderService Function() _battery;
   final StrapOffBodyService Function() _offBody;
+  final StrapDetectionService Function() _detection;
+  final StrapHealthEventService Function() _healthEvents;
 
   /// Clears the state of the strap at [mac] (null when none is saved).
   Future<void> clear(String? mac) async {
@@ -39,7 +47,11 @@ class StrapStateCleaner {
       _log('battery episode cleared');
       await _offBody().forgetStrap(mac);
       _log('wear transitions cleared');
+      await _healthEvents().forgetStrap(mac);
+      _log('health events cleared');
     }
+    await _detection().forgetStrap();
+    _log('workout detection settings cleared');
     await _kinds.clear();
     _log('per-kind sync storage cleared');
     await _clocks.clear();

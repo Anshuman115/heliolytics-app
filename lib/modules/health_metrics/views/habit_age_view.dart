@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/td_sheet_scope.dart';
 import 'package:heliolytics/core/widgets/td_screen.dart';
 import 'package:heliolytics/modules/health_metrics/controllers/habit_age_controller.dart';
 import 'package:heliolytics/modules/health_metrics/views/habit_age_info_sheet.dart';
@@ -20,26 +21,30 @@ class HabitAgeView extends GetView<HabitAgeController> {
     return Obx(() {
       final state = controller.pageState;
       // The sheets sit outside TdScreen's Scaffold: the Material gives their text the theme's style instead of the debug underline.
-      return Material(
-        type: MaterialType.transparency,
-        child: Stack(
-          children: [
-            TdScreen(
-              top: Padding(
-                padding: const EdgeInsets.only(top: TdSize.sp18),
-                child: HabitAgeBackBar(onInfo: controller.openInfo),
+      return TdSheetScope(
+        open: controller.infoOpen.value,
+        onClose: controller.closeInfo,
+        child: Material(
+          type: MaterialType.transparency,
+          child: Stack(
+            children: [
+              TdScreen(
+                top: Padding(
+                  padding: const EdgeInsets.only(top: TdSize.sp18),
+                  child: HabitAgeBackBar(onInfo: controller.openInfo),
+                ),
+                padding: const EdgeInsets.fromLTRB(
+                  TdSize.sp16,
+                  TdSize.sp10,
+                  TdSize.sp16,
+                  TdSize.sp16,
+                ),
+                child: _page(state),
               ),
-              padding: const EdgeInsets.fromLTRB(
-                TdSize.sp16,
-                TdSize.sp10,
-                TdSize.sp16,
-                TdSize.sp16,
-              ),
-              child: _page(state),
-            ),
-            if (controller.infoOpen.value)
-              HabitAgeInfoSheet(onClose: controller.closeInfo),
-          ],
+              if (controller.infoOpen.value)
+                HabitAgeInfoSheet(onClose: controller.closeInfo),
+            ],
+          ),
         ),
       );
     });
@@ -70,5 +75,9 @@ class HabitAgeView extends GetView<HabitAgeController> {
     ),
   };
 
-  void _openProfile() => Get.toNamed<void>(Routes.profileEdit);
+  /// Reads the page again once the profile page closes.
+  Future<void> _openProfile() async {
+    await Get.toNamed<void>(Routes.profileEdit);
+    await controller.load();
+  }
 }

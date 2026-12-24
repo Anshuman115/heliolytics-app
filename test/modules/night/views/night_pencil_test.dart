@@ -170,22 +170,10 @@ void main() {
     expect(find.text('deleted stub'), findsOneWidget);
   });
 
-  testWidgets('a night without a session leaves the pencil inert', (
-    tester,
-  ) async {
+  testWidgets('a night without a session draws neither entry', (tester) async {
     await _pump(tester, NightFixture.good());
 
-    await tester.tap(find.byIcon(TdIcons.pencil));
-    await tester.pumpAndSettle();
-
-    expect(find.textContaining('adjust'), findsNothing);
-    expect(find.byType(NightView), findsOneWidget);
-  });
-
-  testWidgets('a night without a session hides the trash', (tester) async {
-    await _pump(tester, NightFixture.good());
-
-    expect(find.byIcon(TdIcons.pencil), findsOneWidget);
+    expect(find.byIcon(TdIcons.pencil), findsNothing);
     expect(find.byIcon(TdIcons.trash2), findsNothing);
   });
 }

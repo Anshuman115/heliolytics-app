@@ -32,15 +32,21 @@ class PreferencesRowsCard extends StatelessWidget {
       ),
       child: Column(
         children: [
-          TdAreaRow(
-            icon: TdIcons.palette,
-            label: PreferencesCopy.appearance,
-            value: loading ? null : _appearanceValue,
-            loading: loading,
-            skeletonWidth: 120,
-            first: true,
-            onTap: loading ? null : () => Get.toNamed<void>(Routes.appearance),
-          ),
+          Obx(() {
+            // Read before the loading check, so the Obx always follows it.
+            final value = _appearanceValue;
+            return TdAreaRow(
+              icon: TdIcons.palette,
+              label: PreferencesCopy.appearance,
+              value: loading ? null : value,
+              loading: loading,
+              skeletonWidth: 120,
+              first: true,
+              onTap: loading
+                  ? null
+                  : () => Get.toNamed<void>(Routes.appearance),
+            );
+          }),
           TdAreaRow(
             icon: TdIcons.userRound,
             label: PreferencesCopy.profileExtras,

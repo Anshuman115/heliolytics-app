@@ -31,6 +31,8 @@ class YouProfileHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     final empty = controller.profileEmpty;
+    // A name not read yet is neither empty nor offered to be added.
+    final loading = controller.profileLoading;
     return TdCard(
       padding: const EdgeInsets.symmetric(
         horizontal: TdSize.sp16,
@@ -42,55 +44,60 @@ class YouProfileHero extends StatelessWidget {
         children: [
           _Avatar(name: empty ? null : controller.name),
           Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: TdSize.sp2,
-              children: [
-                Text(
-                  empty
-                      ? YouCopy.profileFallback
-                      : YouCopy.shortName(controller.name!),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsValue,
-                    fontWeight: TdWeight.fwBold,
-                    height: TdSize.sp24 / TdSize.fsValue,
-                    color: colors.bg,
-                  ),
-                ),
-                Text(
-                  empty
-                      ? YouCopy.addDetails
-                      : YouCopy.identity(
-                          age: controller.age,
-                          heightCm: controller.heightCm,
-                          weightKg: controller.weightKg,
+            child: loading
+                ? const _LoadingName()
+                : Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: TdSize.sp2,
+                    children: [
+                      // A name a little too long shrinks instead of losing its end.
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          empty
+                              ? YouCopy.profileFallback
+                              : YouCopy.shortName(controller.name!),
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontFamily: TdFont.fontSans,
+                            fontSize: TdSize.fsValue,
+                            fontWeight: TdWeight.fwBold,
+                            height: TdSize.sp24 / TdSize.fsValue,
+                            color: colors.bg,
+                          ),
                         ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsCaption,
-                    fontWeight: TdWeight.fwRegular,
-                    height: TdSize.sp14 / TdSize.fsCaption,
-                    color: colors.mut,
+                      ),
+                      Text(
+                        empty
+                            ? YouCopy.addDetails
+                            : YouCopy.identity(
+                                age: controller.age,
+                                heightCm: controller.heightCm,
+                                weightKg: controller.weightKg,
+                              ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: TdFont.fontSans,
+                          fontSize: TdSize.fsCaption,
+                          fontWeight: TdWeight.fwRegular,
+                          height: TdSize.sp14 / TdSize.fsCaption,
+                          color: colors.mut,
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ],
-            ),
           ),
           if (!empty) _TodayScores(controller: controller),
-          if (empty)
+          if (empty && !loading)
             TdPill(
               label: YouCopy.add,
               icon: TdIcons.plus,
               size: PillSize.action,
               onTap: () => _openProfileEdit(controller),
             )
-          else
+          else if (!loading)
             _EditButton(onTap: () => _openProfileEdit(controller)),
         ],
       ),
@@ -99,6 +106,20 @@ class YouProfileHero extends StatelessWidget {
 }
 
 /// The 46 px circle: the name's initials, or a question mark with no name.
+class _LoadingName extends StatelessWidget {
+  const _LoadingName();
+
+  @override
+  Widget build(BuildContext context) => const Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: TdSize.sp6,
+    children: [
+      TdSkeleton(width: 120, height: TdSize.sp16, tone: SkeletonTone.muted),
+      TdSkeleton(width: 80, height: TdSize.sp10, tone: SkeletonTone.muted),
+    ],
+  );
+}
+
 class _Avatar extends StatelessWidget {
   const _Avatar({required this.name});
 
@@ -210,8 +231,8 @@ class _EditButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
+      label: YouCopy.editProfile,
       onTap: onTap,
       child: Container(
         width: YouProfileHero._editSize,

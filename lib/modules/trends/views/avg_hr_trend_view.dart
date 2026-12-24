@@ -1,9 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
-import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_card.dart';
@@ -79,7 +77,6 @@ class AvgHrTrendView extends StatelessWidget {
     caption: 'AVG HR · ${TrendsCopy.dayName(controller)}',
     value: controller.avgHrValueText,
     unit: 'bpm',
-    dateText: _dayLabel(controller.dayKey.value),
     statusWord: _chipWord(day?.chip),
   );
 
@@ -163,11 +160,6 @@ class AvgHrTrendView extends StatelessWidget {
     if (bandLow != null && bandLow < low) low = bandLow;
     if (bandHigh != null && bandHigh > high) high = bandHigh;
     return (min: low - _bottomPad, max: high + _topPad);
-  }
-
-  String _dayLabel(String dayKey) {
-    final date = DateFormat('EEE d MMM').format(dayKeyToDate(dayKey));
-    return '‹ ${date.toUpperCase()} ›';
   }
 
   String? _chipWord(AvgHrChip? chip) => switch (chip) {

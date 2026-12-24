@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/ist_time.dart';
+import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/core/utils/strap_label.dart';
 import 'package:heliolytics/data/models/strap_battery_reminder.dart';
 import 'package:heliolytics/data/models/battery_history.dart';
@@ -14,6 +15,7 @@ import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/strap/battery/battery_history_service.dart';
 import 'package:heliolytics/data/services/strap/battery/strap_battery_reminder_service.dart';
+import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/data/services/strap/strap_health_config_service.dart';
 
 /// The Battery page states OpenPencil draws.
@@ -70,7 +72,13 @@ class StrapBatteryController extends GetxController {
        _reminder = reminder,
        _now = now ?? DateTime.now {
     _subscriptions.add(_band.snapshot.listen((_) => update()));
-    _subscriptions.add(_band.batteryStatus.listen((_) => update()));
+    _subscriptions.add(
+      _band.batteryStatus.listen((live) {
+        level.value = live?.level;
+        charging.value = live?.isCharging ?? false;
+        update();
+      }),
+    );
     _loading = load();
   }
 
@@ -104,7 +112,20 @@ class StrapBatteryController extends GetxController {
   Future<void>? _inFlight;
   Future<void>? _toggleInFlight;
   Future<void>? _reminderInFlight;
+  Future<void>? _connectInFlight;
   int _generation = 0;
+
+  /// True while the history retry runs.
+  final RxBool retrying = false.obs;
+
+  /// True while a connect from a banner runs.
+  final RxBool connecting = false.obs;
+
+  /// Why the last connect from a banner failed.
+  final RxnString connectError = RxnString();
+
+  /// True after the last Snooze could not be saved.
+  final RxBool snoozeFailed = false.obs;
 
   /// Completes when the first [load] finishes; tests use it.
   Future<void> get loaded => _loading ?? Future<void>.value();
@@ -225,23 +246,19 @@ class StrapBatteryController extends GetxController {
   /// The injected clock, for the view's day grid.
   DateTime get nowForView => _now();
 
-  /// Whether the critical banner is showing; tapping Dismiss hides it.
+  /// Whether the low-battery banner was closed by Dismiss or Snooze.
   final RxBool bannerDismissed = false.obs;
 
   void dismissBanner() => bannerDismissed.value = true;
-
-  /// Starts a scan for the strap, then re-reads the level.
-  Future<void> scanStrap() async {
-    await _band.startScan(window: const Duration(seconds: 10));
-    await _readLevel();
-    update();
-  }
 
   /// The app's all-day SpO2 choice, falling back to the strap's report.
   bool get allDayChoice {
     final state = _health.state.value;
     return state.desired.allDay ?? state.config?.spo2AllDay ?? false;
   }
+
+  /// True while the strap's health settings are read or written.
+  bool get allDaySaving => _health.state.value.isBusy;
 
   /// The state OpenPencil draws. The first match wins:
   /// 1. the first load is running,
@@ -379,13 +396,16 @@ class StrapBatteryController extends GetxController {
     if (service == null || current == null) return Future<void>.value();
     final open = _reminderInFlight;
     if (open != null) return open;
+    snoozeFailed.value = false;
     final call = service
         .setSnoozed(at: _now())
         .then((value) {
           reminder.value = value;
+          bannerDismissed.value = true;
         })
         .catchError((Object _) {
           reminder.value = current;
+          snoozeFailed.value = true;
         })
         .whenComplete(() => _reminderInFlight = null);
     _reminderInFlight = call;
@@ -398,7 +418,9 @@ class StrapBatteryController extends GetxController {
     final open = _inFlight;
     if (open != null) return open;
     final generation = ++_generation;
+    retrying.value = true;
     final call = _readHistory(generation).whenComplete(() {
+      retrying.value = false;
       if (generation != _generation) return;
       _inFlight = null;
       status.value = LoadStatus.ready;
@@ -408,18 +430,35 @@ class StrapBatteryController extends GetxController {
     return call;
   }
 
-  /// Reads the strap again for the unknown state.
+  /// Connects to the strap, which reports its battery, then reads the level.
+  /// Another call while one is open returns the open one; a failure sets
+  /// [connectError].
   Future<void> readStrap() {
-    final open = _inFlight;
+    final open = _connectInFlight;
     if (open != null) return open;
-    final generation = ++_generation;
-    final call = _readLevel().whenComplete(() {
-      if (generation != _generation) return;
-      _inFlight = null;
-      update();
-    });
-    _inFlight = call;
+    final call = _connect().whenComplete(() => _connectInFlight = null);
+    _connectInFlight = call;
     return call;
+  }
+
+  Future<void> _connect() async {
+    connecting.value = true;
+    connectError.value = null;
+    try {
+      final failure = await _band.connectStrap();
+      connectError.value = failure?.message;
+      if (failure == null) await _readLevel();
+    } catch (error) {
+      AppLogger.instance.log(
+        'Battery connect failed',
+        tag: 'strap-battery',
+        error: error,
+      );
+      connectError.value = bandFailureMessage(BandFailure.unreachable);
+    } finally {
+      connecting.value = false;
+      update();
+    }
   }
 
   /// Saves and applies the all-day SpO2 choice. Another tap while one is

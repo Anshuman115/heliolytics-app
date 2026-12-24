@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:heliolytics/data/services/strap/link/strap_yielder.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/strap/capabilities/strap_advertised_types.dart';
 import 'package:heliolytics/data/services/strap/capabilities/strap_feature_bits.dart';
@@ -167,6 +168,19 @@ class _ScriptedSession extends Fake implements BandSessionService {
     } finally {
       held = false;
     }
+  }
+}
+
+class _Yielder implements StrapYielder {
+  int pauses = 0;
+
+  @override
+  bool get canYieldNow => true;
+
+  @override
+  Future<T> yieldFor<T>(Future<T> Function() op) {
+    pauses++;
+    return op();
   }
 }
 
@@ -404,6 +418,21 @@ void main() {
       expect(link.endpointListReads, 1);
     },
   );
+
+  test('pauses band alerts for the read', () async {
+    final session = _ScriptedSession(_ScriptedLink());
+    final alerts = _Yielder();
+
+    await StrapDumpService(
+      band: session,
+      alerts: alerts,
+      appVersion: () => '1.0.2+3',
+      documentsDir: () async => docs,
+      now: () => started,
+    ).run();
+
+    expect(alerts.pauses, 1);
+  });
 
   test('holds the dump lease from the first read to the zip', () async {
     late _ScriptedSession session;

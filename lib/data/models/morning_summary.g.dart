@@ -11,6 +11,7 @@ MorningSummaryPlan _$MorningSummaryPlanFromJson(Map<String, dynamic> json) =>
       bed: json['bed'] as String?,
       wake: json['wake'] as String?,
       sleepNeedMin: (json['sleepNeedMin'] as num?)?.toInt(),
+      targetMin: (json['targetMin'] as num?)?.toInt(),
     );
 
 Map<String, dynamic> _$MorningSummaryPlanToJson(MorningSummaryPlan instance) =>
@@ -18,6 +19,7 @@ Map<String, dynamic> _$MorningSummaryPlanToJson(MorningSummaryPlan instance) =>
       'bed': ?instance.bed,
       'wake': ?instance.wake,
       'sleepNeedMin': ?instance.sleepNeedMin,
+      'targetMin': ?instance.targetMin,
     };
 
 MorningSummaryActual _$MorningSummaryActualFromJson(

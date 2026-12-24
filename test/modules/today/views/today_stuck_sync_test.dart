@@ -211,7 +211,7 @@ void main() {
     await _pump(tester, fixture);
 
     expect(find.text('Not synced'), findsOneWidget);
-    expect(find.text("Couldn't sync"), findsOneWidget);
+    expect(find.text("Couldn't reach the strap"), findsOneWidget);
     expect(find.text('3h ago'), findsNothing);
     expect(find.text('Strap not connected'), findsNothing);
     expect(find.text('Retry'), findsOneWidget);

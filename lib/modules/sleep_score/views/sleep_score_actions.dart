@@ -19,35 +19,37 @@ class SleepScoreActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final id = controller.sessionId;
-    return Row(
-      spacing: TdSize.sp8,
-      children: [
-        Expanded(
-          child: TdButton(
-            label: SleepScoreCopy.adjustTimes,
-            icon: TdIcons.pencil,
-            kind: ButtonKind.secondary,
-            onPressed: id == null
-                ? null
-                : () => Get.toNamed<void>(
-                    Routes.adjustSleep(id, controller.dayKey),
-                  ),
+    return Obx(() {
+      final id = controller.sessionId;
+      return Row(
+        spacing: TdSize.sp8,
+        children: [
+          Expanded(
+            child: TdButton(
+              label: SleepScoreCopy.adjustTimes,
+              icon: TdIcons.pencil,
+              kind: ButtonKind.secondary,
+              onPressed: id == null
+                  ? null
+                  : () => Get.toNamed<void>(
+                      Routes.adjustSleep(id, controller.dayKey),
+                    ),
+            ),
           ),
-        ),
-        Expanded(
-          child: TdButton(
-            label: SleepScoreCopy.delete,
-            icon: TdIcons.trash2,
-            kind: ButtonKind.secondary,
-            onPressed: id == null
-                ? null
-                : () => Get.toNamed<void>(
-                    Routes.deleteSleep(id, controller.dayKey),
-                  ),
+          Expanded(
+            child: TdButton(
+              label: SleepScoreCopy.delete,
+              icon: TdIcons.trash2,
+              kind: ButtonKind.secondary,
+              onPressed: id == null
+                  ? null
+                  : () => Get.toNamed<void>(
+                      Routes.deleteSleep(id, controller.dayKey),
+                    ),
+            ),
           ),
-        ),
-      ],
-    );
+        ],
+      );
+    });
   }
 }

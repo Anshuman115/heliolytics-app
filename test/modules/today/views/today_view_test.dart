@@ -34,13 +34,15 @@ import 'package:heliolytics/modules/today/views/today_body_card.dart';
 import 'package:heliolytics/modules/today/views/today_check_in_card.dart';
 import 'package:heliolytics/modules/today/views/today_hero.dart';
 import 'package:heliolytics/modules/today/views/today_parts.dart';
-import 'package:heliolytics/modules/today/views/today_sleep_load.dart';
+import 'package:heliolytics/modules/today/views/today_sleep_steps.dart';
 import 'package:heliolytics/modules/today/views/today_strap_alert.dart';
 import 'package:heliolytics/modules/today/views/today_stress_card.dart';
+import 'package:heliolytics/data/models/edit_workout_request.dart';
 import 'package:heliolytics/modules/today/views/today_copy.dart';
 import 'package:heliolytics/modules/today/views/today_overlays.dart';
 import 'package:heliolytics/modules/today/views/today_view.dart';
 import 'package:heliolytics/data/services/sync/sync_kinds.dart';
+import 'package:heliolytics/data/models/sleep_day.dart';
 import 'package:heliolytics/data/services/sync/sync_run.dart';
 import 'package:heliolytics/modules/today/views/your_week_card.dart';
 import 'package:heliolytics/routes/app_routes.dart';
@@ -186,10 +188,9 @@ void main() {
     expect(find.text('86'), findsOneWidget);
     expect(find.text('7h 46m'), findsOneWidget);
     expect(find.text('22:58 \u2013 06:44'), findsOneWidget);
-    expect(find.text('LOAD'), findsOneWidget);
+    expect(find.text('STEPS'), findsOneWidget);
     expect(find.text('11,240'), findsOneWidget);
-    expect(find.text('steps'), findsOneWidget);
-    expect(find.text('12.4 TRIMP'), findsOneWidget);
+    expect(find.textContaining('TRIMP'), findsNothing);
     expect(find.text('BODY'), findsOneWidget);
     expect(find.text('All normal'), findsOneWidget);
     expect(find.text('52'), findsOneWidget);
@@ -204,6 +205,15 @@ void main() {
     expect(find.text('Walking'), findsOneWidget);
     expect(find.text('18:05 \u00b7 1.2 km'), findsOneWidget);
     expect(find.text('35m'), findsOneWidget);
+  });
+
+  testWidgets('each day dot says its day to a screen reader', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await _pump(tester, openPencilGoodMorning());
+
+    expect(find.bySemanticsLabel('Mon, Nov 30'), findsOneWidget);
+    expect(find.bySemanticsLabel('Sun, Nov 29'), findsOneWidget);
+    semantics.dispose();
   });
 
   testWidgets('a Rest day draws the off morning page', (tester) async {
@@ -255,7 +265,7 @@ void main() {
     expect(find.text('RECOVERY'), findsOneWidget);
     expect(find.text('syncing'), findsOneWidget);
     expect(find.text('SLEEP'), findsNothing);
-    expect(find.text('LOAD'), findsNothing);
+    expect(find.text('STEPS'), findsNothing);
     expect(find.text('BODY'), findsOneWidget);
     expect(find.text('Loading'), findsOneWidget);
     expect(find.text('STRESS'), findsNothing);
@@ -326,14 +336,9 @@ void main() {
       openPencilFailedToLoad()..failureType = ApiFailureType.unauthorized,
     );
 
-    expect(find.text('Refused'), findsOneWidget);
+    expect(find.text('Sign in'), findsNWidgets(2));
     expect(find.text('Offline'), findsNothing);
-    expect(
-      find.text(
-        'The server refused the phone key. Check API_KEY in config.json.',
-      ),
-      findsOneWidget,
-    );
+    expect(find.text('Sign in to your server again.'), findsOneWidget);
     expect(find.text('Check your connection.'), findsNothing);
   });
 
@@ -410,13 +415,13 @@ void main() {
     expect((dot.decoration! as BoxDecoration).color, warning);
   });
 
-  testWidgets('the wind down counts down to lights out', (tester) async {
+  testWidgets('the countdown is to the wind down', (tester) async {
     await _pump(tester, openPencilEveningWindDownSoon());
 
     expect(find.text('WIND DOWN'), findsOneWidget);
     expect(find.text('35'), findsOneWidget);
     expect(find.text('min'), findsOneWidget);
-    expect(find.text('to lights out'), findsOneWidget);
+    expect(find.text('to wind down'), findsOneWidget);
     expect(find.text('Lights out 22:45'), findsOneWidget);
     expect(find.text('wind down'), findsOneWidget);
     expect(find.text('STRESS TODAY'), findsOneWidget);
@@ -485,7 +490,7 @@ void main() {
     expect(find.text('No day data yet.'), findsOneWidget);
     expect(find.text('Plan'), findsOneWidget);
     expect(find.text('No data yet'), findsNothing);
-    expect(find.text('Sync now'), findsNothing);
+    expect(find.text('Sync now'), findsOneWidget);
   });
 
   testWidgets('the evening offline frame shows the saved plan', (tester) async {
@@ -632,7 +637,7 @@ void main() {
 
     expect(find.text('Not yet'), findsOneWidget);
     expect(find.text('Shows after you wake'), findsOneWidget);
-    expect(find.text('Not worn'), findsNothing);
+    expect(find.text('No sleep'), findsNothing);
   });
 
   testWidgets('after 05:00 with no sync since, the night is not yet', (
@@ -646,7 +651,7 @@ void main() {
     );
 
     expect(find.text('Not yet'), findsOneWidget);
-    expect(find.text('Not worn'), findsNothing);
+    expect(find.text('No sleep'), findsNothing);
   });
 
   testWidgets('a night without a session says so on the sleep card', (
@@ -655,15 +660,101 @@ void main() {
     await _pump(tester, openPencilNoSleep());
 
     expect(find.text('\u2014'), findsOneWidget);
-    expect(find.text('Not worn'), findsOneWidget);
+    expect(find.text('No sleep'), findsOneWidget);
     expect(find.text('No session'), findsOneWidget);
     expect(find.text('7h 46m'), findsNothing);
     expect(find.text('22:58 \u2013 06:44'), findsNothing);
     expect(find.text('no night'), findsOneWidget);
   });
 
+  testWidgets('a day with only a nap does not say the strap was off', (
+    tester,
+  ) async {
+    final nap = defaultSleep().main!;
+    await _pump(
+      tester,
+      openPencilNoSleep()..sleep = SleepDay(dayKey: todayKey, naps: [nap]),
+    );
+
+    expect(find.text('No night sleep'), findsOneWidget);
+    expect(find.text('No sleep'), findsNothing);
+  });
+
+  for (final (name, fixture) in [
+    ('with activities', openPencilGoodMorning),
+    ('without activities', openPencilNoActivities),
+  ]) {
+    testWidgets('Start opens the sport chooser $name at large text', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(360, 760);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      Get.put(fixture().put());
+      addTearDown(() => Get.delete<TodayController>(force: true));
+      await tester.pumpWidget(
+        GetMaterialApp(
+          getPages: [
+            GetPage<void>(
+              name: Routes.workoutSportChooser,
+              page: () => const Text('chooser'),
+            ),
+          ],
+          home: themed(TdMode.light, TdDayState.on, const TodayView()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('Start'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('chooser'), findsOneWidget);
+    });
+  }
+
+  testWidgets('a past day has no Start', (tester) async {
+    await _pump(tester, openPencilPastDay());
+
+    expect(find.text('Start'), findsNothing);
+  });
+
+  testWidgets('Start goes while a workout runs and returns when it ends', (
+    tester,
+  ) async {
+    final fixture = openPencilGoodMorning();
+    await _pump(tester, fixture);
+    expect(find.text('Start'), findsOneWidget);
+
+    fixture.recording.value = glanceRecording();
+    await tester.pumpAndSettle();
+    expect(find.text('Start'), findsNothing);
+
+    fixture.recording.value = null;
+    await tester.pumpAndSettle();
+    expect(find.text('Start'), findsOneWidget);
+  });
+
+  for (final (detection, line) in [
+    (false, 'Auto-detect is off'),
+    (null, null),
+  ]) {
+    testWidgets('an empty day says detection is $detection', (tester) async {
+      await _pump(tester, openPencilNoActivities()..autoDetect = detection);
+
+      expect(find.text('No activities'), findsOneWidget);
+      expect(
+        find.textContaining('Auto-detect'),
+        line == null ? findsNothing : findsOneWidget,
+      );
+      if (line != null) expect(find.text(line), findsOneWidget);
+    });
+  }
+
   testWidgets('a day without a workout offers to add one', (tester) async {
-    await _pump(tester, openPencilNoActivities());
+    await _pump(tester, openPencilNoActivities(), onOpenActivity: () {});
 
     expect(find.text('DAY'), findsOneWidget);
     expect(find.text('No activities'), findsOneWidget);
@@ -795,7 +886,6 @@ void main() {
 
     expect(find.text('December 2026'), findsNothing);
     expect(find.text('Future days disabled'), findsNothing);
-    expect(find.text('+ tag'), findsOneWidget);
   });
 
   testWidgets('the Bluetooth dialog closes with Later', (tester) async {
@@ -804,13 +894,11 @@ void main() {
     expect(find.text('Bluetooth is off'), findsOneWidget);
     expect(find.text('Turn on Bluetooth to sync.'), findsOneWidget);
     expect(find.text('Turn on'), findsOneWidget);
-    expect(find.text('+ tag'), findsNothing);
 
     await tester.tap(find.text('Later'));
     await tester.pumpAndSettle();
 
     expect(find.text('Bluetooth is off'), findsNothing);
-    expect(find.text('+ tag'), findsOneWidget);
   });
 
   testWidgets('the system back closes the calendar sheet', (tester) async {
@@ -822,7 +910,6 @@ void main() {
 
     expect(find.text('December 2026'), findsNothing);
     expect(find.text('Future days disabled'), findsNothing);
-    expect(find.text('+ tag'), findsOneWidget);
   });
 
   testWidgets('the system back closes the Bluetooth dialog', (tester) async {
@@ -833,7 +920,6 @@ void main() {
     await _systemBack(tester);
 
     expect(find.text('Bluetooth is off'), findsNothing);
-    expect(find.text('+ tag'), findsOneWidget);
   });
 
   testWidgets('the body card shows its own skeleton while it loads', (
@@ -971,12 +1057,12 @@ void main() {
   ) async {
     await _pumpRouted(tester, openPencilGoodMorning());
 
-    await tester.ensureVisible(find.byType(TodaySleepLoad));
+    await tester.ensureVisible(find.byType(TodaySleepSteps));
     await tester.pumpAndSettle();
     await tester.tap(
       find
           .descendant(
-            of: find.byType(TodaySleepLoad),
+            of: find.byType(TodaySleepSteps),
             matching: find.byType(Text),
           )
           .first,
@@ -986,17 +1072,17 @@ void main() {
     expect(Get.currentRoute, Routes.night(todayKey));
   });
 
-  testWidgets('the load half opens the steps page, not the night', (
+  testWidgets('the steps half opens the steps page, not the night', (
     tester,
   ) async {
     await _pumpRouted(tester, openPencilGoodMorning());
 
-    await tester.ensureVisible(find.byType(TodaySleepLoad));
+    await tester.ensureVisible(find.byType(TodaySleepSteps));
     await tester.pumpAndSettle();
     await tester.tap(
       find.descendant(
-        of: find.byType(TodaySleepLoad),
-        matching: find.text(TodayCopy.stepsUnit),
+        of: find.byType(TodaySleepSteps),
+        matching: find.text(TodayCopy.stepsCaption),
       ),
     );
     await tester.pumpAndSettle();
@@ -1022,10 +1108,10 @@ void main() {
     await _pumpRouted(tester, fixture);
 
     expect(find.text(TodayCopy.sleepDeleted), findsOneWidget);
-    expect(find.text(TodayCopy.notWorn), findsNothing);
+    expect(find.text(TodayCopy.noSleep), findsNothing);
     expect(find.text(TodayCopy.noSession), findsNothing);
 
-    await tester.ensureVisible(find.byType(TodaySleepLoad));
+    await tester.ensureVisible(find.byType(TodaySleepSteps));
     await tester.pumpAndSettle();
     await tester.tap(find.text(TodayCopy.sleepDeleted));
     await tester.pumpAndSettle();
@@ -1038,12 +1124,12 @@ void main() {
   ) async {
     await _pumpRouted(tester, openPencilNoSleep());
 
-    expect(find.text(TodayCopy.notWorn), findsOneWidget);
+    expect(find.text(TodayCopy.noSleep), findsOneWidget);
     expect(find.text(TodayCopy.sleepDeleted), findsNothing);
 
-    await tester.ensureVisible(find.byType(TodaySleepLoad));
+    await tester.ensureVisible(find.byType(TodaySleepSteps));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(TodayCopy.notWorn));
+    await tester.tap(find.text(TodayCopy.noSleep));
     await tester.pumpAndSettle();
 
     expect(Get.currentRoute, Routes.night(todayKey));
@@ -1109,11 +1195,38 @@ void main() {
     );
   });
 
+  testWidgets('pinned steps come first in the row with sleep', (tester) async {
+    await _pump(
+      tester,
+      openPencilGoodMorning()
+        ..initialLayout = const TodayLayout(pinned: [TodayCardId.load]),
+    );
+    final steps = tester.getTopLeft(find.text('STEPS'));
+    final sleep = tester.getTopLeft(find.text('SLEEP'));
+    expect(steps.dx, lessThan(sleep.dx));
+    expect((steps.dy - sleep.dy).abs(), lessThan(8));
+  });
+
+  testWidgets('a card pinned between steps and sleep parts them', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      openPencilGoodMorning()
+        ..initialLayout = const TodayLayout(
+          pinned: [TodayCardId.load, TodayCardId.body],
+        ),
+    );
+    double top(String text) => tester.getTopLeft(find.text(text)).dy;
+    expect(top('STEPS'), lessThan(top('BODY')));
+    expect(top('BODY'), lessThan(top('SLEEP')));
+  });
+
   /// One real pull on the page's scroll view, ended with a release.
   Future<void> pull(WidgetTester tester, TodayFixture fixture) async {
     final content = find.byType(SingleChildScrollView).first;
     final gesture = await tester.startGesture(tester.getCenter(content));
-    for (var step = 0; step < 4; step++) {
+    for (var step = 0; step < 6; step++) {
       await gesture.moveBy(const Offset(0, 30));
       await tester.pump();
     }
@@ -1167,6 +1280,35 @@ void main() {
 
     expect(controller.selectedDayKey.value, todayKey);
     expect(controller.headerSwipe.value, 0);
+  });
+
+  testWidgets('a slight drag shows nothing and a pull taken back is dropped', (
+    tester,
+  ) async {
+    final fixture = TodayFixture();
+    await _pump(tester, fixture, size: const Size(360, 420));
+    final content = find.byType(SingleChildScrollView).first;
+    final gesture = await tester.startGesture(tester.getCenter(content));
+    await gesture.moveBy(const Offset(0, 30));
+    await gesture.moveBy(const Offset(0, 30));
+    await tester.pump();
+    expect(find.text(TodayCopy.keepPulling), findsNothing);
+
+    await gesture.moveBy(const Offset(0, 40));
+    await tester.pump();
+    expect(find.text(TodayCopy.keepPulling), findsOneWidget);
+    expect(find.text(TodayCopy.releaseToSync), findsNothing);
+
+    await gesture.moveBy(const Offset(0, 60));
+    await tester.pump();
+    expect(find.text(TodayCopy.releaseToSync), findsOneWidget);
+
+    await gesture.moveBy(const Offset(0, -20));
+    await tester.pump();
+    expect(find.text(TodayCopy.releaseToSync), findsNothing);
+    await gesture.up();
+    await tester.pump();
+    verifyNever(() => fixture.sync.manualSync());
   });
 
   testWidgets('two pull releases start one sync', (tester) async {
@@ -1227,15 +1369,13 @@ void main() {
   group('kept day on failure', () {
     testWidgets('night-gated vitals keep their waiting cell', (tester) async {
       final fixture = TodayFixture()
-        ..metric = (
-          (key) => dayMetric(
-            key,
-            hrv: null,
-            restingHr: null,
-            temp: null,
-            breath: null,
-          )
-        );
+        ..metric = ((key) => dayMetric(
+          key,
+          hrv: null,
+          restingHr: null,
+          temp: null,
+          breath: null,
+        ));
       await _pump(tester, fixture);
 
       expect(find.text('\u2014'), findsNWidgets(4));
@@ -1600,5 +1740,163 @@ void main() {
       );
       expect(find.byType(YourWeekCard), findsNothing);
     });
+  });
+
+  testWidgets('a sync that fails on an empty day says so', (tester) async {
+    final fixture = openPencilNoData();
+    await _pump(tester, fixture);
+    when(() => fixture.sync.manualSync()).thenThrow(StateError('strap gone'));
+
+    await tester.tap(find.text(TodayCopy.syncNow));
+    await tester.pumpAndSettle();
+
+    expect(find.text(TodayCopy.couldNotSync), findsOneWidget);
+    expect(find.text(TodayCopy.retryAction), findsOneWidget);
+  });
+
+  testWidgets('offline Retry shows it is trying, then that it is offline', (
+    tester,
+  ) async {
+    final fixture = openPencilOffline();
+    await _pump(tester, fixture);
+    final reply = Completer<DayMetric?>();
+    when(() => fixture.metrics.fetchDay(any())).thenAnswer((_) => reply.future);
+
+    await tester.tap(find.text(TodayCopy.retryAction));
+    await tester.pump();
+    expect(find.text(TodayCopy.trying), findsOneWidget);
+    await tester.tap(find.text(TodayCopy.trying));
+    await tester.pump();
+
+    reply.complete(dayMetric(todayKey));
+    await tester.pumpAndSettle();
+    expect(find.text(TodayCopy.stillOffline), findsOneWidget);
+    expect(find.text(TodayCopy.retryAction), findsOneWidget);
+  });
+
+  testWidgets('a past day that failed to load offers Today', (tester) async {
+    final fixture = openPencilFailedToLoad()
+      ..initialDayKey = shiftDayKey(todayKey, -1);
+    await _pump(tester, fixture);
+
+    // The nav tab reads Today too; the pill is the first, in the top bar.
+    await tester.tap(find.text('Today').first);
+    await tester.pumpAndSettle();
+
+    expect(fixture.controller.selectedDayKey.value, todayKey);
+  });
+
+  testWidgets('an evening without day data syncs by button and by pull', (
+    tester,
+  ) async {
+    final fixture = openPencilEveningNoData();
+    await _pump(tester, fixture);
+
+    await tester.tap(find.text(TodayCopy.syncNow));
+    await tester.pumpAndSettle();
+    await tester.drag(find.text('Quiet tonight'), const Offset(0, 300));
+    await tester.pumpAndSettle();
+
+    verify(() => fixture.sync.manualSync()).called(2);
+  });
+
+  testWidgets('Add on an empty past day adds a workout to that day', (
+    tester,
+  ) async {
+    final fixture = openPencilPastDay()..activities = [];
+    var started = false;
+    Object? request;
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 2000);
+    addTearDown(tester.view.reset);
+    Get.put(fixture.put());
+    addTearDown(() => Get.delete<TodayController>(force: true));
+    await tester.pumpWidget(
+      GetMaterialApp(
+        initialRoute: '/',
+        getPages: [
+          GetPage<void>(
+            name: '/',
+            page: () => themed(
+              TdMode.light,
+              TdDayState.on,
+              TodayView(onOpenActivity: () => started = true),
+            ),
+          ),
+          GetPage<void>(
+            name: Routes.editWorkout,
+            page: () {
+              request = Get.arguments;
+              return const SizedBox();
+            },
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(TodayCopy.add));
+    await tester.pumpAndSettle();
+
+    expect(started, isFalse);
+    expect(
+      (request! as EditWorkoutRequest).dayKey,
+      fixture.controller.displayedDayKey,
+    );
+  });
+
+  testWidgets('a tap outside the calendar closes it', (tester) async {
+    final fixture = openPencilCalendarSheet();
+    await _pump(tester, fixture);
+
+    await tester.tapAt(const Offset(180, 60));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(TodayCalendarSheet), findsNothing);
+  });
+
+  testWidgets('Back closes the alerts sheet, not the app', (tester) async {
+    final fixture = openPencilGoodMorning();
+    Get.put(fixture.put());
+    addTearDown(() => Get.delete<TodayController>(force: true));
+    final nudges = MockNudges();
+    when(() => nudges.fetchHealthDay(any(), allowFixture: false)).thenAnswer(
+      (_) async => Nudges(
+        items: [
+          Nudge(id: 'n', type: 'highStress', at: istAt(11, 0), value: 82),
+        ],
+      ),
+    );
+    final alerts = Get.put(
+      StrapAlertController(
+        nudges: nudges,
+        notes: fixture.controller.dayNotes,
+        selectedDay: fixture.controller.selectedDayKey,
+      ),
+    );
+    addTearDown(() => Get.delete<StrapAlertController>(force: true));
+    await tester.pumpWidget(
+      MaterialApp(home: themed(TdMode.light, TdDayState.on, const TodayView())),
+    );
+    await tester.pumpAndSettle();
+    alerts.openSheet();
+    await tester.pumpAndSettle();
+    expect(find.text(StrapAlertCopy.done), findsOneWidget);
+
+    await _systemBack(tester);
+
+    expect(find.text(StrapAlertCopy.done), findsNothing);
+    expect(find.byType(TodayView), findsOneWidget);
+  });
+
+  testWidgets('a running workout stays reachable on a stale day', (
+    tester,
+  ) async {
+    final fixture = openPencilStale()
+      ..liveGlance = LiveGlanceFixture.create(recording: glanceRecording());
+    await _pump(tester, fixture);
+    addTearDown(fixture.liveGlance!.dispose);
+
+    expect(find.text('Run \u00b7 24:36'), findsOneWidget);
   });
 }

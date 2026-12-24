@@ -6,7 +6,6 @@ import 'package:mocktail/mocktail.dart';
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/utils/stress_zones.dart';
 import 'package:heliolytics/data/models/activity_metric.dart';
-import 'package:heliolytics/data/models/api_config.dart';
 import 'package:heliolytics/data/models/day_bundle.dart';
 import 'package:heliolytics/data/models/day_metric.dart';
 import 'package:heliolytics/data/models/day_notes.dart';
@@ -44,6 +43,7 @@ import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/strap/link/band_radio.dart';
 import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
+import 'package:heliolytics/data/services/strap/workout/strap_detection_service.dart';
 import 'package:heliolytics/data/services/strap/wear/wear_segments_service.dart';
 import 'package:heliolytics/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/data/services/sync/sync_run.dart';
@@ -52,6 +52,7 @@ import 'package:heliolytics/modules/today/controllers/today_controller.dart';
 
 import '../live_glance/live_glance_test_support.dart';
 import '../../support/memory_settings.dart';
+import '../../support/test_server.dart';
 
 const String todayKey = '2026-11-30';
 const String yesterdayKey = '2026-11-29';
@@ -293,6 +294,14 @@ class MockWeek extends Mock implements WeekSummaryService {}
 
 class MockRecorder extends Mock implements WorkoutRecorderService {}
 
+class MockDetection extends Mock implements StrapDetectionService {
+  @override
+  final onStart = InternalFinalCallback<void>(callback: () {});
+
+  @override
+  final onDelete = InternalFinalCallback<void>(callback: () {});
+}
+
 /// Stubs every service Today reads and builds the controller over them.
 class TodayFixture {
   TodayFixture();
@@ -313,6 +322,10 @@ class TodayFixture {
   StepsDay? stepsDay = defaultSteps();
   WeekSummary? week = defaultWeek();
   WorkoutRecording? liveRecording;
+  final recording = Rxn<WorkoutRecording>();
+
+  /// What the strap's workout detection was last set to.
+  bool? autoDetect = true;
 
   /// The live glance controller the page reads; mounted by [put] when set.
   LiveGlanceFixture? liveGlance;
@@ -331,6 +344,7 @@ class TodayFixture {
   ApiFailureType failureType = ApiFailureType.serverError;
   bool notesFail = false;
   bool bodyFail = false;
+  bool historyFail = false;
   Completer<YourNormal>? bodyCompleter;
 
   String? newestSaved;
@@ -356,6 +370,7 @@ class TodayFixture {
   StreamController<String>? activityChanges;
   StreamController<String>? checkInChanges;
   StreamController<void>? profileChanges;
+  StreamController<void>? goalChanges;
   final MockMetrics metrics = MockMetrics();
   final MockSleep sleepService = MockSleep();
   final MockActivities activitiesService = MockActivities();
@@ -385,7 +400,8 @@ class TodayFixture {
   final MockDailySteps stepsService = MockDailySteps();
   final MockWeek weekService = MockWeek();
   final MockRecorder recorder = MockRecorder();
-  final ConnectivityState connectivity = ConnectivityState();
+  final MockDetection detection = MockDetection();
+  ConnectivityState connectivity = ConnectivityState();
   late final TodayLayoutStorage layout = TodayLayoutStorage(testSettings);
   TodayLayout initialLayout = const TodayLayout();
 
@@ -408,6 +424,7 @@ class TodayFixture {
     ).thenAnswer((invocation) {
       final from = invocation.namedArguments[#from] as String;
       final to = invocation.namedArguments[#to] as String;
+      if (historyFail) return Future.error(StateError('history away'));
       return Future.value(_daysBetween(from, to));
     });
     when(() => metrics.fetchDay(any())).thenAnswer((invocation) async {
@@ -473,12 +490,7 @@ class TodayFixture {
       () => band.batteryStatus,
     ).thenReturn(Rxn<StrapBatteryStatus>(batteryStatus));
     when(() => cache.newestDayKey()).thenAnswer((_) async => newestSaved);
-    when(() => metrics.config).thenReturn(
-      ApiConfig.parse(
-        'https://example.test',
-        'phone.000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f',
-      ),
-    );
+    when(() => metrics.server).thenReturn(testServer());
     when(() => cache.bindAccount(any())).thenAnswer((_) async {});
     when(() => cache.read(any())).thenAnswer((invocation) async {
       final key = invocation.positionalArguments.first as String;
@@ -547,7 +559,8 @@ class TodayFixture {
     when(() => reminder.enabled).thenReturn(reminderOn.obs);
     when(() => stepsService.fetchDay(any())).thenAnswer((_) async => stepsDay!);
     when(() => weekService.fetchWeek(any())).thenAnswer((_) async => week!);
-    when(() => recorder.recording).thenReturn(Rxn(liveRecording));
+    when(() => recorder.recording).thenReturn(recording..value = liveRecording);
+    when(() => detection.enabled).thenReturn(Rxn(autoDetect));
     final glance = liveGlance;
     if (glance != null) Get.put<LiveGlanceController>(glance.controller);
     connectivity.offline.value = offline;
@@ -566,9 +579,11 @@ class TodayFixture {
       reminder: reminder,
       layout: layout,
       recorder: recorder,
+      detection: detection,
       dayKey: dayKeyService,
       profile: profile,
       checkIns: checkIns,
+      goalChanges: goalChanges?.stream,
       initialDayKey: initialDayKey,
       now: () => _now,
     );

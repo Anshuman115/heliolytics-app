@@ -8,6 +8,7 @@ import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/utils/sport_display.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
+import 'package:heliolytics/data/services/workouts/workout_track_math.dart';
 import 'package:heliolytics/modules/live_glance/controllers/live_glance_controller.dart';
 import 'package:heliolytics/modules/live_glance/views/live_glance_copy.dart';
 import 'package:heliolytics/routes/app_routes.dart';
@@ -15,8 +16,8 @@ import 'package:heliolytics/routes/app_routes.dart';
 /// The live workout as Today's first card.
 ///
 /// It draws the sport and when it started, the heart rate, the elapsed clock,
-/// the distance goal with its dots, the pace, average heart rate and calories,
-/// and the pause or resume and back to run actions. Without a live workout it
+/// the pace, average heart rate and calories, and the pause or resume and back
+/// to workout actions. Without a live workout it
 /// draws nothing, and a finished workout the server has not stored draws the
 /// retry row in the same slot.
 class LiveGlanceHero extends StatelessWidget {
@@ -24,7 +25,6 @@ class LiveGlanceHero extends StatelessWidget {
 
   static const double _tileSize = 34;
   static const double _pillHeight = 27;
-  static const int _dots = 8;
   static const double _signalHeight = 57;
   static const double _actionHeight = 48;
 
@@ -66,7 +66,6 @@ class LiveGlanceHero extends StatelessWidget {
         children: [
           _head(context, controller),
           _clock(context, controller),
-          if (_goal(context, controller) case final goal?) goal,
           _signals(context, controller),
           _actions(context, controller, state),
         ],
@@ -161,7 +160,9 @@ class LiveGlanceHero extends StatelessWidget {
 
   /// The big elapsed clock.
   Widget _clock(BuildContext context, LiveGlanceController controller) {
-    return Align(
+    // A clock past an hour is wider than the card.
+    return FittedBox(
+      fit: BoxFit.scaleDown,
       alignment: Alignment.centerLeft,
       child: Text(
         LiveGlanceCopy.clock(controller.elapsedSec),
@@ -181,58 +182,6 @@ class LiveGlanceHero extends StatelessWidget {
     );
   }
 
-  /// `KM 4 OF 8` and `3.7 km to go` over one dot per kilometre, or nothing
-  /// without a distance goal.
-  Widget? _goal(BuildContext context, LiveGlanceController controller) {
-    final kmGoal = controller.kmGoal;
-    final kmToGoM = controller.kmToGoM;
-    final kmDone = controller.kmDone;
-    if (kmGoal == null || kmToGoM == null) return null;
-    final dots = kmGoal.clamp(0, _dots);
-    final td = context.td;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: TdSize.sp8,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              LiveGlanceCopy.kmOf(kmDone, kmGoal),
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsCaption,
-                fontWeight: TdWeight.fwMedium,
-                letterSpacing: TdSize.lsCaps,
-                color: td.mut,
-              ),
-            ),
-            Text(
-              LiveGlanceCopy.kmLeft(kmToGoM),
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsLabel,
-                fontWeight: TdWeight.fwBold,
-                color: td.ink,
-              ),
-            ),
-          ],
-        ),
-        Row(
-          spacing: TdSize.sp8,
-          children: [
-            for (var index = 0; index < dots; index++)
-              TdDot(
-                kind: index < kmDone
-                    ? DotKind.good
-                    : (index == kmDone ? DotKind.pending : DotKind.empty),
-              ),
-          ],
-        ),
-      ],
-    );
-  }
-
   /// Pace, average heart rate and calories, each with the capsule's dash when
   /// the workout has no value.
   Widget _signals(BuildContext context, LiveGlanceController controller) {
@@ -242,7 +191,10 @@ class LiveGlanceHero extends StatelessWidget {
         Expanded(
           child: _Signal(
             label: LiveGlanceCopy.paceLabel,
-            value: _clockOrDash(controller.paceSecPerKm),
+            value: _clockOrDash(switch (controller.paceSecPerKm) {
+              null => null,
+              final pace => paceInChosenUnit(pace),
+            }),
           ),
         ),
         Expanded(
@@ -278,7 +230,7 @@ class LiveGlanceHero extends StatelessWidget {
       spacing: TdSize.sp8,
       children: [
         SizedBox(
-          width: 120,
+          width: 108,
           child: TdButton(
             label: paused ? LiveGlanceCopy.resume : LiveGlanceCopy.pause,
             icon: paused ? TdIcons.play : TdIcons.pause,
@@ -330,7 +282,9 @@ class LiveGlanceHero extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  LiveGlanceCopy.notSavedCheck,
+                  controller.retryFailed.value
+                      ? LiveGlanceCopy.stillNotSaved
+                      : LiveGlanceCopy.notSavedCheck,
                   style: TextStyle(
                     fontFamily: TdFont.fontSans,
                     fontSize: TdSize.fsCaption,
@@ -341,9 +295,11 @@ class LiveGlanceHero extends StatelessWidget {
             ),
           ),
           TdPill(
-            label: LiveGlanceCopy.retry,
+            label: controller.retrying.value
+                ? LiveGlanceCopy.sending
+                : LiveGlanceCopy.retry,
             size: PillSize.compact,
-            onTap: controller.retry,
+            onTap: controller.retrying.value ? null : controller.retry,
           ),
         ],
       ),

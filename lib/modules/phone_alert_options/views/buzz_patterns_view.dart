@@ -35,7 +35,6 @@ class BuzzPatternsView extends GetView<PhoneAlertOptionsController> {
                 children: [
                   const PhoneAlertHeader(
                     title: PhoneAlertOptionsCopy.buzzPatterns,
-                    actionIcon: TdIcons.bell,
                   ),
                   if (loading)
                     const _PatternsLoading()
@@ -236,8 +235,8 @@ class _PresetTile extends StatelessWidget {
     final pattern = controller.patternFor(preset);
     final steps = pattern?.onOffMs ?? const <int>[];
     final onSteps = <int>[for (var i = 0; i < steps.length; i += 2) steps[i]];
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
+      selected: selected,
       onTap: () => controller.setAppBuzz(preset),
       child: Container(
         height: 92,
@@ -300,8 +299,8 @@ class _CustomRow extends StatelessWidget {
     final onMs = controller.options.value?.appBuzz?.customOnMs ?? 300;
     final offMs = controller.options.value?.appBuzz?.customOffMs ?? 600;
     final isCustom = selected == AppBuzzPreset.custom;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
+      selected: isCustom,
       onTap: () => controller.setAppBuzz(AppBuzzPreset.custom),
       child: TdCard(
         padding: const EdgeInsets.fromLTRB(

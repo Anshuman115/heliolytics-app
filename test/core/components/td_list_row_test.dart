@@ -21,30 +21,37 @@ Widget captureRow({String? value, bool first = false}) => Padding(
       label: 'Diagnostics',
       value: value,
       first: first,
+      onTap: () {},
     ),
   ),
 );
 
 void main() {
   componentGolden('td_list_row', {
-    'value no': () => const SizedBox(
+    'value no': () => SizedBox(
       width: 328,
-      child: TdListRow(icon: TdIcons.stethoscope, label: 'Diagnostics'),
+      child: TdListRow(
+        icon: TdIcons.stethoscope,
+        label: 'Diagnostics',
+        onTap: () {},
+      ),
     ),
-    'value yes': () => const SizedBox(
+    'value yes': () => SizedBox(
       width: 328,
       child: TdListRow(
         icon: TdIcons.stethoscope,
         label: 'Diagnostics',
         value: 'Connected',
+        onTap: () {},
       ),
     ),
-    'first row': () => const SizedBox(
+    'first row': () => SizedBox(
       width: 328,
       child: TdListRow(
         icon: TdIcons.stethoscope,
         label: 'Diagnostics',
         first: true,
+        onTap: () {},
       ),
     ),
   });
@@ -58,6 +65,26 @@ void main() {
     theme: tdTheme(TdMode.light, TdDayState.on),
     home: Center(child: SizedBox(width: 328, child: child)),
   );
+
+  testWidgets('TdListRow draws a chevron only when it can be tapped', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(const TdListRow(icon: TdIcons.stethoscope, label: 'Diagnostics')),
+    );
+    expect(find.byIcon(TdIcons.chevronRight), findsNothing);
+
+    await tester.pumpWidget(
+      app(
+        TdListRow(
+          icon: TdIcons.stethoscope,
+          label: 'Diagnostics',
+          onTap: () {},
+        ),
+      ),
+    );
+    expect(find.byIcon(TdIcons.chevronRight), findsOneWidget);
+  });
 
   testWidgets('TdListRow fires onTap', (tester) async {
     var taps = 0;

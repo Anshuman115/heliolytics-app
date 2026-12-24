@@ -1,14 +1,12 @@
+import 'package:heliolytics/core/utils/display_format.dart';
 import 'package:heliolytics/core/utils/formatters.dart';
 import 'package:heliolytics/data/models/sport.dart';
+import 'package:heliolytics/data/services/workouts/workout_track_math.dart';
 
 /// Every string the live workout capsule draws.
 abstract final class LiveGlanceCopy {
   /// The dot between two parts of a line.
   static const String separator = ' \u00b7 ';
-
-  static const String kmUnit = 'km';
-
-  static const String toGo = 'to go';
 
   static const String pausedFor = 'Paused for';
 
@@ -32,6 +30,10 @@ abstract final class LiveGlanceCopy {
 
   static const String retry = 'Retry';
 
+  static const String sending = 'Sending…';
+
+  static const String stillNotSaved = 'Could not send. Check your connection';
+
   /// The value a signal tile shows when the workout has no reading.
   static const String dash = '\u2014';
 
@@ -44,10 +46,6 @@ abstract final class LiveGlanceCopy {
 
   static const String kcalLabel = 'kcal';
 
-  static const String kmCaption = 'KM';
-
-  static const String ofGoal = 'OF';
-
   static const String backToWorkout = 'Back to workout';
 
   /// `Recording since 07:10`.
@@ -56,13 +54,6 @@ abstract final class LiveGlanceCopy {
 
   /// The big clock: `24:36`.
   static String clock(int sec) => formatClockDuration(sec);
-
-  /// `KM 4 OF 8`.
-  static String kmOf(int done, int goal) => '$kmCaption $done $ofGoal $goal';
-
-  /// `3.7 km to go`.
-  static String kmLeft(int metres) =>
-      '${(metres / 1000).toStringAsFixed(1)} $kmUnit $toGo';
 
   /// The sport name the capsule starts its first line with, the run fallback
   /// for an id the catalog does not know.
@@ -73,20 +64,16 @@ abstract final class LiveGlanceCopy {
   static String running(String sportId, int elapsedSec) =>
       '${sportName(sportId)}$separator${formatClockDuration(elapsedSec)}';
 
-  /// The second line while recording: `5:42 /km · 152 bpm · 3.7 km to go`.
+  /// The second line while recording: `5:42 /km · 152 bpm`.
   ///
   /// A part the workout has no value for is dropped, so a modes session shows
   /// only its heart rate.
-  static String signals({
-    required int? paceSecPerKm,
-    required int? bpm,
-    required int? kmToGoM,
-  }) {
+  static String signals({required int? paceSecPerKm, required int? bpm}) {
     final parts = <String>[
-      if (paceSecPerKm != null) '${formatClockDuration(paceSecPerKm)} /km',
+      if (paceSecPerKm != null)
+        '${formatClockDuration(paceInChosenUnit(paceSecPerKm))} '
+            '/${distanceUnitLabel()}',
       if (bpm != null) '$bpm bpm',
-      if (kmToGoM != null)
-        '${(kmToGoM / 1000).toStringAsFixed(1)} $kmUnit $toGo',
     ];
     return parts.join(separator);
   }

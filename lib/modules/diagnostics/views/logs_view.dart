@@ -34,6 +34,8 @@ class LogsView extends GetView<LogsController> {
       final exporting = controller.exporting.value;
       final clearing = controller.clearing.value;
       final query = controller.query.value;
+      // An unread history is neither empty nor failed yet.
+      final loading = controller.loading.value && state == LogsPageState.empty;
       return Scaffold(
         backgroundColor: colors.bg,
         body: SafeArea(
@@ -58,7 +60,13 @@ class LogsView extends GetView<LogsController> {
                   query: query,
                 ),
                 const SizedBox(height: TdSize.sp10),
-                if (state == LogsPageState.populated)
+                if (loading)
+                  const TdSkeleton(
+                    width: double.infinity,
+                    height: _logListMaxHeight,
+                    radius: TdSize.rLg,
+                  )
+                else if (state == LogsPageState.populated)
                   SizedBox(
                     height: _listHeight(controller.rows),
                     child: TdCard(
@@ -87,9 +95,10 @@ class LogsView extends GetView<LogsController> {
                 else
                   _LoadFailedCard(controller: controller),
                 const SizedBox(height: TdSize.sp10),
-                TdHandNote(
-                  LogsCopy.note(state, multipleDays: controller.multipleDays),
-                ),
+                if (!loading)
+                  TdHandNote(
+                    LogsCopy.note(state, multipleDays: controller.multipleDays),
+                  ),
               ],
             ),
           ),
@@ -162,8 +171,10 @@ class _Header extends StatelessWidget {
               ),
             Tooltip(
               message: LogsCopy.trashTooltip,
+              excludeFromSemantics: true,
               child: TdIconButton(
                 icon: TdIcons.trash2,
+                label: LogsCopy.trashTooltip,
                 onPressed: clearing || exporting
                     ? null
                     : () => controller.clear(),
@@ -206,6 +217,9 @@ class _Hero extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     final empty = state == LogsPageState.empty;
+    if (empty && controller.loading.value) {
+      return const SizedBox(height: TdSize.fsNum62);
+    }
     return Padding(
       padding: const EdgeInsets.only(
         top: TdSize.sp6,
@@ -294,6 +308,7 @@ class _Filters extends StatelessWidget {
             TdPill(
               label: LogsCopy.filterLabel(chip),
               tone: chip == current ? PillTone.accent : PillTone.well,
+              selected: chip == current,
               size: PillSize.regular,
               labelColor: chip == current ? null : colors.ink,
               onTap: chip == current ? null : () => controller.setFilter(chip),
@@ -444,9 +459,8 @@ class _Row extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          GestureDetector(
+          TdTap(
             key: ValueKey('log-row-$key'),
-            behavior: HitTestBehavior.opaque,
             onTap: () => controller.toggleExpanded(record),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: TdSize.sp9),

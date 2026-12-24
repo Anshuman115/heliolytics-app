@@ -8,28 +8,17 @@ import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/modules/workouts/controllers/ready_controller.dart';
 import 'package:heliolytics/modules/workouts/views/ready_copy.dart';
 
-/// The LAST TIME caption and up to three figure tiles.
+/// The LAST TIME caption with its date, and the figures in rows of three.
 class ReadyLastTime extends StatelessWidget {
-  const ReadyLastTime({
-    super.key,
-    required this.controller,
-    this.fullDate = false,
-  });
+  const ReadyLastTime({super.key, required this.controller});
 
   final ReadyController controller;
-  final bool fullDate;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
     final figures = controller.lastTimeFigures;
-    if (figures.isEmpty) return const SizedBox.shrink();
     final startedAt = controller.lastStartedAt;
-    final weekday = startedAt == null
-        ? null
-        : fullDate
-        ? ReadyCopy.dateLabel(startedAt)
-        : ReadyCopy.weekday(startedAt);
     final rows = [
       for (var index = 0; index < figures.length; index += 3)
         figures.sublist(index, (index + 3).clamp(0, figures.length)),
@@ -43,22 +32,25 @@ class ReadyLastTime extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                ReadyCopy.lastTime,
-                style: TextStyle(
-                  fontFamily: TdFont.fontSans,
-                  fontSize: TdSize.fsCaption,
-                  fontWeight: TdWeight.fwMedium,
-                  color: colors.mut,
-                  letterSpacing: TdSize.lsCaps,
-                  height: 14 / TdSize.fsCaption,
+              Padding(
+                padding: const EdgeInsets.only(left: TdSize.sp4),
+                child: Text(
+                  ReadyCopy.lastTime,
+                  style: TextStyle(
+                    fontFamily: TdFont.fontSans,
+                    fontSize: TdSize.fsCaption,
+                    fontWeight: TdWeight.fwMedium,
+                    color: colors.mut,
+                    letterSpacing: TdSize.lsCaps,
+                    height: 14 / TdSize.fsCaption,
+                  ),
                 ),
               ),
-              if (weekday != null)
+              if (startedAt != null)
                 Padding(
                   padding: const EdgeInsets.only(right: TdSize.sp4),
                   child: Text(
-                    weekday,
+                    ReadyCopy.dateLabel(startedAt),
                     style: TextStyle(
                       fontFamily: TdFont.fontSans,
                       fontSize: TdSize.fsCaption,
@@ -97,7 +89,7 @@ class _Figure extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final value = ReadyCopy.figValue(figure, controller);
+    final value = ReadyCopy.figureValue(figure, controller);
     return TdSignal(
       label: ReadyCopy.figureLabel(figure),
       value: value,

@@ -36,6 +36,7 @@ import '../support/memory_store.dart';
 import '../support/strap_state_cleaner_support.dart';
 import '../modules/strap/strap_test_support.dart';
 import '../modules/today/today_test_support.dart';
+import '../support/test_server.dart';
 
 const String _key = '4A9F22B1C0D38E7F5A162C9B44DE10F2';
 const String _mac = 'AA:BB:CC:DD:EE:FF';
@@ -95,7 +96,7 @@ class _ChipHome extends StatelessWidget {
               )
             else
               TdTopBar(
-                kind: TopBarKind.todayBell,
+                kind: TopBarKind.tab,
                 title: controller.title,
                 status: controller.offline
                     ? TodayCopy.offline
@@ -174,6 +175,7 @@ void main() {
     );
 
     setup = SetupStateService(
+      server: testServer(),
       profiles: UserProfileStorage(testSettings),
       auth: auth,
       band: bandService,

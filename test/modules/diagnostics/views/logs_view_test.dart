@@ -1,12 +1,14 @@
 // ignore_for_file: deprecated_member_use
 
+import 'package:heliolytics/core/widgets/components/td_skeleton.dart';
+import 'package:heliolytics/core/logging/log_record.dart';
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:talker/talker.dart';
 
 import 'package:heliolytics/core/logging/log_exporter.dart';
-import 'package:heliolytics/core/logging/log_record.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/diagnostics/controllers/logs_controller.dart';
@@ -444,4 +446,16 @@ void main() {
       expect(find.text('Open diagnostics'), findsNothing);
     });
   }
+
+  testWidgets('an unread history is not called empty', (tester) async {
+    final fixture = LogsFixture()
+      ..feedHandler = () => Completer<LogFeed>().future;
+    addTearDown(fixture.dispose);
+    final controller = fixture.build();
+    Get.put(controller);
+    await _pump(tester, controller);
+
+    expect(find.byType(TdSkeleton), findsOneWidget);
+    expect(find.text('empty'), findsNothing);
+  });
 }

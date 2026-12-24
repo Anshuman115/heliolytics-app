@@ -2,12 +2,10 @@ import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/data/models/workout_session.dart';
-import 'package:heliolytics/data/models/workout_setup.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/data/services/workouts/workout_live_glance.dart';
 import 'package:heliolytics/data/services/workouts/workout_recorder_service.dart';
-import 'package:heliolytics/data/services/workouts/workout_setup_storage.dart';
 import 'package:heliolytics/modules/live_glance/controllers/live_glance_controller.dart';
 
 import '../../support/hr_zones_support.dart';
@@ -16,8 +14,6 @@ class MockWorkoutRecorderService extends Mock
     implements WorkoutRecorderService {}
 
 class MockLiveHrService extends Mock implements LiveHrService {}
-
-class MockWorkoutSetupStorage extends Mock implements WorkoutSetupStorage {}
 
 class MockBandSessionService extends Mock implements BandSessionService {}
 
@@ -107,7 +103,6 @@ class LiveGlanceFixture {
     required this.live,
     required this.recorder,
     required this.liveHr,
-    required this.setupStorage,
     required this.band,
     required this.controller,
   });
@@ -119,7 +114,6 @@ class LiveGlanceFixture {
   final Rx<LiveHrState> live;
   final MockWorkoutRecorderService recorder;
   final MockLiveHrService liveHr;
-  final MockWorkoutSetupStorage setupStorage;
   final MockBandSessionService band;
   final LiveGlanceController controller;
 
@@ -128,11 +122,6 @@ class LiveGlanceFixture {
     GlanceClock? clock,
     int? bpm = 152,
     WorkoutLiveGlanceService? glance,
-    WorkoutSetup? setup = const WorkoutSetup(
-      goal: DistanceGoal.distance,
-      distanceM: 8000,
-    ),
-    bool setupReadFails = false,
     bool asksStill = false,
     int? elapsedNow,
     int? battery = 84,
@@ -140,7 +129,6 @@ class LiveGlanceFixture {
     final time = clock ?? GlanceClock();
     final recorder = MockWorkoutRecorderService();
     final liveHr = MockLiveHrService();
-    final setupStorage = MockWorkoutSetupStorage();
     final band = MockBandSessionService();
 
     final rec = Rxn<WorkoutRecording>(recording);
@@ -191,7 +179,6 @@ class LiveGlanceFixture {
     ).thenAnswer((_) => answers.elapsedNow);
     when(() => recorder.pause()).thenAnswer((_) async => rec.value);
     when(() => recorder.resume()).thenAnswer((_) async => rec.value);
-    when(() => recorder.lap()).thenAnswer((_) async => rec.value);
     when(() => recorder.stopAtStill()).thenAnswer((_) async => rec.value);
     when(() => recorder.dismissStill()).thenAnswer((_) {
       answers.dismissed = true;
@@ -199,16 +186,11 @@ class LiveGlanceFixture {
     });
 
     when(() => liveHr.state).thenReturn(live);
-    when(() => setupStorage.read(any())).thenAnswer((_) async {
-      if (setupReadFails) throw StateError('storage unavailable');
-      return setup;
-    });
     when(() => band.savedBattery()).thenAnswer((_) async => answers.battery);
 
     final controller = LiveGlanceController(
       recorder: recorder,
       liveHr: liveHr,
-      setupStorage: setupStorage,
       band: band,
       glance: glance,
       now: () => time.now,
@@ -222,7 +204,6 @@ class LiveGlanceFixture {
       live: live,
       recorder: recorder,
       liveHr: liveHr,
-      setupStorage: setupStorage,
       band: band,
       controller: controller,
     );
@@ -243,7 +224,6 @@ LiveGlanceFixture registerLiveGlanceServices() {
   _stubLifecycle(fixture.band);
   Get.put<WorkoutRecorderService>(fixture.recorder);
   Get.put<LiveHrService>(fixture.liveHr);
-  Get.put<WorkoutSetupStorage>(fixture.setupStorage);
   Get.put<BandSessionService>(fixture.band);
   return fixture;
 }

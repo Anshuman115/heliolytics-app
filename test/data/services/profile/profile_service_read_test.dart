@@ -6,18 +6,15 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 
-import 'package:heliolytics/data/models/api_config.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/api/fixture_store.dart';
-import 'package:heliolytics/data/services/api/request_signer.dart';
 import 'package:heliolytics/data/services/profile/profile_service.dart';
 import 'package:heliolytics/data/services/profile/user_profile_storage.dart';
 
 import '../../../support/memory_settings.dart';
+import '../../../support/test_server.dart';
 
 const _baseUrl = 'https://example.test';
-const _apiKey =
-    'phone.000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
 
 void main() {
   group('ProfileService.fetchProfile', () {
@@ -117,13 +114,9 @@ void main() {
 Dio _dio() => Dio(BaseOptions(validateStatus: (_) => true));
 
 ProfileService _service(Dio dio, {FixtureStore? fixtures}) => ProfileService(
-  ApiConfig.parse(_baseUrl, _apiKey),
+  testServer(url: _baseUrl),
   phone: UserProfileStorage(testSettings),
   dio: dio,
-  signer: RequestSigner(
-    now: () => 1760000000,
-    nonce: () => '00112233445566778899aabbccddeeff',
-  ),
 )..fixtures = fixtures ?? _fixtures();
 
 FixtureStore _fixtures() => FixtureStore(

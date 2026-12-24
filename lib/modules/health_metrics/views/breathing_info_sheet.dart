@@ -6,6 +6,7 @@ import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
+import 'package:heliolytics/modules/health_metrics/views/health_metrics_copy.dart';
 import 'package:heliolytics/modules/health_metrics/views/breathing_copy.dart';
 
 /// The Breathing disturbances sheet, drawn over the page with a scrim:
@@ -24,6 +25,7 @@ class BreathingInfoSheet extends StatelessWidget {
       fit: StackFit.expand,
       children: [
         GestureDetector(
+          excludeFromSemantics: true,
           behavior: HitTestBehavior.opaque,
           onTap: onClose,
           child: ColoredBox(color: td.ink.withValues(alpha: 0.45)),
@@ -68,8 +70,8 @@ class BreathingInfoSheet extends StatelessWidget {
                           ),
                         ),
                       ),
-                      GestureDetector(
-                        behavior: HitTestBehavior.opaque,
+                      TdTap(
+                        label: HealthMetricsCopy.close,
                         onTap: onClose,
                         child: Icon(TdIcons.x, size: 18, color: td.mut),
                       ),

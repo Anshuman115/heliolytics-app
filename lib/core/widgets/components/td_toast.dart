@@ -6,7 +6,7 @@ import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 
 /// The toast densities: the 42 px master, the 35 px strap row and the 40 px
-/// in-screen notice the live workout draws above its controls.
+/// in-screen notice.
 enum TdToastSize { regular, compact, card }
 
 /// A dark pill above the nav with an optional icon and a label. Visual only.
@@ -16,16 +16,12 @@ class TdToast extends StatelessWidget {
     this.icon,
     required this.label,
     this.size = TdToastSize.regular,
-    this.iconColor,
     this.action,
   });
 
   final IconData? icon;
   final String label;
   final TdToastSize size;
-
-  /// Overrides the icon's colour; null keeps the accent.
-  final Color? iconColor;
 
   /// An action at the far end of the pill, e.g. the Undo of a delete; null
   /// keeps the label full width.
@@ -41,12 +37,8 @@ class TdToast extends StatelessWidget {
         : (card ? TdSize.fsLabel : TdSize.fsBody);
     return Container(
       padding: EdgeInsets.symmetric(
-        vertical: compact
-            ? TdSize.sp10
-            : (card ? TdSize.sp11 : TdSize.sp12),
-        horizontal: compact
-            ? TdSize.sp15
-            : (card ? TdSize.sp16 : TdSize.sp18),
+        vertical: compact ? TdSize.sp10 : (card ? TdSize.sp11 : TdSize.sp12),
+        horizontal: compact ? TdSize.sp15 : (card ? TdSize.sp16 : TdSize.sp18),
       ),
       decoration: BoxDecoration(
         color: colors.ink,
@@ -59,23 +51,25 @@ class TdToast extends StatelessWidget {
             Icon(
               icon,
               size: compact ? 15 : (card ? 18 : 16),
-              color: iconColor ?? colors.ac,
+              color: colors.acOnInk,
             ),
             const SizedBox(width: TdSize.sp8),
           ],
           if (action == null)
-            Text(
-            label,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: fontSize,
-              fontWeight: TdWeight.fwBold,
-              color: colors.bg,
-              height: compact
-                  ? 15 / fontSize
-                  : (card ? 17 / fontSize : 18 / fontSize),
-            ),
-          )
+            Flexible(
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontFamily: TdFont.fontSans,
+                  fontSize: fontSize,
+                  fontWeight: TdWeight.fwBold,
+                  color: colors.bg,
+                  height: compact
+                      ? 15 / fontSize
+                      : (card ? 17 / fontSize : 18 / fontSize),
+                ),
+              ),
+            )
           else ...[
             Expanded(
               child: Text(

@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/data/models/strap_alarm.dart';
 import 'package:heliolytics/data/services/strap/alarms/strap_alarm_protocol.dart';
+import 'package:heliolytics/data/services/strap/band_link_when_free.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/strap/link/band_link.dart';
 import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
@@ -41,12 +42,16 @@ enum StrapAlarmFailure {
 }
 
 class StrapAlarmException implements Exception {
-  const StrapAlarmException(this.failure, this.message);
+  const StrapAlarmException(this.failure, this.message, {this.reason});
 
   final StrapAlarmFailure failure;
 
   /// For the log; never shown to the user.
   final String message;
+
+  /// Why the strap could not be used, for the page; null when it did not
+  /// answer.
+  final String? reason;
 
   @override
   String toString() => 'StrapAlarmException(${failure.name}): $message';
@@ -310,13 +315,19 @@ class StrapAlarmService extends GetxService {
   Future<T> _write<T>(Future<T> Function(BandLink link) body) =>
       _serial(() => _withLink(body));
 
+  /// Runs [body] on the strap. While a sync or another short job holds the
+  /// strap this waits for it, so opening the page during a sync still reads.
   Future<T> _withLink<T>(Future<T> Function(BandLink link) body) async {
     try {
-      return await _band.withLink(BandSessionOp.alarms, body);
+      return await _band.withLinkWhenFree(BandSessionOp.alarms, body);
     } on StrapAlarmException {
       rethrow;
     } on BandUnavailable catch (error) {
-      throw StrapAlarmException(StrapAlarmFailure.unavailable, error.message);
+      throw StrapAlarmException(
+        StrapAlarmFailure.unavailable,
+        error.message,
+        reason: error.message,
+      );
     } catch (error) {
       throw StrapAlarmException(StrapAlarmFailure.unavailable, '$error');
     }

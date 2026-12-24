@@ -85,16 +85,6 @@ class LoadTrendView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.end,
       spacing: TdSize.sp4,
       children: [
-        Text(
-          _dayLabel(controller.dayKey.value),
-          style: TextStyle(
-            fontFamily: TdFont.fontSans,
-            fontSize: TdSize.fsXs,
-            fontWeight: TdWeight.fwRegular,
-            color: td.mut,
-            letterSpacing: 1.2,
-          ),
-        ),
         if (band != null)
           Container(
             padding: const EdgeInsets.symmetric(
@@ -326,11 +316,6 @@ class LoadTrendView extends StatelessWidget {
   String _monthWord(double? delta) {
     if (delta == null) return '—';
     return delta >= 0 ? 'above your month' : 'below your month';
-  }
-
-  String _dayLabel(String dayKey) {
-    final date = DateFormat('EEE d MMM').format(dayKeyToDate(dayKey));
-    return '‹ ${date.toUpperCase()} ›';
   }
 
   String _shortDate(String dayKey) =>

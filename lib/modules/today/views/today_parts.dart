@@ -186,8 +186,7 @@ class TodayInkChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: Container(
         padding: roomy
@@ -349,8 +348,7 @@ class TodayActivityRow extends StatelessWidget {
     );
     final tap = onTap;
     if (tap == null) return row;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: tap,
       child: row,
     );
@@ -360,9 +358,12 @@ class TodayActivityRow extends StatelessWidget {
 /// The day without a workout: what the strap is doing about it and the entry
 /// to add one by hand.
 class TodayEmptyActivities extends StatelessWidget {
-  const TodayEmptyActivities({super.key, this.onAdd});
+  const TodayEmptyActivities({super.key, this.autoDetect, this.onAdd});
 
-  /// The shell's way into the activity tab; null keeps the chip inert.
+  /// The strap's workout detection as last set; null when it is not known.
+  final bool? autoDetect;
+
+  /// Adds an activity; null draws no Add chip.
   final VoidCallback? onAdd;
 
   @override
@@ -388,14 +389,16 @@ class TodayEmptyActivities extends StatelessWidget {
                     color: td.ink,
                   ),
                 ),
-                Text(
-                  TodayCopy.autoDetectOn,
-                  style: todaySans(size: TdSize.fsXs, color: td.mut),
-                ),
+                if (autoDetect case final on?)
+                  Text(
+                    TodayCopy.autoDetect(on),
+                    style: todaySans(size: TdSize.fsXs, color: td.mut),
+                  ),
               ],
             ),
           ),
-          TodayInkChip(label: TodayCopy.add, onTap: onAdd),
+          if (onAdd != null)
+            TodayInkChip(label: TodayCopy.add, onTap: onAdd),
         ],
       ),
     );
@@ -456,8 +459,7 @@ class TodayAllHiddenCard extends StatelessWidget {
                 style: todaySans(size: TdSize.fsLabel, color: td.mut),
               ),
               const SizedBox(height: TdSize.sp10),
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
+              TdTap(
                 onTap: onShowCards,
                 child: Container(
                   height: TdSize.sp40 + TdSize.sp8,

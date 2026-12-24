@@ -9,7 +9,7 @@ import 'package:heliolytics/data/models/activity_metric.dart';
 import 'package:heliolytics/data/services/api/fixture_store.dart';
 import 'package:heliolytics/data/services/health/activities_service.dart';
 import '../../../support/memory_asset_bundle.dart';
-import '../../../support/test_api_config.dart';
+import '../../../support/test_server.dart';
 
 const _assets = [
   'assets/fixtures/demo/activities.json',
@@ -63,7 +63,7 @@ void main() {
 }
 
 ActivitiesService _demoService() =>
-    ActivitiesService(testApiConfig, dio: _dio())
+    ActivitiesService(testServer(), dio: _dio())
       ..demo = true
       ..fixtures = FixtureStore(
         bundle: MemoryAssetBundle({

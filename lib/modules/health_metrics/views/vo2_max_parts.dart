@@ -1,18 +1,18 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_card.dart';
 import 'package:heliolytics/core/widgets/components/td_pill.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/vo2_max_day.dart';
 import 'package:heliolytics/modules/health_metrics/controllers/vo2_max_controller.dart';
+import 'package:heliolytics/modules/health_metrics/views/health_metrics_copy.dart';
 import 'package:heliolytics/modules/health_metrics/views/vo2_max_copy.dart';
-import 'package:heliolytics/routes/app_routes.dart';
 
 /// The age scale: the five bands for the user's group, the band the estimate
 /// falls in, and where the number sits against them.
@@ -205,8 +205,7 @@ class Vo2MaxChartCard extends StatelessWidget {
             ],
           ),
           if (controller.sources.isNotEmpty)
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
+            TdTap(
               onTap: onSources,
               child: Container(
                 padding: const EdgeInsets.symmetric(vertical: TdSize.sp12),
@@ -236,7 +235,11 @@ class Vo2MaxChartCard extends StatelessWidget {
                         color: td.mut,
                       ),
                     ),
-                    Icon(TdIcons.chevronRight, size: TdSize.sp16, color: td.mut),
+                    Icon(
+                      TdIcons.chevronRight,
+                      size: TdSize.sp16,
+                      color: td.mut,
+                    ),
                   ],
                 ),
               ),
@@ -361,7 +364,13 @@ class _Vo2LinePainter extends CustomPainter {
 /// The needs-profile row: the field to add, what it unlocks, and the way to
 /// the profile.
 class Vo2MaxProfileBanner extends StatelessWidget {
-  const Vo2MaxProfileBanner({super.key, required this.field});
+  const Vo2MaxProfileBanner({
+    super.key,
+    required this.field,
+    required this.onOpenProfile,
+  });
+
+  final VoidCallback onOpenProfile;
 
   final Vo2ProfileField field;
 
@@ -425,7 +434,7 @@ class Vo2MaxProfileBanner extends StatelessWidget {
             label: Vo2MaxCopy.profile,
             tone: PillTone.ink,
             size: PillSize.regular,
-            onTap: () => Get.toNamed<void>(Routes.profileEdit),
+            onTap: onOpenProfile,
           ),
         ],
       ),
@@ -448,6 +457,7 @@ class Vo2MaxSourcesSheet extends StatelessWidget {
       fit: StackFit.expand,
       children: [
         GestureDetector(
+          excludeFromSemantics: true,
           behavior: HitTestBehavior.opaque,
           onTap: controller.closeSourceSheet,
           child: ColoredBox(color: context.td.ink.withValues(alpha: 0.45)),
@@ -506,8 +516,8 @@ class Vo2MaxSourcesSheet extends StatelessWidget {
                   color: td.ink,
                 ),
               ),
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
+              TdTap(
+                label: HealthMetricsCopy.close,
                 onTap: controller.closeSourceSheet,
                 child: Container(
                   width: TdSize.sp32,
@@ -536,8 +546,7 @@ class Vo2MaxSourcesSheet extends StatelessWidget {
           ),
           _label(context, TdIcons.heartPulse, Vo2MaxCopy.heartRateAgainstPace),
           _label(context, TdIcons.smartphone, Vo2MaxCopy.paceNeedsGps),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          TdTap(
             onTap: controller.closeSourceSheet,
             child: Container(
               height: 48,

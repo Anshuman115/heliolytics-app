@@ -1,20 +1,17 @@
 import 'dart:io';
 
 import '../../../../support/memory_asset_bundle.dart';
+import '../../../../support/test_server.dart';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/data/models/zepp_sign_in.dart';
-import 'package:heliolytics/data/models/api_config.dart';
 import 'package:heliolytics/data/services/api/fixture_store.dart';
-import 'package:heliolytics/data/services/api/request_signer.dart';
 import 'package:heliolytics/data/services/strap/auth/zepp_sign_in_service.dart';
 
 const _baseUrl = 'https://example.test';
-const _apiKey =
-    'phone.000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
 const _capabilityAsset = 'assets/fixtures/capabilities/zepp-sign-in.json';
 const _accountAsset = 'assets/fixtures/capabilities/zepp-sign-in-account.json';
 const _goodKey = '8d334e725b1ac6f0d77b02e89c41a3f2';
@@ -181,13 +178,9 @@ ZeppSignInService _service({
   required FixtureStore fixtures,
   HttpClientAdapter? adapter,
 }) => ZeppSignInService(
-  ApiConfig.parse(_baseUrl, _apiKey),
+  testServer(url: _baseUrl),
   dio: Dio(BaseOptions(validateStatus: (_) => true))
     ..httpClientAdapter = adapter ?? _CountingAdapter(),
-  signer: RequestSigner(
-    now: () => 1760000000,
-    nonce: () => '00112233445566778899aabbccddeeff',
-  ),
 )..fixtures = fixtures;
 
 FixtureStore _fixtures(Set<String> assets) => FixtureStore(

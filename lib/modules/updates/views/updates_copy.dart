@@ -16,6 +16,10 @@ abstract final class UpdatesCopy {
   static const String checkingChip = 'Checking\u2026';
   static const String uncheckedChip = 'Unchecked';
   static const String cantReach = "Can't reach updates";
+  static const String checkFailedTitle = "Couldn't check";
+  static const String checkFailedLine = 'The server returned an error';
+  static const String nothingChecked = 'The check did not finish';
+  static const String notServed = 'Updates cannot be checked here';
 
   static String checkedAgo(DateTime? at, DateTime now) =>
       'Checked ${timeAgo(at ?? now, now)}';
@@ -83,8 +87,6 @@ abstract final class UpdatesCopy {
   static const String checkingCaption = 'CHECKING';
 
   // Rows.
-  static const String checkDailyTitle = 'Check every day';
-  static const String checkDailySub = 'Tells you about new versions';
   static const String allReleasesTitle = 'All releases';
   static const String allReleasesSub = 'Release page';
   static const String allowInstallsTitle = 'Allow installs';

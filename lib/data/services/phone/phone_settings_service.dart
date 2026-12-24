@@ -1,8 +1,20 @@
 import 'package:app_settings/app_settings.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 /// Opens screens of the phone's own settings app.
 class PhoneSettingsService extends GetxService {
+  static const _channel = MethodChannel('com.heliolytics/phone');
+
+  /// The phone's make and model, or null when the platform does not say.
+  Future<String?> model() async {
+    try {
+      return await _channel.invokeMethod<String>('model');
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
   /// The battery optimisation screen, where the user lets the app keep its
   /// strap link while closed.
   Future<void> openBatteryOptimisation() =>

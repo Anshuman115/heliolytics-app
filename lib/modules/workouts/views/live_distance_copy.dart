@@ -1,14 +1,18 @@
+import 'package:heliolytics/core/utils/display_format.dart';
 import 'package:heliolytics/core/utils/formatters.dart';
+import 'package:heliolytics/data/services/api/api_exception.dart';
+import 'package:heliolytics/data/services/workouts/workout_track_math.dart';
 import 'package:heliolytics/modules/workouts/controllers/live_distance_controller.dart';
 
 /// The words the Live · distance screen puts around its numbers.
 abstract final class LiveDistanceCopy {
+  static const String back = 'Back';
   static const String separator = ' \u00b7 ';
   static const String percent = '%';
 
   static const String rec = 'REC';
   static const String pausedChip = 'PAUSED';
-  static const String autoPausedChip = 'AUTO-PAUSED';
+  static const String autoPausedChip = 'STANDING STILL';
   static const String starting = 'STARTING';
 
   static const String paceNow = 'PACE NOW';
@@ -17,9 +21,9 @@ abstract final class LiveDistanceCopy {
   static const String pausedFor = 'PAUSED FOR';
   static const String stillFor = 'STILL FOR';
   static const String timeCaption = 'TIME';
-  static const String perKm = '/km';
+  static String get perKm => '/${distanceUnitLabel()}';
   static const String avgPrefix = 'AVG';
-  static const String avgSuffix = '/KM';
+  static String get avgSuffix => perKm.toUpperCase();
   static const String keptOut = 'KEPT OUT OF AVERAGES';
   static const String lastMoved = 'LAST MOVED';
   static const String distanceWaitsForGps = 'DISTANCE WAITS FOR GPS';
@@ -31,9 +35,7 @@ abstract final class LiveDistanceCopy {
   static const String almostThere = 'almost there';
   static const String phoneCantSeeYou = "phone can't see you";
 
-  static const String kmCaption = 'KM';
-  static const String of = 'OF';
-  static const String kmUnit = 'km';
+  static const String distanceCaption = 'DISTANCE';
   static const String approx = '\u2248';
 
   static const String gpsWeakTitle = 'GPS signal weak';
@@ -43,6 +45,14 @@ abstract final class LiveDistanceCopy {
   static const String notSavedTitle = 'Not saved yet';
   static const String notSavedBody = 'Still recording';
   static const String retry = 'Retry';
+  static const String saving = 'Saving\u2026';
+  static const String noHeartRateTitle = 'No heart rate';
+
+  /// The not saved line after a retry failed.
+  static String retryFailed(Object error) =>
+      error is ApiException && error.statusCode != null
+      ? "The server didn't take it"
+      : "Can't reach the server";
   static const String locationOffTitle = 'Location is off';
   static const String locationOffBody = 'Distance from steps';
   static const String turnOn = 'Turn on';
@@ -62,26 +72,12 @@ abstract final class LiveDistanceCopy {
   static const String paceLabel = 'Pace';
   static const String avgHr = 'Avg HR';
   static const String kcal = 'kcal';
-  static const String kmLabel = 'Km';
+  static String get kmLabel => displayImperial() ? 'Mi' : 'Km';
   static const String empty = '\u2014';
-
-  static const String lapLabel = 'Lap';
-  static const String pause = 'Pause';
-  static const String resume = 'Resume';
-  static const String holdToStop = 'Hold to stop';
-  static const String holdToEnd = 'Hold to end';
-  static const String letGo = 'Let go to keep running';
-  static const String holdOneSecond = 'Hold 1 s';
-  static const String endingRun = 'Ending run';
-  static const String marked = 'marked';
-
-  static const String laps = 'LAPS';
-  static const String lap = 'Lap';
 
   static const String looksLikeYouStopped = 'Looks like you stopped';
   static const String stillSince = 'Still since';
   static const String endAt = 'End at';
-  static const String keepGoing = 'Keep going';
 
   static const String strap = 'Strap';
   static const String gps = 'GPS';
@@ -128,8 +124,10 @@ abstract final class LiveDistanceCopy {
 
   static String clock(int seconds) => formatClockDuration(seconds);
 
-  static String pace(int? seconds) =>
-      seconds == null ? empty : formatClockDuration(seconds);
+  /// A pace given per kilometre, shown per chosen unit.
+  static String pace(int? secPerKm) => secPerKm == null
+      ? empty
+      : formatClockDuration(paceInChosenUnit(secPerKm));
 
   static String averagePace(int? seconds) =>
       '$avgPrefix ${pace(seconds)} $avgSuffix';
@@ -147,20 +145,13 @@ abstract final class LiveDistanceCopy {
               'down $dropBpm';
   }
 
-  static String kmCaptionText(int done, int goal) =>
-      '$kmCaption $done $of $goal';
-
   static String distanceText(int? metres, {required bool approximate}) {
     if (metres == null) return empty;
-    final km = metres / 1000;
-    final value = approximate ? km.toStringAsFixed(1) : km.toStringAsFixed(2);
-    return approximate ? '$approx $value $kmUnit' : '$value $kmUnit';
+    final distance = distanceInChosenUnit(metres / 1000);
+    final value = distance.toStringAsFixed(approximate ? 1 : 2);
+    final text = '$value ${distanceUnitLabel()}';
+    return approximate ? '$approx $text' : text;
   }
-
-  static String lapMarked(int number, int seconds) =>
-      '$lap $number $marked$separator${clock(seconds)}';
-
-  static String lapName(int number) => '$lap $number';
 
   static String stillSinceText(DateTime at) =>
       '$stillSince ${formatChartTime(at)}';

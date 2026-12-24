@@ -18,11 +18,14 @@ import 'package:heliolytics/data/services/strap/health_config/strap_health_confi
 import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/data/services/strap/strap_health_config_service.dart';
 import 'package:heliolytics/modules/strap_battery/controllers/strap_battery_controller.dart';
+import '../../support/band_connect_stub.dart';
 
 mixin _ServiceLifecycle {
   final onStart = InternalFinalCallback<void>(callback: () {});
   final onDelete = InternalFinalCallback<void>(callback: () {});
 }
+
+class MockLease extends Mock implements BandLease {}
 
 class MockBand extends Mock
     with _ServiceLifecycle
@@ -72,8 +75,6 @@ BatteryHistory openPencilHistory({
   List<int> levels = openPencilLevels,
   DateTime? lastFull,
 }) => BatteryHistory(
-  from: '2026-11-28',
-  to: '2026-12-11',
   points: [
     for (var i = 0; i < levels.length; i++)
       BatteryHistoryPoint(
@@ -105,8 +106,9 @@ void _registerFallbacks() {
   if (_fallbacksRegistered) return;
   _fallbacksRegistered = true;
   registerFallbackValue(const Duration(seconds: 1));
+  registerFallbackValue(BandSessionOp.none);
   registerFallbackValue(
-    const BatteryHistory(from: '2026-01-01', to: '2026-01-14'),
+    const BatteryHistory(),
   );
   registerFallbackValue(const StrapBatteryReminder());
 }
@@ -146,11 +148,10 @@ class StrapBatteryFixture {
     _registerFallbacks();
     when(() => band.snapshot).thenReturn(bandRx);
     when(() => band.batteryStatus).thenReturn(batteryRx);
-    when(() => band.startScan(window: any(named: 'window'))).thenAnswer((
-      call,
-    ) async {
+    stubConnectStrap(band);
+    when(() => band.open(any())).thenAnswer((_) async {
       scans++;
-      return;
+      return MockLease();
     });
     when(() => auth.readBattery()).thenAnswer((_) async => savedLevel);
     when(() => auth.readLastFetchAt()).thenAnswer((_) async => syncedAtValue);

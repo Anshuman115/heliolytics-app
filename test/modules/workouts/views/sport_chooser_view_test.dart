@@ -61,15 +61,6 @@ void main() {
     expect(find.text('Start run'), findsOneWidget);
   });
 
-  testWidgets('tapping a usual sport updates the button', (tester) async {
-    await _pump(tester, SportChooserFixture.usual());
-
-    await tester.tap(find.text('Thu \u00b7 4 sets'));
-    await tester.pump();
-
-    expect(find.text('Start strength'), findsOneWidget);
-  });
-
   testWidgets('typing cl shows the four matches', (tester) async {
     await _pump(tester, SportChooserFixture.usual());
 
@@ -141,6 +132,25 @@ void main() {
     expect(find.text('Search all sports'), findsNothing);
     expect(find.text('Indoor cardio'), findsOneWidget);
     expect(find.text('Start run'), findsOneWidget);
+  });
+
+  testWidgets('a tapped sport in an open family is marked', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await _pump(tester, SportChooserFixture.expanded(SportFamily.distance));
+    expect(
+      tester.getSemantics(find.text('Hike')),
+      isSemantics(isSelected: false),
+    );
+
+    await tester.tap(find.text('Hike'));
+    await tester.pump();
+
+    expect(find.text('Start hike'), findsOneWidget);
+    expect(
+      tester.getSemantics(find.text('Hike')),
+      isSemantics(isSelected: true),
+    );
+    semantics.dispose();
   });
 
   testWidgets('an open Indoor cardio family starts the treadmill', (

@@ -35,25 +35,23 @@ class HrvDetailHeader extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.center,
         spacing: TdSize.sp10,
         children: [
-          TdIconButton(icon: TdIcons.chevronLeft, onPressed: Get.back<void>),
+          TdIconButton(
+            icon: TdIcons.chevronLeft,
+            label: HrvDetailCopy.back,
+            onPressed: Get.back<void>,
+          ),
           Expanded(
-            child: Row(
-              spacing: TdSize.sp4,
-              children: [
-                Text(
-                  HrvDetailCopy.title,
-                  maxLines: 1,
-                  softWrap: false,
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsTitle,
-                    fontWeight: TdWeight.fwBold,
-                    color: colors.ink,
-                    height: 22 / TdSize.fsTitle,
-                  ),
-                ),
-                Icon(TdIcons.chevronsUpDown, size: 14, color: colors.mut),
-              ],
+            child: Text(
+              HrvDetailCopy.title,
+              maxLines: 1,
+              softWrap: false,
+              style: TextStyle(
+                fontFamily: TdFont.fontSans,
+                fontSize: TdSize.fsTitle,
+                fontWeight: TdWeight.fwBold,
+                color: colors.ink,
+                height: 22 / TdSize.fsTitle,
+              ),
             ),
           ),
         ],
@@ -71,7 +69,10 @@ class HrvWeekStrip extends StatelessWidget {
   static final DateFormat _letter = DateFormat('EEEEE');
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Obx(() => _strip(context));
+
+  /// The Rx reads sit inside this Obx, so a late reply redraws the card.
+  Widget _strip(BuildContext context) {
     final keys = controller.stripDayKeys;
     final selected = controller.selectedDayKey.value;
     // OpenPencil fades the strip while a day loads.
@@ -119,8 +120,8 @@ class _Day extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     final date = dayKeyToDate(dayKey);
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
+      selected: selected,
       onTap: onTap,
       child: Column(
         spacing: TdSize.sp4,
@@ -209,8 +210,7 @@ class HrvPeriodBar extends StatelessWidget {
         children: [
           for (final (index, label) in HrvDetailCopy.periods.indexed)
             Expanded(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
+              child: TdTap(
                 onTap: index == 0 ? null : () => _open(_periods[index - 1]),
                 child: Container(
                   height: TdSize.sp32,

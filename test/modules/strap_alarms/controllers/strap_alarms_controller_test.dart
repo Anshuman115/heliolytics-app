@@ -170,6 +170,18 @@ void main() {
     },
   );
 
+  test('a new sheet starts without the last failed save', () async {
+    final f = AlarmsFixture();
+    await f.controller.load();
+    f.strap.writeStatus = 2;
+    await f.controller.toggleAlarm(f.controller.alarms[1]);
+
+    f.controller.openAlarm();
+
+    expect(f.controller.state, StrapAlarmsPageState.addOrEdit);
+    expect(await f.controller.retrySave(), isFalse);
+  });
+
   test('a new alarm is added in the first free slot', () async {
     final f = AlarmsFixture();
     await f.controller.load();

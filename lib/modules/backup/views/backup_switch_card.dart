@@ -72,6 +72,7 @@ class BackupSwitchCard extends StatelessWidget {
                   ),
                 ),
                 TdToggle(
+                  label: BackupCopy.dailyTitle,
                   value: controller.daily,
                   onChanged: controller.settingDaily.value
                       ? null
@@ -80,8 +81,7 @@ class BackupSwitchCard extends StatelessWidget {
               ],
             ),
           ),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          TdTap(
             onTap: controller.openFolderPicker,
             child: SizedBox(
               height: 59,

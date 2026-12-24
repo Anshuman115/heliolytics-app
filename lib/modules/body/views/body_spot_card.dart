@@ -117,7 +117,6 @@ class _Row extends StatelessWidget {
               height: 14 / TdSize.fsCaption,
             ),
           ),
-          Icon(TdIcons.chevronRight, size: 14, color: colors.dim),
         ],
       ),
     );

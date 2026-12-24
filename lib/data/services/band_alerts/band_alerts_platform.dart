@@ -49,6 +49,18 @@ class BandAlertsPlatform {
     }
   }
 
+  /// Sets whether the service's notification says the strap is connected or
+  /// waited for.
+  static Future<void> setStrapConnected(bool connected) async {
+    try {
+      await _channel.invokeMethod<void>('setStrapConnected', connected);
+    } on MissingPluginException {
+      // Not an Android build; there is no notification to change.
+    } on PlatformException catch (e) {
+      _log('notification text change failed: $e');
+    }
+  }
+
   /// The phone's Bluetooth name, or null when the platform cannot report it.
   static Future<String?> bluetoothAdapterName() async {
     try {

@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/workouts/controllers/sport_chooser_controller.dart';
 import 'package:heliolytics/modules/workouts/views/sport_chooser_copy.dart';
@@ -103,8 +104,8 @@ class _SportSearchFieldState extends State<SportSearchField> {
             ),
           ),
           if (active)
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
+            TdTap(
+              label: SportChooserCopy.clearSearch,
               onTap: _clear,
               child: Container(
                 width: 26,

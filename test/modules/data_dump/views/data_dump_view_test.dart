@@ -63,7 +63,7 @@ void main() {
     put();
     await pump(tester);
 
-    expect(find.text('STEP 6 OF 6'), findsOneWidget);
+    expect(find.text('STEP 7 OF 7'), findsOneWidget);
     expect(find.text('Save a'), findsOneWidget);
     expect(find.text('data dump'), findsOneWidget);
     expect(
@@ -87,7 +87,7 @@ void main() {
     await pump(tester);
 
     expect(find.text('Data dump'), findsOneWidget);
-    expect(find.text('STEP 6 OF 6'), findsNothing);
+    expect(find.text('STEP 7 OF 7'), findsNothing);
     expect(find.text('Skip'), findsNothing);
     expect(find.text('Start dump'), findsOneWidget);
   });
@@ -325,5 +325,25 @@ void main() {
     await tester.tap(find.text('Continue setup'));
     await tester.pumpAndSettle();
     expect(Get.currentRoute, Routes.setupFirstSync);
+  });
+
+  testWidgets('Android back during a run stops it and stays', (tester) async {
+    final gate = Completer<DumpResult>();
+    when(
+      () => service.run(onProgress: any(named: 'onProgress')),
+    ).thenAnswer((_) => gate.future);
+    put();
+    await pump(tester);
+    await tester.tap(find.text('Start dump'));
+    await tester.pump();
+
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+
+    verify(() => service.stop()).called(1);
+    expect(find.text('Stopping\u2026'), findsOneWidget);
+
+    gate.complete(dumpResult());
+    await tester.pumpAndSettle();
   });
 }

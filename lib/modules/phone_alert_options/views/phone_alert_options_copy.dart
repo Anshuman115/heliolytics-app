@@ -19,7 +19,6 @@ abstract final class PhoneAlertOptionsCopy {
   static const String buzzAnyTime = 'buzz any time';
   static const String quiet = 'quiet';
   static const String noQuietTime = 'no quiet time';
-  static const String followsDoNotDisturb = 'Follows Do Not Disturb.';
   static const String pickDifferentStartAndEnd =
       'Pick different start and end.';
 
@@ -40,7 +39,6 @@ abstract final class PhoneAlertOptionsCopy {
   static const String tenSeconds = '10 s';
   static const String fifteenSeconds = '15 s';
   static const String untilAnswered = 'Until answered';
-  static const String untilAnsweredHero = 'until asked';
 
   static const String appBuzz = 'app buzz';
   static const String presets = 'PRESETS';
@@ -52,11 +50,10 @@ abstract final class PhoneAlertOptionsCopy {
   static const String customPattern = 'Custom pattern';
 
   static const String save = 'Save';
-  static const String saveOnPhone = 'Save on phone';
   static const String retrySave = 'Retry save';
   static const String testNow = 'Test now';
 
-  static const String savedToast = 'Quiet hours saved';
+  static const String savedToast = 'Saved';
   static const String couldNotSaveToast = "Couldn't save";
   static const String buzzDidNotPlayToast = "Couldn't buzz";
 
@@ -71,7 +68,7 @@ abstract final class PhoneAlertOptionsCopy {
   static const String openSettings = 'Open settings';
 
   static const String offlineTitle = "You're offline";
-  static const String offlineLine = "Saves when you're back.";
+  static const String offlineLine = 'Saving still works.';
 
   /// `8h 30m`, the quiet length above the quiet card.
   static String quietLength(int minutes) {
@@ -92,7 +89,7 @@ abstract final class PhoneAlertOptionsCopy {
     '5s' => fiveSeconds,
     '10s' => tenSeconds,
     '15s' => fifteenSeconds,
-    _ => untilAnsweredHero,
+    _ => untilAnswered,
   };
 
   /// The hero word for an app buzz preset.

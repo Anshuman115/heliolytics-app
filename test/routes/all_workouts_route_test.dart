@@ -8,7 +8,6 @@ import 'package:mocktail/mocktail.dart';
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/theme/td_theme.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
-import 'package:heliolytics/data/models/workout_session.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/health/activities_service.dart';
 import 'package:heliolytics/modules/all_workouts/views/all_workouts_view.dart';
@@ -86,7 +85,9 @@ void main() {
     ).called(1);
   });
 
-  testWidgets('ending a saved workout opens its summary route', (tester) async {
+  testWidgets('ending a workout opens the summary of the phone copy', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       GetMaterialApp(
         theme: tdTheme(TdMode.light, TdDayState.on),
@@ -94,8 +95,8 @@ void main() {
         getPages: [
           GetPage<void>(name: '/start', page: () => const Text('start')),
           GetPage<void>(
-            name: Routes.workoutSummaryPattern,
-            page: () => Text('summary ${Get.parameters[Routes.idParam]}'),
+            name: Routes.workoutSummaryLocalPattern,
+            page: () => const Text('summary'),
           ),
         ],
       ),
@@ -104,17 +105,14 @@ void main() {
 
     final harness = LiveDistanceFixture.create();
     await harness.controller.load();
-    when(() => harness.uploader.upsert(any(), any())).thenAnswer((
-      invocation,
-    ) async {
-      final session = invocation.positionalArguments[1] as WorkoutSession;
-      return session.copyWith(id: 'act_saved');
-    });
 
     await harness.controller.stop();
     await tester.pumpAndSettle();
 
-    expect(Get.currentRoute, Routes.workoutSummary('act_saved'));
-    expect(find.text('summary act_saved'), findsOneWidget);
+    expect(
+      Get.currentRoute,
+      Routes.workoutSummaryLocal(harness.recorder.clientId!),
+    );
+    expect(find.text('summary'), findsOneWidget);
   });
 }

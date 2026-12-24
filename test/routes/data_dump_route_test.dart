@@ -3,10 +3,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/core/theme/td_theme.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/data/services/app/app_version_service.dart';
+import 'package:heliolytics/data/services/band_alerts/band_alerts_service.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/modules/data_dump/bindings/data_dump_binding.dart';
 import 'package:heliolytics/modules/data_dump/controllers/data_dump_controller.dart';
@@ -15,6 +17,15 @@ import 'package:heliolytics/routes/app_routes.dart';
 
 import '../support/getx_test_helpers.dart';
 import '../modules/setup/support/setup_test_services.dart';
+
+class _MockBandAlerts extends Mock
+    with _ServiceLifecycle
+    implements BandAlertsService {}
+
+mixin _ServiceLifecycle {
+  final onStart = InternalFinalCallback<void>(callback: () {});
+  final onDelete = InternalFinalCallback<void>(callback: () {});
+}
 
 void main() {
   tearDown(resetGetx);
@@ -27,6 +38,7 @@ void main() {
     tester.view.physicalSize = const Size(800, 1600);
     addTearDown(tester.view.reset);
     Get.put<BandSessionService>(MockBandSessionService());
+    Get.put<BandAlertsService>(_MockBandAlerts());
     Get.put(AppVersionService());
     await tester.pumpWidget(
       GetMaterialApp(
@@ -58,7 +70,7 @@ void main() {
     final controller = await open(tester, arguments: DataDumpOrigin.setup);
 
     expect(controller.fromSetup, isTrue);
-    expect(find.text('STEP 6 OF 6'), findsOneWidget);
+    expect(find.text('STEP 7 OF 7'), findsOneWidget);
     expect(find.text('Skip'), findsOneWidget);
   });
 
@@ -68,7 +80,7 @@ void main() {
       final controller = await open(tester);
 
       expect(controller.fromSetup, isFalse);
-      expect(find.text('STEP 6 OF 6'), findsNothing);
+      expect(find.text('STEP 7 OF 7'), findsNothing);
       expect(find.text('Skip'), findsNothing);
       expect(find.text('Data dump'), findsOneWidget);
     },

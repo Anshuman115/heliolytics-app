@@ -1,5 +1,9 @@
 // ignore_for_file: deprecated_member_use
 
+import 'package:heliolytics/routes/app_routes.dart';
+import 'package:heliolytics/core/theme/td_theme.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:get/get.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -199,4 +203,47 @@ void main() {
       expect(find.byType(CustomPaint), findsWidgets);
     });
   }
+
+  testWidgets('Android back closes the info sheet first', (tester) async {
+    final controller = await _pump(tester, HabitAgeFixture.estimate());
+    controller.openInfo();
+    await tester.pumpAndSettle();
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(controller.infoOpen.value, isFalse);
+  });
+
+  testWidgets('coming back from the profile reads the week again', (
+    tester,
+  ) async {
+    final fixture = HabitAgeFixture.needsProfile();
+    fixture.put();
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 760);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: tdTheme(TdMode.light, TdDayState.on),
+        home: const HabitAgeView(),
+        getPages: [
+          GetPage<void>(
+            name: Routes.profileEdit,
+            page: () => const Text('profile'),
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    clearInteractions(fixture.health);
+
+    await tester.tap(find.text(HabitAgeCopy.addLabel).first);
+    await tester.pumpAndSettle();
+    expect(find.text('profile'), findsOneWidget);
+    Get.back<void>();
+    await tester.pumpAndSettle();
+
+    verify(() => fixture.health.fetchHabitAge(any())).called(1);
+  });
 }

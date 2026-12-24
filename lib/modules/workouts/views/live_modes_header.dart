@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_pill.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/workouts/controllers/live_modes_controller.dart';
 import 'package:heliolytics/modules/workouts/views/live_modes_copy.dart';
@@ -25,8 +26,6 @@ class LiveModesHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    final state = controller.state;
-    final accent = LiveModesCopy.chipIsAccent(state, paused: paused);
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         TdSize.sp2,
@@ -37,8 +36,8 @@ class LiveModesHeader extends StatelessWidget {
       child: Row(
         spacing: TdSize.sp10,
         children: [
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          TdTap(
+            label: LiveModesCopy.back,
             onTap: Get.back<void>,
             child: Container(
               width: 36,
@@ -87,9 +86,9 @@ class LiveModesHeader extends StatelessWidget {
             ),
           ),
           TdPill(
-            label: LiveModesCopy.chip(state, paused: paused),
-            tone: accent ? PillTone.accent : PillTone.well,
-            dotColor: accent ? colors.onac : colors.mut,
+            label: paused ? LiveModesCopy.pausedChip : LiveModesCopy.rec,
+            tone: paused ? PillTone.well : PillTone.accent,
+            dotColor: paused ? colors.mut : colors.onac,
           ),
         ],
       ),

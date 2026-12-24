@@ -208,6 +208,9 @@ class DiagnosticsController extends GetxController {
     return digits.substring(digits.length - 4);
   }
 
+  /// True while the strap has a live connection.
+  bool get linked => _band.snapshot.value.isConnected;
+
   /// True while the Find buzz runs, so the card can stop it.
   bool get findRunning => _find.finding.value;
 
@@ -262,6 +265,7 @@ class DiagnosticsController extends GetxController {
           pattern: testPattern,
         );
       });
+      await Future<void>.delayed(testPattern.playTime);
       patternState.value = null;
     } catch (_) {
       patternState.value = DiagnosticsPageState.patternError;

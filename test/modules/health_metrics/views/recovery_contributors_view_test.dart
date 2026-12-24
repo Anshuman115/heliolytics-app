@@ -417,4 +417,22 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('back from a contributor returns to the list', (tester) async {
+    await _pump(tester, RecoveryContributorsFixture.nine());
+
+    for (final back in <Future<void> Function()>[
+      () => tester.tap(find.byIcon(TdIcons.chevronLeft)),
+      () => tester.binding.handlePopRoute(),
+    ]) {
+      await tester.tap(find.text('HRV'));
+      await tester.pumpAndSettle();
+      expect(find.text('LAST 7 NIGHTS'), findsOneWidget);
+
+      await back();
+      await tester.pumpAndSettle();
+      expect(find.text('LAST 7 NIGHTS'), findsNothing);
+      expect(find.text('Resting HR'), findsOneWidget);
+    }
+  });
 }

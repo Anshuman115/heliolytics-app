@@ -2,6 +2,9 @@ import 'package:heliolytics/core/utils/stress_zones.dart';
 
 /// The words the Stress screen puts around its numbers.
 abstract final class StressCopy {
+  static const String back = 'Back';
+  static const String about = 'About stress';
+  static const String close = 'Close';
   static const String title = 'Stress';
   static const String caption = 'STRESS';
   static const String latest = 'LATEST';

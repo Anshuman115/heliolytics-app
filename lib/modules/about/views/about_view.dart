@@ -245,8 +245,7 @@ class _UpdatesEntry extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: () => Get.toNamed<void>(Routes.updates),
       child: Container(
         height: 34,

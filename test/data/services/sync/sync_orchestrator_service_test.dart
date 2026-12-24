@@ -12,12 +12,10 @@ import 'package:http_mock_adapter/http_mock_adapter.dart';
 import 'package:talker/talker.dart' show LogLevel;
 import 'package:heliolytics/data/models/ingest_result.dart';
 import 'package:heliolytics/data/models/sync_coverage.dart';
-import 'package:heliolytics/data/models/api_config.dart';
 import 'package:heliolytics/core/logging/log_record.dart';
 import 'package:heliolytics/core/logging/log_summary.dart';
 import 'package:heliolytics/core/utils/error_messages.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
-import 'package:heliolytics/data/services/api/request_signer.dart';
 import 'package:heliolytics/data/services/storage/sync_clocks_storage.dart';
 import 'package:heliolytics/data/services/storage/sync_kinds_storage.dart';
 import 'package:heliolytics/data/services/storage/upload_preferences_storage.dart';
@@ -51,6 +49,7 @@ import '../../../support/memory_store.dart';
 import '../../../support/fake_band_radio.dart';
 import '../../../support/fake_band_scanner.dart';
 import '../../../support/memory_settings.dart';
+import '../../../support/test_server.dart';
 
 const _hr = 0x01;
 const _stress = 0x13;
@@ -867,7 +866,7 @@ void main() {
 
       final alerts = await h.band.open(BandSessionOp.bandAlerts);
       await h.service.connect();
-      expect(h.service.lastError.value, 'Turn off band alerts before syncing');
+      expect(h.service.lastError.value, 'Strap busy (band alerts)');
       alerts.release();
 
       expect(h.repository.requests, isEmpty);
@@ -1531,7 +1530,7 @@ void main() {
   });
 
   group('setup', () {
-    test('a failed upload keeps setup pending and a retry clears it', () async {
+    test('a saved first upload ends setup and a retry sends it', () async {
       final h = await _harness();
       h.repository.error = Exception('offline');
 
@@ -1539,7 +1538,7 @@ void main() {
 
       expect(outcome, isA<SyncFailed>());
       expect((outcome as SyncFailed).hasPendingUpload, isTrue);
-      expect(await h.auth.isSetupPending(), isTrue);
+      expect(await h.auth.isSetupPending(), isFalse);
       expect(await h.auth.readLastFetchAt(), h.now);
 
       h.repository.error = null;
@@ -1551,6 +1550,58 @@ void main() {
       expect(h.service.lastError.value, isNull);
       expect(await h.auth.isSetupPending(), isFalse);
       expect(h.afterUploads, 1);
+    });
+
+    test('a first upload the server needs more time for is sent again by itself '
+        'until it is stored', () async {
+      final h = await _harness(memoryUploads: true);
+      h.repository.error = const ApiException(
+        type: ApiFailureType.serverBusy,
+        path: '/api/ingest',
+        statusCode: 503,
+        code: ApiException.requestTimeoutCode,
+      );
+
+      final failed = await h.service.startSetupSync() as SyncFailed;
+
+      expect(failed.serverNeedsTime, isTrue);
+      expect(failed.message, contains('needs more time'));
+      expect(failed.message, isNot(contains('busy')));
+      expect(h.repository.requests, hasLength(1));
+      await h.service.settled;
+      h.service.onDelete();
+
+      fakeAsync((async) {
+        void advance(Duration by) {
+          h.now = h.now.add(by);
+          async.elapse(by);
+          async.flushMicrotasks();
+        }
+
+        final again = h.restart();
+        unawaited(again.scheduleAutoConnect());
+        async.flushMicrotasks();
+        advance(const Duration(seconds: 29));
+        expect(h.repository.requests, hasLength(1));
+        advance(const Duration(seconds: 1));
+        expect(h.repository.requests, hasLength(2));
+
+        h.repository.error = null;
+        advance(const Duration(seconds: 60));
+
+        expect(h.repository.requests, hasLength(3));
+        for (final resent in h.repository.requests.skip(1)) {
+          expect(resent.sessionId, h.repository.requests.first.sessionId);
+          expect(resent.body, h.repository.requests.first.body);
+        }
+        expect(again.run.value.outcome, isA<SyncAccepted>());
+        expect(again.hasPendingUpload, isFalse);
+        expect(h.afterUploads, 1);
+
+        advance(const Duration(hours: 1));
+        expect(h.repository.requests, hasLength(3));
+      });
+      expect(h.session.connects, 1);
     });
 
     test(
@@ -1957,6 +2008,75 @@ void main() {
       expect(outcome, isA<SyncAccepted>());
       expect(h.repository.requests, hasLength(1));
     });
+
+    test('an upload held for Wi-Fi goes once when Wi-Fi returns, never on '
+        'mobile data, with no strap', () async {
+      final (h, _, connection) = await gated();
+      await h.service.scheduleAutoConnect();
+      expect(h.service.uploadHeld, isTrue);
+
+      Future<void> becomes(ConnectivityResult result) async {
+        connection
+          ..clear()
+          ..add(result);
+        await h.uploadGate!.refresh();
+        await pumpEventQueue();
+      }
+
+      await becomes(ConnectivityResult.none);
+      await becomes(ConnectivityResult.mobile);
+      expect(h.repository.requests, isEmpty);
+
+      await becomes(ConnectivityResult.wifi);
+      await h.service.settled;
+      await becomes(ConnectivityResult.none);
+      await becomes(ConnectivityResult.wifi);
+
+      expect(h.repository.requests, hasLength(1));
+      expect(h.session.connects, 1);
+      expect(h.service.hasPendingUpload, isFalse);
+      expect(h.service.uploadHeld, isFalse);
+    });
+
+    test('a connection change does not send an upload held because upload '
+        'after sync is off', () async {
+      final (h, _, connection) = await gated(afterSync: false);
+      await h.service.scheduleAutoConnect();
+
+      connection
+        ..clear()
+        ..add(ConnectivityResult.wifi);
+      await h.uploadGate!.refresh();
+      await pumpEventQueue();
+
+      expect(h.repository.requests, isEmpty);
+      expect(h.service.hasPendingUpload, isTrue);
+    });
+  });
+
+  group('automatic requests', () {
+    test('two in a row share one sync, neither ends before it, and the next '
+        'one inside the cooldown does nothing', () async {
+      final h = await _harness();
+      await h.auth.saveLastFetchAt(h.now.subtract(const Duration(minutes: 16)));
+      h.repository.gate = Completer<void>();
+      var secondEnded = false;
+
+      final first = h.service.scheduleAutoConnect();
+      final second = h.service.scheduleAutoConnect().then(
+        (_) => secondEnded = true,
+      );
+      await h.repository.started.future;
+      await pumpEventQueue();
+      expect(secondEnded, isFalse);
+
+      h.repository.gate!.complete();
+      await Future.wait([first, second]);
+      await h.service.scheduleAutoConnect();
+
+      expect(h.session.connects, 1);
+      expect(h.repository.requests, hasLength(1));
+    });
   });
 
   group('auto-sync after the cooldown', () {
@@ -2151,8 +2271,6 @@ void main() {
 
   group('ingest results and restart-safe retry', () {
     const origin = 'https://example.test';
-    const apiKey =
-        'phone.000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
 
     IngestRequestEncoder smallEncoder() =>
         IngestRequestEncoder(maxBytes: 256 * 1024 + 4096);
@@ -2210,14 +2328,9 @@ void main() {
         ),
       );
       final adapter = DioAdapter(dio: dio);
-      var nonce = 0;
       h.repositoryOverride = SyncService(
-        ApiConfig.parse(origin, apiKey),
+        testServer(url: origin),
         dio: dio,
-        signer: RequestSigner(
-          now: () => 1760000000,
-          nonce: () => 'nonce-${nonce++}',
-        ),
       );
       return (adapter: adapter, sent: sent);
     }
@@ -2285,14 +2398,6 @@ void main() {
         expect(
           wire.sent[1].headers[Headers.contentTypeHeader],
           wire.sent[0].headers[Headers.contentTypeHeader],
-        );
-        expect(
-          wire.sent[1].headers[RequestSigner.authHeaderName],
-          isNot(wire.sent[0].headers[RequestSigner.authHeaderName]),
-        );
-        expect(
-          wire.sent[1].headers[RequestSigner.authHeaderName],
-          contains('nonce-1'),
         );
         expect(h.service.hasPendingUpload, isFalse);
       },
@@ -3276,18 +3381,18 @@ void main() {
           final outcome = await h.service.connect() as SyncFailed;
 
           expect(outcome.message, noInternetMessage);
-          expect(outcome.message, isNot(contains('API_URL')));
+          expect(outcome.message, isNot(contains('You › Server')));
           expect(outcome.hasPendingUpload, isTrue);
           expect(h.service.hasPendingUpload, isTrue);
         },
       );
 
-      test('with the phone online still names API_URL', () async {
+      test('with the phone online points at the server address', () async {
         final h = await failedWith([ConnectivityResult.wifi]);
 
         final outcome = await h.service.connect() as SyncFailed;
 
-        expect(outcome.message, contains('API_URL'));
+        expect(outcome.message, contains('You › Server'));
         expect(outcome.message, isNot(contains('No internet')));
       });
     });

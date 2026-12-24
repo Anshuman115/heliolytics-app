@@ -8,7 +8,12 @@ part 'morning_summary.g.dart';
 /// the sleep need it was based on.
 @JsonSerializable()
 class MorningSummaryPlan {
-  const MorningSummaryPlan({this.bed, this.wake, this.sleepNeedMin});
+  const MorningSummaryPlan({
+    this.bed,
+    this.wake,
+    this.sleepNeedMin,
+    this.targetMin,
+  });
 
   /// The planned lights-out time, local `HH:MM`.
   @JsonKey(includeIfNull: false)
@@ -21,6 +26,14 @@ class MorningSummaryPlan {
   /// The sleep need the plan asked for.
   @JsonKey(includeIfNull: false)
   final int? sleepNeedMin;
+
+  /// The minutes [bed] counts back from [wake]: the sleep goal once one is
+  /// set, else the need. Null from a server that does not send it.
+  @JsonKey(includeIfNull: false)
+  final int? targetMin;
+
+  /// The sleep the night is held against.
+  int? get askedMin => targetMin ?? sleepNeedMin;
 
   factory MorningSummaryPlan.fromJson(Map<String, dynamic> json) =>
       _$MorningSummaryPlanFromJson(json);
@@ -133,12 +146,12 @@ class MorningSummary {
   @JsonKey(includeIfNull: false)
   final int? streak;
 
-  /// Minutes asleep minus the sleep need; null without both values.
+  /// Minutes asleep minus what the plan asked for; null without both values.
   int? get asleepDeltaMin {
     final asleep = actual?.asleepMin;
-    final need = plan?.sleepNeedMin;
-    if (asleep == null || need == null) return null;
-    return asleep - need;
+    final asked = plan?.askedMin;
+    if (asleep == null || asked == null) return null;
+    return asleep - asked;
   }
 
   factory MorningSummary.fromJson(Map<String, dynamic> json) =>

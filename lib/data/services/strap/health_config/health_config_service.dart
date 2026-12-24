@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:heliolytics/data/services/strap/health_config/strap_health_constants.dart';
 import 'package:heliolytics/data/services/strap/health_config/strap_health_config.dart';
 import 'package:heliolytics/data/services/strap/health_config/health_config_port.dart';
+import 'package:heliolytics/data/services/strap/health_config/strap_settings_codec.dart';
 
 class HealthConfigError implements Exception {
   final String message;
@@ -47,112 +48,63 @@ class HealthConfigService {
     HealthConfigPort port,
     int value, {
     required int version,
-  }) {
-    requireStrapHealthLowAlertChoice(value);
-    return _set(
-      port,
-      key: strapHealthKeyLowAlert,
-      type: strapHealthTypeByte,
-      value: value,
-      version: version,
-      matchesReadback: (actual) => actual.spo2LowAlert == value,
-      mismatchMessage: 'HEALTH low-alert setting did not match readback',
-    );
-  }
+  }) => _set(
+    port,
+    key: strapHealthKeyLowAlert,
+    type: strapHealthTypeByte,
+    value: value,
+    version: version,
+    matchesReadback: (actual) => actual.spo2LowAlert == value,
+    mismatchMessage: 'HEALTH low-alert setting did not match readback',
+  );
 
   static HealthConfigSnapshot decodeResponse(Uint8List bytes) {
-    if (bytes.length < 6 ||
-        bytes[0] != strapHealthConfigResponse ||
-        bytes[1] != 0x01 ||
-        bytes[2] != strapHealthGroup ||
-        bytes[3] == 0 ||
+    final group = parseSettingsGroup(bytes);
+    if (group == null ||
+        group.group != strapHealthGroup ||
+        group.version == 0 ||
         bytes[4] != 0x01) {
       throw const HealthConfigError(
         'Invalid HEALTH response header',
       );
     }
-
-    final count = bytes[5];
-    var offset = 6;
-    bool? allDay;
-    bool? sleepBreathing;
-    int? lowAlert;
-    final seen = <int>{};
-
-    for (var index = 0; index < count; index++) {
-      if (offset + 2 > bytes.length) {
-        throw const HealthConfigError(
-          'Truncated HEALTH entry header',
-        );
-      }
-      final key = bytes[offset++];
-      final type = bytes[offset++];
-      if (!seen.add(key)) {
-        throw HealthConfigError(
-          'Duplicate HEALTH key ${_hexByte(key)}',
-        );
-      }
-      final expected = _expectedTypes[key];
-      if (expected != null && expected != type) {
-        throw HealthConfigError(
-          'Unexpected HEALTH type ${_hexByte(type)} for key ${_hexByte(key)}',
-        );
-      }
-
-      if (type == strapHealthTypeBool) {
-        if (offset >= bytes.length) {
-          throw const HealthConfigError(
-            'Invalid HEALTH BOOL entry',
-          );
-        }
-        final value = bytes[offset++];
-        if (value > 1) {
-          throw const HealthConfigError(
-            'Invalid HEALTH BOOL value',
-          );
-        }
-        if (key == strapHealthKeyAllDay) {
-          allDay = value == 1;
-        } else if (key == strapHealthKeySleepBreathing) {
-          sleepBreathing = value == 1;
-        }
-        continue;
-      }
-
-      if (type == strapHealthTypeByte) {
-        if (offset + 2 > bytes.length) {
-          throw const HealthConfigError(
-            'Invalid HEALTH BYTE entry',
-          );
-        }
-        final reported = bytes[offset++];
-        final optionCount = bytes[offset++];
-        if (offset + optionCount > bytes.length) {
-          throw const HealthConfigError(
-            'Truncated HEALTH BYTE options',
-          );
-        }
-        offset += optionCount;
-        if (key == strapHealthKeyLowAlert) lowAlert = reported;
-        continue;
-      }
-
-      throw HealthConfigError(
-        'Unsupported HEALTH type ${_hexByte(type)} for key ${_hexByte(key)}',
+    if (!group.isComplete) {
+      throw const HealthConfigError(
+        'Unreadable HEALTH response entries',
       );
     }
 
-    if (offset != bytes.length) {
-      throw const HealthConfigError(
-        'Trailing unexplained HEALTH response bytes',
-      );
+    final seen = <int>{};
+    for (final entry in group.entries) {
+      if (!seen.add(entry.key)) {
+        throw HealthConfigError(
+          'Duplicate HEALTH key ${_hexByte(entry.key)}',
+        );
+      }
+      final expected = _expectedTypes[entry.key];
+      if (expected != null && expected != entry.type) {
+        throw HealthConfigError(
+          'Unexpected HEALTH type ${_hexByte(entry.type)} '
+          'for key ${_hexByte(entry.key)}',
+        );
+      }
+      if (entry.type == strapHealthTypeBool && entry.number! > 1) {
+        throw const HealthConfigError(
+          'Invalid HEALTH BOOL value',
+        );
+      }
+    }
+
+    bool? flag(int key) {
+      final value = group[key]?.number;
+      return value == null ? null : value == 1;
     }
 
     return HealthConfigSnapshot(
-      version: bytes[3],
-      spo2AllDay: allDay,
-      sleepBreathing: sleepBreathing,
-      spo2LowAlert: lowAlert,
+      version: group.version,
+      spo2AllDay: flag(strapHealthKeyAllDay),
+      sleepBreathing: flag(strapHealthKeySleepBreathing),
+      spo2LowAlert: group[strapHealthKeyLowAlert]?.number,
     );
   }
 

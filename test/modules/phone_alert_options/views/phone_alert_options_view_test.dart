@@ -1,8 +1,12 @@
 // ignore_for_file: deprecated_member_use
 
+import 'package:heliolytics/core/widgets/components/td_icon_button.dart';
+import 'package:heliolytics/data/services/setup/setup_permissions.dart';
+import 'package:heliolytics/core/widgets/components/td_toggle.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
@@ -109,9 +113,15 @@ void main() {
         expect(find.text('Off'), findsOneWidget);
         expect(find.text('buzz any time'), findsOneWidget);
         expect(find.text('Quiet hours'), findsOneWidget);
+        // The hours stand apart, under the dots they name.
+        expect(
+          tester.getTopLeft(find.text('12')).dx -
+              tester.getTopLeft(find.text('6')).dx,
+          greaterThan(30),
+        );
         expect(find.text('22:30'), findsOneWidget);
         expect(find.text('07:00'), findsOneWidget);
-        expect(find.text('Follows Do Not Disturb.'), findsOneWidget);
+        expect(find.textContaining('Do Not Disturb'), findsNothing);
         expect(find.text('Save'), findsOneWidget);
       });
 
@@ -161,10 +171,10 @@ void main() {
         await Get.find<PhoneAlertOptionsController>().save();
         await tester.pumpAndSettle();
 
-        expect(find.text('Quiet hours saved'), findsOneWidget);
+        expect(find.text('Saved'), findsOneWidget);
       });
 
-      testWidgets('offline shows the banner and Save on phone', (tester) async {
+      testWidgets('offline shows the banner and saving stays offered', (tester) async {
         await _pumpOptions(
           tester,
           PhoneAlertFixture(offline: true),
@@ -173,8 +183,8 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text("You're offline"), findsOneWidget);
-        expect(find.text("Saves when you're back."), findsOneWidget);
-        expect(find.text('Save on phone'), findsOneWidget);
+        expect(find.text('Saving still works.'), findsOneWidget);
+        expect(find.text('Save'), findsOneWidget);
       });
 
       testWidgets('save failed shows Retry save and the toast', (tester) async {
@@ -233,6 +243,19 @@ void main() {
         expect(find.text('5 s'), findsOneWidget);
         expect(find.text('15 s'), findsOneWidget);
         expect(find.text('Until answered'), findsOneWidget);
+      });
+
+      testWidgets('until answered reads in full on a phone', (tester) async {
+        await _pumpCallBuzz(tester, PhoneAlertFixture(), mode: mode);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Until answered'));
+        await tester.pump();
+
+        expect(find.text('Until answered'), findsNWidgets(2));
+        for (final text in find.text('Until answered').evaluate()) {
+          final paragraph = text.renderObject! as RenderParagraph;
+          expect(paragraph.didExceedMaxLines, isFalse);
+        }
       });
 
       testWidgets('phone access blocked shows the banner', (tester) async {
@@ -351,6 +374,7 @@ void main() {
 
         fixture.buzzGate!.complete();
         await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 2));
       });
     });
   }
@@ -392,5 +416,73 @@ void main() {
     await tester.pump();
 
     verify(() => fixture.permissions.openSettings()).called(1);
+  });
+
+  testWidgets('the calls switch shows and changes call forwarding', (
+    tester,
+  ) async {
+    final fixture = PhoneAlertFixture(forwardCalls: false);
+    await _pumpCallBuzz(tester, fixture);
+    await tester.pumpAndSettle();
+    final toggle = find.byType(TdToggle).first;
+    expect(tester.widget<TdToggle>(toggle).value, isFalse);
+
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+
+    verify(() => fixture.alerts.setForwardCalls(true)).called(1);
+    expect(tester.widget<TdToggle>(toggle).value, isTrue);
+  });
+
+  testWidgets('a permission granted in settings clears the banner on resume', (
+    tester,
+  ) async {
+    final fixture = PhoneAlertFixture(blocked: true);
+    await _pumpCallBuzz(tester, fixture);
+    await tester.pumpAndSettle();
+    expect(find.text('Phone access blocked'), findsOneWidget);
+
+    fixture.phoneAccess.current = SetupPermissionStatus.granted;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Phone access blocked'), findsNothing);
+  });
+
+  testWidgets('the patterns header draws no action', (tester) async {
+    await _pumpPatterns(tester, PhoneAlertFixture(), mode: TdMode.light);
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithIcon(TdIconButton, TdIcons.bell), findsNothing);
+  });
+
+  testWidgets('leaving edited quiet hours asks first', (tester) async {
+    await _pumpOptions(tester, PhoneAlertFixture());
+    await tester.pumpAndSettle();
+    Get.find<PhoneAlertOptionsController>().setQuietTo('06:30');
+    await tester.pump();
+
+    await tester.tap(find.byIcon(TdIcons.chevronLeft));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Discard changes?'), findsOneWidget);
+  });
+
+  testWidgets('a phone permission refused for good opens app settings', (
+    tester,
+  ) async {
+    final fixture = PhoneAlertFixture(forwardCalls: false);
+    fixture.phoneAccess
+      ..current = SetupPermissionStatus.askable
+      ..answer = SetupPermissionStatus.blocked;
+    await _pumpCallBuzz(tester, fixture);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(TdToggle).first);
+    await tester.pumpAndSettle();
+
+    verify(() => fixture.permissions.openSettings()).called(1);
+    expect(find.text('Phone access blocked'), findsOneWidget);
   });
 }

@@ -7,7 +7,6 @@ import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/strap/health_config/health_config_port.dart';
 import 'package:heliolytics/data/services/strap/health_config/health_config_service.dart';
 import 'package:heliolytics/data/services/strap/health_config/strap_health_config.dart';
-import 'package:heliolytics/data/services/strap/health_config/strap_health_constants.dart';
 import 'package:heliolytics/data/services/strap/health_config/strap_health_preferences_storage.dart';
 import 'package:heliolytics/data/services/strap/link/band_link.dart';
 import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
@@ -42,9 +41,7 @@ class StrapHealthConfigService extends GetxService {
     final previous = _lastLinkState;
     _lastLinkState = next.linkState;
     if (previous != next.linkState) _onLinkState(previous, next.linkState);
-    if (_retryWhenFree &&
-        next.isConnected &&
-        next.activeOp == BandSessionOp.none) {
+    if (_retryWhenFree && next.isConnected && _isFree(next.activeOp)) {
       _retryWhenFree = false;
       // After the releasing operation returns, so it never finds the lock
       // taken again inside its own release. A sync that held the strap reads
@@ -54,6 +51,10 @@ class StrapHealthConfigService extends GetxService {
       });
     }
   }
+
+  static bool _isFree(BandSessionOp holder) =>
+      holder == BandSessionOp.none ||
+      BandSessionOp.strapConfig.canShareLinkHeldBy(holder);
 
   /// What the strap reported is stale once the link drops.
   void _onLinkState(BandLinkState previous, BandLinkState next) {
@@ -90,7 +91,6 @@ class StrapHealthConfigService extends GetxService {
   }
 
   Future<void> setLowAlert(int value) async {
-    requireStrapHealthLowAlertChoice(value);
     if (state.value.isBusy) return;
     await _withBand(
       StrapHealthConfigPhase.applying,

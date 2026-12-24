@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/trend_summaries.dart';
 import 'package:heliolytics/modules/trends/controllers/trends_controller.dart';
 import 'package:heliolytics/modules/trends/views/trends_view.dart';
@@ -37,6 +38,8 @@ void main() {
     expect(find.text('This link points nowhere.'), findsOneWidget);
     expect(find.text('metric: unknown'), findsOneWidget);
     expect(find.text('Back to Trends'), findsOneWidget);
+    expect(find.byIcon(TdIcons.tags), findsNothing);
+    expect(find.byIcon(TdIcons.layoutGrid), findsNothing);
 
     await tester.tap(find.text('Back to Trends'));
     await tester.pumpAndSettle();

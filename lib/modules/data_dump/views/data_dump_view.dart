@@ -177,7 +177,7 @@ class DataDumpView extends GetView<DataDumpController> {
         ],
       );
       final action = SetupCta(action: primary, footer: footer);
-      return fromSetup
+      final page = fromSetup
           ? SetupWizardLayout(
               stepLabel: setupStepLabel(Routes.setupFirstSync),
               activeSegment: SetupWizard.stepNumber(Routes.setupFirstSync),
@@ -186,11 +186,23 @@ class DataDumpView extends GetView<DataDumpController> {
               action: action,
             )
           : SetupWizardLayout.backBar(
-              backBar: const TdBackBar(title: DataDumpCopy.backTitle),
+              backBar: Builder(
+                builder: (context) => TdBackBar(
+                  title: DataDumpCopy.backTitle,
+                  onBack: () => Navigator.of(context).maybePop(),
+                ),
+              ),
               titleLines: title,
               body: body,
               action: action,
             );
+      // Back during a run stops it like Stop, so what was read is still
+      // written.
+      return TdSheetScope(
+        open: state == DataDumpState.saving,
+        onClose: controller.stop,
+        child: page,
+      );
     });
   }
 

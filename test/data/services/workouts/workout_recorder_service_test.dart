@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
@@ -8,13 +9,54 @@ import 'package:heliolytics/core/utils/hr_zones.dart';
 import 'package:heliolytics/data/models/hr_zones.dart';
 import 'package:heliolytics/data/models/workout_session.dart';
 import 'package:heliolytics/data/services/health/activities_service.dart';
+import 'package:heliolytics/data/services/health/hr_zones_service.dart';
 import 'package:heliolytics/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/data/services/workouts/workout_recorder_service.dart';
+import 'package:heliolytics/data/services/workouts/workout_sources.dart';
 
 import '../../../modules/workouts/live_distance_test_support.dart';
 import '../../../support/hr_zones_support.dart';
 
 class _MockActivities extends Mock implements ActivitiesService {}
+
+/// A GPS source whose permission prompt stays open until the test answers it.
+class _PromptPositionSource extends FakeWorkoutPositionSource {
+  final prompt = Completer<bool>();
+
+  @override
+  Future<bool> ensurePermission() => prompt.future;
+}
+
+/// A recorder with no seeded values and a strap the test drives.
+class _LiveRig {
+  _LiveRig({
+    HrZonesService? hrZones,
+    WorkoutPositionSource? positions,
+    MockWorkoutSessionService? uploader,
+  }) {
+    when(() => liveHr.state).thenReturn(live);
+    when(() => liveHr.startMonitoring()).thenAnswer((_) async => starts++);
+    when(() => liveHr.stopMonitoring()).thenAnswer((_) async {});
+    recorder = WorkoutRecorderService(
+      uploader: uploader ?? acceptingUploader(),
+      hrZones: hrZones ?? resolvedHrZones(),
+      liveHr: liveHr,
+      positionSource: positions ?? FakeWorkoutPositionSource(),
+      stepSource: FakeWorkoutStepSource(),
+      now: () => clock.now,
+    )..onInit();
+  }
+
+  final clock = TestClock();
+  final live = Rx<LiveHrState>(const LiveHrState());
+  final liveHr = MockLiveHrService();
+  late final WorkoutRecorderService recorder;
+  int starts = 0;
+
+  /// The strap link fails or drops, as the live service reports it.
+  void drop() =>
+      live.value = LiveHrState(errorMessage: 'Strap not found $starts');
+}
 
 /// A recorder that starts every workout part way through, with the values a
 /// test gives.
@@ -33,7 +75,7 @@ void main() {
   setUpAll(() => registerFallbackValue(liveFallbackSession()));
 
   group('start', () {
-    test('a seeded test workout keeps its start time, laps and route', () async {
+    test('a seeded test workout keeps its start time and route', () async {
       final clock = TestClock();
       final service = _recorder(clock);
       final recording = await service.start('run');
@@ -48,7 +90,6 @@ void main() {
       );
       expect(session.elapsedSec, 1476);
       expect(session.distanceM, 4320);
-      expect(session.laps, hasLength(3));
       expect(session.gps, hasLength(6));
       expect(recording.avgBpm, 148);
       expect(recording.kcal, 238);
@@ -56,6 +97,42 @@ void main() {
         recording.stillSince,
         clock.now.subtract(const Duration(seconds: 482)),
       );
+    });
+
+    test('it records before the profile or the prompt answer', () async {
+      final read = Completer<HrZoneProfile>();
+      final hrZones = resolvedHrZones();
+      when(hrZones.resolve).thenAnswer((_) => read.future);
+      final positions = _PromptPositionSource();
+      final rig = _LiveRig(hrZones: hrZones, positions: positions);
+
+      final starting = rig.recorder.start('run');
+
+      expect(rig.recorder.isRunning, isTrue);
+      expect(rig.recorder.session?.startedAt, rig.clock.now);
+      expect(rig.recorder.current?.zones, testHrZoneProfile);
+      expect(rig.starts, 1);
+
+      const served = HrZoneProfile(maxHr: 200, source: MaxHrSource.manual);
+      read.complete(served);
+      positions.prompt.complete(true);
+      await starting;
+      await pumpEventQueue();
+
+      expect(rig.recorder.current?.zones, served);
+      expect(rig.recorder.session?.startedAt, rig.clock.now);
+    });
+
+    test('a profile that cannot be read keeps the phone zones', () async {
+      final hrZones = resolvedHrZones();
+      when(hrZones.resolve).thenAnswer((_) async => throw StateError('down'));
+      final rig = _LiveRig(hrZones: hrZones);
+
+      await rig.recorder.start('badminton');
+      await pumpEventQueue();
+
+      expect(rig.recorder.isRunning, isTrue);
+      expect(rig.recorder.current?.zones, testHrZoneProfile);
     });
 
     test('starting asks for the strap heart rate', () async {
@@ -108,6 +185,36 @@ void main() {
       expect(service.current?.session.paceSecPerKm, isNotNull);
       expect(service.current?.findingGps, isFalse);
     });
+
+    test('without location the steps distance is saved, and standing around '
+        'is no pace', () async {
+      final clock = TestClock();
+      final steps = FakeWorkoutStepSource();
+      final service = WorkoutRecorderService(
+        uploader: acceptingUploader(),
+        hrZones: resolvedHrZones(),
+        positionSource: FakeWorkoutPositionSource(
+          permissionGranted: false,
+        ),
+        stepSource: steps,
+        now: () => clock.now,
+      );
+
+      await service.start('walk');
+      await pumpEventQueue();
+      expect(service.paceFor(steps: true), isNull);
+
+      steps.add(0);
+      await pumpEventQueue();
+      clock.advance(const Duration(minutes: 20));
+      steps.add(300);
+      await pumpEventQueue();
+      expect(service.distanceFor(steps: true), 234);
+      expect(service.paceFor(steps: true), isNull);
+
+      final stopped = await service.stop();
+      expect(stopped?.session.distanceM, 234);
+    });
   });
 
   group('zones', () {
@@ -138,7 +245,6 @@ void main() {
           fromServer: true,
         ),
       );
-      await service.lap();
       await service.pause();
       await service.resume();
 
@@ -209,116 +315,107 @@ void main() {
     });
   });
 
-  group('lap', () {
-    test('marks a lap at the current distance and time', () async {
-      final clock = TestClock();
-      final service = _recorder(clock);
-      await service.start('run');
-      clock.advance(const Duration(seconds: 120));
+  group('strap heart rate', () {
+    test('a dropout is retried after 5, 10, 20, then every 30 s', () {
+      fakeAsync((async) {
+        final rig = _LiveRig();
+        unawaited(rig.recorder.start('badminton'));
+        async.flushMicrotasks();
+        rig.starts = 0;
 
-      final marked = await service.lap();
-      final laps = marked!.session.laps;
-
-      expect(laps, hasLength(4));
-      expect(laps.last.n, 4);
-      expect(laps.last.at, clock.now);
-      expect(laps.last.distanceM, 4320);
-      expect(marked.session.elapsedSec, 1596);
+        for (final (index, wait) in [5, 10, 20, 30, 30].indexed) {
+          rig.drop();
+          async.elapse(Duration(seconds: wait - 1));
+          expect(rig.starts, index, reason: 'try ${index + 1} is early');
+          async.elapse(const Duration(seconds: 1));
+          expect(rig.starts, index + 1, reason: 'try ${index + 1}');
+        }
+      });
     });
 
-    test('a lap is ignored while paused', () async {
-      final clock = TestClock();
-      final service = _recorder(clock);
-      await service.start('run');
-      await service.pause();
-      clock.advance(const Duration(seconds: 10));
+    test('a reading resets the wait', () {
+      fakeAsync((async) {
+        final rig = _LiveRig();
+        unawaited(rig.recorder.start('badminton'));
+        async.flushMicrotasks();
+        rig.drop();
+        async.elapse(const Duration(seconds: 5));
+        rig.drop();
+        async.elapse(const Duration(seconds: 10));
 
-      final lap = await service.lap();
-      expect(lap?.session.laps, hasLength(3));
-    });
-  });
+        rig.live.value = LiveHrState(
+          phase: LiveHrPhase.fresh,
+          bpm: 140,
+          sampledAt: rig.clock.now,
+        );
+        rig.starts = 0;
+        rig.drop();
+        async.elapse(const Duration(seconds: 5));
 
-  group('plan and marks', () {
-    test('sets the plan the session follows', () async {
-      final clock = TestClock();
-      final service = _recorder(clock);
-      await service.start('strength');
-
-      final recording = await service.setPlan(
-        const WorkoutSessionPlan(sets: 4, restSec: 90, exercise: 'Bench press'),
-      );
-      final session = recording!.session;
-
-      expect(session.plan?.sets, 4);
-      expect(session.plan?.restSec, 90);
-      expect(session.plan?.exercise, 'Bench press');
-      expect(session.elapsedSec, 1476);
-      expect(session.state, WorkoutSessionState.recording);
+        expect(rig.starts, 1);
+      });
     });
 
-    test('a plan before start is not kept', () async {
-      final service = _recorder(TestClock());
-      expect(await service.setPlan(const WorkoutSessionPlan(sets: 3)), isNull);
-    });
+    test('a paused workout keeps trying, a finished one stops', () {
+      fakeAsync((async) {
+        final rig = _LiveRig();
+        unawaited(rig.recorder.start('badminton'));
+        async.flushMicrotasks();
+        unawaited(rig.recorder.pause());
+        async.flushMicrotasks();
+        rig.starts = 0;
+        rig.drop();
+        async.elapse(const Duration(seconds: 5));
+        expect(rig.starts, 1);
 
-    test('numbers marks of each kind separately', () async {
-      final clock = TestClock();
-      final service = _recorder(clock);
-      await service.start('strength');
-
-      await service.mark(WorkoutEventType.rep, at: clock.now);
-      final recording = await service.mark(
-        WorkoutEventType.round,
-        at: clock.now,
-      );
-      final session = recording!.session;
-
-      List<int> numbers(WorkoutEventType type) => [
-        for (final event in session.events)
-          if (event.type == type) event.n,
-      ];
-      expect(numbers(WorkoutEventType.rep), [1, 2, 3]);
-      expect(numbers(WorkoutEventType.round), [1, 2, 3, 4, 5]);
-      expect(numbers(WorkoutEventType.set), [1, 2]);
-      expect(session.events.last.n, 5);
-      expect(session.events.last.at, clock.now);
-    });
-
-    test('records a set with its reps, weight and length', () async {
-      final clock = TestClock();
-      final service = _recorder(clock);
-      await service.start('strength');
-
-      final recording = await service.mark(
-        WorkoutEventType.set,
-        reps: 12,
-        kg: 62,
-        durationSec: 40,
-        at: clock.now,
-      );
-      final set = recording!.session.events.last;
-
-      expect(set.n, 3);
-      expect(set.reps, 12);
-      expect(set.kg, 62);
-      expect(set.durationSec, 40);
-      expect(set.at, clock.now);
-    });
-
-    test('a mark while paused is not recorded', () async {
-      final clock = TestClock();
-      final service = _recorder(clock);
-      await service.start('strength');
-      await service.pause();
-      final before = service.session!.events.length;
-
-      await service.mark(WorkoutEventType.rep, at: clock.now);
-
-      expect(service.session!.events, hasLength(before));
+        rig.drop();
+        unawaited(rig.recorder.stop());
+        async.elapse(const Duration(minutes: 2));
+        expect(rig.starts, 1);
+      });
     });
   });
 
   group('stop', () {
+    test('returns before the upload, and landed reports the id', () async {
+      final upload = Completer<WorkoutSession>();
+      final uploader = MockWorkoutSessionService();
+      when(
+        () => uploader.upsert(any(), any()),
+      ).thenAnswer((_) => upload.future);
+      final rig = _LiveRig(uploader: uploader);
+      final started = await rig.recorder.start('badminton');
+
+      final stopped = await rig.recorder.stop();
+
+      expect(stopped?.session.state, WorkoutSessionState.finished);
+      expect(rig.recorder.landed.value, isNull);
+      expect(rig.recorder.notSaved.value, isFalse);
+
+      upload.complete(stopped!.session.copyWith(id: 'act_1'));
+      await pumpEventQueue();
+
+      expect(rig.recorder.landed.value, (
+        clientId: started.clientId,
+        serverId: 'act_1',
+      ));
+    });
+
+    test('a failed upload does not land', () async {
+      final uploader = MockWorkoutSessionService();
+      when(
+        () => uploader.upsert(any(), any()),
+      ).thenThrow(StateError('offline'));
+      final rig = _LiveRig(uploader: uploader);
+      await rig.recorder.start('badminton');
+
+      await rig.recorder.stop();
+      await pumpEventQueue();
+
+      expect(rig.recorder.landed.value, isNull);
+      expect(rig.recorder.notSaved.value, isTrue);
+    });
+
     test('ends the workout now', () async {
       final clock = TestClock();
       final service = _recorder(clock);
@@ -406,6 +503,18 @@ void main() {
       expect(service.asksStillAt(clock.now), isFalse);
     });
 
+    test('a sport without a route is never asked about', () async {
+      final rig = _LiveRig();
+      await rig.recorder.start('badminton');
+      rig.clock.advance(const Duration(minutes: 1));
+      await rig.recorder.pause();
+      rig.clock.advance(const Duration(minutes: 1));
+      await rig.recorder.resume();
+      rig.clock.advance(const Duration(hours: 1));
+
+      expect(rig.recorder.asksStillAt(rig.clock.now), isFalse);
+    });
+
     test('dismissing the question keeps the workout going', () async {
       final clock = TestClock();
       final service = _recorder(clock);
@@ -491,16 +600,40 @@ void main() {
       expect(service.recording.value, same(attached));
     });
 
-    test('start or attach starts another sport', () async {
-      final clock = TestClock();
-      final service = _recorder(clock);
-      final started = await service.start('run');
-      clock.advance(const Duration(seconds: 1));
+    test('another sport ends and keeps the running workout', () async {
+      final uploader = acceptingUploader();
+      final rig = _LiveRig(uploader: uploader);
+      final started = await rig.recorder.start('run');
+      rig.clock.advance(const Duration(minutes: 20));
 
-      final other = await service.startOrAttach('strength');
+      final other = await rig.recorder.startOrAttach('badminton');
+      await pumpEventQueue();
 
-      expect(other.session.sportId, 'strength');
+      expect(other.session.sportId, 'badminton');
       expect(other.clientId, isNot(started.clientId));
+      expect(rig.recorder.clientId, other.clientId);
+      final captured = verify(
+        () => uploader.upsert(captureAny(), captureAny()),
+      ).captured;
+      expect(captured.first, started.clientId);
+      final kept = captured[1] as WorkoutSession;
+      expect(kept.state, WorkoutSessionState.finished);
+      expect(kept.elapsedSec, 1200);
+    });
+
+    test('attaching during a start joins it, whatever Outdoor says', () async {
+      final positions = _PromptPositionSource();
+      final rig = _LiveRig(positions: positions);
+      final starting = rig.recorder.start('run', outdoor: true);
+
+      final attaching = rig.recorder.startOrAttach('run', outdoor: false);
+      positions.prompt.complete(false);
+      final (started, attached) = await (starting, attaching).wait;
+
+      expect(attached.clientId, started.clientId);
+      expect(attached.outdoor, isTrue);
+      expect(attached.findingGps, isFalse);
+      expect(rig.starts, 1);
     });
 
     test('start or attach starts again after a finished workout', () async {
@@ -525,10 +658,10 @@ void main() {
       final started = await service.start('run');
 
       clock.advance(const Duration(seconds: 30));
-      await service.lap();
       await service.pause();
       await service.resume();
       await service.stopAtStill();
+      await pumpEventQueue();
 
       final calls = verify(
         () => uploader.upsert(captureAny(), captureAny()),
@@ -536,9 +669,8 @@ void main() {
       final ids = calls.whereType<String>().toList();
       final sessions = calls.whereType<WorkoutSession>().toList();
       expect(ids, everyElement(started.clientId));
-      expect(ids, hasLength(4));
+      expect(ids, hasLength(3));
       expect(sessions.map((session) => session.state), [
-        WorkoutSessionState.recording,
         WorkoutSessionState.paused,
         WorkoutSessionState.recording,
         WorkoutSessionState.finished,
@@ -556,6 +688,7 @@ void main() {
       ).thenThrow(StateError('upload unavailable'));
 
       await service.stopAtStill();
+      await pumpEventQueue();
 
       expect(service.notSaved.value, isTrue);
       expect(service.session?.state, WorkoutSessionState.finished);
@@ -615,6 +748,7 @@ void main() {
       await service.start('run');
 
       await service.stop();
+      await pumpEventQueue();
 
       verify(() => activities.markChanged('2026-12-11')).called(1);
     });
@@ -639,6 +773,7 @@ void main() {
       await service.start('run');
 
       await service.stop();
+      await pumpEventQueue();
       verifyNever(() => activities.markChanged(any()));
 
       await service.retryUpload();

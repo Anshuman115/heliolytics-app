@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 /// for `health-metrics/habit-age` carry the text; the controller carries the
 /// age, the pace, the habits and the coverage.
 abstract final class HabitAgeCopy {
+  static const String about = 'About habit age';
   static const String title = 'Habit Age';
   static const String caption = 'HABIT AGE';
 

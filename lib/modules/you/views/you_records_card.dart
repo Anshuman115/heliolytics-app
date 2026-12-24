@@ -33,7 +33,7 @@ class YouRecordsCard extends StatelessWidget {
           if (status == LoadStatus.loading)
             const _Loading()
           else if (status != LoadStatus.ready)
-            _Error(onRetry: controller.retryRecords)
+            _Error(onRetry: controller.retryFailed)
           else if (!controller.hasRecords)
             const _Empty()
           else

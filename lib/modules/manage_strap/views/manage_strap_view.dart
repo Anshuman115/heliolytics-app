@@ -77,16 +77,21 @@ class ManageStrapView extends GetView<ManageStrapController> {
                       const StrapHeader(title: ManageStrapCopy.title),
                       ?_banner(state),
                       _Hero(controller: controller, state: state),
-                      if (_firmwareStates.contains(state))
-                        ..._firmware(state)
-                      else ...[
+                      if (_firmwareStates.contains(state) &&
+                          !(releaseHiddenControls &&
+                              state == ManageStrapState.strapAway))
+                        ..._firmware(state),
+                      // Rename, Forget and Pair stay when the strap is away or
+                      // the phone is offline.
+                      if (!_firmwareStates.contains(state) ||
+                          state == ManageStrapState.strapAway ||
+                          state == ManageStrapState.offline) ...[
                         _DetailsCard(controller: controller),
                         _Actions(controller: controller),
                       ],
                       const Spacer(),
                       if (state == ManageStrapState.done)
-                        GestureDetector(
-                          behavior: HitTestBehavior.opaque,
+                        TdTap(
                           onTap: controller.dismissUpdate,
                           child: const TdToast(
                             icon: TdIcons.check,
@@ -94,8 +99,7 @@ class ManageStrapView extends GetView<ManageStrapController> {
                           ),
                         )
                       else if (state == ManageStrapState.renamed)
-                        GestureDetector(
-                          behavior: HitTestBehavior.opaque,
+                        TdTap(
                           onTap: controller.dismissRenamed,
                           child: const TdToast(
                             icon: TdIcons.check,
@@ -151,9 +155,15 @@ class ManageStrapView extends GetView<ManageStrapController> {
     ManageStrapState.strapAway => TdBanner(
       icon: TdIcons.bluetoothOff,
       title: ManageStrapCopy.strapNotConnected,
-      subtitle: ManageStrapCopy.updatesNeedNearby,
-      actionLabel: ManageStrapCopy.scan,
-      onAction: controller.scanStrap,
+      subtitle:
+          controller.connectError.value ??
+          (releaseHiddenControls
+              ? ManageStrapCopy.moveClose
+              : ManageStrapCopy.updatesNeedNearby),
+      actionLabel: controller.connecting.value
+          ? ManageStrapCopy.connecting
+          : ManageStrapCopy.scan,
+      onAction: controller.connecting.value ? null : controller.scanStrap,
     ),
     _ => null,
   };
@@ -556,8 +566,7 @@ class _DetailRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: Container(
         height: height,
@@ -943,6 +952,7 @@ class _SheetFrame extends StatelessWidget {
         children: [
           Positioned.fill(
             child: GestureDetector(
+              excludeFromSemantics: true,
               behavior: HitTestBehavior.opaque,
               onTap: onScrim,
               child: ColoredBox(color: colors.ink.withValues(alpha: 0.45)),
@@ -1008,6 +1018,7 @@ class _SheetHead extends StatelessWidget {
               kind: IconButtonKind.well,
               size: 30,
               iconSize: 15,
+              label: ManageStrapCopy.close,
               onPressed: onClose,
             ),
         ],
@@ -1203,7 +1214,9 @@ class _ForgetSheet extends StatelessWidget {
   final ManageStrapController controller;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Obx(() => _sheet(context));
+
+  Widget _sheet(BuildContext context) {
     final colors = context.td;
     Widget row(IconData icon, String label, {bool ruled = true}) => Container(
       height: 44,
@@ -1226,8 +1239,10 @@ class _ForgetSheet extends StatelessWidget {
         ],
       ),
     );
+    final busy = controller.forgetting.value;
+    final failed = controller.forgetFailed.value;
     return _SheetFrame(
-      height: 330,
+      height: failed ? 356 : 330,
       onScrim: controller.cancelForget,
       onBack: controller.cancelForget,
       child: Column(
@@ -1246,6 +1261,7 @@ class _ForgetSheet extends StatelessWidget {
               row(TdIcons.link, ManageStrapCopy.zeppStays),
             ],
           ),
+          if (failed) const _Line(ManageStrapCopy.forgetFailed),
           Row(
             spacing: TdSize.sp8,
             children: [
@@ -1258,9 +1274,11 @@ class _ForgetSheet extends StatelessWidget {
               ),
               Expanded(
                 child: TdButton(
-                  label: ManageStrapCopy.forget,
-                  icon: TdIcons.trash2,
-                  onPressed: controller.confirmForget,
+                  label: busy
+                      ? ManageStrapCopy.forgetting
+                      : ManageStrapCopy.forget,
+                  icon: busy ? TdIcons.loader : TdIcons.trash2,
+                  onPressed: busy ? null : controller.confirmForget,
                 ),
               ),
             ],
@@ -1282,6 +1300,18 @@ class _PairSheet extends StatelessWidget {
     return Obx(() {
       final found = controller.candidates.toList();
       final id = controller.heroId;
+      final scanning = controller.scanning.value;
+      final error = controller.scanError.value;
+      final pairing = controller.pairingId.value;
+      final status = controller.pairFailed.value
+          ? ManageStrapCopy.pairFailed
+          : error != null
+          ? ManageStrapCopy.scanFailed(error)
+          : scanning
+          ? ManageStrapCopy.lookingNearby
+          : found.isEmpty
+          ? ManageStrapCopy.noStraps
+          : ManageStrapCopy.scanDone;
       return _SheetFrame(
         height: 460,
         onScrim: controller.stopPair,
@@ -1301,7 +1331,7 @@ class _PairSheet extends StatelessWidget {
                 Icon(TdIcons.search, size: 16, color: colors.acx),
                 Expanded(
                   child: Text(
-                    ManageStrapCopy.lookingNearby,
+                    status,
                     style: _sans(
                       size: TdSize.fsLabel,
                       weight: TdWeight.fwRegular,
@@ -1310,14 +1340,15 @@ class _PairSheet extends StatelessWidget {
                     ),
                   ),
                 ),
-                const Row(
-                  spacing: TdSize.sp4,
-                  children: [
-                    TdDot(kind: DotKind.good, size: 8),
-                    TdDot(kind: DotKind.good, size: 8),
-                    TdDot(kind: DotKind.pending, size: 8),
-                  ],
-                ),
+                if (scanning)
+                  const Row(
+                    spacing: TdSize.sp4,
+                    children: [
+                      TdDot(kind: DotKind.good, size: 8),
+                      TdDot(kind: DotKind.good, size: 8),
+                      TdDot(kind: DotKind.pending, size: 8),
+                    ],
+                  ),
               ],
             ),
             Expanded(
@@ -1327,7 +1358,11 @@ class _PairSheet extends StatelessWidget {
                   spacing: TdSize.sp10,
                   children: [
                     for (final candidate in found)
-                      _Found(controller: controller, candidate: candidate),
+                      _Found(
+                        controller: controller,
+                        candidate: candidate,
+                        pairing: pairing,
+                      ),
                     if (id.isNotEmpty)
                       Row(
                         spacing: TdSize.sp6,
@@ -1341,9 +1376,11 @@ class _PairSheet extends StatelessWidget {
               ),
             ),
             TdButton(
-              label: ManageStrapCopy.stopScanning,
+              label: scanning
+                  ? ManageStrapCopy.stopScanning
+                  : ManageStrapCopy.scanAgain,
               kind: ButtonKind.secondary,
-              onPressed: controller.stopPair,
+              onPressed: scanning ? controller.stopPair : controller.scanAgain,
             ),
           ],
         ),
@@ -1353,10 +1390,17 @@ class _PairSheet extends StatelessWidget {
 }
 
 class _Found extends StatelessWidget {
-  const _Found({required this.controller, required this.candidate});
+  const _Found({
+    required this.controller,
+    required this.candidate,
+    required this.pairing,
+  });
 
   final ManageStrapController controller;
   final PairCandidate candidate;
+
+  /// The id of the strap being paired, if any.
+  final String? pairing;
 
   @override
   Widget build(BuildContext context) {
@@ -1416,10 +1460,14 @@ class _Found extends StatelessWidget {
             ),
           ),
           TdPill(
-            label: ManageStrapCopy.pair,
+            label: pairing == candidate.id
+                ? ManageStrapCopy.pairing
+                : ManageStrapCopy.pair,
             tone: PillTone.ink,
             size: PillSize.action,
-            onTap: () => controller.pairWith(candidate),
+            onTap: pairing == null
+                ? () => controller.pairWith(candidate)
+                : null,
           ),
         ],
       ),

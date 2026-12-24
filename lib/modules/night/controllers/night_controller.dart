@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/day_key.dart';
+import 'package:heliolytics/core/ist_time.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/deleted_sleep.dart';
@@ -13,6 +14,8 @@ import 'package:heliolytics/data/models/trend_summaries.dart';
 import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/health/sleep_service.dart';
 import 'package:heliolytics/data/services/health/trends_service.dart';
+import 'package:heliolytics/data/services/sync/sync_orchestrator_service.dart';
+import 'package:heliolytics/data/services/sync/sync_run.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
 /// The Night page states OpenPencil draws, picked from the loaded night in this
@@ -82,11 +85,13 @@ class NightController extends GetxController {
     required TrendsService trends,
     required NotesService notes,
     required SleepService sleep,
+    required SyncOrchestratorService sync,
     DateTime Function()? now,
     this.timeout = const Duration(seconds: 15),
   }) : _trends = trends,
        _notes = notes,
        _sleep = sleep,
+       _sync = sync,
        _now = now ?? DateTime.now;
 
   /// The slot for the broken night hand note.
@@ -103,9 +108,11 @@ class NightController extends GetxController {
   final TrendsService _trends;
   final NotesService _notes;
   final SleepService _sleep;
+  final SyncOrchestratorService _sync;
   final DateTime Function() _now;
 
   StreamSubscription<String>? _changes;
+  Worker? _syncEnded;
 
   final Rx<LoadStatus> status = LoadStatus.loading.obs;
 
@@ -131,6 +138,10 @@ class NightController extends GetxController {
       if (dayKey != this.dayKey) return;
       unawaited(load());
     });
+    // An accepted upload can bring in last night, so read it again.
+    _syncEnded = ever<SyncRunSnapshot>(_sync.run, (run) {
+      if (run.outcome is SyncAccepted) unawaited(load(keepShown: true));
+    });
     unawaited(load());
   }
 
@@ -140,9 +151,13 @@ class NightController extends GetxController {
 
   /// Reads the night's summary and its hand note. The deleted list is read
   /// only when the night has no main session, the one case it can change.
-  Future<void> load() async {
+  ///
+  /// With [keepShown], a night already on screen stays there while it is read
+  /// again, and stays if that read fails.
+  Future<void> load({bool keepShown = false}) async {
     final generation = ++_generation;
-    status.value = LoadStatus.loading;
+    final quiet = keepShown && status.value == LoadStatus.ready;
+    if (!quiet) status.value = LoadStatus.loading;
     final notes = _readNotes(generation);
     final read = _NightRead(timeout);
     _read = read;
@@ -150,6 +165,7 @@ class NightController extends GetxController {
       unawaited(
         _trends.sleepDay(dayKey).then(read.complete, onError: read.fail),
       );
+      unawaited(_showSession(generation));
       final night = await read.future;
       if (generation != _generation) return;
       if (night.mainSession == null) {
@@ -160,12 +176,34 @@ class NightController extends GetxController {
       }
       summary.value = night;
       status.value = LoadStatus.ready;
-    } catch (_) {
+    } catch (error) {
       if (generation != _generation) return;
-      status.value = LoadStatus.failed;
+      if (quiet) {
+        AppLogger.instance.log(
+          'Night reload failed',
+          tag: 'night',
+          error: error,
+        );
+      } else {
+        status.value = LoadStatus.failed;
+      }
     } finally {
       read.cancel();
       await notes;
+    }
+  }
+
+  /// Draws the night from its session while the slower reads are still out.
+  /// The full read then replaces it, and reports any failure itself.
+  Future<void> _showSession(int generation) async {
+    try {
+      final night = await _trends.sleepSession(dayKey);
+      if (night == null || generation != _generation) return;
+      if (status.value != LoadStatus.loading) return;
+      summary.value = night;
+      status.value = LoadStatus.ready;
+    } catch (_) {
+      return;
     }
   }
 
@@ -198,6 +236,7 @@ class NightController extends GetxController {
     // A read that lands after the page closes writes nothing.
     _generation++;
     _read?.cancel();
+    _syncEnded?.dispose();
     unawaited(_changes?.cancel());
     super.onClose();
   }
@@ -222,6 +261,15 @@ class NightController extends GetxController {
     if (data.napSessions.isNotEmpty) return NightPageState.withNaps;
     if ((data.wakeEvents ?? 0) >= 3) return NightPageState.brokenNight;
     return NightPageState.goodNight;
+  }
+
+  /// True while this night may still be running: today, before the waking
+  /// hours. A missing night then has not ended yet.
+  bool get nightAhead {
+    final now = _now();
+    final wall = istWallClock(now);
+    return dayKey == todayDayKey(now: now) &&
+        wall.hour * 60 + wall.minute < wakingStartMin;
   }
 
   /// Whether the day still reads as a good day: a broken night and a failed

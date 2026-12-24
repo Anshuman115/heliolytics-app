@@ -70,7 +70,11 @@ class YourWeekView extends StatelessWidget {
                   if (dayByDay)
                     const SizedBox(width: TdSize.sp40 + TdSize.sp2)
                   else if (controller.canShare)
-                    TdIconButton(icon: TdIcons.share2, onPressed: _share)
+                    TdIconButton(
+                      icon: TdIcons.share2,
+                      label: YourWeekCopy.share,
+                      onPressed: _share,
+                    )
                   else
                     const SizedBox(width: TdSize.sp32 + TdSize.sp4),
                 ],

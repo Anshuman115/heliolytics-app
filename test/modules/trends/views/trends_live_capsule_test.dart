@@ -1,7 +1,5 @@
 // ignore_for_file: deprecated_member_use
 
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -92,7 +90,6 @@ Future<void> _pump(
   );
   Get.put<LiveGlanceController>(fixture.controller);
   addTearDown(fixture.dispose);
-  unawaited(fixture.controller.load());
 
   metricControllerSync(metric: TrendsMetric.temp, period: TrendPeriod.month);
   await tester.pumpWidget(

@@ -25,7 +25,7 @@ class StepsView extends GetView<StepsController> {
         status: _status(state),
         statusMuted: _muted(state),
         switcher: HealthMetricsCopy.stepsSwitcher,
-        onSwitch: _openNeighbor,
+        dayKey: controller.dayKey.value,
         period: MetricPeriodControl(
           selected: controller.period.value.index,
           onChanged: (index) =>
@@ -34,14 +34,6 @@ class StepsView extends GetView<StepsController> {
         content: _content(context, state),
       );
     });
-  }
-
-  void _openNeighbor(int index) {
-    if (index == HealthMetricsCopy.switcherPrevious) {
-      controller.openCalories();
-    } else if (index == HealthMetricsCopy.switcherNext) {
-      controller.openDistance();
-    }
   }
 
   String _status(StepsPageState state) => switch (state) {

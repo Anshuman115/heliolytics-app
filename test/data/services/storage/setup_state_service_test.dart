@@ -11,6 +11,7 @@ import '../../../support/fake_band_scanner.dart';
 import '../../../support/memory_store.dart';
 import '../../../support/memory_settings.dart';
 import '../../../support/strap_state_cleaner_support.dart';
+import '../../../support/test_server.dart';
 
 const _key = '4a9f22b1c0d38e7f5a162c9b44de10f2';
 
@@ -23,6 +24,7 @@ void main() {
     store = MemoryStore();
     session = _CountingSession();
     service = SetupStateService(
+      server: testServer(),
       profiles: UserProfileStorage(testSettings),
       auth: AuthKeyStorage(store: store, settings: testSettings),
       band: BandSessionService(
@@ -53,6 +55,32 @@ void main() {
       await UserProfileStorage(testSettings).isOnboardingComplete(),
       isTrue,
     );
+  });
+
+  test('a Back press left over from setup does not reopen it', () {
+    final visited = <String>[];
+    final done = SetupStateService(
+      server: testServer(),
+      profiles: UserProfileStorage(testSettings),
+      auth: AuthKeyStorage(store: store, settings: testSettings),
+      band: BandSessionService(
+        session: session,
+        auth: AuthKeyStorage(store: store, settings: testSettings),
+        radio: FakeBandRadio(),
+        scanner: FakeBandScanner(),
+      ),
+      strapState: cleanerFor(
+        AuthKeyStorage(store: store, settings: testSettings),
+        testSettings,
+      ),
+      onboardingDone: true,
+      hasKey: true,
+      goTo: visited.add,
+    )..backTo = '/setup/scan';
+
+    done.serverConnected();
+
+    expect(visited, ['/']);
   });
 
   test('saveAuthKey stores the key and disconnects the strap link', () async {

@@ -11,6 +11,7 @@ import 'package:heliolytics/core/widgets/components/td_top_bar.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/core/widgets/td_screen.dart';
 import 'package:heliolytics/modules/health_metrics/controllers/floors_controller.dart';
+import 'package:heliolytics/modules/health_metrics/controllers/metric_span.dart';
 import 'package:heliolytics/modules/shell/controllers/shell_nav_controller.dart';
 import 'package:heliolytics/modules/health_metrics/views/floors_bars_card.dart';
 import 'package:heliolytics/modules/health_metrics/views/health_metrics_copy.dart';
@@ -36,8 +37,16 @@ class FloorsView extends GetView<FloorsController> {
               status: _status(state),
               statusDotColor: _muted(state) ? context.td.dim : null,
             ),
-            const MetricSwitcher(labels: HealthMetricsCopy.floorsSwitcher),
-            const MetricPeriodControl(),
+            MetricSwitcher(
+              labels: HealthMetricsCopy.floorsSwitcher,
+              dayKey: controller.dayKey.value,
+            ),
+            MetricPeriodControl(
+              selected: controller.span.value.index,
+              onChanged: (index) =>
+                  controller.span.value = MetricSpan.values[index],
+              count: MetricSpan.values.length,
+            ),
             ..._content(state),
             const Spacer(),
             TdNav(
@@ -85,6 +94,24 @@ class FloorsView extends GetView<FloorsController> {
         ),
         HealthMetricsNote(text: note),
       ],
+      FloorsPageState.neverCounted ||
+      FloorsPageState.flatDay ||
+      FloorsPageState.loaded when controller.span.value != MetricSpan.day => [
+        MetricSpanSection(
+          label: HealthMetricsCopy.floorsLabel,
+          endKey: controller.dayKey.value,
+          days: controller.span.value.days,
+          values: {
+            for (final day in controller.totals30)
+              if (day.floors != null) day.dayKey: day.floors!.toDouble(),
+          },
+          format: (value) => HealthMetricsCopy.floorsCount(value.round()),
+          unit: HealthMetricsCopy.floorsUnit,
+          icon: TdIcons.footprints,
+        ),
+        _dots(),
+        if (note != null) HealthMetricsNote(text: note),
+      ],
       FloorsPageState.neverCounted => [
         _hero(state),
         const HealthMetricsDashedBox(
@@ -117,7 +144,13 @@ class FloorsView extends GetView<FloorsController> {
     };
     return HealthMetricsHero(
       caption: caption,
-      dayHeader: HealthMetricsCopy.dayHeader(controller.dayLabel),
+      dayHeader: '',
+      trailing: HealthMetricsDateNav(
+        label: controller.dayLabel,
+        onPrevious: controller.previousDay,
+        onNext: controller.nextDay,
+        atEnd: !controller.canGoNext,
+      ),
       value: total == null ? null : HealthMetricsCopy.floorsCount(total),
       unit: HealthMetricsCopy.floorsUnit,
       chip: chip,

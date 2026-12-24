@@ -86,7 +86,11 @@ void main() {
     testWidgets('find error shows the banner and offline session', (
       tester,
     ) async {
-      final fixture = DiagnosticsFixture(battery: null, mac: null);
+      final fixture = DiagnosticsFixture(
+        battery: null,
+        mac: null,
+        linked: false,
+      );
       fixture.findFails = true;
       final controller = (await tester.runAsync(() => fixture.loaded()))!;
       await _pump(tester, controller, mode: mode);
@@ -101,6 +105,25 @@ void main() {
       expect(find.text('Strap offline'), findsOneWidget);
       expect(find.text('Reconnect before testing'), findsOneWidget);
       expect(find.text('try again'), findsOneWidget);
+    });
+
+    testWidgets('the session card follows the strap connection', (
+      tester,
+    ) async {
+      final fixture = DiagnosticsFixture(linked: false);
+      final controller = (await tester.runAsync(() => fixture.loaded()))!;
+      await _pump(tester, controller, mode: mode);
+      expect(find.text('Strap offline'), findsOneWidget);
+      expect(find.text('Reconnect before testing'), findsOneWidget);
+
+      fixture.snapshotRx.value = const BandSessionSnapshot(
+        linkState: BandLinkState.connected,
+      );
+      controller.batteryPercent.value = 44;
+      await tester.pump();
+
+      expect(find.text('Strap linked'), findsOneWidget);
+      expect(find.text('44%'), findsOneWidget);
     });
 
     testWidgets('pattern error shows its banner and cards', (tester) async {
@@ -263,4 +286,23 @@ void main() {
       await tester.pumpAndSettle();
     });
   }
+
+  testWidgets('the pills beside a dump run their test', (tester) async {
+    final fixture = DiagnosticsFixture()..dumpGate = Completer();
+    final controller = (await tester.runAsync(() => fixture.loaded()))!;
+    await _pump(tester, controller);
+    await tester.ensureVisible(find.text('Start dump'));
+    await tester.tap(find.text('Start dump'));
+    await tester.pump();
+    fixture.dumpGate!.complete(dumpResult());
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Find'));
+    await tester.tap(find.text('Find'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(fixture.findStarts, 1);
+    expect(find.text('Stop'), findsOneWidget);
+  });
 }

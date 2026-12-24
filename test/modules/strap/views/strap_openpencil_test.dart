@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/strap/health_config/strap_health_config.dart';
+import 'package:heliolytics/data/services/strap/health_config/strap_health_settings_service.dart';
 import 'package:heliolytics/data/services/strap/link/band_radio.dart';
 import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/data/services/sync/sync_run.dart';
@@ -37,8 +38,31 @@ Widget _syncErrorScreen() {
   return const StrapView();
 }
 
+StrapFixture _settingsFixture() => StrapFixture(
+  initialLastSyncAt: strapNow.subtract(const Duration(minutes: 12)),
+  healthState: healthReady(reported: 85, choice: 85),
+);
+
 void main() {
   screenCaptureTests('strap/strap', {
+    '17-workout-detection-and-sharing-rows': () => _screen(
+      _settingsFixture()
+        ..readings[StrapHealthSetting.broadcast] = const StrapHealthOff()
+        ..detectionRx.value = true,
+    ),
+    '18-one-reading-off': () => _screen(
+      _settingsFixture()
+        ..readings[StrapHealthSetting.stress] = const StrapHealthOff(),
+    ),
+    '20-workout-detection-off': () => _screen(
+      _settingsFixture()
+        ..readings[StrapHealthSetting.broadcast] = const StrapHealthOff()
+        ..detectionRx.value = false,
+    ),
+    '21-workout-detection-not-set': () => _screen(
+      _settingsFixture()
+        ..readings[StrapHealthSetting.broadcast] = const StrapHealthOff(),
+    ),
     'connected': () => _screen(
       StrapFixture(
         initialLastSyncAt: strapNow.subtract(const Duration(minutes: 12)),

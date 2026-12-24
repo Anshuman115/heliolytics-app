@@ -4,6 +4,19 @@ import 'package:heliolytics/modules/manage_strap/controllers/manage_strap_contro
 /// The words the Manage strap page puts around its values. Every line here is
 /// text OpenPencil draws as fixed copy; values come from the controller.
 abstract final class ManageStrapCopy {
+  static const String close = 'Close';
+  static const String moveClose = 'Move close, then connect.';
+  static const String connecting = 'Connecting…';
+  static const String pairing = 'Pairing…';
+  static const String pairFailed = "Couldn't pair. Try again.";
+  static const String noStraps = 'No straps found.';
+  static const String scanDone = 'Scan finished.';
+  static const String scanAgain = 'Scan again';
+  static const String forgetting = 'Forgetting…';
+  static const String forgetFailed = "Couldn't forget the strap. Try again.";
+  static String scanFailed(Object error) => error is StateError
+      ? "Couldn't scan. ${error.message}."
+      : "Couldn't scan. Check Bluetooth and Nearby devices.";
   static const String title = 'Manage strap';
   static const String yourStrap = 'YOUR STRAP';
   static const String dash = '\u2014';

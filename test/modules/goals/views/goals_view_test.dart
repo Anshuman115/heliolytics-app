@@ -1,4 +1,5 @@
 // ignore_for_file: deprecated_member_use
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -265,5 +266,38 @@ void main() {
     expect(screen.controller.pageState, GoalsPageState.set);
     expect(find.text('Not loaded'), findsNothing);
     expect(find.text('Steps'), findsOneWidget);
+  });
+
+  testWidgets('tapping the big value opens the typed field', (tester) async {
+    final screen = await _pump(tester, GoalsScreen());
+    screen.controller.openEditor(GoalKind.steps);
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+
+    // The open row draws its value large.
+    await tester.tap(find.text('11,000'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(TextField), findsOneWidget);
+    expect(tester.testTextInput.isVisible, isTrue);
+  });
+
+  testWidgets('Cancel waits while the save runs', (tester) async {
+    final screen = await _pump(tester, GoalsScreen());
+    screen.controller.openEditor(GoalKind.steps);
+    screen.controller.setValue(GoalKind.steps, 12500);
+    final write = Completer<GoalTargets>();
+    when(() => screen.service.update(any())).thenAnswer((_) => write.future);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Save'));
+    await tester.pump();
+
+    final cancel = tester.widget<TdButton>(
+      find.widgetWithText(TdButton, 'Cancel'),
+    );
+    expect(cancel.onPressed, isNull);
+    write.completeError(StateError('down'));
+    await tester.pumpAndSettle();
   });
 }

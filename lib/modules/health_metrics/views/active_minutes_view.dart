@@ -3,7 +3,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_dot.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
@@ -26,11 +25,13 @@ class ActiveMinutesView extends GetView<ActiveMinutesController> {
         status: _status(state),
         statusMuted: _muted(state),
         switcher: HealthMetricsCopy.activeMinutesSwitcher,
+        dayKey: controller.dayKey.value,
         period: MetricPeriodControl(
           selected: controller.period.value == ActiveMinutesPeriod.day
               ? HealthMetricsCopy.periodDay
               : HealthMetricsCopy.periodWeek,
           onChanged: _selectPeriod,
+          count: HealthMetricsCopy.periodWeek + 1,
         ),
         content: _content(context, state),
       );
@@ -129,9 +130,9 @@ class ActiveMinutesView extends GetView<ActiveMinutesController> {
         HealthMetricsCopy.activeMinutesLabel,
         controller.savedCopyClock,
       ),
-      ActiveMinutesPageState.dayDetail => HealthMetricsCopy.todayCaption(
-        HealthMetricsCopy.activeMinutesLabel,
-      ),
+      ActiveMinutesPageState.dayDetail when !controller.canGoNext =>
+        HealthMetricsCopy.todayCaption(HealthMetricsCopy.activeMinutesLabel),
+      ActiveMinutesPageState.dayDetail => HealthMetricsCopy.activeMinutesLabel,
       _ => HealthMetricsCopy.weekCaption(HealthMetricsCopy.activeMinutesLabel),
     };
     final chip = switch (state) {
@@ -159,50 +160,19 @@ class ActiveMinutesView extends GetView<ActiveMinutesController> {
     return HealthMetricsHero(
       caption: caption,
       dayHeader: '',
-      trailing: dayDetail ? _dateNav(context) : null,
+      trailing: dayDetail
+          ? HealthMetricsDateNav(
+              label: controller.dayLabel,
+              onPrevious: controller.previousDay,
+              onNext: controller.nextDay,
+              atEnd: !controller.canGoNext,
+            )
+          : null,
       value: dayDetail
           ? controller.weightedDay?.toString()
           : controller.total7?.toString(),
       unit: HealthMetricsCopy.min,
       chip: chip,
-    );
-  }
-
-  /// `‹ MON 30 NOV ›`; the half over each arrow moves the day.
-  Widget _dateNav(BuildContext context) {
-    return Stack(
-      alignment: Alignment.center,
-      children: [
-        Text(
-          '${HealthMetricsCopy.dayOpen}${controller.dayLabel}'
-          '${HealthMetricsCopy.dayClose}',
-          style: TextStyle(
-            fontFamily: TdFont.fontSans,
-            fontSize: TdSize.fsXs,
-            fontWeight: TdWeight.fwRegular,
-            color: context.td.mut,
-            letterSpacing: 1,
-          ),
-        ),
-        Positioned.fill(
-          child: Row(
-            children: [
-              Expanded(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: controller.previousDay,
-                ),
-              ),
-              Expanded(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: controller.nextDay,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
     );
   }
 

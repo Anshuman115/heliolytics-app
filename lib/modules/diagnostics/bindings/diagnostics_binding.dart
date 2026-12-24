@@ -2,6 +2,7 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/data/services/app/app_version_service.dart';
+import 'package:heliolytics/data/services/band_alerts/band_alerts_service.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/strap/dump/strap_dump_service.dart';
@@ -26,6 +27,7 @@ class DiagnosticsBinding extends Bindings {
         dump: StrapDumpService(
           band: Get.find<BandSessionService>(),
           appVersion: () => Get.find<AppVersionService>().label,
+          alerts: Get.find<BandAlertsService>(),
           log: (line) => AppLogger.instance.log(line, tag: 'diagnostics'),
         ),
         auth: Get.find<AuthKeyStorage>(),

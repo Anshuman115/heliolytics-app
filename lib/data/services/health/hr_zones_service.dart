@@ -56,6 +56,16 @@ class HrZonesService extends GetxService {
 
   Future<HrZoneProfile>? _resolving;
 
+  /// The best profile on the phone right now, without waiting for a read: the
+  /// newest resolved one, else the last server reply, else the usual maximum.
+  HrZoneProfile get onPhone =>
+      current.value ??
+      _readCache() ??
+      const HrZoneProfile(
+        maxHr: defaultMaxHrFallback,
+        source: MaxHrSource.fallback,
+      );
+
   /// Resolves the profile now. A call while one is running joins it.
   Future<HrZoneProfile> resolve() =>
       _resolving ??= _resolve().whenComplete(() => _resolving = null);

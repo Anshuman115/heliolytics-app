@@ -7,7 +7,7 @@ import 'package:heliolytics/data/services/api/api_service.dart';
 
 /// The day's check-in from `GET /api/check-ins` and its answer write.
 class CheckInsService extends ApiService {
-  CheckInsService(super.config, {super.dio, super.policy, super.signer});
+  CheckInsService(super.server, {super.dio, super.policy});
 
   static const String path = '/api/check-ins';
 

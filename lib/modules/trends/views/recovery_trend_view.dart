@@ -12,6 +12,7 @@ import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/readiness_components.dart';
 import 'package:heliolytics/data/models/trend_summaries.dart';
 import 'package:heliolytics/modules/trends/controllers/trends_controller.dart';
+import 'package:heliolytics/modules/trends/views/trend_metric_parts.dart';
 import 'package:heliolytics/modules/trends/views/trends_copy.dart';
 
 /// OpenPencil chart geometry. The token set has no chart sizes yet.
@@ -387,7 +388,7 @@ class RecoveryTrendView extends StatelessWidget {
             height: _chartHeight(period),
             child: _bars(context, trend, period),
           ),
-          _periodNav(context, trend),
+          TrendPeriodNav(label: _rangeLabel(trend)),
         ],
       ),
     );
@@ -433,56 +434,6 @@ class RecoveryTrendView extends StatelessWidget {
           ),
         );
       },
-    );
-  }
-
-  Widget _periodNav(BuildContext context, RecoveryTrendSummary trend) {
-    final td = context.td;
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        _navButton(
-          context,
-          icon: TdIcons.chevronLeft,
-          background: td.well,
-          color: td.ink,
-        ),
-        Text(
-          _rangeLabel(trend),
-          style: TextStyle(
-            fontFamily: TdFont.fontSans,
-            fontSize: TdSize.fsXs,
-            fontWeight: TdWeight.fwSemibold,
-            color: td.mut,
-            letterSpacing: 1,
-          ),
-        ),
-        _navButton(
-          context,
-          icon: TdIcons.chevronRight,
-          background: null,
-          color: td.dim,
-        ),
-      ],
-    );
-  }
-
-  Widget _navButton(
-    BuildContext context, {
-    required IconData icon,
-    required Color? background,
-    required Color color,
-  }) {
-    return Container(
-      width: TdSize.sp26,
-      height: TdSize.sp26,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(TdSize.rToggle),
-      ),
-      child: Icon(icon, size: TdSize.sp14, color: color),
     );
   }
 

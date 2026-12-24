@@ -58,6 +58,27 @@ void main() {
     expect(activity.rows, [AllMetricId.heartPoints]);
   });
 
+  test('resting heart rate, HRV and stress draw as whole numbers', () async {
+    final fixture = AllMetricsFixture()
+      ..day = const AllMetricsDay(
+        dayKey: allMetricsDayKey,
+        day: DayMetric(
+          dayKey: allMetricsDayKey,
+          restingHr: 54.4,
+          hrvRmssd: 51.6,
+          stressAvg: 32.3,
+        ),
+        regularity: RegularityDay(dayKey: allMetricsDayKey),
+        breathing: BreathingDay(dayKey: allMetricsDayKey),
+      );
+    final controller = fixture.put();
+    await controller.load();
+
+    expect(controller.valueFor(AllMetricId.restingHr), '54');
+    expect(controller.valueFor(AllMetricId.hrv), '52');
+    expect(controller.valueFor(AllMetricId.stress), '32');
+  });
+
   test('typing nothing on the list is no results', () async {
     final fixture = AllMetricsFixture();
     final controller = fixture.put();
@@ -171,19 +192,20 @@ void main() {
     final controller = AllMetricsFixture().put();
     await controller.load();
 
-    final rows = [
-      for (final view in controller.visibleGroups) ...view.rows,
-    ];
-    expect(rows, containsAll([
-      AllMetricId.energy,
-      AllMetricId.recoveryTime,
-      AllMetricId.vo2Max,
-      AllMetricId.heartPoints,
-      AllMetricId.activeMinutes,
-      AllMetricId.distance,
-      AllMetricId.floors,
-      AllMetricId.onYourFeet,
-    ]));
+    final rows = [for (final view in controller.visibleGroups) ...view.rows];
+    expect(
+      rows,
+      containsAll([
+        AllMetricId.energy,
+        AllMetricId.recoveryTime,
+        AllMetricId.vo2Max,
+        AllMetricId.heartPoints,
+        AllMetricId.activeMinutes,
+        AllMetricId.distance,
+        AllMetricId.floors,
+        AllMetricId.onYourFeet,
+      ]),
+    );
     expect(controller.valueFor(AllMetricId.energy), '64');
     expect(controller.valueFor(AllMetricId.recoveryTime), '9');
     expect(controller.valueFor(AllMetricId.vo2Max), '46');

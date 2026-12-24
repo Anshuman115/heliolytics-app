@@ -75,8 +75,8 @@ class TodayCalendarSheet extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
+                  TdTap(
+                    label: TodayCopy.previousMonth,
                     onTap: controller.showPreviousMonth,
                     child: Icon(
                       TdIcons.chevronLeft,
@@ -95,8 +95,8 @@ class TodayCalendarSheet extends StatelessWidget {
                       ),
                     ),
                   ),
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
+                  TdTap(
+                    label: TodayCopy.nextMonth,
                     onTap: controller.canShowNextMonth
                         ? controller.showNextMonth
                         : null,
@@ -202,8 +202,8 @@ class _DayCell extends StatelessWidget {
         color: selected ? td.onac : (future ? td.dim : td.ink),
       ),
     );
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
+      selected: selected,
       onTap: future ? null : () => controller.selectDay(dayKey),
       child: Center(
         child: selected

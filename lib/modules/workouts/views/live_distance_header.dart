@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_pill.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/workouts/controllers/live_distance_controller.dart';
 import 'package:heliolytics/modules/workouts/views/live_distance_copy.dart';
@@ -37,8 +38,8 @@ class LiveDistanceHeader extends StatelessWidget {
       child: Row(
         spacing: TdSize.sp10,
         children: [
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          TdTap(
+            label: LiveDistanceCopy.back,
             onTap: Get.back<void>,
             child: Container(
               width: 36,

@@ -1,5 +1,10 @@
 /// The words the Zepp sign-in page and its entry rows use.
 abstract final class ZeppSignInCopy {
+  static const String close = 'Close';
+  static const String showPassword = 'Show password';
+  static const String hidePassword = 'Hide password';
+  static const String showKey = 'Show key';
+  static const String hideKey = 'Hide key';
   static const String title = 'Sign in with Zepp';
 
   static const String emailCaption = 'ZEPP EMAIL';

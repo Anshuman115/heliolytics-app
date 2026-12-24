@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart' show TextField;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
@@ -47,9 +48,10 @@ void main() {
     await tester.tap(find.text('FAQ'));
     await tester.pumpAndSettle();
 
-    expect(find.text('6 answers'), findsOneWidget);
+    expect(find.text('1 answer'), findsOneWidget);
+    expect(find.text('Search help'), findsNothing);
     expect(find.text('Why is today a ring?'), findsOneWidget);
-    expect(find.text('Where is my data kept?'), findsOneWidget);
+    expect(find.text('Where is my data kept?'), findsNothing);
 
     await tester.tap(find.text('Why is today a ring?'));
     await tester.pumpAndSettle();
@@ -105,6 +107,19 @@ void main() {
     expect(await fixture.pending.read(), isNull);
   });
 
+  testWidgets('Android back steps to the dots guide, keeping the note', (
+    tester,
+  ) async {
+    final fixture = HelpViewFixture.form();
+    await _pump(tester, fixture);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Read the dots'), findsOneWidget);
+    expect(fixture.controller.text.value, isNotEmpty);
+  });
+
   testWidgets('the sent frame leaves on Done', (tester) async {
     final fixture = await HelpViewFixture.sent();
     await _pump(tester, fixture);
@@ -117,5 +132,16 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Read the dots'), findsOneWidget);
+  });
+
+  testWidgets('the note field stops at 500 characters', (tester) async {
+    final fixture = HelpViewFixture.form();
+    await _pump(tester, fixture);
+
+    await tester.enterText(find.byType(TextField), 'a' * 600);
+    await tester.pump();
+
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.controller!.text, hasLength(500));
   });
 }

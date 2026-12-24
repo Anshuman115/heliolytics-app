@@ -364,16 +364,6 @@ class _DayCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             spacing: TdSize.sp2,
             children: [
-              Text(
-                _dayLabel(controller.dayKey.value),
-                style: TextStyle(
-                  fontFamily: TdFont.fontSans,
-                  fontSize: TdSize.fsXs,
-                  fontWeight: TdWeight.fwRegular,
-                  letterSpacing: 1.2,
-                  color: td.mut,
-                ),
-              ),
               if (pill != null)
                 TdPill(
                   label: pill,
@@ -680,6 +670,7 @@ class TrendsMetricInfoSheet extends StatelessWidget {
       fit: StackFit.expand,
       children: [
         GestureDetector(
+          excludeFromSemantics: true,
           behavior: HitTestBehavior.opaque,
           onTap: controller.hideInfoSheet,
           child: ColoredBox(color: td.ink.withValues(alpha: 0.45)),
@@ -722,8 +713,8 @@ class TrendsMetricInfoSheet extends StatelessWidget {
                       ),
                     ),
                     const Spacer(),
-                    GestureDetector(
-                      behavior: HitTestBehavior.opaque,
+                    TdTap(
+                      label: TrendsCopy.close,
                       onTap: controller.hideInfoSheet,
                       child: Container(
                         width: 32,
@@ -814,8 +805,6 @@ String _statText(TrendsMetric metric, double? value) {
   };
   return value.toStringAsFixed(decimals);
 }
-
-String _dayLabel(String dayKey) => '‹ ${TrendsCopy.dayStamp(dayKey)} ›';
 
 String _rangeLabel(TrendsController controller) {
   final format = DateFormat('d MMM');

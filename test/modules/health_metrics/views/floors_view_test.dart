@@ -1,6 +1,5 @@
 // ignore_for_file: deprecated_member_use
 
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -137,5 +136,15 @@ void main() {
       DotKind.empty,
       DotKind.today,
     ]);
+  });
+
+  testWidgets('the W tile draws the last seven days', (tester) async {
+    await _pump(tester, FloorsFixture.loaded());
+
+    await tester.tap(find.text('W'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('FLOORS · LAST 7 DAYS'), findsOneWidget);
+    expect(find.byType(MetricRangeBarsCard), findsOneWidget);
   });
 }

@@ -6,6 +6,14 @@ import 'package:heliolytics/modules/trends/controllers/trends_controller.dart';
 
 /// The words the Trends frames put around their numbers.
 abstract final class TrendsCopy {
+  static const String previousDay = 'Previous day';
+  static const String nextDay = 'Next day';
+  static const String previousMetric = 'Previous metric';
+  static const String nextMetric = 'Next metric';
+  static const String previousPeriod = 'Previous period';
+  static const String nextPeriod = 'Next period';
+  static const String close = 'Close';
+
   /// Use the same precision as the displayed delta; suppress missing values.
   static String? monthComparison(double? delta, {required int decimals}) {
     if (delta == null) return null;
@@ -129,6 +137,11 @@ abstract final class TrendsCopy {
   /// else the day the frame ends on, like MON 30 NOV.
   static String dayName(TrendsController controller) =>
       controller.isToday ? 'TODAY' : dayStamp(controller.dayKey.value);
+
+  /// The night a Day frame shows: last night on the current IST day, else the
+  /// night of the day it is on.
+  static String nightName(TrendsController controller) =>
+      controller.isToday ? 'Last night' : 'That night';
 
   static String dayCaption(String label, TrendsController controller) =>
       '$label · ${dayName(controller)}';

@@ -148,7 +148,7 @@ class _SwitchRow extends StatelessWidget {
               ),
             )
           else
-            TdToggle(value: value, onChanged: onChanged),
+            TdToggle(label: title, value: value, onChanged: onChanged),
         ],
       ),
     );

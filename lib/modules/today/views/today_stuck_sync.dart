@@ -25,75 +25,29 @@ class TodayStuckTopBar extends StatelessWidget {
     required this.controller,
     required this.state,
     this.onOpenStrap,
+    this.onStart,
   });
 
   final TodayController controller;
   final TodayPageState state;
   final VoidCallback? onOpenStrap;
+  final VoidCallback? onStart;
 
   @override
   Widget build(BuildContext context) =>
       TodayObx(controller: controller, builder: _build);
 
   Widget _build(BuildContext context) {
-    final td = context.td;
     final visual = _stuckChipVisual(context, controller, state);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        TdSize.sp6,
-        TdSize.sp4,
-        TdSize.sp6,
-        0,
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Text(
-            controller.title,
-            style: todaySans(
-              size: TdSize.fsTitleSm,
-              weight: TdWeight.fwBold,
-              color: td.ink,
-            ),
-          ),
-          Row(
-            spacing: TdSize.sp12,
-            children: [
-              Icon(TdIcons.bell, size: 17, color: td.ink),
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: onOpenStrap,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: TdSize.sp6,
-                  children: [
-                    if (visual.icon != null)
-                      Icon(visual.icon, size: TdSize.sp14, color: visual.color)
-                    else
-                      Container(
-                        width: TdSize.sp8,
-                        height: TdSize.sp8,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: visual.color,
-                        ),
-                      ),
-                    Text(
-                      visual.label,
-                      style: todaySans(
-                        size: TdSize.fsLabel,
-                        weight: TdWeight.fwMedium,
-                        color: td.ink,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+    return TdTopBar(
+      kind: TopBarKind.tab,
+      title: controller.title,
+      status: visual.label,
+      statusDotColor: visual.color,
+      statusIcon: visual.icon,
+      statusIconColor: visual.color,
+      onStatus: onOpenStrap,
+      onStart: onStart,
     );
   }
 }
@@ -137,15 +91,17 @@ _ChipVisual _chipVisualFor(
     TodayStrapChipState.connected => _ChipVisual(
       TodayCopy.percent(battery),
       td.ink,
+      icon: TdIcons.batteryFor(battery),
     ),
     TodayStrapChipState.lowBattery => _ChipVisual(
       TodayCopy.percent(battery),
       td.ac,
+      icon: TdIcons.batteryFor(battery),
     ),
     TodayStrapChipState.charging => _ChipVisual(
       TodayCopy.chargingPercent(battery),
       td.acx,
-      icon: TdIcons.zap,
+      icon: TdIcons.batteryCharging,
     ),
     TodayStrapChipState.batteryUnknown => _ChipVisual(
       'Connected',
@@ -340,8 +296,7 @@ class _SyncNowAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(
@@ -544,8 +499,7 @@ class _LastNightRow extends StatelessWidget {
     );
     final tap = onTap;
     if (tap == null) return row;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: tap,
       child: row,
     );

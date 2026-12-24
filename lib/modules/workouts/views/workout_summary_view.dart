@@ -28,7 +28,7 @@ class WorkoutSummaryView extends GetView<WorkoutSummaryController> {
       // day notes answer after the detail.
       final note = controller.note;
       // The sheets sit outside TdScreen's Scaffold: the Material gives their text the theme's style instead of the debug underline.
-      return Material(
+      final page = Material(
         type: MaterialType.transparency,
         child: Stack(
           children: [
@@ -98,6 +98,11 @@ class WorkoutSummaryView extends GetView<WorkoutSummaryController> {
           ],
         ),
       );
+      return TdSheetScope(
+        open: state == WorkoutSummaryState.loadInfo,
+        onClose: controller.closeLoadInfo,
+        child: page,
+      );
     });
   }
 
@@ -108,6 +113,7 @@ class WorkoutSummaryView extends GetView<WorkoutSummaryController> {
     WorkoutSummaryState.hiitRounds ||
     WorkoutSummaryState.timeToRecover ||
     WorkoutSummaryState.offline ||
+    WorkoutSummaryState.saving ||
     WorkoutSummaryState.notSaved ||
     WorkoutSummaryState.loadInfo => WorkoutSummaryCopy.titleDone,
     _ => WorkoutSummaryCopy.title,
@@ -129,6 +135,7 @@ class WorkoutSummaryView extends GetView<WorkoutSummaryController> {
       WorkoutSummaryState.hiitRounds ||
       WorkoutSummaryState.timeToRecover ||
       WorkoutSummaryState.offline ||
+      WorkoutSummaryState.saving ||
       WorkoutSummaryState.notSaved => Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,

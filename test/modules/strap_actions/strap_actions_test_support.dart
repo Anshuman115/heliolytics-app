@@ -10,6 +10,7 @@ import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/modules/strap_actions/controllers/strap_actions_controller.dart';
+import '../../support/band_connect_stub.dart';
 
 mixin _ServiceLifecycle {
   final onStart = InternalFinalCallback<void>(callback: () {});
@@ -91,6 +92,7 @@ class StrapActionsFixture {
     when(() => band.snapshot).thenReturn(bandRx);
     when(() => band.connectPhase).thenReturn(phaseRx);
     when(() => band.batteryStatus).thenReturn(Rxn());
+    when(() => band.disconnectedByOwner).thenAnswer((_) => endedByOwner);
     // Every closure reads the fields through `this`, so a test can change a
     // flag after the fixture is built.
     when(() => band.savedStrapName()).thenAnswer((_) async => strapName);
@@ -99,13 +101,15 @@ class StrapActionsFixture {
     );
     when(() => band.savedBattery()).thenAnswer((_) async => battery);
     when(() => auth.readLastFetchAt()).thenAnswer((_) async => lastSyncAt);
+    stubConnectStrap(band);
     when(() => band.open(any())).thenAnswer((_) async {
-      if (openFails) throw StateError('open');
+      if (openFails) throw const BandUnavailable('open');
       bandRx.value = linked;
       return lease;
     });
     when(() => band.disconnect()).thenAnswer((_) async {
       if (disconnectFails) throw StateError('disconnect');
+      endedByOwner = true;
       bandRx.value = unlinked;
     });
     when(() => setup.forgetStrap()).thenAnswer((_) async {
@@ -170,6 +174,7 @@ class StrapActionsFixture {
   StrapRestartOutcome restartOutcome;
   bool restartReportsKey;
   bool batterySettingsFail;
+  bool endedByOwner = false;
 
   StrapActionsController put() {
     final controller = StrapActionsController(

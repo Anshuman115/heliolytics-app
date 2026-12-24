@@ -68,7 +68,10 @@ class TempTrendView extends StatelessWidget {
         _minuteCard(context, day),
         TrendRowsCard(
           rows: [
-            ('Last night', '${controller.tempLastNightText} °C'),
+            (
+              TrendsCopy.nightName(controller),
+              '${controller.tempLastNightText} °C',
+            ),
             ('Baseline', '${controller.tempBaselineText} °C'),
             ('In range', '${controller.tempInRangeText} nights'),
           ],
@@ -139,16 +142,6 @@ class TempTrendView extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             spacing: TdSize.sp4,
             children: [
-              Text(
-                _dayLabel(controller.dayKey.value),
-                style: TextStyle(
-                  fontFamily: TdFont.fontSans,
-                  fontSize: TdSize.fsXs,
-                  fontWeight: TdWeight.fwRegular,
-                  color: td.mut,
-                  letterSpacing: 1.2,
-                ),
-              ),
               if (band != null)
                 Container(
                   padding: const EdgeInsets.symmetric(
@@ -286,7 +279,11 @@ class TempTrendView extends StatelessWidget {
             spacing: TdSize.sp6,
             children: [
               _monthHero(context, trend),
-              _monthNav(context, trend),
+              TrendPeriodNav(
+                label: trend == null
+                    ? ''
+                    : _monthLabel(trend.fromDayKey, trend.toDayKey),
+              ),
               SizedBox(
                 height: 112,
                 child: TrendLineChart(
@@ -360,58 +357,10 @@ class TempTrendView extends StatelessWidget {
     );
   }
 
-  Widget _monthNav(BuildContext context, MetricTrendSummary? trend) {
-    final td = context.td;
-    final arrow = Container(
-      width: TdSize.sp26,
-      height: TdSize.sp26,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: td.well,
-        borderRadius: BorderRadius.circular(TdSize.rToggle),
-      ),
-      child: Icon(TdIcons.chevronLeft, size: TdSize.sp14, color: td.mut),
-    );
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        arrow,
-        Flexible(
-          child: Text(
-            trend == null ? '' : _monthLabel(trend.fromDayKey, trend.toDayKey),
-            maxLines: 1,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsSm,
-              fontWeight: TdWeight.fwMedium,
-              color: td.mut,
-            ),
-          ),
-        ),
-        Container(
-          width: TdSize.sp26,
-          height: TdSize.sp26,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: td.well,
-            borderRadius: BorderRadius.circular(TdSize.rToggle),
-          ),
-          child: Icon(TdIcons.chevronRight, size: TdSize.sp14, color: td.mut),
-        ),
-      ],
-    );
-  }
-
   List<TrendChartPoint> _rangePoints(List<TrendPoint> points) => [
     for (var index = 0; index < points.length; index++)
       TrendChartPoint(x: index.toDouble(), value: points[index].value),
   ];
-
-  String _dayLabel(String dayKey) {
-    final date = DateFormat('EEE d MMM').format(dayKeyToDate(dayKey));
-    return '‹ ${date.toUpperCase()} ›';
-  }
 
   String _shortDate(String dayKey) =>
       DateFormat('d MMM').format(dayKeyToDate(dayKey));

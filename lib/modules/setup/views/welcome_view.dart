@@ -26,7 +26,7 @@ class WelcomeView extends GetView<SetupController> {
         action: TdButton.setup(
           label: 'Get started',
           icon: TdIcons.arrowRight,
-          onPressed: () => Get.toNamed(Routes.setupAboutYou),
+          onPressed: () => Get.toNamed(SetupWizard.start),
         ),
       ),
     );

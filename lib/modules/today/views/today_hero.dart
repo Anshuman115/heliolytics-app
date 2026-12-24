@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/utils/formatters.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/readiness_components.dart';
@@ -26,19 +27,13 @@ class TodayHero extends StatelessWidget {
     super.key,
     required this.controller,
     this.mode = TodayHeroMode.score,
-    this.showTag = true,
     this.onTap,
   });
 
   final TodayController controller;
   final TodayHeroMode mode;
 
-  /// Draws the `+ tag` entry in the foot. The sheet and dialog frames leave
-  /// it out.
-  final bool showTag;
-
-  /// Opens the recovery page. The foot stays outside the tap: its entries are
-  /// their own targets.
+  /// Opens the recovery page. The foot stays outside the tap.
   final VoidCallback? onTap;
 
   bool get _learning => mode == TodayHeroMode.learning;
@@ -106,8 +101,7 @@ class TodayHero extends StatelessWidget {
         if (tap == null)
           sections
         else
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          TdTap(
             onTap: tap,
             child: sections,
           ),
@@ -126,8 +120,6 @@ class TodayHero extends StatelessWidget {
                 const _Legend(),
               if (note != null)
                 Flexible(child: TdHandNote(note, size: TdHandNoteSize.compact)),
-              if (showTag)
-                const TdPill(label: TodayCopy.tag, tone: PillTone.well),
             ],
           ),
         ),
@@ -135,8 +127,9 @@ class TodayHero extends StatelessWidget {
     );
   }
 
-  /// The right end of the head row: the baseline count, the way back to
-  /// today, the day the card shows or the number of signals behind the score.
+  /// The right end of the head row: the baseline count, the day the card
+  /// shows or the number of signals behind the score. A past day leaves it
+  /// empty: the top bar names the day and holds the way back to today.
   Widget _headRight(BuildContext context) {
     final td = context.td;
     if (_learning) {
@@ -152,37 +145,7 @@ class TodayHero extends StatelessWidget {
         ),
       );
     }
-    if (mode == TodayHeroMode.pastDay) {
-      return GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: controller.goToToday,
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            vertical: TdSize.sp3,
-            horizontal: TdSize.sp9,
-          ),
-          decoration: BoxDecoration(
-            color: td.well,
-            borderRadius: BorderRadius.circular(TdSize.rPill),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: TdSize.sp4,
-            children: [
-              Text(
-                TodayCopy.today,
-                style: todaySans(
-                  size: TdSize.fsXs,
-                  weight: TdWeight.fwBold,
-                  color: td.ink,
-                ),
-              ),
-              Icon(TdIcons.arrowUpRight, size: TdSize.sp11, color: td.acx),
-            ],
-          ),
-        ),
-      );
-    }
+    if (mode == TodayHeroMode.pastDay) return const SizedBox.shrink();
     final String label;
     if (mode == TodayHeroMode.stale) {
       label = controller.displayedShortDay;
@@ -378,10 +341,12 @@ class TodayHero extends StatelessWidget {
                 : _dotKind(dots[index]),
           );
     return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: future ? null : () => Get.toNamed<void>(Routes.day(dayKey)),
       onLongPress: future ? null : controller.openCalendar,
-      child: dot,
+      child: TdTap(
+        label: formatDayLabel(dayKey),
+        onTap: future ? null : () => Get.toNamed<void>(Routes.day(dayKey)),
+        child: dot,
+      ),
     );
   }
 

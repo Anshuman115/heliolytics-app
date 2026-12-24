@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/data/models/strap_alarm.dart';
 import 'package:heliolytics/data/services/strap/alarms/strap_alarm_service.dart';
+import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
 
 import '../../../../support/fake_alarm_strap.dart';
 
@@ -114,6 +115,34 @@ void main() {
             (e) => e.failure,
             'failure',
             StrapAlarmFailure.unavailable,
+          ),
+        ),
+      );
+    });
+
+    test('a read during a sync waits for it', () async {
+      final t = _build();
+      t.band.heldBy = BandSessionOp.sync;
+      var done = false;
+      final read = t.service.read().whenComplete(() => done = true);
+      await pumpEventQueue();
+      expect(done, isFalse);
+
+      t.band.free();
+      await read;
+      expect(t.service.list.value, isNotNull);
+    });
+
+    test('a read during a raw dump says why at once', () async {
+      final t = _build();
+      t.band.heldBy = BandSessionOp.dump;
+      await expectLater(
+        t.service.read(),
+        throwsA(
+          isA<StrapAlarmException>().having(
+            (e) => e.reason,
+            'reason',
+            'Strap busy (dump)',
           ),
         ),
       );

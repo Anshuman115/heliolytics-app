@@ -20,9 +20,11 @@ import 'package:heliolytics/data/services/strap/health_config/strap_health_const
 import 'package:heliolytics/data/services/strap/modules/strap_auth_info_module.dart';
 import 'package:heliolytics/data/services/strap/modules/strap_battery_module.dart';
 import 'package:heliolytics/data/services/strap/modules/strap_connection_size_module.dart';
+import 'package:heliolytics/data/services/strap/modules/strap_health_event_module.dart';
 import 'package:heliolytics/data/services/strap/modules/strap_live_activity_module.dart';
 import 'package:heliolytics/data/services/strap/modules/strap_sport_list_module.dart';
 import 'package:heliolytics/data/services/strap/probe/probe_entry.dart';
+import 'package:heliolytics/data/services/strap/workout/strap_workout_protocol.dart';
 import 'package:heliolytics/data/services/strap/link/encrypted_endpoint.dart';
 import 'package:heliolytics/data/services/strap/link/device_handshake.dart';
 import 'package:heliolytics/data/services/strap/link/live_hr_stream.dart';
@@ -42,6 +44,10 @@ class BandLink implements BandLinkPort {
 
   /// How long the GATT connect may take before the attempt fails.
   static const Duration gattConnectTimeout = Duration(seconds: 30);
+
+  /// The disconnect reason Android gives when the strap stopped answering
+  /// (link supervision timeout), and not when either side closed the link.
+  static const int _supervisionTimeout = 8;
 
   BandLink(
     this._log, {
@@ -276,6 +282,9 @@ class BandLink implements BandLinkPort {
   /// An unsolicited `04` settings message on endpoint 0x000A.
   void Function(Uint8List)? onSettingsPush;
 
+  /// A `0D` health alert on endpoint 0x001D.
+  void Function(Uint8List)? onHealthEvent;
+
   /// True once the post-auth encrypted channel is open on this link.
   bool get hasModuleChannel => _comms != null;
 
@@ -291,6 +300,19 @@ class BandLink implements BandLinkPort {
   /// Reports how far the current attempt has got, for the setup screens.
   void Function(BandConnectPhase)? phaseTap;
 
+  /// While set, [connectAndAuth] waits without a time limit in the phone's
+  /// low-power mode until the strap is in range, runs this, then sets the
+  /// link up as usual. [disconnect] ends the wait.
+  void Function()? onInRange;
+
+  /// True once the strap accepted the Bluetooth connection.
+  bool get strapAnswered => _strapAnswered;
+  bool _strapAnswered = false;
+
+  /// True when the connection ended because the strap went out of range.
+  bool get wentSilent =>
+      _strapAnswered && _device?.disconnectReason?.code == _supervisionTimeout;
+
   /// Connects and authenticates; null means the link is ready, otherwise the
   /// reason setup failed.
   Future<BandFailure?> connectAndAuth({
@@ -303,29 +325,50 @@ class BandLink implements BandLinkPort {
     // a repeated setup never keeps stale ones.
     _probe.clear();
 
-    var physicallyConnected = false;
+    final lowPower = onInRange != null;
+    final inRange = Completer<void>();
     _connSub = _device!.connectionState.listen((s) {
       log('• connection: ${s.name}');
-      if (s == BluetoothConnectionState.connected) physicallyConnected = true;
+      if (s == BluetoothConnectionState.connected) {
+        _strapAnswered = true;
+        if (!inRange.isCompleted) inRange.complete();
+      }
       if (s == BluetoothConnectionState.disconnected &&
-          physicallyConnected &&
+          _strapAnswered &&
           !done.isCompleted) {
         log('• disconnected before auth completed');
         _auth?.cancelAuthInfo();
         done.complete(BandFailure.unreachable);
       }
-      if (s == BluetoothConnectionState.disconnected && physicallyConnected) {
+      if (s == BluetoothConnectionState.disconnected && _strapAnswered) {
         log('• link lost');
         _markLost();
+        // The phone would reconnect a low-power link by itself, with no
+        // handshake and no owner; this link is spent, so switch that off.
+        if (lowPower) unawaited(disconnect().catchError((Object _) {}));
       }
     });
 
-    log('→ connecting to $mac');
+    log(lowPower ? '→ waiting for $mac in range' : '→ connecting to $mac');
     try {
-      await _device!.connect(timeout: gattConnectTimeout, autoConnect: false);
+      if (lowPower) {
+        // Returns at once; the connection arrives on [connectionState].
+        await _device!.connect(autoConnect: true, mtu: null);
+      } else {
+        await _device!.connect(timeout: gattConnectTimeout, autoConnect: false);
+      }
     } catch (e) {
       log('✗ connect failed: $e');
       return BandFailure.unreachable;
+    }
+    if (lowPower) {
+      await Future.any([inRange.future, lost]);
+      if (_lost.isCompleted) {
+        return _strapAnswered
+            ? BandFailure.unreachable
+            : BandFailure.interrupted;
+      }
+      onInRange?.call();
     }
     log('✓ connected');
 
@@ -1012,6 +1055,9 @@ class BandLink implements BandLinkPort {
     _fetcher?.onControl(value);
   }
 
+  @visibleForTesting
+  set liveHr(LiveHrStream stream) => _liveHr = stream;
+
   /// Feeds one endpoint payload to the link as the comms layer would.
   @visibleForTesting
   void handleEndpointPayload(int endpoint, Uint8List payload) {
@@ -1096,6 +1142,16 @@ class BandLink implements BandLinkPort {
       onAlarmsChanged?.call();
       return;
     }
+    // Kept from the live HR control traffic that shares the endpoint.
+    if (endpoint == liveHrControlEndpoint &&
+        payload.isNotEmpty &&
+        payload[0] == strapHealthEventPush) {
+      log(
+        '← endpoint 0x001d (${payload.length}B): ${_hex(payload)} (health alert)',
+      );
+      onHealthEvent?.call(payload);
+      return;
+    }
     final waiter = _endpointWaiters.remove(endpoint);
     if (waiter != null && !waiter.isCompleted) waiter.complete(payload);
 
@@ -1151,7 +1207,10 @@ class BandLink implements BandLinkPort {
     }
 
     _liveHr?.onEndpointPayload(endpoint, payload);
-    if (endpoint == liveHrSampleEndpoint) return;
+    if (endpoint == liveHrSampleEndpoint ||
+        (endpoint == strapWorkoutEndpoint && isStrapWorkoutFrame(payload))) {
+      return;
+    }
     final hex = payload.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
     log(
       '← endpoint 0x${endpoint.toRadixString(16).padLeft(4, '0')} '
@@ -1166,6 +1225,8 @@ class BandLink implements BandLinkPort {
       recordProbe(ProbeKind.clockWrite, payload);
     } else if (endpoint == liveHrControlEndpoint) {
       // The live HR stream decodes its own acks.
+    } else if (endpoint == strapWorkoutEndpoint) {
+      // One frame a second for the whole workout.
     } else {
       final kind =
           probeEndpointKinds[endpoint] ??

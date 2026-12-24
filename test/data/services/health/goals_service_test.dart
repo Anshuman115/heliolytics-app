@@ -3,21 +3,18 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../../../support/memory_asset_bundle.dart';
+import '../../../support/test_server.dart';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 
 import 'package:heliolytics/data/models/goals.dart';
-import 'package:heliolytics/data/models/api_config.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/api/fixture_store.dart';
-import 'package:heliolytics/data/services/api/request_signer.dart';
 import 'package:heliolytics/data/services/health/goals_service.dart';
 
 const _baseUrl = 'https://example.test';
-const _apiKey =
-    'phone.000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
 
 void main() {
   group('GoalsService', () {
@@ -376,7 +373,7 @@ Goals _storedGoals({
 class _FakeGoalsService extends GoalsService {
   _FakeGoalsService({required this.onFetch, required this.onSave})
     : super(
-        ApiConfig.parse(_baseUrl, _apiKey),
+        testServer(url: _baseUrl),
       );
 
   final Future<Goals> Function() onFetch;
@@ -392,12 +389,8 @@ class _FakeGoalsService extends GoalsService {
 Dio _dio() => Dio(BaseOptions(validateStatus: (_) => true));
 
 GoalsService _service(Dio dio) => GoalsService(
-  ApiConfig.parse(_baseUrl, _apiKey),
+  testServer(url: _baseUrl),
   dio: dio,
-  signer: RequestSigner(
-    now: () => 1760000000,
-    nonce: () => '00112233445566778899aabbccddeeff',
-  ),
 )..fixtures = _fixtures();
 
 FixtureStore _fixtures() => FixtureStore(

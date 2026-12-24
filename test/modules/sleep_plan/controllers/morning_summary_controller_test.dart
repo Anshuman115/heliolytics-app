@@ -144,6 +144,31 @@ void main() {
     expect(page.asleepDeltaMin, 0);
   });
 
+  test('a sleep goal is what the night is held against', () async {
+    when(() => sleep.fetchMorningSummary(any())).thenAnswer(
+      (_) async => const MorningSummary(
+        dayKey: sleepToday,
+        plan: MorningSummaryPlan(
+          bed: '00:30',
+          wake: '06:30',
+          sleepNeedMin: 480,
+          targetMin: 360,
+        ),
+        actual: MorningSummaryActual(
+          bed: '00:32',
+          wake: '06:34',
+          asleepMin: 362,
+        ),
+      ),
+    );
+    final page = await loaded();
+
+    expect(page.needMin, 360);
+    expect(page.fromGoal, isTrue);
+    expect(page.asleepDeltaMin, 2);
+    expect(page.pageState, MorningSummaryPageState.hitThePlan);
+  });
+
   test('the deltas fall back to the clock times when not served', () async {
     when(() => sleep.fetchMorningSummary(any())).thenAnswer(
       (_) async => const MorningSummary(

@@ -30,6 +30,12 @@ class StrapActionsView extends GetView<StrapActionsController> {
     return Obx(() {
       final state = controller.state;
       final dialog = controller.dialog.value;
+      final notice = controller.notice.value;
+      final disconnected =
+          !controller.strapConnected &&
+          state != StrapActionsPageState.restarting &&
+          state != StrapActionsPageState.reconnecting;
+      final connectError = disconnected ? controller.connectError.value : null;
       final off =
           _offTone.contains(state) ||
           dialog == StrapActionsPageState.forgetConfirm;
@@ -44,11 +50,21 @@ class StrapActionsView extends GetView<StrapActionsController> {
                 spacing: TdSize.sp12,
                 children: [
                   const StrapHeader(title: StrapActionsCopy.title),
-                  if (state == StrapActionsPageState.strapNotConnected)
-                    const TdBanner(
+                  if (connectError != null)
+                    TdBanner(
                       icon: TdIcons.bluetoothOff,
-                      title: StrapActionsCopy.outOfRange,
-                      subtitle: StrapActionsCopy.moveClose,
+                      title: StrapActionsCopy.connectFailed,
+                      subtitle: connectError,
+                    )
+                  else if (state == StrapActionsPageState.strapNotConnected)
+                    TdBanner(
+                      icon: TdIcons.bluetoothOff,
+                      title: controller.disconnectedByOwner
+                          ? StrapActionsCopy.paused
+                          : StrapActionsCopy.outOfRange,
+                      subtitle: controller.disconnectedByOwner
+                          ? StrapActionsCopy.connectToResume
+                          : StrapActionsCopy.moveClose,
                     ),
                   _Hero(controller: controller, state: state),
                   if (state == StrapActionsPageState.backgroundConnection)
@@ -71,7 +87,7 @@ class StrapActionsView extends GetView<StrapActionsController> {
                       onPressed: () =>
                           unawaited(controller.refreshAfterRestart()),
                     ),
-                  if (state == StrapActionsPageState.strapNotConnected)
+                  if (disconnected)
                     TdButton(
                       label: StrapActionsCopy.connect,
                       icon: TdIcons.bluetooth,
@@ -102,11 +118,37 @@ class StrapActionsView extends GetView<StrapActionsController> {
                 controller: controller,
                 kind: dialog,
               ),
+            if (_noticeText(notice) case final text?)
+              Positioned(
+                left: TdSize.sp16 + TdSize.sp20,
+                right: TdSize.sp16 + TdSize.sp20,
+                top: 80,
+                child: TdTap(
+                  onTap: controller.clearNotice,
+                  child: SizedBox(
+                    height: 46,
+                    child: TdToast(
+                      icon: TdIcons.triangleAlert,
+                      label: text,
+                      size: TdToastSize.card,
+                    ),
+                  ),
+                ),
+              ),
           ],
         ),
       );
     });
   }
+
+  /// The failure toast a notice draws; the restart and connect failures have
+  /// their own toast and banner.
+  String? _noticeText(StrapActionsNotice? notice) => switch (notice) {
+    StrapActionsNotice.disconnectFailed => StrapActionsCopy.disconnectFailed,
+    StrapActionsNotice.forgetFailed => StrapActionsCopy.forgetFailed,
+    StrapActionsNotice.linkFailed => StrapActionsCopy.linkFailed,
+    _ => null,
+  };
 
   /// The toast a state draws at the foot of the page.
   (IconData, String)? _toast(
@@ -185,7 +227,7 @@ class _Hero extends StatelessWidget {
             controller.sinceLastSync,
             controller.batteryPercent,
           )
-        : StrapActionsCopy.lastSeen(controller.sinceLastSync);
+        : StrapActionsCopy.lastSynced(controller.sinceLastSync);
     final ring = !connected && !restarting && !reconnecting;
     return TdCard(
       padding: const EdgeInsets.symmetric(
@@ -318,6 +360,7 @@ class _LinkCard extends StatelessWidget {
                 ),
               ),
               TdToggle(
+                label: StrapActionsCopy.backgroundLink,
                 value: false,
                 onChanged: (on) =>
                     unawaited(controller.setBackgroundLinked(on)),
@@ -338,8 +381,7 @@ class _LinkCard extends StatelessWidget {
             icon: TdIcons.link,
             onPressed: () => unawaited(controller.setBackgroundLinked(true)),
           ),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          TdTap(
             onTap: () => unawaited(controller.openBatterySettings()),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -381,8 +423,7 @@ class _ActionsCard extends StatelessWidget {
     final supported = !controller.backgroundUnsupported;
     final canAct =
         controller.strapConnected &&
-        !controller.connecting &&
-        !controller.retrying &&
+        state != StrapActionsPageState.reconnecting &&
         !restarting;
     final linked = controller.backgroundLinked;
     final linkSub = !supported
@@ -409,6 +450,7 @@ class _ActionsCard extends StatelessWidget {
               first: true,
               enabled: linkEnabled,
               trailing: TdToggle(
+                label: StrapActionsCopy.backgroundLink,
                 value: supported && linked,
                 onChanged: linkEnabled
                     ? (on) => unawaited(controller.setBackgroundLinked(on))
@@ -428,6 +470,10 @@ class _ActionsCard extends StatelessWidget {
             title: StrapActionsCopy.restartStrap,
             sub: controller.restartSupported.value == false
                 ? StrapActionsCopy.restartNotSupported
+                : !controller.strapConnected
+                ? StrapActionsCopy.connectFirst
+                : controller.probeFailed.value
+                ? StrapActionsCopy.restartUnread
                 : null,
             enabled: canAct && controller.restartSupported.value == true,
             onTap: controller.openRestartConfirm,
@@ -471,8 +517,7 @@ class _Row extends StatelessWidget {
     final colors = context.td;
     return Opacity(
       opacity: enabled ? 1 : 0.4,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      child: TdTap(
         onTap: enabled ? onTap : null,
         child: Container(
           height: 60,
@@ -581,6 +626,7 @@ class _Dialog extends StatelessWidget {
       children: [
         Positioned.fill(
           child: GestureDetector(
+            excludeFromSemantics: true,
             behavior: HitTestBehavior.opaque,
             onTap: controller.closeDialog,
             child: ColoredBox(color: colors.ink.withValues(alpha: 0.45)),
@@ -637,11 +683,14 @@ class _Dialog extends StatelessWidget {
                       ),
                     ),
                     Expanded(
-                      child: TdButton(
-                        label: action,
-                        icon: icon,
-                        onPressed: () => unawaited(_confirm()),
-                      ),
+                      child: Obx(() {
+                        final busy = controller.writing.value;
+                        return TdButton(
+                          label: action,
+                          icon: busy ? TdIcons.loader : icon,
+                          onPressed: busy ? null : () => unawaited(_confirm()),
+                        );
+                      }),
                     ),
                   ],
                 ),

@@ -2,7 +2,7 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/data/services/strap/af_monitoring/af_monitoring_service.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
-import 'package:heliolytics/data/services/strap/hr_alerts/strap_hr_alerts_service.dart';
+import 'package:heliolytics/data/services/strap/health_config/strap_health_settings_service.dart';
 import 'package:heliolytics/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/modules/strap_hr_alerts/controllers/strap_hr_alerts_controller.dart';
 
@@ -13,7 +13,7 @@ class StrapHrAlertsBinding extends Bindings {
   void dependencies() {
     Get.lazyPut<StrapHrAlertsController>(
       () => StrapHrAlertsController(
-        hrAlerts: Get.find<StrapHrAlertsService>(),
+        settings: Get.find<StrapHealthSettingsService>(),
         band: Get.find<BandSessionService>(),
         sync: Get.find<SyncOrchestratorService>(),
         afMonitoring: Get.find<AfMonitoringService>(),

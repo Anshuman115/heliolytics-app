@@ -1,5 +1,8 @@
 import 'dart:typed_data';
 
+import 'package:heliolytics/data/services/strap/health_config/strap_health_constants.dart';
+import 'package:heliolytics/data/services/strap/health_config/strap_settings_codec.dart';
+
 /// Wear status: device information group, key 16 (Reference §7.2).
 const int wearGroup = 0x00;
 const int wearKey = 0x10;
@@ -36,43 +39,10 @@ class SettingsRead {
 /// Decodes [payload]; null when it is not a settings read. A value type whose
 /// width is unknown stops the parse, keeping the entries decoded so far.
 SettingsRead? parseSettingsRead(Uint8List payload) {
-  if (payload.length < 6 || payload[0] != 0x04 || payload[1] != 0x01) {
-    return null;
-  }
-  final version = payload[3];
-  final options = payload[4] != 0;
-  final flags = version < 4 ? 0 : (version - 3).clamp(1, 3);
-  final bools = <int, bool>{};
-  var at = 6;
-  for (var i = 0; i < payload[5]; i++) {
-    if (at + 2 > payload.length) break;
-    final key = payload[at];
-    final type = payload[at + 1];
-    at += 2;
-    final int valueLength;
-    var extra = 0;
-    switch (type) {
-      case 0x0b:
-        valueLength = 1;
-      case 0x10:
-        valueLength = 1;
-        if (options && at + 1 < payload.length) extra = 1 + payload[at + 1];
-      case 0x01:
-        valueLength = 2;
-        if (options) extra = 4;
-      case 0x03:
-        valueLength = 4;
-        if (options) extra = 8;
-      case 0x30:
-        valueLength = 2;
-      case 0x40:
-        valueLength = 8;
-      default:
-        return SettingsRead(payload[2], version, bools);
-    }
-    if (at + valueLength + extra + flags > payload.length) break;
-    if (type == 0x0b) bools[key] = payload[at] != 0;
-    at += valueLength + extra + flags;
-  }
-  return SettingsRead(payload[2], version, bools);
+  final read = parseSettingsGroup(payload);
+  if (read == null) return null;
+  return SettingsRead(read.group, read.version, {
+    for (final entry in read.entries)
+      if (entry.type == strapHealthTypeBool) entry.key: entry.number != 0,
+  });
 }

@@ -59,16 +59,16 @@ const String _notSavedMessage =
     'The upload could not be saved on this phone, so nothing was sent. '
     'Sync again.';
 const String _otherAccountMessage =
-    'The saved upload was prepared for another Cloud API account, so it was '
+    'The saved upload was prepared for another server, so it was '
     'not sent. It stays saved on this phone. Sync again to send the strap '
-    'data to the current account.';
+    'data to this one.';
 const String _otherSessionMessage =
     'The server answered for another session. Retry the upload.';
 const String _coverageUnavailableMessage =
     'Sync failed: the server coverage could not be read. Try again.';
 const TypeFetchOutcome _disconnected = TypeFetchOutcome.disconnected;
 
-/// The blocked code for bytes prepared for another origin or key.
+/// The blocked code for bytes prepared for another server.
 const String destinationChangedCode = 'destination_changed';
 
 /// The blocked code when the server's 409 names no error code.
@@ -170,6 +170,7 @@ class SyncOrchestratorService extends GetxService {
   set _pending(PendingUpload? value) {
     _held = value;
     if (value == null) {
+      _hold = null;
       _sendSentBytes = 0;
       _sendTotalBytes = 0;
       _cancelRetryTimer();
@@ -206,6 +207,14 @@ class SyncOrchestratorService extends GetxService {
   /// True while an automatic resend is being decided or sent, so a timer or
   /// connection wake-up never starts a second one.
   bool _autoResending = false;
+
+  /// Why the pending upload waits by the owner's choices; null when it was
+  /// not held. A send clears it.
+  UploadHold? _hold;
+
+  /// The one in-flight automatic request. A second cold-start or resume call
+  /// joins it, and completes only when it does.
+  Future<void>? _autoConnecting;
 
   /// Set once the service is closed; nothing is armed or sent after it.
   bool _closed = false;
@@ -293,10 +302,17 @@ class SyncOrchestratorService extends GetxService {
   /// True while a blocked upload's bytes are kept on the phone.
   bool get hasBlockedUpload => _blocked.isNotEmpty;
 
+  /// True while the pending upload waits because of the upload choices, not
+  /// because anything failed.
+  bool get uploadHeld => uploadHold != null;
+
+  /// Which upload choice the pending upload waits for; null when none.
+  UploadHold? get uploadHold => _held == null ? null : _hold;
+
   /// Loads what was saved before the app last stopped, once: the last sync of
   /// each kind, then the pending upload. The saved bytes and session id are
-  /// kept exactly; they are dropped when the Cloud API origin or key is not
-  /// the one they were prepared for, or when they cannot be read back whole.
+  /// kept exactly; they are dropped when the server is not the one they were
+  /// prepared for, or when they cannot be read back whole.
   /// A storage that cannot be read leaves no pending upload and is logged;
   /// the strap is fetched again from the server's marks.
   Future<void> restorePending() => _restoring ??= _restoreSaved();
@@ -340,7 +356,7 @@ class SyncOrchestratorService extends GetxService {
       if (parts.isEmpty || _pending != null || _blocked.isNotEmpty) return;
       final current = _repository().destination;
       if (parts.any((p) => p.destination != current)) {
-        syncLog('• saved upload dropped: Cloud API destination changed');
+        syncLog('• saved upload dropped: it belongs to another server');
         await _forget();
         return;
       }
@@ -430,7 +446,11 @@ class SyncOrchestratorService extends GetxService {
   /// readable one, otherwise capped exponential backoff with jitter. A
   /// `Retry-After` of zero names no time, so it counts as unreadable: the
   /// resend must not loop.
+  ///
+  /// The strap read is over and its bytes are saved, so setup ends here: left
+  /// pending, it would hold back the resend of the first upload.
   Future<void> _scheduleRetry(PendingUpload pending, Object? error) async {
+    await _auth.completeSetup();
     final asked = switch (error) {
       ApiException(
         type: ApiFailureType.rateLimited || ApiFailureType.serverBusy,
@@ -491,7 +511,9 @@ class SyncOrchestratorService extends GetxService {
   }
 
   void _onConnectionChanged(UploadConnection? connection) {
-    if (connection == null || _held == null || nextUploadTryAt.value == null) {
+    if (connection == null || _held == null) return;
+    // Only a failed send and a Wi-Fi hold wait for the connection.
+    if (nextUploadTryAt.value == null && _hold != UploadHold.waitingForWifi) {
       return;
     }
     _wake();
@@ -508,7 +530,9 @@ class SyncOrchestratorService extends GetxService {
       !_closed &&
       !_running &&
       _held != null &&
-      (!wakeup || nextUploadTryAt.value != null);
+      (!wakeup ||
+          nextUploadTryAt.value != null ||
+          _hold == UploadHold.waitingForWifi);
 
   /// A paired strap, with its key, and no first-time setup under way.
   Future<bool> _autoEligible() async =>
@@ -521,7 +545,8 @@ class SyncOrchestratorService extends GetxService {
   /// connection. Every gate is read again after the reads that awaited, so a
   /// manual send, a clear or a close in between is never overtaken. A hold
   /// arms nothing: the next start-up or connection change tries again.
-  /// [wakeup] is a timer or connection wake-up, which needs a saved wait.
+  /// [wakeup] is a timer or connection wake-up, which needs a saved wait or
+  /// an upload held for Wi-Fi.
   Future<void> _autoResend({bool wakeup = false}) async {
     if (_autoResending) return;
     _autoResending = true;
@@ -535,7 +560,9 @@ class SyncOrchestratorService extends GetxService {
         _armRetryTimer();
         return;
       }
-      if (await _automaticHold() != null) {
+      final hold = await _automaticHold();
+      if (hold != null) {
+        _hold = hold;
         syncLog('Auto-sync skipped: the saved upload waits (upload choices)');
         return;
       }
@@ -724,15 +751,18 @@ class SyncOrchestratorService extends GetxService {
   /// strap.
   ///
   /// A waiting upload (for example one restored after a restart) is resent
-  /// as it is saved: same bytes and session id, a fresh signature, and no
-  /// strap. The resend does not wait for the cooldown: the cooldown guards
+  /// as it is saved: same bytes and session id, and no strap. The resend does
+  /// not wait for the cooldown: the cooldown guards
   /// reading the strap, and a resend reads nothing. Only the saved retry time
   /// and the upload choices (such as Wi-Fi only) hold it back. A saved retry
   /// time that is still ahead arms one wake-up that resends then, through the
   /// same checks and never reading the strap. The strap is
   /// read only by a later auto-sync, once that upload is confirmed or
   /// dropped, and only when the last fetch is older than the cooldown.
-  Future<void> scheduleAutoConnect() async {
+  Future<void> scheduleAutoConnect() => _autoConnecting ??= _autoConnect()
+      .whenComplete(() => _autoConnecting = null);
+
+  Future<void> _autoConnect() async {
     await restorePending();
     if (_closed || _running) return;
     if (_pending != null) {
@@ -831,13 +861,15 @@ class SyncOrchestratorService extends GetxService {
     }
   }
 
-  /// True when an automatic run would be refused: some operation holds the
-  /// strap, other than band alerts that can pause for it now.
-  bool get _strapBusy => switch (_band.snapshot.value.activeOp) {
-    BandSessionOp.none => false,
-    BandSessionOp.bandAlerts => !(_alerts?.canYieldNow ?? false),
-    _ => true,
-  };
+  /// True when an automatic run would be refused: live HR is running, or some
+  /// operation holds the strap other than band alerts that can pause now.
+  bool get _strapBusy =>
+      _band.snapshot.value.liveHr ||
+      switch (_band.snapshot.value.activeOp) {
+        BandSessionOp.none => false,
+        BandSessionOp.bandAlerts => !(_alerts?.canYieldNow ?? false),
+        _ => true,
+      };
 
   /// Runs the strap part of a sync with band alerts paused, when they are on.
   Future<T> _withAlertsPaused<T>(Future<T> Function() op) =>
@@ -890,6 +922,7 @@ class SyncOrchestratorService extends GetxService {
 
   /// Records a held send without touching the active run's snapshot.
   SyncRunOutcome _refuseHeld(UploadHold hold) {
+    _hold = hold;
     final outcome = _holdFailure(hold, const {});
     syncLog('✗ ${outcome.message}');
     _state = outcome.message;
@@ -1162,7 +1195,10 @@ class SyncOrchestratorService extends GetxService {
     // An automatic sync keeps what it fetched, saved, when the upload choices
     // say it must wait; the owner sends it with Upload now.
     final hold = automatic ? await _automaticHold() : null;
-    if (hold != null) return _holdFailure(hold, missing);
+    if (hold != null) {
+      _hold = hold;
+      return _holdFailure(hold, missing);
+    }
     try {
       return await _uploadAll();
     } catch (e) {
@@ -1211,6 +1247,7 @@ class SyncOrchestratorService extends GetxService {
     var storedRows = 0;
     final totalParts = 1 + _queue.length;
     var acceptedParts = 0;
+    _hold = null;
     _sendSentBytes = 0;
     _sendTotalBytes = pendingSummary.value.bytes;
     _relink = _RelinkTally();
@@ -1265,7 +1302,7 @@ class SyncOrchestratorService extends GetxService {
   }
 
   /// Sends [pending] once. The strap is not used and the pending bytes are
-  /// never rewritten; only the signature is rebuilt by the repository.
+  /// never rewritten.
   Future<SyncRunOutcome> _upload(
     PendingUpload pending, {
     required int part,
@@ -1274,7 +1311,7 @@ class SyncOrchestratorService extends GetxService {
     final startedAt = _now();
     final bytes = pending.body.length;
     final repository = _repository();
-    // The account guard: bytes prepared for another origin or key are never
+    // The account guard: bytes prepared for another server are never
     // sent to this one. They stay saved, blocked.
     if (pending.destination != repository.destination) {
       _traceReasonHint = SyncTraceReason.destinationChanged;
@@ -1410,6 +1447,7 @@ class SyncOrchestratorService extends GetxService {
           _uploadMessage(error, offline: await _phoneOffline()),
           hasPendingUpload: true,
           canRetryUpload: true,
+          serverNeedsTime: error is ApiException && error.isRequestTimeout,
           failureType: _failureType(error),
           recovery: SyncRecovery.retryUpload,
           missingTypes: pending.missingTypes,
@@ -1443,7 +1481,7 @@ class SyncOrchestratorService extends GetxService {
     );
   }
 
-  /// The saved bytes were prepared for another origin or key. Every waiting
+  /// The saved bytes were prepared for another server. Every waiting
   /// part is kept, blocked, and none is sent.
   Future<SyncRunOutcome> _blockDestination(PendingUpload pending) async {
     syncLog('✗ upload blocked: $destinationChangedCode');
@@ -1492,6 +1530,10 @@ class SyncOrchestratorService extends GetxService {
   }
 
   String _uploadMessage(Object error, {bool offline = false}) {
+    if (error is ApiException && error.isRequestTimeout) {
+      return 'The server needs more time for this upload. '
+          'The app tries again by itself.';
+    }
     final friendly = friendlyApiError(error, offline: offline);
     if (friendly != null) {
       // No network is not a Cloud failure: the upload simply waits.

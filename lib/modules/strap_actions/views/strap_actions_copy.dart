@@ -28,6 +28,13 @@ abstract final class StrapActionsCopy {
   static const String forgetSub = 'Removes its key from this phone';
   static const String forgetKeeps = 'Forget keeps your health data.';
 
+  static const String connectFailed = "Couldn't connect";
+  static const String disconnectFailed = "Couldn't disconnect";
+  static const String forgetFailed = "Couldn't forget strap";
+  static const String linkFailed = "Couldn't change the link";
+  static const String connectFirst = 'Connect the strap first';
+  static const String restartUnread = "Couldn't check this strap";
+
   static const String cancel = 'Cancel';
   static const String connect = 'Connect';
 
@@ -45,6 +52,8 @@ abstract final class StrapActionsCopy {
 
   static const String outOfRange = 'Strap out of range';
   static const String moveClose = 'Move close, then connect.';
+  static const String paused = 'Sync is paused';
+  static const String connectToResume = 'Connect to start it again.';
 
   static const String restartingToast = 'Restarting the strap';
   static const String restartFailedToast = "Couldn't restart strap";
@@ -60,9 +69,9 @@ abstract final class StrapActionsCopy {
         : '$synced$separator$battery${StrapCopy.percent}';
   }
 
-  /// `Last seen 2d ago`; null while the strap was never seen.
-  static String? lastSeen(Duration? ago) {
+  /// `Last synced 2d ago`; null while the strap never synced.
+  static String? lastSynced(Duration? ago) {
     if (ago == null) return null;
-    return 'Last seen ${StrapCopy.agoShort(ago) ?? 'just now'}';
+    return 'Last synced ${StrapCopy.agoShort(ago) ?? 'just now'}';
   }
 }

@@ -232,7 +232,11 @@ class EnergyController extends GetxController {
 
   Future<void> previousDay() => setDay(shiftDayKey(dayKey.value, -1));
 
-  Future<void> nextDay() => setDay(shiftDayKey(dayKey.value, 1));
+  /// True while a later day exists; the next arrow stops at today.
+  bool get canGoNext => dayKey.value.compareTo(todayDayKey()) < 0;
+
+  Future<void> nextDay() =>
+      canGoNext ? setDay(shiftDayKey(dayKey.value, 1)) : Future<void>.value();
 
   /// Reads the day's energy, the night's sleep session and the hand note in
   /// parallel. A sleep or note failure leaves that part null.

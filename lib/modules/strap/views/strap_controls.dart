@@ -14,6 +14,7 @@ import 'package:heliolytics/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/core/widgets/components/td_pill.dart';
 import 'package:heliolytics/core/widgets/components/td_toast.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
+import 'package:heliolytics/data/services/strap/health_config/strap_health_config.dart';
 import 'package:heliolytics/data/services/strap/vibration/find_device_service.dart';
 import 'package:heliolytics/modules/strap/controllers/strap_controller.dart';
 import 'package:heliolytics/modules/strap/views/strap_copy.dart';
@@ -43,16 +44,22 @@ class StrapPrimaryControl extends StatelessWidget {
       );
     }
     return TdButton(
-      label: StrapCopy.primary(state),
+      label:
+          state == StrapPageState.permissionMissing &&
+              controller.nearbyBlocked
+          ? StrapCopy.openSettings
+          : StrapCopy.primary(state),
       icon: switch (state) {
         StrapPageState.disconnected ||
-        StrapPageState.bluetoothOff => TdIcons.bluetooth,
+        StrapPageState.bluetoothOff ||
+        StrapPageState.permissionMissing => TdIcons.bluetooth,
         StrapPageState.keyRequired => TdIcons.keyRound,
         _ => TdIcons.refreshCw,
       },
       height: 56,
       onPressed: switch (state) {
         StrapPageState.bluetoothOff => controller.turnBluetoothOn,
+        StrapPageState.permissionMissing => controller.allowNearby,
         StrapPageState.keyRequired => () => Get.toNamed<void>(Routes.authKey),
         StrapPageState.settingsFailed => controller.readAgain,
         _ => controller.syncNow,
@@ -73,7 +80,7 @@ class StrapActionRow extends StatelessWidget {
         controller.state == StrapPageState.connecting ||
         controller.state == StrapPageState.syncing ||
         controller.state == StrapPageState.preparing;
-    return Row(
+    final row = Row(
       spacing: TdSize.sp8,
       children: [
         Expanded(
@@ -83,7 +90,9 @@ class StrapActionRow extends StatelessWidget {
             kind: ButtonKind.secondary,
             disabled: busy,
             height: 50,
-            onPressed: controller.retryUpload,
+            onPressed: controller.hasPendingUpload
+                ? controller.retryUpload
+                : null,
           ),
         ),
         Expanded(
@@ -98,6 +107,22 @@ class StrapActionRow extends StatelessWidget {
         ),
       ],
     );
+    return Obx(() {
+      final refusal = controller.refusal.value;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: TdSize.sp8,
+        children: [
+          row,
+          if (refusal != null)
+            Text(
+              refusal,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: context.td.mut, fontSize: TdSize.fsXs),
+            ),
+        ],
+      );
+    });
   }
 }
 
@@ -125,11 +150,20 @@ class StrapSecondaryRow extends StatelessWidget {
             children: [
               Expanded(
                 child: TdButton(
-                  label: StrapCopy.readAgain,
-                  icon: TdIcons.rotateCw,
+                  label: controller.healthState.phase ==
+                          StrapHealthConfigPhase.loading
+                      ? StrapCopy.reading
+                      : controller.justRead.value
+                      ? StrapCopy.readDone
+                      : StrapCopy.readAgain,
+                  icon: controller.justRead.value
+                      ? TdIcons.check
+                      : TdIcons.rotateCw,
                   kind: ButtonKind.secondary,
                   height: 46,
-                  onPressed: controller.readAgain,
+                  onPressed: controller.settingsLocked
+                      ? null
+                      : controller.readAgain,
                 ),
               ),
               Expanded(
@@ -179,13 +213,21 @@ class StrapEntryChips extends StatelessWidget {
           (StrapCopy.queueEntry, Routes.uploadQueue),
           (StrapCopy.manageEntry, Routes.manageStrap),
         ]),
-        ?_row([
-          (StrapCopy.alarmsSummary(controller.alarmList), Routes.strapAlarms),
-          (StrapCopy.phoneAlertsEntry, Routes.bandAlerts),
-          (StrapCopy.hrAlertsEntry, Routes.strapHrAlerts),
-          (StrapCopy.offBodyEntry, Routes.strapOffBody),
-          (StrapCopy.actionsEntry, Routes.strapActions),
-        ]),
+        // The alarms are read on their own page, after this one was drawn.
+        Obx(
+          () =>
+              _row([
+                (
+                  StrapCopy.alarmsSummary(controller.alarmList),
+                  Routes.strapAlarms,
+                ),
+                (StrapCopy.phoneAlertsEntry, Routes.bandAlerts),
+                (StrapCopy.hrAlertsEntry, Routes.strapHrAlerts),
+                (StrapCopy.offBodyEntry, Routes.strapOffBody),
+                (StrapCopy.actionsEntry, Routes.strapActions),
+              ]) ??
+              const SizedBox.shrink(),
+        ),
         if (!controlsOnly)
           ?_row([
             if (syncEntry != null) (syncEntry, Routes.syncKinds),
@@ -198,7 +240,7 @@ class StrapEntryChips extends StatelessWidget {
   /// One row of entries, each with the page it opens, less the ones
   /// [releaseHidden] hides; null when none is left, so the column draws no
   /// empty row.
-  static Widget? _row(List<(String, String)> entries) {
+  Widget? _row(List<(String, String)> entries) {
     final shown = [
       for (final entry in entries)
         if (!releaseHidden(entry.$2)) entry,
@@ -214,7 +256,10 @@ class StrapEntryChips extends StatelessWidget {
           TdPill(
             label: label,
             tone: PillTone.well,
-            onTap: () => Get.toNamed<void>(route),
+            onTap: () async {
+              await Get.toNamed<void>(route);
+              await controller.refreshIdentity();
+            },
           ),
       ],
     );
@@ -237,6 +282,11 @@ class StrapNotice {
       icon: TdIcons.bluetooth,
       title: StrapCopy.bluetoothOffTitle,
       subtitle: StrapCopy.bluetoothOffSubline,
+    ),
+    StrapPageState.permissionMissing => const TdBanner(
+      icon: TdIcons.bluetooth,
+      title: StrapCopy.permissionTitle,
+      subtitle: StrapCopy.permissionSubline,
     ),
     StrapPageState.syncError => TdBanner(
       icon: TdIcons.refreshCw,
@@ -268,8 +318,13 @@ class StrapNotice {
     ),
     StrapPageState.uploadWaiting => TdBanner(
       icon: TdIcons.cloudOff,
-      title: StrapCopy.uploadWaitingTitle,
-      subtitle: StrapCopy.uploadWaitingLine(controller.kinds),
+      title: controller.uploadWaitsForWifi
+          ? StrapCopy.waitingForWifiTitle
+          : StrapCopy.uploadWaitingTitle,
+      subtitle: StrapCopy.uploadWaitingLine(
+        controller.kinds,
+        held: controller.uploadHeld,
+      ),
     ),
     StrapPageState.syncInterrupted => const _FailureNotice(
       icon: TdIcons.bluetoothOff,
@@ -350,6 +405,7 @@ class StrapFooterNote extends StatelessWidget {
       kinds: controller.kindsHero,
       snapshot: controller.kinds,
       outOfRange: controller.outOfRange,
+      uploading: controller.uploading,
     );
     if (note == null) return const SizedBox.shrink();
     return Center(child: TdHandNote(note, size: TdHandNoteSize.h2));

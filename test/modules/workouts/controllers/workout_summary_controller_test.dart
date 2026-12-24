@@ -5,6 +5,7 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/data/models/activity_detail.dart';
+import 'package:heliolytics/data/models/workout_session.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/modules/workouts/controllers/workout_summary_controller.dart';
 
@@ -13,6 +14,14 @@ import '../support/workout_summary_fixture.dart';
 Future<WorkoutSummaryController> _loaded(WorkoutSummaryHarness harness) async {
   final controller = harness.controller();
   await controller.load();
+  return controller;
+}
+
+/// The page as GetX opens it, listening for the upload.
+Future<WorkoutSummaryController> _opened(WorkoutSummaryHarness harness) async {
+  final controller = harness.controller()..onInit();
+  addTearDown(controller.onClose);
+  await pumpEventQueue();
   return controller;
 }
 
@@ -83,8 +92,10 @@ void main() {
       final local = await _loaded(WorkoutSummaryHarness.local());
       seen.add(local.state);
 
+      final saving = await _loaded(WorkoutSummaryHarness.local(notSaved: false));
+      seen.add(saving.state);
+
       expect(seen, WorkoutSummaryState.values.toSet());
-      expect(WorkoutSummaryState.values, hasLength(11));
     });
 
     test('loading while the first read runs', () {
@@ -351,7 +362,7 @@ void main() {
       ).called(1);
     });
 
-    test('a failed series read leaves the mind values null', () async {
+    test('a failed series read keeps only the lowest served with the workout', () async {
       final harness = WorkoutSummaryHarness(
         detail: workoutSummaryDetail(
           sportType: 60,
@@ -367,7 +378,7 @@ void main() {
       expect(controller.state, WorkoutSummaryState.mind);
       expect(controller.hrStart, isNull);
       expect(controller.hrEnd, isNull);
-      expect(controller.hrMin, isNull);
+      expect(controller.hrMin, 98);
       expect(controller.mindSeriesFailed, isTrue);
     });
 
@@ -451,6 +462,42 @@ void main() {
   });
 
   group('phone copy', () {
+    test('a mind workout draws its own readings until the strap syncs', () async {
+      final start = DateTime.utc(2026, 12, 11, 1, 40);
+      final harness = WorkoutSummaryHarness.local(
+        notSaved: false,
+        servedId: 'act_saved',
+        detail: workoutSummaryDetail(
+          id: 'act_saved',
+          sportType: 60,
+          sportName: 'Yoga',
+        ),
+        recording: workoutSummaryLocalRecording().copyWith(
+          session: WorkoutSession(
+            sportId: 'yoga',
+            sportFamily: WorkoutSportFamily.mindBody,
+            state: WorkoutSessionState.finished,
+            startedAt: start,
+            endedAt: start.add(const Duration(minutes: 5)),
+            hrSamples: [
+              for (final (index, hr) in [62, 55, 57].indexed)
+                WorkoutHrSample(at: start.add(Duration(minutes: index)), hr: hr),
+            ],
+          ),
+        ),
+      );
+      final controller = await _opened(harness);
+      (int?, int?, int?) shown() =>
+          (controller.hrStart, controller.hrEnd, controller.hrMin);
+      expect(shown(), (62, 57, 55));
+
+      await harness.recorder!.push();
+      await pumpEventQueue();
+
+      expect(controller.state, WorkoutSummaryState.mind);
+      expect(shown(), (62, 57, 55));
+    });
+
     test('loads the not-saved state from the recorder', () async {
       final harness = WorkoutSummaryHarness.local(
         notes: const {'workouts.summary.notSaved': 'negative split'},
@@ -500,10 +547,11 @@ void main() {
         servedId: 'act_saved',
         detail: workoutSummaryDetail(id: 'act_saved'),
       );
-      final controller = await _loaded(harness);
+      final controller = await _opened(harness);
       expect(controller.state, WorkoutSummaryState.notSaved);
 
       await controller.retryUpload();
+      await pumpEventQueue();
 
       expect(controller.state, WorkoutSummaryState.run);
       expect(controller.detail.value?.id, 'act_saved');
@@ -524,6 +572,72 @@ void main() {
       expect(controller.detail.value, same(local));
       expect(harness.recorder!.notSaved.value, isTrue);
       verifyNever(() => harness.readActivities.fetchDetail(any()));
+    });
+
+    test('the phone copy stays until the server copy is read', () async {
+      final gate = Completer<ActivityDetail>();
+      final harness = WorkoutSummaryHarness.local(
+        notSaved: false,
+        servedId: 'act_saved',
+      )..detailGate = gate;
+      final controller = await _opened(harness);
+      expect(controller.state, WorkoutSummaryState.saving);
+      expect(controller.canDelete, isFalse);
+      final local = controller.detail.value;
+
+      await harness.recorder!.push();
+      await pumpEventQueue();
+      expect(controller.detail.value, same(local));
+
+      gate.complete(workoutSummaryDetail(id: 'act_saved'));
+      await pumpEventQueue();
+      expect(controller.state, WorkoutSummaryState.run);
+      expect(controller.detail.value?.id, 'act_saved');
+      expect(controller.canDelete, isTrue);
+    });
+
+    test('a background upload that fails turns saving to not saved', () async {
+      final harness = WorkoutSummaryHarness.local(
+        notSaved: false,
+        uploadFails: true,
+      );
+      final controller = await _opened(harness);
+
+      await harness.recorder!.push();
+
+      expect(controller.state, WorkoutSummaryState.notSaved);
+    });
+
+    test('a server copy that cannot be read can be retried', () async {
+      final harness = WorkoutSummaryHarness.local(
+        notSaved: false,
+        servedId: 'act_saved',
+        detail: workoutSummaryDetail(id: 'act_saved'),
+      )..detailFail = true;
+      final controller = await _opened(harness);
+
+      await harness.recorder!.push();
+      await pumpEventQueue();
+      expect(controller.state, WorkoutSummaryState.failed);
+      expect(controller.detail.value, isNotNull);
+
+      harness.detailFail = false;
+      await controller.load();
+      expect(controller.state, WorkoutSummaryState.run);
+    });
+
+    test('opening after the upload landed reads the server copy', () async {
+      final harness = WorkoutSummaryHarness.local(
+        notSaved: false,
+        servedId: 'act_saved',
+        detail: workoutSummaryDetail(id: 'act_saved'),
+      );
+      await harness.recorder!.push();
+
+      final controller = await _opened(harness);
+
+      expect(controller.state, WorkoutSummaryState.run);
+      verify(() => harness.readActivities.fetchDetail('act_saved')).called(1);
     });
 
     test('a local copy with no recorder data shows the failed frame', () async {

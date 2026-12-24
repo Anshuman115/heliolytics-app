@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/data/models/check_in.dart';
@@ -675,5 +676,34 @@ void main() {
     expect(checkIn.queued.value, isFalse);
     expect(stored, isEmpty);
     verifyNever(() => service.save(any(), any()));
+  });
+
+  test('after midnight the card asks and writes for the new day', () async {
+    when(() => service.fetchDay(todayKey)).thenAnswer(
+      (_) async =>
+          CheckIn(dayKey: todayKey, score: 4, answeredAt: istAt(6, 55)),
+    );
+    when(
+      () => service.fetchDay('2026-12-01'),
+    ).thenAnswer((_) async => const CheckIn(dayKey: '2026-12-01'));
+    final today = todayKey.obs;
+    final checkIn = CheckInController(
+      service: service,
+      connectivity: connectivity,
+      pending: pending,
+      today: today,
+      now: () => fixedNow(),
+    )..onInit();
+    addTearDown(checkIn.onClose);
+    await pumpEventQueue();
+    expect(checkIn.score, 4);
+
+    today.value = '2026-12-01';
+    await pumpEventQueue();
+    expect(checkIn.phase, CheckInPhase.howDoYouFeel);
+    checkIn.answer(2);
+    await pumpEventQueue();
+
+    verify(() => service.save('2026-12-01', 2)).called(1);
   });
 }

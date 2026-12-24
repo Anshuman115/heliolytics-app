@@ -70,7 +70,10 @@ class _Hero extends StatelessWidget {
             controller.wakeActual ?? MorningSummaryCopy.missing,
             controller.wakePlan ?? MorningSummaryCopy.missing,
           )
-        : MorningSummaryCopy.need(controller.needMin);
+        : MorningSummaryCopy.need(
+            controller.needMin,
+            fromGoal: controller.fromGoal,
+          );
     final pill = state == MorningSummaryPageState.hitThePlan
         ? MorningSummaryCopy.planHit
         : (shortfall != null && shortfall > 0

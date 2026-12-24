@@ -10,8 +10,8 @@ import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/strap/views/strap_header.dart';
 import 'package:heliolytics/modules/strap_wear/controllers/strap_wear_controller.dart';
+import 'package:heliolytics/modules/strap_wear/views/on_resume.dart';
 import 'package:heliolytics/modules/strap_wear/views/strap_wear_copy.dart';
-import 'package:heliolytics/routes/release_hidden.dart';
 
 /// Strap › Wear: the wear word hero, today's hour bars, the last 7 days and
 /// the off-body reminder.
@@ -30,9 +30,16 @@ class StrapWearView extends GetView<StrapWearController> {
 
   @override
   Widget build(BuildContext context) {
-    return Obx(() {
+    return OnResume(
+      onResume: controller.refreshPermission,
+      child: Obx(() => _page(context)),
+    );
+  }
+
+  Widget _page(BuildContext context) {
       final state = controller.state;
       final note = controller.footerNote;
+      final reminderError = controller.reminderError.value;
       return DayTone(
         state: _offTone.contains(state) ? TdDayState.off : TdDayState.on,
         child: TdScreen(
@@ -46,6 +53,11 @@ class StrapWearView extends GetView<StrapWearController> {
               _TodayCard(controller: controller, state: state),
               _WeekCard(controller: controller, state: state),
               if (_showSetting(state)) _OffBodySetting(controller: controller),
+              if (reminderError != null)
+                TdToast(
+                  icon: TdIcons.triangleAlert,
+                  label: StrapWearCopy.reminderFailed(reminderError),
+                ),
               const Spacer(),
               if (note != WearFooterNote.none)
                 Center(
@@ -58,11 +70,9 @@ class StrapWearView extends GetView<StrapWearController> {
           ),
         ),
       );
-    });
   }
 
   bool _showSetting(StrapWearPageState state) =>
-      !releaseHiddenControls &&
       state != StrapWearPageState.loading &&
       state != StrapWearPageState.historyFailed;
 
@@ -71,15 +81,19 @@ class StrapWearView extends GetView<StrapWearController> {
       icon: TdIcons.wifiOff,
       title: StrapWearCopy.offlineTitle,
       subtitle: StrapWearCopy.showingSavedCopy,
-      actionLabel: StrapWearCopy.retry,
-      onAction: controller.retryHistory,
+      actionLabel: controller.retrying.value
+          ? StrapWearCopy.retrying
+          : StrapWearCopy.retry,
+      onAction: controller.retrying.value ? null : controller.retryHistory,
     ),
     StrapWearPageState.historyFailed => TdBanner(
       icon: TdIcons.cloudOff,
       title: StrapWearCopy.historyFailedTitle,
       subtitle: StrapWearCopy.cloudDidNotAnswer,
-      actionLabel: StrapWearCopy.retry,
-      onAction: controller.retryHistory,
+      actionLabel: controller.retrying.value
+          ? StrapWearCopy.retrying
+          : StrapWearCopy.retry,
+      onAction: controller.retrying.value ? null : controller.retryHistory,
     ),
     StrapWearPageState.noPermission => TdBanner(
       icon: TdIcons.bellOff,
@@ -91,15 +105,23 @@ class StrapWearView extends GetView<StrapWearController> {
     StrapWearPageState.strapAway => TdBanner(
       icon: TdIcons.bluetoothOff,
       title: StrapWearCopy.strapNotConnected,
-      subtitle: StrapWearCopy.wearUnknownNow,
-      actionLabel: StrapWearCopy.scan,
-      onAction: controller.scanStrap,
+      subtitle:
+          controller.connectError.value ?? StrapWearCopy.wearUnknownNow,
+      actionLabel: controller.connecting.value
+          ? StrapWearCopy.connecting
+          : StrapWearCopy.scan,
+      onAction: controller.connecting.value ? null : controller.scanStrap,
     ),
     StrapWearPageState.offWrist => TdBanner(
       icon: TdIcons.watch,
       title: StrapWearCopy.offTitle,
-      subtitle: StrapWearCopy.trackingPausedSince(controller.offSince),
-      actionLabel: StrapWearCopy.find,
+      subtitle: switch (controller.findFailure) {
+        null => StrapWearCopy.trackingPausedSince(controller.offSince),
+        final failure => StrapWearCopy.findFailed(failure),
+      },
+      actionLabel: controller.finding
+          ? StrapWearCopy.stop
+          : StrapWearCopy.find,
       onAction: controller.buzzFind,
     ),
     StrapWearPageState.partDay => TdBanner(
@@ -666,8 +688,11 @@ class _OffBodySetting extends StatelessWidget {
             ),
           ),
           TdToggle(
+            label: StrapWearCopy.offBodyReminder,
             value: controller.reminderEnabled ?? false,
-            onChanged: controller.setReminderEnabled,
+            onChanged: controller.reminderSaving.value
+                ? null
+                : controller.setReminderEnabled,
           ),
         ],
       ),

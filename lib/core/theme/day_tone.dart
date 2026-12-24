@@ -41,3 +41,15 @@ class DayTone extends StatelessWidget {
 extension TdThemeContext on BuildContext {
   TdColors get td => Theme.of(this).extension<TdColors>()!;
 }
+
+extension TdAccentOnInk on TdColors {
+  /// The accent for a mark on an [ink] surface, such as a toast's icon. Ink is
+  /// dark in light mode, where [ac] shows well, and cream in dark mode, where
+  /// only the darker accent of light mode can be read.
+  Color get acOnInk {
+    if (ink.computeLuminance() < 0.5) return ac;
+    return ac == TdColors.darkOff.ac
+        ? TdColors.lightOff.acx
+        : TdColors.lightOn.acx;
+  }
+}

@@ -24,7 +24,10 @@ class DayActivitiesCard extends StatelessWidget {
   static const double _emptyWidth = TdSize.sp64 * 2 + TdSize.sp40 + TdSize.sp14;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Obx(() => _card(context));
+
+  /// The Rx reads sit inside this Obx, so a late reply redraws the card.
+  Widget _card(BuildContext context) {
     final colors = context.td;
     final rows = controller.activityRows;
     return TdCard(
@@ -154,8 +157,7 @@ class _ActivityRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: TdSize.sp6),

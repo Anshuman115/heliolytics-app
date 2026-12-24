@@ -7,6 +7,7 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/td_sheet_scope.dart';
 import 'package:heliolytics/data/models/edit_workout_request.dart';
 import 'package:heliolytics/modules/edit_workout/views/edit_workout_sheets.dart';
 import 'package:heliolytics/modules/edit_workout/controllers/edit_workout_controller.dart';
@@ -25,7 +26,9 @@ class EditWorkoutView extends GetView<EditWorkoutController> {
       final state = controller.pageState;
       final colors = context.td;
       final saved = state == EditWorkoutPageState.saved;
-      return Material(
+      final undoing = controller.undoing.value;
+      final undoFailed = controller.undoFailed.value;
+      final page = Material(
         type: MaterialType.transparency,
         child: Stack(
           fit: StackFit.expand,
@@ -39,13 +42,10 @@ class EditWorkoutView extends GetView<EditWorkoutController> {
                 left: TdSize.sp16,
                 right: TdSize.sp16,
                 bottom: TdSize.sp22,
-                child: _ClosesAfter(
-                  onClose: controller.close,
-                  child: EditWorkoutSavedToast(
-                    controller: controller,
-                    onUndo: () => unawaited(_undoAndClose(controller)),
-                  ),
-                ),
+                // An Undo on its way, or one that failed, keeps the toast up.
+                child: undoing || undoFailed
+                    ? _toast()
+                    : _ClosesAfter(onClose: controller.close, child: _toast()),
               )
             else if (controller.mode == EditWorkoutMode.delete)
               Center(child: EditWorkoutDeleteDialog(controller: controller))
@@ -68,8 +68,20 @@ class EditWorkoutView extends GetView<EditWorkoutController> {
           ],
         ),
       );
+      // Back would close this page under a write that then closes the one
+      // beneath it.
+      return TdSheetScope(
+        open: controller.saving.value || undoing,
+        onClose: null,
+        child: page,
+      );
     });
   }
+
+  Widget _toast() => EditWorkoutSavedToast(
+    controller: controller,
+    onUndo: () => unawaited(_undoAndClose(controller)),
+  );
 }
 
 Future<void> _undoAndClose(EditWorkoutController controller) async {

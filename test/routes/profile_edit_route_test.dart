@@ -28,6 +28,7 @@ void main() {
   testWidgets('the You profile row opens the editor', (tester) async {
     final you = _MockYouController();
     when(() => you.profileEmpty).thenReturn(false);
+    when(() => you.profileLoading).thenReturn(false);
     when(() => you.name).thenReturn('Anshu Tripathy');
     when(() => you.age).thenReturn(34);
     when(() => you.heightCm).thenReturn(178);

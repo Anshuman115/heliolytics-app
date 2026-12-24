@@ -94,7 +94,10 @@ void main() {
             TdDayState.on,
             Padding(
               padding: const EdgeInsets.all(16),
-              child: TodayCheckInCard(controller: controller),
+              child: TodayCheckInCard(
+                controller: controller,
+                onRetry: controller.retryLoad,
+              ),
             ),
           ),
         ),

@@ -92,8 +92,8 @@ class EditWorkoutSheetHeader extends StatelessWidget {
             ),
           ),
         ),
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
+        TdTap(
+          label: icon == TdIcons.x ? EditWorkoutCopy.close : null,
           onTap: onTap,
           child: Icon(icon, size: 16, color: colors.mut),
         ),
@@ -214,7 +214,9 @@ class EditWorkoutTrimFacts extends StatelessWidget {
   final EditWorkoutController controller;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Obx(_facts);
+
+  Widget _facts() {
     final recordedStart = controller.recordedStart.value;
     final recordedEnd = controller.recordedEnd.value;
     final start = controller.start.value;
@@ -366,7 +368,9 @@ class EditWorkoutTrimHint extends StatelessWidget {
   final EditWorkoutController controller;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Obx(() => _hint(context));
+
+  Widget _hint(BuildContext context) {
     if (controller.dragging.value == null) {
       return Text(
         EditWorkoutCopy.dragHint,
@@ -589,8 +593,8 @@ class _SportPickerSheet extends StatelessWidget {
                 itemCount: sportCatalog.length,
                 itemBuilder: (context, index) {
                   final sport = sportCatalog[index];
-                  return GestureDetector(
-                    behavior: HitTestBehavior.opaque,
+                  return TdTap(
+                    selected: sport.id == current,
                     onTap: () => Navigator.of(context).pop(sport.id),
                     child: SizedBox(
                       height: 48,
@@ -645,8 +649,7 @@ class _AddRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: Container(
         height: 44,
@@ -906,18 +909,31 @@ class EditWorkoutSavedToast extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
+    final undoing = controller.undoing.value;
+    final failed = controller.undoFailed.value;
+    Widget pill(String label, VoidCallback onTap) => TdPill(
+      label: label,
+      fillColor: colors.bg,
+      labelColor: colors.ink,
+      onTap: onTap,
+    );
     return TdToast(
-      icon: TdIcons.check,
-      iconColor: colors.acx,
-      label: controller.savedMessage.value ?? '',
-      action: controller.canUndo
-          ? TdPill(
-              label: EditWorkoutCopy.undo,
-              fillColor: colors.bg,
-              labelColor: colors.ink,
-              onTap: onUndo,
+      icon: failed ? TdIcons.triangleAlert : TdIcons.check,
+      label: undoing
+          ? EditWorkoutCopy.undoing
+          : (failed
+                ? EditWorkoutCopy.couldNotUndo
+                : controller.savedMessage.value ?? ''),
+      action: failed && !undoing
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: TdSize.sp8,
+              children: [
+                pill(EditWorkoutCopy.retry, onUndo),
+                pill(EditWorkoutCopy.close, controller.close),
+              ],
             )
-          : null,
+          : (controller.canUndo ? pill(EditWorkoutCopy.undo, onUndo) : null),
     );
   }
 }
@@ -1029,8 +1045,7 @@ class _InkActionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    final button = GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    final button = TdTap(
       onTap: disabled ? null : onTap,
       child: Container(
         width: double.infinity,

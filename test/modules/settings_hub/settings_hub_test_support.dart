@@ -9,6 +9,7 @@ import 'package:heliolytics/data/models/hr_zones.dart';
 import 'package:heliolytics/data/models/user_profile_details.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/app/app_version_service.dart';
+import 'package:heliolytics/data/services/backup/backup_capabilities_service.dart';
 import 'package:heliolytics/data/services/backup/backup_settings_storage.dart';
 import 'package:heliolytics/data/services/backup/export_service.dart';
 import 'package:heliolytics/data/services/health/hr_zones_service.dart';
@@ -17,6 +18,7 @@ import 'package:heliolytics/data/services/profile/profile_service.dart';
 import 'package:heliolytics/modules/settings_hub/controllers/settings_hub_controller.dart';
 
 import '../../support/memory_settings.dart';
+import '../../support/test_server.dart';
 
 mixin _ServiceLifecycle {
   final onStart = InternalFinalCallback<void>(callback: () {});
@@ -49,6 +51,10 @@ BackupSettingsStorage goodBackupSettings() {
     ..jobId.value = 'exp_01';
   return storage;
 }
+
+/// A phone that can back up, which only a demo build can today.
+BackupCapabilitiesService demoBackupCapabilities() =>
+    BackupCapabilitiesService(testServer())..demo = true;
 
 /// The clock every hub frame and test reads, so ages are fixed.
 final DateTime hubNow = DateTime.utc(2026, 12, 11, 9, 30);
@@ -179,6 +185,7 @@ class SettingsHubFixture {
         connectivity: connectivity,
         exports: exports,
         settings: settings,
+        capabilities: demoBackupCapabilities(),
         display: display,
         hrZones: hrZones,
         additionalFixes: additionalFixes,

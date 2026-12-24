@@ -121,7 +121,7 @@ class TodayWindDownCard extends StatelessWidget {
               ),
             ),
             Text(
-              TodayCopy.toLightsOut,
+              TodayCopy.toWindDown,
               style: todaySans(size: TdSize.fsXs, color: td.mut),
             ),
           ],
@@ -386,7 +386,10 @@ class TodayEveningDayCard extends StatelessWidget {
           ],
         ),
         if (controller.activities.isEmpty)
-          TodayEmptyActivities(onAdd: onAdd)
+          TodayEmptyActivities(
+            autoDetect: controller.autoDetect,
+            onAdd: onAdd,
+          )
         else
           for (final activity in controller.activities)
             TodayActivityRow(
@@ -623,6 +626,7 @@ class TodayEveningEmpty extends StatelessWidget {
     this.plan = false,
     this.onPlan,
     this.planAccent = false,
+    this.onSync,
   });
 
   final String title;
@@ -639,6 +643,9 @@ class TodayEveningEmpty extends StatelessWidget {
   /// Fills the Plan entry with the accent, as the no-day-data frame draws
   /// it; the loading skeleton uses the quiet fill.
   final bool planAccent;
+
+  /// Draws Sync now under the line, as the morning's empty day offers it.
+  final VoidCallback? onSync;
 
   @override
   Widget build(BuildContext context) {
@@ -671,6 +678,13 @@ class TodayEveningEmpty extends StatelessWidget {
             label: TodayCopy.plan,
             tone: planAccent ? PillTone.accent : PillTone.well,
             onTap: onPlan,
+          ),
+        if (onSync != null)
+          TdPill(
+            label: TodayCopy.syncNow,
+            icon: TdIcons.refreshCw,
+            tone: PillTone.well,
+            onTap: onSync,
           ),
       ],
     );

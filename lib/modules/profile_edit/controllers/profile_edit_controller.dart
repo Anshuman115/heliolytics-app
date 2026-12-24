@@ -78,6 +78,18 @@ class ProfileEditController extends GetxController {
   /// and message; null after any other outcome.
   final Rxn<ApiException> saveError = Rxn<ApiException>();
 
+  /// True when the last save could not be written on this phone.
+  final RxBool phoneSaveFailed = false.obs;
+
+  /// The fields as last read or written on this phone.
+  final Rx<(String, String, String?, String, String)> _baseline = Rx((
+    '',
+    '',
+    null,
+    '',
+    '',
+  ));
+
   /// Moves on every [load], so a slow earlier read cannot write over a newer
   /// one.
   int _loadGeneration = 0;
@@ -102,6 +114,7 @@ class ProfileEditController extends GetxController {
     offline.value = false;
     saveStatus.value = ProfileSaveStatus.idle;
     saveError.value = null;
+    phoneSaveFailed.value = false;
     try {
       final details = await _profileService.fetchProfile();
       if (generation != _loadGeneration) return;
@@ -148,6 +161,13 @@ class ProfileEditController extends GetxController {
       !offline.value &&
       !hasFieldIssue &&
       saveStatus.value != ProfileSaveStatus.saving;
+
+  /// Whether the loaded form holds edits the phone has not kept.
+  bool get isDirty =>
+      loadStatus.value == LoadStatus.ready && _fields != _baseline.value;
+
+  (String, String, String?, String, String) get _fields =>
+      (name.value, birthDate.value, sex.value, height.value, weight.value);
 
   /// The initials the hero avatar draws; `?` when the name is empty.
   String get avatarInitials => initials(name.value);
@@ -223,6 +243,7 @@ class ProfileEditController extends GetxController {
 
   void setSex(String? value) {
     sex.value = value;
+    phoneSaveFailed.value = false;
     _clearSaveStatus();
   }
 
@@ -233,6 +254,7 @@ class ProfileEditController extends GetxController {
     if (!canSave) return;
     final profile = _draft();
     saveStatus.value = ProfileSaveStatus.saving;
+    phoneSaveFailed.value = false;
     try {
       await _storage.saveProfile(profile);
     } catch (error) {
@@ -242,9 +264,11 @@ class ProfileEditController extends GetxController {
         error: error,
       );
       saveStatus.value = ProfileSaveStatus.idle;
+      phoneSaveFailed.value = true;
       return;
     }
     _writeBack(profile);
+    _baseline.value = _fields;
     await _submit(profile);
   }
 
@@ -273,6 +297,7 @@ class ProfileEditController extends GetxController {
 
   void _edit(RxString field, String value) {
     field.value = value;
+    phoneSaveFailed.value = false;
     _clearSaveStatus();
   }
 
@@ -293,6 +318,7 @@ class ProfileEditController extends GetxController {
         : null;
     height.value = _numberText(details.heightCm);
     weight.value = _numberText(details.weightKg);
+    _baseline.value = _fields;
   }
 
   /// The phone copy carries the trimmed text and the parsed numbers; an empty

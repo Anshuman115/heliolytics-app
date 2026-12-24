@@ -153,6 +153,15 @@ class BodyFixture {
     _bands = _normalDay();
   }
 
+  /// Makes every later window read fail.
+  void failWindow() => when(
+    () => _series.fetchHrDetail(
+      bodyDay,
+      detailFrom: any(named: 'detailFrom'),
+      detailTo: any(named: 'detailTo'),
+    ),
+  ).thenThrow(StateError('offline'));
+
   void hrDetail({bool points = true}) {
     latest();
     _detail = _hrDetail(windowPoints: points);
@@ -186,11 +195,8 @@ class BodyFixture {
   }
 
   /// A run that never produced a sample.
-  void startFailed() {
-    _live = const LiveHrState(
-      phase: LiveHrPhase.idle,
-      errorMessage: 'Live heart rate could not start.',
-    );
+  void startFailed([String reason = liveHrStartFailedMessage]) {
+    _live = LiveHrState(phase: LiveHrPhase.idle, errorMessage: reason);
     _priorSample = false;
   }
 

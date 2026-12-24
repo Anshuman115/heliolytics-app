@@ -14,10 +14,9 @@ import 'package:heliolytics/data/services/api/fixture_store.dart';
 /// never stand in for a real download or install.
 class AppUpdateCapabilitiesService extends ApiService {
   AppUpdateCapabilitiesService(
-    super.config, {
+    super.server, {
     super.dio,
     super.policy,
-    super.signer,
   });
 
   static const String downloadCapability = 'app-update-download';

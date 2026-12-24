@@ -41,10 +41,22 @@ class MainActivity : FlutterFragmentActivity() {
                         BandAlertsForegroundService.stop(this)
                         result.success(null)
                     }
+                    "setStrapConnected" -> {
+                        BandAlertsForegroundService.setStrapConnected(call.arguments == true)
+                        result.success(null)
+                    }
                     "getBluetoothAdapterName" -> {
                         result.success(readBluetoothAdapterName())
                     }
                     else -> result.notImplemented()
+                }
+            }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.heliolytics/phone")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "model") {
+                    result.success("${Build.MANUFACTURER} ${Build.MODEL}")
+                } else {
+                    result.notImplemented()
                 }
             }
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, eventChannel)

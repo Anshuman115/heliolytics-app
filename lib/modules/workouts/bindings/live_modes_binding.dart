@@ -5,7 +5,6 @@ import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/data/services/workouts/workout_recorder_service.dart';
-import 'package:heliolytics/data/services/workouts/workout_setup_storage.dart';
 import 'package:heliolytics/modules/workouts/controllers/live_modes_controller.dart';
 
 /// Registers the Live · modes controller for the sport in `sport=<id>`.
@@ -21,7 +20,6 @@ class LiveModesBinding extends Bindings {
         recorder: Get.find<WorkoutRecorderService>(),
         liveHr: Get.find<LiveHrService>(),
         band: Get.find<BandSessionService>(),
-        setupStorage: Get.find<WorkoutSetupStorage>(),
         notes: Get.find<NotesService>(),
       ),
     );

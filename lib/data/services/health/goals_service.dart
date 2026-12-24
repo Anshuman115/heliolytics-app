@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:synchronized/synchronized.dart';
 
@@ -8,11 +10,22 @@ import 'package:heliolytics/data/services/api/api_service.dart';
 /// The saved goals, their ranges and the 30-day suggestions from
 /// `GET /api/goals`, and their write.
 class GoalsService extends ApiService {
-  GoalsService(super.config, {super.dio, super.policy, super.signer});
+  GoalsService(super.server, {super.dio, super.policy});
 
   static const String path = '/api/goals';
 
   final Lock _writeLock = Lock();
+
+  final StreamController<void> _changes = StreamController<void>.broadcast();
+
+  /// One event per saved write, so open pages can read their targets again.
+  Stream<void> get changes => _changes.stream;
+
+  @override
+  void onClose() {
+    unawaited(_changes.close());
+    super.onClose();
+  }
 
   /// The goals as stored, with every range and suggestion.
   Future<Goals> fetch() async {
@@ -32,6 +45,7 @@ class GoalsService extends ApiService {
       final fresh = await fetch();
       final targets = _merge(fresh, changes);
       await save(targets);
+      if (!_changes.isClosed) _changes.add(null);
       return targets;
     });
   }

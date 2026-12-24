@@ -105,8 +105,8 @@ class _LevelDot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
+      selected: selected,
       onTap: loading ? null : onTap,
       child: Column(
         spacing: TdSize.sp6,

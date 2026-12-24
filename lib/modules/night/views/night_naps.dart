@@ -10,8 +10,8 @@ import 'package:heliolytics/modules/night/controllers/night_controller.dart';
 import 'package:heliolytics/modules/night/views/night_copy.dart';
 import 'package:heliolytics/modules/night/views/night_style.dart';
 
-/// The naps the night holds, each with its time, its length and a four part
-/// strip of its stages.
+/// The naps the night holds, each with its start and end, its length, a four
+/// part strip of its stages and their minutes.
 class NightNaps extends StatelessWidget {
   const NightNaps({super.key, required this.controller});
 
@@ -49,7 +49,10 @@ class NightNaps extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    formatChartTime(nap.startedAt),
+                    NightCopy.napTimes(
+                      formatChartTime(nap.startedAt),
+                      formatChartTime(nap.endedAt),
+                    ),
                     style: nightSans(
                       size: TdSize.fsBody,
                       weight: TdWeight.fwBold,
@@ -58,7 +61,7 @@ class NightNaps extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    NightCopy.napLength(nap.totalMins),
+                    NightCopy.duration(nap.totalMins),
                     style: nightSans(
                       size: TdSize.fsLabel,
                       color: colors.mut,
@@ -68,6 +71,21 @@ class NightNaps extends StatelessWidget {
                 ],
               ),
               _NapStrip(nap: nap),
+              if (NightCopy.napStages(
+                    light: nap.lightMins,
+                    deep: nap.deepMins,
+                    rem: nap.remMins,
+                    awake: nap.wakeMins,
+                  )
+                  case final stages?)
+                Text(
+                  stages,
+                  style: nightSans(
+                    size: TdSize.fsSm,
+                    color: colors.mut,
+                    height: 15 / TdSize.fsSm,
+                  ),
+                ),
             ],
           ),
       ],

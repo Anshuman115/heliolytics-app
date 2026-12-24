@@ -364,7 +364,7 @@ class PreferencesController extends GetxController {
 
   void selectUnits(String value) {
     final known = _known(value, unitOptions);
-    if (known == null) return;
+    if (known == null || offline.value) return;
     final changed = units.value != known;
     units.value = known;
     section.value = PreferencesSection.units;
@@ -374,7 +374,7 @@ class PreferencesController extends GetxController {
 
   void selectTimeFormat(String value) {
     final known = _known(value, timeFormatOptions);
-    if (known == null) return;
+    if (known == null || offline.value) return;
     final changed = timeFormat.value != known;
     timeFormat.value = known;
     section.value = PreferencesSection.timeFormat;
@@ -384,7 +384,7 @@ class PreferencesController extends GetxController {
 
   void selectWeekStart(String value) {
     final known = _known(value, weekStartOptions);
-    if (known == null) return;
+    if (known == null || offline.value) return;
     final changed = weekStart.value != known;
     weekStart.value = known;
     section.value = PreferencesSection.weekStart;

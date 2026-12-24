@@ -1,6 +1,7 @@
 import 'package:get/get.dart';
 
 import 'package:heliolytics/data/models/trend_summaries.dart';
+import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/app/today_day_key_service.dart';
 import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/health/trends_service.dart';
@@ -26,6 +27,7 @@ class TrendsBinding extends Bindings {
         notes: Get.find<NotesService>(),
         dayKeys: Get.find<TodayDayKeyService>(),
         sync: Get.find<SyncOrchestratorService>(),
+        connectivity: Get.find<ConnectivityState>(),
         initialMetric: _metric,
         initialDay: _day,
         initialPeriod: _period,

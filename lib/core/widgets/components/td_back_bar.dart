@@ -51,6 +51,7 @@ class TdBackBar extends StatelessWidget {
           children: [
             TdIconButton(
               icon: TdIcons.chevronLeft,
+              label: 'Back',
               onPressed: onBack ?? Get.back<void>,
             ),
             Expanded(

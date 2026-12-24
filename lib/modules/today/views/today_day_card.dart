@@ -73,8 +73,7 @@ class TodayDayCard extends StatelessWidget {
                 style: todaySans(size: TdSize.fsXs, color: td.mut),
               ),
               if (showEdit)
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
+                TdTap(
                   onTap: onEdit,
                   child: const TdPill(
                     label: TodayCopy.edit,
@@ -85,7 +84,10 @@ class TodayDayCard extends StatelessWidget {
           ),
         ),
         if (controller.activities.isEmpty)
-          TodayEmptyActivities(onAdd: onAdd)
+          TodayEmptyActivities(
+            autoDetect: controller.autoDetect,
+            onAdd: onAdd,
+          )
         else
           for (final activity in controller.activities)
             TodayActivityRow(

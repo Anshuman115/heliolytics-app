@@ -7,6 +7,7 @@ import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/utils/sport_display.dart';
 import 'package:heliolytics/core/widgets/components/td_icon_button.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/sport.dart';
 import 'package:heliolytics/modules/workouts/controllers/ready_controller.dart';
@@ -26,7 +27,11 @@ class ReadyHeader extends StatelessWidget {
       child: Row(
         spacing: TdSize.sp8,
         children: [
-          TdIconButton(icon: TdIcons.chevronLeft, onPressed: Get.back<void>),
+          TdIconButton(
+            icon: TdIcons.chevronLeft,
+            label: ReadyCopy.back,
+            onPressed: Get.back<void>,
+          ),
           _SportPill(sport: controller.sport, onTap: _changeSport),
           const Spacer(),
           _StrapStatus(controller: controller),
@@ -40,11 +45,7 @@ class ReadyHeader extends StatelessWidget {
       Routes.workoutSportChooser,
       parameters: {'mode': 'change', 'current': controller.sport.id},
     );
-    if (picked == null || picked.id == controller.sport.id) return;
-    Get.offNamed<void>(
-      Routes.workoutReady,
-      parameters: {Routes.sportParam: picked.id},
-    );
+    if (picked != null) await controller.changeSport(picked);
   }
 }
 
@@ -57,8 +58,7 @@ class _SportPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: Container(
         height: 36,
@@ -119,7 +119,11 @@ class _StrapStatus extends StatelessWidget {
     final bpm = controller.bpm;
     final battery = controller.batteryPercent.value;
     final label = bpm == null
-        ? ReadyCopy.noStrap
+        ? (controller.connecting.value
+              ? ReadyCopy.connecting
+              : (controller.strapConnected
+                    ? ReadyCopy.connected
+                    : ReadyCopy.noStrap))
         : [
             '$bpm bpm',
             if (battery != null) '$battery%',

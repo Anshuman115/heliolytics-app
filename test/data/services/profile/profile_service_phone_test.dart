@@ -14,20 +14,18 @@ import 'package:http_mock_adapter/http_mock_adapter.dart';
 
 import 'package:heliolytics/data/models/user_profile.dart';
 import 'package:heliolytics/data/models/user_profile_details.dart';
-import 'package:heliolytics/data/models/api_config.dart';
+import 'package:heliolytics/data/services/api/server_connection.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/api/fixture_store.dart';
-import 'package:heliolytics/data/services/api/request_signer.dart';
 import 'package:heliolytics/data/services/profile/profile_service.dart';
 import 'package:heliolytics/data/services/profile/user_profile_storage.dart';
 
 import '../../../support/memory_settings.dart';
+import '../../../support/test_server.dart';
 
 const _baseUrl = 'https://example.test';
 const _route = '$_baseUrl/api/profile';
-const _apiKey =
-    'phone.000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
 
 const _ana = UserProfile(
   name: 'Ana',
@@ -274,6 +272,70 @@ void main() {
       expect(jsonDecode(utf8.decode(hits.bodies.single)), _ana.toWireJson());
     });
 
+    test('an old phone copy never replaces the server profile', () async {
+      final dio = _dio();
+      final hits = _putHits(dio, serverName: 'Server');
+      final mocked = _service(dio, phone: _ana);
+
+      await mocked.service.uploadPhoneProfile();
+
+      expect(hits.bodies, isEmpty);
+    });
+
+    test('an edit made offline is sent after a restart, then forgotten', () async {
+      final offline = _dio()
+        ..httpClientAdapter = _RecordingAdapter(
+          (options, body) async => throw DioException.connectionError(
+            requestOptions: options,
+            reason: 'down',
+          ),
+        );
+      await expectLater(
+        _service(offline).service.submitProfile(_ana),
+        throwsA(isA<DioException>()),
+      );
+      final dio = _dio();
+      final hits = _putHits(dio, serverName: 'Server');
+      final restarted = _service(dio);
+
+      await restarted.service.uploadPhoneProfile();
+      await restarted.service.uploadPhoneProfile();
+
+      expect(hits.bodies, hasLength(1));
+      expect(jsonDecode(utf8.decode(hits.bodies.single)), _ana.toWireJson());
+    });
+
+    test('an owed edit is shown over the served profile until sent', () async {
+      final dio = _dio();
+      _putHits(dio, status: 500, serverName: 'Server');
+      final mocked = _service(dio);
+      await expectLater(
+        mocked.service.submitProfile(_ana),
+        throwsA(isA<ApiException>()),
+      );
+
+      expect((await mocked.service.fetchProfile()).name, 'Ana');
+    });
+
+    test('extras the server refused are not sent again', () async {
+      final dio = _dio();
+      final hits = _putHits(dio, status: 422);
+      final mocked = _service(dio);
+      await expectLater(
+        mocked.service.submitProfileExtras(
+          activityLevel: null,
+          onBetaBlockers: true,
+          pregnant: false,
+          sleepNeedMin: 450,
+        ),
+        throwsA(isA<ApiException>()),
+      );
+
+      await mocked.service.uploadPhoneProfile();
+
+      expect(hits.bodies, hasLength(1));
+    });
+
     test('an upload with no phone profile sends nothing', () async {
       final dio = _dio();
       final hits = _putHits(dio);
@@ -315,9 +377,19 @@ void main() {
   Dio dio, {
   int status = 204,
   Duration? delay,
+  String? serverName,
 }) {
   final hits = (bodies: <Uint8List>[]);
   dio.httpClientAdapter = _RecordingAdapter((options, body) async {
+    if (options.method == 'GET') {
+      return ResponseBody.fromString(
+        jsonEncode({
+          for (final key in _servedKeys) key: null,
+          'name': serverName,
+        }),
+        200,
+      );
+    }
     if (options.method == 'PUT') hits.bodies.add(body);
     if (delay != null) await Future<void>.delayed(delay);
     return ResponseBody.fromString('', status);
@@ -327,12 +399,12 @@ void main() {
 
 Dio _dio() => Dio(BaseOptions(validateStatus: (_) => true));
 
-({ProfileService service, ApiConfig config}) _service(
+({ProfileService service, ServerConnection config}) _service(
   Dio dio, {
   UserProfile? phone,
   FixtureStore? fixtures,
 }) {
-  final config = ApiConfig.parse(_baseUrl, _apiKey);
+  final config = testServer(url: _baseUrl);
   // The in-memory store takes a write at once; only its disk copy is async.
   if (phone != null) {
     unawaited(
@@ -343,10 +415,6 @@ Dio _dio() => Dio(BaseOptions(validateStatus: (_) => true));
     config,
     phone: UserProfileStorage(testSettings),
     dio: dio,
-    signer: RequestSigner(
-      now: () => 1760000000,
-      nonce: () => '00112233445566778899aabbccddeeff',
-    ),
   )..fixtures = fixtures ?? _fixtures();
   return (service: service, config: config);
 }

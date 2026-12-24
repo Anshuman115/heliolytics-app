@@ -5,6 +5,7 @@ import 'package:heliolytics/data/models/rewards.dart';
 
 /// The words the Goals and bests page draws around its values.
 abstract final class GoalsAndBestsCopy {
+  static const String about = 'About goals';
   static const String title = 'Goals and bests';
   static const String thisWeek = 'THIS WEEK';
   static const String weeksInARow = 'WEEKS IN A ROW';
@@ -20,10 +21,6 @@ abstract final class GoalsAndBestsCopy {
   static const String allBadges = 'All badges';
 
   static const String goals = 'Goals';
-  static const String lastWeek = 'Last week';
-  static const String recap = 'Recap';
-  static const String celebrations = 'Celebrations';
-  static const String on = 'On';
   static const String notSet = 'Not set';
 
   static const String noteEmpty = 'everything to go for';

@@ -54,7 +54,6 @@ class BackupView extends GetView<BackupController> {
   }
 
   Widget _page(BuildContext context, BackupPageState state) {
-    final colors = context.td;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp10,
@@ -106,18 +105,16 @@ class BackupView extends GetView<BackupController> {
         if (state == BackupPageState.running)
           const TdHandNote(BackupCopy.chargingNote),
         if (state == BackupPageState.done) ...[
-          TdToast(
+          const TdToast(
             icon: TdIcons.check,
             label: BackupCopy.toastBackedUp,
-            iconColor: colors.acx,
           ),
           const SizedBox(height: 50),
         ],
         if (controller.savedCopy.value) ...[
-          TdToast(
+          const TdToast(
             icon: TdIcons.check,
             label: BackupCopy.toastBackedUp,
-            iconColor: colors.acx,
           ),
           const SizedBox(height: 50),
         ],
@@ -305,7 +302,6 @@ class BackupView extends GetView<BackupController> {
   }
 
   Widget _restored(BuildContext context) {
-    final colors = context.td;
     final result = controller.importResult.value;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -337,10 +333,9 @@ class BackupView extends GetView<BackupController> {
         ),
         _dots(BackupPageState.restored),
         const Spacer(),
-        TdToast(
+        const TdToast(
           icon: TdIcons.check,
           label: BackupCopy.toastRestored,
-          iconColor: colors.acx,
         ),
         const SizedBox(height: 50),
         TdButton(

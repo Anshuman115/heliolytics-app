@@ -3,7 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:pedometer/pedometer.dart';
-import 'package:permission_handler/permission_handler.dart';
+import 'package:permission_handler/permission_handler.dart'
+    hide ServiceStatus;
 
 import 'package:heliolytics/data/services/workouts/workout_location_permission.dart';
 import 'package:heliolytics/data/services/workouts/workout_track_math.dart';
@@ -14,6 +15,9 @@ abstract interface class WorkoutPositionSource {
   Future<bool> ensurePermission();
 
   Stream<WorkoutPosition> positions();
+
+  /// Fires when the phone's Location is turned on.
+  Stream<void> turnedOn();
 
   Future<void> stop();
 }
@@ -46,6 +50,11 @@ class GeolocatorWorkoutPositionSource implements WorkoutPositionSource {
     if (await _permission.isAllowed()) return true;
     return _permission.request();
   }
+
+  @override
+  Stream<void> turnedOn() => Geolocator.getServiceStatusStream().where(
+    (status) => status == ServiceStatus.enabled,
+  );
 
   @override
   Stream<WorkoutPosition> positions() {

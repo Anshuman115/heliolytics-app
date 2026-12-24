@@ -25,7 +25,7 @@ import 'package:heliolytics/data/services/workouts/workout_setup_storage.dart';
 const String settingsMigratedKey = 'settings_moved_from_secure_storage';
 
 /// Keys an older build kept the Cloud API origin and key under, typed in
-/// Settings or seeded from a build. They come from `config.json` now, so the
+/// Settings or seeded from a build. The server connection replaced them, so the
 /// migration deletes what is left of them.
 const List<String> _obsoleteKeys = [
   'api_base_url',

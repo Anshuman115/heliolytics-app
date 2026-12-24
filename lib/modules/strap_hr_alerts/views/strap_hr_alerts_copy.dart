@@ -1,17 +1,19 @@
-import 'package:intl/intl.dart';
-
-import 'package:heliolytics/data/models/strap_hr_alerts.dart';
+import 'package:heliolytics/data/services/strap/health_config/strap_health_settings_service.dart';
 
 /// The words the Heart-rate alerts page puts around its numbers.
 abstract final class StrapHrAlertsCopy {
+  static const String close = 'Close';
   static const String title = 'Heart-rate alerts';
   static const String bpm = 'bpm';
   static const String buzzOutsideBand = 'buzz outside band';
+  static const String buzzAbove = 'buzz above';
+  static const String buzzBelow = 'buzz below';
   static const String noHeartAlerts = 'no heart alerts';
   static const String noBuzz = 'no buzz';
   static const String lastRead = 'last read';
   static const String notReadChip = 'not read';
   static const String offHero = 'Off';
+  static const String on = 'On';
   static const String pausedHero = 'Paused';
 
   static const String bandCaption = 'BAND \u00b7 BPM';
@@ -27,6 +29,7 @@ abstract final class StrapHrAlertsCopy {
 
   static const String measuring = 'Measuring';
   static const String irregularRhythm = 'Irregular rhythm monitoring';
+  static const String highStress = 'High stress';
   static const String measuringCaption = 'MEASURING';
   static const String alertsNeed = 'Alerts need Continuous or 1 min.';
   static const String heartRateStillLogs = 'Heart rate still logs.';
@@ -56,8 +59,6 @@ abstract final class StrapHrAlertsCopy {
   static const String connect = 'Connect';
   static const String connecting = 'Connecting\u2026';
 
-  static final NumberFormat _grouped = NumberFormat.decimalPattern('en_US');
-
   /// `45\u2013150`, the hero without a unit word.
   static String band(int low, int high) => '$low\u2013$high';
 
@@ -72,14 +73,30 @@ abstract final class StrapHrAlertsCopy {
       ago == null ? showingLastRead : '$showingLastRead \u00b7 $ago';
 
   /// The interval label the sheet and the measuring pill draw.
-  static String intervalLabel(HrMeasuringInterval interval) =>
-      switch (interval) {
-        HrMeasuringInterval.continuous => 'Continuous',
-        HrMeasuringInterval.every1Min => 'Every 1 min',
-        HrMeasuringInterval.every5Min => 'Every 5 min',
-        HrMeasuringInterval.every10Min => 'Every 10 min',
-        HrMeasuringInterval.every30Min => 'Every 30 min',
-      };
+  static String intervalLabel(int interval) => switch (interval) {
+    0 => offHero,
+    strapHrIntervalContinuous => 'Continuous',
+    strapHrIntervalAutomatic => 'Automatic',
+    _ => '$interval min',
+  };
+
+  /// `150 sent, strap holds 140`.
+  static String notConfirmed(StrapHealthUnconfirmed result) {
+    String value(int value) => switch (result.setting) {
+      StrapHealthSetting.interval => intervalLabel(value),
+      StrapHealthSetting.activityHr ||
+      StrapHealthSetting.stressBuzz => value == 0 ? offHero : on,
+      _ => value == 0 ? offHero : '$value',
+    };
+    final sent = result.setting == StrapHealthSetting.activityHr
+        ? 'Activity HR '
+        : '';
+    final actual = result.actual;
+    final held = actual == null
+        ? 'strap no longer reports it'
+        : 'strap holds ${value(actual)}';
+    return '$sent${value(result.requested)} sent, $held';
+  }
 
   /// `2d ago`, `12h ago`, `just now`, the short age the banner draws.
   static String shortAge(DateTime at, DateTime now) {
@@ -88,7 +105,4 @@ abstract final class StrapHrAlertsCopy {
     if (span.inHours < 24) return '${span.inHours}h ago';
     return span.inDays == 1 ? '1d ago' : '${span.inDays}d ago';
   }
-
-  /// A threshold with its unit, grouped: `150 bpm`.
-  static String bpmValue(int value) => _grouped.format(value);
 }

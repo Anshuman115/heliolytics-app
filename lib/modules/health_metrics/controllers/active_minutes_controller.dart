@@ -279,7 +279,11 @@ class ActiveMinutesController extends GetxController {
 
   Future<void> previousDay() => setDay(shiftDayKey(dayKey.value, -1));
 
-  Future<void> nextDay() => setDay(shiftDayKey(dayKey.value, 1));
+  /// True while a later day exists; the next arrow stops at today.
+  bool get canGoNext => dayKey.value.compareTo(todayDayKey()) < 0;
+
+  Future<void> nextDay() =>
+      canGoNext ? setDay(shiftDayKey(dayKey.value, 1)) : Future<void>.value();
 
   /// Switches between the week total and the day detail. The day's numbers
   /// come with the same reply, so no read follows.

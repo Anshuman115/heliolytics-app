@@ -9,7 +9,7 @@ import 'package:heliolytics/data/services/api/api_service.dart';
 /// progress and again at finish, and repeating the same id overwrites the
 /// stored workout.
 class WorkoutSessionService extends ApiService {
-  WorkoutSessionService(super.config, {super.dio, super.policy, super.signer});
+  WorkoutSessionService(super.server, {super.dio, super.policy});
 
   static const String path = '/api/workouts';
 

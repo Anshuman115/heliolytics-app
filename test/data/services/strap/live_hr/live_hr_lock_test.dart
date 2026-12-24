@@ -18,6 +18,7 @@ StreamSubscription<T> _throwWhile<T>(
 
 Future<void> _expectSyncCanStart(BandSessionService band) async {
   expect(band.snapshot.value.activeOp, BandSessionOp.none);
+  expect(band.snapshot.value.liveHr, isFalse);
   final lease = await band.open(BandSessionOp.sync);
   expect(band.snapshot.value.activeOp, BandSessionOp.sync);
   lease.release();
@@ -40,7 +41,7 @@ void main() {
     final sub = _throwWhile(
       band.snapshot.stream,
       () => armed,
-      (snapshot) => snapshot.activeOp == BandSessionOp.liveHr,
+      (snapshot) => snapshot.liveHr,
     );
 
     await live.startMonitoring();
@@ -52,7 +53,7 @@ void main() {
     armed = false;
     await live.startMonitoring();
     expect(live.state.value.phase, LiveHrPhase.waiting);
-    expect(band.snapshot.value.activeOp, BandSessionOp.liveHr);
+    expect(band.snapshot.value.liveHr, isTrue);
 
     await live.stopMonitoring();
     await _expectSyncCanStart(band);
@@ -72,7 +73,7 @@ void main() {
     armed = false;
 
     expect(live.state.value.phase, LiveHrPhase.waiting);
-    expect(band.snapshot.value.activeOp, BandSessionOp.liveHr);
+    expect(band.snapshot.value.liveHr, isTrue);
     await live.stopMonitoring();
     await _expectSyncCanStart(band);
 
@@ -91,7 +92,7 @@ void main() {
     final lockSub = _throwWhile(
       band.snapshot.stream,
       () => true,
-      (snapshot) => snapshot.activeOp == BandSessionOp.liveHr,
+      (snapshot) => snapshot.liveHr,
     );
 
     await live.startMonitoring();
@@ -108,7 +109,7 @@ void main() {
       session.gate = Completer<void>();
 
       final start = live.startMonitoring();
-      expect(band.snapshot.value.activeOp, BandSessionOp.liveHr);
+      expect(band.snapshot.value.liveHr, isTrue);
       await live.stopMonitoring();
       session.gate!.complete();
       await start;

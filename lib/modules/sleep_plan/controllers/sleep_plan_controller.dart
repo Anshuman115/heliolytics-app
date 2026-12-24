@@ -15,6 +15,7 @@ import 'package:heliolytics/data/models/user_profile_details.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/health/daily_metrics_service.dart';
+import 'package:heliolytics/data/services/health/goals_service.dart';
 import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/health/sleep_service.dart';
 import 'package:heliolytics/data/services/profile/profile_service.dart';
@@ -64,6 +65,7 @@ class SleepPlanController extends GetxController {
   SleepPlanController({
     required SleepService sleep,
     required ProfileService profile,
+    required GoalsService goals,
     required DailyMetricsService daily,
     required NotesService notes,
     required ConnectivityState connectivity,
@@ -73,6 +75,7 @@ class SleepPlanController extends GetxController {
     String Function()? today,
   }) : _sleep = sleep,
        _profile = profile,
+       _goals = goals,
        _daily = daily,
        _notes = notes,
        _connectivity = connectivity,
@@ -103,6 +106,7 @@ class SleepPlanController extends GetxController {
 
   final SleepService _sleep;
   final ProfileService _profile;
+  final GoalsService _goals;
   final DailyMetricsService _daily;
   final NotesService _notes;
   final ConnectivityState _connectivity;
@@ -114,6 +118,10 @@ class SleepPlanController extends GetxController {
   final Rx<LoadStatus> status = LoadStatus.loading.obs;
   final Rxn<SleepPlan> plan = Rxn<SleepPlan>();
   final Rxn<UserProfileDetails> profile = Rxn<UserProfileDetails>();
+
+  /// The saved sleep goal. The server names the target only once a plan is
+  /// stored, so the first plan is previewed with this.
+  final RxnInt goalMin = RxnInt();
 
   /// The 30 days of daily metrics ending today; empty when the read failed.
   final RxList<DayMetric> history = RxList<DayMetric>();
@@ -187,6 +195,7 @@ class SleepPlanController extends GetxController {
     status.value = LoadStatus.loading;
     final notesFuture = _readNotes(generation);
     final profileFuture = _readProfile(generation);
+    final goalFuture = _readGoal(generation);
     final historyFuture = _readHistory(generation);
     final alarmFuture = _readAlarms();
     try {
@@ -206,7 +215,13 @@ class SleepPlanController extends GetxController {
       );
       status.value = LoadStatus.failed;
     }
-    await Future.wait([notesFuture, profileFuture, historyFuture, alarmFuture]);
+    await Future.wait([
+      notesFuture,
+      profileFuture,
+      goalFuture,
+      historyFuture,
+      alarmFuture,
+    ]);
   }
 
   /// Reads the plan again without leaving the page, for a plan another screen
@@ -282,13 +297,19 @@ class SleepPlanController extends GetxController {
   int? get needMin => plan.value?.sleepNeedMin ?? profile.value?.sleepNeedMin;
 
   /// The target the plan uses for bedtime: the goal once set, else the need.
-  int? get targetMin => plan.value?.targetMin ?? needMin;
+  int? get targetMin => plan.value?.targetMin ?? goalMin.value ?? needMin;
 
   /// Which target [targetMin] is: the goal or the need.
-  SleepTargetSource? get targetSource => plan.value?.targetSource;
+  SleepTargetSource? get targetSource =>
+      plan.value?.targetSource ??
+      (goalMin.value == null ? null : SleepTargetSource.goal);
 
   /// Where the profile says the need came from, such as `age`.
   String? get needSource => profile.value?.sleepNeedSource;
+
+  /// The need the age gives, while the profile's need is that one.
+  int? get ageDefaultMin =>
+      needSource == 'age' ? profile.value?.sleepNeedMin : null;
 
   /// The age the profile's birth date gives on the shown day.
   int? get ageYears {
@@ -633,6 +654,20 @@ class SleepPlanController extends GetxController {
     } catch (error) {
       AppLogger.instance.log(
         'Sleep plan profile failed',
+        tag: 'sleep_plan',
+        error: error,
+      );
+    }
+  }
+
+  Future<void> _readGoal(int generation) async {
+    try {
+      final goals = await _goals.fetch();
+      if (generation != _loadGeneration) return;
+      goalMin.value = goals.sleepMin;
+    } catch (error) {
+      AppLogger.instance.log(
+        'Sleep plan goal failed',
         tag: 'sleep_plan',
         error: error,
       );

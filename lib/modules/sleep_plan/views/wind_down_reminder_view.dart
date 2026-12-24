@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
@@ -20,13 +21,20 @@ class WindDownReminderView extends GetView<WindDownReminderController> {
 
   @override
   Widget build(BuildContext context) {
-    return Obx(() {
+    return _OnResume(
+      onResume: controller.refreshPermission,
+      child: Obx(() => _screen(context)),
+    );
+  }
+
+  /// Everything on screen. The Rx reads sit inside the Obx above.
+  Widget _screen(BuildContext context) {
       final state = controller.pageState;
       final warning =
           state == WindDownPageState.notificationsBlocked ||
           state == WindDownPageState.strapDisconnected;
       // The sheets sit outside TdScreen's Scaffold: the Material gives their text the theme's style instead of the debug underline.
-      return Material(
+      final page = Material(
         type: MaterialType.transparency,
         child: DayTone(
           state: warning ? TdDayState.off : TdDayState.on,
@@ -45,20 +53,36 @@ class WindDownReminderView extends GetView<WindDownReminderController> {
                     label: WindDownCopy.saved(
                       controller.buzzAt ?? WindDownCopy.missing,
                     ),
-                    iconColor: context.td.acx,
+                  ),
+                ),
+              if (controller.leadSaving.value)
+                const Positioned(
+                  left: TdSize.sp16,
+                  right: TdSize.sp16,
+                  bottom: TdSize.sp16,
+                  child: TdToast(
+                    icon: TdIcons.loader,
+                    label: WindDownCopy.saving,
                   ),
                 ),
             ],
           ),
         ),
       );
-    });
+      // Back closes the pattern sheet before it leaves the page.
+      return TdSheetScope(
+        open: state == WindDownPageState.patternChosen,
+        onClose: controller.closePatternSheet,
+        child: page,
+      );
   }
 
   Widget _page(BuildContext context, WindDownPageState state) {
     final buzz = controller.buzzAt ?? WindDownCopy.missing;
-    final note = _note(state);
-    final banner = _banner(context, state);
+    final failure = _failure();
+    // One banner and no hand note under a failure, so the page still fits.
+    final note = failure == null ? _note(state) : null;
+    final banner = failure ?? _banner(context, state);
     final dimmed = state == WindDownPageState.off;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -90,6 +114,24 @@ class WindDownReminderView extends GetView<WindDownReminderController> {
     );
   }
 
+  /// A read or save that failed, with its retry.
+  Widget? _failure() {
+    final lead = controller.failedLeadMin.value;
+    final unread = controller.planStatus.value == LoadStatus.failed;
+    if (lead == null && !unread) return null;
+    return TdBanner(
+      icon: TdIcons.cloudOff,
+      title: unread
+          ? WindDownCopy.planNotLoaded
+          : WindDownCopy.leadNotSaved,
+      subtitle: WindDownCopy.tryAgain,
+      actionLabel: WindDownCopy.retry,
+      onAction: unread ? controller.load : () => controller.setLeadMin(lead!),
+      size: TdBannerSize.problem,
+      tone: TdBannerTone.accent,
+    );
+  }
+
   /// The problem strip OpenPencil draws under the hero, or null for the other states.
   Widget? _banner(BuildContext context, WindDownPageState state) {
     final td = context.td;
@@ -102,7 +144,7 @@ class WindDownReminderView extends GetView<WindDownReminderController> {
         onAction: controller.requestNotifications,
         size: TdBannerSize.problem,
         tone: TdBannerTone.accent,
-        actionColor: td.ac,
+        actionColor: td.acOnInk,
       ),
       WindDownPageState.strapDisconnected => TdBanner(
         icon: TdIcons.bluetoothOff,
@@ -112,7 +154,7 @@ class WindDownReminderView extends GetView<WindDownReminderController> {
         onAction: () => Get.toNamed<void>(Routes.strap),
         size: TdBannerSize.problem,
         tone: TdBannerTone.accent,
-        actionColor: td.ac,
+        actionColor: td.acOnInk,
       ),
       _ => null,
     };
@@ -124,6 +166,36 @@ class WindDownReminderView extends GetView<WindDownReminderController> {
     WindDownPageState.strapDisconnected => WindDownCopy.noteDisconnected,
     _ => controller.note,
   };
+}
+
+/// Calls [onResume] each time the app comes back to the front.
+class _OnResume extends StatefulWidget {
+  const _OnResume({required this.onResume, required this.child});
+
+  final VoidCallback onResume;
+  final Widget child;
+
+  @override
+  State<_OnResume> createState() => _OnResumeState();
+}
+
+class _OnResumeState extends State<_OnResume> {
+  late final AppLifecycleListener _listener;
+
+  @override
+  void initState() {
+    super.initState();
+    _listener = AppLifecycleListener(onResume: () => widget.onResume());
+  }
+
+  @override
+  void dispose() {
+    _listener.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 class _Hero extends StatelessWidget {
@@ -194,7 +266,10 @@ class _BuzzCard extends StatelessWidget {
   final WindDownReminderController controller;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Obx(() => _card(context));
+
+  /// The Rx reads sit inside this Obx, so a late reply redraws it.
+  Widget _card(BuildContext context) {
     final blocked = !controller.notificationsGranted.value;
     final noStrap = !controller.strapConnected;
     return TdCard(
@@ -212,6 +287,7 @@ class _BuzzCard extends StatelessWidget {
             height: blocked ? 51 : 50,
             pill: blocked ? WindDownCopy.blocked : null,
             toggle: TdToggle(
+              label: WindDownCopy.phone,
               value: controller.phoneBuzzOn,
               onChanged: blocked ? null : controller.setPhoneBuzz,
             ),
@@ -223,6 +299,7 @@ class _BuzzCard extends StatelessWidget {
             height: noStrap ? 51 : 50,
             pill: noStrap ? WindDownCopy.noStrap : null,
             toggle: TdToggle(
+              label: WindDownCopy.strap,
               value: controller.strapBuzzOn,
               onChanged: noStrap ? null : controller.setStrapBuzz,
             ),
@@ -269,8 +346,7 @@ class _BuzzRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: SizedBox(
         height: height,
@@ -331,7 +407,10 @@ class _LeadCard extends StatelessWidget {
   final WindDownReminderController controller;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Obx(() => _card(context));
+
+  /// The Rx reads sit inside this Obx, so a late reply redraws it.
+  Widget _card(BuildContext context) {
     final td = context.td;
     final selected = controller.leadMin;
     return TdCard(
@@ -358,12 +437,15 @@ class _LeadCard extends StatelessWidget {
                 ),
               ),
               Text(
-                WindDownCopy.lightsOutLine(
-                  controller.lightsOut ??
-                      (controller.tonightOff
-                          ? WindDownCopy.offWord
-                          : WindDownCopy.missing),
-                ),
+                !controller.canSetLead &&
+                        controller.planStatus.value == LoadStatus.ready
+                    ? WindDownCopy.needWake
+                    : WindDownCopy.lightsOutLine(
+                        controller.lightsOut ??
+                            (controller.tonightOff
+                                ? WindDownCopy.offWord
+                                : WindDownCopy.missing),
+                      ),
                 style: _sans(size: TdSize.fsLabel, color: td.mut),
               ),
             ],
@@ -379,9 +461,11 @@ class _LeadCard extends StatelessWidget {
               children: [
                 for (final lead in controller.leadOptionsMin)
                   Expanded(
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => controller.setLeadMin(lead),
+                    child: TdTap(
+                      selected: lead == selected,
+                      onTap: controller.canSetLead
+                          ? () => controller.setLeadMin(lead)
+                          : null,
                       child: Container(
                         height: 32,
                         alignment: Alignment.center,

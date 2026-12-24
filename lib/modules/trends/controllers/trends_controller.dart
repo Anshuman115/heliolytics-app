@@ -61,7 +61,7 @@ enum TrendsMetric {
     'stress' => stress,
     'hrv' => hrv,
     'rhr' || 'restingHr' || 'resting_hr' => rhr,
-    'heartRate' || 'continuous_hr' || 'heart_rate' => heartRate,
+    'hr' || 'heartRate' || 'continuous_hr' || 'heart_rate' => heartRate,
     'spo2' => spo2,
     'breath' ||
     'resp_rate' ||
@@ -507,7 +507,7 @@ class TrendsController extends GetxController {
             if (request != _request) return;
             hrvTrend.value = data;
             hrvDay.value = null;
-            sdnn.value =
+            final sdnnRead =
                 selectedPeriod == TrendPeriod.week ||
                     selectedPeriod == TrendPeriod.month
                 ? await _service.sdnn(
@@ -515,6 +515,8 @@ class TrendsController extends GetxController {
                     period: selectedPeriod,
                   )
                 : null;
+            if (request != _request) return;
+            sdnn.value = sdnnRead;
           }
         case TrendsMetric.rhr:
           if (selectedPeriod == TrendPeriod.day) {
@@ -613,13 +615,13 @@ class TrendsController extends GetxController {
             caloriesDay.value = null;
           }
         case TrendsMetric.avgHr:
-          if (selectedPeriod == TrendPeriod.day) {
+          {
             final data = await _service.avgHrDay(selectedDay);
             if (request != _request) return;
             avgHrDay.value = data;
           }
         case TrendsMetric.efficiency:
-          if (selectedPeriod == TrendPeriod.day) {
+          {
             final data = await _service.efficiencyDay(selectedDay);
             if (request != _request) return;
             efficiencyDay.value = data;
@@ -680,6 +682,14 @@ class TrendsController extends GetxController {
 
   Future<void> retry() => load();
 
+  /// Reads the page again only when its last read failed.
+  void retryFailed() {
+    if (status.value == LoadStatus.failed ||
+        trendStatus.value == LoadStatus.failed) {
+      unawaited(load());
+    }
+  }
+
   /// The server's hand note for [row] in the selected period, or null when it
   /// has none for that day.
   String? noteFor(String row) {
@@ -713,9 +723,12 @@ class TrendsController extends GetxController {
   /// Reads the day's hand notes. Any failure is logged and left as no note,
   /// since the page must not depend on them.
   Future<void> _readNotes(String dayKey) async {
+    final request = _request;
     dayNotes.value = null;
     try {
-      dayNotes.value = await _notes.fetchDay(dayKey);
+      final read = await _notes.fetchDay(dayKey);
+      if (request != _request) return;
+      dayNotes.value = read;
     } catch (error) {
       AppLogger.instance.log(
         'Trends notes failed',
@@ -811,6 +824,14 @@ class TrendsController extends GetxController {
   }
 
   void hideInfoSheet() => infoSheet.value = false;
+
+  Future<void> previousDay() => selectDay(shiftDayKey(dayKey.value, -1));
+
+  /// Moves the page one day forward. Today has no next day, so it stays.
+  Future<void> nextDay() async {
+    if (isToday) return;
+    await selectDay(shiftDayKey(dayKey.value, 1));
+  }
 
   Future<void> selectDay(String value) async {
     if (dayKey.value == value) return;
@@ -1125,12 +1146,12 @@ class TrendsController extends GetxController {
   String get recoveryBaselineText =>
       _number(recoveryDay.value?.baselineAverage, 0);
 
-  String get hrvValueText => _number(recoveryDay.value?.hrv.value, 1);
+  String get hrvValueText => _number(recoveryDay.value?.hrv.value, 0);
 
   String get hrvDeltaText => _deltaText(recoveryDay.value?.hrv.delta);
 
   String get restingHrValueText =>
-      _number(recoveryDay.value?.restingHr.value, 1);
+      _number(recoveryDay.value?.restingHr.value, 0);
 
   String get restingHrDeltaText =>
       _deltaText(recoveryDay.value?.restingHr.delta);
@@ -1287,7 +1308,7 @@ class TrendsController extends GetxController {
 
   // Stress day.
 
-  String get stressValueText => _number(stressDay.value?.average, 1);
+  String get stressValueText => _number(stressDay.value?.average, 0);
 
   String get stressWholeDayLowText =>
       _minutesText(stressDay.value?.wholeDay, StressZone.low);
@@ -1302,7 +1323,7 @@ class TrendsController extends GetxController {
 
   String get stressAverageText => _number(stressTrend.value?.average, 1);
 
-  String get stressTodayValueText => _number(stressTrend.value?.today, 1);
+  String get stressTodayValueText => _number(stressTrend.value?.today, 0);
 
   String get stressLowText => _countText(stressTrend.value?.lowDays);
 

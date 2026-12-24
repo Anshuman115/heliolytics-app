@@ -7,6 +7,8 @@ import 'package:heliolytics/data/models/activity_metric.dart';
 import 'package:heliolytics/data/models/sport.dart';
 import 'package:heliolytics/data/services/health/activities_service.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
+import 'package:heliolytics/data/services/strap/band_session_service.dart';
+import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/data/services/workouts/sport_history_storage.dart';
 import 'package:heliolytics/modules/workouts/controllers/sport_chooser_controller.dart';
 
@@ -15,6 +17,8 @@ class _MockActivities extends Mock implements ActivitiesService {}
 class _MockHistory extends Mock implements SportHistoryStorage {}
 
 class _MockAuth extends Mock implements AuthKeyStorage {}
+
+class _MockBand extends Mock implements BandSessionService {}
 
 DateTime _now() => DateTime.utc(2026, 12, 11, 6);
 
@@ -209,6 +213,10 @@ class SportChooserFixture {
     final activities = _MockActivities();
     final history = _MockHistory();
     final auth = _MockAuth();
+    final band = _MockBand();
+    when(() => band.snapshot).thenReturn(
+      const BandSessionSnapshot(linkState: BandLinkState.connected).obs,
+    );
     when(() => auth.read()).thenAnswer((_) async => strapReady ? 'key' : null);
     when(() => history.read()).thenAnswer((_) async => saved);
     when(() => history.save(rows)).thenAnswer((_) async {});
@@ -223,6 +231,7 @@ class SportChooserFixture {
       activities: activities,
       history: history,
       auth: auth,
+      band: band,
       mode: mode,
       currentSportId: currentSportId,
       currentDetail: currentDetail,

@@ -52,6 +52,13 @@ class SyncKindsController extends GetxController {
 
   bool get running => _sync.run.value.isRunning;
 
+  /// True while the run only sends data to the server.
+  bool get uploading => _sync.run.value.isUploading;
+
+  /// True while a saved upload is sent again without reading the strap, so no
+  /// kind has a state of its own.
+  bool get resending => uploading && kinds.position == 0;
+
   /// The live run snapshot: its phase, its kind and the confirmed units.
   SyncRunSnapshot get run => _sync.run.value;
 

@@ -41,6 +41,20 @@ class AllMetricsService {
   final RecoveryTimeService _recoveryTime;
   final HealthMetricsService _healthMetrics;
 
+  /// The day with its daily summary alone, which holds half the rows. It
+  /// shares [fetchDay]'s own request for the summary, so the page can draw it
+  /// first. Null when the server has no row for the day.
+  Future<AllMetricsDay?> fetchSummary(String dayKey) async {
+    final day = await _dailyMetrics.fetchDay(dayKey);
+    if (day == null) return null;
+    return AllMetricsDay(
+      dayKey: dayKey,
+      day: day,
+      regularity: RegularityDay(dayKey: dayKey),
+      breathing: BreathingDay(dayKey: dayKey),
+    );
+  }
+
   Future<AllMetricsDay> fetchDay(String dayKey) async {
     final responses = await Future.wait<Object?>([
       _dailyMetrics.fetchDay(dayKey),

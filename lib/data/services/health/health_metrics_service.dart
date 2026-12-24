@@ -20,7 +20,7 @@ import 'package:heliolytics/data/services/api/api_service.dart';
 /// recovery time are read through the energy service and the recovery time
 /// service, which own those routes.
 class HealthMetricsService extends ApiService {
-  HealthMetricsService(super.config, {super.dio, super.policy, super.signer});
+  HealthMetricsService(super.server, {super.dio, super.policy});
 
   static const String vo2MaxPath = '/api/vo2max';
   static const String regularityPath = '/api/regularity';

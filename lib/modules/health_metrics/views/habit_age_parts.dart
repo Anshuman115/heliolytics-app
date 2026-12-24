@@ -10,6 +10,7 @@ import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/habit_age_week.dart';
 import 'package:heliolytics/modules/health_metrics/controllers/habit_age_controller.dart';
 import 'package:heliolytics/modules/health_metrics/views/habit_age_copy.dart';
+import 'package:heliolytics/modules/health_metrics/views/health_metrics_copy.dart';
 import 'package:heliolytics/modules/health_metrics/views/health_metrics_parts.dart';
 
 /// The page's back bar: back, the title, and the info sheet.
@@ -26,7 +27,11 @@ class HabitAgeBackBar extends StatelessWidget {
       child: Row(
         spacing: TdSize.sp10,
         children: [
-          TdIconButton(icon: TdIcons.chevronLeft, onPressed: Get.back),
+          TdIconButton(
+            icon: TdIcons.chevronLeft,
+            label: HealthMetricsCopy.back,
+            onPressed: Get.back,
+          ),
           Expanded(
             child: Text(
               HabitAgeCopy.title,
@@ -39,7 +44,12 @@ class HabitAgeBackBar extends StatelessWidget {
               ),
             ),
           ),
-          TdIconButton(icon: TdIcons.info, iconSize: 17, onPressed: onInfo),
+          TdIconButton(
+            icon: TdIcons.info,
+            iconSize: 17,
+            label: HabitAgeCopy.about,
+            onPressed: onInfo,
+          ),
         ],
       ),
     );

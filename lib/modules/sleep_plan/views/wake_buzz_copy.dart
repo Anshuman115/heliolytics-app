@@ -32,6 +32,8 @@ abstract final class WakeBuzzCopy {
   static const String addAlarm = 'Add alarm';
 
   static const String retry = 'Retry';
+  static const String writeFailed = "Couldn't set the alarm";
+  static const String writeFailedLine = "The strap didn't take it.";
   static const String retryOnStrap = 'Retry on strap';
 
   static const String missing = '\u2014';

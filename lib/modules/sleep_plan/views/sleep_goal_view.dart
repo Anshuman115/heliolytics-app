@@ -71,6 +71,7 @@ class _Scrim extends StatelessWidget {
   Widget build(BuildContext context) {
     return Positioned.fill(
       child: GestureDetector(
+        excludeFromSemantics: true,
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: ColoredBox(color: context.td.ink.withValues(alpha: 0.45)),

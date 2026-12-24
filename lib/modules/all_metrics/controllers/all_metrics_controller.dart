@@ -116,6 +116,10 @@ class AllMetricsController extends GetxController {
   final DateTime Function() _now;
 
   final Rx<LoadStatus> status = LoadStatus.loading.obs;
+
+  /// True while the page shows the daily summary and its other rows are still
+  /// on their way.
+  final RxBool filling = false.obs;
   final Rxn<AllMetricsDay> data = Rxn<AllMetricsDay>();
   final Rxn<HrDetail> hrDetail = Rxn<HrDetail>();
   final Rxn<DayNotes> dayNotes = Rxn<DayNotes>();
@@ -215,11 +219,11 @@ class AllMetricsController extends GetxController {
   List<AllMetricId> servedRowsOf(AllMetricGroup group) =>
       rowsOf(group).where(isServed).toList();
 
-  /// True when the row's source object is present, so the row can draw. With
-  /// no loaded day every row is considered served.
+  /// True when the row's source object is present, so the row can draw. Until
+  /// the whole day is loaded every row is considered served.
   bool isServed(AllMetricId id) {
     final day = data.value;
-    if (day == null) return true;
+    if (day == null || filling.value) return true;
     return switch (id) {
       AllMetricId.energy => day.energy != null,
       AllMetricId.recoveryTime => day.recoveryTime != null,
@@ -289,25 +293,44 @@ class AllMetricsController extends GetxController {
   /// saved stamp together. The hand note fails on its own.
   Future<void> load() async {
     status.value = LoadStatus.loading;
+    filling.value = false;
     data.value = null;
     hrDetail.value = null;
     dayNotes.value = null;
     final notes = _readNotes();
     try {
       final day = selectedDayKey;
-      final results = await Future.wait<Object?>([
+      final reads = Future.wait<Object?>([
         _service.fetchDay(day),
         _series.fetchHrDetail(day),
         _auth.readLastFetchAt(),
       ], eagerError: true);
+      unawaited(_showSummary(day));
+      final results = await reads;
+      filling.value = false;
       data.value = results[0] as AllMetricsDay;
       hrDetail.value = results[1] as HrDetail;
       lastSavedAt.value = results[2] as DateTime?;
       status.value = LoadStatus.ready;
     } catch (_) {
+      filling.value = false;
       status.value = LoadStatus.failed;
     }
     await notes;
+  }
+
+  /// Draws the daily summary's rows while the slower reads are still out. The
+  /// full read then replaces it, and reports any failure itself.
+  Future<void> _showSummary(String day) async {
+    try {
+      final summary = await _service.fetchSummary(day);
+      if (summary == null || status.value != LoadStatus.loading) return;
+      filling.value = true;
+      data.value = summary;
+      status.value = LoadStatus.ready;
+    } catch (_) {
+      return;
+    }
   }
 
   /// The formatted value for a row, or null when the day has none.
@@ -334,12 +357,12 @@ class AllMetricsController extends GetxController {
       AllMetricId.floors => _int(day.floors?.total),
       AllMetricId.onYourFeet => _onYourFeet(day.onYourFeet?.totals?.onFeetMin),
       AllMetricId.heartRate => _int(latestHr),
-      AllMetricId.restingHr => _decimal(day.day?.restingHr),
-      AllMetricId.hrv => _decimal(day.day?.hrvRmssd),
+      AllMetricId.restingHr => _int(day.day?.restingHr?.round()),
+      AllMetricId.hrv => _int(day.day?.hrvRmssd?.round()),
       AllMetricId.spo2 => _decimal(day.day?.spo2Avg),
       AllMetricId.skinTemp => _signed(day.day?.skinTempDeviationC),
       AllMetricId.breath => _decimal(day.day?.respRate),
-      AllMetricId.stress => _decimal(day.day?.stressAvg),
+      AllMetricId.stress => _int(day.day?.stressAvg?.round()),
     };
   }
 
@@ -363,8 +386,7 @@ class AllMetricsController extends GetxController {
       AllMetricId.activeMinutes => _activeMinutes(day)?.toDouble(),
       AllMetricId.distance => distanceM == null ? null : distanceM / 1000,
       AllMetricId.floors => day.floors?.total?.toDouble(),
-      AllMetricId.onYourFeet =>
-        day.onYourFeet?.totals?.onFeetMin?.toDouble(),
+      AllMetricId.onYourFeet => day.onYourFeet?.totals?.onFeetMin?.toDouble(),
       AllMetricId.heartRate => latestHr?.toDouble(),
       AllMetricId.restingHr => day.day?.restingHr,
       AllMetricId.hrv => day.day?.hrvRmssd,

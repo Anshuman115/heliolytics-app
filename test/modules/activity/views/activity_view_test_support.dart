@@ -371,6 +371,13 @@ class ActivityViewFixture {
     when(() => _activities.fetchDay(activityDay)).thenThrow(error);
   }
 
+  /// Makes the day's heart-rate read fail.
+  void failHeartRate(Object error) {
+    when(
+      () => _series.fetchHeartRateForDay(activityDay),
+    ).thenAnswer((_) async => throw error);
+  }
+
   /// Makes the workout detail fail.
   void failDetail(Object error) {
     when(() => _activities.fetchDetail(any())).thenThrow(error);

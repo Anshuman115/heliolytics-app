@@ -9,6 +9,7 @@ import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/data/models/trend_summaries.dart';
 import 'package:heliolytics/modules/trends/controllers/trends_controller.dart';
+import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/trends/views/trends_view.dart';
 
 import '../../../support/getx_test_helpers.dart';
@@ -25,7 +26,7 @@ void main() {
     await _pump(tester, TrendPeriod.day);
 
     expect(find.text('SKIN TEMP · TODAY'), findsOneWidget);
-    expect(find.text('‹ MON 30 NOV ›'), findsOneWidget);
+    expect(find.text('TODAY'), findsOneWidget);
     expect(find.text('normal'), findsOneWidget);
     expect(find.text('+0.1'), findsOneWidget);
     expect(find.text('°C'), findsOneWidget);
@@ -45,6 +46,23 @@ void main() {
     expect(find.text('24 nights'), findsOneWidget);
     expect(find.byType(LineChart), findsOneWidget);
     expect(find.byType(TdHandNote), findsNothing);
+  });
+
+  testWidgets('the arrows move the day and stop at today', (tester) async {
+    await _pump(tester, TrendPeriod.day);
+
+    await tester.tap(find.byIcon(TdIcons.chevronLeft).last);
+    await tester.pumpAndSettle();
+    expect(find.text('TODAY'), findsNothing);
+    expect(find.text('SUN 29 NOV'), findsOneWidget);
+
+    await tester.tap(find.byIcon(TdIcons.chevronRight).last);
+    await tester.pumpAndSettle();
+    expect(find.text('TODAY'), findsOneWidget);
+
+    await tester.tap(find.byIcon(TdIcons.chevronRight).last);
+    await tester.pumpAndSettle();
+    expect(find.text('TODAY'), findsOneWidget);
   });
 
   testWidgets('Temp W draws the average, tiles and dot strip', (tester) async {

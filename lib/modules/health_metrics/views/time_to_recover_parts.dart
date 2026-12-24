@@ -9,6 +9,7 @@ import 'package:heliolytics/core/widgets/components/td_card.dart';
 import 'package:heliolytics/core/widgets/components/td_dot.dart';
 import 'package:heliolytics/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/core/widgets/components/td_skeleton.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/health_metrics/controllers/time_to_recover_controller.dart';
 import 'package:heliolytics/modules/health_metrics/views/health_metrics_copy.dart';
@@ -532,7 +533,11 @@ class TimeToRecoverListCard extends StatelessWidget {
     super.key,
     required this.controller,
     required this.showSource,
+    this.openable = true,
   });
+
+  /// False on the saved copy, which cannot open the list.
+  final bool openable;
 
   final TimeToRecoverController controller;
   final bool showSource;
@@ -566,8 +571,8 @@ class TimeToRecoverListCard extends StatelessWidget {
             icon: TdIcons.dumbbell,
             title: TimeToRecoverCopy.recentWorkouts,
             value: controller.workouts.length.toString(),
-            chevron: true,
-            onTap: controller.toggleWorkouts,
+            chevron: openable,
+            onTap: openable ? controller.toggleWorkouts : null,
           ),
         ],
       ),
@@ -598,8 +603,7 @@ class _Row extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: SizedBox(
         height: 44,
@@ -946,8 +950,7 @@ class StartWorkoutButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: Container(
         height: 48,

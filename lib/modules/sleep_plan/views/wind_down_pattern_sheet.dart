@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
@@ -19,12 +20,19 @@ class WindDownPatternSheet extends StatelessWidget {
   final WindDownReminderController controller;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Obx(() => _sheet(context));
+
+  /// The sheet's content. Every read of the draft sits in this Obx, so the
+  /// picked row and Test redraw as they change.
+  Widget _sheet(BuildContext context) {
     final td = context.td;
+    final testing = controller.testing.value;
+    final failed = controller.testFailed.value;
     return Stack(
       children: [
         Positioned.fill(
           child: GestureDetector(
+            excludeFromSemantics: true,
             behavior: HitTestBehavior.opaque,
             onTap: controller.closePatternSheet,
             child: ColoredBox(color: td.ink.withValues(alpha: 0.45)),
@@ -73,11 +81,15 @@ class WindDownPatternSheet extends StatelessWidget {
                   children: [
                     Expanded(
                       child: _SheetButton(
-                        icon: TdIcons.play,
-                        label: WindDownCopy.test,
+                        icon: testing ? TdIcons.loader : TdIcons.play,
+                        label: testing
+                            ? WindDownCopy.testing
+                            : failed
+                            ? WindDownCopy.testFailed
+                            : WindDownCopy.test,
                         fill: td.well,
                         color: controller.canTestBuzz ? td.ink : td.dim,
-                        onTap: controller.canTestBuzz
+                        onTap: controller.canTestBuzz && !testing
                             ? controller.testBuzz
                             : null,
                       ),
@@ -116,8 +128,8 @@ class _PatternRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
+      selected: selected,
       onTap: onTap,
       child: Container(
         height: 39,
@@ -172,8 +184,7 @@ class _SheetButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: Container(
         height: 48,

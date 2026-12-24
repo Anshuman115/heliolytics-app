@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_banner.dart';
 import 'package:heliolytics/core/widgets/components/td_button.dart';
@@ -11,13 +12,17 @@ import 'package:heliolytics/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/core/widgets/components/td_toast.dart';
 import 'package:heliolytics/core/widgets/components/td_toggle.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
+import 'package:heliolytics/data/services/setup/setup_permissions.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/strap/health_config/strap_health_config.dart';
+import 'package:heliolytics/data/services/strap/health_config/strap_health_settings_service.dart';
 import 'package:heliolytics/data/services/strap/link/band_radio.dart';
 import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/data/services/sync/sync_run.dart';
 import 'package:heliolytics/modules/strap/controllers/strap_controller.dart';
 import 'package:heliolytics/modules/strap/views/strap_copy.dart';
+import 'package:heliolytics/modules/strap/views/strap_settings_cards.dart';
+import 'package:heliolytics/modules/strap/views/strap_spo2_card.dart';
 import 'package:heliolytics/modules/strap/views/strap_view.dart';
 
 import '../../../core/support/component_harness.dart';
@@ -168,6 +173,23 @@ void main() {
         expect(find.text('84'), findsNothing);
       },
     );
+
+    testWidgets('a missing permission is named and can be given', (
+      tester,
+    ) async {
+      final fixture = StrapFixture(
+        bandState: unlinked,
+        healthState: healthReady(reported: 85, choice: 85),
+      )..nearby = SetupPermissionStatus.blocked;
+      when(() => fixture.permissions.openSettings()).thenAnswer((_) async {});
+      await _pump(tester, fixture, mode: mode, size: const Size(360, 800));
+
+      expect(find.text('Permission needed'), findsOneWidget);
+      expect(find.text('Bluetooth is off'), findsNothing);
+      await tester.tap(find.text('Open settings'));
+      await tester.pump();
+      verify(() => fixture.permissions.openSettings()).called(1);
+    });
 
     testWidgets('Bluetooth off explains the radio and offers Turn on', (
       tester,
@@ -663,6 +685,9 @@ void main() {
     await tester.pump();
 
     verify(() => fixture.health.load()).called(1);
+    expect(find.text('Up to date'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+    expect(find.text('Read again'), findsOneWidget);
   });
 
   Future<void> pumpClockPage(
@@ -716,7 +741,7 @@ void main() {
 
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
     now = strapNow.add(const Duration(hours: 2));
-    fixture.lastSyncAt = now.subtract(const Duration(minutes: 7));
+    fixture.lastSyncDoneRx.value = now.subtract(const Duration(minutes: 7));
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
 
@@ -798,5 +823,184 @@ void main() {
     await tester.pump();
 
     verify(() => fixture.auth.hasKey()).called(1);
+  });
+
+  testWidgets('Upload is off with nothing waiting', (tester) async {
+    await _pump(tester, _connected());
+
+    await tester.tap(find.text('Upload'));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester
+          .widget<TdButton>(find.widgetWithText(TdButton, 'Upload'))
+          .onPressed,
+      isNull,
+    );
+  });
+
+  testWidgets('a failed settings write shows its cause', (tester) async {
+    await _pump(
+      tester,
+      StrapFixture(
+        healthState: const StrapHealthConfigState(
+          phase: StrapHealthConfigPhase.error,
+          error: 'Could not save the health setting.',
+        ),
+      ),
+    );
+
+    expect(find.text('Could not save the health setting.'), findsOneWidget);
+  });
+
+  testWidgets('a reading reported off gets a card that turns it on', (
+    tester,
+  ) async {
+    final fixture = _connected()
+      ..readings[StrapHealthSetting.stress] = const StrapHealthOff()
+      ..readings[StrapHealthSetting.detailedSleep] = const StrapHealthOff()
+      ..readings[StrapHealthSetting.sleepBreathing] = const StrapHealthOn();
+    final controller = await _pump(tester, fixture);
+
+    expect(find.byType(TdBanner), findsNWidgets(2));
+    expect(find.text('Stress is not being recorded'), findsOneWidget);
+    expect(controller.state, StrapPageState.connected);
+
+    await tester.tap(find.text(StrapCopy.turnOn).last);
+    await tester.pump();
+    verify(
+      () => fixture.settings.setSwitch(StrapHealthSetting.stress, true),
+    ).called(1);
+
+    fixture.readings[StrapHealthSetting.stress] = const StrapHealthOn();
+    await tester.pumpAndSettle();
+    expect(find.text('Stress is not being recorded'), findsNothing);
+  });
+
+  testWidgets('nothing reported draws no card and no sharing row', (
+    tester,
+  ) async {
+    await _pump(tester, _connected());
+
+    expect(find.byType(TdBanner), findsNothing);
+    expect(find.text(StrapCopy.shareHeartRate), findsNothing);
+    expect(find.text(StrapCopy.workoutDetection), findsOneWidget);
+    expect(find.text(StrapCopy.notSetHere), findsOneWidget);
+  });
+
+  testWidgets('a reading that is off has an orange tile on a green page', (
+    tester,
+  ) async {
+    for (final mode in TdMode.values) {
+      await _pump(
+        tester,
+        _connected()
+          ..readings[StrapHealthSetting.stress] = const StrapHealthOff(),
+        mode: mode,
+      );
+      final card = find.byType(StrapReadingOffCard);
+      final tile = tester.widget<Container>(
+        find
+            .ancestor(
+              of: find.descendant(
+                of: card,
+                matching: find.byIcon(TdIcons.triangleAlert),
+              ),
+              matching: find.byType(Container),
+            )
+            .first,
+      );
+
+      expect(
+        (tile.decoration! as BoxDecoration).color,
+        TdColors.of(mode, TdDayState.off).ac,
+        reason: '$mode',
+      );
+      expect(
+        tester.element(card).td.ac,
+        TdColors.of(mode, TdDayState.on).ac,
+        reason: '$mode',
+      );
+      await tester.pumpWidget(const SizedBox());
+      resetGetx();
+    }
+  });
+
+  testWidgets('the sharing switch writes once and shows a refusal', (
+    tester,
+  ) async {
+    final fixture = _connected()
+      ..readings[StrapHealthSetting.broadcast] = const StrapHealthOff();
+    when(
+      () => fixture.settings.setSwitch(StrapHealthSetting.broadcast, true),
+    ).thenThrow(const StrapHealthSettingsFailure('The strap is busy.'));
+    await _pump(tester, fixture);
+    final toggle = find.byWidgetPredicate(
+      (widget) =>
+          widget is TdToggle && widget.label == StrapCopy.shareHeartRate,
+    );
+
+    await tester.ensureVisible(toggle);
+    await tester.pumpAndSettle();
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+
+    verify(
+      () => fixture.settings.setSwitch(StrapHealthSetting.broadcast, true),
+    ).called(1);
+    expect(tester.widget<TdToggle>(toggle).value, isFalse);
+    expect(find.text('The strap is busy.'), findsOneWidget);
+  });
+
+  testWidgets('many SpO2 choices and large text stay usable at 360 dp', (
+    tester,
+  ) async {
+    final fixture = _connected()
+      ..choices[StrapHealthSetting.lowSpo2Alert] = [
+        for (var value = 80; value <= 95; value++) value,
+      ]
+      ..readings[StrapHealthSetting.stress] = const StrapHealthOff()
+      ..readings[StrapHealthSetting.broadcast] = const StrapHealthOn();
+    final controller = await fixture.putAndLoad();
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 810);
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    // The added and changed cards alone: the page's battery hero does not fit
+    // this scale.
+    await tester.pumpWidget(
+      MaterialApp(
+        home: themed(
+          TdMode.light,
+          TdDayState.on,
+          SingleChildScrollView(
+            padding: const EdgeInsets.all(TdSize.sp16),
+            child: Column(
+              children: [
+                StrapReadingOffCard(
+                  controller: controller,
+                  setting: StrapHealthSetting.stress,
+                ),
+                StrapSpo2Card(
+                  controller: controller,
+                  locked: false,
+                  lowAlertChoices: controller.lowAlertChoices,
+                ),
+                StrapSettingRows(controller: controller),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('95'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('95'));
+    await tester.pump();
+
+    verify(() => fixture.health.setLowAlert(95)).called(1);
   });
 }

@@ -8,6 +8,7 @@ import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/data/models/sleep_plan.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/health/sleep_service.dart';
+import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/sleep_plan/controllers/sleep_plan_controller.dart';
 import 'package:heliolytics/modules/sleep_plan/views/sleep_plan_copy.dart';
 import 'package:heliolytics/modules/sleep_plan/views/sleep_plan_sheets.dart';
@@ -247,5 +248,39 @@ void main() {
     expect(planController.saveFailed.value, isTrue);
     expect(find.text(SleepPlanCopy.saveFailedSub), findsOneWidget);
     expect(find.text('internal error'), findsNothing);
+  });
+
+  testWidgets('offline need and wake rows are not drawn as buttons', (
+    tester,
+  ) async {
+    await _pump(tester, SleepPlanFixture.offline());
+
+    // Only Wind down and Wake buzz still lead somewhere.
+    expect(find.byIcon(TdIcons.chevronRight), findsNWidgets(2));
+  });
+
+  testWidgets('Use age default over a saved need says it is from age', (
+    tester,
+  ) async {
+    final fixture = SleepPlanFixture.set();
+    final controller = await _pump(tester, fixture);
+    when(() => fixture.profile.fetchProfile()).thenAnswer(
+      (_) async =>
+          profileFixture(sleepNeedMin: 510, sleepNeedSource: 'user'),
+    );
+    await controller.load();
+    controller.openEditNeed();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(SleepPlanCopy.useAgeDefault));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.byType(SleepPlanNeedSheet),
+        matching: find.text(SleepPlanCopy.fromYourAgeChip),
+      ),
+      findsOneWidget,
+    );
   });
 }

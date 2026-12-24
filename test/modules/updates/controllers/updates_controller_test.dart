@@ -9,7 +9,6 @@ import 'package:heliolytics/data/models/app_update_capability.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/api/fixture_store.dart';
-import 'package:heliolytics/data/services/storage/settings_store.dart';
 import 'package:heliolytics/data/services/storage/update_check_storage.dart';
 import 'package:heliolytics/modules/updates/controllers/updates_controller.dart';
 
@@ -179,8 +178,23 @@ void main() {
 
       final controller = await opened();
 
-      expect(controller.pageState, UpdatesState.upToDate);
+      expect(controller.pageState, UpdatesState.checkFailed);
       expect(storage.lastResult.value, UpdateCheckResult.failed);
+      controller.onClose();
+    });
+
+    test('a server with no release route cannot be checked', () async {
+      when(() => releases.latest()).thenThrow(
+        const ApiException(
+          type: ApiFailureType.notFound,
+          path: '/api/releases/latest',
+          statusCode: 404,
+        ),
+      );
+
+      final controller = await opened();
+
+      expect(controller.pageState, UpdatesState.notServed);
       controller.onClose();
     });
 
@@ -618,18 +632,6 @@ void main() {
   });
 
   group('settings', () {
-    test('setDaily writes the switch', () async {
-      final controller = await opened();
-
-      await controller.setDaily(false);
-
-      expect(controller.daily, isFalse);
-      expect(testSettings.getBool(UpdateCheckStorage.dailyKey), isFalse);
-      final restarted = UpdateCheckStorage(await SettingsStore.open());
-      expect(restarted.daily.value, isFalse);
-      controller.onClose();
-    });
-
     test('the last result and release fill the getters', () async {
       final controller = await opened();
 
@@ -637,7 +639,6 @@ void main() {
       expect(controller.sizeBytes, 18000000);
       expect(controller.pageUrl, isNull);
       expect(controller.lastCheckedAt, DateTime.utc(2026, 12, 12, 9));
-      expect(controller.daily, isTrue);
       controller.onClose();
     });
 

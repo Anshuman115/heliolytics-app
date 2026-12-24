@@ -23,6 +23,7 @@ abstract final class SleepPlanCopy {
   static const String sleepNeed = 'SLEEP NEED';
   static const String cancel = 'Cancel';
   static const String save = 'Save';
+  static const String saving = 'Saving';
   static const String fromYourAgeChip = 'From your age';
   static const String useAgeDefault = 'Use age default';
   static const String learningYourNeed = 'Learning your need';
@@ -60,7 +61,9 @@ abstract final class SleepPlanCopy {
 
   static String planUses(String need) => 'Plan uses $need for now.';
 
-  static String needChip(String need) => '$need need';
+  /// What the lights out time is counted from, the goal or the need.
+  static String targetChip(String time, {required bool goal}) =>
+      '$time ${goal ? SleepPlanCopy.goal : 'need'}';
 
   static String hoursMinutes(int minutes) =>
       '${minutes ~/ 60}h ${(minutes % 60).toString().padLeft(2, '0')}m';

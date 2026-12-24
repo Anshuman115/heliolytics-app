@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:get/get.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -141,6 +142,57 @@ void main() {
       );
     });
 
+    test('only a refusal by the server reads as cloud rejected', () async {
+      final refused = await UploadQueueFixture(
+        summary: waiting,
+        run: failedRun,
+      ).putLoaded();
+      expect(refused.sendError, isNull);
+      Get.reset();
+
+      final unreached = await UploadQueueFixture(
+        summary: waiting,
+        run: const SyncRunSnapshot(
+          outcome: SyncFailed(
+            'Request timed out. Check your connection.',
+            hasPendingUpload: true,
+          ),
+        ),
+      ).putLoaded();
+      expect(unreached.sendError, 'Request timed out. Check your connection.');
+    });
+
+    test('an upload the server needs more time for did not fail', () async {
+      final controller = await UploadQueueFixture(
+        summary: waiting,
+        run: const SyncRunSnapshot(
+          outcome: SyncFailed(
+            'more time',
+            hasPendingUpload: true,
+            serverNeedsTime: true,
+          ),
+        ),
+      ).putLoaded();
+
+      expect(controller.state, UploadQueueState.threeWaiting);
+      expect(controller.failedCount, 0);
+    });
+
+    test('an upload held by the upload choices did not fail', () async {
+      final controller = await UploadQueueFixture(
+        summary: waiting,
+        run: const SyncRunSnapshot(
+          outcome: SyncFailed(
+            'Sync after upload is off',
+            held: true,
+            hasPendingUpload: true,
+          ),
+        ),
+      ).putLoaded();
+
+      expect(controller.state, UploadQueueState.threeWaiting);
+      expect(controller.failedCount, 0);
+    });
     test('a failure with nothing held is not the failed state', () async {
       final controller = await UploadQueueFixture(run: failedRun).putLoaded();
 

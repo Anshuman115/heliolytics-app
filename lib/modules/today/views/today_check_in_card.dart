@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/today/controllers/check_in_controller.dart';
 import 'package:heliolytics/modules/today/views/today_check_in_copy.dart';
@@ -13,9 +14,16 @@ import 'package:heliolytics/modules/today/views/today_parts.dart';
 /// The check-in card: the Feel scale with its five states. A tap changes the
 /// answer directly; there is no separate edit or save mode.
 class TodayCheckInCard extends StatelessWidget {
-  const TodayCheckInCard({super.key, required this.controller});
+  const TodayCheckInCard({
+    super.key,
+    required this.controller,
+    required this.onRetry,
+  });
 
   final CheckInController controller;
+
+  /// Reads the page's failed parts again.
+  final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -43,7 +51,7 @@ class TodayCheckInCard extends StatelessWidget {
               const TodayCaption(TodayCheckInCopy.checkInCaption),
               TodayInkChip(
                 label: TodayCheckInCopy.retry,
-                onTap: controller.retryLoad,
+                onTap: onRetry,
               ),
             ],
           ),
@@ -192,8 +200,8 @@ class _Choice extends StatelessWidget {
         : waiting
         ? td.acx
         : td.dl;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
+      selected: selected,
       onTap: onTap,
       child: SizedBox(
         width: TdSize.sp40 + TdSize.sp8,
@@ -256,8 +264,7 @@ class _CheckInChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return TdTap(
       onTap: onTap,
       child: Container(
         height: height,
