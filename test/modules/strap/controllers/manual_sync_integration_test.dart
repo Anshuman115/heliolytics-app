@@ -81,6 +81,9 @@ class _Link extends BandLink {
   }) async => null;
 
   @override
+  bool offersEndpoint(int endpoint) => false;
+
+  @override
   Future<int> moduleVersion(int endpoint) async =>
       endpoint == sleepEndpoint ? 2 : 0;
 

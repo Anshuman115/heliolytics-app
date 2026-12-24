@@ -441,6 +441,18 @@ Future<SyncPayload> fetchSession({
     }
   }
 
+  await _readinessChannelJobs(
+    client,
+    plan,
+    entries,
+    rawByCode,
+    timeLeft,
+    trace,
+    syncLog,
+    clock,
+    onType,
+  );
+
   int count(DumpStatus status) =>
       entries.where((entry) => entry.status == status).length;
   syncLog(
@@ -800,6 +812,120 @@ Future<void> _paiChannelJob(
       cursor: last?.add(const Duration(seconds: 1)),
     ),
   );
+}
+
+/// Runs the readiness channel jobs after every record type, so a slow or silent
+/// module holds back no other read. Nothing here fails the sync: a job without
+/// a reply uploads nothing and keeps its cursor, and after a silent or lost
+/// link the remaining jobs wait for the next sync.
+Future<void> _readinessChannelJobs(
+  BandLinkPort client,
+  SyncWindowPlan plan,
+  List<DumpEntry> entries,
+  Map<String, Uint8List> rawByCode,
+  Duration Function() timeLeft,
+  SyncTrace? trace,
+  void Function(String) log,
+  DateTime Function() now,
+  void Function(String typeKey)? onType,
+) async {
+  if (!client.offersEndpoint(readinessEndpoint)) {
+    log('• readiness skipped: strap does not offer it');
+    for (final part in const [
+      readinessScorePart,
+      readinessStressPart,
+      readinessDataPart,
+    ]) {
+      onType?.call(part);
+      trace?.kindSkipped(kind: part, reason: 'not_offered');
+    }
+    return;
+  }
+  final version = await client.moduleVersion(readinessEndpoint);
+  for (final (op, part, recordLength) in const [
+    (readinessScoreOp, readinessScorePart, 44),
+    (readinessStressOp, readinessStressPart, 14),
+    (readinessDataOp, readinessDataPart, null),
+  ]) {
+    onType?.call(part);
+    var since = plan.perJobSince[part] ?? historyStart;
+    // The strap holds only its newest score and rewrites it during the day, so
+    // no stored cursor may put the request past it.
+    if (op == readinessScoreOp) {
+      since = _earlier(
+        since,
+        SyncWindow.statsStart(now()).subtract(const Duration(days: 1)),
+      );
+    }
+    if (op == readinessStressOp && version < 3) {
+      log('• $part skipped: readiness module version $version');
+      trace?.kindSkipped(kind: part, reason: 'module_version');
+      continue;
+    }
+    if (timeLeft() <= Duration.zero) {
+      log('  ✗ $part: timed out');
+      trace?.kindSkipped(kind: part, reason: 'time_limit');
+      continue;
+    }
+    log('Fetching $part (readiness channel job) ...');
+    final requestedAt = now().toUtc();
+    final ChannelJobResult result;
+    try {
+      result = await client.runChannelJob(readinessEndpoint, op, since);
+    } on BandLinkDisconnectedException {
+      log('  ✗ $part: disconnected');
+      return;
+    }
+    void traceDone(String outcome, int bytes) => trace?.kindDone(
+      kind: part,
+      from: since,
+      to: requestedAt,
+      bytes: bytes,
+      elapsed: now().difference(requestedAt),
+      outcome: outcome,
+    );
+    if (result.outcome != TypeFetchOutcome.complete) {
+      log('  ✗ $part: ${result.outcome.name}');
+      traceDone(
+        result.outcome == TypeFetchOutcome.timedOut ? 'timed_out' : 'failed',
+        0,
+      );
+      entries.add(
+        DumpEntry(
+          code: part,
+          status: DumpStatus.unknown,
+          samples: 0,
+          bytes: 0,
+        ),
+      );
+      if (result.outcome == TypeFetchOutcome.malformed) continue;
+      return;
+    }
+    final reply = ChannelReply.parse(result.reply, op)!;
+    final latest = reply.latestRecordTime(recordLength);
+    log(
+      '  ✓ $part: status ${reply.status}, ${reply.raw.length} bytes'
+      '${latest == null ? '' : ', newest ${latest.toIso8601String()}'}',
+    );
+    traceDone(latest == null ? 'empty' : 'complete', reply.raw.length);
+    // The header goes up even with no records; only a record moves the cursor.
+    rawByCode[part] = reply.raw;
+    entries.add(
+      DumpEntry(
+        code: part,
+        status: DumpStatus.ok,
+        samples: reply.raw.length ~/ 4,
+        bytes: reply.raw.length,
+        file: '${part}_raw.bin',
+        cursor: latest == null
+            ? null
+            : SyncWindow.repairCursorOnWrite(
+                latest.add(const Duration(seconds: 1)),
+                now(),
+              ),
+      ),
+    );
+  }
 }
 
 String _kindOutcome(DumpEntry entry, TypeFetchOutcome outcome) {
