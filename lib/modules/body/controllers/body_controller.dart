@@ -146,12 +146,17 @@ class BodyController extends GetxController {
   bool _sawLiveSample = false;
   Worker? _liveWorker;
 
+  /// False when the page opened over a run it must leave on: a workout's, or
+  /// the Body page's of another day.
+  bool _startedLive = false;
+
   @override
   void onInit() {
     super.onInit();
     _liveWorker = ever(_liveHr.state, _onLiveChanged);
     live.value = _liveHr.state.value;
     if (live.value.bpm != null) _sawLiveSample = true;
+    _startedLive = !live.value.isMonitoring;
     unawaited(_liveHr.startMonitoring());
     unawaited(load());
   }
@@ -159,7 +164,7 @@ class BodyController extends GetxController {
   @override
   void onClose() {
     _liveWorker?.dispose();
-    unawaited(_liveHr.stopMonitoring());
+    if (_startedLive) unawaited(_liveHr.stopMonitoring());
     super.onClose();
   }
 

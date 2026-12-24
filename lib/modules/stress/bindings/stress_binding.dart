@@ -10,6 +10,9 @@ import 'package:heliolytics/routes/app_routes.dart';
 
 /// Registers the Stress controller over the services from main.dart.
 class StressBinding extends Bindings {
+  /// One controller per day, so a page opened over another day's shows its own.
+  static String? get tag => Get.parameters[Routes.dayKeyParam];
+
   @override
   void dependencies() {
     Get.lazyPut<StressController>(
@@ -20,6 +23,7 @@ class StressBinding extends Bindings {
         sync: Get.find<SyncOrchestratorService>(),
         notes: Get.find<NotesService>(),
       ),
+      tag: tag,
     );
   }
 }

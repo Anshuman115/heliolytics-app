@@ -22,7 +22,12 @@ import 'package:heliolytics/modules/body/views/body_vitals.dart';
 /// Day details › Body: the heart-rate hero, the day's vitals, its minute
 /// chart and detail window, the spot readings and the baseline progress.
 class BodyView extends GetView<BodyController> {
-  const BodyView({super.key});
+  const BodyView({super.key, String? tag}) : viewTag = tag;
+
+  final String? viewTag;
+
+  @override
+  String? get tag => viewTag;
 
   static const Set<BodyPageState> _footless = {
     BodyPageState.error,

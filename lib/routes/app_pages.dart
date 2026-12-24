@@ -383,7 +383,11 @@ abstract final class AppPages {
       () => const WorkoutSummaryView(),
       binding: WorkoutSummaryBinding(),
     ),
-    _page(Routes.bodyPattern, () => const BodyView(), binding: BodyBinding()),
+    _page(
+      Routes.bodyPattern,
+      () => BodyView(tag: BodyBinding.tag),
+      binding: BodyBinding(),
+    ),
     _page(
       Routes.nightPattern,
       () => const NightView(),
@@ -396,7 +400,7 @@ abstract final class AppPages {
     ),
     _page(
       Routes.stressPattern,
-      () => const StressView(),
+      () => StressView(tag: StressBinding.tag),
       binding: StressBinding(),
     ),
     _page(
