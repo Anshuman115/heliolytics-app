@@ -61,7 +61,7 @@ class AdjustSleepView extends GetView<AdjustSleepController> {
                   size: TdBannerSize.problem,
                   tone: TdBannerTone.accent,
                   radius: TdSize.r22,
-                  actionColor: colors.ac,
+                  actionColor: colors.acOnInk,
                 ),
               _TrimCard(controller: controller, note: note),
               _Steppers(controller: controller, saving: saving),
@@ -70,7 +70,6 @@ class AdjustSleepView extends GetView<AdjustSleepController> {
               if (state == AdjustSleepPageState.saved)
                 TdToast(
                   icon: TdIcons.check,
-                  iconColor: colors.acx,
                   label: SleepEditCopy.savedToast(controller.savedScore.value),
                 ),
             ],

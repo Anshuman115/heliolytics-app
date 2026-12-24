@@ -83,10 +83,9 @@ class AuthKeySettingsView extends GetView<AuthKeyController> {
               },
             ),
             if (state == AuthKeyPageState.saved)
-              TdToast(
+              const TdToast(
                 icon: TdIcons.check,
                 label: AuthKeyCopy.savedToast,
-                iconColor: colors.acx,
               ),
           ],
         );

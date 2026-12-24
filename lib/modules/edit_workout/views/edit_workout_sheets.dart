@@ -919,7 +919,6 @@ class EditWorkoutSavedToast extends StatelessWidget {
     );
     return TdToast(
       icon: failed ? TdIcons.triangleAlert : TdIcons.check,
-      iconColor: colors.acx,
       label: undoing
           ? EditWorkoutCopy.undoing
           : (failed

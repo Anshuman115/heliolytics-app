@@ -291,7 +291,7 @@ class DeleteSleepSheet extends StatelessWidget {
             size: TdBannerSize.problem,
             tone: TdBannerTone.accent,
             radius: TdSize.r22,
-            actionColor: colors.ac,
+            actionColor: colors.acOnInk,
           ),
         if (!failed)
           Column(
@@ -374,7 +374,7 @@ class RestoreSleepSheet extends StatelessWidget {
             size: TdBannerSize.problem,
             tone: TdBannerTone.accent,
             radius: TdSize.r22,
-            actionColor: colors.ac,
+            actionColor: colors.acOnInk,
           )
         else
           Column(

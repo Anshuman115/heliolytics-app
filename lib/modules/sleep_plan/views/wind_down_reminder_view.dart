@@ -53,7 +53,6 @@ class WindDownReminderView extends GetView<WindDownReminderController> {
                     label: WindDownCopy.saved(
                       controller.buzzAt ?? WindDownCopy.missing,
                     ),
-                    iconColor: context.td.acx,
                   ),
                 ),
               if (controller.leadSaving.value)
@@ -145,7 +144,7 @@ class WindDownReminderView extends GetView<WindDownReminderController> {
         onAction: controller.requestNotifications,
         size: TdBannerSize.problem,
         tone: TdBannerTone.accent,
-        actionColor: td.ac,
+        actionColor: td.acOnInk,
       ),
       WindDownPageState.strapDisconnected => TdBanner(
         icon: TdIcons.bluetoothOff,
@@ -155,7 +154,7 @@ class WindDownReminderView extends GetView<WindDownReminderController> {
         onAction: () => Get.toNamed<void>(Routes.strap),
         size: TdBannerSize.problem,
         tone: TdBannerTone.accent,
-        actionColor: td.ac,
+        actionColor: td.acOnInk,
       ),
       _ => null,
     };

@@ -173,7 +173,6 @@ class _SetPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final td = context.td;
     final wake = controller.tonightWake ?? SleepPlanCopy.missing;
     final failed = controller.saveFailed.value;
     return Stack(
@@ -202,7 +201,6 @@ class _SetPage extends StatelessWidget {
             child: TdToast(
               icon: TdIcons.check,
               label: SleepPlanCopy.goalSaved(controller.goalSavedMin.value!),
-              iconColor: td.ac,
             ),
           )
         else if (controller.saved.value)
@@ -213,7 +211,6 @@ class _SetPage extends StatelessWidget {
             child: TdToast(
               icon: TdIcons.check,
               label: SleepPlanCopy.planSaved(wake),
-              iconColor: td.ac,
             ),
           ),
       ],

@@ -81,7 +81,7 @@ class ProfileEditView extends GetView<ProfileEditController> {
                 actionLabel: ProfileEditCopy.retry,
                 onAction: controller.retryCloud,
                 radius: TdSize.r22,
-                actionColor: colors.ac,
+                actionColor: colors.acOnInk,
               ),
             if (controller.phoneSaveFailed.value)
               TdBanner(

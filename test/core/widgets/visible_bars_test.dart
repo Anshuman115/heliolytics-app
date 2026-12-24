@@ -17,9 +17,9 @@ void main() {
   setUpAll(loadOpenPencilFonts);
 
   final bars = <String, Widget>{
-    'the heart zone scale': HrZonesScale(
-      model: const HrZoneModel(maxHr: 190, startsPct: defaultZoneStartsPct),
-      changed: const [false, false, false, false, false],
+    'the heart zone scale': const HrZonesScale(
+      model: HrZoneModel(maxHr: 190, startsPct: defaultZoneStartsPct),
+      changed: [false, false, false, false, false],
     ),
     'the dashes of a missing night': const NightDashes(
       count: 4,

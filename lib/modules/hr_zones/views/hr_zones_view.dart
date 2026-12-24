@@ -99,9 +99,8 @@ class HrZonesView extends GetView<HrZonesController> {
                   onDismiss: controller.dismissSaved,
                   child: TdTap(
                     onTap: controller.dismissSaved,
-                    child: TdToast(
+                    child: const TdToast(
                       icon: TdIcons.check,
-                      iconColor: colors.acx,
                       label: HrZonesCopy.savedToast,
                     ),
                   ),

@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import 'package:heliolytics/core/controllers/load_status.dart';
-import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
@@ -22,7 +21,6 @@ class ProfileExtrasView extends GetView<ProfileExtrasController> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.td;
     return TdScreen(
       child: Obx(() {
         final state = controller.state;
@@ -115,10 +113,9 @@ class ProfileExtrasView extends GetView<ProfileExtrasController> {
             ),
             const Spacer(),
             if (saved) ...[
-              TdToast(
+              const TdToast(
                 icon: TdIcons.check,
                 label: ProfileExtrasCopy.savedToast,
-                iconColor: colors.ac,
               ),
               const SizedBox(height: 50),
             ],

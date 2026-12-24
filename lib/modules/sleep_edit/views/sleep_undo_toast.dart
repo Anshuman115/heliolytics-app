@@ -70,7 +70,6 @@ class _SleepUndoToastState extends State<SleepUndoToast> {
     final failed = widget.controller.restoreFailed.value;
     return TdToast(
       icon: TdIcons.trash2,
-      iconColor: colors.acx,
       label: restoring
           ? SleepEditCopy.restoring
           : failed

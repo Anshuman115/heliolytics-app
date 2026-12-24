@@ -38,7 +38,7 @@ class BodyToast extends StatelessWidget {
           Icon(
             lost ? TdIcons.unplug : TdIcons.heartOff,
             size: 16,
-            color: colors.ac,
+            color: colors.acOnInk,
           ),
           Expanded(
             child: Text(

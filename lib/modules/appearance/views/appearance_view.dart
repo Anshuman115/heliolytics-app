@@ -3,7 +3,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
@@ -19,7 +18,6 @@ class AppearanceView extends GetView<AppearanceController> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.td;
     return TdScreen(
       child: Obx(() {
         final saved = controller.saved.value;
@@ -42,10 +40,9 @@ class AppearanceView extends GetView<AppearanceController> {
             AppearanceThemeCard(controller: controller),
             const Spacer(),
             if (saved) ...[
-              TdToast(
+              const TdToast(
                 icon: TdIcons.check,
                 label: AppearanceCopy.savedToast,
-                iconColor: colors.acx,
               ),
               const SizedBox(height: 52),
             ],

@@ -68,7 +68,6 @@ class DeletedSleepView extends GetView<DeleteSleepController> {
                 bottom: TdSize.sp16,
                 child: TdToast(
                   icon: TdIcons.rotateCcw,
-                  iconColor: colors.acx,
                   label: last == null
                       ? SleepEditCopy.restored
                       : SleepEditCopy.restoredToast(

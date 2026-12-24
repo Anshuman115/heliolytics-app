@@ -104,7 +104,6 @@ class BadgesView extends GetView<BadgesController> {
             child: TdToast(
               icon: TdIcons.award,
               label: BadgesCopy.toast(toast.name ?? toast.id),
-              iconColor: context.td.acx,
             ),
           ),
       ],

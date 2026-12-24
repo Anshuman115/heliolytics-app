@@ -195,7 +195,7 @@ class _StrapLostBanner extends StatelessWidget {
       onAction: () => Get.toNamed<void>(Routes.strap),
       size: TdBannerSize.problem,
       tone: TdBannerTone.accent,
-      actionColor: context.td.ac,
+      actionColor: context.td.acOnInk,
     );
   }
 }
