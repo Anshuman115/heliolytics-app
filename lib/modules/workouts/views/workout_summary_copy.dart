@@ -42,6 +42,7 @@ abstract final class WorkoutSummaryCopy {
   static const String splits = 'SPLITS \u00b7 PER KM';
   static const String climb = 'Climb';
   static const String routeZones = 'ROUTE \u00b7 ZONES';
+  static const String routeFailed = 'Route didn\u2019t load.';
   static const String map = 'Map';
   static const String phoneGps = 'Phone GPS';
 

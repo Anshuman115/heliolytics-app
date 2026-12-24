@@ -10,7 +10,9 @@ import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/utils/activity_origin_copy.dart';
 import 'package:heliolytics/core/utils/display_format.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
+import 'package:heliolytics/core/widgets/route_painter.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
+import 'package:heliolytics/core/widgets/zone_color.dart';
 import 'package:heliolytics/data/models/sport.dart';
 import 'package:heliolytics/data/services/workouts/workout_track_math.dart';
 import 'package:heliolytics/modules/workouts/controllers/workout_summary_controller.dart';
@@ -226,6 +228,7 @@ class _RunCards extends StatelessWidget {
             label: controller.hrDropLabel,
           ),
         if (distanceFamily) WorkoutSplitsCard(controller: controller),
+        if (distanceFamily) WorkoutRouteCard(controller: controller),
         if (serverCards) WorkoutLoadCard(controller: controller),
         WorkoutZonesCard(controller: controller),
         if (serverCards) WorkoutVsCard(controller: controller),
@@ -621,7 +624,7 @@ class _ZoneRow extends StatelessWidget {
                         heightFactor: 1,
                         child: DecoratedBox(
                           decoration: BoxDecoration(
-                            color: _zoneColor(colors, zone),
+                            color: zoneColor(colors, zone),
                             borderRadius: BorderRadius.circular(TdSize.rPill),
                           ),
                         ),
@@ -651,14 +654,6 @@ class _ZoneRow extends StatelessWidget {
       ),
     );
   }
-
-  static Color _zoneColor(TdColors colors, int zone) => switch (zone) {
-    5 => colors.ac,
-    4 => colors.dg,
-    3 => colors.mut,
-    2 => colors.dim,
-    _ => colors.dl,
-  };
 }
 
 /// The comparison with the last similar workout.
@@ -1404,5 +1399,78 @@ class _LoadCards extends StatelessWidget {
       spacing: TdSize.sp8,
       children: [WorkoutLoadCard(controller: controller)],
     );
+  }
+}
+
+/// The small route picture that opens the Route map; absent without a route.
+class WorkoutRouteCard extends StatelessWidget {
+  const WorkoutRouteCard({super.key, required this.controller});
+
+  final WorkoutSummaryController controller;
+
+  static const double _mapHeight = 80;
+
+  @override
+  Widget build(BuildContext context) {
+    return Obx(() {
+      final drawing = controller.route.value;
+      final failed = controller.routeFailed.value;
+      if (drawing == null && !failed) return const SizedBox.shrink();
+      final colors = context.td;
+      return Padding(
+        padding: const EdgeInsets.only(top: TdSize.sp8),
+        child: TdTap(
+          onTap: controller.openRoute,
+          child: WorkoutCard(
+            gap: TdSize.sp10,
+            children: [
+              WorkoutCardHead(
+                caption: WorkoutSummaryCopy.routeZones,
+                trailing: WorkoutLink(
+                  label: WorkoutSummaryCopy.map,
+                  onTap: controller.openRoute,
+                ),
+              ),
+              if (drawing == null)
+                const WorkoutPlaceholder(
+                  icon: TdIcons.mapPinOff,
+                  text: WorkoutSummaryCopy.routeFailed,
+                )
+              else
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(TdSize.rXl),
+                  child: SizedBox(
+                    height: _mapHeight,
+                    child: Stack(
+                      children: [
+                        Positioned.fill(
+                          child: CustomPaint(
+                            painter: RoutePainter(
+                              drawing: drawing,
+                              colors: colors,
+                              inset: const EdgeInsets.all(TdSize.sp10),
+                              showMarks: false,
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          left: TdSize.sp8,
+                          bottom: TdSize.sp8,
+                          child: TdPill(
+                            label: WorkoutSummaryCopy.phoneGps,
+                            icon: TdIcons.smartphone,
+                            tone: PillTone.well,
+                            fillColor: colors.card,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+    });
   }
 }

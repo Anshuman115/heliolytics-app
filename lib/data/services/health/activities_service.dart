@@ -4,11 +4,13 @@ import 'package:dio/dio.dart';
 
 import 'package:heliolytics/data/models/activity_detail.dart';
 import 'package:heliolytics/data/models/activity_metric.dart';
+import 'package:heliolytics/data/models/activity_route.dart';
 import 'package:heliolytics/data/models/personal_best.dart';
 import 'package:heliolytics/data/models/workout_suggestion.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/api/api_path.dart';
 import 'package:heliolytics/data/services/api/api_service.dart';
+import 'package:heliolytics/data/services/api/fixture_store.dart';
 
 /// Activities from `GET /api/activities`, one workout's detail from
 /// `GET /api/activities/{id}`, and the workout edits, suggestions and
@@ -91,6 +93,45 @@ class ActivitiesService extends ApiService {
     final path = activityPath(id);
     final data = await getJsonObject(path);
     return parseModel(path, () => ActivityDetail.fromJson(data));
+  }
+
+  /// The recorded route of one workout; null when the workout has none (404).
+  Future<ActivityRoute?> fetchRoute(String id) async {
+    final path = '${activityPath(id)}/route';
+    try {
+      final data = await getJsonObject(path);
+      return await parseModel(path, () => ActivityRoute.fromJson(data));
+    } on ApiException catch (error) {
+      if (error.type == ApiFailureType.notFound) return null;
+      rethrow;
+    } on FixtureMissingError {
+      return null;
+    }
+  }
+
+  /// The route as a GPX 1.1 document.
+  Future<String> fetchRouteGpx(String id) async {
+    if (!demo) return await getText('${activityPath(id)}/route.gpx');
+    final route = await fetchRoute(id);
+    if (route == null) {
+      throw const ApiException(type: ApiFailureType.notFound, path: 'demo');
+    }
+    return _demoGpx(route);
+  }
+
+  static String _demoGpx(ActivityRoute route) {
+    final segments = <int, StringBuffer>{};
+    for (final point in route.points) {
+      (segments[point.segment] ??= StringBuffer()).write(
+        '<trkpt lat="${point.lat}" lon="${point.lng}">'
+        '<time>${point.ts.toIso8601String()}</time></trkpt>',
+      );
+    }
+    return '<?xml version="1.0" encoding="UTF-8"?>'
+        '<gpx version="1.1" creator="Heliolytics" '
+        'xmlns="http://www.topografix.com/GPX/1/1"><trk>'
+        '${segments.values.map((s) => '<trkseg>$s</trkseg>').join()}'
+        '</trk></gpx>';
   }
 
   /// Trims a recorded workout to [start] and [end].

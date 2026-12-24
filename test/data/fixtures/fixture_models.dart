@@ -1,3 +1,4 @@
+import 'package:heliolytics/data/models/activity_route.dart';
 import 'package:heliolytics/data/models/app_release.dart';
 import 'package:heliolytics/data/models/app_update_capability.dart';
 import 'package:heliolytics/data/models/backup_folder.dart';
@@ -29,6 +30,10 @@ typedef FixtureModel = ({
 /// fixture root without `.json` (for example `routes/daily-metrics`). Screen
 /// tickets register entries here as they add fixtures.
 final Map<String, FixtureModel> fixtureModels = {
+  'live/activity-route': (
+    fromJson: ActivityRoute.fromJson,
+    toJson: (model) => (model as ActivityRoute).toJson(),
+  ),
   'live/wear-segments': (
     fromJson: WearSegmentsDay.fromJson,
     toJson: (model) => (model as WearSegmentsDay).toJson(),

@@ -45,11 +45,11 @@ The [browser dashboard](https://dashboard-heliolytics.anshuman115.in) shows the 
 
 ## Privacy
 
-Your health data goes to your own server. The server sign-in and strap key are kept in the phone's secure storage, and the app only accepts https addresses.
+Your health data goes to your own server. The server sign-in and strap key are kept in the phone's secure storage, and the app only accepts https addresses. The route map draws tiles from [OpenFreeMap](https://openfreemap.org), which sees the map area you view but not your route.
 
 ## Development
 
-The app is written in Flutter. `.fvmrc` has the version.
+The app is written in Flutter. `.fvmrc` has the version. Android builds need JDK 21 (`flutter config --jdk-dir=<path>`).
 
 ```sh
 flutter pub get

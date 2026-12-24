@@ -1,9 +1,8 @@
 // ignore_for_file: deprecated_member_use
 
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
+import 'package:heliolytics/core/route/route_geometry.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/utils/display_format.dart';
@@ -51,6 +50,7 @@ class LiveDistanceMapHint extends StatelessWidget {
                 child: CustomPaint(
                   painter: LiveRoutePainter(
                     points: controller.track,
+                    pauses: controller.pauses,
                     well: colors.well,
                     street: colors.card,
                     route: weak ? colors.dim : colors.acx,
@@ -135,6 +135,7 @@ class LiveDistanceMapCard extends StatelessWidget {
               child: CustomPaint(
                 painter: LiveRoutePainter(
                   points: controller.track,
+                  pauses: controller.pauses,
                   well: colors.well,
                   street: colors.card,
                   route: colors.acx,
@@ -301,10 +302,14 @@ class LiveRoutePainter extends CustomPainter {
     required this.route,
     required this.dot,
     required this.dotEdge,
+    this.pauses = const [],
     this.mapSize = false,
   });
 
   final List<WorkoutTrackPoint> points;
+
+  /// No line joins the points either side of a pause.
+  final List<WorkoutPause> pauses;
   final Color well;
   final Color street;
   final Color route;
@@ -319,34 +324,17 @@ class LiveRoutePainter extends CustomPainter {
   /// Keeps the route clear of the chips above it and the panel below it.
   static const EdgeInsets _mapInset = EdgeInsets.fromLTRB(26, 58, 26, 80);
 
-  static const double _metresPerDegree = 111320;
-
-  /// The least ground the drawing covers, so GPS drift while standing still
-  /// does not fill the map.
-  static const double _minSpanM = 50;
-
   /// Fits [points] into [area] with north up and one scale both ways, so the
-  /// route keeps its real shape.
+  /// route keeps its real shape. The least ground covered is 50 m, so GPS
+  /// drift while standing still does not fill the map.
   static List<Offset> project(List<WorkoutTrackPoint> points, Rect area) {
-    final lats = points.map((point) => point.lat);
-    final lngs = points.map((point) => point.lng);
-    final midLat = (lats.reduce(math.min) + lats.reduce(math.max)) / 2;
-    final midLng = (lngs.reduce(math.min) + lngs.reduce(math.max)) / 2;
-    final lngMetres = _metresPerDegree * math.cos(midLat * math.pi / 180);
-    final spanX = (lngs.reduce(math.max) - lngs.reduce(math.min)) * lngMetres;
-    final spanY =
-        (lats.reduce(math.max) - lats.reduce(math.min)) * _metresPerDegree;
-    final scale = math.min(
-      area.width / math.max(spanX, _minSpanM),
-      area.height / math.max(spanY, _minSpanM),
+    final projection = RouteProjection(
+      points.map((point) => (lat: point.lat, lng: point.lng)),
+      area,
     );
     return [
       for (final point in points)
-        area.center +
-            Offset(
-              (point.lng - midLng) * lngMetres * scale,
-              (midLat - point.lat) * _metresPerDegree * scale,
-            ),
+        projection((lat: point.lat, lng: point.lng)),
     ];
   }
 
@@ -381,8 +369,18 @@ class LiveRoutePainter extends CustomPainter {
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
     final path = Path()..moveTo(offsets.first.dx, offsets.first.dy);
-    for (final offset in offsets.skip(1)) {
-      path.lineTo(offset.dx, offset.dy);
+    var pause = 0;
+    for (var index = 1; index < offsets.length; index++) {
+      var paused = false;
+      while (pause < pauses.length &&
+          pauses[pause].startedAt.isBefore(points[index].at)) {
+        paused |= !pauses[pause].startedAt.isBefore(points[index - 1].at);
+        pause++;
+      }
+      final offset = offsets[index];
+      paused
+          ? path.moveTo(offset.dx, offset.dy)
+          : path.lineTo(offset.dx, offset.dy);
     }
     canvas.drawPath(path, routePaint);
 
@@ -402,6 +400,7 @@ class LiveRoutePainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant LiveRoutePainter oldDelegate) =>
       oldDelegate.points != points ||
+      oldDelegate.pauses != pauses ||
       oldDelegate.well != well ||
       oldDelegate.street != street ||
       oldDelegate.route != route ||

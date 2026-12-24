@@ -6,10 +6,12 @@ import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/ist_time.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
+import 'package:heliolytics/core/route/route_geometry.dart';
 import 'package:heliolytics/core/utils/activity_origin.dart';
 import 'package:heliolytics/core/utils/sport_display.dart';
 import 'package:heliolytics/data/models/activity_detail.dart';
 import 'package:heliolytics/data/models/activity_metric.dart';
+import 'package:heliolytics/data/models/activity_route.dart';
 import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/edit_workout_request.dart';
 import 'package:heliolytics/data/models/hr_sample.dart';
@@ -110,6 +112,10 @@ class WorkoutSummaryController extends GetxController {
   final dayNotes = Rxn<DayNotes>();
   final recoverySummary = Rxn<RecoveryTimeSummary>();
   final loadInfoOpen = false.obs;
+
+  /// The recorded route's line, or null while there is none to show.
+  final route = Rxn<RouteDrawing>();
+  final routeFailed = false.obs;
   final timeToRecoverOpen = false.obs;
 
   /// True while the toast under the page offers Undo for the deleted workout.
@@ -192,6 +198,8 @@ class WorkoutSummaryController extends GetxController {
     detail.value = null;
     dayNotes.value = null;
     recoverySummary.value = null;
+    route.value = null;
+    routeFailed.value = false;
     _mindSamples = const [];
     _mindSamplesFailed = false;
 
@@ -259,7 +267,27 @@ class WorkoutSummaryController extends GetxController {
         ? _loadMindSamples(loaded, generation)
         : Future<void>.value();
     final recoveryLoad = _loadRecovery(loaded.dayKey, generation);
-    await Future.wait<void>([notesLoad, seriesLoad, recoveryLoad]);
+    final routeLoad = sportFamily == SportFamily.distance
+        ? _loadRoute(loaded.id ?? _serverId!, generation)
+        : Future<void>.value();
+    await Future.wait<void>([notesLoad, seriesLoad, recoveryLoad, routeLoad]);
+  }
+
+  Future<void> _loadRoute(String serverId, int generation) async {
+    try {
+      final read = await _activities.fetchRoute(serverId);
+      if (generation != _generation) return;
+      final points = read?.points ?? const <RoutePoint>[];
+      route.value = points.isEmpty ? null : RouteDrawing.from(points);
+    } catch (error) {
+      AppLogger.instance.log('Route read failed', tag: 'workouts', error: error);
+      if (generation == _generation) routeFailed.value = true;
+    }
+  }
+
+  void openRoute() {
+    final serverId = _serverId;
+    if (serverId != null) Get.toNamed<void>(Routes.routeMap(serverId));
   }
 
   /// The page state OpenPencil names, in the documented priority order.

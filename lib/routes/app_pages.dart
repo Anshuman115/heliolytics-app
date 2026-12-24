@@ -61,6 +61,8 @@ import 'package:heliolytics/modules/updates/bindings/updates_binding.dart';
 import 'package:heliolytics/modules/updates/views/updates_view.dart';
 import 'package:heliolytics/modules/night/bindings/night_binding.dart';
 import 'package:heliolytics/modules/night/views/night_view.dart';
+import 'package:heliolytics/modules/route_map/bindings/route_map_binding.dart';
+import 'package:heliolytics/modules/route_map/views/route_map_view.dart';
 import 'package:heliolytics/modules/recovery/bindings/recovery_binding.dart';
 import 'package:heliolytics/modules/recovery/views/recovery_view.dart';
 import 'package:heliolytics/modules/strap/bindings/strap_binding.dart';
@@ -372,6 +374,11 @@ abstract final class AppPages {
       Routes.workoutSummaryPattern,
       () => const WorkoutSummaryView(),
       binding: WorkoutSummaryBinding(),
+    ),
+    _page(
+      Routes.routeMapPattern,
+      () => const RouteMapView(),
+      binding: RouteMapBinding(),
     ),
     _page(
       Routes.bodyPattern,

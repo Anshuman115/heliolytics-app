@@ -5,6 +5,7 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/core/utils/workout_hr_stats.dart';
 import 'package:heliolytics/data/models/activity_detail.dart';
+import 'package:heliolytics/data/models/activity_route.dart';
 import 'package:heliolytics/data/models/activity_metric.dart';
 import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/hr_sample.dart';
@@ -335,6 +336,7 @@ class WorkoutSummaryHarness {
       }
       return this.detail;
     });
+    when(() => readActivities.fetchRoute(any())).thenAnswer((_) async => route);
     when(() => readActivities.deleteActivity(any())).thenAnswer((_) async {});
     when(() => readActivities.restoreActivity(any())).thenAnswer((_) async {});
     when(() => readActivities.markChanged(any())).thenAnswer((_) {});
@@ -374,6 +376,9 @@ class WorkoutSummaryHarness {
   final Map<String, String> notes;
   final List<HeartRateSample> samples;
   bool detailFail;
+
+  /// The route the server holds; null answers like a workout without GPS.
+  ActivityRoute? route;
   bool notesFail;
   bool seriesFail;
   bool recoveryFail;

@@ -222,6 +222,12 @@ abstract final class Routes {
   static String workoutSummaryLocal(String clientId) =>
       '/workouts/summary/local/${ApiPath.segment(clientId)}';
 
+  /// Workouts › Route map of the served activity in the path.
+  static const routeMapPattern = '/workouts/route/:$idParam';
+
+  static String routeMap(String id) =>
+      '/workouts/route/${ApiPath.segment(id)}';
+
   /// The live screen a workout of [family] opens: distance sports open the
   /// distance screen, every other family opens the modes screen.
   static String liveFor(SportFamily family) =>

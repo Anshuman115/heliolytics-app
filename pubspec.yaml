@@ -71,6 +71,8 @@ dependencies:
   # Serializes Goals writes and live workout uploads (call order, one app
   # instance only).
   synchronized: 3.4.0
+  # Route map tiles (OpenFreeMap styles, no account or key).
+  maplibre_gl: 0.28.1
   hive: 2.2.3
   hive_flutter: 1.1.0
   json_annotation: 4.12.0
