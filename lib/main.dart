@@ -118,6 +118,7 @@ import 'package:heliolytics/data/services/notifications/wind_down_delivery_servi
 import 'package:heliolytics/data/services/workouts/sport_history_storage.dart';
 import 'package:heliolytics/data/services/workouts/workout_live_glance.dart';
 import 'package:heliolytics/data/services/health/hr_zones_service.dart';
+import 'package:heliolytics/data/services/workouts/workout_hr_buzz_service.dart';
 import 'package:heliolytics/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/data/services/workouts/workout_session_storage.dart';
 import 'package:heliolytics/data/services/workouts/workout_session_service.dart';
@@ -425,7 +426,19 @@ Future<void> main() async {
   Get.put(userProfile, permanent: true);
   Get.put(await AppVersionService().init(), permanent: true);
   Get.put(SportHistoryStorage(settings), permanent: true);
-  Get.put(WorkoutSetupStorage(settings), permanent: true);
+  final workoutSetups = Get.put(
+    WorkoutSetupStorage(settings),
+    permanent: true,
+  );
+  Get.put(
+    WorkoutHrBuzzService(
+      band: band,
+      live: Get.find<LiveHrService>().state,
+      recording: recorder.recording,
+      setups: workoutSetups,
+    ),
+    permanent: true,
+  );
   Get.put(WindDownReminderStorage(settings), permanent: true);
   Get.put(BackupSettingsStorage(settings), permanent: true);
   Get.put(WakeBuzzStorage(settings), permanent: true);

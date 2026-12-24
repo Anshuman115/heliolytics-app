@@ -306,7 +306,7 @@ class ReadyController extends GetxController {
 
   /// Turns Outdoor on or off and rechecks the permission when it goes on.
   Future<void> toggleOutdoor() async {
-    setup.value = WorkoutSetup(outdoor: !setup.value.outdoor);
+    setup.value = setup.value.withOutdoor(!setup.value.outdoor);
     await _loadLocationPermission();
   }
 
