@@ -264,7 +264,6 @@ Future<Directory> _tempDir() async {
   addTearDown(() async {
     if (await dir.exists()) await dir.delete(recursive: true);
   });
-  File('${dir.path}/$logFormatMarkerName').writeAsStringSync('2');
   return dir;
 }
 

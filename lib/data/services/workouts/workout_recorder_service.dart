@@ -175,7 +175,7 @@ class WorkoutRecording {
     return WorkoutRecording(
       session: session.copyWith(
         hrSamples: readings,
-        gps: route.isEmpty ? null : route,
+        gps: route,
       ),
       zones: HrZoneProfile.fromJson(
         Map<String, dynamic>.from(json['zones'] as Map),
@@ -1023,8 +1023,6 @@ class WorkoutRecorderService extends GetxService {
         } else {
           recording.value = restored;
           _activeClientId = restored.clientId;
-          // A copy stored by an older version keeps the route in its meta.
-          _persistRoute(restored, from: 0);
           _track = _trackFor(restored.session.sportId)
             ..restore(
               route: restored.session.gps,

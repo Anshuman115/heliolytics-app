@@ -11,7 +11,6 @@ import 'package:path_provider/path_provider.dart';
 
 import 'package:heliolytics/data/services/storage/check_in_pending_storage.dart';
 import 'package:heliolytics/data/services/storage/number_style_storage.dart';
-import 'package:heliolytics/data/services/storage/settings_migration.dart';
 import 'package:heliolytics/data/services/storage/battery_reminder_storage.dart';
 import 'package:heliolytics/data/services/storage/settings_store.dart';
 import 'package:heliolytics/data/services/strap/battery/low_battery_notifier.dart';
@@ -158,7 +157,6 @@ Future<void> main([List<String> args = const <String>[]]) async {
       : await ServerConnection.load(store);
   Get.put(server, permanent: true);
   final settings = await SettingsStore.open();
-  await moveSettingsOutOfSecureStorage(secure: store.fss, settings: settings);
   final auth = AuthKeyStorage(store: store, settings: settings);
 
   final band = BandSessionService(

@@ -290,7 +290,6 @@ void main() {
 
 Future<Directory> _logDir(String prefix) async {
   final dir = await _tempDir(prefix);
-  File('${dir.path}/$logFormatMarkerName').writeAsStringSync('2');
   return dir;
 }
 

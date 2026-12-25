@@ -15,10 +15,6 @@ const String logFileDirName = 'logs';
 const String logFilePrefix = 'app-';
 const String logFileExtension = '.jsonl';
 
-/// Marks a log directory whose files can no longer hold a body or a header
-/// from an older build. A directory without it is purged on first use.
-const String logFormatMarkerName = 'log-format-v2';
-
 /// Durable last-sequence state. Cleared logs keep this file so a sequence is
 /// never reused after a clear.
 const String logSequenceFileName = 'log-sequence';
@@ -38,7 +34,6 @@ class LogFileStore {
   LogFileStore({Directory? directory}) : _dir = directory;
 
   Directory? _dir;
-  bool _formatChecked = false;
   bool _sequenceLoaded = false;
   int _nextSequence = 1;
   Future<void> _pendingWrite = Future<void>.value();
@@ -60,28 +55,7 @@ class LogFileStore {
   File _fileFor(Directory dir, int index) =>
       File('${dir.path}/$logFilePrefix$index$logFileExtension');
 
-  File _markerFor(Directory dir) => File('${dir.path}/$logFormatMarkerName');
-
   File _sequenceFile(Directory dir) => File('${dir.path}/$logSequenceFileName');
-
-  /// Older builds could persist request and response bodies. The first use of
-  /// a directory without [logFormatMarkerName] deletes its app log files and
-  /// nothing else, then writes the marker.
-  Future<void> _ensureFormat(Directory dir) async {
-    if (_formatChecked) return;
-    final marker = _markerFor(dir);
-    if (!await marker.exists()) {
-      await for (final entity in dir.list(followLinks: false)) {
-        if (entity is! File) continue;
-        final name = entity.uri.pathSegments.last;
-        if (name.startsWith(logFilePrefix) && name.endsWith(logFileExtension)) {
-          await entity.delete();
-        }
-      }
-      await marker.writeAsString('2', flush: true);
-    }
-    _formatChecked = true;
-  }
 
   /// Waits for writes already queued, so readers see a settled store.
   Future<void> flush() => _pendingWrite;
@@ -112,7 +86,6 @@ class LogFileStore {
   Future<void> _append(String jsonLine) async {
     try {
       final dir = await _logDir();
-      await _ensureFormat(dir);
       await _ensureSequence(dir);
       final decoded = _decodeObject(jsonLine);
       LogRecord? record;
@@ -152,7 +125,6 @@ class LogFileStore {
   }) async {
     try {
       final dir = await _logDir();
-      await _ensureFormat(dir);
       await _ensureSequence(dir);
       final sequence = _nextSequence++;
       final line = jsonEncode({
@@ -271,7 +243,6 @@ class LogFileStore {
     try {
       await _pendingWrite;
       final dir = await _logDir();
-      await _ensureFormat(dir);
       final lines = <String>[];
       for (var i = logFileCount - 1; i >= 0; i--) {
         final bytes = await _readBytesSafe(_fileFor(dir, i));
@@ -301,7 +272,6 @@ class LogFileStore {
     try {
       await _pendingWrite;
       final dir = await _logDir();
-      await _ensureFormat(dir);
       final entries = <LogRecord>[];
       var index = 0;
       var hasMore = false;
@@ -353,7 +323,6 @@ class LogFileStore {
   Future<bool> _clear() async {
     try {
       final dir = await _logDir();
-      await _ensureFormat(dir);
       await _ensureSequence(dir);
       if (!await _writeSequenceState(dir)) return false;
       var cleared = true;
