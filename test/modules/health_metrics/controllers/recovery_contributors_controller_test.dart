@@ -5,9 +5,7 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/data/models/day_metric.dart';
-import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/readiness_components.dart';
-import 'package:heliolytics/data/models/your_normal.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/modules/health_metrics/controllers/recovery_contributors_controller.dart';
 
@@ -44,8 +42,6 @@ void main() {
     expect(controller.rows.first.value, 52);
     expect(controller.rows.first.effect, ContributorEffect.helping);
     expect(controller.rows.last.effect, ContributorEffect.helping);
-    expect(controller.note, "yesterday's Load weighed in");
-    expect(controller.dayLabel, 'Mon 30 Nov');
     expect(controller.savedCopyClock, isNull);
   });
 
@@ -76,7 +72,6 @@ void main() {
       expect(byName['load']!.n, 3);
       expect(byName['load']!.isLearning, isTrue);
       expect(byName['blood_oxygen']!.hasReading, isFalse);
-      expect(controller.note, "scored from what's there");
     },
   );
 
@@ -121,41 +116,12 @@ void main() {
     expect(controller.detailRow?.value, 52);
     expect(controller.detailLow, 44);
     expect(controller.detailHigh, 68);
-    expect(controller.detailZone, NormalZone.normal);
     expect(controller.detailRow?.series7, hasLength(7));
 
     controller.closeDetail();
 
     expect(controller.pageState, RecoveryContributorsPageState.nine);
     expect(controller.detailRow, isNull);
-    expect(controller.detailZone, isNull);
-  });
-
-  test('a detail above the usual band reads above', () async {
-    final controller = await _load(RecoveryContributorsFixture.nine());
-    controller.day.value = const DayMetric(
-      dayKey: healthDayKey,
-      sleepMins: 466,
-      readiness: 78,
-      readinessComponents: ReadinessComponents(
-        status: ReadinessStatus.scored,
-        baselineNights: 30,
-        flags: [],
-        contributors: [
-          ReadinessContributor(
-            name: 'hrv',
-            value: 70,
-            center: 52,
-            sd: 6,
-            effect: ContributorEffect.helping,
-          ),
-        ],
-      ),
-    );
-
-    controller.openDetail('hrv');
-
-    expect(controller.detailZone, NormalZone.high);
   });
 
   test('a contributor with no usual signal draws no band', () async {
@@ -166,7 +132,6 @@ void main() {
     expect(controller.detailRow?.value, 17.2);
     expect(controller.detailSignal, isNull);
     expect(controller.detailLow, isNull);
-    expect(controller.detailZone, isNull);
   });
 
   test('a failed usual-band read keeps the page and hides the band', () async {
@@ -180,7 +145,6 @@ void main() {
     expect(controller.pageState, RecoveryContributorsPageState.oneDetail);
     expect(controller.detailRow?.value, 52);
     expect(controller.detailSignal, isNull);
-    expect(controller.detailZone, isNull);
   });
 
   test('skin temp reads the day deviation against its usual band', () async {
@@ -202,7 +166,6 @@ void main() {
     expect(controller.detailIsDeviation, isTrue);
     expect(controller.detailLow, -0.3);
     expect(controller.detailHigh, 0.4);
-    expect(controller.detailZone, NormalZone.normal);
     expect(controller.detailRow?.series7, [
       0.1,
       null,
@@ -230,7 +193,6 @@ void main() {
     controller.openDetail('skin_temp');
 
     expect(controller.detailRow?.value, -0.42);
-    expect(controller.detailZone, NormalZone.low);
   });
 
   test('a day without a skin temp deviation has no reading', () async {
@@ -288,13 +250,6 @@ void main() {
     expect(controller.servedCount, 9);
   });
 
-  test('a failed note read leaves the note empty', () async {
-    final controller = await _load(RecoveryContributorsFixture.notesFail());
-
-    expect(controller.pageState, RecoveryContributorsPageState.nine);
-    expect(controller.note, isNull);
-  });
-
   test('moving the day reads it again', () async {
     final controller = await _load(RecoveryContributorsFixture.nine());
 
@@ -302,92 +257,6 @@ void main() {
 
     expect(controller.dayKey.value, '2026-11-29');
     expect(controller.day.value?.dayKey, '2026-11-29');
-    expect(controller.dayLabel, 'Sun 29 Nov');
-  });
-
-  test('next day with a failed note read keeps no old note', () async {
-    final fixture = RecoveryContributorsFixture.nine();
-    when(
-      () => fixture.metrics.fetchRange(from: '2026-11-24', to: '2026-11-30'),
-    ).thenAnswer((_) async => recoveryDays());
-    when(
-      () => fixture.metrics.fetchRange(from: '2026-11-23', to: '2026-11-29'),
-    ).thenAnswer(
-      (_) async => [
-        const DayMetric(dayKey: '2026-11-29', sleepMins: 430, readiness: 70),
-      ],
-    );
-    when(() => fixture.notes.fetchDay('2026-11-30')).thenAnswer(
-      (_) async => healthNotes(
-        "yesterday's Load weighed in",
-        slot: RecoveryContributorsController.noteSlot,
-      ),
-    );
-    when(() => fixture.notes.fetchDay('2026-11-29')).thenAnswer(
-      (_) async => throw const ApiException(
-        type: ApiFailureType.serverError,
-        path: '/api/notes',
-      ),
-    );
-    when(
-      () => fixture.normal.fetchDay(any()),
-    ).thenAnswer((_) async => healthYourNormal());
-    final controller = RecoveryContributorsController(
-      dayKey: healthDayKey,
-      metrics: fixture.metrics,
-      normal: fixture.normal,
-      notes: fixture.notes,
-      connectivity: fixture.connectivity,
-    );
-
-    await controller.load();
-    expect(controller.note, "yesterday's Load weighed in");
-
-    await controller.setDay('2026-11-29');
-
-    expect(controller.status.value, LoadStatus.ready);
-    expect(controller.readiness, 70);
-    expect(controller.note, isNull);
-  });
-
-  test('a late note for an old day never replaces the new day note', () async {
-    final fixture = RecoveryContributorsFixture.nine();
-    final oldNotes = Completer<DayNotes>();
-    when(
-      () => fixture.notes.fetchDay('2026-11-30'),
-    ).thenAnswer((_) => oldNotes.future);
-    when(() => fixture.notes.fetchDay('2026-11-29')).thenAnswer(
-      (_) async => healthNotes(
-        'fresh note',
-        slot: RecoveryContributorsController.noteSlot,
-      ),
-    );
-    when(
-      () => fixture.metrics.fetchRange(
-        from: any(named: 'from'),
-        to: any(named: 'to'),
-      ),
-    ).thenAnswer((_) async => recoveryDays());
-    when(
-      () => fixture.normal.fetchDay(any()),
-    ).thenAnswer((_) async => healthYourNormal());
-    final controller = RecoveryContributorsController(
-      dayKey: healthDayKey,
-      metrics: fixture.metrics,
-      normal: fixture.normal,
-      notes: fixture.notes,
-      connectivity: fixture.connectivity,
-    );
-
-    final staleLoad = controller.load();
-    await controller.setDay('2026-11-29');
-    oldNotes.complete(
-      healthNotes('old note', slot: RecoveryContributorsController.noteSlot),
-    );
-    await staleLoad;
-
-    expect(controller.dayKey.value, '2026-11-29');
-    expect(controller.note, 'fresh note');
   });
 
   test('a late reply for an old day never replaces the new day', () async {
@@ -400,10 +269,6 @@ void main() {
     when(
       () => fixture.metrics.fetchRange(from: '2026-11-23', to: '2026-11-29'),
     ).thenAnswer((_) => fresh.future);
-    when(() => fixture.notes.fetchDay(any())).thenAnswer(
-      (_) async =>
-          healthNotes(null, slot: RecoveryContributorsController.noteSlot),
-    );
     when(
       () => fixture.normal.fetchDay(any()),
     ).thenAnswer((_) async => healthYourNormal());
@@ -411,7 +276,6 @@ void main() {
       dayKey: healthDayKey,
       metrics: fixture.metrics,
       normal: fixture.normal,
-      notes: fixture.notes,
       connectivity: fixture.connectivity,
     );
 
@@ -440,10 +304,6 @@ void main() {
     when(
       () => fixture.metrics.fetchRange(from: '2026-11-23', to: '2026-11-29'),
     ).thenAnswer((_) => fresh.future);
-    when(() => fixture.notes.fetchDay(any())).thenAnswer(
-      (_) async =>
-          healthNotes(null, slot: RecoveryContributorsController.noteSlot),
-    );
     when(
       () => fixture.normal.fetchDay(any()),
     ).thenAnswer((_) async => healthYourNormal());
@@ -451,7 +311,6 @@ void main() {
       dayKey: healthDayKey,
       metrics: fixture.metrics,
       normal: fixture.normal,
-      notes: fixture.notes,
       connectivity: fixture.connectivity,
     );
 

@@ -48,6 +48,16 @@ abstract final class CompareCopy {
     null => null,
   };
 
+  static String? togetherNote(double? share) => switch (share) {
+    null => null,
+    >= 0.6 => 'often move together',
+    >= 0.3 => 'sometimes together',
+    _ => 'rarely together',
+  };
+
+  static String? noOverlapNote(String metricA, String metricB) =>
+      metricA == 'vo2max' || metricB == 'vo2max' ? 'VO2 needs a workout' : null;
+
   // The dots card legends.
   static const String legendTogether = 'Together';
   static const String legendMixed = 'Mixed';

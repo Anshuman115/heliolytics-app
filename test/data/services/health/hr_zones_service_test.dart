@@ -88,7 +88,6 @@ void main() {
         expect(zones.zoneStartsPct, [55, 65, 75, 85, 95]);
         expect(zones.revision, 42);
         expect(zones.fromServer, isTrue);
-        expect(zones.isEstimate, isFalse);
       },
     );
 
@@ -123,7 +122,6 @@ void main() {
       expect(zones.maxHr, 187);
       expect(zones.source, MaxHrSource.age);
       expect(zones.fromServer, isFalse);
-      expect(zones.isEstimate, isTrue);
     });
 
     test('an unusable maximum is not taken', () async {
@@ -175,7 +173,6 @@ void main() {
 
       expect(zones.maxHr, 187);
       expect(zones.source, MaxHrSource.age);
-      expect(zones.isEstimate, isTrue);
     });
 
     test('a manual maximum wins over age', () async {
@@ -186,7 +183,6 @@ void main() {
 
       expect(zones.maxHr, 185);
       expect(zones.source, MaxHrSource.manual);
-      expect(zones.isEstimate, isFalse);
     });
 
     test('without an age the strap maximum stands in', () async {
@@ -265,7 +261,6 @@ void main() {
 
       expect(saved.maxHr, 185);
       expect(saved.source, MaxHrSource.manual);
-      expect(saved.isEstimate, isFalse);
       expect(saved.revision, 7);
       expect(saved.fromServer, isTrue);
       expect(harness.service.current.value?.maxHr, 185);

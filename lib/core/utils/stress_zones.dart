@@ -1,12 +1,8 @@
 import 'package:heliolytics/data/models/health_sample.dart';
-import 'package:heliolytics/data/models/sleep_day.dart';
-import 'package:heliolytics/core/utils/sample_window.dart';
 
 const double stressMediumMin = 40;
 
 const double stressHighMin = 80;
-
-const double stressGaugeMax = 100;
 
 /// The strap reports stress on a 0–100 scale.
 enum StressZone { low, medium, high }
@@ -16,12 +12,6 @@ StressZone stressZoneOf(double value) {
   if (value < stressHighMin) return StressZone.medium;
   return StressZone.high;
 }
-
-String stressZoneLabel(StressZone z) => switch (z) {
-      StressZone.low => 'LOW',
-      StressZone.medium => 'MEDIUM',
-      StressZone.high => 'HIGH',
-    };
 
 class StressSplit {
   final Map<StressZone, int> minutes;
@@ -33,8 +23,6 @@ class StressSplit {
 
   int minutesIn(StressZone z) => minutes[z] ?? 0;
 
-
-  bool get hasData => total > 0;
 }
 
 /// Buckets [samples] into bands, one minute per sample.
@@ -51,24 +39,3 @@ StressSplit splitStressByZone(List<HealthSample> samples) {
   return StressSplit(out);
 }
 
-int? highStressShare(List<HealthSample> samples) {
-  if (samples.isEmpty) return null;
-  final high = samples.where((sample) =>
-      stressZoneOf(sample.value) == StressZone.high).length;
-  return (high * 100 / samples.length).round();
-}
-
-List<HealthSample> stressSamplesInSleep(
-  List<HealthSample> samples,
-  List<SleepSession> sessions,
-) => samples.where((sample) => sessions.any((session) =>
-    inSampleWindow(sample.sampledAt, session.startedAt, session.endedAt))).toList();
-
-HealthSample? latestStress(List<HealthSample> samples) {
-  if (samples.isEmpty) return null;
-  var latest = samples.first;
-  for (final s in samples) {
-    if (s.sampledAt.isAfter(latest.sampledAt)) latest = s;
-  }
-  return latest;
-}

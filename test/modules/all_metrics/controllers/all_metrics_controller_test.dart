@@ -6,7 +6,6 @@ import 'package:heliolytics/data/models/readiness_components.dart';
 import 'package:heliolytics/data/models/all_metrics_day.dart';
 import 'package:heliolytics/data/models/breathing_day.dart';
 import 'package:heliolytics/data/models/day_metric.dart';
-import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/regularity_day.dart';
 import 'package:heliolytics/modules/all_metrics/controllers/all_metrics_controller.dart';
 import 'package:heliolytics/modules/all_metrics/views/all_metrics_copy.dart';
@@ -264,25 +263,6 @@ void main() {
 
     expect(controller.valueFor(AllMetricId.steps), isNull);
     expect(controller.bandFor(AllMetricId.steps), isNull);
-  });
-
-  test('the hand note is read and its failure leaves it absent', () async {
-    final fixture = AllMetricsFixture()
-      ..notes = const DayNotes(
-        dayKey: allMetricsDayKey,
-        notes: {AllMetricsController.noteSlot: 'nothing by that name'},
-      );
-    final controller = fixture.put();
-    await controller.load();
-
-    expect(controller.note, 'nothing by that name');
-
-    final failing = AllMetricsFixture()..notesFail = true;
-    final failed = failing.put();
-    await failed.load();
-
-    expect(failed.note, isNull);
-    expect(failed.status.value, LoadStatus.ready);
   });
 
   test('backspace and clear edit the query', () async {

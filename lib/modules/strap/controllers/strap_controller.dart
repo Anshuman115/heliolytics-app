@@ -3,13 +3,10 @@ import 'dart:async';
 import 'package:get/get.dart';
 
 import 'package:heliolytics/core/controllers/load_status.dart';
-import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
-import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/strap_alarm.dart';
 import 'package:heliolytics/data/models/strap_battery_status.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
-import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/setup/setup_permissions.dart';
 import 'package:heliolytics/data/services/strap/alarms/strap_alarm_service.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
@@ -114,7 +111,6 @@ class StrapController extends GetxController {
     required SyncOrchestratorService sync,
     required StrapHealthConfigService health,
     required AuthKeyStorage auth,
-    required NotesService notes,
     required FindDeviceService find,
     required StrapAlarmService alarms,
     required SetupPermissions permissions,
@@ -125,7 +121,6 @@ class StrapController extends GetxController {
        _sync = sync,
        _health = health,
        _auth = auth,
-       _notes = notes,
        _find = find,
        _alarms = alarms,
        _permissions = permissions,
@@ -134,9 +129,6 @@ class StrapController extends GetxController {
        _now = now ?? DateTime.now {
     _lastConfig = health.state.value.config;
   }
-
-  /// The server note drawn at the bottom of this row.
-  static const String noteSlot = 'strap.strap';
 
   /// The threshold picked when the user has saved none. OpenPencil draws it selected.
   static const int defaultLowAlert = 85;
@@ -155,7 +147,6 @@ class StrapController extends GetxController {
   final SyncOrchestratorService _sync;
   final StrapHealthConfigService _health;
   final AuthKeyStorage _auth;
-  final NotesService _notes;
   final FindDeviceService _find;
   final StrapAlarmService _alarms;
   final SetupPermissions _permissions;
@@ -205,7 +196,6 @@ class StrapController extends GetxController {
   final RxnString strapName = RxnString();
   final RxnString strapMac = RxnString();
   final RxnInt batteryPercent = RxnInt();
-  final Rxn<DayNotes> dayNotes = Rxn<DayNotes>();
 
   /// When the last full sync finished, the same time Today and You show.
   Rxn<DateTime> get lastSyncAt => _sync.lastSyncDone;
@@ -249,8 +239,8 @@ class StrapController extends GetxController {
     _loading = Future<void>.microtask(load);
   }
 
-  /// Reads the stored strap status, today's note and, when the strap is
-  /// already connected, the health settings. Each read fails on its own.
+  /// Reads the stored strap status and, when the strap is already connected,
+  /// the health settings. Each read fails on its own.
   Future<void> load() async {
     loadStatus.value = LoadStatus.loading;
     _statusReadFailed = false;
@@ -258,7 +248,6 @@ class StrapController extends GetxController {
     await Future.wait([
       _readIdentity(),
       _readBattery(),
-      _readNotes(),
       _readNearby(),
       _readBluetooth(),
       health,
@@ -630,9 +619,6 @@ class StrapController extends GetxController {
     return remaining?.inMinutes;
   }
 
-  /// The server's note for this row, or null when it has none.
-  String? get note => dayNotes.value?.text(noteSlot);
-
   /// True while a sync, a connect or a settings read or write is running, when
   /// a change to the strap's settings would be dropped.
   bool get settingsLocked =>
@@ -837,14 +823,6 @@ class StrapController extends GetxController {
       batteryPercent.value = _band.batteryStatus.value?.level ?? saved;
     } catch (error) {
       _log('Strap battery failed', error);
-    }
-  }
-
-  Future<void> _readNotes() async {
-    try {
-      dayNotes.value = await _notes.fetchDay(todayDayKey(now: _now()));
-    } catch (error) {
-      _log('Strap notes failed', error);
     }
   }
 

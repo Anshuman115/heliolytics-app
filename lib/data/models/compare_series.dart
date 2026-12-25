@@ -1,6 +1,5 @@
 import 'package:json_annotation/json_annotation.dart';
 
-import 'package:heliolytics/core/day_key.dart';
 
 part 'compare_series.g.dart';
 
@@ -19,9 +18,6 @@ enum CompareRange {
 
   /// Days the period covers, the last day included.
   final int days;
-
-  /// First day of the period ending on [toDayKey].
-  String fromDayKey(String toDayKey) => shiftDayKey(toDayKey, 1 - days);
 }
 
 /// The served relationship of one day: `together` when both metrics sit on
@@ -154,12 +150,6 @@ class CompareSeries {
   final CompareLink? link;
 
   final List<CompareDay> series;
-
-  int get length => series.length;
-
-  /// The day at [index], or null when the index is outside [series].
-  CompareDay? dayAt(int index) =>
-      index < 0 || index >= series.length ? null : series[index];
 
   /// True when the two metrics share at least one day.
   bool get hasOverlap => sharedDays > 0;

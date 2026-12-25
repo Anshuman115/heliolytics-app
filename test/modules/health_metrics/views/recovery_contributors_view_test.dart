@@ -73,7 +73,6 @@ void main() {
       expect(find.text('17.2'), findsOneWidget);
       expect(find.text('97%'), findsOneWidget);
       expect(find.text('23:34'), findsOneWidget);
-      expect(find.text("yesterday's Load weighed in"), findsOneWidget);
       expect(find.byIcon(TdIcons.activity), findsOneWidget);
       expect(find.byIcon(TdIcons.arrowUpRight), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -91,7 +90,6 @@ void main() {
       expect(find.text('6 of 9'), findsOneWidget);
       expect(find.text('No reading'), findsNWidgets(2));
       expect(find.text('Learning \u00b7 3 of 7'), findsOneWidget);
-      expect(find.text("scored from what's there"), findsOneWidget);
       expect(find.text('9 of 9'), findsNothing);
       expect(find.text('52 ms'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -116,7 +114,7 @@ void main() {
     ) async {
       await _pump(
         tester,
-        RecoveryContributorsFixture.nine(note: 'right in your normal'),
+        RecoveryContributorsFixture.nine(),
         mode: mode,
       );
       await tester.tap(find.text('HRV'));
@@ -135,7 +133,6 @@ void main() {
       expect(find.text('54 bpm'), findsOneWidget);
       expect(find.text('Sleep'), findsOneWidget);
       expect(find.text('86'), findsOneWidget);
-      expect(find.text('right in your normal'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

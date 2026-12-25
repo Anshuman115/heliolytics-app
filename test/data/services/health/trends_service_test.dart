@@ -385,37 +385,34 @@ void main() {
       expect(summary.hrvDelta, 6);
     });
 
-    test(
-      'reads nights scored from recoveryBaseline',
-      () async {
-        final mocked = _mockDio();
-        mocked.adapter.onGet(
-          '$_baseUrl/api/daily-metrics?from=$_dayKey&to=$_dayKey',
-          (server) => server.reply(200, {
-            'days': [
-              _dailyDay(
-                _dayKey,
-                readiness: 78,
-                band: 'good',
-                recoveryBaseline: {'average': 71, 'nightsScored': 25},
-                components: {
-                  'status': 'scored',
-                  'baselineNights': 19,
-                  'flags': <String>[],
-                  'components': [
-                    {'name': 'hrv', 'value': 52, 'delta': 6},
-                  ],
-                },
-              ),
-            ],
-          }),
-        );
+    test('reads nights scored from recoveryBaseline', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(
+        '$_baseUrl/api/daily-metrics?from=$_dayKey&to=$_dayKey',
+        (server) => server.reply(200, {
+          'days': [
+            _dailyDay(
+              _dayKey,
+              readiness: 78,
+              band: 'good',
+              recoveryBaseline: {'average': 71, 'nightsScored': 25},
+              components: {
+                'status': 'scored',
+                'baselineNights': 19,
+                'flags': <String>[],
+                'components': [
+                  {'name': 'hrv', 'value': 52, 'delta': 6},
+                ],
+              },
+            ),
+          ],
+        }),
+      );
 
-        final summary = await _service(mocked.dio).recoveryDay(_dayKey);
+      final summary = await _service(mocked.dio).recoveryDay(_dayKey);
 
-        expect(summary.nightsScored, 25);
-      },
-    );
+      expect(summary.nightsScored, 25);
+    });
 
     test('a missing baseline and missing readings stay null', () async {
       final mocked = _mockDio();
@@ -889,32 +886,38 @@ void main() {
       },
     );
 
-    test('the week counts a null workout day as zero', () async {
-      final mocked = _mockDio();
-      final from = shiftDayKey(_dayKey, -6);
-      _mockRange(mocked, from, [
-        for (var index = 0; index < 7; index++)
-          _dailyDay(
-            shiftDayKey(from, index),
-            workoutCalories: index == 0
-                ? null
-                : [300, 400, 500, 600, 700, 540][index - 1],
-          ),
-      ]);
+    test(
+      'the week counts a rest day as zero and skips a day with no data',
+      () async {
+        final mocked = _mockDio();
+        final from = shiftDayKey(_dayKey, -6);
+        _mockRange(mocked, from, [
+          for (var index = 0; index < 7; index++)
+            _dailyDay(
+              shiftDayKey(from, index),
+              steps: index == 0 ? 4000 : null,
+              workoutCalories: index < 2
+                  ? null
+                  : [400, 500, 600, 700, 540][index - 2],
+            ),
+        ]);
 
-      final trend = await _service(
-        mocked.dio,
-      ).caloriesTrend(dayKey: _dayKey, period: TrendPeriod.week);
+        final trend = await _service(
+          mocked.dio,
+        ).caloriesTrend(dayKey: _dayKey, period: TrendPeriod.week);
 
-      expect(trend.today, 540);
-      expect(trend.average, closeTo(3040 / 7, 0.001));
-      expect(trend.daysWithData, 7);
-      expect(trend.points.first.value, 0);
-      expect(trend.points.last.value, 540);
-      expect(trend.dailyValues, hasLength(7));
-      expect(trend.dailyValues.first, isNull);
-      expect(trend.dailyValues.last, 540);
-    });
+        expect(trend.today, 540);
+        expect(trend.average, closeTo(2740 / 6, 0.001));
+        expect(trend.daysWithData, 6);
+        expect(trend.points.first.value, 0);
+        expect(trend.points[1].value, isNull);
+        expect(trend.points.last.value, 540);
+        expect(trend.dailyValues, hasLength(7));
+        expect(trend.dailyValues.first, 0);
+        expect(trend.dailyValues[1], isNull);
+        expect(trend.dailyValues.last, 540);
+      },
+    );
   });
 
   group('TrendsService avg hr', () {

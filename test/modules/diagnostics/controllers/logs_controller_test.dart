@@ -59,7 +59,6 @@ void main() {
 
     expect(rebuilds, perApply);
     expect(controller.entries, hasLength(26));
-    expect(controller.countFor(LogsFilter.info), 26);
   });
 
   group('reading entries', () {
@@ -202,10 +201,6 @@ void main() {
       addTearDown(fixture.dispose);
       final controller = await fixture.loaded();
 
-      expect(controller.countFor(LogsFilter.all), 4);
-      expect(controller.countFor(LogsFilter.info), 1);
-      expect(controller.countFor(LogsFilter.warning), 1);
-      expect(controller.countFor(LogsFilter.error), 2);
 
       controller.setFilter(LogsFilter.warning);
       expect(controller.entries.single.text, 'drop');

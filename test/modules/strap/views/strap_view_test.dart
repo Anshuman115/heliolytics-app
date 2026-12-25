@@ -817,7 +817,6 @@ void main() {
     );
     await _pump(tester, fixture, size: const Size(360, 800));
     clearInteractions(fixture.auth);
-    clearInteractions(fixture.notes);
 
     await tester.tap(find.text('Retry'));
     await tester.pump();

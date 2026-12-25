@@ -73,7 +73,7 @@ class PhoneAlertOptionsView extends GetView<PhoneAlertOptionsController> {
                   else if (state == PhoneAlertPageState.failed)
                     _Failed(controller: controller)
                   else ...[
-                    _Hero(controller: controller, state: state),
+                    _Hero(controller: controller),
                     _QuietCard(controller: controller, state: state),
                     Opacity(
                       opacity: controller.quietOn.value ? 1 : 0.45,
@@ -124,10 +124,9 @@ class PhoneAlertOptionsView extends GetView<PhoneAlertOptionsController> {
 }
 
 class _Hero extends StatelessWidget {
-  const _Hero({required this.controller, required this.state});
+  const _Hero({required this.controller});
 
   final PhoneAlertOptionsController controller;
-  final PhoneAlertPageState state;
 
   @override
   Widget build(BuildContext context) {

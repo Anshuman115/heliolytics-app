@@ -1,15 +1,11 @@
 /// The `flags` bit for per-alarm smart wake.
 const int strapAlarmFlagSmartWake = 0x01;
 
-/// The `flags` bit the app does not model; every edit keeps it as read.
-const int strapAlarmFlagUnmodelled = 0x02;
-
 /// The `flags` bit for an enabled alarm.
 const int strapAlarmFlagEnabled = 0x04;
 
 /// Repeat mask bits: Monday is `0x01`, Sunday `0x40`.
 const int strapAlarmWeekdays = 0x1F;
-const int strapAlarmWeekend = 0x60;
 const int strapAlarmEveryDay = 0x7F;
 
 /// The device's workday calendar, not an eighth weekday.

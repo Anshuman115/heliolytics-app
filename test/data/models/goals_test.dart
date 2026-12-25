@@ -28,7 +28,6 @@ void main() {
       expect(goals.limit(GoalKind.steps).max, 50000);
       expect(goals.limit(GoalKind.steps).step, 500);
       expect(goals.suggestion(GoalKind.activeKcal), isNull);
-      expect(goals.isSet, isTrue);
     });
 
     test('the range rejects a value outside it', () {
@@ -59,7 +58,6 @@ void main() {
       });
 
       expect(goals.steps, isNull);
-      expect(goals.isSet, isFalse);
       expect(goals.targets, isNull);
       expect(goals.suggestion(GoalKind.steps), 10000);
       expect(goals.suggestion(GoalKind.activeHours), isNull);

@@ -490,21 +490,18 @@ class WorkoutSummaryController extends GetxController {
   /// True on the page opened by finishing a workout; false from history.
   bool get justFinished => localClientId != null;
 
-  /// True while the page shows the phone's own copy of an unsaved workout.
-  bool get isLocalCopy => _localCopy;
-
   /// The strap sport type; 223 is the strap's own logged movement.
   int? get sportType => detail.value?.sportType;
 
   /// The sport family behind the workout, preferring [sportId].
   SportFamily? get sportFamily => detail.value?.family;
 
-  /// The screen's slot for the hand note: `workouts.summary.<state>`. The
-  /// server writes the line; the phone only reads it.
-  String get noteSlot => 'workouts.summary.${state.name}';
-
-  /// The server's hand note for the current state, or null when it sent none.
-  String? get note => dayNotes.value?.text(noteSlot);
+  /// The server's hand note for this workout, or null when it sent none. A
+  /// phone copy the server has not seen has no note yet.
+  String? get note => switch (detail.value?.id) {
+    final workoutId? => dayNotes.value?.text('workouts.summary.$workoutId'),
+    null => null,
+  };
 
   DateTime? get startedAt => detail.value?.startedAt;
   DateTime? get endedAt => detail.value?.endedAt;
@@ -557,9 +554,6 @@ class WorkoutSummaryController extends GetxController {
   int? get maxHr => detail.value?.maxHr;
   int? get elevationGainM => detail.value?.elevationGainM;
   int? get avgRestSec => detail.value?.avgRestSec;
-
-  /// The server's date for the compared workout.
-  String? get compareDayKey => detail.value?.compareToLast?.dayKey;
 
   /// This workout's average heart rate minus the compared workout's.
   int? get compareAvgHrDelta => detail.value?.compareToLast?.avgHrDelta;
@@ -685,14 +679,6 @@ class WorkoutSummaryController extends GetxController {
   Future<void> openZones() async {
     await Get.toNamed<void>(Routes.hrZones);
     await load();
-  }
-
-  /// The server's line for this workout, or null when it sent none.
-  String? get workoutNote {
-    final workoutId = detail.value?.id;
-    return workoutId == null
-        ? null
-        : dayNotes.value?.text('day-details.activity.$workoutId');
   }
 
   // --- Internals -----------------------------------------------------------

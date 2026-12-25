@@ -1,4 +1,3 @@
-import 'package:heliolytics/data/services/api/fixture_store.dart';
 import 'package:heliolytics/modules/data_export/controllers/data_export_controller.dart';
 
 /// The words the Data export screen puts around its numbers.
@@ -6,14 +5,11 @@ abstract final class DataExportCopy {
   static const String title = 'Export data';
   static const String separator = ' · ';
   static const String dash = '\u2014';
-  static const String percent = '%';
 
   // Hero words and chips.
   static const String ready = 'Ready';
-  static const String failedWord = 'Export failed';
   static const String packing = 'packing';
   static const String days = 'days';
-  static const String percentWord = '%';
 
   // Hero subs.
   static const String failedNothing = 'Nothing was saved';
@@ -97,9 +93,6 @@ abstract final class DataExportCopy {
     return '$day ${_months[month - 1]}';
   }
 
-  /// `62%`, the exporting hero word.
-  static String percentValue(int value) => '$value$percent';
-
   /// `3 / 5 tables`, the exporting card counter.
   static String packedCounter(int done, int total) => '$done / $total tables';
 
@@ -135,10 +128,6 @@ abstract final class DataExportCopy {
 
   /// The banner line for a failed save or share.
   static String shareFailed() => actionFailed;
-
-  /// The capability failure the share sheet call reports.
-  static String capabilityMessage(Object error) =>
-      error is CapabilityUnavailable ? actionUnavailable : actionFailed;
 
   /// `30`, the picker hero number for a preset range.
   static String heroNumber(int days) => '$days';

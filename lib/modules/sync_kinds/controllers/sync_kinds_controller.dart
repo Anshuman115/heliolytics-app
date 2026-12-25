@@ -71,10 +71,6 @@ class SyncKindsController extends GetxController {
     return kinds.hasRun ? SyncKindsPageState.done : SyncKindsPageState.idle;
   }
 
-  /// Kinds the run has not reached.
-  int get waitingCount =>
-      kinds.entries.where((e) => e.status == SyncKindStatus.waiting).length;
-
   /// Sends the next sync. Another call while one is open returns the open
   /// one; a result from a call that has been replaced is dropped.
   ///

@@ -164,7 +164,7 @@ class WindDownReminderView extends GetView<WindDownReminderController> {
     WindDownPageState.off => WindDownCopy.noteOff,
     WindDownPageState.notificationsBlocked => WindDownCopy.noteBlocked,
     WindDownPageState.strapDisconnected => WindDownCopy.noteDisconnected,
-    _ => controller.note,
+    _ => null,
   };
 }
 

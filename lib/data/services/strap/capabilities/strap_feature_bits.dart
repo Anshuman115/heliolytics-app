@@ -71,14 +71,4 @@ class StrapFeatureBits {
     if (byte >= block.length) return false;
     return block[byte] & (1 << (index & 7)) != 0;
   }
-
-  /// Size in bytes of one activity record, or null when group 4 is absent or
-  /// shorter than one entry. Group 4 holds u16 little endian values and entry
-  /// 0 carries the size. Values of 4 or less fall back to 4.
-  int? get activityRecordSize {
-    final block = _groups[4];
-    if (block == null || block.length < 2) return null;
-    final size = block[0] | (block[1] << 8);
-    return size <= 4 ? 4 : size;
-  }
 }

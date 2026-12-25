@@ -52,7 +52,6 @@ void main() {
   test('offline only when the phone reports no connection at all', () async {
     now = [ConnectivityResult.none];
     expect(await gate.isOffline(), isTrue);
-    expect(gate.offline, isTrue);
 
     for (final results in [
       [ConnectivityResult.wifi],

@@ -21,17 +21,6 @@ void main() {
       expect(result.records, 120000);
       expect(result.settings, 12);
       expect(result.skipped, 0);
-      expect(result.nothingNew, isFalse);
-    });
-
-    test('a copy that added nothing reports nothing new', () {
-      final result = ImportResult.fromJson({
-        'records': 0,
-        'settings': 0,
-        'skipped': 4200,
-      });
-
-      expect(result.nothingNew, isTrue);
     });
 
     test('round trips the fixture without losing a key', () {

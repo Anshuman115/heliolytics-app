@@ -5,7 +5,6 @@ import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/core/controllers/load_status.dart';
-import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/strap_battery_status.dart';
 import 'package:heliolytics/data/services/setup/setup_permissions.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
@@ -633,44 +632,13 @@ void main() {
   });
 
   group('loading', () {
-    test('reads the note for the day', () async {
-      final fixture = StrapFixture(
-        initialNote: 'pulling 61%',
-        healthState: healthReady(reported: 85, choice: 85),
-        initialLastSyncAt: strapNow,
-      );
-
-      final controller = await fixture.putAndLoad();
-
-      expect(controller.note, 'pulling 61%');
-      verify(() => fixture.notes.fetchDay(strapDayKey)).called(1);
-    });
-
-    test('a notes failure leaves the note null and the page ready', () async {
-      final fixture = StrapFixture(
-        initialNotesFail: true,
-        healthState: healthReady(reported: 85, choice: 85),
-        initialLastSyncAt: strapNow,
-      );
-
-      final controller = await fixture.putAndLoad();
-
-      expect(controller.note, isNull);
-      expect(controller.loadStatus.value, LoadStatus.ready);
-      expect(controller.state, StrapPageState.connected);
-    });
-
     test('an identity failure marks the status unavailable', () async {
-      final fixture = StrapFixture(
-        initialIdentityFails: true,
-        initialNote: 'in range',
-      );
+      final fixture = StrapFixture(initialIdentityFails: true);
 
       final controller = await fixture.putAndLoad();
 
       expect(controller.loadStatus.value, LoadStatus.failed);
       expect(controller.state, StrapPageState.statusUnavailable);
-      expect(controller.note, 'in range');
     });
 
     test('a battery failure leaves the level unknown', () async {
@@ -736,26 +704,18 @@ void main() {
       verifyNever(() => offlink.health.load());
     });
 
-    test('the status, battery and note start together', () async {
+    test('the battery read does not wait for the status', () async {
       final fixture = StrapFixture();
       final statusGate = Completer<String?>();
-      final noteGate = Completer<DayNotes>();
       when(() => fixture.auth.readMac()).thenAnswer((_) => statusGate.future);
-      when(
-        () => fixture.notes.fetchDay(strapDayKey),
-      ).thenAnswer((_) => noteGate.future);
       final controller = fixture.put();
       await Future<void>.delayed(Duration.zero);
 
       verify(() => fixture.auth.readMac()).called(greaterThanOrEqualTo(1));
-      verify(() => fixture.notes.fetchDay(strapDayKey)).called(1);
+      expect(controller.batteryPercent.value, 84);
 
       statusGate.complete('AA:BB:CC:DD:EE:FF');
-      noteGate.complete(
-        const DayNotes(dayKey: strapDayKey, notes: {'strap.strap': 'x'}),
-      );
       await controller.loaded;
-      expect(controller.note, 'x');
     });
   });
 

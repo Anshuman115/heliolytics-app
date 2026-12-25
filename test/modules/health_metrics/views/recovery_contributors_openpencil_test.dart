@@ -18,7 +18,7 @@ void main() {
     '00-nine': () => _screen(RecoveryContributorsFixture.nine()),
     '01-some-missing': () => _screen(RecoveryContributorsFixture.someMissing()),
     '02-one-detail': () => _screen(
-      RecoveryContributorsFixture.nine(note: 'right in your normal'),
+      RecoveryContributorsFixture.nine(),
       detail: true,
     ),
     '03-loading': () => _screen(RecoveryContributorsFixture.loading()),

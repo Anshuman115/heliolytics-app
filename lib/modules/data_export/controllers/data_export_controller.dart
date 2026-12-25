@@ -401,7 +401,4 @@ class DataExportController extends GetxController {
   int get percent => job.value?.percent ?? 0;
 
   int get packedTables => job.value?.packedTables ?? 0;
-
-  /// The clock the screen reads, so a preset ends on IST today.
-  DateTime get now => _now();
 }

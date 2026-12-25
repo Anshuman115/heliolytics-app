@@ -65,6 +65,20 @@ void main() {
     verify(() => services.lease.release()).called(1);
   });
 
+  test('Back during an attempt does not hold the strap disconnected', () async {
+    when(() => services.band.disconnect()).thenAnswer((_) async {});
+    final controller = services.connectController();
+    controller.onInit();
+    await Future<void>.delayed(Duration.zero);
+
+    await controller.cancelAttempt();
+
+    verifyInOrder([
+      () => services.band.disconnect(),
+      () => services.band.endOwnerHold(),
+    ]);
+  });
+
   test('a refused admission shows failed with the band message', () async {
     services.openError = const BandUnavailable(
       'ignored',

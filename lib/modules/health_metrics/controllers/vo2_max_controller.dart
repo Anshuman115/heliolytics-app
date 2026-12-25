@@ -5,13 +5,10 @@ import 'package:get/get.dart';
 import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/ist_time.dart';
-import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/core/utils/display_format.dart';
-import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/vo2_max_day.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/health/health_metrics_service.dart';
-import 'package:heliolytics/data/services/health/notes_service.dart';
 
 /// The VO2 max page states.
 enum Vo2MaxPageState { loading, failed, offline, ready }
@@ -22,18 +19,12 @@ class Vo2MaxController extends GetxController {
   Vo2MaxController({
     required String dayKey,
     required HealthMetricsService healthMetrics,
-    required NotesService notes,
     required ConnectivityState connectivity,
   }) : dayKey = dayKey.obs,
        _health = healthMetrics,
-       _notes = notes,
        _connectivity = connectivity;
 
-  /// The hand note slot for this row.
-  static const String noteSlot = 'health-metrics.vo2-max';
-
   final HealthMetricsService _health;
-  final NotesService _notes;
   final ConnectivityState _connectivity;
 
   /// The day this page shows; [setDay] moves it.
@@ -41,16 +32,12 @@ class Vo2MaxController extends GetxController {
 
   final Rx<LoadStatus> status = LoadStatus.loading.obs;
   final Rxn<Vo2MaxDay> vo2Max = Rxn<Vo2MaxDay>();
-  final Rxn<DayNotes> dayNotes = Rxn<DayNotes>();
 
   /// True while the source sheet is open.
   final RxBool sourceSheetOpen = false.obs;
 
   /// Counts loads so a slow earlier day cannot replace a newer one.
   int _generation = 0;
-
-  /// The server's hand note for the loaded screen, or null when it has none.
-  String? get note => dayNotes.value?.text(noteSlot);
 
   Vo2MaxPageState get pageState {
     switch (status.value) {
@@ -125,13 +112,10 @@ class Vo2MaxController extends GetxController {
 
   void closeSourceSheet() => sourceSheetOpen.value = false;
 
-  /// Reads the day's value and the hand note beside it. A note failure leaves
-  /// the note null and is logged; only the value decides the failed state.
   Future<void> load() async {
     final generation = ++_generation;
     final key = dayKey.value;
     status.value = LoadStatus.loading;
-    final notes = _readNotes(generation, key);
     try {
       final day = await _health.fetchVo2Max(key);
       if (generation != _generation) return;
@@ -140,21 +124,6 @@ class Vo2MaxController extends GetxController {
     } catch (_) {
       if (generation != _generation) return;
       status.value = LoadStatus.failed;
-    }
-    await notes;
-  }
-
-  Future<void> _readNotes(int generation, String key) async {
-    try {
-      final notes = await _notes.fetchDay(key);
-      if (generation != _generation || key != dayKey.value) return;
-      dayNotes.value = notes;
-    } catch (error) {
-      AppLogger.instance.log(
-        'VO2 max notes failed',
-        tag: 'health-metrics',
-        error: error,
-      );
     }
   }
 }

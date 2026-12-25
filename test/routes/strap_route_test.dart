@@ -51,7 +51,6 @@ void main() {
         sync: fixture.sync,
         health: fixture.health,
         auth: fixture.auth,
-        notes: fixture.notes,
         find: fixture.find,
         alarms: fixture.alarms,
         permissions: fixture.permissions,

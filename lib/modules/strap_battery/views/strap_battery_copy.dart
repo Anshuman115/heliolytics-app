@@ -16,7 +16,6 @@ abstract final class StrapBatteryCopy {
   static const String batteryCaps = 'BATTERY';
   static const String percent = '%';
   static const String dash = '\u2014';
-  static const String separator = ' \u00b7 ';
 
   static const String last14Days = 'LAST 14 DAYS';
   static const String levelAtDayEnd = 'Level at day end';

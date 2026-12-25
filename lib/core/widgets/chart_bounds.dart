@@ -59,7 +59,3 @@ const _padFraction = 0.08;
   return (bottom, top);
 }
 
-double chartXInterval(double maxX) {
-  if (maxX <= 0) return 1;
-  return (maxX / 4).clamp(1.0, double.infinity);
-}

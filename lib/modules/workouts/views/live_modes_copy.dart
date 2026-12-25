@@ -12,6 +12,7 @@ abstract final class LiveModesCopy {
 
   static const String strap = 'Strap';
   static const String strapAway = 'Strap away';
+  static const String fillsInLater = 'fills in later';
 
   static const String heartRate = 'HEART RATE';
   static const String timeCaption = 'TIME';

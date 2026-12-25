@@ -10,7 +10,6 @@ void main() {
   test('starts with the daily check on and nothing seen', () async {
     final storage = UpdateCheckStorage(await openMemorySettings());
 
-    expect(storage.daily.value, isTrue);
     expect(storage.lastCheckedAt.value, isNull);
     expect(storage.lastTriedAt, isNull);
     expect(storage.release.value, isNull);
@@ -26,7 +25,6 @@ void main() {
 
     final restarted = UpdateCheckStorage(await SettingsStore.open());
 
-    expect(restarted.daily.value, isFalse);
     expect(restarted.release.value!.version, '1.0.6');
     expect(restarted.release.value!.notes, ['Faster sync']);
     expect(restarted.lastCheckedAt.value!.isUtc, isTrue);

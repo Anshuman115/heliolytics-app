@@ -461,7 +461,6 @@ void main() {
     expect(controller.readiness, 78);
     expect(controller.rows, hasLength(1));
     expect(metrics.ranges, ['2026-11-24..2026-11-30']);
-    expect(notes.fetched, ['2026-11-30']);
     expect(normal.fetched, ['2026-11-30']);
   });
 
@@ -510,7 +509,6 @@ void main() {
     expect(controller.pageState, Vo2MaxPageState.ready);
     expect(controller.day?.value, 46.4);
     expect(healthMetrics.vo2Fetched, ['2026-11-30']);
-    expect(notes.fetched, ['2026-11-30']);
   });
 
   testWidgets('the distance route opens the page for the day in the query', (

@@ -116,7 +116,6 @@ void main() {
       const status = BackupStatus(job: null, folder: null);
 
       expect(status.hasFolder, isFalse);
-      expect(status.backedUp, isFalse);
       expect(status.needsFix, isTrue);
     });
 
@@ -127,7 +126,6 @@ void main() {
       );
 
       expect(status.lastRun!.ok, isTrue);
-      expect(status.backedUp, isTrue);
       expect(status.needsFix, isFalse);
     });
 
@@ -137,7 +135,6 @@ void main() {
         folder: 'Documents/Heliolytics',
       );
 
-      expect(status.backedUp, isFalse);
       expect(status.needsFix, isTrue);
     });
 
@@ -145,7 +142,6 @@ void main() {
       final status = BackupStatus(job: _job(), folder: 'Documents/Heliolytics');
 
       expect(status.lastRun, isNull);
-      expect(status.backedUp, isFalse);
       expect(status.needsFix, isFalse);
     });
   });

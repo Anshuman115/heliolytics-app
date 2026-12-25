@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/modules/health_metrics/controllers/time_to_recover_controller.dart';
 import 'package:heliolytics/modules/health_metrics/views/health_metrics_copy.dart';
 import 'package:heliolytics/modules/health_metrics/views/time_to_recover_copy.dart';
@@ -42,6 +43,20 @@ void main() {
 
   setUpAll(loadOpenPencilFonts);
   tearDown(resetGetx);
+
+  testWidgets('a note that answers after the window still shows', (
+    tester,
+  ) async {
+    final controller = await _pump(tester, RecoveryFixture.hoursLeft());
+
+    controller.dayNotes.value = const DayNotes(
+      dayKey: healthDayKey,
+      notes: {TimeToRecoverController.hoursLeftSlot: 'walks are fine'},
+    );
+    await tester.pump();
+
+    expect(find.text('walks are fine'), findsOneWidget);
+  });
 
   for (final mode in TdMode.values) {
     testWidgets('${mode.name}: the hours-left frame draws the window', (

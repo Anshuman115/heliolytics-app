@@ -59,7 +59,6 @@ class DayActivityRow {
     required this.timeText,
     required this.durationText,
     required this.sportType,
-    this.id,
     this.sportId,
     this.suggestion,
   });
@@ -69,7 +68,6 @@ class DayActivityRow {
   final String timeText;
   final String durationText;
   final int sportType;
-  final String? id;
   final String? sportId;
 
   /// The served suggestion whose opaque id is exactly this auto row's id.
@@ -559,7 +557,6 @@ class DayController extends GetxController {
         ),
         durationText: formatClockDuration(activity.durationSec),
         sportType: activity.sportType,
-        id: activity.id,
         sportId: activity.sportId,
         suggestion: activity.isAuto && activity.id != null
             ? suggestionsById[activity.id]

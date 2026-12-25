@@ -436,6 +436,8 @@ class _MinuteCard extends StatelessWidget {
                 points: summary?.chart ?? const [],
                 bandLow: controller.hrvBandLow,
                 bandHigh: controller.hrvBandHigh,
+                minX: 0,
+                maxX: trendDayLastMinute,
               ),
             ),
             _AxisRow(left: '00:00', middle: '$points pts', right: '23:59'),

@@ -43,9 +43,6 @@ class CheckInController extends GetxController {
     _dayKey = dayKey ?? todayDayKey(now: _now());
   }
 
-  /// The hand note slot the check-in frame carries; all its states share it.
-  static const String noteSlot = 'today.check-in';
-
   late String _dayKey;
 
   /// The IST day, which moves the card on at midnight.
@@ -56,9 +53,6 @@ class CheckInController extends GetxController {
   final ConnectivityState _connectivity;
   final CheckInPendingStorage _pending;
   final DateTime Function() _now;
-
-  /// The day the card answers for.
-  String get dayKey => _dayKey;
 
   final Rxn<CheckIn> checkIn = Rxn<CheckIn>();
 

@@ -94,7 +94,7 @@ void main() {
     when(() => notes.fetchDay(any())).thenAnswer(
       (_) async => const DayNotes(
         dayKey: todayKey,
-        notes: {'today.your-week': 'good week'},
+        notes: {'today.your-week.week-story-page': 'good week'},
       ),
     );
   });
@@ -219,8 +219,6 @@ void main() {
       days: [for (var i = 0; i < 7; i++) weekDay(i)],
       lastWeekSteps: null,
     );
-    expect(data.lastWeekSteps, isNull);
-    expect(data.stepsRatio, isNull);
     expect(data.state, YourWeekState.sevenDaysUpOnLastWeek);
   });
 
@@ -318,7 +316,6 @@ void main() {
       now: endOfWeek(),
     );
     expect(data.recordedDays, 6);
-    expect(data.goalDays, 6);
     expect(data.weekSteps, 68000);
     expect(data.stepsPerDay, 11333);
     expect(data.workoutsTotal, 4);
@@ -342,7 +339,6 @@ void main() {
       lastWeekSteps: 22270,
       now: istAt(12, 0, month: 12, day: 3),
     );
-    expect(data.stepsRatio, closeTo(1.0677, 0.001));
     expect(data.stepsChangePct, 7);
   });
 
@@ -377,14 +373,13 @@ void main() {
       lastWeekSteps: 50000,
       now: endOfWeek(),
     );
-    expect(data.stepsRatio, closeTo(1.12, 0.001));
     expect(data.stepsChangePct, 12);
     expect(data.state, YourWeekState.sevenDaysUpOnLastWeek);
   });
 
   test('the note comes from the server and a failure leaves it null', () async {
     final data = await loaded();
-    expect(data.note, 'good week');
+    expect(data.storyNote, 'good week');
     when(() => notes.fetchDay(any())).thenAnswer(
       (_) => Future<DayNotes>.error(
         const ApiException(
@@ -395,7 +390,7 @@ void main() {
     );
     final second = controller();
     await second.load();
-    expect(second.note, isNull);
+    expect(second.storyNote, isNull);
   });
 
   test('a failed refresh keeps the week that loaded', () async {

@@ -57,11 +57,6 @@ class RestoreTarget {
   /// The file name the sheet shows; null when unknown.
   String? get fileName => run?.fileName ?? file?.fileName;
 
-  /// The zip's size; null when the server or phone did not report one.
-  int? get sizeBytes => run?.sizeBytes ?? file?.sizeBytes;
-
-  /// The zip's table count; null for a picked file.
-  int? get tableCount => run?.tableCount;
 }
 
 /// You and settings, Backup: the daily copy, its folder, the 30-day history,
@@ -699,10 +694,6 @@ class BackupController extends GetxController {
 
   bool get hasCopies => savedCount > 0;
 
-  /// The header's main word follows the switch and the copy history; the view
-  /// picks the word, this only says which case it is.
-  bool get firstUse => !daily && !hasCopies;
-
   /// The copy just finished this session, until dismissed.
   bool get done => justCompleted.value;
 
@@ -777,8 +768,6 @@ class BackupController extends GetxController {
 
   DateTime? get lastCopyAt => lastCopy?.at;
 
-  DateTime? get lastRunAt => lastRun?.at;
-
   /// The clock the page reads, so the 30-day grid ends on today.
   DateTime get now => _now();
 
@@ -786,21 +775,15 @@ class BackupController extends GetxController {
 
   int get keepCopies => BackupSchedule.keepCopies;
 
-  Object? get startError => _startError.value;
-
   Object? get cancelError => _cancelError.value;
 
   Object? get statusError => _statusError.value;
 
   Object? get uploadError => _uploadError.value;
 
-  Object? get saveCopyError => _saveCopyError.value;
-
   Object? get scheduleError => _scheduleError.value;
 
   Object? get switchError => _switchError.value;
-
-  Object? get folderError => _folderError.value;
 
   /// The failed action the page's banner retries, in the order it shows.
   BackupFailedAction? get failedAction {

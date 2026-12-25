@@ -60,9 +60,6 @@ class StrapFirmware {
   bool get hasUpdate =>
       availableVersion != null && availableVersion != installedVersion;
 
-  /// True when the install stopped with a failure the screen reports.
-  bool get isFailed => error != null;
-
   factory StrapFirmware.fromJson(Map<String, dynamic> json) =>
       _$StrapFirmwareFromJson(json);
 

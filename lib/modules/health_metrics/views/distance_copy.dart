@@ -19,8 +19,6 @@ abstract final class DistanceCopy {
   static String captionFor(bool isToday, String dayLabel) =>
       isToday ? '$label \u00b7 $todayLabel' : '$label \u00b7 $dayLabel';
 
-  static const String caption = '$label \u00b7 $todayLabel';
-
   static String savedCaption(String clock) => 'DISTANCE \u00b7 $atLabel $clock';
 
   static const String chipRouteStrap = 'Route + strap';

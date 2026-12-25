@@ -1,10 +1,13 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:math' as math;
+
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/chart_bounds.dart';
 import 'package:heliolytics/core/widgets/td_big_number.dart';
 import 'package:heliolytics/core/widgets/components/td_card.dart';
 import 'package:heliolytics/core/widgets/components/td_dot.dart';
@@ -13,6 +16,9 @@ import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/trend_bands.dart';
 import 'package:heliolytics/modules/trends/views/trends_copy.dart';
 import 'package:heliolytics/data/models/trend_metric_summaries.dart';
+
+/// The x of 23:59 on a chart of the day's minutes.
+const double trendDayLastMinute = 1439;
 
 /// The hero at the top of a metric frame: a caption, an optional Today chip,
 /// the display number and its fixed unit.
@@ -496,15 +502,21 @@ class TrendLineChart extends StatelessWidget {
     this.bandHigh,
     this.minY,
     this.maxY,
+    this.minX,
+    this.maxX,
   });
 
   final List<TrendChartPoint> points;
   final double? bandLow;
   final double? bandHigh;
 
-  /// A fixed y domain, used when the OpenPencil chart keeps headroom around the band.
+  /// The y frame OpenPencil draws. It grows on the side a value crosses.
   final double? minY;
   final double? maxY;
+
+  /// The x span, when the axis labels name one wider than the points.
+  final double? minX;
+  final double? maxX;
 
   @override
   Widget build(BuildContext context) {
@@ -524,8 +536,17 @@ class TrendLineChart extends StatelessWidget {
     if (high != null && high > highY) highY = high;
     final span = highY - lowY;
     final pad = span == 0 ? (highY.abs() * 0.1 + 1) : span * 0.14;
-    final minX = points.first.x;
-    final maxX = points.last.x;
+    final (bottom, top) = minY == null || maxY == null
+        ? (lowY - pad, highY + pad)
+        : chartLineBounds(
+            values,
+            bandLow: low,
+            bandHigh: high,
+            minY: minY,
+            maxY: maxY,
+          );
+    final left = minX ?? points.first.x;
+    final right = maxX ?? points.last.x;
 
     final segments = <List<TrendChartPoint>>[];
     var current = <TrendChartPoint>[];
@@ -551,10 +572,10 @@ class TrendLineChart extends StatelessWidget {
     final last = measured.last;
     return LineChart(
       LineChartData(
-        minX: minX,
-        maxX: maxX == minX ? minX + 1 : maxX,
-        minY: minY ?? lowY - pad,
-        maxY: maxY ?? highY + pad,
+        minX: left,
+        maxX: right == left ? left + 1 : right,
+        minY: bottom,
+        maxY: top,
         titlesData: const FlTitlesData(show: false),
         gridData: const FlGridData(show: false),
         borderData: FlBorderData(show: false),
@@ -574,7 +595,15 @@ class TrendLineChart extends StatelessWidget {
               isCurved: false,
               color: td.ink,
               barWidth: 2,
-              dotData: const FlDotData(show: false),
+              dotData: FlDotData(
+                show: segment.length == 1,
+                getDotPainter: (spot, percent, barData, index) =>
+                    FlDotCirclePainter(
+                      radius: 1.5,
+                      color: td.ink,
+                      strokeWidth: 0,
+                    ),
+              ),
               belowBarData: BarAreaData(show: false),
             ),
           LineChartBarData(
@@ -610,8 +639,8 @@ class TrendBarChart extends StatelessWidget {
   /// The space between two bars.
   final double gap;
 
-  /// A fixed domain top, for the frames whose OpenPencil bars share one scale across
-  /// periods. Null lets the tallest bar set the domain.
+  /// The domain top, for the frames whose OpenPencil bars share one scale across
+  /// periods; a taller bar raises it. Null lets the tallest bar set the domain.
   final double? maxY;
 
   /// The OpenPencil's tallest bar fills 95 of the 112 px chart, so the bar domain
@@ -623,7 +652,10 @@ class TrendBarChart extends StatelessWidget {
     if (values.isEmpty) return const SizedBox.shrink();
     final drawn = [for (final value in values) value ?? 0.0];
     final tallest = drawn.fold(0.0, (a, b) => b > a ? b : a);
-    final domain = maxY ?? (tallest == 0 ? 1.0 : tallest / _filledShare);
+    final fixed = maxY;
+    final domain = fixed != null
+        ? math.max(fixed, tallest)
+        : (tallest == 0 ? 1.0 : tallest / _filledShare);
     return LayoutBuilder(
       builder: (context, constraints) {
         final width =

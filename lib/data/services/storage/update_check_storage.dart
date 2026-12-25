@@ -23,9 +23,6 @@ class UpdateCheckStorage extends GetxService {
   final Rxn<DateTime> _lastCheckedAt;
   final Rxn<AppRelease> _release;
 
-  /// The switch as stored (on until turned off), reactive for the view.
-  RxBool get daily => _daily;
-
   /// When a check last answered, in UTC.
   Rxn<DateTime> get lastCheckedAt => _lastCheckedAt;
 

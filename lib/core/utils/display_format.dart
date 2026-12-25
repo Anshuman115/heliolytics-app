@@ -26,10 +26,6 @@ int displayWeekStartDay() =>
 String formatWallClock(DateTime wall, {bool padHour = true}) =>
     formatClock(wall, hour24: displayHour24(), padHour: padHour);
 
-/// The profile height in the chosen units.
-String displayHeight(double? cm) =>
-    formatHeight(cm, imperial: displayImperial());
-
 /// A distance in metres in the chosen units, one decimal: `4.2 km`.
 String displayDistance(double? metres) =>
     formatDistance(metres, imperial: displayImperial());

@@ -431,7 +431,6 @@ void main() {
       expect(find.text('STEPS'), findsOneWidget);
       expect(find.text('6,120'), findsOneWidget);
       expect(find.text('CLIMB'), findsOneWidget);
-      expect(find.text('negative split'), findsOneWidget);
       expect(find.text('Done'), findsOneWidget);
       expect(find.text('Discard copy'), findsOneWidget);
       expect(find.text('Delete workout'), findsNothing);
@@ -539,8 +538,8 @@ void main() {
       WorkoutSummaryScene(
         WorkoutSummaryHarness(
           notes: const {
-            'day-details.activity.$workoutSummaryId': 'legs felt heavy',
-            'day-details.activity.act_other': 'another workout',
+            'workouts.summary.$workoutSummaryId': 'legs felt heavy',
+            'workouts.summary.act_other': 'another workout',
           },
         ),
       ),

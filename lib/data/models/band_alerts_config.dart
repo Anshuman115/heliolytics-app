@@ -27,8 +27,6 @@ class BandAlertsConfig {
 
   bool get hasForwardingTarget => allowedPackages.isNotEmpty || callsOnly;
 
-  bool get canSelectCallsOnly => forwardCalls && allowedPackages.isEmpty;
-
   bool needsNotificationListener() => allowedPackages.isNotEmpty;
 
   bool needsPhonePermission() => forwardCalls;

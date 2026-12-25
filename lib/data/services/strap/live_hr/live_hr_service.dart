@@ -39,9 +39,8 @@ enum LiveHrPhase {
 
 class LiveHrSample {
   final int bpm;
-  final DateTime at;
 
-  const LiveHrSample({required this.bpm, required this.at});
+  const LiveHrSample({required this.bpm});
 }
 
 class LiveHrState {
@@ -192,7 +191,7 @@ class LiveHrService extends GetxService {
     final at = _now();
     final next = [
       ...state.value.recentSamples,
-      LiveHrSample(bpm: bpm, at: at),
+      LiveHrSample(bpm: bpm),
     ];
     if (next.length > liveHrSampleBufferMax) {
       next.removeRange(0, next.length - liveHrSampleBufferMax);

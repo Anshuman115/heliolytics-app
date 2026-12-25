@@ -121,10 +121,6 @@ abstract final class TrendsCopy {
   static String dayCaption(String label, TrendsController controller) =>
       '$label · ${dayName(controller)}';
 
-  static String points(int count) => '$count pts';
-
-  static const String dayStart = '00:00';
-  static const String dayEnd = '23:59';
 
   static String trendCaption(
     String label,

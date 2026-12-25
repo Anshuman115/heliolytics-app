@@ -87,7 +87,6 @@ void main() {
     expect(controller.events, 47);
     expect(controller.perHour, 7.8);
     expect(controller.zone, NormalZone.high);
-    expect(controller.nightsAboveBand, 1);
     expect(controller.note, 'just one night');
   });
 
@@ -105,7 +104,6 @@ void main() {
       ],
     );
 
-    expect(controller.nightsAboveBand, 2);
     expect(controller.pageState, BreathingPageState.aboveBand);
   });
 

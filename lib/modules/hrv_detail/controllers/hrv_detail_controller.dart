@@ -231,11 +231,6 @@ class HrvDetailController extends GetxController {
     ];
   }
 
-  /// The dot each strip day draws, oldest first.
-  List<ReadinessBand?> get stripBands => [
-    for (final key in stripDayKeys) _stripBands[key],
-  ];
-
   /// The dot one strip day draws, or null when the day has no reading.
   ReadinessBand? stripBand(String dayKey) => _stripBands[dayKey];
 
@@ -291,9 +286,6 @@ class HrvDetailController extends GetxController {
   /// The axis end: the night's wake time, or the last sample.
   DateTime? get chartTo => _chartTo ?? (_chart.isEmpty ? null : _chart.last.at);
 
-  /// The five minute buckets the scrub reads, oldest first.
-  List<HrvScrubBucket> get scrubBuckets => _buckets;
-
   /// True while the line is being scrubbed.
   bool get scrubbing => scrubIndex.value != null;
 
@@ -323,12 +315,6 @@ class HrvDetailController extends GetxController {
     if (scrubAtEnd.value) return _chart.isEmpty ? null : _chart.last.value;
     return scrubBucket?.average;
   }
-
-  /// The band chip for the day's own reading.
-  HrvBand? get heroBand => bandFor(hrvMs);
-
-  /// The band chip for the scrub value.
-  HrvBand? get scrubBand => bandFor(scrubValue);
 
   /// The band chip for the value the hero draws.
   HrvBand? get band => bandFor(readingValue);

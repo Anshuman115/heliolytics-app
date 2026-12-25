@@ -21,9 +21,6 @@ abstract final class TodayCheckInCopy {
     (5, 'Great'),
   ];
 
-  static String scaleLabel(int score) =>
-      scale.firstWhere((entry) => entry.$1 == score).$2;
-
   /// `06:55` on the IST wall clock.
   static String clock(DateTime instant) =>
       formatWallClock(istWallClock(instant));

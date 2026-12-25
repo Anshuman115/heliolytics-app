@@ -160,11 +160,6 @@ class BreathingController extends GetxController {
     return result;
   }
 
-  /// How many of the chart's seven nights sit above the band. OpenPencil has copy
-  /// for exactly one night and for a run of two or more.
-  int get nightsAboveBand =>
-      bars.where((bar) => bar.zone == NormalZone.high).length;
-
   /// True when the phone reports no network; the failed notice reads it to
   /// pick its line.
   bool get phoneOffline => _connectivity.offline.value;

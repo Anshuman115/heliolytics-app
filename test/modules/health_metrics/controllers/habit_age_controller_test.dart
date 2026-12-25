@@ -28,7 +28,6 @@ void main() {
 
     expect(controller.pageState, HabitAgePageState.estimate);
     expect(controller.habitAge.value?.age, 31);
-    expect(controller.note, 'an estimate, not a verdict');
     verify(() => fixture.health.fetchHabitAge(healthDayKey)).called(2);
   });
 
@@ -82,13 +81,6 @@ void main() {
     expect(controller.savedCopyClock, '09:02');
   });
 
-  test('a failed note read leaves the note empty', () async {
-    final controller = await _load(HabitAgeFixture.notesFail());
-
-    expect(controller.pageState, HabitAgePageState.estimate);
-    expect(controller.note, isNull);
-  });
-
   test('the info sheet opens and closes without leaving the page', () async {
     final controller = await _load(HabitAgeFixture.estimate());
 
@@ -113,7 +105,6 @@ void main() {
       controller = HabitAgeController(
         dayKey: healthDayKey,
         healthMetrics: fixture.health,
-        notes: fixture.notes,
         connectivity: fixture.connectivity,
       );
       var calls = 0;
@@ -121,9 +112,6 @@ void main() {
         calls += 1;
         return calls == 1 ? old.future : fresh.future;
       });
-      when(() => fixture.notes.fetchDay(any())).thenAnswer(
-        (_) async => healthNotes(null, slot: HabitAgeController.noteSlot),
-      );
     });
 
     test('is dropped when a newer read started', () async {

@@ -58,7 +58,7 @@ class RecoveryTrendView extends StatelessWidget {
       spacing: TdSize.sp10,
       children: [
         _dayHero(context, day),
-        if (day.readiness != null)
+        if (day.readiness != null && controller.isToday)
           const TdHandNote('you today', size: TdHandNoteSize.h3),
         if (day.strapReadiness case final strap?)
           StrapPartsCard(readiness: strap),
@@ -145,41 +145,42 @@ class RecoveryTrendView extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             _caption(context, _averageCaption(period)),
-            Container(
-              height: TdSize.sp24 + TdSize.sp1,
-              padding: const EdgeInsets.symmetric(
-                vertical: TdSize.sp5,
-                horizontal: TdSize.sp9,
-              ),
-              decoration: BoxDecoration(
-                color: td.ink,
-                borderRadius: BorderRadius.circular(TdSize.rPill),
-              ),
-              child: Row(
-                spacing: TdSize.sp4,
-                children: [
-                  Text(
-                    'TODAY',
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsTiny,
-                      fontWeight: TdWeight.fwRegular,
-                      color: td.mut,
-                      letterSpacing: 1,
+            if (controller.isToday)
+              Container(
+                height: TdSize.sp24 + TdSize.sp1,
+                padding: const EdgeInsets.symmetric(
+                  vertical: TdSize.sp5,
+                  horizontal: TdSize.sp9,
+                ),
+                decoration: BoxDecoration(
+                  color: td.ink,
+                  borderRadius: BorderRadius.circular(TdSize.rPill),
+                ),
+                child: Row(
+                  spacing: TdSize.sp4,
+                  children: [
+                    Text(
+                      'TODAY',
+                      style: TextStyle(
+                        fontFamily: TdFont.fontSans,
+                        fontSize: TdSize.fsTiny,
+                        fontWeight: TdWeight.fwRegular,
+                        color: td.mut,
+                        letterSpacing: 1,
+                      ),
                     ),
-                  ),
-                  Text(
-                    controller.recoveryTodayValueText,
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsSm,
-                      fontWeight: TdWeight.fwBold,
-                      color: td.card,
+                    Text(
+                      controller.recoveryTodayValueText,
+                      style: TextStyle(
+                        fontFamily: TdFont.fontSans,
+                        fontSize: TdSize.fsSm,
+                        fontWeight: TdWeight.fwBold,
+                        color: td.card,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
           ],
         ),
         Row(
@@ -451,7 +452,8 @@ class RecoveryTrendView extends StatelessWidget {
 
   String _baselineTodayText() {
     final value = controller.recoveryValueText;
-    return value == '—' ? value : '$value today';
+    if (value == '—') return value;
+    return controller.isToday ? '$value today' : '$value this day';
   }
 
   double _chartHeight(TrendPeriod period) => switch (period) {

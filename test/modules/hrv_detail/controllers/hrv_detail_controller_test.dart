@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/data/models/day_metric.dart';
-import 'package:heliolytics/data/models/readiness_components.dart';
 import 'package:heliolytics/data/models/trend_summaries.dart';
 import 'package:heliolytics/modules/hrv_detail/controllers/hrv_detail_controller.dart';
 
@@ -54,7 +53,6 @@ void main() {
       final controller = fixture.put();
       await controller.load();
       expect(controller.pageState, HrvDetailPageState.noReading);
-      expect(controller.heroBand, isNull);
     });
 
     test('a failed strip read keeps the loaded page', () async {
@@ -62,7 +60,6 @@ void main() {
       final controller = fixture.put();
       await controller.load();
       expect(controller.pageState, HrvDetailPageState.loaded);
-      expect(controller.stripBands, everyElement(isNull));
     });
 
     test('an unserved your-normal route still loads the page', () async {
@@ -186,15 +183,6 @@ void main() {
         '2026-11-29',
         '2026-11-30',
       ]);
-      expect(controller.stripBands, [
-        ReadinessBand.fair,
-        ReadinessBand.good,
-        ReadinessBand.low,
-        ReadinessBand.fair,
-        ReadinessBand.good,
-        ReadinessBand.good,
-        null,
-      ]);
     });
 
     test('selecting a strip day reloads it and keeps the strip', () async {
@@ -226,7 +214,6 @@ void main() {
       expect(controller.scrubbing, isTrue);
       expect(controller.scrubValue, 55);
       expect(controller.scrubAt, istAt(23, 6, day: 29));
-      expect(controller.scrubBand, HrvBand.normal);
     });
 
     test('moveScrub follows the finger to another bucket', () async {

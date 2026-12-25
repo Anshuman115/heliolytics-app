@@ -15,6 +15,8 @@ abstract final class HabitAgeCopy {
   static const String estimateLine =
       'An estimate from your habits. Not a medical or biological age.';
   static const String savedCopyNote = 'saved copy';
+  static const String estimateNote = 'an estimate, not a verdict';
+  static const String learningNote = 'learning you';
   static const String buildingChip = 'Your age for now';
   static const String notEnoughDataChip = 'Not enough data';
   static const String needsProfileChip = 'Needs a profile';

@@ -26,18 +26,11 @@ StrapAlarm _alarm(int index, int hour, {bool on = true}) => StrapAlarm(
 );
 
 void main() {
-  test('nothing is chosen at first', () async {
-    final settings = WakeBuzzStorage(await openMemorySettings());
-
-    expect(settings.alarmIndex.value, isNull);
-  });
-
   test('the chosen alarm is stored and read back after a restart', () async {
     final store = await openMemorySettings();
     await WakeBuzzStorage(store).setAlarmIndex(3);
 
     expect(store.getInt(WakeBuzzStorage.alarmIndexKey), 3);
-    expect(WakeBuzzStorage(store).alarmIndex.value, 3);
   });
 
   test('with no choice the first alarm that is on is named', () async {

@@ -17,9 +17,6 @@ class WakeBuzzStorage extends GetxService {
 
   final RxnInt _alarmIndex;
 
-  /// The chosen alarm's strap slot, reactive for the page that draws it.
-  RxnInt get alarmIndex => _alarmIndex;
-
   /// The alarm the page is about in [read]: the one the user picked, else the
   /// first on the strap that is on, else the first. Null when nothing has
   /// been read or the strap holds no alarm.

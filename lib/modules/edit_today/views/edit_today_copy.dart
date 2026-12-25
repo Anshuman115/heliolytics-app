@@ -20,9 +20,6 @@ abstract final class EditTodayCopy {
   static const String twoPinned = 'Two pinned. Unpin one.';
   static const String recovery = 'Recovery';
 
-  static const String allHidden = 'All hidden';
-  static const String onlyRecoveryShows = 'Only Recovery shows.';
-  static const String showCards = 'Show cards';
   static const String justTheNumber = 'just the number';
   static const String edit = 'Edit';
   static const String todaySaved = 'Today saved';

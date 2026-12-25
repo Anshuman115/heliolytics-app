@@ -80,7 +80,7 @@ class Spo2TrendView extends StatelessWidget {
       children: [
         TrendHero(
           caption: _averageCaption(controller.period.value),
-          todayValue: controller.spo2RangeTodayText,
+          todayValue: controller.isToday ? controller.spo2RangeTodayText : null,
           value: controller.spo2RangeAverageText,
           unit: '%',
         ),

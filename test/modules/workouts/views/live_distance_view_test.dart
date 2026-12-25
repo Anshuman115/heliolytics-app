@@ -70,7 +70,6 @@ void main() {
     expect(find.text('24:36'), findsOneWidget);
     expect(find.text('Route'), findsOneWidget);
     expect(find.text('GPS from your phone'), findsOneWidget);
-    expect(find.text('smooth'), findsOneWidget);
     expect(find.text('Pause'), findsOneWidget);
     expect(find.text('Stop'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -227,7 +226,6 @@ void main() {
     expect(find.text('Looks like you stopped'), findsOneWidget);
     expect(find.text('STILL FOR'), findsOneWidget);
     expect(find.text('8:02'), findsOneWidget);
-    expect(find.text('near resting heart rate'), findsOneWidget);
     expect(find.text('End at 07:46'), findsOneWidget);
     expect(
       DefaultTextStyle.of(

@@ -891,16 +891,10 @@ List<FloorsHour> _floorHours(Map<int, int> values) => [
 
 /// Builds the Floors data for one OpenPencil state over mock services.
 class FloorsFixture {
-  FloorsFixture._({
-    this.day,
-    this.note,
-    this.failing = false,
-    this.pending = false,
-    this.notesFail = false,
-  });
+  FloorsFixture._({this.day, this.failing = false, this.pending = false});
 
   /// 12 against the goal of 10, met at 09:42 and recorded to 15:10.
-  factory FloorsFixture.loaded({String? note}) => FloorsFixture._(
+  factory FloorsFixture.loaded() => FloorsFixture._(
     day: FloorsDay(
       dayKey: healthDayKey,
       total: 12,
@@ -910,11 +904,10 @@ class FloorsFixture {
       hourly: _floorHours({6: 1, 7: 3, 8: 2, 9: 1, 12: 1, 17: 2, 18: 1, 19: 1}),
       totals30: _floorTotals30(12),
     ),
-    note: note,
   );
 
   /// A recorded day with no floors.
-  factory FloorsFixture.flatDay({String? note = 'flat day'}) => FloorsFixture._(
+  factory FloorsFixture.flatDay() => FloorsFixture._(
     day: FloorsDay(
       dayKey: healthDayKey,
       total: 0,
@@ -923,46 +916,26 @@ class FloorsFixture {
       hourly: _floorHours({}),
       totals30: _floorTotals30(0, todayBand: 'low'),
     ),
-    note: note,
   );
 
   /// The strap has never supplied floors.
   factory FloorsFixture.neverCounted() =>
       FloorsFixture._(day: const FloorsDay(dayKey: healthDayKey));
 
-  factory FloorsFixture.failed({String? note = 'cloud is quiet'}) =>
-      FloorsFixture._(failing: true, note: note);
+  factory FloorsFixture.failed() => FloorsFixture._(failing: true);
 
   factory FloorsFixture.loading() => FloorsFixture._(pending: true);
 
-  /// A failed note read on an otherwise loaded day.
-  factory FloorsFixture.notesFail() {
-    final fixture = FloorsFixture.loaded();
-    return FloorsFixture._(day: fixture.day, notesFail: true);
-  }
-
   final FloorsDay? day;
-  final String? note;
   final bool failing;
   final bool pending;
-  final bool notesFail;
 
   /// The day every Floors frame draws.
   String get dayKey => healthDayKey;
 
   final MockHealthMetricsService health = MockHealthMetricsService();
-  final MockNotesService notes = MockNotesService();
 
   FloorsController put() {
-    when(() => notes.fetchDay(any())).thenAnswer((_) async {
-      if (notesFail) {
-        throw const ApiException(
-          type: ApiFailureType.serverError,
-          path: '/api/notes',
-        );
-      }
-      return healthNotes(note, slot: FloorsController.noteSlot);
-    });
     if (pending) {
       when(
         () => health.fetchFloors(dayKey),
@@ -980,7 +953,6 @@ class FloorsFixture {
     final controller = FloorsController(
       dayKey: dayKey,
       health: health,
-      notes: notes,
     );
     Get.put(controller);
     return controller;
@@ -1638,30 +1610,24 @@ class BreathingFixture {
 class HabitAgeFixture {
   HabitAgeFixture._({
     this.week,
-    this.note,
     this.failing = false,
     this.pending = false,
     this.offlineAt,
-    this.notesFail = false,
   });
 
   /// 31, likely 27 to 35, with all six habits.
-  factory HabitAgeFixture.estimate({
-    String? note = 'an estimate, not a verdict',
-    HabitAgeWeek? week,
-  }) => HabitAgeFixture._(week: week ?? healthHabitAge(), note: note);
+  factory HabitAgeFixture.estimate({HabitAgeWeek? week}) =>
+      HabitAgeFixture._(week: week ?? healthHabitAge());
 
   /// Withheld for [reason], with [have] of [need] for the counted ones.
   factory HabitAgeFixture.withheld(
     HabitAgeWithheldReason reason, {
     int? have,
     int? need,
-    String? note,
   }) => HabitAgeFixture._(
     week: healthHabitAge(
       withheld: HabitAgeWithheld(reason: reason, have: have, need: need),
     ),
-    note: note,
   );
 
   factory HabitAgeFixture.failed() => HabitAgeFixture._(failing: true);
@@ -1672,32 +1638,16 @@ class HabitAgeFixture {
   factory HabitAgeFixture.offline() =>
       HabitAgeFixture._(week: healthHabitAge(), offlineAt: healthIst(9, 2));
 
-  /// A failed note read on an otherwise loaded week.
-  factory HabitAgeFixture.notesFail() =>
-      HabitAgeFixture._(week: healthHabitAge(), notesFail: true);
-
   final HabitAgeWeek? week;
   final String dayKey = healthDayKey;
-  final String? note;
   final bool failing;
   final bool pending;
   final DateTime? offlineAt;
-  final bool notesFail;
 
   final MockHealthMetricsService health = MockHealthMetricsService();
-  final MockNotesService notes = MockNotesService();
   final ConnectivityState connectivity = ConnectivityState();
 
   HabitAgeController put() {
-    when(() => notes.fetchDay(any())).thenAnswer((_) async {
-      if (notesFail) {
-        throw const ApiException(
-          type: ApiFailureType.serverError,
-          path: '/api/notes',
-        );
-      }
-      return healthNotes(note, slot: HabitAgeController.noteSlot);
-    });
     if (pending) {
       when(
         () => health.fetchHabitAge(any()),
@@ -1717,7 +1667,6 @@ class HabitAgeFixture {
     final controller = HabitAgeController(
       dayKey: dayKey,
       healthMetrics: health,
-      notes: notes,
       connectivity: connectivity,
     );
     Get.put(controller);
@@ -1885,29 +1834,24 @@ YourNormal healthYourNormal() => const YourNormal(
 class RecoveryContributorsFixture {
   RecoveryContributorsFixture._({
     this.days = const [],
-    this.note,
     this.failing = false,
     this.pending = false,
     this.offlineAt,
-    this.notesFail = false,
     this.normalFails = false,
   });
 
   /// Nine of nine, 78 Push, 52 ms HRV helping.
-  factory RecoveryContributorsFixture.nine({
-    String? note = "yesterday's Load weighed in",
-  }) => RecoveryContributorsFixture._(days: recoveryDays(), note: note);
+  factory RecoveryContributorsFixture.nine() =>
+      RecoveryContributorsFixture._(days: recoveryDays());
 
   /// Six of nine: skin temp and blood oxygen have no reading, Load is still
   /// learning its baseline.
-  factory RecoveryContributorsFixture.someMissing({
-    String? note = "scored from what's there",
-  }) => RecoveryContributorsFixture._(
+  factory RecoveryContributorsFixture.someMissing() =>
+      RecoveryContributorsFixture._(
     days: recoveryDays(
       contributors: openPencilContributors(someMissing: true),
       skinDeviations: const [0.0, 0.2, -0.1, 0.1, 0.3, 0.0, null],
     ),
-    note: note,
   );
 
   /// Nine readings whose skin temperature deviations are [deviations], oldest
@@ -1933,17 +1877,11 @@ class RecoveryContributorsFixture {
 
   /// The saved copy from 09:02, with the frame's 78.
   factory RecoveryContributorsFixture.offline() {
-    final fixture = RecoveryContributorsFixture.nine(note: null);
+    final fixture = RecoveryContributorsFixture.nine();
     return RecoveryContributorsFixture._(
       days: fixture.days,
       offlineAt: healthIst(9, 2),
     );
-  }
-
-  /// A failed note read on an otherwise loaded day.
-  factory RecoveryContributorsFixture.notesFail() {
-    final fixture = RecoveryContributorsFixture.nine(note: null);
-    return RecoveryContributorsFixture._(days: fixture.days, notesFail: true);
   }
 
   /// A failed usual-band read on an otherwise loaded day.
@@ -1953,28 +1891,16 @@ class RecoveryContributorsFixture {
   }
 
   final List<DayMetric> days;
-  final String? note;
   final bool failing;
   final bool pending;
   final DateTime? offlineAt;
-  final bool notesFail;
   final bool normalFails;
 
   final MockDailyMetricsService metrics = MockDailyMetricsService();
   final MockYourNormalService normal = MockYourNormalService();
-  final MockNotesService notes = MockNotesService();
   final ConnectivityState connectivity = ConnectivityState();
 
   RecoveryContributorsController put() {
-    when(() => notes.fetchDay(any())).thenAnswer((_) async {
-      if (notesFail) {
-        throw const ApiException(
-          type: ApiFailureType.serverError,
-          path: '/api/notes',
-        );
-      }
-      return healthNotes(note, slot: RecoveryContributorsController.noteSlot);
-    });
     if (pending) {
       when(
         () => metrics.fetchRange(
@@ -2017,7 +1943,6 @@ class RecoveryContributorsFixture {
       dayKey: healthDayKey,
       metrics: metrics,
       normal: normal,
-      notes: notes,
       connectivity: connectivity,
     );
     Get.put(controller);
@@ -2143,17 +2068,14 @@ class NightVitalsFixture {
 class Vo2MaxFixture {
   Vo2MaxFixture._({
     this.day,
-    this.note,
     this.failing = false,
     this.pending = false,
     this.offlineAt,
-    this.notesFail = false,
     this.withSheet = false,
   });
 
   /// 46.4 from the newest run, with the scale, four workouts and the strip.
-  factory Vo2MaxFixture.value({String? note = 'good for your age'}) =>
-      Vo2MaxFixture._(day: healthVo2Max(), note: note);
+  factory Vo2MaxFixture.value() => Vo2MaxFixture._(day: healthVo2Max());
 
   /// The headline from [source].
   factory Vo2MaxFixture.from(Vo2MaxOrigin? source) =>
@@ -2200,33 +2122,17 @@ class Vo2MaxFixture {
   factory Vo2MaxFixture.offline() =>
       Vo2MaxFixture._(day: healthVo2Max(), offlineAt: healthIst(9, 40));
 
-  /// A failed note read on an otherwise loaded day.
-  factory Vo2MaxFixture.notesFail() =>
-      Vo2MaxFixture._(day: healthVo2Max(), notesFail: true);
-
   final Vo2MaxDay? day;
-  final String? note;
   final bool failing;
   final bool pending;
   final DateTime? offlineAt;
-  final bool notesFail;
   final bool withSheet;
   final String dayKey = healthDayKey;
 
   final MockHealthMetricsService health = MockHealthMetricsService();
-  final MockNotesService notes = MockNotesService();
   final ConnectivityState connectivity = ConnectivityState();
 
   Vo2MaxController create() {
-    when(() => notes.fetchDay(any())).thenAnswer((_) async {
-      if (notesFail) {
-        throw const ApiException(
-          type: ApiFailureType.serverError,
-          path: '/api/notes',
-        );
-      }
-      return healthNotes(note, slot: Vo2MaxController.noteSlot);
-    });
     if (pending) {
       when(
         () => health.fetchVo2Max(dayKey),
@@ -2246,7 +2152,6 @@ class Vo2MaxFixture {
     final controller = Vo2MaxController(
       dayKey: dayKey,
       healthMetrics: health,
-      notes: notes,
       connectivity: connectivity,
     );
     if (withSheet) controller.sourceSheetOpen.value = true;
@@ -2631,39 +2536,31 @@ DateTime healthCompareNow() => healthIst(12, 0);
 class CompareFixture {
   CompareFixture._({
     this.series,
-    this.note,
-    this.noteSlot,
     this.metricA = CompareController.defaultMetricA,
     this.metricB = CompareController.defaultMetricB,
     this.failing = false,
     this.pending = false,
     this.offlineAt,
-    this.notesFail = false,
     this.dailyFails = false,
     this.now = healthCompareNow,
   });
 
   /// The chart with 23 of 30 days moved together.
   factory CompareFixture.overlaid({
-    String? note = 'often move together',
+    int sharedDays = 30,
     String metricA = CompareController.defaultMetricA,
     DateTime Function()? now,
   }) => CompareFixture._(
-    series: openPencilCompareSeries(),
+    series: openPencilCompareSeries(sharedDays: sharedDays),
     metricA: metricA,
-    note: note,
-    noteSlot: CompareController.overlaidSlot,
     now: now ?? healthCompareNow,
   );
 
   /// HRV against VO2 max with no shared day.
-  factory CompareFixture.noOverlap({String? note = 'VO2 needs a workout'}) =>
-      CompareFixture._(
-        series: openPencilCompareSeries(sharedDays: 0),
-        metricB: 'vo2max',
-        note: note,
-        noteSlot: CompareController.noOverlapSlot,
-      );
+  factory CompareFixture.noOverlap() => CompareFixture._(
+    series: openPencilCompareSeries(sharedDays: 0),
+    metricB: 'vo2max',
+  );
 
   /// HRV against Recovery time: a some link, 9 of 30 together and the
   /// no-workout days mixed.
@@ -2672,8 +2569,6 @@ class CompareFixture {
   }) => CompareFixture._(
     series: openPencilCompareRecoverySeries(),
     metricB: metricB,
-    note: 'sometimes together',
-    noteSlot: CompareController.overlaidSlot,
   );
 
   factory CompareFixture.failed() => CompareFixture._(failing: true);
@@ -2686,45 +2581,25 @@ class CompareFixture {
     offlineAt: healthIst(9, 40),
   );
 
-  /// A failed note read on an otherwise loaded chart.
-  factory CompareFixture.notesFail() =>
-      CompareFixture._(series: openPencilCompareSeries(), notesFail: true);
-
   /// A failed day read, which hides the four day-metric picker rows.
   factory CompareFixture.pickerDayFails() =>
       CompareFixture._(series: openPencilCompareSeries(), dailyFails: true);
 
   final CompareSeries? series;
-  final String? note;
-  final String? noteSlot;
   final String metricA;
   final String metricB;
   final bool failing;
   final bool pending;
   final DateTime? offlineAt;
-  final bool notesFail;
   final bool dailyFails;
   final DateTime Function() now;
 
   final MockMetricSeriesService metricSeries = MockMetricSeriesService();
   final MockDailyMetricsService daily = MockDailyMetricsService();
   final MockHealthMetricsService health = MockHealthMetricsService();
-  final MockNotesService notes = MockNotesService();
   final ConnectivityState connectivity = ConnectivityState();
 
   CompareController put() {
-    when(() => notes.fetchDay(any())).thenAnswer((_) async {
-      if (notesFail) {
-        throw const ApiException(
-          type: ApiFailureType.serverError,
-          path: '/api/notes',
-        );
-      }
-      return healthNotes(
-        note,
-        slot: noteSlot ?? CompareController.overlaidSlot,
-      );
-    });
     final pair = when(
       () => metricSeries.fetchCompare(
         metricA: any(named: 'metricA'),
@@ -2777,7 +2652,6 @@ class CompareFixture {
       metricSeries: metricSeries,
       daily: daily,
       healthMetrics: health,
-      notes: notes,
       connectivity: connectivity,
       now: now,
     );

@@ -167,7 +167,7 @@ class RhrTrendView extends StatelessWidget {
       children: [
         TrendHero(
           caption: _averageCaption(controller.period.value),
-          todayValue: controller.rhrRangeTodayText,
+          todayValue: controller.isToday ? controller.rhrRangeTodayText : null,
           value: controller.rhrRangeAverageText,
           unit: 'bpm',
         ),

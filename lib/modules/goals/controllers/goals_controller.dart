@@ -148,9 +148,6 @@ class GoalsController extends GetxController {
     return suggested != null && suggested != value(kind);
   }
 
-  /// True when any row offers a suggestion to take.
-  bool get canUseSuggestions => GoalKind.values.any(canUseSuggestion);
-
   /// True when at least one goal is stored.
   bool get anySet => GoalKind.values.any((kind) => value(kind) != null);
 
@@ -184,10 +181,6 @@ class GoalsController extends GetxController {
   /// The slider's step for [kind]; one before the read lands.
   int stepOf(GoalKind kind) => limit(kind)?.step ?? 1;
 
-  int? minOf(GoalKind kind) => limit(kind)?.min;
-
-  int? maxOf(GoalKind kind) => limit(kind)?.max;
-
   /// True when the value reported out of range is above its maximum.
   bool get outOfRangeOverMax {
     final kind = outOfRange.value;
@@ -203,14 +196,6 @@ class GoalsController extends GetxController {
     editing.value = kind;
     outOfRange.value = null;
     _clearSaveReport();
-  }
-
-  /// Closes the open slider. A row reporting an out of range value stays open
-  /// so the report keeps its place.
-  bool closeEditor() {
-    if (outOfRange.value != null) return false;
-    editing.value = null;
-    return true;
   }
 
   /// Takes a typed value and reports it when it sits outside the range.

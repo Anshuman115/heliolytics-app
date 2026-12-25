@@ -6,7 +6,6 @@ import 'package:heliolytics/data/services/app/today_day_key_service.dart';
 import 'package:heliolytics/data/services/app/release_service.dart';
 import 'package:heliolytics/data/services/band_alerts/band_alerts_service.dart';
 import 'package:heliolytics/data/services/health/daily_metrics_service.dart';
-import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/data/services/profile/profile_service.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
@@ -24,7 +23,6 @@ class YouBinding extends Bindings {
         profile: Get.find<ProfileService>(),
         metrics: Get.find<DailyMetricsService>(),
         normal: Get.find<YourNormalService>(),
-        notes: Get.find<NotesService>(),
         auth: Get.find<AuthKeyStorage>(),
         connectivity: Get.find<ConnectivityState>(),
         bandAlerts: Get.find<BandAlertsService>(),

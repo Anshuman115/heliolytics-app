@@ -113,20 +113,4 @@ enum SleepStageKind {
     };
   }
 
-  String get label => switch (this) {
-    SleepStageKind.light => 'Light',
-    SleepStageKind.deep => 'Deep',
-    SleepStageKind.awake => 'Awake',
-    SleepStageKind.rem => 'REM',
-    SleepStageKind.unknown => 'Unknown',
-  };
-
-  /// Y-band index: awake top → deep bottom.
-  int get bandIndex => switch (this) {
-    SleepStageKind.awake => 0,
-    SleepStageKind.rem => 1,
-    SleepStageKind.light => 2,
-    SleepStageKind.deep => 3,
-    SleepStageKind.unknown => 2,
-  };
 }

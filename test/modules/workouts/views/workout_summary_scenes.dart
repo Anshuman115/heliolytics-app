@@ -37,6 +37,7 @@ const List<ActivitySplit> _splits = [
 ];
 
 const String _runNote = 'negative split';
+const String _noteSlot = 'workouts.summary.$workoutSummaryId';
 
 /// The run the 00, 08 and 09 frames draw.
 ActivityDetail openPencilRun({DateTime? startedAt, int? recoveryHours = 18}) {
@@ -296,24 +297,21 @@ class WorkoutSummaryScene {
   static WorkoutSummaryScene run() => WorkoutSummaryScene(
     WorkoutSummaryHarness(
       detail: openPencilRun(),
-      notes: const {
-        'workouts.summary.run': _runNote,
-        'workouts.summary.offline': _runNote,
-      },
+      notes: const {_noteSlot: _runNote},
     ),
   );
 
   static WorkoutSummaryScene strength() => WorkoutSummaryScene(
     WorkoutSummaryHarness(
       detail: openPencilStrength(),
-      notes: const {'workouts.summary.strength': 'eight sets done'},
+      notes: const {_noteSlot: 'eight sets done'},
     ),
   );
 
   static WorkoutSummaryScene hiit() => WorkoutSummaryScene(
     WorkoutSummaryHarness(
       detail: openPencilHiit(),
-      notes: const {'workouts.summary.hiitRounds': 'round 6 hurt'},
+      notes: const {_noteSlot: 'round 6 hurt'},
     ),
   );
 
@@ -321,7 +319,7 @@ class WorkoutSummaryScene {
     WorkoutSummaryHarness(
       detail: openPencilMind(),
       samples: mindSceneSamples(),
-      notes: const {'workouts.summary.mind': 'settled well'},
+      notes: const {_noteSlot: 'settled well'},
     ),
   );
 
@@ -342,7 +340,7 @@ class WorkoutSummaryScene {
   static WorkoutSummaryScene offline() => WorkoutSummaryScene(
     WorkoutSummaryHarness(
       detail: openPencilRun(),
-      notes: const {'workouts.summary.offline': _runNote},
+      notes: const {_noteSlot: _runNote},
       connectivity: ConnectivityState()..offline.value = true,
     ),
   );
@@ -353,8 +351,6 @@ class WorkoutSummaryScene {
   );
 
   static WorkoutSummaryScene notSaved() => WorkoutSummaryScene(
-    WorkoutSummaryHarness.local(
-      notes: const {'workouts.summary.notSaved': _runNote},
-    ),
+    WorkoutSummaryHarness.local(),
   );
 }

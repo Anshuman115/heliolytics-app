@@ -28,7 +28,6 @@ abstract final class TodayCopy {
   static const String allHidden = 'All hidden';
   static const String onlyRecoveryShows = 'Only Recovery shows.';
   static const String showCards = 'Show cards';
-  static const String justTheNumber = 'just the number';
   static const String add = 'Add';
   static const String retryAction = 'Retry';
   static const String sync = 'Sync';
@@ -85,9 +84,7 @@ abstract final class TodayCopy {
   /// `1 page` or `12 pages`.
   static String pages(int count) => count == 1 ? '1 page' : '$count pages';
 
-  static const String trimp = 'TRIMP';
   static const String kcalSuffix = ' kcal';
-  static const String stepsSuffix = ' steps';
   static const String percentSuffix = '%';
   static const String dash = '\u2014';
   static const String separator = ' \u00b7 ';
@@ -162,10 +159,6 @@ abstract final class TodayCopy {
   static String kcal(int? value) => value == null
       ? '$dash$kcalSuffix'
       : '${formatStepCount(value)}$kcalSuffix';
-
-  static String steps(int? value) => value == null
-      ? '$dash$stepsSuffix'
-      : '${formatStepCount(value)}$stepsSuffix';
 
   static String percent(int? value) =>
       value == null ? ellipsis : '$value$percentSuffix';
@@ -363,13 +356,6 @@ abstract final class TodayCopy {
     if (ago.inHours < 24) return '${ago.inHours}h ago';
     return '${ago.inDays}d ago';
   }
-
-  /// The recovery card's line under the last dots.
-  static String usualStanding(String? verdictLabel) => switch (verdictLabel) {
-    'Push' => 'Above your usual',
-    'Rest' => 'Below your usual',
-    _ => 'Near your usual',
-  };
 
   /// `Charging 80%`.
   static String chargingPercent(int? percent) =>

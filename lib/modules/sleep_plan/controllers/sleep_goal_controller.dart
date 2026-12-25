@@ -107,12 +107,6 @@ class SleepGoalController extends GetxController {
   /// The goal's range from the Goals limits; null before the read lands.
   GoalLimit? get limit => goals.value?.limit(goalKind);
 
-  int? get minMin => limit?.min;
-
-  int? get maxMin => limit?.max;
-
-  int? get stepMin => limit?.step;
-
   /// The stored goal; null when the person has not set one.
   int? get goalMin => goals.value?.sleepMin;
 

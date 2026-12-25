@@ -82,7 +82,6 @@ class HabitAgeEstimate extends StatelessWidget {
     final low = week.low;
     final high = week.high;
     final change = week.changeFromLastWeek;
-    final note = offline ? HabitAgeCopy.savedCopyNote : controller.note;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp10,
@@ -132,17 +131,19 @@ class HabitAgeEstimate extends StatelessWidget {
                 ),
               if (week.chronologicalAge case final realAge?)
                 HabitAgeAgeScale(
-                  age: age,
                   low: low,
                   high: high,
                   realAge: realAge,
                 ),
               const _Quiet(HabitAgeCopy.estimateLine),
-              if (note != null)
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TdHandNote(note),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TdHandNote(
+                  offline
+                      ? HabitAgeCopy.savedCopyNote
+                      : HabitAgeCopy.estimateNote,
                 ),
+              ),
             ],
           ),
         ),
@@ -331,12 +332,10 @@ class HabitAgeAgeScale extends StatelessWidget {
   const HabitAgeAgeScale({
     super.key,
     required this.realAge,
-    this.age,
     this.low,
     this.high,
   });
 
-  final int? age;
   final int? low;
   final int? high;
   final int realAge;
@@ -488,7 +487,6 @@ class HabitAgeBuilding extends StatelessWidget {
     final withheld = week.withheld!;
     final have = withheld.have;
     final need = withheld.need;
-    final note = controller.note;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp10,
@@ -514,11 +512,10 @@ class HabitAgeBuilding extends StatelessWidget {
                   labelColor: td.mut,
                 ),
               ),
-              if (note != null)
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TdHandNote(note),
-                ),
+              const Align(
+                alignment: Alignment.centerRight,
+                child: TdHandNote(HabitAgeCopy.learningNote),
+              ),
             ],
           ),
         ),
@@ -602,7 +599,6 @@ class HabitAgeWithheldEstimate extends StatelessWidget {
   Widget build(BuildContext context) {
     final week = controller.habitAge.value!;
     final withheld = week.withheld!;
-    final note = controller.note;
     final preparing = withheld.reason == HabitAgeWithheldReason.preparing;
     final icon = switch (withheld.reason) {
       HabitAgeWithheldReason.needsBirthDate ||
@@ -634,11 +630,6 @@ class HabitAgeWithheldEstimate extends StatelessWidget {
                   labelColor: context.td.mut,
                 ),
               ),
-              if (note != null)
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TdHandNote(note),
-                ),
             ],
           ),
         ),

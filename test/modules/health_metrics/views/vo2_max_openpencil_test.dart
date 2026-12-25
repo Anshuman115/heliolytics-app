@@ -15,7 +15,7 @@ Widget _screen(Vo2MaxFixture fixture) {
 
 void main() {
   screenCaptureTests('health-metrics/vo2-max', {
-    'value': () => _screen(Vo2MaxFixture.value(note: null)),
+    'value': () => _screen(Vo2MaxFixture.value()),
     'source-sheet': () => _screen(Vo2MaxFixture.sourceSheet()),
     'no-estimate': () => _screen(
       Vo2MaxFixture.withheld(Vo2MaxWithheldReason.notEnoughNights, have: 3, need: 5),

@@ -32,7 +32,6 @@ void main() {
       expect(result.records, 4120);
       expect(result.settings, 12);
       expect(result.skipped, 0);
-      expect(result.nothingNew, isFalse);
     });
 
     test('a 404 without a body is not replaced by the fixture', () async {

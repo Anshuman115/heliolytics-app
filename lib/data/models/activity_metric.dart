@@ -19,14 +19,6 @@ enum ActivityKind {
     'auto' => auto,
     _ => throw FormatException('Unknown activity kind: $raw'),
   };
-
-  (String, String) get _labels => switch (this) {
-    ActivityKind.workout => ('Recorded workout', 'WORKOUT'),
-    ActivityKind.auto => ('Auto-detected', 'AUTO SESSION'),
-  };
-
-  String get label => _labels.$1;
-  String get shortLabel => _labels.$2;
 }
 
 @JsonSerializable()

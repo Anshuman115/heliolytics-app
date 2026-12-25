@@ -431,8 +431,7 @@ class StrapHrAlertsController extends GetxController {
         StrapHealthSetting.highAlert: highBpm.value,
       if (read.low != null && lowBpm.value != read.low)
         StrapHealthSetting.lowAlert: lowBpm.value,
-      if (read.interval != null &&
-          (interval.value != read.interval || (alertsOn && !alertsCanBuzz)))
+      if (read.interval != null && interval.value != read.interval)
         StrapHealthSetting.interval: interval.value,
     });
   }

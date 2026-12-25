@@ -262,7 +262,6 @@ void main() {
       expect(controller.usual, isEmpty);
       expect(controller.recent, isEmpty);
       expect(controller.selected.value, isNull);
-      expect(controller.ctaSport, isNull);
       expect(controller.startSport.id, 'free_training');
       expect(controller.firstWorkoutSports.map((s) => s.id), [
         'run',
@@ -369,10 +368,8 @@ void main() {
 
       expect(controller.currentSport?.id, 'run');
       expect(controller.selected.value, isNull);
-      expect(controller.ctaSport, isNull);
 
       controller.select(sportById('trail_run')!);
-      expect(controller.ctaSport?.id, 'trail_run');
       expect(controller.currentSport?.id, 'run');
 
       final startMode = _Harness().controller(currentSportId: 'run');

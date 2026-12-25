@@ -210,7 +210,6 @@ void main() {
         'start': '2026-11-30T17:28:00.000Z',
         'end': '2026-12-01T01:14:00.000Z',
       });
-      expect(adjust.score, 86);
       expect(adjust.canSave, isFalse);
     },
   );
@@ -245,7 +244,6 @@ void main() {
     expect(adjust.pageState, AdjustSleepPageState.saved);
     expect(adjust.saved.value, isTrue);
     expect(adjust.savedScore.value, 85);
-    expect(adjust.score, 85);
     expect(adjust.canSave, isFalse);
     adjust.setStart(23 * 60 + 15);
     expect(adjust.canSave, isTrue);

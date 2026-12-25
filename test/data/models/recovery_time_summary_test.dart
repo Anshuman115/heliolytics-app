@@ -47,8 +47,6 @@ void main() {
 
       expect(workout.hoursLeftAt(DateTime.utc(2025, 11, 30, 15, 30)), 9);
       expect(workout.hoursLeftAt(DateTime.utc(2025, 12, 1, 0, 22)), isNull);
-      expect(workout.doneAt(DateTime.utc(2025, 12, 1, 0, 22)), isTrue);
-      expect(workout.doneAt(DateTime.utc(2025, 11, 30, 15, 30)), isFalse);
     });
 
     test('an auto-detected activity draws as auto', () {
@@ -83,7 +81,6 @@ void main() {
       expect(summary.recovered, isFalse);
       expect(summary.windowHours, 22);
       expect(summary.hoursDone, 13);
-      expect(summary.windowEnd, DateTime.utc(2026, 12, 6, 0, 22));
     });
 
     test('a recovered day has the whole window done', () {
@@ -112,7 +109,6 @@ void main() {
       expect(summary.hasWorkout, isFalse);
       expect(summary.windowHours, isNull);
       expect(summary.hoursDone, isNull);
-      expect(summary.windowEnd, isNull);
       expect(summary.sourceWorkout, isNull);
       expect(summary.workouts, isEmpty);
     });

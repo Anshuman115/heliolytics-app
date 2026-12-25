@@ -196,6 +196,8 @@ class TempTrendView extends StatelessWidget {
               bandHigh: _tempBandHigh,
               minY: _tempMinY,
               maxY: _tempMaxY,
+              minX: 0,
+              maxX: trendDayLastMinute,
             ),
           ),
           Row(
@@ -224,7 +226,7 @@ class TempTrendView extends StatelessWidget {
           caption: sixMonths
               ? 'SKIN TEMP · 6-MONTH AVG'
               : 'SKIN TEMP · 7-DAY AVG',
-          todayValue: controller.tempRangeTodayText,
+          todayValue: controller.isToday ? controller.tempRangeTodayText : null,
           value: controller.tempRangeAverageText,
           unit: '°C',
         ),

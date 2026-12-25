@@ -5,10 +5,8 @@ import 'package:get/get.dart';
 import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
-import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/sport.dart';
 import 'package:heliolytics/data/models/workout_session.dart';
-import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/data/services/workouts/strap_release.dart';
@@ -32,13 +30,11 @@ class LiveModesController extends GetxController {
     required WorkoutRecorderService recorder,
     required LiveHrService liveHr,
     required BandSessionService band,
-    required NotesService notes,
     DateTime Function()? now,
     void Function(String clientId)? openSummary,
   }) : _recorder = recorder,
        _liveHr = liveHr,
        _band = band,
-       _notes = notes,
        _now = now ?? DateTime.now,
        _openSummary = openSummary ?? _defaultOpenSummary {
     live = Rx<LiveHrState>(_liveHr.state.value);
@@ -57,7 +53,6 @@ class LiveModesController extends GetxController {
   final WorkoutRecorderService _recorder;
   final LiveHrService _liveHr;
   final BandSessionService _band;
-  final NotesService _notes;
   final DateTime Function() _now;
 
   /// Opens the summary of the finished workout from the phone's copy; the
@@ -72,7 +67,6 @@ class LiveModesController extends GetxController {
   late final String dayKey;
 
   final status = LoadStatus.loading.obs;
-  final dayNotes = Rxn<DayNotes>();
   final batteryPercent = RxnInt();
 
   /// True while the page asks whether to end the workout. The workout keeps
@@ -140,7 +134,7 @@ class LiveModesController extends GetxController {
   }
 
   /// Attaches to the running workout, or starts one, then reads the strap
-  /// battery and the day's notes.
+  /// battery.
   Future<void> load() async {
     status.value = LoadStatus.loading;
     // Built lazily inside a build: wait for it to finish before the recorder
@@ -158,18 +152,12 @@ class LiveModesController extends GetxController {
       return;
     }
     unawaited(_recorder.push());
-    await Future.wait<void>([startLive(), _loadBattery(), _loadNotes()]);
+    await Future.wait<void>([startLive(), _loadBattery()]);
     status.value = LoadStatus.ready;
   }
 
   LiveModesState get state =>
       strapAway ? LiveModesState.strapAway : LiveModesState.free;
-
-  /// The server's hand note for the current frame, or null when it has none.
-  String? get note => dayNotes.value?.text(switch (state) {
-    LiveModesState.strapAway => 'workouts.live-modes.07-strap-away',
-    LiveModesState.free => 'workouts.live-modes.10-free',
-  });
 
   WorkoutRecording? get recording => _recorder.current;
 
@@ -254,18 +242,6 @@ class LiveModesController extends GetxController {
     } catch (error) {
       AppLogger.instance.log(
         'Live workout battery read failed',
-        tag: 'workouts',
-        error: error,
-      );
-    }
-  }
-
-  Future<void> _loadNotes() async {
-    try {
-      dayNotes.value = await _notes.fetchDay(dayKey);
-    } catch (error) {
-      AppLogger.instance.log(
-        'Live workout notes failed',
         tag: 'workouts',
         error: error,
       );
