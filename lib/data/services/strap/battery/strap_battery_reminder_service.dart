@@ -211,6 +211,9 @@ class StrapBatteryReminderService extends ApiService {
     }
     final base = current ?? next(0, BatteryEpisodePhase.armed);
     if (charging) {
+      if (current != null && current.phase != BatteryEpisodePhase.armed) {
+        await _cancel(strapId, current.number);
+      }
       final phase = base.phase == BatteryEpisodePhase.armed
           ? BatteryEpisodePhase.issued
           : base.phase;

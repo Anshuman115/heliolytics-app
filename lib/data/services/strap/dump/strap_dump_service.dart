@@ -593,6 +593,9 @@ class _DumpReader implements BandLinkPort {
       _advertised ??= _link.readAdvertisedTypes();
 
   @override
+  bool offersEndpoint(int endpoint) => _link.offersEndpoint(endpoint);
+
+  @override
   Future<int> moduleVersion(int endpoint) => _link.moduleVersion(endpoint);
 
   @override

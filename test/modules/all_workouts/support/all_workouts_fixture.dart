@@ -2,6 +2,7 @@ import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/data/models/activity_metric.dart';
+import 'package:heliolytics/data/models/personal_best.dart';
 import 'package:heliolytics/data/services/health/activities_service.dart';
 
 mixin AllWorkoutsServiceLifecycle {
@@ -14,6 +15,7 @@ class MockAllWorkoutsActivities extends Mock
     implements ActivitiesService {
   MockAllWorkoutsActivities() {
     when(() => changes).thenAnswer((_) => const Stream<String>.empty());
+    when(fetchBests).thenAnswer((_) async => const <PersonalBest>[]);
   }
 }
 

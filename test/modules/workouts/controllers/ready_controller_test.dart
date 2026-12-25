@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
@@ -13,6 +14,7 @@ import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/modules/workouts/controllers/ready_controller.dart';
+import 'package:heliolytics/routes/app_routes.dart';
 import 'package:heliolytics/modules/workouts/views/ready_copy.dart';
 
 import '../support/ready_fixture.dart';
@@ -233,6 +235,34 @@ void main() {
 
       expect(controller.setup.value.outdoor, isTrue);
       expect(controller.state, ReadyPageState.free);
+    });
+
+    testWidgets('starting asks for location only while it is missing', (
+      tester,
+    ) async {
+      for (final allowed in [false, true]) {
+        await tester.pumpWidget(
+          GetMaterialApp(
+            key: ValueKey(allowed),
+            home: const SizedBox(),
+            getPages: [
+              GetPage<void>(
+                name: Routes.liveFor(SportFamily.distance),
+                page: () => const SizedBox(),
+              ),
+            ],
+          ),
+        );
+        final harness = ReadyHarness(locationAllowed: allowed);
+        final controller = await _loaded(harness);
+
+        await controller.beginWorkout();
+        await tester.pumpAndSettle();
+
+        expect(harness.routeAsks, allowed ? 0 : 1);
+        await harness.recorder.stop();
+        Get.reset();
+      }
     });
 
     test('turn on asks for the permission and clears the strip', () async {

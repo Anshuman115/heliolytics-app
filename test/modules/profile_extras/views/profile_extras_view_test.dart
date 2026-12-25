@@ -20,6 +20,12 @@ import '../../../core/support/component_harness.dart';
 import '../../../support/getx_test_helpers.dart';
 import '../profile_extras_test_support.dart';
 
+Future<void> _tapSave(WidgetTester tester) async {
+  await tester.ensureVisible(find.text(ProfileExtrasCopy.save));
+  await tester.pump();
+  await tester.tap(find.text(ProfileExtrasCopy.save));
+}
+
 Future<ProfileExtrasController> _pump(
   WidgetTester tester,
   ProfileExtrasFixture fixture, {
@@ -125,7 +131,7 @@ void main() {
     controller.selectActivityLevel('mid');
     await tester.pump();
 
-    await tester.tap(find.text(ProfileExtrasCopy.save));
+    await _tapSave(tester);
     await tester.pumpAndSettle();
 
     expect(controller.state, ProfileExtrasState.saved);
@@ -152,7 +158,7 @@ void main() {
     controller.selectActivityLevel('mid');
     await tester.pump();
 
-    await tester.tap(find.text(ProfileExtrasCopy.save));
+    await _tapSave(tester);
     await tester.pump();
 
     expect(controller.state, ProfileExtrasState.saving);
@@ -191,7 +197,7 @@ void main() {
     });
     await tester.pump();
 
-    await tester.tap(find.text(ProfileExtrasCopy.save));
+    await _tapSave(tester);
     await tester.pumpAndSettle();
 
     expect(controller.state, ProfileExtrasState.saveFailed);
@@ -201,6 +207,8 @@ void main() {
     expect(find.text(ProfileExtrasCopy.subNotSaved), findsOneWidget);
     expect(find.text(ProfileExtrasCopy.unsavedChip), findsOneWidget);
 
+    await tester.ensureVisible(find.text(ProfileExtrasCopy.retry));
+    await tester.pump();
     await tester.tap(find.text(ProfileExtrasCopy.retry));
     await tester.pumpAndSettle();
 
@@ -208,6 +216,21 @@ void main() {
     expect(find.text(ProfileExtrasCopy.savedToast), findsOneWidget);
     expect(attempts, 2);
   });
+
+  for (final mode in TdMode.values) {
+    testWidgets('${mode.name}: each activity level says what it asks, at 2x', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      await _pump(tester, ProfileExtrasFixture.filled(), mode: mode);
+
+      for (final level in ProfileExtrasController.activityLevelOptions) {
+        expect(find.text(ProfileExtrasCopy.levelDetail(level)), findsOneWidget);
+      }
+    });
+  }
 
   testWidgets('a failed load draws only the card and Try again reads again', (
     tester,
@@ -253,7 +276,7 @@ void main() {
 
     controller.setBetaBlockers(true);
     await tester.pumpAndSettle();
-    await tester.tap(find.text(ProfileExtrasCopy.save));
+    await _tapSave(tester);
     await tester.pumpAndSettle();
 
     verifyNever(
@@ -266,6 +289,8 @@ void main() {
     );
 
     fixture.connectivity.markNetworkReply();
+    await tester.ensureVisible(find.text(ProfileExtrasCopy.retry));
+    await tester.pump();
     await tester.tap(find.text(ProfileExtrasCopy.retry));
     await tester.pumpAndSettle();
 

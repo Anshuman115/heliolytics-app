@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:get/get.dart';
@@ -16,15 +17,27 @@ class CheckInPendingStorage extends GetxService {
 
   static const String storageKey = 'check_in_pending';
 
+  final StreamController<String> _saved = StreamController<String>.broadcast();
+
+  /// The days an answer was given for, whether or not the server has it yet.
+  Stream<String> get saved => _saved.stream;
+
+  @override
+  void onClose() {
+    unawaited(_saved.close());
+    super.onClose();
+  }
+
   bool get hasPending => _store.getString(storageKey) != null;
 
   /// Every stored answer by Asia/Kolkata day; empty when none is owed.
   Future<Map<String, int>> read() async => _readNow();
 
   /// Keeps [score] as the answer owed for [dayKey], replacing that day's only.
-  Future<void> save(String dayKey, int score) {
+  Future<void> save(String dayKey, int score) async {
     final owed = _readNow()..[dayKey] = score;
-    return _write(owed);
+    await _write(owed);
+    _saved.add(dayKey);
   }
 
   /// Stops owing the answer for [dayKey].

@@ -939,7 +939,34 @@ void main() {
     });
   });
 
+  test('a cold start leaves a strap the owner disconnected alone', () async {
+    await testSettings.set(strapConnectHoldStorageKey, true);
+    final (service, session) = await _service();
+
+    await service.onAppResumed();
+    await expectLater(
+      service.open(BandSessionOp.liveHr),
+      throwsA(isA<BandUnavailable>()),
+    );
+    expect(await service.waitForStrap((_) {}), isFalse);
+    expect(service.disconnectedByOwner, isTrue);
+    expect(session.connects, 0);
+
+    expect(await service.connectStrap(), isNull);
+    expect(service.disconnectedByOwner, isFalse);
+    expect(session.connects, 1);
+  });
+
+  test('a cold start connects when nothing holds the strap', () async {
+    final (service, session) = await _service();
+
+    await service.onAppResumed();
+
+    expect(session.connects, 1);
+  });
+
   test('a stale attempt does not clear the phase of a newer one', () async {
+
     final (service, session) = await _service();
     final firstGate = session.gate = Completer<void>();
     final first = service.onAppResumed();
@@ -947,6 +974,7 @@ void main() {
     await service.disconnect();
 
     final secondGate = session.gate = Completer<void>();
+    service.endOwnerHold();
     final second = service.onAppResumed();
     await _settle();
     expect(session.connects, 2);
@@ -1013,6 +1041,76 @@ void main() {
       expect(log, contains('strap handshake ok'));
       expect(log, contains(startsWith('strap returned after')));
       expect(log.last, contains('in total'));
+    });
+
+    test('with the background link on, leaving the app keeps waiting for a '
+        'strap that is away', () async {
+      rig.service.keepLinkedInBackground = true;
+
+      await rig.service.onAppPaused();
+      await _settle();
+      expect(rig.links.single.lowPower, isTrue);
+      await strapReturns();
+
+      expect(state().isConnected, isTrue);
+    });
+
+    test('with it on, a link that drops in the background is waited for, and '
+        'without it the link closes', () async {
+      for (final keep in [true, false]) {
+        rig = await _Rig.create(auto: false);
+        rig.service.keepLinkedInBackground = keep;
+        final connected = rig.service.connectStrap();
+        await _settle();
+        rig.links.single.result.complete(null);
+        await connected;
+
+        await rig.service.onAppPaused();
+        await _settle();
+        if (!keep) {
+          expect(rig.links.single.disconnects, 1);
+          continue;
+        }
+        expect(rig.links.single.disconnects, 0);
+        rig.links.single.drop();
+        await _settle();
+        await _settle();
+
+        expect(rig.links.last.lowPower, isTrue);
+      }
+    });
+
+    test('the owner\'s disconnect beats the background link and is kept until '
+        'a connect', () async {
+      rig.service.keepLinkedInBackground = true;
+
+      await rig.service.disconnect();
+      await rig.service.onAppPaused();
+      await _settle();
+
+      expect(rig.links, isEmpty);
+      expect(await rig.auth.isConnectHeld(), isTrue);
+
+      final connected = rig.service.connectStrap();
+      await _settle();
+      rig.links.single.result.complete(null);
+      await connected;
+
+      expect(await rig.auth.isConnectHeld(), isFalse);
+    });
+
+    test('a rejected key is not the owner\'s disconnect', () async {
+      await startWait();
+      await strapReturns(BandFailure.keyRejected);
+
+      expect(rig.service.disconnectedByOwner, isFalse);
+    });
+
+    test('a rejected key is kept as a hold', () async {
+      await startWait();
+      await strapReturns(BandFailure.keyRejected);
+
+      expect(await rig.auth.isConnectHeld(), isTrue);
     });
 
     test('an operation takes the strap; the wait ends after it', () async {
@@ -1384,6 +1482,12 @@ class _RigLink extends BandLink {
   void comeInRange() {
     strapAnswered = true;
     _inRange.complete();
+  }
+
+  void drop() {
+    _live = false;
+    rig.probe.live--;
+    lostCompleter.complete();
   }
 
   @override

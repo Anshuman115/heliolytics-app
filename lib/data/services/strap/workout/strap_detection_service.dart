@@ -66,6 +66,7 @@ class StrapDetectionService extends GetxService {
   }
 
   Future<void> _write(List<int> entry) async {
+    _band.endOwnerHold();
     final bool accepted;
     try {
       final reply = await _band.withLink(

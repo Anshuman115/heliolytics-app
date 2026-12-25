@@ -4,6 +4,9 @@ const int istOffsetSec = 5 * 3600 + 30 * 60;
 /// night has not happened yet.
 const int wakingStartMin = 5 * 60;
 
+/// The IST minute of the day when the morning check-in closes.
+const int wakingEndMin = 12 * 60;
+
 /// IST calendar date of [now], with no time component.
 DateTime istToday({DateTime? now}) {
   final ist = (now ?? DateTime.now()).toUtc().add(

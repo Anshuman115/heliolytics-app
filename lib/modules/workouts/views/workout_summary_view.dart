@@ -27,6 +27,7 @@ class WorkoutSummaryView extends GetView<WorkoutSummaryController> {
       // Reading the note here keeps the handwritten line tracked when the
       // day notes answer after the detail.
       final note = controller.note;
+      final workoutNote = controller.workoutNote;
       // The sheets sit outside TdScreen's Scaffold: the Material gives their text the theme's style instead of the debug underline.
       final page = Material(
         type: MaterialType.transparency,
@@ -39,10 +40,12 @@ class WorkoutSummaryView extends GetView<WorkoutSummaryController> {
                 spacing: TdSize.sp10,
                 children: [
                   WorkoutSummaryBar(
-                    title: _title(state),
+                    title: _title(state, finished: controller.justFinished),
                     onBack: _back,
                     onEdit: controller.openEdit,
                     showEdit:
+                        state == WorkoutSummaryState.run ||
+                        state == WorkoutSummaryState.hiitRounds ||
                         state == WorkoutSummaryState.strength ||
                         state == WorkoutSummaryState.mind ||
                         state == WorkoutSummaryState.noHrReadings,
@@ -56,6 +59,7 @@ class WorkoutSummaryView extends GetView<WorkoutSummaryController> {
                       controller: controller,
                       state: state,
                       note: note,
+                      workoutNote: workoutNote,
                     ),
                 ],
               ),
@@ -108,10 +112,13 @@ class WorkoutSummaryView extends GetView<WorkoutSummaryController> {
 
   void _back() => Get.back();
 
-  static String _title(WorkoutSummaryState state) => switch (state) {
+  static String _title(
+    WorkoutSummaryState state, {
+    required bool finished,
+  }) => switch (state) {
+    _ when !finished => WorkoutSummaryCopy.title,
     WorkoutSummaryState.run ||
     WorkoutSummaryState.hiitRounds ||
-    WorkoutSummaryState.timeToRecover ||
     WorkoutSummaryState.offline ||
     WorkoutSummaryState.saving ||
     WorkoutSummaryState.notSaved ||
@@ -119,7 +126,7 @@ class WorkoutSummaryView extends GetView<WorkoutSummaryController> {
     _ => WorkoutSummaryCopy.title,
   };
 
-  /// The actions OpenPencil pins under the scroll: Done on a finished workout, and
+  /// The actions OpenPencil pins under the scroll: Done right after finishing, and
   /// Delete on every frame that carries a workout.
   Widget? _bottom(WorkoutSummaryState state) {
     final delete = TdButton(
@@ -133,10 +140,9 @@ class WorkoutSummaryView extends GetView<WorkoutSummaryController> {
     return switch (state) {
       WorkoutSummaryState.run ||
       WorkoutSummaryState.hiitRounds ||
-      WorkoutSummaryState.timeToRecover ||
-      WorkoutSummaryState.offline ||
+        WorkoutSummaryState.offline ||
       WorkoutSummaryState.saving ||
-      WorkoutSummaryState.notSaved => Column(
+      WorkoutSummaryState.notSaved when controller.justFinished => Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp10,
@@ -149,6 +155,11 @@ class WorkoutSummaryView extends GetView<WorkoutSummaryController> {
           delete,
         ],
       ),
+      WorkoutSummaryState.run ||
+      WorkoutSummaryState.hiitRounds ||
+      WorkoutSummaryState.offline ||
+      WorkoutSummaryState.saving ||
+      WorkoutSummaryState.notSaved ||
       WorkoutSummaryState.strength ||
       WorkoutSummaryState.mind ||
       WorkoutSummaryState.noHrReadings => delete,

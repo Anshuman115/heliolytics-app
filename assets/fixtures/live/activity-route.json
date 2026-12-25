@@ -1,0 +1,53 @@
+{
+  "points": [
+    {
+      "ts": "2026-12-01T01:40:00.000Z",
+      "lat": 12.9716,
+      "lng": 77.5946,
+      "hr": 118,
+      "zone": 2,
+      "accM": 6,
+      "segment": 0
+    },
+    {
+      "ts": "2026-12-01T01:40:05.000Z",
+      "lat": 12.9718,
+      "lng": 77.5946,
+      "hr": null,
+      "zone": null,
+      "accM": null,
+      "segment": 0
+    },
+    {
+      "ts": "2026-12-01T01:45:00.000Z",
+      "lat": 12.9725,
+      "lng": 77.5950,
+      "hr": 131,
+      "zone": 3,
+      "accM": 9,
+      "segment": 1
+    },
+    {
+      "ts": "2026-12-01T01:45:05.000Z",
+      "lat": 12.9727,
+      "lng": 77.5950,
+      "hr": 133,
+      "zone": 3,
+      "accM": 9,
+      "segment": 1
+    }
+  ],
+  "splits": [
+    {
+      "km": 1,
+      "sec": 421,
+      "hr": 131
+    },
+    {
+      "km": 2,
+      "sec": 440,
+      "hr": null
+    }
+  ],
+  "gpxUrl": "/api/activities/act_01J/route.gpx"
+}

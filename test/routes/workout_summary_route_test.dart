@@ -57,6 +57,7 @@ void main() {
     Get.put<MetricSeriesService>(harness.readSeries);
     Get.put<RecoveryTimeSummaryService>(harness.readRecovery);
     Get.put(harness.connectivity);
+      Get.put<HrZonesService>(resolvedHrZones());
 
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(360, 760);
@@ -96,6 +97,7 @@ void main() {
       Get.put<RecoveryTimeSummaryService>(harness.readRecovery);
       Get.put<WorkoutRecorderService>(harness.recorder!);
       Get.put(harness.connectivity);
+      Get.put<HrZonesService>(resolvedHrZones());
 
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(360, 760);

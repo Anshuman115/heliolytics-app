@@ -133,6 +133,10 @@ class SleepPlan {
   /// [bedtime] in minutes after local midnight; null when absent or unparsable.
   int? get bedtimeMin => _minutesAfterMidnight(bedtime);
 
+  int? get wakeWeekdayMin => _minutesAfterMidnight(wakeWeekday);
+
+  int? get wakeWeekendMin => _minutesAfterMidnight(wakeWeekend);
+
   /// The clock time the wind down starts: [bedtime] minus the plan's lead.
   String? get windDownTime {
     final wind = windDownMin;

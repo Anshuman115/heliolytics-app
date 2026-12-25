@@ -207,7 +207,7 @@ class _ChangeChip extends StatelessWidget {
   }
 }
 
-/// The week in numbers: active minutes, workouts and the average night.
+/// The week in numbers: workouts and the average night.
 class _NumbersCard extends StatelessWidget {
   const _NumbersCard({required this.controller});
 
@@ -233,12 +233,6 @@ class _NumbersCard extends StatelessWidget {
           child: Row(
             spacing: TdSize.sp6,
             children: [
-              Expanded(
-                child: _Signal(
-                  label: YourWeekCopy.activeMin,
-                  value: '${controller.activeMinTotal}',
-                ),
-              ),
               Expanded(
                 child: _Signal(
                   label: YourWeekCopy.workouts,

@@ -19,7 +19,6 @@ import 'package:heliolytics/modules/live_glance/views/live_glance_hero.dart';
 import 'package:heliolytics/modules/live_glance/views/live_glance_visibility.dart';
 import 'package:heliolytics/modules/shell/controllers/shell_nav_controller.dart';
 import 'package:heliolytics/modules/today/controllers/check_in_controller.dart';
-import 'package:heliolytics/modules/today/controllers/strap_alert_controller.dart';
 import 'package:heliolytics/modules/today/controllers/today_controller.dart';
 import 'package:heliolytics/modules/today/views/today_body_card.dart';
 import 'package:heliolytics/modules/today/views/today_check_in_card.dart';
@@ -32,7 +31,6 @@ import 'package:heliolytics/modules/today/views/today_overlays.dart';
 import 'package:heliolytics/modules/today/views/today_partial_day.dart';
 import 'package:heliolytics/modules/today/views/today_parts.dart';
 import 'package:heliolytics/modules/today/views/today_sleep_steps.dart';
-import 'package:heliolytics/modules/today/views/today_strap_alert.dart';
 import 'package:heliolytics/modules/today/views/today_state_cards.dart';
 import 'package:heliolytics/modules/today/views/today_stress_card.dart';
 import 'package:heliolytics/modules/today/views/today_stuck_sync.dart';
@@ -112,11 +110,11 @@ class TodayView extends GetView<TodayController> {
   void _openSteps() =>
       Get.toNamed<void>(Routes.steps(controller.displayedDayKey));
 
-  /// The activity page for the day on screen, on the tapped [activity].
-  void _openActivityDay(ActivityMetric activity) => Get.toNamed<void>(
-    Routes.activityDay(controller.displayedDayKey),
-    arguments: activity,
-  );
+  /// The summary of the tapped [activity].
+  void _openWorkout(ActivityMetric activity) {
+    final id = activity.id;
+    if (id != null) Get.toNamed<void>(Routes.workoutSummary(id));
+  }
 
   /// Add on an empty day: today starts a workout, a past day adds one to
   /// that day.
@@ -153,14 +151,10 @@ class TodayView extends GetView<TodayController> {
     return Obx(() {
       final state = controller.state;
       final partialSheet = controller.partialDaySheetOpen.value;
-      final alert = !editing ? _strapAlert : null;
-      final alertSheet =
-          (alert?.sheetOpen.value ?? false) && (alert?.hasAlerts ?? false);
       final overlayOpen =
           state == TodayPageState.calendarSheet ||
           state == TodayPageState.bluetoothOff ||
-          partialSheet ||
-          alertSheet;
+          partialSheet;
       return PopScope(
         canPop: !overlayOpen,
         onPopInvokedWithResult: (didPop, _) {
@@ -171,8 +165,6 @@ class TodayView extends GetView<TodayController> {
             controller.dismissBluetoothPrompt();
           } else if (partialSheet) {
             controller.closePartialDaySheet();
-          } else if (alertSheet) {
-            alert?.closeSheet();
           }
         },
         child: _page(context, state),
@@ -299,9 +291,6 @@ class TodayView extends GetView<TodayController> {
                 child: TodayPartialDaySheet(controller: controller),
               ),
             ],
-            if (!editing && !Get.isPrepared<StrapAlertController>())
-              if (_strapAlert case final alert?)
-                Positioned.fill(child: StrapAlertSheetLayer(controller: alert)),
           ],
         ),
       ),
@@ -335,12 +324,6 @@ class TodayView extends GetView<TodayController> {
       _ => true,
     };
   }
-
-  /// The strap alert controller while the app has one, and not editing.
-  StrapAlertController? get _strapAlert =>
-      Get.isRegistered<StrapAlertController>()
-      ? Get.find<StrapAlertController>()
-      : null;
 
   bool get _pulling => controller.pullShowing && !controller.syncRunning;
 
@@ -922,7 +905,7 @@ class TodayView extends GetView<TodayController> {
         TodayEveningDayCard(
           controller: controller,
           onAdd: _addActivity,
-          onActivityTap: _openActivityDay,
+          onActivityTap: _openWorkout,
         ),
         if (controller.showsYourWeek)
           YourWeekCard(
@@ -974,12 +957,10 @@ class TodayView extends GetView<TodayController> {
     ),
   );
 
-  /// The cards between the hero and the layout's own: the strap alert row,
-  /// then the morning check-in while it shows.
+  /// The morning check-in while it shows, between the hero and the layout's
+  /// own cards.
   List<Widget> _conditionalCards() {
-    final strapAlert = _strapAlert;
     return [
-      if (strapAlert != null) StrapAlertCard(controller: strapAlert),
       if (controller.showsCheckIn && Get.isRegistered<CheckInController>())
         TodayCheckInCard(
           controller: Get.find<CheckInController>(),
@@ -1038,7 +1019,7 @@ class TodayView extends GetView<TodayController> {
                 showEdit: !editing,
                 onEdit: onEdit,
                 onAdd: editing ? null : _addActivity,
-                onActivityTap: _openActivityDay,
+                onActivityTap: _openWorkout,
               ),
             },
       if (!editing)

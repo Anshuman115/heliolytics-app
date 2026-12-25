@@ -1,0 +1,8 @@
+{
+  "bests": [
+    {"kind": "longestRun", "value": 8200, "unit": "m", "dayKey": "@D-2", "activityId": "act_01M", "label": null},
+    {"kind": "fastest1k", "value": 298, "unit": "s", "dayKey": "@D-0", "activityId": "act_01J", "label": null},
+    {"kind": "fastest5k", "value": 1630, "unit": "s", "dayKey": "@D-2", "activityId": "act_01M", "label": null},
+    {"kind": "mostSteps", "value": 18420, "unit": "steps", "dayKey": "@D-5", "activityId": null, "label": null}
+  ]
+}

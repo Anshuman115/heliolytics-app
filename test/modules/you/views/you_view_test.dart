@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:heliolytics/data/models/app_release.dart';
 import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/theme/td_theme.dart';
@@ -12,15 +13,12 @@ import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/user_profile_details.dart';
-import 'package:heliolytics/modules/health_metrics/views/distance_copy.dart';
-import 'package:heliolytics/modules/health_metrics/views/health_metrics_copy.dart';
 import 'package:heliolytics/modules/you/controllers/you_controller.dart';
 import 'package:heliolytics/modules/you/views/you_copy.dart';
 import 'package:heliolytics/modules/you/views/you_menu_card.dart';
 import 'package:heliolytics/modules/you/views/you_strap_card.dart';
 import 'package:heliolytics/modules/you/views/you_view.dart';
 import 'package:heliolytics/routes/app_routes.dart';
-import 'package:heliolytics/routes/release_hidden.dart';
 
 import '../../../core/support/component_harness.dart';
 import '../../../support/getx_test_helpers.dart';
@@ -59,17 +57,15 @@ void main() {
   setUpAll(loadOpenPencilFonts);
   tearDown(resetGetx);
 
-  testWidgets('a real build offers no page the server cannot fill', (
-    tester,
-  ) async {
-    debugSetRelease(true);
-    addTearDown(() => debugSetRelease(false));
-    await _pump(tester, YouFixture.loaded());
+  testWidgets('the About row names a newer version', (tester) async {
+    final fixture = YouFixture.loaded();
+    await _pump(tester, fixture);
+    expect(find.textContaining('available'), findsNothing);
 
-    expect(find.text(YouCopy.goals), findsOneWidget);
-    expect(find.text(YouCopy.habitAge), findsNothing);
-    expect(DistanceCopy.switcher, isNot(contains('VO2 max')));
-    expect(OnYourFeetCopy.switcher, isNot(contains('VO2 max')));
+    fixture.releases.latest.value = const AppRelease(version: '1.0.10');
+    await tester.pump();
+
+    expect(find.text('1.0.10 available'), findsOneWidget);
   });
 
   testWidgets('loaded draws every card and today\'s scores', (tester) async {

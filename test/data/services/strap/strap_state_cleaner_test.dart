@@ -29,6 +29,7 @@ void main() {
   late MockBatteryReminder battery;
   late MockOffBody offBody;
   late MockHealthEvents healthEvents;
+  late MockBackgroundLink backgroundLink;
   late SetupStateService setup;
 
   setUp(() {
@@ -37,6 +38,8 @@ void main() {
     battery = MockBatteryReminder();
     offBody = MockOffBody();
     healthEvents = MockHealthEvents();
+    backgroundLink = MockBackgroundLink();
+    when(backgroundLink.forget).thenAnswer((_) async {});
     when(() => healthEvents.forgetStrap(any())).thenAnswer((_) async {});
     when(() => battery.clearFor(any())).thenAnswer((_) async {});
     when(() => offBody.forgetStrap(any())).thenAnswer((_) async {});
@@ -56,6 +59,7 @@ void main() {
         battery: battery,
         offBody: offBody,
         healthEvents: healthEvents,
+        backgroundLink: backgroundLink,
       ),
       onboardingDone: true,
       hasKey: true,
@@ -77,6 +81,7 @@ void main() {
 
     await setup.forgetStrap();
 
+    verify(backgroundLink.forget).called(1);
     verify(() => battery.clearFor(_mac)).called(1);
     verify(() => offBody.forgetStrap(_mac)).called(1);
     verify(() => healthEvents.forgetStrap(_mac)).called(1);

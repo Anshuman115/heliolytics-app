@@ -27,6 +27,7 @@ import 'package:heliolytics/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/data/services/sync/sync_run.dart';
 import 'package:heliolytics/modules/you/controllers/you_controller.dart';
 
+import '../updates/updates_test_support.dart';
 import '../../support/test_server.dart';
 
 /// The day the You page is opened on in the fixtures.
@@ -333,6 +334,8 @@ class YouFixture {
     now: () => clock,
   );
 
+  final FakeReleases releases = FakeReleases();
+
   YouController build({String todayKey = youTodayKey}) {
     clock = dayKeyToDate(todayKey);
     _stub();
@@ -351,6 +354,7 @@ class YouFixture {
       band: mocks.band,
       sync: mocks.sync,
       server: testServer(),
+      releases: releases,
     );
   }
 

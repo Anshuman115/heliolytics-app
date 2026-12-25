@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:heliolytics/data/models/habit_age_week.dart';
 import 'package:heliolytics/modules/health_metrics/views/habit_age_view.dart';
 
 import '../../../core/support/screen_harness.dart';
@@ -22,9 +23,23 @@ void main() {
   screenCaptureTests('health-metrics/habit-age', {
     '00-estimate': () => _screen(HabitAgeFixture.estimate()),
     '01-six-habits': () => _screen(HabitAgeFixture.estimate()),
-    '02-building': () => _screen(HabitAgeFixture.building()),
-    '03-not-enough-data': () => _screen(HabitAgeFixture.notEnoughData()),
-    '04-needs-profile': () => _screen(HabitAgeFixture.needsProfile()),
+    '02-building': () => _screen(
+      HabitAgeFixture.withheld(
+        HabitAgeWithheldReason.building,
+        have: 18,
+        need: 30,
+      ),
+    ),
+    '03-not-enough-data': () => _screen(
+      HabitAgeFixture.withheld(
+        HabitAgeWithheldReason.notEnoughSleep,
+        have: 12,
+        need: 21,
+      ),
+    ),
+    '04-needs-profile': () => _screen(
+      HabitAgeFixture.withheld(HabitAgeWithheldReason.needsBirthDate),
+    ),
     '05-info-sheet': () {
       final controller = HabitAgeFixture.estimate().put();
       controller.openInfo();

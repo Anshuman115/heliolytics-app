@@ -31,6 +31,8 @@ class FakeBand implements BandLinkPort {
     this.probeEntries = const [],
     this.moduleVersions = const {sleepEndpoint: 2},
     this.channelResult,
+    this.offeredEndpoints = const {},
+    this.replies = const {},
   });
 
   /// Module versions by endpoint; a module not listed reads as version 0.
@@ -39,10 +41,19 @@ class FakeBand implements BandLinkPort {
 
   /// What a channel job answers; null means no reply (timed out).
   final ChannelJobResult? channelResult;
+
+  /// Endpoints the strap lists beyond the ones every test reads.
+  final Set<int> offeredEndpoints;
+
+  /// Channel job answers by `(endpoint, op)`, over [channelResult].
+  final Map<(int, int), ChannelJobResult> replies;
   final channelJobs = <({int endpoint, int op, DateTime since})>[];
 
   /// Types the strap pushed; [onFetch] may add to it mid-sync.
   final pushed = <int>[];
+
+  @override
+  bool offersEndpoint(int endpoint) => offeredEndpoints.contains(endpoint);
 
   @override
   Future<int> moduleVersion(int endpoint) async =>
@@ -55,7 +66,8 @@ class FakeBand implements BandLinkPort {
     DateTime since,
   ) async {
     channelJobs.add((endpoint: endpoint, op: op, since: since));
-    return channelResult ??
+    return replies[(endpoint, op)] ??
+        channelResult ??
         (reply: Uint8List(0), outcome: TypeFetchOutcome.timedOut);
   }
 

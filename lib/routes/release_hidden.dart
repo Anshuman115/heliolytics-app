@@ -4,16 +4,8 @@ import 'package:heliolytics/core/build_config.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
 /// Screens that only a fixture can fill: Backup has no phone capabilities
-/// outside demo, and the server has no route yet for the five health pages
-/// (WP-41). Remove a page here when it is served.
-const Set<String> _fixtureOnly = {
-  Routes.backup,
-  Routes.healthEnergy,
-  Routes.healthVo2Max,
-  Routes.healthHeartPoints,
-  Routes.healthActiveMinutes,
-  Routes.healthHabitAge,
-};
+/// outside demo. Remove a page here when it is served.
+const Set<String> _fixtureOnly = {Routes.backup};
 
 bool _debug = debugBuild;
 

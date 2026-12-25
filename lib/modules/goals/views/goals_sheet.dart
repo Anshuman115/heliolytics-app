@@ -861,6 +861,5 @@ IconData _icon(GoalKind kind) => switch (kind) {
   GoalKind.steps => TdIcons.footprints,
   GoalKind.sleepMin => TdIcons.moon,
   GoalKind.activeHours => TdIcons.sun,
-  GoalKind.workoutsPerWeek => TdIcons.dumbbell,
   GoalKind.activeKcal => TdIcons.flame,
 };

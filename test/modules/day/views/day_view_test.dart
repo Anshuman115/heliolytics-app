@@ -6,7 +6,6 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
-import 'package:heliolytics/data/models/activity_metric.dart';
 import 'package:heliolytics/data/models/edit_workout_request.dart';
 import 'package:heliolytics/modules/day/views/day_activities_card.dart';
 import 'package:heliolytics/modules/day/views/day_view.dart';
@@ -20,8 +19,9 @@ Future<void> _pump(
   WidgetTester tester,
   DayViewFixture fixture, {
   TdMode mode = TdMode.light,
+  Size size = const Size(360, 760),
 }) async {
-  tester.view.physicalSize = const Size(360, 760);
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   fixture.put();
@@ -30,7 +30,7 @@ Future<void> _pump(
       debugShowCheckedModeBanner: false,
       home: Center(
         child: SizedBox.fromSize(
-          size: const Size(360, 760),
+          size: size,
           child: themeWithoutMaterial(mode, TdDayState.on, const DayView()),
         ),
       ),
@@ -64,14 +64,6 @@ Future<void> _pumpRouted(WidgetTester tester, DayViewFixture fixture) async {
         ),
         GetPage<void>(name: Routes.goals, page: () => const Text('goals stub')),
         GetPage<void>(
-          name: Routes.healthHeartPoints,
-          page: () => const Text('heart points stub'),
-        ),
-        GetPage<void>(
-          name: Routes.healthActiveMinutes,
-          page: () => const Text('active minutes stub'),
-        ),
-        GetPage<void>(
           name: Routes.healthDistance,
           page: () => const Text('distance stub'),
         ),
@@ -90,11 +82,8 @@ Future<void> _pumpRouted(WidgetTester tester, DayViewFixture fixture) async {
           },
         ),
         GetPage<void>(
-          name: Routes.activityDayPattern,
-          page: () => Text(
-            'activity ${Get.parameters[Routes.dayKeyParam]} '
-            '${(Get.arguments as ActivityMetric).title}',
-          ),
+          name: Routes.workoutSummaryPattern,
+          page: () => Text('workout ${Get.parameters[Routes.idParam]}'),
         ),
       ],
     ),
@@ -227,6 +216,21 @@ void main() {
     expect(find.text('rest is data too'), findsOneWidget);
   });
 
+  testWidgets('a short phone scrolls the day instead of clipping it', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      DayViewFixture()..noActivities(),
+      size: const Size(360, 640),
+    );
+
+    await tester.drag(find.text('WEEKLY LOAD'), const Offset(0, -300));
+    await tester.pumpAndSettle();
+
+    expect(find.text('rest is data too').hitTestable(), findsOneWidget);
+  });
+
   testWidgets('heart-rate missing outlines the zone tiles and shows the note', (
     tester,
   ) async {
@@ -349,14 +353,17 @@ void main() {
     expect(find.text('goals stub'), findsOneWidget);
   });
 
-  testWidgets('an activity row opens its activity page', (tester) async {
+  testWidgets('an activity row opens its workout summary', (tester) async {
     await _pumpRouted(tester, DayViewFixture()..loaded());
 
     await tester.tap(find.text('Outdoor Running'));
     await tester.pumpAndSettle();
 
-    expect(Get.currentRoute, Routes.activityDay(dayToday));
-    expect(find.text('activity $dayToday Outdoor Running'), findsOneWidget);
+    final started = DateTime.utc(2026, 11, 30, 1, 40);
+    expect(
+      Get.currentRoute,
+      Routes.workoutSummary('w${started.millisecondsSinceEpoch ~/ 1000}'),
+    );
   });
 
   testWidgets('the count leaves room for All', (tester) async {
@@ -460,8 +467,6 @@ void main() {
     await _pumpRouted(tester, DayViewFixture()..loaded());
 
     for (final entry in {
-      'Heart pts': 'heart points stub',
-      'Active min': 'active minutes stub',
       'Distance': 'distance stub',
     }.entries) {
       await tester.ensureVisible(find.text(entry.key));

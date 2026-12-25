@@ -41,7 +41,6 @@ class UpdatesAllowCard extends StatelessWidget {
               children: [
                 Text(
                   UpdatesCopy.allowInstallsTitle,
-                  maxLines: 1,
                   style: TextStyle(
                     fontFamily: TdFont.fontSans,
                     fontSize: TdSize.fsTitleSm,
@@ -52,7 +51,6 @@ class UpdatesAllowCard extends StatelessWidget {
                 ),
                 Text(
                   UpdatesCopy.allowInstallsSub,
-                  maxLines: 1,
                   style: TextStyle(
                     fontFamily: TdFont.fontSans,
                     fontSize: TdSize.fsSm,

@@ -294,6 +294,7 @@ class BandAlertPatternsController extends GetxController {
     testFailed.value = false;
     testError.value = null;
     try {
+      _band.endOwnerHold();
       await _band.withLink(
         BandSessionOp.motorProof,
         (link) => _patterns.buzz(link, slot: vibrationSlot, pattern: pattern),

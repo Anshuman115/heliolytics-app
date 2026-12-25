@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,6 +20,7 @@ import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/health/trends_service.dart';
 import 'package:heliolytics/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/data/services/notifications/notification_response.dart';
+import 'package:heliolytics/data/services/notifications/reminder_rules.dart';
 import 'package:heliolytics/data/services/storage/setup_state_service.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/data/services/strap/live_hr/live_hr_service.dart';
@@ -26,6 +29,7 @@ import 'package:heliolytics/data/services/workouts/workout_live_glance.dart';
 import 'package:heliolytics/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/modules/shell/controllers/shell_nav_controller.dart';
 import 'package:heliolytics/routes/app_pages.dart';
+import 'package:heliolytics/core/lifecycle/first_shown.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 import 'package:heliolytics/routes/notification_tap.dart';
 
@@ -76,8 +80,8 @@ void main() {
   late MockSetupStateService setup;
 
   setUpAll(() => registerFallbackValue(NavTab.today));
-  setUp(() => setHealthAlertTapHandler(openHealthAlert));
-  tearDownAll(() => setHealthAlertTapHandler(null));
+  setUp(() => setNotificationTapHandler(openNotification));
+  tearDownAll(() => setNotificationTapHandler(null));
 
   setUp(() {
     recorder = _MockRecorder();
@@ -116,6 +120,7 @@ void main() {
             Routes.bodyPattern,
             Routes.stressPattern,
             Routes.workoutLive,
+            Routes.strap,
           ])
             GetPage(name: name, page: () => const SizedBox()),
         ],
@@ -149,6 +154,25 @@ void main() {
     verify(
       () => nav.open(NavTab.trends, metric: 'spo2', dayKey: _day),
     ).called(1);
+  });
+
+  testWidgets('a reminder tap opens Strap or Today', (tester) async {
+    await pumpApp(tester);
+
+    for (final reminder in [
+      Reminder.lowBattery,
+      Reminder.strapOff,
+      Reminder.oldSync,
+    ]) {
+      onNotificationResponse(_tap(reminder.payload));
+      await tester.pumpAndSettle();
+      expect(Get.currentRoute, Routes.strap, reason: reminder.name);
+      Get.back<void>();
+      await tester.pumpAndSettle();
+    }
+
+    onNotificationResponse(_tap(Reminder.checkIn.payload));
+    verify(() => nav.open(NavTab.today)).called(1);
   });
 
   testWidgets('a tap over a workout keeps the workout page', (tester) async {
@@ -191,6 +215,53 @@ void main() {
     Get.back<void>();
     await tester.pumpAndSettle();
     expect(Get.currentRoute, Routes.home);
+  });
+
+  testWidgets('a tap that starts the screen of a running app is read only '
+      'once the app shows', (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    final plugin = _Plugin();
+    when(plugin.getNotificationAppLaunchDetails).thenAnswer(
+      (_) async => NotificationAppLaunchDetails(
+        true,
+        notificationResponse: _tap('health-alert:highStress:$_day'),
+      ),
+    );
+    unawaited(
+      firstShown().then((_) => openNotificationThatStartedTheApp(plugin)),
+    );
+    await pumpApp(tester);
+    verifyNever(plugin.getNotificationAppLaunchDetails);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+
+    expect(Get.currentRoute, Routes.stress(_day));
+  });
+
+  testWidgets('a tap on a running app with no screen opens its page', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+
+    onNotificationResponse(_tap('health-alert:highStress:$_day'));
+    for (final state in [
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pumpAndSettle();
+
+    expect(Get.currentRoute, Routes.stress(_day));
   });
 
   testWidgets('nothing opens while sign-in or setup is due', (tester) async {

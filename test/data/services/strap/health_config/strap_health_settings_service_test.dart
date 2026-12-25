@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart' show verify;
 
 import 'package:heliolytics/data/services/strap/health_config/strap_health_preferences_storage.dart';
 import 'package:heliolytics/data/services/strap/health_config/strap_health_settings_service.dart';
@@ -193,6 +194,7 @@ void main() {
     await strap.service.setSwitch(StrapHealthSetting.interval, false);
 
     expect(strap.writes, ['05 08 01 00 02 01 10 00 02 10 00']);
+    verify(() => strap.band.endOwnerHold()).called(1);
   });
 
   test('continuous turns activity heart rate on when reported', () async {

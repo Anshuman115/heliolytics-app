@@ -164,6 +164,10 @@ class BandLink implements BandLinkPort {
   }
 
   @override
+  bool offersEndpoint(int endpoint) =>
+      endpointListAllows(endpointList, endpoint);
+
+  @override
   Future<int> moduleVersion(int endpoint) async {
     final cached = _moduleVersions[endpoint];
     if (cached != null) return cached;
@@ -172,7 +176,11 @@ class BandLink implements BandLinkPort {
       return 0;
     }
     final sleep = endpoint == sleepEndpoint;
-    final kind = sleep ? ProbeKind.sleepVersion : ProbeKind.paiVersion;
+    final kind = switch (endpoint) {
+      sleepEndpoint => ProbeKind.sleepVersion,
+      readinessEndpoint => ProbeKind.readinessVersion,
+      _ => ProbeKind.paiVersion,
+    };
     final Uint8List? reply;
     try {
       final waiter = awaitEndpointPayload(endpoint);
@@ -185,7 +193,7 @@ class BandLink implements BandLinkPort {
       return 0;
     }
     recordProbe(kind, reply, endpoint: endpoint);
-    // PAI: `01 xx version`; sleep: `02 version ...`.
+    // PAI and readiness: `01 xx version`; sleep: `02 version ...`.
     final version = reply == null
         ? 0
         : sleep

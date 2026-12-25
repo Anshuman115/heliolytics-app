@@ -27,6 +27,7 @@ class LiveDistanceHeader extends StatelessWidget {
       state: state,
       batteryPercent: controller.batteryPercent.value,
       accuracyM: controller.gpsAccuracyM,
+      showStrap: controller.heartRateReason == null,
     );
     return Padding(
       padding: const EdgeInsets.fromLTRB(

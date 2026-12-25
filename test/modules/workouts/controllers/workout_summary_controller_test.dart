@@ -86,8 +86,6 @@ void main() {
       info.openLoadInfo();
       seen.add(info.state);
       info.closeLoadInfo();
-      info.openTimeToRecover();
-      seen.add(info.state);
 
       final local = await _loaded(WorkoutSummaryHarness.local());
       seen.add(local.state);
@@ -176,15 +174,11 @@ void main() {
       expect(controller.state, WorkoutSummaryState.hiitRounds);
     });
 
-    test('load info and time to recover open and close', () async {
+    test('load info opens and closes', () async {
       final controller = await _loaded(WorkoutSummaryHarness());
       controller.openLoadInfo();
       expect(controller.state, WorkoutSummaryState.loadInfo);
       controller.closeLoadInfo();
-      expect(controller.state, WorkoutSummaryState.run);
-      controller.openTimeToRecover();
-      expect(controller.state, WorkoutSummaryState.timeToRecover);
-      controller.closeTimeToRecover();
       expect(controller.state, WorkoutSummaryState.run);
     });
   });
@@ -234,8 +228,6 @@ void main() {
       expect(controller.avgHr, 148);
       expect(controller.maxHr, 176);
       expect(controller.elevationGainM, 42);
-      expect(controller.recoveryHoursLeft, 18);
-      expect(controller.recoveryReadyAt, DateTime.utc(2026, 12, 7, 0, 22));
       verify(() => harness.readNotes.fetchDay(workoutSummaryDayKey)).called(1);
       verify(
         () => harness.readRecovery.fetchDay(workoutSummaryDayKey),
@@ -271,13 +263,12 @@ void main() {
       expect(controller.compareLabel, isNull);
     });
 
-    test('a recovery read failure leaves the recovery values null', () async {
+    test('a recovery read failure keeps the hours of the detail', () async {
       final controller = await _loaded(
         WorkoutSummaryHarness(recoveryFail: true),
       );
       expect(controller.state, WorkoutSummaryState.run);
-      expect(controller.recoveryHoursLeft, isNull);
-      expect(controller.recoveryFailed, isTrue);
+      expect(controller.recoveryHours, 22);
     });
   });
 
@@ -382,10 +373,11 @@ void main() {
       expect(controller.mindSeriesFailed, isTrue);
     });
 
-    test('a non-mind workout never reads the series', () async {
-      final harness = WorkoutSummaryHarness();
-      await _loaded(harness);
-      verifyNever(() => harness.readSeries.fetchHeartRateForDay(any()));
+    test('every served workout keeps the heart rate of its window', () async {
+      final controller = await _loaded(
+        WorkoutSummaryHarness(samples: mindSamples()),
+      );
+      expect([for (final sample in controller.samples) sample.bpm], [78, 59, 62, 95]);
     });
   });
 

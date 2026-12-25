@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/api/server_connection.dart';
 import 'package:heliolytics/data/services/app/today_day_key_service.dart';
+import 'package:heliolytics/data/services/app/release_service.dart';
 import 'package:heliolytics/data/services/band_alerts/band_alerts_service.dart';
 import 'package:heliolytics/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/data/services/health/notes_service.dart';
@@ -30,6 +31,7 @@ class YouBinding extends Bindings {
         band: Get.find<BandSessionService>(),
         sync: Get.find<SyncOrchestratorService>(),
         server: Get.find<ServerConnection>(),
+        releases: Get.find<ReleaseService>(),
       ),
     );
   }

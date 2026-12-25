@@ -1,63 +1,101 @@
+import 'dart:async';
+
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/data/models/app_release.dart';
-import 'package:heliolytics/data/models/app_update_capability.dart';
 import 'package:heliolytics/data/models/workout_session.dart';
-import 'package:heliolytics/data/services/api/connectivity_state.dart';
-import 'package:heliolytics/data/services/app/app_update_capabilities_service.dart';
-import 'package:heliolytics/data/services/app/app_version_service.dart';
+import 'package:heliolytics/data/services/app/app_update_service.dart';
 import 'package:heliolytics/data/services/app/release_service.dart';
-import 'package:heliolytics/data/services/storage/update_check_storage.dart';
 import 'package:heliolytics/data/services/workouts/workout_recorder_service.dart';
-import 'package:heliolytics/modules/updates/controllers/updates_controller.dart';
 
 import '../../support/hr_zones_support.dart';
-import '../../support/memory_settings.dart';
 
-class MockReleaseService extends Mock implements ReleaseService {}
+/// A release service whose answers the test sets.
+class FakeReleases extends GetxService implements ReleaseService {
+  FakeReleases({
+    AppRelease? release,
+    DateTime? checkedAt,
+    this.installedVersion = '1.0.2',
+  }) : latest = Rxn<AppRelease>(release),
+       checkedAt = Rxn<DateTime>(checkedAt);
 
-class MockUpdateCapabilities extends Mock
-    implements AppUpdateCapabilitiesService {}
+  final Rxn<AppRelease> latest;
+  final Rxn<DateTime> checkedAt;
+  int checks = 0;
+
+  /// What the next [check] returns.
+  Future<ReleaseCheckFailure?> Function() answer = () async => null;
+
+  @override
+  final String installedVersion;
+
+  @override
+  AppRelease? get release => latest.value;
+
+  @override
+  DateTime? get lastCheckedAt => checkedAt.value;
+
+  @override
+  String? get availableVersion =>
+      release?.isNewerThan(installedVersion) ?? false ? release!.version : null;
+
+  @override
+  Future<ReleaseCheckFailure?> check() {
+    checks++;
+    return answer();
+  }
+
+  @override
+  Future<void> checkIfDue() async {}
+}
+
+/// An installer whose download events the test sends.
+class FakeUpdates extends GetxService implements AppUpdateService {
+  bool allowed = true;
+  bool allowsWhenAsked = true;
+  int installs = 0;
+  int cancels = 0;
+
+  /// Events sent as soon as a download starts.
+  List<UpdateEvent> events = const [];
+  StreamController<UpdateEvent>? stream;
+
+  @override
+  Future<bool> installAllowed() async => allowed;
+
+  @override
+  Future<bool> askToAllowInstalls() async => allowed = allowsWhenAsked;
+
+  @override
+  Stream<UpdateEvent> install(AppRelease release) {
+    installs++;
+    final controller = stream = StreamController<UpdateEvent>();
+    events.forEach(controller.add);
+    return controller.stream;
+  }
+
+  @override
+  Future<void> cancel() async => cancels++;
+
+  @override
+  Future<void> clear() async {}
+}
 
 class MockWorkoutRecorder extends Mock implements WorkoutRecorderService {}
-
-/// The installed version the controller compares against, `1.0.2`.
-AppVersionService installedVersion([String version = '1.0.2']) =>
-    AppVersionService()..version.value = version;
-
-/// A storage over the in-memory settings store.
-UpdateCheckStorage updateStorage() => UpdateCheckStorage(testSettings);
 
 AppRelease release({
   String version = '1.1.0',
   List<String> notes = const ['Sleep plan nudges'],
-  int? sizeBytes = 18000000,
-  String? pageUrl,
+  bool apk = true,
 }) => AppRelease(
   version: version,
   notes: notes,
-  apkUrl: 'https://example.invalid/app-$version.apk',
-  sizeBytes: sizeBytes,
-  sha256: 'aa',
-  signingCert: 'sha256:11aa22bb33cc',
-  pageUrl: pageUrl,
-);
-
-AppUpdateCapability capability({
-  int downloadedBytes = 18000000,
-  bool checksumMatches = true,
-  bool signatureMatches = true,
-  bool installAllowed = true,
-  bool installed = false,
-  String? error,
-}) => AppUpdateCapability(
-  downloadedBytes: downloadedBytes,
-  checksumMatches: checksumMatches,
-  signatureMatches: signatureMatches,
-  installAllowed: installAllowed,
-  installed: installed,
-  error: error,
+  publishedAt: DateTime.utc(2026, 12, 10, 12),
+  pageUrl: 'https://example.invalid/releases',
+  apkUrl: apk ? 'https://example.invalid/app.apk' : null,
+  sizeBytes: apk ? 18000000 : null,
+  sha256: apk ? 'aa' : null,
 );
 
 /// A live workout the recorder reports, so the install waits for it.
@@ -66,17 +104,6 @@ WorkoutRecording runningRecording() => _recording(
     sportId: 'run',
     state: WorkoutSessionState.recording,
     startedAt: DateTime.utc(2026, 12, 12, 6),
-  ),
-);
-
-/// A workout that has ended: the recorder keeps it in memory, and an install
-/// does not wait for it.
-WorkoutRecording finishedRecording() => _recording(
-  WorkoutSession(
-    sportId: 'run',
-    state: WorkoutSessionState.finished,
-    startedAt: DateTime.utc(2026, 12, 12, 6),
-    endedAt: DateTime.utc(2026, 12, 12, 7),
   ),
 );
 
@@ -102,24 +129,3 @@ MockWorkoutRecorder recorderStub({WorkoutRecording? live}) {
   when(() => mock.recording).thenReturn(recording);
   return mock;
 }
-
-/// A controller over the mocks with a clock the test controls.
-UpdatesController updatesController({
-  required MockReleaseService releases,
-  required MockUpdateCapabilities capabilities,
-  required AppVersionService version,
-  required UpdateCheckStorage storage,
-  required MockWorkoutRecorder recorder,
-  ConnectivityState? connectivity,
-  DateTime Function()? now,
-  Future<bool> Function(Uri uri)? launch,
-}) => UpdatesController(
-  releases: releases,
-  capabilities: capabilities,
-  version: version,
-  storage: storage,
-  connectivity: connectivity ?? ConnectivityState(),
-  recorder: recorder,
-  now: now ?? () => DateTime.utc(2026, 12, 12, 9),
-  launch: launch,
-);

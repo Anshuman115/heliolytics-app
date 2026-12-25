@@ -204,6 +204,7 @@ class StrapHealthConfigService extends GetxService {
     Future<void> Function(BandLink) operation, {
     Future<void> Function()? saveChoice,
   }) async {
+    if (saveChoice != null) _band.endOwnerHold();
     state.value = state.value.copyWith(phase: phase, clearError: true);
     try {
       await _band.withLink(BandSessionOp.strapConfig, (link) async {

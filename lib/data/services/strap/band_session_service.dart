@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:get/get.dart';
+import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/data/models/strap_battery_status.dart';
 import 'package:heliolytics/data/models/strap_live_activity.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
@@ -67,10 +68,21 @@ class _StrapWait {
   /// True while Bluetooth is off; its ready event arms the wait again.
   bool radioOff = false;
 
+  /// Completes when the armed attempt has its result or was cancelled.
+  Completer<void>? attempt;
+
+  void endAttempt() {
+    attempt?.complete();
+    attempt = null;
+  }
+
   int get seconds => DateTime.now().difference(startedAt).inSeconds;
 }
 
 final _macPattern = RegExp(r'^[0-9A-F]{2}(:[0-9A-F]{2}){5}$');
+
+const String strapDisconnectedMessage =
+    'Strap is disconnected. Connect to use it.';
 
 class BandSessionService extends GetxService {
   BandSessionService({
@@ -108,12 +120,23 @@ class BandSessionService extends GetxService {
 
   _StrapWait? _strapWait;
 
-  /// Set by an explicit disconnect or a pairing change, until the next
-  /// connect: the strap must not be waited for.
-  bool _disconnectedByOwner = false;
+  /// True after the owner's disconnect, also from an earlier run of the app,
+  /// until [endOwnerHold]. Nothing connects or waits for the strap meanwhile.
+  bool get disconnectedByOwner => _auth.ownerHold;
 
-  /// True after the user disconnected the strap, until the next connect.
-  bool get disconnectedByOwner => _disconnectedByOwner;
+  /// The owner asked something of the strap by hand, so it may connect again.
+  void endOwnerHold() => unawaited(_auth.saveConnectHold(false));
+
+  /// True after the owner's disconnect or a rejected key, also from an earlier
+  /// run of the app: a background start must not connect the strap.
+  Future<bool> isConnectHeld() => _auth.isConnectHeld();
+
+  /// Set while the background link is on: a link that is idle when the app
+  /// leaves the screen, or that drops after that, is waited for.
+  bool keepLinkedInBackground = false;
+
+  static void _log(String message) =>
+      AppLogger.instance.log(message, tag: 'strap');
 
   /// Set when the last attempt reached the strap and its setup failed. The
   /// strap is in range, so a low-power connect would repeat the failure at
@@ -303,6 +326,7 @@ class BandSessionService extends GetxService {
   /// null when another operation holds the strap. A call while one runs
   /// returns that one.
   Future<BandUnavailable?> connectStrap() => _userConnect ??= () async {
+    endOwnerHold();
     try {
       (await open(BandSessionOp.strapConfig)).release();
       return null;
@@ -406,11 +430,28 @@ class BandSessionService extends GetxService {
   Future<BandLink> _ensureConnected() {
     final existing = _connecting;
     if (existing != null) return existing;
-    _disconnectedByOwner = false;
-    unawaited(_disarmStrapWait());
-    final attempt = ++_generation;
+    if (disconnectedByOwner) {
+      return Future<BandLink>.error(
+        const BandUnavailable(
+          strapDisconnectedMessage,
+          failure: BandFailure.interrupted,
+        ),
+      );
+    }
+    unawaited(_auth.saveKeyRejected(false));
+    // A strap wait that has reached the strap is in its handshake; dropping
+    // that link to open another one only loses it.
+    final reached = _state.isConnecting ? _strapWait?.attempt : null;
+    if (reached == null) unawaited(_disarmStrapWait());
+    final attempt = reached == null ? ++_generation : _generation;
     late final Future<BandLink> connecting;
-    connecting = _connect(attempt).whenComplete(() {
+    final started = reached == null
+        ? _connect(attempt)
+        : reached.future.then((_) {
+            if (attempt != _generation) _interrupted();
+            return _connect(attempt);
+          });
+    connecting = started.whenComplete(() {
       if (!identical(_connecting, connecting)) return;
       _connecting = null;
       _resumeStrapWait();
@@ -555,7 +596,10 @@ class BandSessionService extends GetxService {
 
   void _publishFailure(BandFailure failure) {
     final rejected = failure == BandFailure.keyRejected;
-    if (rejected) _keyRejected = true;
+    if (rejected) {
+      _keyRejected = true;
+      unawaited(_auth.saveKeyRejected(true));
+    }
     _state = _state.copyWith(
       linkState: BandLinkState.error,
       errorMessage: bandFailureMessage(failure),
@@ -566,10 +610,17 @@ class BandSessionService extends GetxService {
 
   /// Whether [waitForStrap] may wait: a strap is paired and reachable by this
   /// app, its key was not rejected and the owner did not disconnect it.
+  /// True while the strap is connected or an attempt for it is on, the
+  /// low-power one included.
+  bool get isReachingStrap =>
+      _connecting != null ||
+      _session.isReady ||
+      (_strapWait?.armed ?? false);
+
   bool get canWaitForStrap =>
       !isClosed &&
       !_keyRejected &&
-      !_disconnectedByOwner &&
+      !disconnectedByOwner &&
       switch (_state.failure) {
         BandFailure.notPaired ||
         BandFailure.invalidAddress ||
@@ -630,6 +681,7 @@ class BandSessionService extends GetxService {
 
   Future<void> _armStrapWait(_StrapWait wait) async {
     wait.armed = true;
+    wait.attempt = Completer<void>();
     final attempt = ++_generation;
     try {
       final mac = await _auth.readMac();
@@ -668,6 +720,8 @@ class BandSessionService extends GetxService {
       );
       if (attempt != _generation) return;
       wait.armed = false;
+      // Those who joined go on once the result below is applied.
+      wait.endAttempt();
       switch (result) {
         case BandConnected(:final link):
           wait.log('strap handshake ok');
@@ -682,6 +736,7 @@ class BandSessionService extends GetxService {
     } catch (error) {
       wait.log('strap wait failed: $error');
       if (attempt == _generation && identical(_strapWait, wait)) {
+        wait.endAttempt();
         _finishStrapWait(back: false);
       }
     }
@@ -703,6 +758,7 @@ class BandSessionService extends GetxService {
     if (wait == null || !wait.armed) return Future<void>.value();
     wait.armed = false;
     _generation++;
+    wait.endAttempt();
     connectPhase.value = null;
     if (_state.isConnecting) {
       _state = _state.copyWith(
@@ -717,6 +773,7 @@ class BandSessionService extends GetxService {
     final wait = _strapWait;
     if (wait == null) return;
     _strapWait = null;
+    wait.endAttempt();
     unawaited(wait.radio.cancel());
     wait.log(
       'strap wait ended: ${back ? 'strap ready' : 'stopped'}, '
@@ -752,7 +809,7 @@ class BandSessionService extends GetxService {
 
   /// Disconnects the strap for the owner; ends [waitForStrap] too.
   Future<void> disconnect() {
-    _disconnectedByOwner = true;
+    unawaited(_auth.saveConnectHold(true));
     _setupFailedInRange = false;
     _finishStrapWait(back: false);
     return _disconnectLink();
@@ -771,9 +828,13 @@ class BandSessionService extends GetxService {
   }
 
   /// Called after the saved strap or auth key changed.
-  Future<void> pairingChanged() {
+  Future<void> pairingChanged() async {
     _keyRejected = false;
-    return disconnect();
+    unawaited(_auth.saveKeyRejected(false));
+    // Held while the old link drops, so nothing waits on it.
+    await disconnect();
+    // A new pairing is the owner asking for that strap.
+    endOwnerHold();
   }
 
   /// A link replaced or disconnected by the session is not "lost".
@@ -785,11 +846,14 @@ class BandSessionService extends GetxService {
       errorMessage: bandFailureMessage(BandFailure.linkLost),
       failure: BandFailure.linkLost,
     );
+    if (keepLinkedInBackground && !_foreground) {
+      unawaited(waitForStrap(_log));
+    }
   }
 
   Future<void> onAppResumed() async {
     _foreground = true;
-    if (_keyRejected) return;
+    if (_keyRejected || disconnectedByOwner) return;
     try {
       final link = await _ensureConnected();
       await _enableLiveActivityIfForeground(link);
@@ -809,6 +873,10 @@ class BandSessionService extends GetxService {
     if (_state.activeOp != BandSessionOp.none || _state.liveHr) return;
     // Band alerts still want the strap, so keep what is looking for it.
     if (_strapWait != null) return;
+    if (keepLinkedInBackground && canWaitForStrap) {
+      unawaited(waitForStrap(_log));
+      return;
+    }
     await _disconnectLink();
   }
 }

@@ -26,7 +26,7 @@ class UpdatesHero extends StatelessWidget {
   final IconData? chipIcon;
   final PillTone chipTone;
 
-  /// The word's line box: 62 for a version, 84 for a percent, 54 for
+  /// The word's size: 62 for a version, 84 for a percent, 54 for
   /// "Installing".
   final double line;
 
@@ -44,40 +44,36 @@ class UpdatesHero extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: TdSize.sp5,
         children: [
-          SizedBox(
-            height: line,
-            child: Row(
-              spacing: TdSize.sp10,
-              children: [
-                Flexible(
-                  child: Text(
-                    word,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: line,
-                      fontWeight: TdWeight.fwBold,
-                      color: colors.ink,
-                      letterSpacing: -1.5,
-                      height: 1,
-                    ),
+          Wrap(
+            spacing: TdSize.sp10,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  word,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontFamily: TdFont.fontSans,
+                    fontSize: line,
+                    fontWeight: TdWeight.fwBold,
+                    color: colors.ink,
+                    letterSpacing: -1.5,
+                    height: 1,
                   ),
                 ),
-                if (chipLabel != null)
-                  TdPill(
-                    label: chipLabel,
-                    icon: chipIcon,
-                    tone: chipTone,
-                    size: PillSize.compact,
-                  ),
-              ],
-            ),
+              ),
+              if (chipLabel != null)
+                TdPill(
+                  label: chipLabel,
+                  icon: chipIcon,
+                  tone: chipTone,
+                  size: PillSize.compact,
+                ),
+            ],
           ),
           Text(
             sub,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontFamily: TdFont.fontSans,
               fontSize: TdSize.fsLabel,

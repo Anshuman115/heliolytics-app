@@ -27,7 +27,6 @@ void main() {
       expect(goals.limit(GoalKind.steps).min, 1000);
       expect(goals.limit(GoalKind.steps).max, 50000);
       expect(goals.limit(GoalKind.steps).step, 500);
-      expect(goals.suggestion(GoalKind.workoutsPerWeek), 4);
       expect(goals.suggestion(GoalKind.activeKcal), isNull);
       expect(goals.isSet, isTrue);
     });
@@ -71,7 +70,6 @@ void main() {
 
       expect(targets, isNotNull);
       expect(targets!.steps, 11000);
-      expect(targets.value(GoalKind.workoutsPerWeek), 4);
       expect(GoalTargets.fromJson(targets.toJson()).toJson(), targets.toJson());
     });
 

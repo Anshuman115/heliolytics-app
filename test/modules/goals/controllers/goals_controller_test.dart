@@ -18,7 +18,7 @@ GoalTargets _merged(Map<GoalKind, int> changes) {
     steps: changes[GoalKind.steps] ?? base.steps!,
     sleepMin: changes[GoalKind.sleepMin] ?? base.sleepMin!,
     activeHours: changes[GoalKind.activeHours] ?? base.activeHours!,
-    workoutsPerWeek: changes[GoalKind.workoutsPerWeek] ?? base.workoutsPerWeek!,
+    workoutsPerWeek: base.workoutsPerWeek!,
     activeKcal: changes[GoalKind.activeKcal] ?? base.activeKcal!,
   );
 }
@@ -203,7 +203,7 @@ void main() {
         steps: changes[GoalKind.steps]!,
         sleepMin: changes[GoalKind.sleepMin]!,
         activeHours: changes[GoalKind.activeHours]!,
-        workoutsPerWeek: changes[GoalKind.workoutsPerWeek]!,
+        workoutsPerWeek: 4,
         activeKcal: changes[GoalKind.activeKcal]!,
       );
     });
@@ -218,7 +218,6 @@ void main() {
     expect(changes[GoalKind.steps], 10000);
     expect(changes[GoalKind.sleepMin], 465);
     expect(changes[GoalKind.activeHours], 10);
-    expect(changes[GoalKind.workoutsPerWeek], 4);
     expect(changes[GoalKind.activeKcal], 450);
     expect(controller.pageState, GoalsPageState.saved);
     expect(controller.value(GoalKind.steps), 10000);
@@ -235,7 +234,6 @@ void main() {
     verifyNever(() => service.update(any()));
     expect(controller.unset, [
       GoalKind.activeHours,
-      GoalKind.workoutsPerWeek,
       GoalKind.activeKcal,
     ]);
   });
@@ -265,7 +263,6 @@ void main() {
         GoalKind.steps: 3000 + controller.stepOf(GoalKind.steps),
         GoalKind.sleepMin: 375,
         GoalKind.activeHours: 8,
-        GoalKind.workoutsPerWeek: 2,
         GoalKind.activeKcal: 300,
       }),
     ).called(1);

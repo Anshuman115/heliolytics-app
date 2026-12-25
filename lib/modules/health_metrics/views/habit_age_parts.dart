@@ -12,6 +12,12 @@ import 'package:heliolytics/modules/health_metrics/controllers/habit_age_control
 import 'package:heliolytics/modules/health_metrics/views/habit_age_copy.dart';
 import 'package:heliolytics/modules/health_metrics/views/health_metrics_copy.dart';
 import 'package:heliolytics/modules/health_metrics/views/health_metrics_parts.dart';
+import 'package:heliolytics/modules/health_metrics/views/withheld_card.dart';
+
+const EdgeInsets _cardPadding = EdgeInsets.symmetric(
+  vertical: TdSize.sp18,
+  horizontal: TdSize.sp20,
+);
 
 /// The page's back bar: back, the title, and the info sheet.
 class HabitAgeBackBar extends StatelessWidget {
@@ -22,8 +28,8 @@ class HabitAgeBackBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return SizedBox(
-      height: 42,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 42),
       child: Row(
         spacing: TdSize.sp10,
         children: [
@@ -56,7 +62,8 @@ class HabitAgeBackBar extends StatelessWidget {
   }
 }
 
-/// 00 estimate: the age, its likely range on the age scale, and the pace card.
+/// The estimate: its Sunday, the age and range on the age scale, the change
+/// since the Sunday before, the pace, the six habits and the next update.
 class HabitAgeEstimate extends StatelessWidget {
   const HabitAgeEstimate({
     super.key,
@@ -69,134 +76,179 @@ class HabitAgeEstimate extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final weekStart = controller.habitAge.value?.weekStart;
-    final updated = HabitAgeCopy.lastUpdate(weekStart);
+    final td = context.td;
+    final week = controller.habitAge.value!;
+    final age = week.age;
+    final low = week.low;
+    final high = week.high;
+    final change = week.changeFromLastWeek;
+    final note = offline ? HabitAgeCopy.savedCopyNote : controller.note;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp10,
       children: [
-        _Card(
-          padding: const EdgeInsets.fromLTRB(
-            TdSize.sp20,
-            TdSize.sp18,
-            TdSize.sp20,
-            TdSize.sp18,
-          ),
+        TdCard(
+          padding: _cardPadding,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: TdSize.sp8,
             children: [
               _CaptionRow(
                 left: HabitAgeCopy.caption,
-                right: updated == null ? null : HabitAgeCopy.updated(updated),
+                right: HabitAgeCopy.day(week.asOf),
               ),
-              SizedBox(
-                height: 91,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  spacing: TdSize.sp6,
-                  children: [
-                    Text(
-                      '${controller.age?.round() ?? ''}',
-                      style: _heroStyle(context, context.td.ink),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 2),
-                      child: Text(
-                        HabitAgeCopy.unit,
-                        style: TextStyle(
-                          fontFamily: TdFont.fontSans,
-                          fontSize: TdSize.fsTitleSm,
-                          fontWeight: TdWeight.fwSemibold,
-                          color: context.td.mut,
-                          height: 20 / TdSize.fsTitleSm,
-                        ),
-                      ),
-                    ),
-                    const Spacer(),
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.end,
+                runSpacing: TdSize.sp8,
+                children: [
+                  if (age != null)
+                    _HeroNumber(value: '$age', color: td.ink),
+                  if (low != null && high != null)
                     TdPill(
-                      label: HabitAgeCopy.likelyRange(
-                        controller.low,
-                        controller.high,
-                      ),
+                      label: HabitAgeCopy.likelyRange(low, high),
                       size: PillSize.action,
                     ),
-                  ],
-                ),
+                ],
               ),
-              SizedBox(
-                height: 50,
-                child: HabitAgeAgeScale(
-                  age: controller.age,
-                  low: controller.low,
-                  high: controller.high,
-                  realAge: controller.realAge,
+              if (week.early)
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: TdPill(
+                    label: HabitAgeCopy.earlyChip,
+                    size: PillSize.action,
+                    tone: PillTone.well,
+                  ),
                 ),
-              ),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TdHandNote(
-                  offline
-                      ? HabitAgeCopy.savedCopyNote
-                      : controller.note ?? HabitAgeCopy.estimateNote,
+              if (change != null)
+                Text(
+                  HabitAgeCopy.change(change),
+                  style: TextStyle(
+                    fontFamily: TdFont.fontSans,
+                    fontSize: TdSize.fsBody,
+                    fontWeight: TdWeight.fwSemibold,
+                    color: td.ink,
+                  ),
                 ),
-              ),
+              if (week.chronologicalAge case final realAge?)
+                HabitAgeAgeScale(
+                  age: age,
+                  low: low,
+                  high: high,
+                  realAge: realAge,
+                ),
+              const _Quiet(HabitAgeCopy.estimateLine),
+              if (note != null)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TdHandNote(note),
+                ),
             ],
           ),
         ),
-        HabitAgePaceCard(controller: controller),
-        if (controller.nextUpdate != null)
-          _NextUpdate(nextUpdate: controller.nextUpdate!),
+        if (week.pace case final pace?)
+          HabitAgePaceCard(pace: pace, word: controller.paceWord!),
+        if (week.habits.isNotEmpty) HabitAgeHabits(week: week),
+        _NextUpdate(text: HabitAgeCopy.nextUpdate(week.nextUpdate)),
       ],
     );
   }
-
-  static TextStyle _heroStyle(BuildContext context, Color color) => TextStyle(
-    fontFamily: TdFont.fontSans,
-    fontSize: TdSize.fsHero,
-    fontWeight: TdWeight.fwBold,
-    color: color,
-    letterSpacing: -2,
-    height: 91 / TdSize.fsHero,
-  );
 }
 
-/// The habits behind the estimate, 01.
-class HabitAgeHabits extends StatelessWidget {
-  const HabitAgeHabits({super.key, required this.controller});
+class _HeroNumber extends StatelessWidget {
+  const _HeroNumber({required this.value, required this.color});
 
-  final HabitAgeController controller;
+  final String value;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
-    final habits = controller.habits;
-    return _Card(
-      padding: const EdgeInsets.fromLTRB(
-        TdSize.sp20,
-        TdSize.sp16,
-        TdSize.sp20,
-        TdSize.sp6,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        spacing: TdSize.sp6,
         children: [
-          const _CaptionRow(
-            left: HabitAgeCopy.habitsCaption,
-            right: HabitAgeCopy.habitsWindow,
+          Text(
+            value,
+            style: TextStyle(
+              fontFamily: TdFont.fontSans,
+              fontSize: TdSize.fsHero,
+              fontWeight: TdWeight.fwBold,
+              color: color,
+              letterSpacing: -2,
+              height: 91 / TdSize.fsHero,
+            ),
           ),
-          for (final habit in habits) HabitAgeHabitRow(habit: habit),
+          Padding(
+            padding: const EdgeInsets.only(bottom: TdSize.sp2),
+            child: Text(
+              HabitAgeCopy.unit,
+              style: TextStyle(
+                fontFamily: TdFont.fontSans,
+                fontSize: TdSize.fsTitleSm,
+                fontWeight: TdWeight.fwSemibold,
+                color: context.td.mut,
+              ),
+            ),
+          ),
         ],
       ),
     );
   }
 }
 
-/// One habit row: its icon and name, the input behind it, the effect and the
-/// younger/older bar on the shared scale.
+/// The habits behind the estimate, the largest effect first.
+class HabitAgeHabits extends StatelessWidget {
+  const HabitAgeHabits({super.key, required this.week});
+
+  final HabitAgeWeek week;
+
+  @override
+  Widget build(BuildContext context) {
+    final workouts = week.coverage.vo2maxWorkouts;
+    return TdCard(
+      padding: const EdgeInsets.fromLTRB(
+        TdSize.sp20,
+        TdSize.sp16,
+        TdSize.sp20,
+        TdSize.sp12,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _CaptionRow(
+            left: HabitAgeCopy.habitsCaption,
+            right: HabitAgeCopy.habitsWindow(week.coverage.spanDays),
+          ),
+          for (final habit in week.habits)
+            HabitAgeHabitRow(
+              habit: habit,
+              note: habit.reason == 'not_enough_workouts'
+                  ? HabitAgeCopy.needsWorkouts(workouts.n, workouts.of)
+                  : null,
+            ),
+          if (week.capped)
+            const Padding(
+              padding: EdgeInsets.only(top: TdSize.sp10),
+              child: _Quiet(HabitAgeCopy.capped),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One habit: its name, what was observed, the typical value, the effect and
+/// the younger/older bar on the shared scale.
 class HabitAgeHabitRow extends StatelessWidget {
-  const HabitAgeHabitRow({super.key, required this.habit});
+  const HabitAgeHabitRow({super.key, required this.habit, this.note});
 
   final HabitAgeHabit habit;
+
+  /// Why nothing was observed.
+  final String? note;
 
   static const double _maxYears = 1.5;
 
@@ -204,65 +256,47 @@ class HabitAgeHabitRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final td = context.td;
     final effect = habit.effectYears;
-    final right = HabitAgeCopy.habitEffect(effect);
-    return SizedBox(
-      height: 71,
+    return Padding(
+      padding: const EdgeInsets.only(top: TdSize.sp11),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: TdSize.sp7,
         children: [
-          const SizedBox(height: TdSize.sp11),
-          SizedBox(
-            height: 34,
-            child: Row(
-              spacing: TdSize.sp10,
-              children: [
-                Icon(_icon(habit.key), size: 18, color: td.acx),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        habit.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontFamily: TdFont.fontSans,
-                          fontSize: TdSize.fsBodyLg,
-                          fontWeight: TdWeight.fwSemibold,
-                          color: td.ink,
-                          height: 19 / TdSize.fsBodyLg,
-                        ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: TdSize.sp10,
+            children: [
+              Icon(_icon(habit.key), size: 18, color: td.acx),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      habit.label,
+                      style: TextStyle(
+                        fontFamily: TdFont.fontSans,
+                        fontSize: TdSize.fsBodyLg,
+                        fontWeight: TdWeight.fwSemibold,
+                        color: td.ink,
                       ),
-                      if (habit.input != null)
-                        Text(
-                          habit.input!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontFamily: TdFont.fontSans,
-                            fontSize: TdSize.fsSm,
-                            fontWeight: TdWeight.fwRegular,
-                            color: td.mut,
-                            height: 15 / TdSize.fsSm,
-                          ),
-                        ),
-                    ],
-                  ),
+                    ),
+                    if (habit.input case final input?) _Quiet(input),
+                    _Quiet(HabitAgeCopy.typical(habit.typical)),
+                    if (note case final note?) _Quiet(note),
+                  ],
                 ),
-                Text(
-                  right,
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsBody,
-                    fontWeight: TdWeight.fwBold,
-                    color: effect == null || effect == 0 ? td.mut : td.ink,
-                  ),
+              ),
+              Text(
+                HabitAgeCopy.habitEffect(effect),
+                style: TextStyle(
+                  fontFamily: TdFont.fontSans,
+                  fontSize: TdSize.fsBody,
+                  fontWeight: TdWeight.fwBold,
+                  color: effect == null || effect == 0 ? td.mut : td.ink,
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-          const SizedBox(height: TdSize.sp7),
           SizedBox(
             height: 8,
             child: CustomPaint(
@@ -285,7 +319,7 @@ class HabitAgeHabitRow extends StatelessWidget {
     'vo2max' => TdIcons.gauge,
     'steps' => TdIcons.footprints,
     'regularity' => TdIcons.moon,
-    'rhr' || 'resting_hr' || 'resting_heart_rate' => TdIcons.heart,
+    'resting_hr' => TdIcons.heart,
     'sleep' => TdIcons.bed,
     _ => TdIcons.activity,
   };
@@ -296,108 +330,92 @@ class HabitAgeHabitRow extends StatelessWidget {
 class HabitAgeAgeScale extends StatelessWidget {
   const HabitAgeAgeScale({
     super.key,
+    required this.realAge,
     this.age,
     this.low,
     this.high,
-    this.realAge,
   });
 
-  final double? age;
-  final double? low;
-  final double? high;
-  final int? realAge;
+  final int? age;
+  final int? low;
+  final int? high;
+  final int realAge;
 
   static const double _halfSpan = 8;
 
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    final centre = realAge?.toDouble() ?? age;
-    final fraction = centre == null ? null : _fraction(low, centre);
-    final end = centre == null ? null : _fraction(high, centre);
-    return Stack(
-      clipBehavior: Clip.none,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Positioned(
-          top: TdSize.sp10,
-          height: TdSize.sp10,
-          left: 0,
-          right: 0,
-          child: CustomPaint(
-            painter: _AgeScalePainter(
-              track: td.well,
-              range: td.ac,
-              tick: td.ink,
-              start: fraction,
-              end: end,
-              you: realAge == null ? null : 0.5,
-            ),
-          ),
-        ),
-        if (realAge != null)
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: TdSize.sp5,
-            child: Center(
-              child: Text(
-                HabitAgeCopy.youAge(realAge),
-                style: TextStyle(
-                  fontFamily: TdFont.fontSans,
-                  fontSize: TdSize.fsSm,
-                  fontWeight: TdWeight.fwSemibold,
-                  color: td.mut,
-                  height: 15 / TdSize.fsSm,
-                ),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: TdSize.sp10),
+          child: SizedBox(
+            height: TdSize.sp10,
+            child: CustomPaint(
+              painter: _AgeScalePainter(
+                track: td.well,
+                range: td.ac,
+                tick: td.ink,
+                start: _fraction(low),
+                end: _fraction(high),
+                you: 0.5,
               ),
             ),
           ),
+        ),
+        Text(
+          HabitAgeCopy.youAge(realAge),
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontFamily: TdFont.fontSans,
+            fontSize: TdSize.fsSm,
+            fontWeight: TdWeight.fwSemibold,
+            color: td.mut,
+          ),
+        ),
       ],
     );
   }
 
-  static double? _fraction(double? value, double centre) {
+  double? _fraction(int? value) {
     if (value == null) return null;
-    return ((value - (centre - _halfSpan)) / (_halfSpan * 2)).clamp(0.0, 1.0);
+    return ((value - (realAge - _halfSpan)) / (_halfSpan * 2)).clamp(0.0, 1.0);
   }
 }
 
 /// Pace of aging: the marker on the fixed −1x to 3x scale.
 class HabitAgePaceCard extends StatelessWidget {
-  const HabitAgePaceCard({super.key, required this.controller});
+  const HabitAgePaceCard({super.key, required this.pace, required this.word});
 
-  final HabitAgeController controller;
+  final double pace;
+  final HabitAgePace word;
 
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    final pace = controller.pace;
-    final word = switch (controller.paceWord) {
-      HabitAgePace.slower => HabitAgeCopy.paceSlower,
-      HabitAgePace.same => HabitAgeCopy.paceSame,
-      HabitAgePace.faster => HabitAgeCopy.paceFaster,
-      null => HabitAgeCopy.paceSame,
-    };
-    final note = switch (controller.paceWord) {
-      HabitAgePace.faster => HabitAgeCopy.paceNoteFaster,
-      HabitAgePace.same => HabitAgeCopy.paceNoteSame,
-      HabitAgePace.slower || null => HabitAgeCopy.paceNoteSlower,
-    };
-    final fraction = pace == null ? 0.5 : ((pace + 1) / 4).clamp(0.0, 1.0);
-    return _Card(
-      padding: const EdgeInsets.fromLTRB(
-        TdSize.sp20,
-        TdSize.sp18,
-        TdSize.sp20,
-        TdSize.sp18,
+    final (name, note) = switch (word) {
+      HabitAgePace.slower => (
+        HabitAgeCopy.paceSlower,
+        HabitAgeCopy.paceNoteSlower,
       ),
+      HabitAgePace.same => (HabitAgeCopy.paceSame, HabitAgeCopy.paceNoteSame),
+      HabitAgePace.faster => (
+        HabitAgeCopy.paceFaster,
+        HabitAgeCopy.paceNoteFaster,
+      ),
+    };
+    final fraction = ((pace + 1) / 4).clamp(0.0, 1.0);
+    return TdCard(
+      padding: _cardPadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp10,
         children: [
           _CaptionRow(
             left: HabitAgeCopy.paceCaption,
-            right: HabitAgeCopy.pace(word, pace),
+            right: HabitAgeCopy.pace(name, pace),
           ),
           SizedBox(
             height: 30,
@@ -434,42 +452,30 @@ class HabitAgePaceCard extends StatelessWidget {
               ],
             ),
           ),
-          SizedBox(
-            height: 14,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                for (final tick in HabitAgeCopy.paceTicks)
-                  Text(
-                    tick,
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsCaption,
-                      fontWeight: TdWeight.fwRegular,
-                      color: td.dim,
-                      height: 14 / TdSize.fsCaption,
-                    ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              for (final tick in HabitAgeCopy.paceTicks)
+                Text(
+                  tick,
+                  style: TextStyle(
+                    fontFamily: TdFont.fontSans,
+                    fontSize: TdSize.fsCaption,
+                    fontWeight: TdWeight.fwRegular,
+                    color: td.dim,
                   ),
-              ],
-            ),
+                ),
+            ],
           ),
-          Text(
-            note,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsLabel,
-              fontWeight: TdWeight.fwRegular,
-              color: td.mut,
-              height: 17 / TdSize.fsLabel,
-            ),
-          ),
+          _Quiet(note),
         ],
       ),
     );
   }
 }
 
-/// 02 building: the real age for now, and the wear dots still to fill.
+/// Building: the real age for now, the days of data so far and when the first
+/// estimate can come.
 class HabitAgeBuilding extends StatelessWidget {
   const HabitAgeBuilding({super.key, required this.controller});
 
@@ -478,376 +484,180 @@ class HabitAgeBuilding extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    final worn = controller.wornDays;
-    final next = controller.nextUpdate;
+    final week = controller.habitAge.value!;
+    final withheld = week.withheld!;
+    final have = withheld.have;
+    final need = withheld.need;
+    final note = controller.note;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp10,
       children: [
-        _Card(
-          padding: const EdgeInsets.fromLTRB(
-            TdSize.sp20,
-            TdSize.sp18,
-            TdSize.sp20,
-            TdSize.sp18,
-          ),
+        TdCard(
+          padding: _cardPadding,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: TdSize.sp8,
             children: [
-              _CaptionRow(
-                left: HabitAgeCopy.caption,
-                right: next == null ? null : HabitAgeCopy.firstEstimate(next),
-              ),
-              SizedBox(
-                height: 91,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  spacing: TdSize.sp6,
-                  children: [
-                    Text(
-                      '${controller.realAge ?? ''}',
-                      style: HabitAgeEstimate._heroStyle(context, td.dim),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 2),
-                      child: Text(
-                        HabitAgeCopy.unit,
-                        style: TextStyle(
-                          fontFamily: TdFont.fontSans,
-                          fontSize: TdSize.fsTitleSm,
-                          fontWeight: TdWeight.fwSemibold,
-                          color: td.mut,
-                          height: 20 / TdSize.fsTitleSm,
-                        ),
-                      ),
-                    ),
-                  ],
+              const _CaptionRow(left: HabitAgeCopy.caption),
+              if (week.chronologicalAge case final realAge?)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: _HeroNumber(value: '$realAge', color: td.dim),
+                ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TdPill(
+                  label: HabitAgeCopy.chip(withheld.reason),
+                  size: PillSize.action,
+                  tone: PillTone.well,
+                  labelColor: td.mut,
                 ),
               ),
-              SizedBox(
-                height: 32,
-                child: Row(
-                  spacing: TdSize.sp8,
-                  children: [
-                    TdPill(
-                      label: HabitAgeCopy.buildingChip,
-                      size: PillSize.action,
-                      tone: PillTone.well,
-                      fillColor: Colors.transparent,
-                      labelColor: td.mut,
-                    ),
-                    const Spacer(),
-                    if (controller.note != null) TdHandNote(controller.note!),
-                  ],
+              if (note != null)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TdHandNote(note),
                 ),
-              ),
             ],
           ),
         ),
-        if (worn != null)
-          _Card(
-            padding: const EdgeInsets.fromLTRB(
-              TdSize.sp20,
-              TdSize.sp18,
-              TdSize.sp20,
-              TdSize.sp18,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: TdSize.sp12,
-              children: [
-                _CaptionRow(
-                  left: HabitAgeCopy.wearCaption,
-                  right: HabitAgeCopy.wearCount(worn.n, worn.of),
-                ),
-                _WearDots(dots: controller.wornDots),
-                Text(
-                  HabitAgeCopy.wearNeeds,
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsLabel,
-                    fontWeight: TdWeight.fwRegular,
-                    color: td.mut,
-                    height: 17 / TdSize.fsLabel,
-                  ),
-                ),
-              ],
-            ),
+        TdCard(
+          padding: _cardPadding,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: TdSize.sp12,
+            children: [
+              _CaptionRow(
+                left: HabitAgeCopy.wearCaption,
+                right: have == null || need == null
+                    ? null
+                    : HabitAgeCopy.wearCount(have, need),
+              ),
+              if (have != null && need != null)
+                _WearDots(worn: have, of: need),
+              _Quiet(HabitAgeCopy.withheld(withheld)),
+            ],
           ),
+        ),
+        _NextUpdate(text: HabitAgeCopy.firstEstimate(week.nextUpdate)),
       ],
     );
   }
 }
 
 class _WearDots extends StatelessWidget {
-  const _WearDots({required this.dots});
+  const _WearDots({required this.worn, required this.of});
 
-  final List<bool> dots;
+  final int worn;
+  final int of;
 
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    final worn = dots.where((done) => done).length;
-    final rows = <List<int>>[];
-    for (var start = 0; start < dots.length; start += 10) {
-      rows.add([
-        for (
-          var index = start;
-          index < dots.length && index < start + 10;
-          index++
-        )
-          index,
-      ]);
-    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: TdSize.sp8,
       children: [
-        for (final row in rows)
-          SizedBox(
-            height: 20,
-            child: Row(
-              spacing: TdSize.sp8,
-              children: [
-                for (final index in row)
-                  Container(
-                    width: 20,
-                    height: 20,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: !dots[index]
-                          ? null
-                          : index == worn - 1
-                          ? td.ac
-                          : td.dg,
-                      border: dots[index]
-                          ? null
-                          : Border.all(color: td.dl, width: 1.5),
-                    ),
+        for (var start = 0; start < of; start += 10)
+          Row(
+            spacing: TdSize.sp8,
+            children: [
+              for (var index = start; index < of && index < start + 10; index++)
+                Container(
+                  width: 20,
+                  height: 20,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: index >= worn
+                        ? null
+                        : index == worn - 1
+                        ? td.ac
+                        : td.dg,
+                    border: index < worn
+                        ? null
+                        : Border.all(color: td.dl, width: 1.5),
                   ),
-              ],
-            ),
+                ),
+            ],
           ),
       ],
     );
   }
 }
 
-/// 03 not enough data: the withheld number and the coverage behind it.
-class HabitAgeNotEnoughData extends StatelessWidget {
-  const HabitAgeNotEnoughData({super.key, required this.controller});
+/// Any other withheld estimate: the empty number, why, and the one button that
+/// fixes it.
+class HabitAgeWithheldEstimate extends StatelessWidget {
+  const HabitAgeWithheldEstimate({
+    super.key,
+    required this.controller,
+    required this.onAction,
+  });
 
   final HabitAgeController controller;
+  final VoidCallback onAction;
 
   @override
   Widget build(BuildContext context) {
-    final td = context.td;
-    final weekStart = controller.habitAge.value?.weekStart;
-    final missing = controller.missingHabits;
+    final week = controller.habitAge.value!;
+    final withheld = week.withheld!;
+    final note = controller.note;
+    final preparing = withheld.reason == HabitAgeWithheldReason.preparing;
+    final icon = switch (withheld.reason) {
+      HabitAgeWithheldReason.needsBirthDate ||
+      HabitAgeWithheldReason.needsSex => TdIcons.user,
+      _ => TdIcons.watch,
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp10,
       children: [
-        _Card(
-          padding: const EdgeInsets.fromLTRB(
-            TdSize.sp20,
-            TdSize.sp18,
-            TdSize.sp20,
-            TdSize.sp18,
-          ),
+        TdCard(
+          padding: _cardPadding,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: TdSize.sp8,
             children: [
               _CaptionRow(
                 left: HabitAgeCopy.caption,
-                right: weekStart == null ? null : HabitAgeCopy.last(weekStart),
+                right: HabitAgeCopy.day(week.asOf),
               ),
-              SizedBox(
-                height: 88,
-                child: Row(
-                  children: [
-                    const SizedBox(width: 80, child: _PendingNumber(width: 80)),
-                    const Spacer(),
-                    TdPill(
-                      label: HabitAgeCopy.notEnoughDataChip,
-                      icon: TdIcons.watch,
-                      size: PillSize.action,
-                      tone: PillTone.well,
-                      fillColor: Colors.transparent,
-                      labelColor: td.mut,
-                    ),
-                  ],
+              const SizedBox(height: 56, child: _PendingNumber(width: 80)),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TdPill(
+                  label: HabitAgeCopy.chip(withheld.reason),
+                  icon: icon,
+                  size: PillSize.action,
+                  tone: PillTone.well,
+                  labelColor: context.td.mut,
                 ),
               ),
-              if (controller.note != null)
+              if (note != null)
                 Align(
                   alignment: Alignment.centerRight,
-                  child: TdHandNote(controller.note!),
+                  child: TdHandNote(note),
                 ),
             ],
           ),
         ),
-        _Card(
-          padding: const EdgeInsets.fromLTRB(
-            TdSize.sp20,
-            TdSize.sp16,
-            TdSize.sp20,
-            TdSize.sp10,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: TdSize.sp2,
-            children: [
-              const _CaptionRow(left: HabitAgeCopy.missingCaption),
-              for (var index = 0; index < missing.length; index++)
-                _InfoRow(
-                  icon: TdIcons.heartPulse,
-                  label: missing[index].label,
-                  value: missing[index].reason ?? '',
-                  first: index == 0,
-                ),
-              if (controller.fullDays != null)
-                _InfoRow(
-                  icon: TdIcons.watch,
-                  label: HabitAgeCopy.fullDaysLabel,
-                  value: HabitAgeCopy.coverage(
-                    controller.fullDays!.n,
-                    controller.fullDays!.of,
-                  ),
-                  first: missing.isEmpty,
-                ),
-              if (controller.sleepNights != null)
-                _InfoRow(
-                  icon: TdIcons.moon,
-                  label: HabitAgeCopy.sleepNightsLabel,
-                  value: HabitAgeCopy.coverage(
-                    controller.sleepNights!.n,
-                    controller.sleepNights!.of,
-                  ),
-                  first: missing.isEmpty && controller.fullDays == null,
-                ),
-            ],
-          ),
+        WithheldCard(
+          caption: preparing
+              ? HabitAgeCopy.preparingCaption
+              : HabitAgeCopy.withheldCaption,
+          message: HabitAgeCopy.withheld(withheld),
+          actionLabel: HabitAgeCopy.action(withheld.reason),
+          onAction: onAction,
         ),
+        if (!preparing)
+          _NextUpdate(text: HabitAgeCopy.nextUpdate(week.nextUpdate)),
       ],
     );
   }
 }
 
-/// 04 needs profile: the two quick adds, and the button to the profile.
-class HabitAgeNeedsProfile extends StatelessWidget {
-  const HabitAgeNeedsProfile({
-    super.key,
-    required this.controller,
-    required this.onOpenProfile,
-  });
-
-  final HabitAgeController controller;
-  final VoidCallback onOpenProfile;
-
-  @override
-  Widget build(BuildContext context) {
-    final td = context.td;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: TdSize.sp10,
-      children: [
-        _Card(
-          padding: const EdgeInsets.fromLTRB(
-            TdSize.sp20,
-            TdSize.sp18,
-            TdSize.sp20,
-            TdSize.sp18,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: TdSize.sp8,
-            children: [
-              const _CaptionRow(left: HabitAgeCopy.caption),
-              SizedBox(
-                height: 88,
-                child: Row(
-                  children: [
-                    const SizedBox(width: 80, child: _PendingNumber(width: 80)),
-                    const Spacer(),
-                    TdPill(
-                      label: HabitAgeCopy.needsProfileChip,
-                      icon: TdIcons.user,
-                      size: PillSize.action,
-                      tone: PillTone.well,
-                      fillColor: Colors.transparent,
-                      labelColor: td.mut,
-                    ),
-                  ],
-                ),
-              ),
-              if (controller.note != null)
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TdHandNote(controller.note!),
-                ),
-            ],
-          ),
-        ),
-        _Card(
-          padding: const EdgeInsets.fromLTRB(
-            TdSize.sp20,
-            TdSize.sp16,
-            TdSize.sp20,
-            TdSize.sp12,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: TdSize.sp2,
-            children: [
-              const _CaptionRow(left: HabitAgeCopy.profileCaption),
-              // A field the profile already has is not offered again; while
-              // the profile read has not answered, both rows stay as static
-              // context with no Add.
-              if (controller.profile.value?.birthDate == null)
-                _ProfileRow(
-                  icon: TdIcons.calendar,
-                  label: HabitAgeCopy.birthDateLabel,
-                  onAdd: controller.missingProfileFieldCount == null
-                      ? null
-                      : onOpenProfile,
-                  first: true,
-                ),
-              if (controller.profile.value?.sex == null)
-                _ProfileRow(
-                  icon: TdIcons.user,
-                  label: HabitAgeCopy.sexLabel,
-                  onAdd: controller.missingProfileFieldCount == null
-                      ? null
-                      : onOpenProfile,
-                  first: controller.profile.value?.birthDate != null,
-                ),
-              Text(
-                HabitAgeCopy.profileAges,
-                style: TextStyle(
-                  fontFamily: TdFont.fontSans,
-                  fontSize: TdSize.fsLabel,
-                  fontWeight: TdWeight.fwRegular,
-                  color: td.mut,
-                  height: 17 / TdSize.fsLabel,
-                ),
-              ),
-            ],
-          ),
-        ),
-        TdButton(
-          label: HabitAgeCopy.openProfile,
-          icon: TdIcons.user,
-          onPressed: onOpenProfile,
-        ),
-      ],
-    );
-  }
-}
-
-/// 06 loading.
+/// Loading.
 class HabitAgeLoading extends StatelessWidget {
   const HabitAgeLoading({super.key});
 
@@ -858,31 +668,41 @@ class HabitAgeLoading extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp10,
       children: [
-        const _Card(
-          padding: EdgeInsets.fromLTRB(
-            TdSize.sp20,
-            TdSize.sp18,
-            TdSize.sp20,
-            TdSize.sp18,
-          ),
+        const TdCard(
+          padding: _cardPadding,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: TdSize.sp10,
             children: [
-              TdSkeleton(width: 120, height: 16, radius: TdSize.rPill, tone: SkeletonTone.dl),
-              TdSkeleton(width: 128, height: 58, radius: TdSize.rPill, tone: SkeletonTone.dl),
-              TdSkeleton(width: 288, height: 10, radius: TdSize.rPill, tone: SkeletonTone.dl),
-              TdSkeleton(width: 200, height: 10, radius: TdSize.rPill, tone: SkeletonTone.dl),
+              TdSkeleton(
+                width: 120,
+                height: 16,
+                radius: TdSize.rPill,
+                tone: SkeletonTone.dl,
+              ),
+              TdSkeleton(
+                width: 128,
+                height: 58,
+                radius: TdSize.rPill,
+                tone: SkeletonTone.dl,
+              ),
+              TdSkeleton(
+                width: 288,
+                height: 10,
+                radius: TdSize.rPill,
+                tone: SkeletonTone.dl,
+              ),
+              TdSkeleton(
+                width: 200,
+                height: 10,
+                radius: TdSize.rPill,
+                tone: SkeletonTone.dl,
+              ),
             ],
           ),
         ),
-        _Card(
-          padding: const EdgeInsets.fromLTRB(
-            TdSize.sp20,
-            TdSize.sp18,
-            TdSize.sp20,
-            TdSize.sp18,
-          ),
+        TdCard(
+          padding: _cardPadding,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: TdSize.sp16,
@@ -899,7 +719,14 @@ class HabitAgeLoading extends StatelessWidget {
                         border: Border.all(color: td.dl),
                       ),
                     ),
-                    const Flexible(child: TdSkeleton(width: 258, height: 10, radius: TdSize.rPill, tone: SkeletonTone.dl)),
+                    const Flexible(
+                      child: TdSkeleton(
+                        width: 258,
+                        height: 10,
+                        radius: TdSize.rPill,
+                        tone: SkeletonTone.dl,
+                      ),
+                    ),
                   ],
                 ),
             ],
@@ -910,7 +737,7 @@ class HabitAgeLoading extends StatelessWidget {
   }
 }
 
-/// 07 failed.
+/// Failed.
 class HabitAgeFailed extends StatelessWidget {
   const HabitAgeFailed({super.key, required this.onRetry});
 
@@ -930,13 +757,8 @@ class HabitAgeFailed extends StatelessWidget {
           subtitle: HabitAgeCopy.failedSubtitle,
           onRetry: onRetry,
         ),
-        const _Card(
-          padding: EdgeInsets.fromLTRB(
-            TdSize.sp20,
-            TdSize.sp18,
-            TdSize.sp20,
-            TdSize.sp18,
-          ),
+        const TdCard(
+          padding: _cardPadding,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: TdSize.sp6,
@@ -949,13 +771,8 @@ class HabitAgeFailed extends StatelessWidget {
             ],
           ),
         ),
-        _Card(
-          padding: const EdgeInsets.fromLTRB(
-            TdSize.sp20,
-            TdSize.sp18,
-            TdSize.sp20,
-            TdSize.sp18,
-          ),
+        TdCard(
+          padding: _cardPadding,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: TdSize.sp12,
@@ -977,16 +794,7 @@ class HabitAgeFailed extends StatelessWidget {
                   ],
                 ),
               ),
-              Text(
-                HabitAgeCopy.nothingToShow,
-                style: TextStyle(
-                  fontFamily: TdFont.fontSans,
-                  fontSize: TdSize.fsBody,
-                  fontWeight: TdWeight.fwRegular,
-                  color: td.mut,
-                  height: 18 / TdSize.fsBody,
-                ),
-              ),
+              const _Quiet(HabitAgeCopy.nothingToShow),
             ],
           ),
         ),
@@ -999,16 +807,18 @@ class HabitAgeFailed extends StatelessWidget {
   }
 }
 
-/// 08 offline: the same estimate over a saved copy.
+/// Offline: the saved copy under its banner.
 class HabitAgeOffline extends StatelessWidget {
   const HabitAgeOffline({
     super.key,
     required this.controller,
     required this.onRetry,
+    required this.child,
   });
 
   final HabitAgeController controller;
   final VoidCallback onRetry;
+  final Widget child;
 
   @override
   Widget build(BuildContext context) {
@@ -1025,10 +835,7 @@ class HabitAgeOffline extends StatelessWidget {
               : HabitAgeCopy.savedCopy(clock),
           onRetry: onRetry,
         ),
-        Opacity(
-          opacity: 0.5,
-          child: HabitAgeEstimate(controller: controller, offline: true),
-        ),
+        Opacity(opacity: 0.5, child: child),
       ],
     );
   }
@@ -1046,17 +853,22 @@ class _PendingNumber extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: TdSize.sp8,
       children: [
-        TdSkeleton(width: width, height: 16, radius: TdSize.rPill, tone: SkeletonTone.dl),
-        TdSkeleton(width: width, height: 16, radius: TdSize.rPill, tone: SkeletonTone.dl),
+        for (var line = 0; line < 2; line++)
+          TdSkeleton(
+            width: width,
+            height: 16,
+            radius: TdSize.rPill,
+            tone: SkeletonTone.dl,
+          ),
       ],
     );
   }
 }
 
 class _NextUpdate extends StatelessWidget {
-  const _NextUpdate({required this.nextUpdate});
+  const _NextUpdate({required this.text});
 
-  final String nextUpdate;
+  final String text;
 
   @override
   Widget build(BuildContext context) {
@@ -1067,17 +879,27 @@ class _NextUpdate extends StatelessWidget {
         spacing: TdSize.sp8,
         children: [
           Icon(TdIcons.calendarDays, size: 14, color: td.mut),
-          Text(
-            HabitAgeCopy.nextUpdate(nextUpdate),
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsSm,
-              fontWeight: TdWeight.fwRegular,
-              color: td.mut,
-              height: 15 / TdSize.fsSm,
-            ),
-          ),
+          Expanded(child: _Quiet(text)),
         ],
+      ),
+    );
+  }
+}
+
+class _Quiet extends StatelessWidget {
+  const _Quiet(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text,
+      style: TextStyle(
+        fontFamily: TdFont.fontSans,
+        fontSize: TdSize.fsSm,
+        fontWeight: TdWeight.fwRegular,
+        color: context.td.mut,
       ),
     );
   }
@@ -1092,156 +914,23 @@ class _CaptionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return SizedBox(
-      height: 15,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            left,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsCaption,
-              fontWeight: TdWeight.fwMedium,
-              color: td.mut,
-              letterSpacing: TdSize.lsCaps,
-              height: 14 / TdSize.fsCaption,
-            ),
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: TdSize.sp8,
+      children: [
+        Text(
+          left,
+          style: TextStyle(
+            fontFamily: TdFont.fontSans,
+            fontSize: TdSize.fsCaption,
+            fontWeight: TdWeight.fwMedium,
+            color: td.mut,
+            letterSpacing: TdSize.lsCaps,
           ),
-          if (right != null)
-            Text(
-              right!,
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsSm,
-                fontWeight: TdWeight.fwRegular,
-                color: td.mut,
-                height: 15 / TdSize.fsSm,
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _InfoRow extends StatelessWidget {
-  const _InfoRow({
-    required this.icon,
-    required this.label,
-    required this.value,
-    this.first = false,
-  });
-
-  final IconData icon;
-  final String label;
-  final String value;
-  final bool first;
-
-  @override
-  Widget build(BuildContext context) {
-    final td = context.td;
-    return Container(
-      height: 44,
-      decoration: first
-          ? null
-          : BoxDecoration(
-              border: Border(top: BorderSide(color: td.line)),
-            ),
-      child: Row(
-        spacing: TdSize.sp12,
-        children: [
-          Icon(icon, size: 20, color: td.acx),
-          Expanded(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsBodyLg,
-                fontWeight: TdWeight.fwMedium,
-                color: td.ink,
-                height: 19 / TdSize.fsBodyLg,
-              ),
-            ),
-          ),
-          Text(
-            value,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsBody,
-              fontWeight: TdWeight.fwRegular,
-              color: td.mut,
-              height: 18 / TdSize.fsBody,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ProfileRow extends StatelessWidget {
-  const _ProfileRow({
-    required this.icon,
-    required this.label,
-    required this.onAdd,
-    this.first = false,
-  });
-
-  final IconData icon;
-  final String label;
-
-  /// The Add action; null draws the row as static context.
-  final VoidCallback? onAdd;
-  final bool first;
-
-  @override
-  Widget build(BuildContext context) {
-    final td = context.td;
-    return Container(
-      height: 51,
-      decoration: first
-          ? null
-          : BoxDecoration(
-              border: Border(top: BorderSide(color: td.line)),
-            ),
-      child: Row(
-        spacing: TdSize.sp12,
-        children: [
-          Icon(icon, size: 20, color: td.acx),
-          Expanded(
-            child: Text(
-              label,
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsBodyLg,
-                fontWeight: TdWeight.fwMedium,
-                color: td.ink,
-                height: 19 / TdSize.fsBodyLg,
-              ),
-            ),
-          ),
-          if (onAdd != null)
-            TdPill(label: HabitAgeCopy.addLabel, onTap: onAdd),
-        ],
-      ),
-    );
-  }
-}
-
-class _Card extends StatelessWidget {
-  const _Card({required this.child, required this.padding});
-
-  final Widget child;
-  final EdgeInsets padding;
-
-  @override
-  Widget build(BuildContext context) {
-    return TdCard(
-      padding: padding,
-      child: child,
+        ),
+        if (right case final right?) _Quiet(right),
+      ],
     );
   }
 }

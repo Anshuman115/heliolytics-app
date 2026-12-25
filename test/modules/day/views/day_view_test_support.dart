@@ -398,7 +398,7 @@ ActivityMetric _activity({
   required String sportName,
   required int sportType,
 }) => ActivityMetric(
-  id: id,
+  id: id ?? 'w${startedAt.millisecondsSinceEpoch ~/ 1000}',
   kind: kind,
   dayKey: dayToday,
   startedAt: startedAt,

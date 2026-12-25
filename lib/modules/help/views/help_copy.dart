@@ -1,11 +1,7 @@
-import 'package:heliolytics/data/models/feedback.dart';
-
 /// The words the Help screen puts around its numbers.
 abstract final class HelpCopy {
   static const String title = 'Help';
   static const String faqTitle = 'FAQ';
-  static const String feedbackTitle = 'Feedback';
-  static const String separator = ' · ';
 
   // Read the dots.
   static const String dotsTitle = 'Read the dots';
@@ -23,7 +19,7 @@ abstract final class HelpCopy {
   static const String empty = 'Empty';
   static const String emptySub = 'No data';
   static const String faqRow = 'FAQ';
-  static const String feedbackRow = 'Send feedback';
+  static const String issuesRow = 'GitHub Issues';
 
   // FAQ list.
   static String get answersChip =>
@@ -43,48 +39,6 @@ abstract final class HelpCopy {
 
   static const String answerCaption = 'ANSWER';
   static const String ringNote = 'a ring is fair';
-
-  // Feedback sent.
-  static const String sentWord = 'Thanks';
-  static const String sentChip = 'sent';
-  static const String sentSub = 'We read every note';
-  static const String yourNote = 'YOUR NOTE';
-  static const String logAttached = 'Log attached';
-  static const String sentNote = 'we read every one';
-  static const String done = 'Done';
-  static const String toastSent = 'Feedback sent';
-
-  // Feedback form.
-  static const String formWord = 'Tell us';
-  static const String formSub = 'A bug, an idea or hello';
-  static const String bug = 'Bug';
-  static const String idea = 'Idea';
-  static const String hello = 'Hello';
-  static const String attachLog = 'Attach app log';
-  static const String attachLogSub = 'No health data inside';
-  static const String send = 'Send';
-  static const String tryAgain = 'Try again';
-  static const String retry = 'Retry';
-
-  // Send failed.
-  static const String failedWord = "Couldn't send";
-  static const String failedSub = 'Saved here to resend';
-
-  /// The kind chip word, such as `Idea`.
-  static String kindLabel(FeedbackKind kind) => switch (kind) {
-    FeedbackKind.bug => bug,
-    FeedbackKind.idea => idea,
-    FeedbackKind.hello => hello,
-  };
-
-  /// The kind's segment word.
-  static String kindSegment(FeedbackKind kind) => kindLabel(kind);
-
-  /// The counter word, such as `38 / 500`.
-  static String counter(int length, int max) => '$length / $max';
-
-  /// `Thanks` with its `sent` chip, for the sent frame's hero word.
-  static String sentHeroWord() => sentWord;
 
   /// The question the answer frame draws.
   static String questionAt(int index) => index >= 0 && index < questions.length

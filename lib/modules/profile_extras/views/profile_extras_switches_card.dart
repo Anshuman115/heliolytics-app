@@ -84,7 +84,7 @@ class _SwitchRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     return Container(
-      height: 60,
+      constraints: const BoxConstraints(minHeight: 60),
       decoration: first
           ? null
           : BoxDecoration(

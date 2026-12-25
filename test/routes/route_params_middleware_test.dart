@@ -12,7 +12,7 @@ void main() {
     });
 
     test('a missing day stays allowed', () {
-      expect(routeParamRedirect(Routes.healthEnergy, '/health/energy'), isNull);
+      expect(routeParamRedirect(Routes.healthSteps, '/health/steps'), isNull);
       expect(routeParamRedirect(Routes.dayPattern, '/day'), isNull);
     });
 
@@ -34,15 +34,15 @@ void main() {
     test('a query day is checked too', () {
       expect(
         routeParamRedirect(
-          Routes.healthEnergy,
-          '/health/energy?dayKey=2026-12-11',
+          Routes.healthSteps,
+          '/health/steps?dayKey=2026-12-11',
         ),
         isNull,
       );
       expect(
         routeParamRedirect(
-          Routes.healthEnergy,
-          '/health/energy?dayKey=2026-13-01',
+          Routes.healthSteps,
+          '/health/steps?dayKey=2026-13-01',
         ),
         Routes.home,
       );
@@ -92,7 +92,7 @@ void main() {
 
     test('a query id is checked on any page', () {
       expect(
-        routeParamRedirect(Routes.healthEnergy, '/health/energy?id=..'),
+        routeParamRedirect(Routes.healthSteps, '/health/steps?id=..'),
         Routes.home,
       );
     });

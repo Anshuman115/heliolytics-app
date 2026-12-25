@@ -314,7 +314,9 @@ class AllMetricsView extends GetView<AllMetricsController> {
   Widget _metricRow(BuildContext context, AllMetricId id) {
     final td = context.td;
     final value = controller.valueFor(id);
-    final unit = AllMetricsCopy.unit(id);
+    final unit = id == AllMetricId.vo2Max
+        ? AllMetricsCopy.vo2MaxUnit(controller.data.value?.vo2Max?.source)
+        : AllMetricsCopy.unit(id);
     final onlyMatch =
         controller.query.value.trim().isNotEmpty &&
         controller.visibleGroups.length == 1 &&
@@ -746,13 +748,11 @@ class AllMetricsView extends GetView<AllMetricsController> {
 /// The day page a row opens for [dayKey], or null when the row is a Trends
 /// link or has no detail page yet.
 String? allMetricsDayRoute(AllMetricId id, String dayKey) => switch (id) {
-  AllMetricId.recovery => Routes.recovery(dayKey),
+  AllMetricId.recovery ||
+  AllMetricId.strapReadiness => Routes.recovery(dayKey),
   AllMetricId.recoveryTime => Routes.timeToRecover(dayKey),
-  AllMetricId.energy => Routes.energy(dayKey),
   AllMetricId.steps => Routes.steps(dayKey),
   AllMetricId.stress => Routes.stress(dayKey),
-  AllMetricId.heartPoints => Routes.heartPoints(dayKey),
-  AllMetricId.activeMinutes => Routes.activeMinutes(dayKey),
   AllMetricId.regularity => Routes.regularity(dayKey),
   AllMetricId.vo2Max => Routes.vo2Max(dayKey),
   AllMetricId.distance => Routes.distance(dayKey),

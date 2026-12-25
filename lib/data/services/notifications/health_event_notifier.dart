@@ -5,6 +5,7 @@ import 'package:heliolytics/core/ist_time.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/core/utils/display_format.dart';
 import 'package:heliolytics/data/models/strap_health_event.dart';
+import 'package:heliolytics/data/services/notifications/reminder_rules.dart';
 
 const String _payloadPrefix = 'health-alert';
 
@@ -76,11 +77,11 @@ class LocalHealthEventNotifier implements HealthEventNotifier {
         title: title,
         body: body,
         payload: healthAlertPayload(event),
-        notificationDetails: const NotificationDetails(
+        notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
-            'strap_health_alerts',
-            'Health alerts',
-            channelDescription: 'Alerts from your strap',
+            Reminder.healthAlert.channel.id,
+            Reminder.healthAlert.channel.name,
+            channelDescription: Reminder.healthAlert.channel.description,
             icon: 'ic_stat_heliolytics',
             importance: Importance.defaultImportance,
             autoCancel: true,

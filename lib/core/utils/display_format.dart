@@ -30,10 +30,6 @@ String formatWallClock(DateTime wall, {bool padHour = true}) =>
 String displayHeight(double? cm) =>
     formatHeight(cm, imperial: displayImperial());
 
-/// The profile weight in the chosen units.
-String displayWeight(double? kg) =>
-    formatWeight(kg, imperial: displayImperial());
-
 /// A distance in metres in the chosen units, one decimal: `4.2 km`.
 String displayDistance(double? metres) =>
     formatDistance(metres, imperial: displayImperial());

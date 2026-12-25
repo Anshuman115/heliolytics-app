@@ -2,7 +2,7 @@ import 'package:json_annotation/json_annotation.dart';
 
 part 'week_summary.g.dart';
 
-/// One day of `GET /api/week-summary`: steps, goal, active minutes, workouts
+/// One day of `GET /api/week-summary`: steps, goal, workouts
 /// and the clock time sleep began.
 @JsonSerializable()
 class WeekSummaryDay {
@@ -11,7 +11,6 @@ class WeekSummaryDay {
     required this.recorded,
     this.steps,
     this.goalMet,
-    this.activeMin,
     this.workouts,
     this.asleepAfter,
   });
@@ -29,9 +28,6 @@ class WeekSummaryDay {
   /// total to compare against the goal.
   final bool? goalMet;
 
-  /// Active minutes the server counted for the day.
-  final int? activeMin;
-
   /// Recorded workouts that day.
   final int? workouts;
 
@@ -48,10 +44,9 @@ class WeekSummaryDay {
 /// The previous week's totals.
 @JsonSerializable()
 class WeekSummaryLastWeek {
-  const WeekSummaryLastWeek({this.steps, this.activeMin, this.workouts});
+  const WeekSummaryLastWeek({this.steps, this.workouts});
 
   final int? steps;
-  final int? activeMin;
   final int? workouts;
 
   factory WeekSummaryLastWeek.fromJson(Map<String, dynamic> json) =>

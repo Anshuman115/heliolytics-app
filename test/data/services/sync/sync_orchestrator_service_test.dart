@@ -141,6 +141,22 @@ class _FetchLink extends BandLink {
     bool encrypt = false,
   }) async {}
 
+  /// Readiness job replies by opcode; null means the strap has no module.
+  Map<int, List<int>>? readiness;
+
+  @override
+  bool offersEndpoint(int endpoint) => readiness != null;
+
+  @override
+  Future<ChannelJobResult> runChannelJob(
+    int endpoint,
+    int op,
+    DateTime since,
+  ) async => (
+    reply: Uint8List.fromList(readiness![op] ?? [op + 1, 2, 0]),
+    outcome: TypeFetchOutcome.complete,
+  );
+
   @override
   Future<int> moduleVersion(int endpoint) async =>
       endpoint == sleepEndpoint ? 2 : 0;
@@ -206,6 +222,7 @@ class _FakeSession extends BandSession {
   Completer<void>? connectGate;
   Map<int, TypeFetchResult> results = _oneSession();
   Set<int> throwOn = {};
+  Map<int, List<int>>? readiness;
   Uint8List? endpointListReply;
   void Function(_FetchLink link)? onLink;
   _FetchLink? current;
@@ -231,7 +248,8 @@ class _FakeSession extends BandSession {
     if (f != null) return BandConnectFailed(f);
     final link = current = _FetchLink(results)
       ..throwOn.addAll(throwOn)
-      ..endpointListReply = endpointListReply;
+      ..endpointListReply = endpointListReply
+      ..readiness = readiness;
     onLink?.call(link);
     return BandConnected(link);
   }
@@ -1006,6 +1024,103 @@ void main() {
       h.traceLines.where((line) => line.contains('part_receipt')),
       isEmpty,
     );
+  });
+
+  group('readiness replies', () {
+    List<int> score(int value) => [
+      0x09, 0, 1, 0x80, 0x5d, 0x2b, 0x6a, ...List.filled(39, 0), value,
+    ];
+
+    /// A strap with a score and nothing else, against a server that keeps
+    /// the cursor of what it accepted.
+    Future<_Harness> scored() async {
+      final h = await _harness();
+      h.session.results = {};
+      h.session.readiness = {0x08: score(91)};
+      var held = false;
+      h.coverage = () async => SyncCoverage(
+        hasData: held,
+        types: {for (final code in SyncCoverage.measuredTypeCodes) code: null},
+        cursors: held ? {readinessScorePart: h.now} : const {},
+      );
+      h.repository.respond = (request) {
+        held = true;
+        return IngestResult(sessionId: request.sessionId, complete: true);
+      };
+      return h;
+    }
+
+    String body(_Harness h) => latin1.decode(h.repository.requests.last.body);
+
+    test('the confirmed reply is not sent twice', () async {
+      final h = await scored();
+
+      await h.service.connect();
+      final second = await h.service.connect();
+
+      expect(second, isA<SyncNothingNew>());
+      expect(h.repository.requests, hasLength(1));
+      expect(body(h), contains('ch0049_08_raw.bin'));
+    });
+
+    test('a score changed the same day is sent', () async {
+      final h = await scored();
+      await h.service.connect();
+      h.session.readiness![0x08] = score(74);
+
+      await h.service.connect();
+
+      expect(h.repository.requests, hasLength(2));
+      expect(body(h), contains('ch0049_08_raw.bin'));
+    });
+
+    test('an emptied server gets the reply again', () async {
+      final h = await scored();
+      await h.service.connect();
+      h.coverage = () async =>
+          const SyncCoverage(hasData: false, types: {});
+
+      await h.service.connect();
+
+      expect(h.repository.requests, hasLength(2));
+      expect(body(h), contains('ch0049_08_raw.bin'));
+    });
+
+    test('another server gets the reply', () async {
+      final h = await scored();
+      await h.service.connect();
+      h.repository.destinationId = 'dest-b';
+
+      await h.service.connect();
+
+      expect(h.repository.requests, hasLength(2));
+    });
+
+    test('a reply whose upload failed is sent again', () async {
+      final h = await scored();
+      h.repository.error = const ApiException(
+        type: ApiFailureType.clientError,
+        path: '/api/ingest',
+        statusCode: 400,
+      );
+      await h.service.connect();
+      h.repository.error = null;
+
+      await h.service.connect();
+
+      expect(h.repository.requests, hasLength(2));
+      expect(body(h), contains('ch0049_08_raw.bin'));
+    });
+
+    test('a reply without records is not sent on its own', () async {
+      final h = await scored();
+      h.session.readiness = const {};
+
+      final outcome = await h.service.connect();
+
+      expect(outcome, isA<SyncNothingNew>());
+      expect(h.repository.requests, isEmpty);
+    });
   });
 
   group('run outcomes', () {
@@ -1817,7 +1932,19 @@ void main() {
       expect(h.service.lastError.value, isNull);
     }
 
+    test('after the owner disconnected the strap, until Sync now', () async {
+      final h = await _harness();
+      await h.band.disconnect();
+
+      await expectSkipped(h);
+      await h.service.manualSync();
+
+      expect(h.session.connects, 1);
+      expect(h.band.disconnectedByOwner, isFalse);
+    });
+
     test('without a paired strap', () async {
+
       await expectSkipped(await _harness(paired: false));
     });
 

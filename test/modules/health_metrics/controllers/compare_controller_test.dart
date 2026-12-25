@@ -460,15 +460,6 @@ void main() {
     verify(() => fixture.health.fetchRegularity('2026-12-11')).called(2);
   });
 
-  test('energy stays a link while its picker row is gone', () async {
-    expect(CompareController.pickerIds, isNot(contains('energy')));
-    expect(CompareController.supportedIds, contains('energy'));
-    final controller = await _load(CompareFixture.overlaid(metricA: 'energy'));
-
-    expect(controller.metricA.value, 'energy');
-    expect(controller.metricB.value, 'sleepScore');
-  });
-
   test('an unknown first metric falls back to the default', () async {
     final fixture = CompareFixture.overlaid(metricA: 'bogus');
     final controller = await _load(fixture);

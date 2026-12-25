@@ -59,6 +59,7 @@ class StrapRestartService {
 
   /// Asks again for the current group version, then writes the restart once.
   Future<StrapRestartOutcome> restart() async {
+    _band.endOwnerHold();
     if (!_band.snapshot.value.isConnected) {
       throw StateError('Strap is not connected');
     }

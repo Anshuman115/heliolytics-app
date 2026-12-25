@@ -1,6 +1,4 @@
-import 'package:heliolytics/data/models/active_minutes_day.dart';
-import 'package:heliolytics/data/models/app_release.dart';
-import 'package:heliolytics/data/models/app_update_capability.dart';
+import 'package:heliolytics/data/models/activity_route.dart';
 import 'package:heliolytics/data/models/backup_folder.dart';
 import 'package:heliolytics/data/models/backup_save_status.dart';
 import 'package:heliolytics/data/models/backup_schedule_status.dart';
@@ -8,19 +6,14 @@ import 'package:heliolytics/data/models/backup_zip.dart';
 import 'package:heliolytics/data/models/battery_history.dart';
 import 'package:heliolytics/data/models/wear_segments.dart';
 import 'package:heliolytics/data/models/strap_battery_reminder.dart';
-import 'package:heliolytics/data/models/nudges.dart';
-import 'package:heliolytics/data/models/energy.dart';
 import 'package:heliolytics/data/models/export_job.dart';
-import 'package:heliolytics/data/models/feedback.dart';
 import 'package:heliolytics/data/models/goals.dart';
 import 'package:heliolytics/data/models/habit_age_week.dart';
-import 'package:heliolytics/data/models/heart_points_day.dart';
 import 'package:heliolytics/data/models/vo2_max_day.dart';
 import 'package:heliolytics/data/models/import_result.dart';
-import 'package:heliolytics/data/models/rewards.dart';
+import 'package:heliolytics/data/models/personal_best.dart';
 import 'package:heliolytics/data/models/steps.dart';
 import 'package:heliolytics/data/models/strap_firmware.dart';
-import 'package:heliolytics/data/models/strap_actions_background.dart';
 import 'package:heliolytics/data/models/user_profile_details.dart';
 import 'package:heliolytics/data/models/zepp_sign_in.dart';
 
@@ -35,9 +28,9 @@ typedef FixtureModel = ({
 /// fixture root without `.json` (for example `routes/daily-metrics`). Screen
 /// tickets register entries here as they add fixtures.
 final Map<String, FixtureModel> fixtureModels = {
-  'capabilities/strap-actions-background': (
-    fromJson: StrapActionsBackground.fromJson,
-    toJson: (model) => (model as StrapActionsBackground).toJson(),
+  'live/activity-route': (
+    fromJson: ActivityRoute.fromJson,
+    toJson: (model) => (model as ActivityRoute).toJson(),
   ),
   'live/wear-segments': (
     fromJson: WearSegmentsDay.fromJson,
@@ -63,14 +56,6 @@ final Map<String, FixtureModel> fixtureModels = {
     fromJson: BackupScheduleStatus.fromJson,
     toJson: (model) => (model as BackupScheduleStatus).toJson(),
   ),
-  'capabilities/app-update-download': (
-    fromJson: AppUpdateCapability.fromJson,
-    toJson: (model) => (model as AppUpdateCapability).toJson(),
-  ),
-  'capabilities/app-update-install': (
-    fromJson: AppUpdateCapability.fromJson,
-    toJson: (model) => (model as AppUpdateCapability).toJson(),
-  ),
   'capabilities/backup-zip': (
     fromJson: BackupZip.fromJson,
     toJson: (model) => (model as BackupZip).toJson(),
@@ -79,10 +64,6 @@ final Map<String, FixtureModel> fixtureModels = {
     fromJson: BackupSaveStatus.fromJson,
     toJson: (model) => (model as BackupSaveStatus).toJson(),
   ),
-  'routes/energy': (
-    fromJson: EnergyDay.fromJson,
-    toJson: (model) => (model as EnergyDay).toJson(),
-  ),
   'live/steps': (
     fromJson: StepsDay.fromJson,
     toJson: (model) => (model as StepsDay).toJson(),
@@ -90,14 +71,6 @@ final Map<String, FixtureModel> fixtureModels = {
   'live/battery-history': (
     fromJson: BatteryHistory.fromJson,
     toJson: (model) => (model as BatteryHistory).toJson(),
-  ),
-  'routes/releases-latest': (
-    fromJson: AppRelease.fromJson,
-    toJson: (model) => (model as AppRelease).toJson(),
-  ),
-  'routes/nudges': (
-    fromJson: Nudges.fromJson,
-    toJson: (model) => (model as Nudges).toJson(),
   ),
   'live/profile': (
     fromJson: UserProfileDetails.fromJson,
@@ -111,37 +84,21 @@ final Map<String, FixtureModel> fixtureModels = {
     fromJson: ZeppAccount.fromJson,
     toJson: (model) => (model as ZeppAccount).toJson(),
   ),
-  'routes/vo2max': (
+  'live/vo2max': (
     fromJson: Vo2MaxDay.fromJson,
     toJson: (model) => (model as Vo2MaxDay).toJson(),
   ),
-  'routes/habit-age': (
+  'live/habit-age': (
     fromJson: HabitAgeWeek.fromJson,
     toJson: (model) => (model as HabitAgeWeek).toJson(),
   ),
-  'routes/heart-points': (
-    fromJson: HeartPointsDay.fromJson,
-    toJson: (model) => (model as HeartPointsDay).toJson(),
-  ),
-  'routes/active-minutes': (
-    fromJson: ActiveMinutesDay.fromJson,
-    toJson: (model) => (model as ActiveMinutesDay).toJson(),
+  'live/bests': (
+    fromJson: PersonalBests.fromJson,
+    toJson: (model) => (model as PersonalBests).toJson(),
   ),
   'live/goals': (
     fromJson: Goals.fromJson,
     toJson: (model) => (model as Goals).toJson(),
-  ),
-  'routes/rewards': (
-    fromJson: Rewards.fromJson,
-    toJson: (model) => (model as Rewards).toJson(),
-  ),
-  'routes/badges': (
-    fromJson: Badges.fromJson,
-    toJson: (model) => (model as Badges).toJson(),
-  ),
-  'routes/bests-kind': (
-    fromJson: PersonalBest.fromJson,
-    toJson: (model) => (model as PersonalBest).toJson(),
   ),
   'routes/export-job': (
     fromJson: ExportJob.fromJson,
@@ -150,10 +107,6 @@ final Map<String, FixtureModel> fixtureModels = {
   'routes/export-job-cancelled': (
     fromJson: ExportJob.fromJson,
     toJson: (model) => (model as ExportJob).toJson(),
-  ),
-  'routes/feedback': (
-    fromJson: FeedbackReply.fromJson,
-    toJson: (model) => (model as FeedbackReply).toJson(),
   ),
   'routes/import-result': (
     fromJson: ImportResult.fromJson,

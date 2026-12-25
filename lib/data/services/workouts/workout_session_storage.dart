@@ -8,15 +8,15 @@ const String workoutSessionBoxName = 'workout_session_box';
 /// in a Hive box opened at startup in main.dart so they survive the app being
 /// killed.
 ///
-/// A workout is two kinds of entry, so a reading a second never rewrites the
-/// whole session: one `meta` entry with everything but the heart-rate
-/// readings, and `samples` entries that hold the readings in chunks of
-/// [chunkSize]. An entry that fails to decode reads as missing, and a disk
+/// A workout is three kinds of entry, so a reading or a fix a second never
+/// rewrites the whole session: one `meta` entry with everything but the
+/// heart-rate readings and the route, and `samples` and `points` entries that
+/// hold those in chunks of [chunkSize]. An entry that fails to decode reads as missing, and a disk
 /// failure never throws.
 class WorkoutSessionStorage {
   WorkoutSessionStorage({Box<String>? box}) : _boxOverride = box;
 
-  /// Readings in one `samples` entry; only the newest chunk is rewritten.
+  /// Readings or points in one entry; only the newest chunk is rewritten.
   static const int chunkSize = 300;
 
   static const String _activeKey = 'active';
@@ -31,10 +31,11 @@ class WorkoutSessionStorage {
 
   static String _metaKey(String clientId) => 'meta:$clientId';
 
-  static String _samplesPrefix(String clientId) => 'samples:$clientId:';
+  static const String _samples = 'samples';
+  static const String _points = 'points';
 
-  static String _samplesKey(String clientId, int chunk) =>
-      '${_samplesPrefix(clientId)}$chunk';
+  static String _chunkPrefix(String kind, String clientId) =>
+      '$kind:$clientId:';
 
   /// The client id of the workout still running, or null.
   String? readActive() => _box?.get(_activeKey);
@@ -75,38 +76,65 @@ class WorkoutSessionStorage {
     String clientId,
     int chunk,
     List<Map<String, dynamic>> readings,
-  ) => _write(
-    () async => _box?.put(_samplesKey(clientId, chunk), jsonEncode(readings)),
-  );
+  ) => _saveChunk(_samples, clientId, chunk, readings);
+
+  /// Stores [points], the route points of chunk number [chunk].
+  Future<void> savePoints(
+    String clientId,
+    int chunk,
+    List<Map<String, dynamic>> points,
+  ) => _saveChunk(_points, clientId, chunk, points);
 
   /// Every stored reading of [clientId], oldest first.
-  List<Map<String, dynamic>> readSamples(String clientId) {
+  List<Map<String, dynamic>> readSamples(String clientId) =>
+      _readChunks(_samples, clientId);
+
+  /// Every stored route point of [clientId], oldest first.
+  List<Map<String, dynamic>> readPoints(String clientId) =>
+      _readChunks(_points, clientId);
+
+  Future<void> _saveChunk(
+    String kind,
+    String clientId,
+    int chunk,
+    List<Map<String, dynamic>> entries,
+  ) => _write(
+    () async => _box?.put(
+      '${_chunkPrefix(kind, clientId)}$chunk',
+      jsonEncode(entries),
+    ),
+  );
+
+  List<Map<String, dynamic>> _readChunks(String kind, String clientId) {
     final box = _box;
     if (box == null) return const <Map<String, dynamic>>[];
-    final readings = <Map<String, dynamic>>[];
+    final entries = <Map<String, dynamic>>[];
     try {
       for (var chunk = 0; ; chunk++) {
-        final raw = box.get(_samplesKey(clientId, chunk));
+        final raw = box.get('${_chunkPrefix(kind, clientId)}$chunk');
         if (raw == null) break;
-        for (final reading in jsonDecode(raw) as List) {
-          readings.add(Map<String, dynamic>.from(reading as Map));
+        for (final entry in jsonDecode(raw) as List) {
+          entries.add(Map<String, dynamic>.from(entry as Map));
         }
       }
     } catch (_) {
       return const <Map<String, dynamic>>[];
     }
-    return readings;
+    return entries;
   }
 
-  /// Removes the workout [clientId], its readings included.
+  /// Removes the workout [clientId], its readings and route included.
   Future<void> delete(String clientId) => _write(() async {
     final box = _box;
     if (box == null) return;
     await box.delete(_metaKey(clientId));
-    final prefix = _samplesPrefix(clientId);
+    final samples = _chunkPrefix(_samples, clientId);
+    final points = _chunkPrefix(_points, clientId);
     final keys = [
       for (final key in box.keys)
-        if (key is String && key.startsWith(prefix)) key,
+        if (key is String &&
+            (key.startsWith(samples) || key.startsWith(points)))
+          key,
     ];
     await box.deleteAll(keys);
     if (box.get(_activeKey) == clientId) await box.delete(_activeKey);

@@ -10,6 +10,7 @@ import 'package:heliolytics/data/models/workout_setup.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/modules/workouts/controllers/live_distance_controller.dart';
+import 'package:heliolytics/modules/workouts/views/live_distance_copy.dart';
 
 import '../live_distance_test_support.dart';
 
@@ -232,6 +233,7 @@ void main() {
       );
 
       expect(harness.controller.pauseHrDropBpm, 34);
+      expect(LiveDistanceCopy.pausedChipText(126, -3), '126 \u00b7 +3');
     });
 
     test('resumes and keeps counting elapsed time', () async {

@@ -146,6 +146,7 @@ class ReadyHarness {
   );
 
   WorkoutSetup? savedSetup;
+  int routeAsks = 0;
 
   ReadyController controller({Sport? sport, DateTime? now}) => ReadyController(
     sport: sport ?? sportById('run')!,
@@ -159,5 +160,6 @@ class ReadyHarness {
     now: () => now ?? readyNow(),
     locationAllowed: () async => locationAllowed,
     requestLocationPermission: () async => locationAfterRequest,
+    askForRoute: () async => routeAsks++,
   );
 }

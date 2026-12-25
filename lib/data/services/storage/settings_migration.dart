@@ -5,9 +5,7 @@ import 'package:heliolytics/data/services/band_alerts/band_alerts_app_patterns_s
 import 'package:heliolytics/data/services/band_alerts/band_alerts_call_pattern_storage.dart';
 import 'package:heliolytics/data/services/band_alerts/band_alerts_prefs_storage.dart';
 import 'package:heliolytics/data/services/profile/user_profile_storage.dart';
-import 'package:heliolytics/data/services/storage/badge_seen_storage.dart';
 import 'package:heliolytics/data/services/storage/check_in_pending_storage.dart';
-import 'package:heliolytics/data/services/storage/feedback_pending_storage.dart';
 import 'package:heliolytics/data/services/storage/number_style_storage.dart';
 import 'package:heliolytics/data/services/storage/settings_store.dart';
 import 'package:heliolytics/data/services/storage/theme_service.dart';
@@ -42,14 +40,11 @@ enum _Kind { text, flag, number }
 const Map<String, _Kind> _movedKeys = {
   ThemeService.storageKey: _Kind.text,
   NumberStyleStorage.storageKey: _Kind.text,
-  BadgeSeenStorage.storageKey: _Kind.text,
   CheckInPendingStorage.storageKey: _Kind.text,
-  FeedbackPendingStorage.storageKey: _Kind.text,
   TodayLayoutStorage.pinnedKey: _Kind.text,
   TodayLayoutStorage.hiddenKey: _Kind.text,
   UpdateCheckStorage.dailyKey: _Kind.flag,
   UpdateCheckStorage.lastCheckedKey: _Kind.text,
-  UpdateCheckStorage.lastResultKey: _Kind.text,
   WindDownReminderStorage.storageKey: _Kind.flag,
   WindDownReminderStorage.phoneBuzzKey: _Kind.flag,
   WindDownReminderStorage.strapBuzzKey: _Kind.flag,

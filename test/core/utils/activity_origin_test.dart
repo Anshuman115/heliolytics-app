@@ -40,14 +40,6 @@ void main() {
   });
 
   group('origin copy', () {
-    test('activity words', () {
-      expect(ActivityOrigin.manual.activityWord, 'Manual');
-      expect(ActivityOrigin.phone.activityWord, 'Phone');
-      expect(ActivityOrigin.strap.activityWord, 'Workout');
-      expect(ActivityOrigin.auto.activityWord, 'Auto session');
-      expect(ActivityOrigin.generic.activityWord, 'Workout');
-    });
-
     test('summary words only name manual and phone', () {
       expect(ActivityOrigin.manual.summaryWord, 'Manual');
       expect(ActivityOrigin.phone.summaryWord, 'Phone');
@@ -57,11 +49,6 @@ void main() {
     });
 
     test('only the strap carries strap copy', () {
-      expect(ActivityOrigin.strap.noHrBody, 'The strap skipped this one.');
-      expect(
-        ActivityOrigin.strap.noDetailBody,
-        'The strap logged a session, not a trace.',
-      );
       expect(ActivityOrigin.strap.noHrBanner, 'Strap off or out of range');
 
       for (final origin in [
@@ -71,20 +58,8 @@ void main() {
         ActivityOrigin.generic,
       ]) {
         expect(origin.isStrap, isFalse);
-        expect(origin.noHrBody, 'No readings for this workout.');
         expect(origin.noHrBanner, 'No readings for this workout');
       }
-    });
-
-    test('a manual entry says it has no trace', () {
-      expect(
-        ActivityOrigin.manual.noDetailBody,
-        'No trace for a manual entry.',
-      );
-      expect(
-        ActivityOrigin.generic.noDetailBody,
-        'Only the session summary was saved.',
-      );
     });
   });
 }

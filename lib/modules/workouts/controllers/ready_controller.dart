@@ -18,6 +18,7 @@ import 'package:heliolytics/data/services/workouts/workout_location_permission.d
 import 'package:heliolytics/data/services/workouts/strap_release.dart';
 import 'package:heliolytics/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/data/services/workouts/workout_setup_storage.dart';
+import 'package:heliolytics/modules/workouts/views/route_location_prompt.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
 /// The Ready screen states, highest priority first:
@@ -59,6 +60,7 @@ class ReadyController extends GetxController {
     DateTime Function()? now,
     Future<bool> Function()? locationAllowed,
     Future<bool> Function()? requestLocationPermission,
+    Future<void> Function()? askForRoute,
   }) : _sport = Rx<Sport>(sport),
        _activities = activities,
        _recorder = recorder,
@@ -69,7 +71,8 @@ class ReadyController extends GetxController {
        _hrZones = hrZones,
        _locationAllowed = locationAllowed ?? _defaultLocationAllowed,
        _requestLocationPermission =
-           requestLocationPermission ?? _defaultRequestLocationPermission {
+           requestLocationPermission ?? turnOnRouteLocation,
+       _askForRoute = askForRoute ?? askForRouteLocation {
     setup = Rx<WorkoutSetup>(WorkoutSetup.defaultsFor(sport));
     live = Rx<LiveHrState>(_liveHr.state.value);
     dayKey = todayDayKey(now: (now ?? DateTime.now)());
@@ -97,6 +100,7 @@ class ReadyController extends GetxController {
   final HrZonesService _hrZones;
   final Future<bool> Function() _locationAllowed;
   final Future<bool> Function() _requestLocationPermission;
+  final Future<void> Function() _askForRoute;
 
   late final Rx<WorkoutSetup> setup;
   late final Rx<LiveHrState> live;
@@ -179,6 +183,7 @@ class ReadyController extends GetxController {
   /// Starts live heart rate, busy until it has started or failed. The page
   /// opening and the banner's Connect both use it.
   Future<void> connect() async {
+    _liveHr.endOwnerHold();
     if (connecting.value) return;
     connecting.value = true;
     try {
@@ -401,14 +406,26 @@ class ReadyController extends GetxController {
   /// Ends and saves the running workout, then starts this one.
   Future<void> endRunningAndBegin() async {
     await _recorder.stop();
-    if (!isClosed) beginWorkout();
+    if (!isClosed) await beginWorkout();
   }
 
   /// Starts recording on the tap, then opens the live screen.
   ///
   /// The setup pages leave the stack, so minimising the live screen shows the
   /// tabs with the workout above the tab bar, not this page's Start again.
-  void beginWorkout() {
+  Future<void> beginWorkout() async {
+    if (locationOff) {
+      try {
+        await _askForRoute();
+      } catch (error) {
+        AppLogger.instance.log(
+          'Ready location request failed',
+          tag: 'workouts',
+          error: error,
+        );
+      }
+      if (isClosed) return;
+    }
     unawaited(_startRecording());
     unawaited(_saveSetup());
     _openLive(sport);
@@ -508,7 +525,4 @@ class ReadyController extends GetxController {
 
   static Future<bool> _defaultLocationAllowed() =>
       _locationPermission.isUsable();
-
-  static Future<bool> _defaultRequestLocationPermission() =>
-      _locationPermission.turnOn();
 }

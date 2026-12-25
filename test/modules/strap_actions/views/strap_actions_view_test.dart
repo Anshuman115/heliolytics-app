@@ -10,6 +10,7 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
+import 'package:heliolytics/data/services/strap/actions/strap_background_link_service.dart';
 import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/modules/strap_actions/controllers/strap_actions_controller.dart';
 import 'package:heliolytics/modules/strap_actions/views/strap_actions_view.dart';
@@ -55,16 +56,12 @@ Future<StrapActionsController> _pump(
 StrapActionsFixture _fixture({
   BandSessionSnapshot band = linked,
   BandConnectPhase? phase,
-  bool backgroundLinked = true,
-  bool supported = true,
+  BackgroundLinkState link = BackgroundLinkState.linked,
   DateTime? lastSyncAt,
 }) => StrapActionsFixture(
   bandState: band,
   phase: phase,
-  backgroundState: backgroundValues(
-    linked: backgroundLinked,
-    supported: supported,
-  ),
+  backgroundState: link,
   initialLastSyncAt: lastSyncAt ?? _twelveMinutesAgo,
 );
 
@@ -75,25 +72,9 @@ void main() {
     await loadOpenPencilFonts();
     registerFallbackValue(BandSessionOp.none);
   });
-  // The link row and cards stay built for WP-24, so these tests show them.
-  setUp(() => StrapActionsController.backgroundLinkShown = true);
-  tearDown(() {
-    StrapActionsController.backgroundLinkShown = false;
-    resetGetx();
-  });
+  tearDown(resetGetx);
 
   group('states', () {
-    testWidgets('the background link row is hidden until WP-24 lands', (
-      tester,
-    ) async {
-      StrapActionsController.backgroundLinkShown = false;
-      await _pump(tester, _fixture());
-      expect(find.text('Background link'), findsNothing);
-      expect(find.byType(TdToggle), findsNothing);
-      expect(find.text('Disconnect'), findsOneWidget);
-      expect(find.text('Restart strap'), findsOneWidget);
-    });
-
     testWidgets('manage shows the strap, the link switch and three rows', (
       tester,
     ) async {
@@ -195,7 +176,7 @@ void main() {
     testWidgets('background connection offers to link the strap', (
       tester,
     ) async {
-      await _pump(tester, _fixture(backgroundLinked: false));
+      await _pump(tester, _fixture(link: BackgroundLinkState.notLinked));
       expect(find.text('Connected'), findsOneWidget);
       expect(find.text('Not linked'), findsOneWidget);
       expect(find.text('Stays linked when the app closes.'), findsOneWidget);
@@ -277,13 +258,32 @@ void main() {
       expect(controller.restartOutcomeUnknown.value, isFalse);
     });
 
-    testWidgets('background unsupported says so and shows the toast', (
+    testWidgets('a phone without the link says so and offers the battery '
+        'settings', (tester) async {
+      await _pump(tester, _fixture(link: BackgroundLinkState.unavailable));
+      expect(find.text('Not available on this phone'), findsOneWidget);
+      expect(find.text("Phone can't keep the link"), findsOneWidget);
+      expect(find.text('Battery settings'), findsOneWidget);
+      expect(find.text('Disconnect'), findsOneWidget);
+    });
+
+    testWidgets('a declined prompt shows Declined with both ways on', (
       tester,
     ) async {
-      await _pump(tester, _fixture(supported: false));
-      expect(find.text('Not supported on this phone'), findsOneWidget);
-      expect(find.text("Phone can't keep the link"), findsOneWidget);
-      expect(find.text('Disconnect'), findsOneWidget);
+      await _pump(tester, _fixture(link: BackgroundLinkState.declined));
+      expect(find.text('Declined'), findsOneWidget);
+      expect(_button('Link strap'), findsOneWidget);
+      expect(find.text('Battery settings'), findsOneWidget);
+    });
+
+    testWidgets('a declined link keeps the battery settings while the strap '
+        'is away', (tester) async {
+      await _pump(
+        tester,
+        _fixture(band: unlinked, link: BackgroundLinkState.declined),
+      );
+      expect(find.text('Declined'), findsOneWidget);
+      expect(find.text('Battery settings'), findsOneWidget);
     });
 
     testWidgets('dark mode builds every frame', (tester) async {
@@ -448,14 +448,11 @@ void main() {
       final fixture = _fixture();
       final gate = Completer<void>();
       await _pump(tester, fixture);
-      when(() => fixture.background.setLinked(any())).thenAnswer((_) async {
-        await gate.future;
-        return backgroundValues(linked: false);
-      });
+      when(() => fixture.background.unlink()).thenAnswer((_) => gate.future);
       await tester.tap(find.byType(TdToggle));
       await tester.tap(find.byType(TdToggle));
       await tester.pump();
-      verify(() => fixture.background.setLinked(false)).called(1);
+      verify(() => fixture.background.unlink()).called(1);
       gate.complete();
       await tester.pumpAndSettle();
     });
@@ -463,25 +460,26 @@ void main() {
     testWidgets('the switch is dead when the phone cannot link', (
       tester,
     ) async {
-      final fixture = _fixture(supported: false);
+      final fixture = _fixture(link: BackgroundLinkState.unavailable);
       await _pump(tester, fixture);
       await tester.tap(find.byType(TdToggle));
       await tester.pump();
-      verifyNever(() => fixture.background.setLinked(any()));
+      verifyNever(() => fixture.background.link());
+      verifyNever(() => fixture.background.unlink());
     });
 
     testWidgets('Link strap links once, even tapped twice', (tester) async {
-      final fixture = _fixture(backgroundLinked: false);
+      final fixture = _fixture(link: BackgroundLinkState.notLinked);
       final gate = Completer<void>();
       await _pump(tester, fixture);
-      when(() => fixture.background.setLinked(any())).thenAnswer((_) async {
+      when(() => fixture.background.link()).thenAnswer((_) async {
         await gate.future;
-        return backgroundValues();
+        return BackgroundLinkOutcome.linked;
       });
       await tester.tap(_button('Link strap'));
       await tester.tap(_button('Link strap'));
       await tester.pump();
-      verify(() => fixture.background.setLinked(true)).called(1);
+      verify(() => fixture.background.link()).called(1);
       gate.complete();
       await tester.pumpAndSettle();
     });
@@ -489,7 +487,7 @@ void main() {
     testWidgets('Battery settings opens the phone settings once', (
       tester,
     ) async {
-      final fixture = _fixture(backgroundLinked: false);
+      final fixture = _fixture(link: BackgroundLinkState.notLinked);
       final gate = Completer<void>();
       await _pump(tester, fixture);
       when(
@@ -506,7 +504,7 @@ void main() {
     testWidgets('a failed Battery settings open keeps the page', (
       tester,
     ) async {
-      final fixture = _fixture(backgroundLinked: false)
+      final fixture = _fixture(link: BackgroundLinkState.notLinked)
         ..batterySettingsFail = true;
       await _pump(tester, fixture);
       await tester.tap(find.text('Battery settings'));

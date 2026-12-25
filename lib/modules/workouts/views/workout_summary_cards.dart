@@ -10,7 +10,9 @@ import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/utils/activity_origin_copy.dart';
 import 'package:heliolytics/core/utils/display_format.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
+import 'package:heliolytics/core/widgets/route_painter.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
+import 'package:heliolytics/core/widgets/zone_color.dart';
 import 'package:heliolytics/data/models/sport.dart';
 import 'package:heliolytics/data/services/workouts/workout_track_math.dart';
 import 'package:heliolytics/modules/workouts/controllers/workout_summary_controller.dart';
@@ -18,8 +20,8 @@ import 'package:heliolytics/modules/workouts/views/workout_summary_bar.dart';
 import 'package:heliolytics/modules/workouts/views/workout_summary_charts.dart';
 import 'package:heliolytics/modules/workouts/views/workout_summary_copy.dart';
 import 'package:heliolytics/modules/workouts/views/workout_summary_hero.dart';
+import 'package:heliolytics/modules/workouts/views/workout_summary_hr_card.dart';
 import 'package:heliolytics/modules/workouts/views/workout_summary_parts.dart';
-import 'package:heliolytics/routes/app_routes.dart';
 
 /// The calories tile: an estimate carries `~380` over `est.`.
 WorkoutStat _kcalStat(WorkoutSummaryController controller) => WorkoutStat(
@@ -38,6 +40,23 @@ WorkoutStat _kcalStat(WorkoutSummaryController controller) => WorkoutStat(
   missing: controller.calories == null,
 );
 
+WorkoutStat _stepsStat(WorkoutSummaryController controller) => WorkoutStat(
+  label: WorkoutSummaryCopy.steps,
+  value: WorkoutSummaryCopy.count(controller.steps!),
+  unit: WorkoutSummaryCopy.stepsUnit,
+);
+
+WorkoutStat _recoveryStat(WorkoutSummaryController controller) => WorkoutStat(
+  label: WorkoutSummaryCopy.timeToRecover,
+  value: WorkoutSummaryCopy.hoursText(controller.recoveryHours!),
+);
+
+WorkoutDropCard _dropCard(WorkoutSummaryController controller) =>
+    WorkoutDropCard(
+      drop: controller.hrDropBpm,
+      label: controller.hrDropLabel,
+    );
+
 /// The served intensity word as OpenPencil's chip: it names the run header and the
 /// first hero pill of a set-based or interval workout.
 TdPill? _intensityPill(WorkoutSummaryController controller, IconData icon) {
@@ -53,6 +72,7 @@ class WorkoutSummaryContent extends StatelessWidget {
     required this.controller,
     required this.state,
     this.note,
+    this.workoutNote,
   });
 
   final WorkoutSummaryController controller;
@@ -60,6 +80,9 @@ class WorkoutSummaryContent extends StatelessWidget {
 
   /// The day's handwritten note for this state, when the server sent one.
   final String? note;
+
+  /// The server's handwritten line for this workout.
+  final String? workoutNote;
 
   @override
   Widget build(BuildContext context) {
@@ -127,9 +150,6 @@ class WorkoutSummaryContent extends StatelessWidget {
               controller: controller,
             ),
             WorkoutSummaryState.mind => _MindCards(controller: controller),
-            WorkoutSummaryState.timeToRecover => _RecoveryCards(
-              controller: controller,
-            ),
             WorkoutSummaryState.loadInfo => _LoadCards(controller: controller),
             WorkoutSummaryState.loading ||
             WorkoutSummaryState.failed ||
@@ -140,6 +160,7 @@ class WorkoutSummaryContent extends StatelessWidget {
           },
         ],
         if (note != null) TdHandNote(note!),
+        if (workoutNote != null) TdHandNote(workoutNote!),
       ],
     );
   }
@@ -225,7 +246,9 @@ class _RunCards extends StatelessWidget {
             drop: controller.hrDropBpm,
             label: controller.hrDropLabel,
           ),
+        WorkoutHrCard(controller: controller),
         if (distanceFamily) WorkoutSplitsCard(controller: controller),
+        if (distanceFamily) WorkoutRouteCard(controller: controller),
         if (serverCards) WorkoutLoadCard(controller: controller),
         WorkoutZonesCard(controller: controller),
         if (serverCards) WorkoutVsCard(controller: controller),
@@ -278,7 +301,8 @@ class WorkoutDropCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     final drop = this.drop;
-    final label = this.label;
+    // The server's word praises a fall; a rise gets none.
+    final label = drop != null && drop < 0 ? null : this.label;
     return WorkoutCard(
       gap: TdSize.sp6,
       children: [
@@ -307,31 +331,36 @@ class WorkoutDropCard extends StatelessWidget {
                   leadingDistribution: TextLeadingDistribution.even,
                 ),
               ),
-              const Padding(
-                padding: EdgeInsets.only(bottom: TdSize.sp6),
-                child: WorkoutCaption.plain(WorkoutSummaryCopy.bpmInOneMinute),
-              ),
               Expanded(
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: label == null
-                      ? const SizedBox.shrink()
-                      : Padding(
-                          padding: const EdgeInsets.only(bottom: TdSize.sp14),
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: TdPill(
-                              label: label,
-                              icon: TdIcons.trendingDown,
-                              tone: PillTone.accent,
-                            ),
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.end,
+                  spacing: TdSize.sp8,
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: TdSize.sp6),
+                      child: WorkoutCaption.plain(
+                        WorkoutSummaryCopy.bpmInOneMinute,
+                      ),
+                    ),
+                    if (label != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: TdSize.sp14),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: TdPill(
+                            label: label,
+                            icon: TdIcons.trendingDown,
+                            tone: PillTone.accent,
                           ),
                         ),
+                      ),
+                  ],
                 ),
               ),
             ],
           ),
-          const WorkoutDropChart(),
+          Transform.flip(flipY: drop < 0, child: const WorkoutDropChart()),
           const Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -380,17 +409,9 @@ class WorkoutSplitsCard extends StatelessWidget {
 
 /// The load, its usual mark, the training effect and the recovery tiles.
 class WorkoutLoadCard extends StatelessWidget {
-  const WorkoutLoadCard({
-    super.key,
-    required this.controller,
-    this.showRecovery = true,
-  });
+  const WorkoutLoadCard({super.key, required this.controller});
 
   final WorkoutSummaryController controller;
-
-  /// The recovery view moves the hours into the hero, so its card drops the
-  /// recovery tile.
-  final bool showRecovery;
 
   @override
   Widget build(BuildContext context) {
@@ -408,11 +429,13 @@ class WorkoutLoadCard extends StatelessWidget {
             icon: TdIcons.heartOff,
             text: WorkoutSummaryCopy.notEnoughHeartRate,
           ),
+          if ((controller.recoveryHours ?? 0) > 0)
+            WorkoutStatTile(stat: _recoveryStat(controller)),
         ],
       );
     }
     final effect = controller.trainingEffect;
-    final recovery = showRecovery ? controller.recoveryHours : null;
+    final recovery = controller.recoveryHours;
     final vo2 = controller.vo2Max;
     return WorkoutCard(
       gap: TdSize.sp8,
@@ -562,6 +585,7 @@ class WorkoutZonesCard extends StatelessWidget {
     }
     final byZone = {for (final zone in zones) zone.zone: zone.sec};
     final highest = byZone.values.fold<int>(0, (a, b) => a > b ? a : b);
+    final total = byZone.values.fold<int>(0, (a, b) => a + b);
     return WorkoutCard(
       gap: TdSize.sp5,
       children: [
@@ -569,11 +593,28 @@ class WorkoutZonesCard extends StatelessWidget {
           caption: WorkoutSummaryCopy.timeInZones,
           trailing: WorkoutLink(
             label: WorkoutSummaryCopy.editZones,
-            onTap: () => unawaited(Get.toNamed<void>(Routes.hrZones)),
+            onTap: () => unawaited(controller.openZones()),
           ),
         ),
-        for (var zone = 5; zone >= 1; zone--)
-          _ZoneRow(zone: zone, seconds: byZone[zone] ?? 0, highest: highest),
+        for (var zone = 5; zone >= 0; zone--)
+          if (zone > 0 || (byZone[zone] ?? 0) > 0) ...[
+            _ZoneRow(zone: zone, seconds: byZone[zone] ?? 0, highest: highest),
+            Padding(
+              padding: EdgeInsets.only(
+                left:
+                    MediaQuery.textScalerOf(context).scale(TdSize.sp20) +
+                    TdSize.sp8,
+              ),
+              child: Obx(
+                () => WorkoutTinyCaps(
+                  WorkoutSummaryCopy.zoneDetail(
+                    controller.zoneRange(zone),
+                    total == 0 ? 0 : (100 * (byZone[zone] ?? 0) / total).round(),
+                  ),
+                ),
+              ),
+            ),
+          ],
       ],
     );
   }
@@ -594,12 +635,16 @@ class _ZoneRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     final filled = highest == 0 ? 0.0 : seconds / highest;
-    return SizedBox(
-      height: TdSize.sp15,
+    final scaler = MediaQuery.textScalerOf(context);
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: TdSize.sp15),
       child: Row(
         spacing: TdSize.sp8,
         children: [
-          SizedBox(width: TdSize.sp20, child: WorkoutTinyCaps('Z$zone')),
+          SizedBox(
+            width: scaler.scale(TdSize.sp20),
+            child: WorkoutTinyCaps('Z$zone'),
+          ),
           Expanded(
             child: SizedBox(
               height: TdSize.sp10,
@@ -621,7 +666,7 @@ class _ZoneRow extends StatelessWidget {
                         heightFactor: 1,
                         child: DecoratedBox(
                           decoration: BoxDecoration(
-                            color: _zoneColor(colors, zone),
+                            color: zoneColor(colors, zone),
                             borderRadius: BorderRadius.circular(TdSize.rPill),
                           ),
                         ),
@@ -633,7 +678,7 @@ class _ZoneRow extends StatelessWidget {
             ),
           ),
           SizedBox(
-            width: TdSize.sp40,
+            width: scaler.scale(TdSize.sp40),
             child: Text(
               WorkoutSummaryCopy.zoneMinutes(seconds),
               maxLines: 1,
@@ -651,14 +696,6 @@ class _ZoneRow extends StatelessWidget {
       ),
     );
   }
-
-  static Color _zoneColor(TdColors colors, int zone) => switch (zone) {
-    5 => colors.ac,
-    4 => colors.dg,
-    3 => colors.mut,
-    2 => colors.dim,
-    _ => colors.dl,
-  };
 }
 
 /// The comparison with the last similar workout.
@@ -860,6 +897,8 @@ class _StrengthCards extends StatelessWidget {
         ),
         _SetsCard(controller: controller),
         _RestCard(controller: controller),
+        if (controller.hrDropBpm != null) _dropCard(controller),
+        WorkoutHrCard(controller: controller),
         WorkoutLoadCard(controller: controller),
         WorkoutZonesCard(controller: controller),
         WorkoutVsCard(controller: controller),
@@ -1038,9 +1077,11 @@ class _RestCard extends StatelessWidget {
                 leadingDistribution: TextLeadingDistribution.even,
               ),
             ),
-            const Padding(
-              padding: EdgeInsets.only(bottom: TdSize.sp6),
-              child: WorkoutCaption.plain(WorkoutSummaryCopy.restCaption),
+            const Flexible(
+              child: Padding(
+                padding: EdgeInsets.only(bottom: TdSize.sp6),
+                child: WorkoutCaption.plain(WorkoutSummaryCopy.restCaption),
+              ),
             ),
           ],
         ),
@@ -1131,6 +1172,8 @@ class _HiitCards extends StatelessWidget {
             if (drops.isNotEmpty) WorkoutRecoveryBars(drops: drops),
           ],
         ),
+        if (controller.hrDropBpm != null) _dropCard(controller),
+        WorkoutHrCard(controller: controller),
         WorkoutLoadCard(controller: controller),
         WorkoutZonesCard(controller: controller),
         if (controller.weekSessions != null)
@@ -1172,6 +1215,8 @@ class _HiitCards extends StatelessWidget {
             ),
           ],
         ),
+        if (controller.steps != null)
+          WorkoutKeyStats(stats: [_stepsStat(controller)]),
       ],
     );
   }
@@ -1223,15 +1268,18 @@ class _MindCards extends StatelessWidget {
               trailing: controller.hrMin == null
                   ? null
                   : WorkoutHeadValue(
-                      '${WorkoutSummaryCopy.minimum} ${controller.hrMin}',
+                      WorkoutSummaryCopy.minMax(
+                        controller.hrMin!,
+                        controller.maxHr,
+                      ),
                     ),
             ),
-            WorkoutCalmChart(
-              values: [
-                if (start != null) start,
-                if (controller.hrMin != null) controller.hrMin!,
-                if (end != null) end,
-              ],
+            Obx(
+              () => WorkoutCalmChart(
+                values: [
+                  for (final sample in controller.samples) sample.bpm,
+                ],
+              ),
             ),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1246,6 +1294,9 @@ class _MindCards extends StatelessWidget {
             ),
           ],
         ),
+        if (controller.hrDropBpm != null) _dropCard(controller),
+        if (controller.zones.isNotEmpty)
+          WorkoutZonesCard(controller: controller),
         if (done != null && total != null && total > 0)
           WorkoutCard(
             gap: TdSize.sp6,
@@ -1292,100 +1343,13 @@ class _MindCards extends StatelessWidget {
             _kcalStat(controller),
           ],
         ),
-      ],
-    );
-  }
-}
-
-/// The hours in the hero and, when any are left, the clock below. [hours] null
-/// draws a dash.
-class WorkoutRecoveryCards extends StatelessWidget {
-  const WorkoutRecoveryCards({super.key, required this.hours});
-
-  final int? hours;
-
-  @override
-  Widget build(BuildContext context) {
-    final hours = this.hours;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: TdSize.sp8,
-      children: [
-        WorkoutHero(
-          caption: WorkoutSummaryCopy.timeToRecover,
-          value: hours == null ? WorkoutSummaryCopy.dash : '$hours',
-          unit: WorkoutSummaryCopy.hours,
-          huge: true,
-          pills: const [
-            TdPill(label: WorkoutSummaryCopy.takeItEasy, icon: TdIcons.moon),
-            TdPill(label: WorkoutSummaryCopy.hardEffort, tone: PillTone.well),
-          ],
-        ),
-        if (hours != null && hours > 0)
-          WorkoutCard(
-            gap: TdSize.sp10,
-            children: [
-              const WorkoutCardHead(
-                caption: WorkoutSummaryCopy.recoveryClock,
-                value: WorkoutSummaryCopy.hoursToGo,
-              ),
-              WorkoutRecoveryClock(hours: hours),
+        if (controller.steps != null || (controller.recoveryHours ?? 0) > 0)
+          WorkoutKeyStats(
+            stats: [
+              if ((controller.recoveryHours ?? 0) > 0) _recoveryStat(controller),
+              if (controller.steps != null) _stepsStat(controller),
             ],
           ),
-      ],
-    );
-  }
-}
-
-/// The time to recover view: the hours in the hero and the clock below.
-class _RecoveryCards extends StatelessWidget {
-  const _RecoveryCards({required this.controller});
-
-  final WorkoutSummaryController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    final hours = controller.recoveryHours;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: TdSize.sp8,
-      children: [
-        WorkoutRecoveryCards(hours: hours),
-        WorkoutLoadCard(controller: controller, showRecovery: false),
-        WorkoutDropCard(
-          drop: controller.hrDropBpm,
-          label: controller.hrDropLabel,
-        ),
-        WorkoutZonesCard(controller: controller),
-        WorkoutKeyStats(
-          stats: [
-            _kcalStat(controller),
-            WorkoutStat(
-              label: WorkoutSummaryCopy.peak,
-              value: controller.maxHr == null
-                  ? WorkoutSummaryCopy.dash
-                  : '${controller.maxHr}',
-              unit: WorkoutSummaryCopy.bpm,
-              missing: controller.maxHr == null,
-            ),
-            WorkoutStat(
-              label: WorkoutSummaryCopy.avgHr,
-              value: controller.avgHr == null
-                  ? WorkoutSummaryCopy.dash
-                  : '${controller.avgHr}',
-              unit: WorkoutSummaryCopy.bpm,
-              missing: controller.avgHr == null,
-            ),
-            WorkoutStat(
-              label: WorkoutSummaryCopy.steps,
-              value: controller.steps == null
-                  ? WorkoutSummaryCopy.noValue
-                  : WorkoutSummaryCopy.compactCount(controller.steps!),
-              unit: WorkoutSummaryCopy.stepsUnit,
-              missing: controller.steps == null,
-            ),
-          ],
-        ),
       ],
     );
   }
@@ -1404,5 +1368,80 @@ class _LoadCards extends StatelessWidget {
       spacing: TdSize.sp8,
       children: [WorkoutLoadCard(controller: controller)],
     );
+  }
+}
+
+/// The small route picture that opens the Route map; absent without a route.
+class WorkoutRouteCard extends StatelessWidget {
+  const WorkoutRouteCard({super.key, required this.controller});
+
+  final WorkoutSummaryController controller;
+
+  static const double _mapHeight = 80;
+
+  @override
+  Widget build(BuildContext context) {
+    return Obx(() {
+      final drawing = controller.route.value;
+      final failed = controller.routeFailed.value;
+      if (drawing == null && !failed) return const SizedBox.shrink();
+      final colors = context.td;
+      return Padding(
+        padding: const EdgeInsets.only(top: TdSize.sp8),
+        child: TdTap(
+          onTap: controller.openRoute,
+          child: WorkoutCard(
+            gap: TdSize.sp10,
+            children: [
+              WorkoutCardHead(
+                caption: drawing?.hasZones ?? false
+                    ? WorkoutSummaryCopy.routeZones
+                    : WorkoutSummaryCopy.route,
+                trailing: WorkoutLink(
+                  label: WorkoutSummaryCopy.map,
+                  onTap: controller.openRoute,
+                ),
+              ),
+              if (drawing == null)
+                const WorkoutPlaceholder(
+                  icon: TdIcons.mapPinOff,
+                  text: WorkoutSummaryCopy.routeFailed,
+                )
+              else
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(TdSize.rXl),
+                  child: SizedBox(
+                    height: _mapHeight,
+                    child: Stack(
+                      children: [
+                        Positioned.fill(
+                          child: CustomPaint(
+                            painter: RoutePainter(
+                              drawing: drawing,
+                              colors: colors,
+                              inset: const EdgeInsets.all(TdSize.sp10),
+                              showMarks: false,
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          left: TdSize.sp8,
+                          bottom: TdSize.sp8,
+                          child: TdPill(
+                            label: WorkoutSummaryCopy.phoneGps,
+                            icon: TdIcons.smartphone,
+                            tone: PillTone.well,
+                            fillColor: colors.card,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+    });
   }
 }

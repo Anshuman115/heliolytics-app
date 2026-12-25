@@ -114,7 +114,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Home'), findsOneWidget);
-    expect(find.text('Workout done'), findsNothing);
+    expect(find.text('Workout'), findsNothing);
     expect(find.text('Workout deleted'), findsNothing);
   });
 
@@ -135,7 +135,7 @@ void main() {
     expect(find.text('Other'), findsOneWidget);
     Get.back<void>();
     await tester.pumpAndSettle();
-    expect(find.text('Workout done'), findsOneWidget);
+    expect(find.text('Workout'), findsOneWidget);
     expect(find.text('Workout deleted'), findsNothing);
   });
 
@@ -148,7 +148,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Workout deleted'), findsNothing);
-    expect(find.text('Workout done'), findsOneWidget);
+    expect(find.text('Workout'), findsOneWidget);
     verify(() => harness.readActivities.restoreActivity(workoutSummaryId))
         .called(1);
     verify(
@@ -157,7 +157,7 @@ void main() {
 
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
-    expect(find.text('Workout done'), findsOneWidget);
+    expect(find.text('Workout'), findsOneWidget);
   });
 
   testWidgets('a failed restore says so and never claims success', (
@@ -185,7 +185,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(WorkoutSummaryCopy.restoreFailed), findsNothing);
     expect(find.text('Home'), findsOneWidget);
-    expect(find.text('Workout done'), findsNothing);
+    expect(find.text('Workout'), findsNothing);
   });
 
   testWidgets('a failed restore Close over another route leaves it alone', (
@@ -215,7 +215,7 @@ void main() {
     expect(find.text(WorkoutSummaryCopy.restoreFailed), findsNothing);
     Get.back<void>();
     await tester.pumpAndSettle();
-    expect(find.text('Workout done'), findsOneWidget);
+    expect(find.text('Workout'), findsOneWidget);
   });
 
   testWidgets('a double tap opens one confirm and the button re-enables', (

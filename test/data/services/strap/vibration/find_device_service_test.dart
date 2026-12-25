@@ -79,6 +79,7 @@ void main() {
       async.flushMicrotasks();
 
       expect(f.sent, [0x03]);
+      verify(() => f.band.endOwnerHold()).called(1);
       expect(f.service.finding.value, isTrue);
       expect(f.service.failure.value, isNull);
       verify(

@@ -25,21 +25,20 @@ class UpdatesReleasesCard extends StatelessWidget {
       ),
       child: TdTap(
         onTap: onReleasePage,
-        child: SizedBox(
-          height: 60,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 60),
           child: Row(
             spacing: TdSize.sp12,
             children: [
               Icon(TdIcons.externalLink, size: 20, color: colors.acx),
               Expanded(
                 child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: TdSize.sp2,
                   children: [
                     Text(
                       UpdatesCopy.allReleasesTitle,
-                      maxLines: 1,
                       style: TextStyle(
                         fontFamily: TdFont.fontSans,
                         fontSize: TdSize.fsBodyLg,
@@ -50,7 +49,6 @@ class UpdatesReleasesCard extends StatelessWidget {
                     ),
                     Text(
                       UpdatesCopy.allReleasesSub,
-                      maxLines: 1,
                       style: TextStyle(
                         fontFamily: TdFont.fontSans,
                         fontSize: TdSize.fsSm,

@@ -25,9 +25,6 @@ enum RecoveryState {
   error,
 }
 
-/// The Strap's read block state drawn in OpenPencil (`recovery-strap-s-read`).
-enum StrapReadState { loading, both, estimateOnly, noneToday }
-
 /// How a contributor's change moved the day's score.
 enum ContributorTone { helps, even, holdsBack }
 
@@ -57,32 +54,8 @@ class RawSignalRead {
   final String value;
 }
 
-/// The Strap's read card: the strap's own score, its four sub-scores and the
-/// two numbers of the foot line. Never combined with our score.
-class StrapReadView {
-  const StrapReadView({
-    required this.score,
-    required this.scores,
-    this.sleepHrvMs,
-    this.sleepRhrBpm,
-  });
-
-  final int score;
-  final List<StrapScoreRead> scores;
-  final int? sleepHrvMs;
-  final int? sleepRhrBpm;
-}
-
-/// One strap sub-score row of the Strap's read card.
-class StrapScoreRead {
-  const StrapScoreRead({required this.name, this.value});
-
-  final String name;
-  final String? value;
-}
-
 /// State for the Recovery page of one day: our score and contributors, the
-/// 30-day baseline, and the strap's own readiness beside them.
+/// 30-day baseline.
 class RecoveryController extends GetxController {
   RecoveryController(
     this._metrics, {
@@ -208,17 +181,6 @@ class RecoveryController extends GetxController {
     };
   }
 
-  /// The Strap's read block state, from the same day object.
-  StrapReadState get strapState {
-    if (status.value == LoadStatus.loading && day.value == null) {
-      return StrapReadState.loading;
-    }
-    if (day.value?.strapReadiness == null) return StrapReadState.noneToday;
-    return day.value!.readiness != null
-        ? StrapReadState.both
-        : StrapReadState.estimateOnly;
-  }
-
   /// The selected day as `Mon 30 Nov`.
   String get dayLabel => DateFormat('EEE d MMM').format(dayKeyToDate(dayKey));
 
@@ -308,32 +270,6 @@ class RecoveryController extends GetxController {
     return day.value?.readinessComponents?.baselineNights;
   }
 
-  /// The strap's own reading; null when the strap recorded nothing.
-  StrapReadView? get strapRead {
-    final strap = day.value?.strapReadiness;
-    if (strap == null) return null;
-    return StrapReadView(
-      score: strap.score,
-      scores: [
-        StrapScoreRead(name: 'hrv', value: _count(strap.components?.hrv)),
-        StrapScoreRead(
-          name: 'skin_temp',
-          value: _count(strap.components?.skinTemp),
-        ),
-        StrapScoreRead(
-          name: 'resting_hr',
-          value: _count(strap.components?.restingHr),
-        ),
-        StrapScoreRead(
-          name: 'breathing',
-          value: _count(strap.components?.breathing),
-        ),
-      ],
-      sleepHrvMs: strap.sleepHrvMs,
-      sleepRhrBpm: strap.sleepRhrBpm,
-    );
-  }
-
   ReadinessContributor? _component(
     String name,
     List<ReadinessContributor> all,
@@ -381,8 +317,6 @@ class RecoveryController extends GetxController {
         ? ContributorTone.even
         : _tone(name, component?.delta);
   }
-
-  String? _count(int? value) => value?.toString();
 
   String _numberOrDash(double? value) => value == null ? '—' : _trim(value);
 

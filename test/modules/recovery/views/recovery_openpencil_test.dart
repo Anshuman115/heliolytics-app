@@ -26,20 +26,6 @@ class _MockDailyMetricsService extends Mock implements DailyMetricsService {}
 
 class _MockNotesService extends Mock implements NotesService {}
 
-/// A loaded page whose strap block is still reading, the second OpenPencil row's
-/// loading frame. The controller itself only reports loading on a first load.
-class _StrapLoadingController extends RecoveryController {
-  _StrapLoadingController(
-    super.metrics, {
-    required super.notes,
-    required super.sync,
-    super.dayKey,
-  });
-
-  @override
-  StrapReadState get strapState => StrapReadState.loading;
-}
-
 const RecoveryBaseline _baseline = RecoveryBaseline(
   average: 71,
   nightsScored: 26,
@@ -165,7 +151,6 @@ Widget _page(
   String dayKey = '2026-11-30',
   LoadStatus status = LoadStatus.ready,
   bool showStrap = false,
-  bool strapLoading = false,
   String? note,
 }) {
   final service = _MockDailyMetricsService();
@@ -176,19 +161,12 @@ Widget _page(
   when(
     () => notes.fetchDay(any()),
   ).thenAnswer((_) => Completer<DayNotes>().future);
-  final controller = strapLoading
-      ? _StrapLoadingController(
-          service,
-          notes: notes,
-          sync: SyncRunsMock(),
-          dayKey: dayKey,
-        )
-      : RecoveryController(
-          service,
-          notes: notes,
-          sync: SyncRunsMock(),
-          dayKey: dayKey,
-        );
+  final controller = RecoveryController(
+    service,
+    notes: notes,
+    sync: SyncRunsMock(),
+    dayKey: dayKey,
+  );
   Get.put<RecoveryController>(controller);
   controller.status.value = status;
   controller.day.value = day;
@@ -215,6 +193,5 @@ void main() {
     'estimate-only': () => _page(_calibrating(), showStrap: true),
     'none-today': () =>
         _page(_high(strap: false), showStrap: true, note: recoveryHighNote),
-    'loading': () => _page(_high(), showStrap: true, strapLoading: true),
   });
 }

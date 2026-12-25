@@ -55,6 +55,11 @@ abstract final class ReadyCopy {
   }
   static const String offline = "You're offline";
   static const String offlineSub = 'Saved on phone, uploads later';
+  static const String locationReason =
+      'Allow precise location so this workout can draw its route and measure '
+      'distance.';
+  static const String locationContinue = 'Continue';
+  static const String locationNotNow = 'Not now';
   static const String locationOffTitle = 'Location is off';
   static const String locationOffBannerSub = 'No route or GPS distance';
   static const String turnOn = 'Turn on';

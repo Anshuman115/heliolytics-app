@@ -9,3 +9,11 @@ const bool debugBuild = kDebugMode;
 /// `--dart-define=HELIO_DEMO=true`: every API read comes from
 /// `assets/fixtures/demo/`. Never on in a release or profile build.
 const bool demoMode = bool.fromEnvironment('HELIO_DEMO') && debugBuild;
+
+const String _releaseApiOverride = String.fromEnvironment('HELIO_RELEASE_API');
+
+/// Where the update check asks. A debug build can point it at a local fake
+/// release with `--dart-define=HELIO_RELEASE_API=http://10.0.2.2:8000`.
+const String releaseApiBase = debugBuild && _releaseApiOverride != ''
+    ? _releaseApiOverride
+    : 'https://api.github.com';

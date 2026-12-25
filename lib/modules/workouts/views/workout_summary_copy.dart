@@ -28,7 +28,6 @@ abstract final class WorkoutSummaryCopy {
   static const String rounds = 'ROUNDS';
   static const String heartSettled = 'HEART SETTLED';
   static const String timeToRecover = 'TIME TO RECOVER';
-  static const String hours = 'hours';
   static const String roundsUnit = 'rounds';
   static const String bpm = 'bpm';
   static const String justNow = 'Just now';
@@ -42,6 +41,8 @@ abstract final class WorkoutSummaryCopy {
   static const String splits = 'SPLITS \u00b7 PER KM';
   static const String climb = 'Climb';
   static const String routeZones = 'ROUTE \u00b7 ZONES';
+  static const String route = 'ROUTE';
+  static const String routeFailed = 'Route didn\u2019t load.';
   static const String map = 'Map';
   static const String phoneGps = 'Phone GPS';
 
@@ -83,13 +84,20 @@ abstract final class WorkoutSummaryCopy {
 
   static const String heartRate = 'HEART RATE';
   static const String minimum = 'Min';
+
+  static String minMax(int low, int? high) =>
+      high == null ? '$minimum $low' : '$minimum $low${separator}Max $high';
+
+  static String zoneDetail(String range, int percent) =>
+      '$range bpm$separator$percent%';
+
+  static String chartLabel(String caption, int bpm) => '$caption $bpm';
+  static const String chartMin = 'MIN';
+  static const String chartAvg = 'AVG';
+  static const String chartMax = 'MAX';
   static const String start = 'START';
   static const String mindfulThisWeek = 'MINDFUL THIS WEEK';
   static const String thisWeek = 'THIS WEEK';
-  static const String recoveryClock = 'RECOVERY CLOCK';
-  static const String hoursToGo = 'Hours to go';
-  static const String takeItEasy = 'Take it easy';
-  static const String hardEffort = 'Hard effort';
   static const String aboveUsual = 'Above usual';
 
   static const String paceOnly = 'Pace only';
@@ -210,7 +218,7 @@ abstract final class WorkoutSummaryCopy {
   static String workRest(int work, int rest) => '$work s work$dot$rest s rest';
 
   /// `Avg \u221214 bpm`.
-  static String averageDrop(int bpm) => 'Avg $minus$bpm bpm';
+  static String averageDrop(int bpm) => 'Avg ${dropValue(bpm)} bpm';
 
   /// `78 \u2192 62 bpm`.
   static String heartRange(int start, int end) => '$start$arrow$end bpm';
@@ -227,8 +235,12 @@ abstract final class WorkoutSummaryCopy {
     return label == null ? value : '$value$separator$label';
   }
 
-  /// `\u221224`.
-  static String dropValue(int bpm) => '$minus$bpm';
+  /// A fall of [bpm] as `\u221224`, a rise (negative [bpm]) as `+3`, else `0`.
+  static String dropValue(int bpm) => switch (bpm) {
+    > 0 => '$minus$bpm',
+    < 0 => '+${-bpm}',
+    _ => '0',
+  };
 
   /// `0:09` for a pace move of nine seconds.
   static String paceDelta(int seconds) => paceText(seconds.abs());

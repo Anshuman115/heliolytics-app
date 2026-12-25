@@ -1,10 +1,9 @@
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
-import 'package:heliolytics/data/models/strap_actions_background.dart';
 import 'package:heliolytics/data/services/phone/phone_settings_service.dart';
 import 'package:heliolytics/data/services/storage/setup_state_service.dart';
-import 'package:heliolytics/data/services/strap/actions/strap_actions_background_service.dart';
+import 'package:heliolytics/data/services/strap/actions/strap_background_link_service.dart';
 import 'package:heliolytics/data/services/strap/actions/strap_restart_service.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
@@ -25,7 +24,7 @@ class MockAuth extends Mock implements AuthKeyStorage {}
 
 class MockBackground extends Mock
     with _ServiceLifecycle
-    implements StrapActionsBackgroundService {}
+    implements StrapBackgroundLinkService {}
 
 class MockRestart extends Mock
     with _ServiceLifecycle
@@ -50,31 +49,18 @@ const BandSessionSnapshot linked = BandSessionSnapshot(
 
 const BandSessionSnapshot unlinked = BandSessionSnapshot();
 
-StrapActionsBackground backgroundValues({
-  bool linked = true,
-  bool supported = true,
-  int tries = 5,
-  int delaySeconds = 8,
-}) => StrapActionsBackground(
-  linked: linked,
-  supported: supported,
-  reconnectTries: tries,
-  reconnectDelaySeconds: delaySeconds,
-);
-
 /// One Strap actions fixture: mocked services, live state values and the
 /// controller under test.
 class StrapActionsFixture {
   StrapActionsFixture({
     BandSessionSnapshot bandState = linked,
     BandConnectPhase? phase,
-    StrapActionsBackground? backgroundState,
+    BackgroundLinkState backgroundState = BackgroundLinkState.linked,
     this.strapName = 'HELIO',
     this.strapMac = 'AA:BB:CC:DD:A3:F2',
     int? initialBattery = 84,
     DateTime? initialLastSyncAt,
     this.identityFails = false,
-    this.backgroundFails = false,
     this.disconnectFails = false,
     this.openFails = false,
     this.forgetFails = false,
@@ -82,11 +68,10 @@ class StrapActionsFixture {
     this.restartOutcome = StrapRestartOutcome.accepted,
     this.restartReportsKey = true,
     this.batterySettingsFail = false,
+    this.linkOutcome = BackgroundLinkOutcome.linked,
   }) : bandRx = Rx<BandSessionSnapshot>(bandState),
        phaseRx = Rx<BandConnectPhase?>(phase),
-       backgroundRx = Rx<StrapActionsBackground?>(
-         backgroundState ?? backgroundValues(),
-       ),
+       backgroundRx = Rxn<BackgroundLinkState>(backgroundState),
        battery = initialBattery,
        lastSyncAt = initialLastSyncAt {
     when(() => band.snapshot).thenReturn(bandRx);
@@ -118,20 +103,18 @@ class StrapActionsFixture {
       strapMac = null;
       bandRx.value = unlinked;
     });
-    when(() => background.fetch()).thenAnswer((_) async {
-      if (backgroundFails) throw StateError('background');
-      return backgroundRx.value ?? backgroundValues();
+    when(() => background.state).thenReturn(backgroundRx);
+    when(() => background.refresh()).thenAnswer((_) async {});
+    when(() => background.link()).thenAnswer((_) async {
+      if (linkOutcome == BackgroundLinkOutcome.linked) {
+        backgroundRx.value = BackgroundLinkState.linked;
+      } else if (linkOutcome == BackgroundLinkOutcome.declined) {
+        backgroundRx.value = BackgroundLinkState.declined;
+      }
+      return linkOutcome;
     });
-    when(() => background.setLinked(any())).thenAnswer((invocation) async {
-      final on = invocation.positionalArguments.first as bool;
-      final current = backgroundRx.value ?? backgroundValues();
-      backgroundRx.value = StrapActionsBackground(
-        linked: on,
-        supported: current.supported,
-        reconnectTries: current.reconnectTries,
-        reconnectDelaySeconds: current.reconnectDelaySeconds,
-      );
-      return backgroundRx.value!;
+    when(() => background.unlink()).thenAnswer((_) async {
+      backgroundRx.value = BackgroundLinkState.notLinked;
     });
     when(() => restart.reportsKey()).thenAnswer((_) async => restartReportsKey);
     when(() => restart.restart()).thenAnswer((_) async {
@@ -159,14 +142,13 @@ class StrapActionsFixture {
 
   final Rx<BandSessionSnapshot> bandRx;
   final Rx<BandConnectPhase?> phaseRx;
-  final Rx<StrapActionsBackground?> backgroundRx;
+  final Rxn<BackgroundLinkState> backgroundRx;
 
   String? strapName;
   String? strapMac;
   int? battery;
   DateTime? lastSyncAt;
   bool identityFails;
-  bool backgroundFails;
   bool disconnectFails;
   bool openFails;
   bool forgetFails;
@@ -174,13 +156,14 @@ class StrapActionsFixture {
   StrapRestartOutcome restartOutcome;
   bool restartReportsKey;
   bool batterySettingsFail;
+  BackgroundLinkOutcome linkOutcome;
   bool endedByOwner = false;
 
   StrapActionsController put() {
     final controller = StrapActionsController(
       band: band,
       auth: auth,
-      background: background,
+      backgroundLink: background,
       restartService: restart,
       phone: phone,
       setupState: setup,

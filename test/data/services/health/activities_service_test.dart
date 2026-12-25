@@ -26,6 +26,27 @@ typedef _MockedDio = ({
 
 void main() {
   group('ActivitiesService', () {
+    test('a workout without GPS has no route', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet('$_detailRoute/route', (server) {
+        server.reply(404, {'error': 'not_found'});
+      });
+
+      expect(await _service(mocked.dio).fetchRoute('act_01J'), isNull);
+    });
+
+    test('the GPX route is returned as text', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet('$_detailRoute/route.gpx', (server) {
+        server.reply(200, '<gpx/>');
+      });
+
+      final gpx = await _service(mocked.dio).fetchRouteGpx('act_01J');
+
+      expect(gpx, contains('<gpx/>'));
+      expect(mocked.requests.single.responseType, ResponseType.plain);
+    });
+
     test('parses an activity with nullable fields and UTC times', () async {
       final mocked = _mockDio();
       mocked.adapter.onGet(_route, (server) {

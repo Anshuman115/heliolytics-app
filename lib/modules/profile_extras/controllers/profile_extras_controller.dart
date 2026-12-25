@@ -51,8 +51,13 @@ class ProfileExtrasController extends GetxController {
   ProfileExtrasController({
     required ProfileService profile,
     required ConnectivityState connectivity,
+    this.confirmingActivity = false,
   }) : _profile = profile,
        _connectivity = connectivity;
+
+  /// True when the screen was opened to confirm the activity level, which a
+  /// save does even when nothing changed.
+  final bool confirmingActivity;
 
   /// The activity levels the dots offer, in frame order.
   static const List<String> activityLevelOptions = [
@@ -220,12 +225,13 @@ class ProfileExtrasController extends GetxController {
 
   bool get saving => saveStatus.value == ProfileExtrasSaveStatus.saving;
 
-  /// Save is offered for a loaded profile, only while the draft is dirty,
-  /// never twice at once and never while the profile is the saved copy.
+  /// Save is offered for a loaded profile, only while the draft is dirty or
+  /// the chosen activity level waits to be confirmed, never twice at once and
+  /// never while the profile is the saved copy.
   bool get canSave =>
       loadStatus.value == LoadStatus.ready &&
       !offline.value &&
-      isDirty &&
+      (isDirty || (confirmingActivity && activityLevel.value != null)) &&
       !saving;
 
   void selectActivityLevel(String value) {

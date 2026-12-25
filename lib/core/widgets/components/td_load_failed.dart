@@ -48,8 +48,8 @@ class TdLoadFailed extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: spacing,
       children: [
-        SizedBox(
-          height: _tile,
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: _tile),
           child: Row(
             spacing: TdSize.sp12,
             children: [

@@ -103,6 +103,7 @@ void main() {
 
     await t.page.setEnabled(true);
 
+    expect(t.f.band.holdsEnded, 1);
     expect(t.page.pageState, WakeBuzzPageState.on);
     expect(
       hexOf(t.f.strap.writes.single),

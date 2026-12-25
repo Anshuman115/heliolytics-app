@@ -95,7 +95,6 @@ void main() {
     expect(find.text('WHAT IT LOWERS'), findsOneWidget);
     expect(find.text('Steps'), findsOneWidget);
     expect(find.text('Calories'), findsOneWidget);
-    expect(find.text('Energy'), findsOneWidget);
     expect(find.text('Only worn time counts. Charging pauses them.'), findsOneWidget);
     expect(find.text('WHEN A DAY COUNTS AS PARTIAL'), findsOneWidget);
     expect(find.text('Worn under 10h of your day.'), findsOneWidget);

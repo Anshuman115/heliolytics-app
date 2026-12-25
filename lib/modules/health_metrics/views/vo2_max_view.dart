@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_dot.dart';
 import 'package:heliolytics/core/widgets/components/td_sheet_scope.dart';
@@ -13,10 +14,11 @@ import 'package:heliolytics/modules/health_metrics/views/health_metrics_copy.dar
 import 'package:heliolytics/modules/health_metrics/views/health_metrics_parts.dart';
 import 'package:heliolytics/modules/health_metrics/views/vo2_max_copy.dart';
 import 'package:heliolytics/modules/health_metrics/views/vo2_max_parts.dart';
+import 'package:heliolytics/modules/health_metrics/views/withheld_card.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
-/// Health metrics › VO2 max: the carried estimate, the band scale, the runs
-/// behind it and the last 30 days.
+/// Health metrics › VO2 max: the headline and where it comes from, the band
+/// scale, the profile estimate, the strap workouts and the last 30 days.
 class Vo2MaxView extends GetView<Vo2MaxController> {
   const Vo2MaxView({super.key});
 
@@ -34,10 +36,10 @@ class Vo2MaxView extends GetView<Vo2MaxController> {
           children: [
             HealthMetricsShell(
               status: _status(state),
-              statusMuted: _muted(state),
+              statusMuted: state != Vo2MaxPageState.ready,
               switcher: Vo2MaxCopy.switcher,
               dayKey: controller.dayKey.value,
-              content: _content(state),
+              content: _content(context, state),
             ),
             if (sheetOpen) Vo2MaxSourcesSheet(controller: controller),
           ],
@@ -46,9 +48,14 @@ class Vo2MaxView extends GetView<Vo2MaxController> {
     });
   }
 
-  /// Reads the page again once the profile page closes.
-  Future<void> _openProfile() async {
-    await Get.toNamed<void>(Routes.profileEdit);
+  /// Opens the form that fixes [reason] and reads the page again once it
+  /// closes.
+  Future<void> _openForm(Vo2MaxWithheldReason reason) async {
+    await Get.toNamed<void>(switch (reason) {
+      Vo2MaxWithheldReason.needsActivity => Routes.profileExtras,
+      Vo2MaxWithheldReason.confirmActivity => Routes.confirmActivity,
+      _ => Routes.profileEdit,
+    });
     await controller.load();
   }
 
@@ -56,15 +63,10 @@ class Vo2MaxView extends GetView<Vo2MaxController> {
     Vo2MaxPageState.loading => HealthMetricsCopy.statusSyncing,
     Vo2MaxPageState.failed => HealthMetricsCopy.statusSyncError,
     Vo2MaxPageState.offline => HealthMetricsCopy.statusOffline,
-    _ => HealthMetricsCopy.statusThirtyDays,
+    Vo2MaxPageState.ready => HealthMetricsCopy.statusThirtyDays,
   };
 
-  bool _muted(Vo2MaxPageState state) =>
-      state == Vo2MaxPageState.loading ||
-      state == Vo2MaxPageState.failed ||
-      state == Vo2MaxPageState.offline;
-
-  Widget _content(Vo2MaxPageState state) {
+  Widget _content(BuildContext context, Vo2MaxPageState state) {
     final note = switch (state) {
       Vo2MaxPageState.failed => Vo2MaxCopy.cloudIsQuiet,
       Vo2MaxPageState.offline =>
@@ -73,14 +75,6 @@ class Vo2MaxView extends GetView<Vo2MaxController> {
             : HealthMetricsCopy.lastSeen(controller.savedCopyClock!),
       _ => controller.note,
     };
-    final cached = Opacity(
-      opacity: HealthMetricsCopy.cachedFade,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: TdSize.sp10,
-        children: [_hero(state), _dots(state)],
-      ),
-    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp10,
@@ -113,36 +107,32 @@ class Vo2MaxView extends GetView<Vo2MaxController> {
               ),
               onRetry: controller.retry,
             ),
-            cached,
-          ],
-          Vo2MaxPageState.needsProfile => [
-            _hero(state),
-            for (final field in controller.missingProfileFields)
-              Vo2MaxProfileBanner(field: field, onOpenProfile: _openProfile),
-            Vo2MaxChartCard(
-              controller: controller,
-              onSources: controller.openSourceSheet,
+            Opacity(
+              opacity: HealthMetricsCopy.cachedFade,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: TdSize.sp10,
+                children: [
+                  _hero(),
+                  ?_sourceLine(context),
+                  if (controller.hasTrend) _dots(),
+                ],
+              ),
             ),
-            _dots(state),
           ],
-          Vo2MaxPageState.noEstimate => [
-            _hero(state),
-            Vo2MaxScaleCard(controller: controller),
-            const HealthMetricsDashedBox(
-              height: 130,
-              title: Vo2MaxCopy.afterARun,
-              subtitle: Vo2MaxCopy.carryPhoneForPace,
-            ),
-            _dots(state),
-          ],
-          Vo2MaxPageState.value => [
-            _hero(state),
-            Vo2MaxScaleCard(controller: controller),
-            Vo2MaxChartCard(
-              controller: controller,
-              onSources: controller.openSourceSheet,
-            ),
-            _dots(state),
+          Vo2MaxPageState.ready => [
+            _hero(),
+            ?_sourceLine(context),
+            if (controller.bands.isNotEmpty)
+              Vo2MaxScaleCard(controller: controller),
+            ?_withheld(),
+            ?_profile(),
+            if (controller.hasTrend || controller.sources.isNotEmpty)
+              Vo2MaxChartCard(
+                controller: controller,
+                onSources: controller.openSourceSheet,
+              ),
+            if (controller.hasTrend) _dots(),
           ],
         },
         HealthMetricsNote(text: note),
@@ -150,57 +140,93 @@ class Vo2MaxView extends GetView<Vo2MaxController> {
     );
   }
 
-  Widget _hero(Vo2MaxPageState state) {
-    final value = controller.value;
+  Widget _hero() {
+    final day = controller.day;
+    final source = day?.source;
+    final value = switch (source) {
+      null => null,
+      Vo2MaxOrigin.profile =>
+        day?.low == null || day?.high == null
+            ? null
+            : Vo2MaxCopy.range(day!.low!, day.high!),
+      _ => day?.value?.round().toString(),
+    };
+    final band = day?.band?.label;
     return HealthMetricsHero(
-      caption: Vo2MaxCopy.caption,
+      caption: Vo2MaxCopy.caption(source),
       dayHeader: '',
-      value: value?.round().toString(),
+      value: value,
       unit: Vo2MaxCopy.unit,
-      chip: _chip(state),
-      dashed: state == Vo2MaxPageState.noEstimate,
-    );
-  }
-
-  MetricChipSpec? _chip(Vo2MaxPageState state) => switch (state) {
-    Vo2MaxPageState.needsProfile => const MetricChipSpec(
-      label: Vo2MaxCopy.addAge,
-      icon: TdIcons.user,
-      tone: MetricChipTone.well,
-    ),
-    Vo2MaxPageState.noEstimate => const MetricChipSpec(
-      label: Vo2MaxCopy.noEstimateChip,
-      icon: TdIcons.activity,
-      tone: MetricChipTone.well,
-    ),
-    _ =>
-      controller.band != null && controller.fitnessAgeYears != null
+      chip: value == null
           ? MetricChipSpec(
-              label: Vo2MaxCopy.goodFor(controller.fitnessAgeYears!),
+              label:
+                  day?.profile?.withheld?.reason ==
+                      Vo2MaxWithheldReason.preparing
+                  ? Vo2MaxCopy.preparingChip
+                  : Vo2MaxCopy.noEstimateChip,
+              icon: TdIcons.activity,
+              tone: MetricChipTone.well,
+            )
+          : band == null
+          ? null
+          : MetricChipSpec(
+              label: band,
               icon: TdIcons.award,
               tone: MetricChipTone.accent,
-            )
-          : null,
-  };
-
-  Widget _dots(Vo2MaxPageState state) {
-    return MetricDotsCard(
-      caption: Vo2MaxCopy.dotsCaption,
-      legend: const [
-        (label: Vo2MaxCopy.legendNew, kind: DotKind.good),
-        (label: Vo2MaxCopy.legendCarried, kind: DotKind.fair),
-      ],
-      dots: _dotKinds(state),
+            ),
+      dashed: value == null,
     );
   }
 
-  List<DotKind> _dotKinds(Vo2MaxPageState state) {
-    if (state == Vo2MaxPageState.noEstimate) {
-      return [
-        for (var index = 0; index < 29; index++) DotKind.empty,
-        DotKind.pending,
-      ];
-    }
+  /// Where the headline comes from and when, or null without a headline.
+  Widget? _sourceLine(BuildContext context) {
+    final day = controller.day;
+    final valueDay = day?.valueDay;
+    final source = day?.source;
+    if (source == null || valueDay == null) return null;
+    return Text(
+      switch (source) {
+        Vo2MaxOrigin.strapWorkout => Vo2MaxCopy.fromWorkout(
+          controller.headlineWorkout?.sportName,
+          valueDay,
+        ),
+        Vo2MaxOrigin.strapLastValid => Vo2MaxCopy.lastValid(valueDay),
+        Vo2MaxOrigin.profile => Vo2MaxCopy.fromProfile(valueDay),
+      },
+      style: TextStyle(
+        fontFamily: TdFont.fontSans,
+        fontSize: TdSize.fsBody,
+        fontWeight: TdWeight.fwMedium,
+        color: context.td.mut,
+      ),
+    );
+  }
+
+  Widget? _withheld() {
+    final withheld = controller.day?.profile?.withheld;
+    if (withheld == null) return null;
+    final action = Vo2MaxCopy.action(withheld.reason);
+    return WithheldCard(
+      caption: Vo2MaxCopy.profileCaption,
+      message: Vo2MaxCopy.withheld(withheld),
+      actionLabel: action,
+      onAction: withheld.reason == Vo2MaxWithheldReason.preparing
+          ? controller.retry
+          : () => _openForm(withheld.reason),
+    );
+  }
+
+  Widget? _profile() {
+    final day = controller.day;
+    final profile = day?.profile;
+    if (profile?.value == null) return null;
+    return Vo2MaxProfileCard(
+      profile: profile!,
+      showRange: day?.source != Vo2MaxOrigin.profile,
+    );
+  }
+
+  Widget _dots() {
     final kinds = <DotKind>[
       for (final day in controller.totals30)
         switch (day.classification) {
@@ -213,6 +239,13 @@ class Vo2MaxView extends GetView<Vo2MaxController> {
       kinds.insert(0, DotKind.empty);
     }
     kinds[kinds.length - 1] = DotKind.today;
-    return kinds;
+    return MetricDotsCard(
+      caption: Vo2MaxCopy.dotsCaption,
+      legend: const [
+        (label: Vo2MaxCopy.legendNew, kind: DotKind.good),
+        (label: Vo2MaxCopy.legendCarried, kind: DotKind.fair),
+      ],
+      dots: kinds,
+    );
   }
 }

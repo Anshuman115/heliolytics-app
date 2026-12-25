@@ -17,6 +17,7 @@ class PendingUpload {
     this.blockedCode,
     this.savedAt,
     this.pairMarked = false,
+    this.readinessDigests = const {},
   });
 
   final String sessionId;
@@ -38,6 +39,10 @@ class PendingUpload {
 
   /// This part carries the shared 0x05/0x06 mark.
   final bool pairMarked;
+
+  /// Digest of each readiness reply with records in this part, kept as
+  /// confirmed once the server accepts it.
+  final Map<String, String> readinessDigests;
 
   /// Why this upload is blocked (the server's error code, or
   /// `destination_changed`); null while it waits to be sent. A blocked upload

@@ -1,91 +1,91 @@
-import 'dart:convert';
-import 'dart:io';
-
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/data/models/app_release.dart';
 
-Map<String, dynamic> _fixture() =>
-    jsonDecode(
-          File(
-            'assets/fixtures/routes/releases-latest.json',
-          ).readAsStringSync(),
-        )
-        as Map<String, dynamic>;
+import '../../support/github_release.dart';
 
 void main() {
-  group('AppRelease', () {
-    test('parses the fixture with its notes and APK details', () {
-      final release = AppRelease.fromJson(_fixture());
+  group('isNewerThan', () {
+    bool newer(String release, String installed) =>
+        AppRelease(version: release).isNewerThan(installed);
 
-      expect(release.version, '1.9.2');
-      expect(release.notes, ['Fix sleep editing', 'Faster sync']);
-      expect(release.apkUrl, 'https://example.invalid/app-1.9.2.apk');
-      expect(release.sizeBytes, 24300000);
-      expect(release.sha256, hasLength(64));
-      expect(release.signingCert, 'sha256:11aa22bb33cc');
-      expect(release.pageUrl, 'https://example.invalid/releases');
-      expect(release.hasApk, isTrue);
-      expect(release.isVerifiable, isTrue);
+    test('compares the parts as numbers', () {
+      expect(newer('1.0.10', '1.0.9'), isTrue);
+      expect(newer('1.0.9', '1.0.10'), isFalse);
+      expect(newer('v1.10.0', '1.9.9'), isTrue);
     });
 
-    test('a release without an APK has nothing to download', () {
-      final release = AppRelease.fromJson({'version': '1.9.2'});
+    test('never offers an equal or older version', () {
+      expect(newer('1.0.5', '1.0.5'), isFalse);
+      expect(newer('1.0.4', '1.0.5'), isFalse);
+    });
 
-      expect(release.notes, isEmpty);
+    test('an unreadable version is not an update', () {
+      expect(newer('next', '1.0.5'), isFalse);
+      expect(newer('1.0.6', ''), isFalse);
+    });
+  });
+
+  group('fromGitHub', () {
+    test('picks the APK for the phone', () {
+      final json = githubRelease();
+      final arm64 = AppRelease.fromGitHub(json, abi: 'arm64-v8a')!;
+      final arm32 = AppRelease.fromGitHub(json, abi: 'armeabi-v7a')!;
+
+      expect(arm64.version, '1.0.6');
+      expect(arm64.apkUrl, endsWith('/heliolytics-arm64.apk'));
+      expect(arm64.sha256, 'a' * 64);
+      expect(arm64.sizeBytes, 29000000);
+      expect(arm32.apkUrl, endsWith('/heliolytics-arm32.apk'));
+      expect(arm32.sha256, 'b' * 64);
+      expect(arm64.canInstall, isTrue);
+    });
+
+    test('a phone with no matching APK gets the page only', () {
+      final release = AppRelease.fromGitHub(githubRelease(), abi: 'x86_64')!;
+
+      expect(release.canInstall, isFalse);
       expect(release.apkUrl, isNull);
-      expect(release.hasApk, isFalse);
-      expect(release.isVerifiable, isFalse);
+      expect(release.pageUrl, endsWith('/v1.0.6'));
     });
 
-    test('an APK without a checksum or certificate is not verifiable', () {
-      final release = AppRelease.fromJson({
-        'version': '1.9.2',
-        'apkUrl': 'https://example.invalid/app.apk',
-        'sha256': 'aa',
-      });
+    test('an APK without a digest is not installable', () {
+      final release = AppRelease.fromGitHub(
+        githubRelease(digest: null),
+        abi: 'arm64-v8a',
+      )!;
 
-      expect(release.hasApk, isTrue);
-      expect(release.isVerifiable, isFalse);
+      expect(release.canInstall, isFalse);
     });
 
-    test('a newer version is an update, an equal or older one is not', () {
-      final release = AppRelease.fromJson({'version': '1.1.0'});
-
-      expect(release.isNewerThan('1.0.2'), isTrue);
-      expect(release.isNewerThan('1.1.0'), isFalse);
-      expect(release.isNewerThan('1.2.0'), isFalse);
+    test('drafts and prereleases are ignored', () {
+      for (final json in [
+        githubRelease(draft: true),
+        githubRelease(prerelease: true),
+      ]) {
+        expect(AppRelease.fromGitHub(json, abi: 'arm64-v8a'), isNull);
+      }
     });
 
-    test('a leading v is dropped on both sides', () {
+    test('a reply that is no release throws', () {
       expect(
-        AppRelease.fromJson({'version': 'v1.1.0'}).isNewerThan('1.0.2'),
-        isTrue,
+        () => AppRelease.fromGitHub({'message': 'Not Found'}, abi: null),
+        throwsA(isA<Object>()),
       );
       expect(
-        AppRelease.fromJson({'version': '1.1.0'}).isNewerThan('v1.0.2'),
-        isTrue,
-      );
-      expect(
-        AppRelease.fromJson({'version': 'v1.1.0'}).isNewerThan('v1.1.0'),
-        isFalse,
+        () => AppRelease.fromGitHub(githubRelease(tag: 'nightly'), abi: null),
+        throwsFormatException,
       );
     });
 
-    test('an unparseable version never looks like an update', () {
-      final release = AppRelease.fromJson({'version': '1.1.0'});
+    test('the notes come out as plain lines', () {
+      final release = AppRelease.fromGitHub(githubRelease(), abi: 'arm64-v8a')!;
 
-      expect(release.isNewerThan(''), isFalse);
-      expect(release.isNewerThan('garbage'), isFalse);
-      expect(release.isNewerThan('v'), isFalse);
-      expect(
-        AppRelease.fromJson({'version': 'garbage'}).isNewerThan('1.0.2'),
-        isFalse,
-      );
+      expect(release.notes, ['Faster sync', 'Fix the sleep page']);
     });
 
-    test('round trips the fixture without losing a key', () {
-      final release = AppRelease.fromJson(_fixture());
+    test('survives a round trip', () {
+      final release = AppRelease.fromGitHub(githubRelease(), abi: 'arm64-v8a')!;
 
       expect(AppRelease.fromJson(release.toJson()).toJson(), release.toJson());
     });

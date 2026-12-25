@@ -65,6 +65,7 @@ class FindDeviceService {
   /// Starts the buzz. A second call while finding returns at once.
   Future<void> start() {
     if (finding.value) return _tail;
+    _band.endOwnerHold();
     failure.value = null;
     finding.value = true;
     final epoch = ++_epoch;

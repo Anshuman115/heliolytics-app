@@ -239,7 +239,7 @@ class LocalWorkoutGlance implements WorkoutLiveGlanceService {
       );
       await _plugin.show(
         id: notificationId,
-        title: 'Thirty Dots · live',
+        title: 'Heliolytics · live',
         body: body,
         notificationDetails: details,
       );

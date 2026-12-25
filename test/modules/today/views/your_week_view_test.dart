@@ -33,7 +33,6 @@ WeekSummaryDay _day(int index, {bool recorded = true, int steps = 10860}) =>
       recorded: recorded,
       steps: recorded ? steps : null,
       goalMet: recorded,
-      activeMin: recorded ? 42 : null,
       workouts: recorded ? 1 : 0,
       asleepAfter: recorded ? '22:45' : null,
     );
@@ -43,7 +42,6 @@ WeekSummary _week() => WeekSummary(
   days: [for (var i = 0; i < 7; i++) _day(i)],
   lastWeek: const WeekSummaryLastWeek(
     steps: 60000,
-    activeMin: 380,
     workouts: 3,
   ),
   busiestDay: shiftDayKey(todayKey, 5),
@@ -176,7 +174,6 @@ void main() {
       sent.single.text,
       '${YourWeekCopy.title} · $range\n'
       '10,860 steps a day\n'
-      '294 min active\n'
       '7 workouts',
     );
     expect(find.text(YourWeekCopy.shareFailed), findsNothing);

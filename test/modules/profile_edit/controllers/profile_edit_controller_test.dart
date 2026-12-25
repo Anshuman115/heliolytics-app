@@ -320,6 +320,18 @@ void main() {
       expect(phoneCopy.birthDate, DateTime.utc(1991, 6, 14));
     });
 
+    test('an unchanged save sends height and weight again', () async {
+      final controller = await loaded();
+
+      await controller.save();
+
+      final sent =
+          verify(() => profile.submitProfile(captureAny())).captured.single
+              as UserProfile;
+      expect(sent.heightCm, 178);
+      expect(sent.weightKg, 72);
+    });
+
     test('sends trimmed text and nulls for empty fields', () async {
       final controller = await loaded();
       controller.setName('  Ada  ');

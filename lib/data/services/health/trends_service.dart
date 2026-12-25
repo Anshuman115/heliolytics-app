@@ -99,6 +99,7 @@ class TrendsService {
           day?.recoveryBaseline?.nightsScored ??
           day?.readinessComponents?.baselineNights,
       contributors: contributors,
+      strapReadiness: day?.strapReadiness,
     );
   }
 

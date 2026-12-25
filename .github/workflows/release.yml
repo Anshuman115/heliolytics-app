@@ -1,7 +1,10 @@
 name: release
 
-# A tag such as v1.0.3 on main builds the signed APK and publishes it as
-# heliolytics.apk, so releases/latest/download/heliolytics.apk always works.
+# A tag such as v1.0.3 on main builds the signed APKs and publishes them as
+# heliolytics-arm64.apk and heliolytics-arm32.apk. heliolytics.apk is a copy of
+# arm64, because the website links to releases/latest/download/heliolytics.apk.
+# The app finds its update by the names heliolytics-arm64.apk and
+# heliolytics-arm32.apk, and refuses a draft or a prerelease.
 on:
   push:
     tags: ["v*"]
@@ -42,6 +45,12 @@ jobs:
             "keyPassword=$KEYSTORE_PASSWORD" \
             "keyAlias=heliolytics" > android/key.properties
 
+      - name: Set up JDK
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+
       - name: Set up Flutter
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
@@ -57,10 +66,13 @@ jobs:
 
       - name: Build
         run: |
-          flutter build apk --release --target-platform android-arm64,android-arm
+          flutter build apk --release --split-per-abi --target-platform android-arm64,android-arm
           mkdir dist
-          cp build/app/outputs/flutter-apk/app-release.apk dist/heliolytics.apk
-          cd dist && sha256sum heliolytics.apk > heliolytics.apk.sha256
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk dist/heliolytics-arm64.apk
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk dist/heliolytics-arm32.apk
+          cd dist
+          cp heliolytics-arm64.apk heliolytics.apk
+          for apk in *.apk; do sha256sum "$apk" > "$apk.sha256"; done
 
       - name: Publish
         env:

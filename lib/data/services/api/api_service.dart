@@ -89,6 +89,13 @@ class ApiService extends GetxService {
     );
   }
 
+  /// The body of a GET that is not JSON, such as a GPX file.
+  Future<String> getText(String path) async {
+    final response = await send(_buildGet(path));
+    _ensureSuccess(path, response);
+    return response.data as String;
+  }
+
   ApiRequest _buildGet(String path, {Map<String, String>? query}) {
     return ApiRequest.get(_resolve(path, query: query));
   }
@@ -266,7 +273,11 @@ class ApiService extends GetxService {
 
   /// Logged here, since pages show the same words for every failed read.
   ApiException _unreadable(String path, Object cause) {
-    AppLogger.instance.log('Unreadable reply from $path', error: cause);
+    // A FormatException quotes the reply, which may hold coordinates.
+    AppLogger.instance.log(
+      'Unreadable reply from $path',
+      error: cause is FormatException ? cause.message : cause,
+    );
     return ApiException.malformed(path: path, cause: cause);
   }
 

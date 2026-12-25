@@ -121,8 +121,8 @@ class WorkoutSplitBars extends StatelessWidget {
     final slowest = splits.reduce((a, b) => a > b ? a : b);
     final fastest = splits.reduce((a, b) => a < b ? a : b);
     final spread = slowest - fastest;
-    return SizedBox(
-      height: 100,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 100),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -307,8 +307,8 @@ class WorkoutRoundBars extends StatelessWidget {
     final high = rounds.reduce((a, b) => a > b ? a : b);
     final spread = high - low;
     final hardest = rounds.indexOf(high);
-    return SizedBox(
-      height: 112,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 112),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -440,57 +440,6 @@ class _CalmPainter extends CustomPainter {
       oldDelegate.baseline != baseline;
 }
 
-/// The time-to-recover clock: one ring per hour left, nine to a row.
-class WorkoutRecoveryClock extends StatelessWidget {
-  const WorkoutRecoveryClock({super.key, required this.hours});
-
-  final int hours;
-
-  static const int _perRow = 9;
-
-  @override
-  Widget build(BuildContext context) {
-    final rows = [
-      for (var start = 0; start < hours; start += _perRow)
-        [for (var i = start; i < hours && i < start + _perRow; i++) i],
-    ];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: TdSize.sp8,
-      children: [
-        for (final row in rows)
-          SizedBox(
-            height: TdSize.sp20,
-            child: Row(
-              spacing: TdSize.sp8,
-              children: [for (final _ in row) const _ClockRing()],
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-class _ClockRing extends StatelessWidget {
-  const _ClockRing();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: TdSize.sp20,
-      height: TdSize.sp20,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(
-          color: context.td.dl,
-          width: 1.5,
-          strokeAlign: BorderSide.strokeAlignCenter,
-        ),
-      ),
-    );
-  }
-}
-
 /// The load track: the workout's load and the usual mark.
 class WorkoutLoadTrack extends StatelessWidget {
   const WorkoutLoadTrack({super.key, required this.load, this.usual});
@@ -578,6 +527,7 @@ class WorkoutEffectScale extends StatelessWidget {
                       alignment: Alignment.centerLeft,
                       child: FractionallySizedBox(
                         widthFactor: (effect - index).clamp(0.0, 1.0),
+                        heightFactor: 1,
                         child: ColoredBox(color: colors.ac),
                       ),
                     ),
@@ -601,8 +551,8 @@ class WorkoutPlaceholder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return SizedBox(
-      height: 55,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 55),
       child: DottedBorder(
         options: RoundedRectDottedBorderOptions(
           radius: const Radius.circular(TdSize.rXl),

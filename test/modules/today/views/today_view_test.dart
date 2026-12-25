@@ -16,26 +16,21 @@ import 'package:heliolytics/data/models/check_in.dart';
 import 'package:heliolytics/data/models/day_bundle.dart';
 import 'package:heliolytics/data/models/day_metric.dart';
 import 'package:heliolytics/data/models/deleted_sleep.dart';
-import 'package:heliolytics/data/models/nudges.dart';
 import 'package:heliolytics/data/models/today_layout.dart';
 import 'package:heliolytics/data/services/health/check_ins_service.dart';
-import 'package:heliolytics/data/services/health/nudges_service.dart';
 import 'package:heliolytics/data/services/strap/link/band_radio.dart';
 import 'package:heliolytics/data/services/storage/check_in_pending_storage.dart';
 import 'package:heliolytics/modules/live_glance/controllers/live_glance_controller.dart';
 import 'package:heliolytics/modules/live_glance/views/live_glance_hero.dart';
 import 'package:heliolytics/modules/today/controllers/check_in_controller.dart';
-import 'package:heliolytics/modules/today/controllers/strap_alert_controller.dart';
 import 'package:heliolytics/modules/today/controllers/today_controller.dart';
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
-import 'package:heliolytics/modules/today/views/strap_alert_copy.dart';
 import 'package:heliolytics/modules/today/views/today_body_card.dart';
 import 'package:heliolytics/modules/today/views/today_check_in_card.dart';
 import 'package:heliolytics/modules/today/views/today_hero.dart';
 import 'package:heliolytics/modules/today/views/today_parts.dart';
 import 'package:heliolytics/modules/today/views/today_sleep_steps.dart';
-import 'package:heliolytics/modules/today/views/today_strap_alert.dart';
 import 'package:heliolytics/modules/today/views/today_stress_card.dart';
 import 'package:heliolytics/data/models/edit_workout_request.dart';
 import 'package:heliolytics/modules/today/views/today_copy.dart';
@@ -81,8 +76,6 @@ Future<void> _pump(
   await tester.pumpAndSettle();
 }
 
-class MockNudges extends Mock implements NudgesService {}
-
 class MockCheckIns extends Mock implements CheckInsService {}
 
 class MockPending extends Mock implements CheckInPendingStorage {}
@@ -105,7 +98,10 @@ final List<GetPage<void>> _routeTargets = [
   GetPage<void>(name: Routes.bodyPattern, page: () => const SizedBox()),
   GetPage<void>(name: Routes.stressPattern, page: () => const SizedBox()),
   GetPage<void>(name: Routes.nightPattern, page: () => const SizedBox()),
-  GetPage<void>(name: Routes.activityDayPattern, page: () => const SizedBox()),
+  GetPage<void>(
+    name: Routes.workoutSummaryPattern,
+    page: () => const SizedBox(),
+  ),
   GetPage<void>(name: Routes.healthSteps, page: () => const SizedBox()),
   GetPage<void>(name: Routes.sleepDeleted, page: () => const SizedBox()),
   GetPage<void>(name: Routes.sleepPlan, page: () => const Text('plan page')),
@@ -1148,20 +1144,7 @@ void main() {
     expect(Get.currentRoute, Routes.stress(todayKey));
   });
 
-  testWidgets('an activity row opens the page for the shown day', (
-    tester,
-  ) async {
-    await _pumpRouted(tester, openPencilGoodMorning());
-
-    await tester.ensureVisible(find.byType(TodayActivityRow).first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byType(TodayActivityRow).first);
-    await tester.pumpAndSettle();
-
-    expect(Get.currentRoute, Routes.activityDay(todayKey));
-  });
-
-  testWidgets('an activity row opens the page on that row\'s activity', (
+  testWidgets('an activity row opens the summary of that workout', (
     tester,
   ) async {
     await _pumpRouted(tester, openPencilGoodMorning());
@@ -1174,7 +1157,7 @@ void main() {
     await tester.tap(rows.last);
     await tester.pumpAndSettle();
 
-    expect(Get.arguments, same(tapped));
+    expect(Get.currentRoute, Routes.workoutSummary(tapped.id!));
   });
 
   testWidgets('pinned cards come first and hidden cards stay away', (
@@ -1441,10 +1424,8 @@ void main() {
     Future<void> pumpWithControllers(
       WidgetTester tester,
       TodayFixture fixture, {
-      List<Nudge> alerts = const [],
       CheckIn? checkIn,
       bool checkInRegistered = true,
-      bool strapAlertRegistered = true,
       bool editing = false,
     }) async {
       tester.view.devicePixelRatio = 1;
@@ -1452,20 +1433,6 @@ void main() {
       addTearDown(tester.view.reset);
       Get.put(fixture.put());
       addTearDown(() => Get.delete<TodayController>(force: true));
-      if (strapAlertRegistered) {
-        final nudges = MockNudges();
-        when(
-          () => nudges.fetchHealthDay(any(), allowFixture: false),
-        ).thenAnswer((_) async => Nudges(items: alerts));
-        Get.put<StrapAlertController>(
-          StrapAlertController(
-            nudges: nudges,
-            notes: fixture.controller.dayNotes,
-            selectedDay: fixture.controller.selectedDayKey,
-          ),
-        );
-        addTearDown(() => Get.delete<StrapAlertController>(force: true));
-      }
       if (checkInRegistered) {
         final service = MockCheckIns();
         final pending = MockPending();
@@ -1534,58 +1501,11 @@ void main() {
       expect(find.byType(TodayCheckInCard), findsNothing);
     });
 
-    testWidgets('the strap alert draws above the check-in', (tester) async {
+    testWidgets('editing hides the check-in card', (tester) async {
       final fixture = openPencilGoodMorning()..now = istAt(6, 52);
-      await pumpWithControllers(
-        tester,
-        fixture,
-        alerts: [
-          Nudge(
-            id: 'ndg_hr',
-            type: 'highHeartRate',
-            at: istAt(6, 40),
-            value: 128,
-            unit: 'bpm',
-            atRest: true,
-          ),
-        ],
-      );
-
-      expect(find.byType(StrapAlertCard), findsOneWidget);
-      expect(find.text('High heart rate, 128 bpm'), findsOneWidget);
-      expect(
-        top(tester, find.byType(StrapAlertCard)),
-        lessThan(top(tester, find.byType(TodayCheckInCard))),
-      );
-    });
-
-    testWidgets('no alerts draws no strap alert row', (tester) async {
-      final fixture = openPencilGoodMorning()..now = istAt(6, 52);
-      await pumpWithControllers(tester, fixture);
-      // The row draws the shield line when the day has no alerts.
-      expect(find.text(StrapAlertCopy.noneTitle), findsOneWidget);
-      expect(find.text('High heart rate, 128 bpm'), findsNothing);
-    });
-
-    testWidgets('editing hides both cards', (tester) async {
-      final fixture = openPencilGoodMorning()..now = istAt(6, 52);
-      await pumpWithControllers(
-        tester,
-        fixture,
-        editing: true,
-        alerts: [
-          Nudge(
-            id: 'ndg_hr',
-            type: 'highHeartRate',
-            at: istAt(6, 40),
-            value: 128,
-            unit: 'bpm',
-          ),
-        ],
-      );
+      await pumpWithControllers(tester, fixture, editing: true);
 
       expect(find.byType(TodayCheckInCard), findsNothing);
-      expect(find.byType(StrapAlertCard), findsNothing);
     });
   });
 
@@ -1853,40 +1773,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(TodayCalendarSheet), findsNothing);
-  });
-
-  testWidgets('Back closes the alerts sheet, not the app', (tester) async {
-    final fixture = openPencilGoodMorning();
-    Get.put(fixture.put());
-    addTearDown(() => Get.delete<TodayController>(force: true));
-    final nudges = MockNudges();
-    when(() => nudges.fetchHealthDay(any(), allowFixture: false)).thenAnswer(
-      (_) async => Nudges(
-        items: [
-          Nudge(id: 'n', type: 'highStress', at: istAt(11, 0), value: 82),
-        ],
-      ),
-    );
-    final alerts = Get.put(
-      StrapAlertController(
-        nudges: nudges,
-        notes: fixture.controller.dayNotes,
-        selectedDay: fixture.controller.selectedDayKey,
-      ),
-    );
-    addTearDown(() => Get.delete<StrapAlertController>(force: true));
-    await tester.pumpWidget(
-      MaterialApp(home: themed(TdMode.light, TdDayState.on, const TodayView())),
-    );
-    await tester.pumpAndSettle();
-    alerts.openSheet();
-    await tester.pumpAndSettle();
-    expect(find.text(StrapAlertCopy.done), findsOneWidget);
-
-    await _systemBack(tester);
-
-    expect(find.text(StrapAlertCopy.done), findsNothing);
-    expect(find.byType(TodayView), findsOneWidget);
   });
 
   testWidgets('a running workout stays reachable on a stale day', (

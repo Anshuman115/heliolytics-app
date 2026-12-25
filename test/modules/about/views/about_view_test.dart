@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
+import 'package:heliolytics/data/models/app_release.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/modules/about/controllers/about_controller.dart';
@@ -61,6 +62,15 @@ void main() {
       expect(find.text('Thirty Dots concept.'), findsOneWidget);
       expect(find.text('Flutter · Lucide · Space Grotesk'), findsOneWidget);
       expect(find.text('made for one strap'), findsOneWidget);
+    });
+
+    testWidgets('the Updates entry names a newer version', (tester) async {
+      final controller = await AboutFixture(
+        newest: const AppRelease(version: '1.0.10'),
+      ).loaded();
+      await _pump(tester, controller, mode: mode);
+
+      expect(find.text('1.0.10 available'), findsOneWidget);
     });
 
     testWidgets('the Updates entry opens Updates', (tester) async {

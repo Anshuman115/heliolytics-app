@@ -242,9 +242,6 @@ class YourWeekController extends GetxController {
     return (weekSteps / recorded).round();
   }
 
-  int get activeMinTotal =>
-      days.fold(0, (sum, day) => sum + (day.activeMin ?? 0));
-
   int get workoutsTotal =>
       days.fold(0, (sum, day) => sum + (day.workouts ?? 0));
 

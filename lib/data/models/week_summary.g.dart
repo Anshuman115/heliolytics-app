@@ -12,7 +12,6 @@ WeekSummaryDay _$WeekSummaryDayFromJson(Map<String, dynamic> json) =>
       recorded: json['recorded'] as bool,
       steps: (json['steps'] as num?)?.toInt(),
       goalMet: json['goalMet'] as bool?,
-      activeMin: (json['activeMin'] as num?)?.toInt(),
       workouts: (json['workouts'] as num?)?.toInt(),
       asleepAfter: json['asleepAfter'] as String?,
     );
@@ -23,7 +22,6 @@ Map<String, dynamic> _$WeekSummaryDayToJson(WeekSummaryDay instance) =>
       'recorded': instance.recorded,
       'steps': instance.steps,
       'goalMet': instance.goalMet,
-      'activeMin': instance.activeMin,
       'workouts': instance.workouts,
       'asleepAfter': instance.asleepAfter,
     };
@@ -31,7 +29,6 @@ Map<String, dynamic> _$WeekSummaryDayToJson(WeekSummaryDay instance) =>
 WeekSummaryLastWeek _$WeekSummaryLastWeekFromJson(Map<String, dynamic> json) =>
     WeekSummaryLastWeek(
       steps: (json['steps'] as num?)?.toInt(),
-      activeMin: (json['activeMin'] as num?)?.toInt(),
       workouts: (json['workouts'] as num?)?.toInt(),
     );
 
@@ -39,7 +36,6 @@ Map<String, dynamic> _$WeekSummaryLastWeekToJson(
   WeekSummaryLastWeek instance,
 ) => <String, dynamic>{
   'steps': instance.steps,
-  'activeMin': instance.activeMin,
   'workouts': instance.workouts,
 };
 

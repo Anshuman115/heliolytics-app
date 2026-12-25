@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:heliolytics/data/services/strap/actions/strap_background_link_service.dart';
 import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/modules/strap_actions/controllers/strap_actions_controller.dart';
 import 'package:heliolytics/modules/strap_actions/views/strap_actions_view.dart';
@@ -21,7 +22,9 @@ Widget _screen(
 }) {
   final fixture = StrapActionsFixture(
     bandState: band,
-    backgroundState: backgroundValues(linked: backgroundLinked),
+    backgroundState: backgroundLinked
+        ? BackgroundLinkState.linked
+        : BackgroundLinkState.notLinked,
     initialLastSyncAt: actionsNow.subtract(lastSync),
   );
   _controllers[stem] = fixture.put();
@@ -47,9 +50,6 @@ Future<void> _beforeCapture(WidgetTester tester, String stem) async {
 
 void main() {
   setUpAll(() => registerFallbackValue(BandSessionOp.none));
-  // The Pen frames still draw the background link (WP-24, M3).
-  setUp(() => StrapActionsController.backgroundLinkShown = true);
-  tearDown(() => StrapActionsController.backgroundLinkShown = false);
   screenCaptureTests('strap/strap-actions', {
     '00-disconnect-confirm': () => _screen('00-disconnect-confirm'),
     '01-restart-confirm': () => _screen('01-restart-confirm'),
@@ -70,7 +70,7 @@ void main() {
     '08-restart-failed': () => _screen('08-restart-failed'),
     '09-background-unsupported': () {
       final fixture = StrapActionsFixture(
-        backgroundState: backgroundValues(supported: false),
+        backgroundState: BackgroundLinkState.unavailable,
         initialLastSyncAt: actionsNow.subtract(const Duration(minutes: 12)),
       );
       _controllers['09-background-unsupported'] = fixture.put();

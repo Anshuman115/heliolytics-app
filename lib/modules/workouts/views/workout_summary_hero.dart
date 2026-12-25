@@ -16,7 +16,6 @@ class WorkoutHero extends StatelessWidget {
     required this.unit,
     this.sideCaption,
     this.sideValue,
-    this.huge = false,
     this.pills = const [],
   });
 
@@ -28,19 +27,13 @@ class WorkoutHero extends StatelessWidget {
   final String? sideCaption;
   final String? sideValue;
 
-  /// Draws the 96 px recovery number in place of the 64 px hero number.
-  final bool huge;
-
   final List<Widget> pills;
 
   static const double _numberBox = 82;
-  static const double _hugeNumberBox = 122;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    final box = huge ? _hugeNumberBox : _numberBox;
-    final size = huge ? TdSize.fsHero : TdSize.fsDisplaySm;
     return WorkoutCard(
       padding: const EdgeInsets.symmetric(
         horizontal: TdSize.sp18,
@@ -58,7 +51,7 @@ class WorkoutHero extends StatelessWidget {
                 children: [
                   WorkoutCaption(caption),
                   SizedBox(
-                    height: box,
+                    height: _numberBox,
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       spacing: TdSize.sp4,
@@ -73,11 +66,11 @@ class WorkoutHero extends StatelessWidget {
                               softWrap: false,
                               style: TextStyle(
                                 fontFamily: TdFont.fontSans,
-                                fontSize: size,
+                                fontSize: TdSize.fsDisplaySm,
                                 fontWeight: TdWeight.fwBold,
                                 color: colors.ink,
-                                letterSpacing: huge ? -4 : -2,
-                                height: box / size,
+                                letterSpacing: -2,
+                                height: _numberBox / TdSize.fsDisplaySm,
                                 leadingDistribution:
                                     TextLeadingDistribution.even,
                               ),
