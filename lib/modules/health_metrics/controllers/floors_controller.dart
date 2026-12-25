@@ -7,12 +7,9 @@ import 'package:intl/intl.dart';
 import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/ist_time.dart';
-import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/core/utils/display_format.dart';
-import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/floors_day.dart';
 import 'package:heliolytics/data/services/health/health_metrics_service.dart';
-import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/modules/health_metrics/controllers/metric_span.dart';
 
 /// The Floors page states OpenPencil draws (`health-metrics/floors`).
@@ -63,13 +60,8 @@ class FloorsController extends GetxController {
   FloorsController({
     required String dayKey,
     required HealthMetricsService health,
-    required NotesService notes,
   }) : dayKey = dayKey.obs,
-       _health = health,
-       _notes = notes;
-
-  /// The hand note slot for this row.
-  static const String noteSlot = 'health-metrics.floors';
+       _health = health;
 
   /// The tallest bar on the strip, in the OpenPencil's pixels.
   static const double chartHeight = 86;
@@ -86,7 +78,6 @@ class FloorsController extends GetxController {
   static final DateFormat _dayFormat = DateFormat('EEE d MMM');
 
   final HealthMetricsService _health;
-  final NotesService _notes;
 
   /// The day this page shows; [setDay] moves it.
   final RxString dayKey;
@@ -96,10 +87,6 @@ class FloorsController extends GetxController {
 
   /// The range above the page.
   final Rx<MetricSpan> span = MetricSpan.day.obs;
-  final Rxn<DayNotes> dayNotes = Rxn<DayNotes>();
-
-  /// The server's hand note for the loaded screen, or null when it has none.
-  String? get note => dayNotes.value?.text(noteSlot);
 
   /// The page state OpenPencil names, in a fixed priority order: the request first,
   /// then a day with no recorded minute, then a recorded day with no floors,
@@ -261,12 +248,9 @@ class FloorsController extends GetxController {
   Future<void> nextDay() =>
       canGoNext ? setDay(shiftDayKey(dayKey.value, 1)) : Future<void>.value();
 
-  /// Reads the day's floors and the hand note in parallel. A note failure
-  /// leaves the note null.
   Future<void> load() async {
     status.value = LoadStatus.loading;
     final key = dayKey.value;
-    final notes = _readNotes(key);
     try {
       final day = await _health.fetchFloors(key);
       if (key != dayKey.value) return;
@@ -276,22 +260,7 @@ class FloorsController extends GetxController {
       if (key != dayKey.value) return;
       status.value = LoadStatus.failed;
     }
-    if (key != dayKey.value) return;
-    await notes;
   }
 
   void retry() => unawaited(load());
-
-  Future<void> _readNotes(String key) async {
-    try {
-      final notes = await _notes.fetchDay(key);
-      if (key == dayKey.value) dayNotes.value = notes;
-    } catch (error) {
-      AppLogger.instance.log(
-        'Floors notes failed',
-        tag: 'health-metrics',
-        error: error,
-      );
-    }
-  }
 }

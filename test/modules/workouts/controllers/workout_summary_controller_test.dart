@@ -382,24 +382,20 @@ void main() {
   });
 
   group('notes', () {
-    test('the note comes from the served slot for the current state', () async {
+    test('the note is the one written for this workout', () async {
       final controller = await _loaded(
         WorkoutSummaryHarness(
-          detail: workoutSummaryDetail(sets: strengthSets()),
           notes: const {
-            'workouts.summary.strength': 'eight sets done',
-            'workouts.summary.run': 'negative split',
+            'workouts.summary.$workoutSummaryId': 'longest in 30 days',
+            'workouts.summary.act_other': 'another workout',
           },
         ),
       );
-      expect(controller.state, WorkoutSummaryState.strength);
-      expect(controller.noteSlot, 'workouts.summary.strength');
-      expect(controller.note, 'eight sets done');
+      expect(controller.note, 'longest in 30 days');
     });
 
     test('no slot means no note', () async {
       final controller = await _loaded(WorkoutSummaryHarness());
-      expect(controller.noteSlot, 'workouts.summary.run');
       expect(controller.note, isNull);
     });
 
@@ -491,9 +487,7 @@ void main() {
     });
 
     test('loads the not-saved state from the recorder', () async {
-      final harness = WorkoutSummaryHarness.local(
-        notes: const {'workouts.summary.notSaved': 'negative split'},
-      );
+      final harness = WorkoutSummaryHarness.local();
       final controller = await _loaded(harness);
 
       expect(controller.state, WorkoutSummaryState.notSaved);
@@ -528,8 +522,7 @@ void main() {
       expect(controller.compareToLast, isNull);
       expect(controller.intensityLabel, isNull);
       expect(controller.elevationGainM, isNull);
-      expect(controller.noteSlot, 'workouts.summary.notSaved');
-      expect(controller.note, 'negative split');
+      expect(controller.note, isNull);
       verifyNever(() => harness.readActivities.fetchDetail(any()));
       verify(() => harness.readNotes.fetchDay('2026-12-11')).called(1);
     });

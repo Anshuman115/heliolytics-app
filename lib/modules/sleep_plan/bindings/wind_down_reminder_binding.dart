@@ -1,7 +1,6 @@
 import 'package:get/get.dart';
 
 import 'package:heliolytics/core/logging/app_logger.dart';
-import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/health/sleep_service.dart';
 import 'package:heliolytics/data/services/notifications/notification_permission.dart';
 import 'package:heliolytics/data/services/notifications/wind_down_delivery_service.dart';
@@ -18,7 +17,6 @@ class WindDownReminderBinding extends Bindings {
     Get.lazyPut<WindDownReminderController>(
       () => WindDownReminderController(
         sleep: Get.find<SleepService>(),
-        notes: Get.find<NotesService>(),
         settings: Get.find<WindDownReminderStorage>(),
         notifications: Get.find<NotificationPermission>(),
         band: Get.find<BandSessionService>(),

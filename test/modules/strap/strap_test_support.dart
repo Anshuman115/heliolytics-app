@@ -3,10 +3,8 @@ import 'dart:async';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
-import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/strap_alarm.dart';
 import 'package:heliolytics/data/models/strap_battery_status.dart';
-import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/setup/setup_permissions.dart';
 import 'package:heliolytics/data/services/strap/alarms/strap_alarm_service.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
@@ -32,8 +30,6 @@ class MockHealth extends Mock implements StrapHealthConfigService {}
 
 class MockAuth extends Mock implements AuthKeyStorage {}
 
-class MockNotes extends Mock implements NotesService {}
-
 class MockFind extends Mock implements FindDeviceService {}
 
 class MockAlarms extends Mock implements StrapAlarmService {}
@@ -51,7 +47,7 @@ MockAlarms mockAlarms([StrapAlarmList? list]) {
   return alarms;
 }
 
-/// 14:30 IST on 11 December 2026, so the notes day is 2026-12-11.
+/// 14:30 IST on 11 December 2026.
 final DateTime strapNow = DateTime.utc(2026, 12, 11, 9);
 
 const String strapDayKey = '2026-12-11';
@@ -129,10 +125,8 @@ class StrapFixture {
     bool initialAutomaticConnectBlocked = false,
     String? initialStrapName = 'HELIO',
     String? initialStrapMac = 'AA:BB:CC:DD:A3:F2',
-    String? initialNote,
     bool initialIdentityFails = false,
     bool initialBatteryFails = false,
-    bool initialNotesFail = false,
     bool initialHealthLoadFails = false,
     SyncKindsSnapshot? kindsState,
   }) : bandRx = Rx<BandSessionSnapshot>(bandState),
@@ -152,10 +146,8 @@ class StrapFixture {
        automaticConnectBlocked = initialAutomaticConnectBlocked,
        strapName = initialStrapName,
        strapMac = initialStrapMac,
-       note = initialNote,
        identityFails = initialIdentityFails,
        batteryFails = initialBatteryFails,
-       notesFail = initialNotesFail,
        healthLoadFails = initialHealthLoadFails {
     registerFallbackValue(StrapHealthSetting.interval);
     when(() => settings.reading(any())).thenAnswer(
@@ -204,13 +196,6 @@ class StrapFixture {
       (_) async => batteryFails ? throw StateError('battery') : battery,
     );
 
-    when(() => notes.fetchDay(strapDayKey)).thenAnswer((_) async {
-      if (notesFail) throw StateError('notes');
-      return DayNotes(
-        dayKey: strapDayKey,
-        notes: note == null ? const {} : {StrapController.noteSlot: note!},
-      );
-    });
     when(() => health.load()).thenAnswer((_) async {
       if (healthLoadFails) throw StateError('health');
     });
@@ -246,7 +231,6 @@ class StrapFixture {
   final MockSync sync = MockSync();
   final MockHealth health = MockHealth();
   final MockAuth auth = MockAuth();
-  final MockNotes notes = MockNotes();
   final MockFind find = MockFind();
   final MockAlarms alarms = mockAlarms();
   final RxBool findingRx = false.obs;
@@ -297,10 +281,8 @@ class StrapFixture {
   bool automaticConnectBlocked;
   String? strapName;
   String? strapMac;
-  String? note;
   bool identityFails;
   bool batteryFails;
-  bool notesFail;
   bool healthLoadFails;
 
   void emitBluetooth(BandRadioState next) {
@@ -315,7 +297,6 @@ class StrapFixture {
       sync: sync,
       health: health,
       auth: auth,
-      notes: notes,
       find: find,
       alarms: alarms,
       permissions: permissions,

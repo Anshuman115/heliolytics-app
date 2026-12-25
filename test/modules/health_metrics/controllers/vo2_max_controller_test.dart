@@ -32,7 +32,6 @@ void main() {
     expect(controller.headlineWorkout?.sportName, 'Run');
     expect(controller.sources, hasLength(4));
     expect(controller.hasTrend, isTrue);
-    expect(controller.note, 'good for your age');
     expect(controller.savedCopyClock, isNull);
   });
 
@@ -81,13 +80,6 @@ void main() {
     expect(controller.savedCopyClock, '09:40');
   });
 
-  test('a failed note read leaves the note null and the page loaded', () async {
-    final controller = await _load(Vo2MaxFixture.notesFail());
-
-    expect(controller.pageState, Vo2MaxPageState.ready);
-    expect(controller.note, isNull);
-  });
-
   test('a failed request draws the failed state', () async {
     final controller = await _load(Vo2MaxFixture.failed());
 
@@ -102,32 +94,23 @@ void main() {
     expect(controller.pageState, Vo2MaxPageState.loading);
   });
 
-  test('retry sends the same reads again', () async {
+  test('retry reads the day again', () async {
     final fixture = Vo2MaxFixture.value();
     final controller = await _load(fixture);
     var days = 0;
-    var noteReads = 0;
     when(() => fixture.health.fetchVo2Max(any())).thenAnswer((_) async {
       days++;
       return healthVo2Max();
-    });
-    when(() => fixture.notes.fetchDay(any())).thenAnswer((_) async {
-      noteReads++;
-      return healthNotes('good for your age', slot: Vo2MaxController.noteSlot);
     });
 
     controller.retry();
     await Future<void>.delayed(Duration.zero);
 
-    expect((days, noteReads), (1, 1));
+    expect(days, 1);
   });
 
   test('a slow earlier day does not replace a newer one', () async {
     final health = MockHealthMetricsService();
-    final notes = MockNotesService();
-    when(() => notes.fetchDay(any())).thenAnswer(
-      (_) async => healthNotes(null, slot: Vo2MaxController.noteSlot),
-    );
     final slow = Completer<Vo2MaxDay>();
     when(() => health.fetchVo2Max('2026-11-29')).thenAnswer((_) => slow.future);
     when(
@@ -136,7 +119,6 @@ void main() {
     final controller = Vo2MaxController(
       dayKey: '2026-11-29',
       healthMetrics: health,
-      notes: notes,
       connectivity: ConnectivityState(),
     );
 

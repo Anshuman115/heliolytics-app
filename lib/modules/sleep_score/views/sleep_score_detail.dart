@@ -23,7 +23,6 @@ class SleepScoreDetail extends StatelessWidget {
     return Obx(() {
       final factor = controller.detailFactor;
       if (factor == null) return const SizedBox.shrink();
-      final note = controller.note;
       final scale = _scale(factor, controller.awakeThresholds);
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -40,7 +39,10 @@ class SleepScoreDetail extends StatelessWidget {
           ),
           _NightCard(controller: controller),
           if (scale != null) _ScaleCard(factor: factor, thresholds: scale),
-          if (note != null) TdHandNote(note, size: TdHandNoteSize.h3),
+          const TdHandNote(
+            SleepScoreCopy.detailNote,
+            size: TdHandNoteSize.h3,
+          ),
         ],
       );
     });

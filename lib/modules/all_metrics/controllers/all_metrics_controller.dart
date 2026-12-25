@@ -5,17 +5,14 @@ import 'package:intl/intl.dart';
 
 import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/day_key.dart';
-import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/core/utils/display_format.dart';
 import 'package:heliolytics/data/models/all_metrics_day.dart';
-import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/hr_detail.dart';
 import 'package:heliolytics/data/models/readiness_components.dart';
 import 'package:heliolytics/data/models/vo2_max_day.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/health/all_metrics_service.dart';
 import 'package:heliolytics/data/services/health/metric_series_service.dart';
-import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 
 /// The All metrics states OpenPencil draws, named after its frames.
@@ -88,19 +85,14 @@ class AllMetricsController extends GetxController {
     this.dayKey,
     required AllMetricsService service,
     required MetricSeriesService series,
-    required NotesService notes,
     required AuthKeyStorage auth,
     required ConnectivityState connectivity,
     DateTime Function()? now,
   }) : _service = service,
        _series = series,
-       _notes = notes,
        _auth = auth,
        _connectivity = connectivity,
        _now = now ?? DateTime.now;
-
-  /// The hand note slot this screen reads from the notes route.
-  static const String noteSlot = 'today.all-metrics';
 
   static final DateFormat _titleFormat = DateFormat('EEE d MMM');
 
@@ -109,7 +101,6 @@ class AllMetricsController extends GetxController {
 
   final AllMetricsService _service;
   final MetricSeriesService _series;
-  final NotesService _notes;
   final AuthKeyStorage _auth;
   final ConnectivityState _connectivity;
   final DateTime Function() _now;
@@ -121,7 +112,6 @@ class AllMetricsController extends GetxController {
   final RxBool filling = false.obs;
   final Rxn<AllMetricsDay> data = Rxn<AllMetricsDay>();
   final Rxn<HrDetail> hrDetail = Rxn<HrDetail>();
-  final Rxn<DayNotes> dayNotes = Rxn<DayNotes>();
   final Rxn<DateTime> lastSavedAt = Rxn<DateTime>();
 
   final RxString query = ''.obs;
@@ -138,9 +128,6 @@ class AllMetricsController extends GetxController {
       return selectedDayKey;
     }
   }
-
-  /// The server's hand note for this screen, or null when it has none.
-  String? get note => dayNotes.value?.text(noteSlot);
 
   /// Hours since the saved copy was fetched; null when the phone has no stamp.
   int? get savedHoursAgo {
@@ -283,14 +270,12 @@ class AllMetricsController extends GetxController {
   }
 
   /// Reads the day summary, the detail routes, the latest heart rate and the
-  /// saved stamp together. The hand note fails on its own.
+  /// saved stamp together.
   Future<void> load() async {
     status.value = LoadStatus.loading;
     filling.value = false;
     data.value = null;
     hrDetail.value = null;
-    dayNotes.value = null;
-    final notes = _readNotes();
     try {
       final day = selectedDayKey;
       final reads = Future.wait<Object?>([
@@ -309,7 +294,6 @@ class AllMetricsController extends GetxController {
       filling.value = false;
       status.value = LoadStatus.failed;
     }
-    await notes;
   }
 
   /// Draws the daily summary's rows while the slower reads are still out. The
@@ -520,16 +504,4 @@ class AllMetricsController extends GetxController {
 
   static AllMetricBand _inRange(double value, double low, double high) =>
       value >= low && value <= high ? AllMetricBand.good : AllMetricBand.fair;
-
-  Future<void> _readNotes() async {
-    try {
-      dayNotes.value = await _notes.fetchDay(selectedDayKey);
-    } catch (error) {
-      AppLogger.instance.log(
-        'All metrics notes failed',
-        tag: 'all-metrics',
-        error: error,
-      );
-    }
-  }
 }

@@ -87,9 +87,7 @@ void main() {
   testWidgets(
     'the local route opens the phone copy without reading the server',
     (tester) async {
-      final harness = WorkoutSummaryHarness.local(
-        notes: const {'workouts.summary.notSaved': 'negative split'},
-      );
+      final harness = WorkoutSummaryHarness.local();
       final clientId = harness.localClientId!;
       Get.put<ActivitiesService>(harness.readActivities);
       Get.put<NotesService>(harness.readNotes);
@@ -123,7 +121,6 @@ void main() {
       expect(find.text('Not saved yet'), findsOneWidget);
       expect(find.text('Run'), findsOneWidget);
       expect(find.text('6.0'), findsOneWidget);
-      expect(find.text('negative split'), findsOneWidget);
       verifyNever(() => harness.readActivities.fetchDetail(any()));
     },
   );

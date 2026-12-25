@@ -22,7 +22,6 @@ Future<void> _noBody(BandLink link) async {}
 
 void main() {
   late MockSleepService sleep;
-  late MockNotesService notes;
   late MockNotificationPermission notifications;
   late MockBandSessionService band;
   late MockVibrationPatternService patterns;
@@ -49,7 +48,6 @@ void main() {
 
   setUp(() async {
     sleep = MockSleepService();
-    notes = MockNotesService();
     notifications = MockNotificationPermission();
     band = MockBandSessionService();
     patterns = MockVibrationPatternService();
@@ -61,7 +59,6 @@ void main() {
       final update = invocation.positionalArguments.first as SleepPlanUpdate;
       return planFixture(windDownLeadMin: update.windDownLeadMin ?? 45);
     });
-    when(() => notes.fetchDay(any())).thenAnswer((_) async => notesFixture());
     when(() => notifications.isGranted()).thenAnswer((_) async => true);
     when(() => notifications.request()).thenAnswer((_) async {});
     when(() => band.snapshot).thenAnswer((_) => snapshot);
@@ -75,7 +72,6 @@ void main() {
     snapshot.value = BandSessionSnapshot(linkState: link);
     final controller = WindDownReminderController(
       sleep: sleep,
-      notes: notes,
       settings: settings,
       notifications: notifications,
       band: band,
@@ -232,7 +228,6 @@ void main() {
   test('the plan wake is the one tomorrow ends the night on', () async {
     WindDownReminderController on(String day) => WindDownReminderController(
       sleep: sleep,
-      notes: notes,
       settings: settings,
       notifications: notifications,
       band: band,
@@ -261,7 +256,6 @@ void main() {
     ).thenAnswer((_) async => planFixture(daysMask: '0111111', bedtime: null));
     final controller = WindDownReminderController(
       sleep: sleep,
-      notes: notes,
       settings: settings,
       notifications: notifications,
       band: band,
@@ -336,24 +330,6 @@ void main() {
     verify(() => notifications.request()).called(1);
     expect(controller.notificationsGranted.value, isTrue);
     expect(controller.pageState, WindDownPageState.on);
-  });
-
-  test('a notes failure leaves the hand note null', () async {
-    when(() => notes.fetchDay(any())).thenThrow(
-      const ApiException(type: ApiFailureType.serverError, path: '/api/notes'),
-    );
-    final controller = await loaded();
-
-    expect(controller.note, isNull);
-  });
-
-  test('the served hand note reads for the row slot', () async {
-    when(
-      () => notes.fetchDay(any()),
-    ).thenAnswer((_) async => notesFixture('45 min to unwind'));
-    final controller = await loaded();
-
-    expect(controller.note, '45 min to unwind');
   });
 
   test('the test buzz plays the chosen pattern on the strap', () async {

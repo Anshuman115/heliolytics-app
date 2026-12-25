@@ -500,7 +500,7 @@ void main() {
   });
 
   group('load failures', () {
-    test('a records failure keeps the profile, bands and notes', () async {
+    test('a records failure keeps the profile and bands', () async {
       final controller = YouFixture.recordsError().build();
 
       await controller.load();
@@ -510,7 +510,6 @@ void main() {
       expect(controller.today.value, isNull);
       expect(controller.profile.value, isNotNull);
       expect(controller.normal.value, isNotNull);
-      expect(controller.dayNotes.value, isNotNull);
     });
 
     test('a profile failure replaces only the profile card', () async {
@@ -539,24 +538,6 @@ void main() {
       },
     );
 
-    test('a notes failure leaves the notes null and the page loaded', () async {
-      final controller = YouFixture(notesFails: true).build();
-
-      await controller.load();
-
-      expect(controller.dayNotes.value, isNull);
-      expect(controller.recordsStatus.value, LoadStatus.ready);
-      expect(controller.pageState, YouPageState.bandForwarding);
-    });
-
-    test('fetch reads notes for today', () async {
-      final fixture = YouFixture.loaded();
-
-      await fixture.build().load();
-
-      verify(() => fixture.mocks.notes.fetchDay(youTodayKey)).called(1);
-    });
-
     test('one Retry reads every failed part and nothing else', () async {
       final fixture = YouFixture.recordsError();
       final controller = fixture.build();
@@ -581,7 +562,7 @@ void main() {
       await controller.retryFailed();
 
       verify(() => fixture.mocks.profile.fetchProfile()).called(2);
-      verify(() => fixture.mocks.notes.fetchDay(youTodayKey)).called(1);
+      verify(() => fixture.mocks.normal.fetchDay(youTodayKey)).called(1);
       expect(controller.profileStatus.value, LoadStatus.ready);
       expect(controller.recordsStatus.value, LoadStatus.ready);
       expect(controller.days, hasLength(YouController.recordDays));
@@ -662,7 +643,7 @@ void main() {
       expect(controller.profileStatus.value, LoadStatus.ready);
       expect(controller.profile.value?.name, 'Anshu Tripathy');
       expect(controller.pageState, YouPageState.bandForwarding);
-      verify(() => fixture.mocks.notes.fetchDay(youTodayKey)).called(1);
+      verify(() => fixture.mocks.normal.fetchDay(youTodayKey)).called(1);
     });
 
     test('Retry from saved copies loads the served page', () async {

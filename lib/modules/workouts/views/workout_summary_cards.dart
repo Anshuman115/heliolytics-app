@@ -72,17 +72,13 @@ class WorkoutSummaryContent extends StatelessWidget {
     required this.controller,
     required this.state,
     this.note,
-    this.workoutNote,
   });
 
   final WorkoutSummaryController controller;
   final WorkoutSummaryState state;
 
-  /// The day's handwritten note for this state, when the server sent one.
-  final String? note;
-
   /// The server's handwritten line for this workout.
-  final String? workoutNote;
+  final String? note;
 
   @override
   Widget build(BuildContext context) {
@@ -160,7 +156,6 @@ class WorkoutSummaryContent extends StatelessWidget {
           },
         ],
         if (note != null) TdHandNote(note!),
-        if (workoutNote != null) TdHandNote(workoutNote!),
       ],
     );
   }

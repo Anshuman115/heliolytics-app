@@ -334,15 +334,11 @@ void main() {
       final rig = _Rig(positionSource: positions, stepSource: steps);
       final setupStorage = MockWorkoutSetupStorage();
       final connectivity = MockConnectivityState();
-      final notes = MockNotesService();
       final band = MockBandSessionService();
       when(() => setupStorage.read(any())).thenAnswer(
         (_) async => const WorkoutSetup(outdoor: true),
       );
       when(() => connectivity.offline).thenReturn(RxBool(false));
-      when(() => notes.fetchDay(any())).thenAnswer(
-        (_) async => livedistanceNotes(),
-      );
       when(() => band.savedBattery()).thenAnswer((_) async => 84);
       final controller = LiveDistanceController(
         sport: sportById('run')!,
@@ -351,7 +347,6 @@ void main() {
         band: band,
         setupStorage: setupStorage,
         connectivity: connectivity,
-        notes: notes,
         now: () => rig.clock.now,
         locationAllowed: () async => false,
         requestLocationPermission: () async => true,

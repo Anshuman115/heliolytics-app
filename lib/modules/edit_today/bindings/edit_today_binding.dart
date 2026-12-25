@@ -1,7 +1,6 @@
 import 'package:get/get.dart';
 
 import 'package:heliolytics/core/day_key.dart';
-import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/storage/today_layout_storage.dart';
 import 'package:heliolytics/modules/edit_today/controllers/edit_today_controller.dart';
 import 'package:heliolytics/modules/today/bindings/today_binding.dart';
@@ -24,7 +23,6 @@ class EditTodayBinding extends Bindings {
     Get.lazyPut<EditTodayController>(
       () => EditTodayController(
         storage: Get.find<TodayLayoutStorage>(),
-        notes: Get.find<NotesService>(),
         dayKey: dayKey,
       ),
     );

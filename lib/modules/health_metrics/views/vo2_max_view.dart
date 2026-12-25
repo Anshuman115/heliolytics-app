@@ -73,7 +73,7 @@ class Vo2MaxView extends GetView<Vo2MaxController> {
         controller.savedCopyClock == null
             ? Vo2MaxCopy.cloudIsQuiet
             : HealthMetricsCopy.lastSeen(controller.savedCopyClock!),
-      _ => controller.note,
+      _ => null,
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

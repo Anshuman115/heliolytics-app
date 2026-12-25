@@ -38,12 +38,8 @@ class SleepScoreController extends GetxController {
   }) : _sleep = sleep,
        _notes = notes;
 
-  /// The hand note slots of the three states that carry one.
-  static const String ratedNoteSlot =
+  static const String noteSlot =
       'sleep.what-shaped-the-score.00-time-asleep-staying-asleep-rated';
-  static const String detailNoteSlot = 'sleep.what-shaped-the-score.01-detail';
-  static const String noScoreNoteSlot =
-      'sleep.what-shaped-the-score.03-no-score';
 
   /// The factored night.
   final String dayKey;
@@ -146,15 +142,8 @@ class SleepScoreController extends GetxController {
   /// The night's session id, as the adjust and delete routes name it.
   String? get sessionId => day.value?.main?.id;
 
-  /// The hand note for the state on screen, or null when it has none.
-  String? get note => switch (pageState) {
-    SleepScorePageState.rated => dayNotes.value?.text(ratedNoteSlot),
-    SleepScorePageState.detail => dayNotes.value?.text(detailNoteSlot),
-    SleepScorePageState.noScore => dayNotes.value?.text(noScoreNoteSlot),
-    SleepScorePageState.loading ||
-    SleepScorePageState.failed ||
-    SleepScorePageState.editedNoScore => null,
-  };
+  /// The server's hand note for the rated night, or null when it has none.
+  String? get note => dayNotes.value?.text(noteSlot);
 
   /// Reads the score and the day in parallel, plus the day's notes. Only the
   /// score read decides the page state.

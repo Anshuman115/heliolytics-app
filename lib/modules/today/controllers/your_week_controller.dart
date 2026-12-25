@@ -74,9 +74,6 @@ class YourWeekController extends GetxController {
     _dayKey = (dayKey ?? todayDayKey(now: _now())).obs;
   }
 
-  /// The hand note slot the row carries; all its states share it.
-  static const String noteSlot = 'today.your-week';
-
   /// The hand note slot the week story page carries.
   static const String storyNoteSlot = 'today.your-week.week-story-page';
 
@@ -316,9 +313,6 @@ class YourWeekController extends GetxController {
     final steps = saved.days.fold(0, (sum, day) => sum + (day.steps ?? 0));
     return (steps / recorded).round();
   }
-
-  /// The server's hand note for the row, or null when it has none.
-  String? get note => dayNotes.value?.text(noteSlot);
 
   /// The server's hand note for the week story page, or null when it has
   /// none.

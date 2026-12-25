@@ -10,13 +10,11 @@ import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/core/utils/display_format.dart';
 import 'package:heliolytics/core/widgets/components/td_nav.dart';
 import 'package:heliolytics/data/models/day_metric.dart';
-import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/readiness_components.dart';
 import 'package:heliolytics/data/models/verdict.dart';
 import 'package:heliolytics/data/models/your_normal.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/health/daily_metrics_service.dart';
-import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/modules/shell/controllers/shell_nav_controller.dart';
 import 'package:heliolytics/routes/app_routes.dart';
@@ -98,16 +96,11 @@ class RecoveryContributorsController extends GetxController {
     required String dayKey,
     required DailyMetricsService metrics,
     required YourNormalService normal,
-    required NotesService notes,
     required ConnectivityState connectivity,
   }) : dayKey = dayKey.obs,
        _metrics = metrics,
        _normal = normal,
-       _notes = notes,
        _connectivity = connectivity;
-
-  /// The hand note slot for this row.
-  static const String noteSlot = 'health-metrics.recovery-contributors';
 
   /// The nine contributors in the order OpenPencil draws them.
   static const List<String> contributorOrder = [
@@ -151,7 +144,6 @@ class RecoveryContributorsController extends GetxController {
 
   final DailyMetricsService _metrics;
   final YourNormalService _normal;
-  final NotesService _notes;
   final ConnectivityState _connectivity;
 
   /// The day this page shows; [setDay] moves it.
@@ -160,7 +152,6 @@ class RecoveryContributorsController extends GetxController {
   final Rx<LoadStatus> status = LoadStatus.loading.obs;
   final Rxn<DayMetric> day = Rxn<DayMetric>();
   final Rxn<YourNormal> yourNormal = Rxn<YourNormal>();
-  final Rxn<DayNotes> dayNotes = Rxn<DayNotes>();
 
   /// The contributor whose detail card is open, or null for the list.
   final RxnString detailName = RxnString();
@@ -170,9 +161,6 @@ class RecoveryContributorsController extends GetxController {
 
   /// Drops every write from a load that a newer load replaced.
   int _generation = 0;
-
-  /// The server's hand note for the loaded screen, or null when it has none.
-  String? get note => dayNotes.value?.text(noteSlot);
 
   /// The day's readiness score, served and never computed here.
   int? get readiness => day.value?.readiness;
@@ -373,18 +361,14 @@ class RecoveryContributorsController extends GetxController {
   /// Opens the night page for the selected day.
   void openSleep() => Get.toNamed<void>(Routes.night(dayKey.value));
 
-  /// Reads the seven days ending on the selected day, the day's usual bands
-  /// and the hand note in parallel. A note or usual-band failure leaves its
-  /// value null and the page loaded.
+  /// Reads the seven days ending on the selected day and the day's usual bands
+  /// in parallel. A usual-band failure leaves its value null and the page
+  /// loaded.
   Future<void> load() async {
     final generation = ++_generation;
     status.value = LoadStatus.loading;
     final key = dayKey.value;
     yourNormal.value = null;
-    // The note describes one day; a note for another day is never shown
-    // beside this one's contributors.
-    if (dayNotes.value?.dayKey != key) dayNotes.value = null;
-    final notes = _readNotes(key, generation);
     final normal = _readNormal(key, generation);
     try {
       final days = await _metrics.fetchRange(from: _windowStart(key), to: key);
@@ -398,8 +382,6 @@ class RecoveryContributorsController extends GetxController {
     }
     if (!_isCurrent(generation, key)) return;
     await normal;
-    if (!_isCurrent(generation, key)) return;
-    await notes;
   }
 
   double? _valueFor(String name, ReadinessContributor component) {
@@ -453,19 +435,6 @@ class RecoveryContributorsController extends GetxController {
       if (_isCurrent(generation, key)) yourNormal.value = null;
       AppLogger.instance.log(
         'Recovery contributors usual bands failed',
-        tag: 'health-metrics',
-        error: error,
-      );
-    }
-  }
-
-  Future<void> _readNotes(String key, int generation) async {
-    try {
-      final notes = await _notes.fetchDay(key);
-      if (_isCurrent(generation, key)) dayNotes.value = notes;
-    } catch (error) {
-      AppLogger.instance.log(
-        'Recovery contributors notes failed',
         tag: 'health-metrics',
         error: error,
       );

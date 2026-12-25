@@ -93,7 +93,7 @@ class LiveModesView extends GetView<LiveModesController> {
           foot: away
               ? LiveModesCopy.heartRatePaused
               : LiveModesCopy.average(controller.averageBpm),
-          note: controller.note,
+          note: away ? LiveModesCopy.fillsInLater : null,
         ),
         if (away)
           const LiveModesHeartWaiting()

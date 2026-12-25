@@ -499,12 +499,12 @@ class WorkoutSummaryController extends GetxController {
   /// The sport family behind the workout, preferring [sportId].
   SportFamily? get sportFamily => detail.value?.family;
 
-  /// The screen's slot for the hand note: `workouts.summary.<state>`. The
-  /// server writes the line; the phone only reads it.
-  String get noteSlot => 'workouts.summary.${state.name}';
-
-  /// The server's hand note for the current state, or null when it sent none.
-  String? get note => dayNotes.value?.text(noteSlot);
+  /// The server's hand note for this workout, or null when it sent none. A
+  /// phone copy the server has not seen has no note yet.
+  String? get note => switch (detail.value?.id) {
+    final workoutId? => dayNotes.value?.text('workouts.summary.$workoutId'),
+    null => null,
+  };
 
   DateTime? get startedAt => detail.value?.startedAt;
   DateTime? get endedAt => detail.value?.endedAt;
@@ -685,14 +685,6 @@ class WorkoutSummaryController extends GetxController {
   Future<void> openZones() async {
     await Get.toNamed<void>(Routes.hrZones);
     await load();
-  }
-
-  /// The server's line for this workout, or null when it sent none.
-  String? get workoutNote {
-    final workoutId = detail.value?.id;
-    return workoutId == null
-        ? null
-        : dayNotes.value?.text('day-details.activity.$workoutId');
   }
 
   // --- Internals -----------------------------------------------------------

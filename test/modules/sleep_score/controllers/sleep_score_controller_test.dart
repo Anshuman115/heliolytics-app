@@ -97,9 +97,7 @@ SleepDay _day({int wakes = 4}) => SleepDay(
 DayNotes _notes() => const DayNotes(
   dayKey: _dayKey,
   notes: {
-    SleepScoreController.ratedNoteSlot: 'all night, all right',
-    SleepScoreController.detailNoteSlot: 'fewer wakes, higher score',
-    SleepScoreController.noScoreNoteSlot: 'wear it tonight',
+    SleepScoreController.noteSlot: 'all night, all right',
   },
 );
 
@@ -158,7 +156,6 @@ void main() {
 
     expect(controller.pageState, SleepScorePageState.noScore);
     expect(controller.band, isNull);
-    expect(controller.note, 'wear it tonight');
   });
 
   test('a trimmed night without a score reads as editedNoScore', () async {
@@ -168,7 +165,6 @@ void main() {
     final controller = await loaded(score: null);
 
     expect(controller.pageState, SleepScorePageState.editedNoScore);
-    expect(controller.note, isNull);
   });
 
   test('an unedited scoreless night stays noScore', () async {
@@ -187,7 +183,6 @@ void main() {
 
     expect(controller.pageState, SleepScorePageState.detail);
     expect(controller.detailFactor!.value, 40);
-    expect(controller.note, 'fewer wakes, higher score');
 
     controller.closeDetail();
     expect(controller.pageState, SleepScorePageState.rated);
@@ -315,7 +310,6 @@ void main() {
 
         expect(controller.pageState, SleepScorePageState.noScore);
         expect(controller.score.value?.score, isNull);
-        expect(controller.note, 'wear it tonight');
       },
     );
   });
@@ -336,14 +330,14 @@ void main() {
     newer.complete(
       const DayNotes(
         dayKey: _dayKey,
-        notes: {SleepScoreController.ratedNoteSlot: 'newer'},
+        notes: {SleepScoreController.noteSlot: 'newer'},
       ),
     );
     await second;
     older.complete(
       const DayNotes(
         dayKey: _dayKey,
-        notes: {SleepScoreController.ratedNoteSlot: 'older'},
+        notes: {SleepScoreController.noteSlot: 'older'},
       ),
     );
     await first;

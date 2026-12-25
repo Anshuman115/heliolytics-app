@@ -7,7 +7,6 @@ import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/utils/formatters.dart';
 import 'package:heliolytics/core/widgets/components/td_button.dart';
 import 'package:heliolytics/core/widgets/components/td_grab_handle.dart';
-import 'package:heliolytics/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 
 /// The question a live workout asks before it ends: end it, or keep going.
@@ -22,7 +21,6 @@ class WorkoutStopSheet extends StatelessWidget {
     required this.endLabel,
     required this.onEnd,
     required this.onKeepGoing,
-    this.note,
   });
 
   /// The question after a tap on Stop.
@@ -37,22 +35,19 @@ class WorkoutStopSheet extends StatelessWidget {
        subtitle =
            '${formatClockDuration(elapsedSec)} so far, '
            '${paused ? 'paused' : 'still recording'}',
-       endLabel = 'End workout',
-       note = null;
+       endLabel = 'End workout';
 
   static const String keepGoing = 'Keep going';
 
   final String title;
   final String subtitle;
   final String endLabel;
-  final String? note;
   final VoidCallback onEnd;
   final VoidCallback onKeepGoing;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    final note = this.note;
     return Stack(
       children: [
         Positioned.fill(
@@ -133,8 +128,6 @@ class WorkoutStopSheet extends StatelessWidget {
                     ),
                   ],
                 ),
-                if (note != null)
-                  TdHandNote(note, size: TdHandNoteSize.compact),
                 const SizedBox(height: TdSize.sp4),
                 TdButton(
                   label: endLabel,

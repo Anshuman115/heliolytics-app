@@ -249,13 +249,7 @@ class SleepScoreFixture {
 
   DayNotes _notes() => DayNotes(
     dayKey: dayKey,
-    notes: note == null
-        ? const {}
-        : {
-            SleepScoreController.ratedNoteSlot: note!,
-            SleepScoreController.detailNoteSlot: note!,
-            SleepScoreController.noScoreNoteSlot: note!,
-          },
+    notes: note == null ? const {} : {SleepScoreController.noteSlot: note!},
   );
 }
 

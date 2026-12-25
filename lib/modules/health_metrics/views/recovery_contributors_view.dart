@@ -36,8 +36,7 @@ class RecoveryContributorsView extends GetView<RecoveryContributorsController> {
               : HealthMetricsCopy.cloudIsQuiet,
         RecoveryContributorsPageState.offline =>
           RecoveryContributorsCopy.savedCopy,
-        RecoveryContributorsPageState.loading => null,
-        _ => controller.note,
+        _ => null,
       };
       final detail = state == RecoveryContributorsPageState.oneDetail;
       return TdSheetScope(

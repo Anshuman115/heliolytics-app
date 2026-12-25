@@ -94,7 +94,7 @@ void main() {
     when(() => notes.fetchDay(any())).thenAnswer(
       (_) async => const DayNotes(
         dayKey: todayKey,
-        notes: {'today.your-week': 'good week'},
+        notes: {'today.your-week.week-story-page': 'good week'},
       ),
     );
   });
@@ -384,7 +384,7 @@ void main() {
 
   test('the note comes from the server and a failure leaves it null', () async {
     final data = await loaded();
-    expect(data.note, 'good week');
+    expect(data.storyNote, 'good week');
     when(() => notes.fetchDay(any())).thenAnswer(
       (_) => Future<DayNotes>.error(
         const ApiException(
@@ -395,7 +395,7 @@ void main() {
     );
     final second = controller();
     await second.load();
-    expect(second.note, isNull);
+    expect(second.storyNote, isNull);
   });
 
   test('a failed refresh keeps the week that loaded', () async {

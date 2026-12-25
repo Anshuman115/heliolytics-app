@@ -866,9 +866,6 @@ class TodayController extends GetxController {
   /// has none. The state's own line is drawn from the state, not from here.
   String? get note => dayNotes.value?.text(noteSlot);
 
-  /// The hand note the Edit Today row reads from the same notes payload.
-  String? get editNote => dayNotes.value?.text('today.edit-today');
-
   /// The cards below the recovery hero, pinned first in their saved order,
   /// then the rest by time of day. Hidden cards are left out.
   List<TodayCardId> get visibleCards {

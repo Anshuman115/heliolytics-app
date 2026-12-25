@@ -3,7 +3,6 @@ import 'package:get/get.dart';
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/health/daily_metrics_service.dart';
-import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/modules/health_metrics/controllers/recovery_contributors_controller.dart';
 import 'package:heliolytics/routes/app_routes.dart';
@@ -18,7 +17,6 @@ class RecoveryContributorsBinding extends Bindings {
         dayKey: Get.parameters[Routes.dayKeyParam] ?? todayDayKey(),
         metrics: Get.find<DailyMetricsService>(),
         normal: Get.find<YourNormalService>(),
-        notes: Get.find<NotesService>(),
         connectivity: Get.find<ConnectivityState>(),
       ),
     );

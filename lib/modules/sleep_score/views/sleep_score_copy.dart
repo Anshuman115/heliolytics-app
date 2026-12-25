@@ -15,6 +15,8 @@ abstract final class SleepScoreCopy {
   static const String noScore = 'No score';
   static const String noRating = 'no rating';
   static const String strapNotWorn = "Strap wasn't worn";
+  static const String detailNote = 'fewer wakes, higher score';
+  static const String noScoreNote = 'wear it tonight';
   static const String editedNightTitle = 'No score for an edited night';
   static const String editedNightBody =
       "Scores use the strap's own times. Use the strap's times to get it back.";

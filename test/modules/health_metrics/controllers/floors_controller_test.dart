@@ -36,7 +36,6 @@ void main() {
       expect(controller.asOfClock, '15:10');
       expect(controller.percentOfGoal, 120);
       expect(controller.fillFraction, 1);
-      expect(controller.note, isNull);
       expect(controller.dayLabel, 'MON 30 NOV');
     },
   );
@@ -82,7 +81,6 @@ void main() {
     expect(controller.goalMet, isFalse);
     expect(controller.percentOfGoal, 0);
     expect(controller.fillFraction, 0);
-    expect(controller.note, 'flat day');
     expect(controller.dots.last.band, FloorsDayBand.low);
   });
 
@@ -103,15 +101,13 @@ void main() {
       isTrue,
     );
     expect(controller.dots.every((dot) => !dot.isToday), isTrue);
-    expect(controller.note, isNull);
   });
 
-  test('a failed request draws the notice and its note', () async {
+  test('a failed request draws the failed state', () async {
     final controller = await _load(FloorsFixture.failed());
 
     expect(controller.pageState, FloorsPageState.failed);
     expect(controller.status.value, LoadStatus.failed);
-    expect(controller.note, 'cloud is quiet');
   });
 
   test('a pending request keeps the loading state', () async {
@@ -119,13 +115,6 @@ void main() {
     await Future<void>.delayed(Duration.zero);
 
     expect(controller.pageState, FloorsPageState.loading);
-  });
-
-  test('a failed note read leaves the note empty', () async {
-    final controller = await _load(FloorsFixture.notesFail());
-
-    expect(controller.pageState, FloorsPageState.loaded);
-    expect(controller.note, isNull);
   });
 
   test('a positive total under the goal is loaded without the chip', () async {
@@ -203,13 +192,9 @@ void main() {
     when(
       () => fixture.health.fetchFloors('2026-11-29'),
     ).thenAnswer((_) => fresh.future);
-    when(() => fixture.notes.fetchDay(any())).thenAnswer(
-      (_) async => healthNotes(null, slot: FloorsController.noteSlot),
-    );
     final controller = FloorsController(
       dayKey: '2026-11-30',
       health: fixture.health,
-      notes: fixture.notes,
     );
 
     final staleLoad = controller.load();
@@ -234,13 +219,9 @@ void main() {
     when(
       () => fixture.health.fetchFloors('2026-11-29'),
     ).thenAnswer((_) => fresh.future);
-    when(() => fixture.notes.fetchDay(any())).thenAnswer(
-      (_) async => healthNotes(null, slot: FloorsController.noteSlot),
-    );
     final controller = FloorsController(
       dayKey: '2026-11-30',
       health: fixture.health,
-      notes: fixture.notes,
     );
 
     final staleLoad = controller.load();

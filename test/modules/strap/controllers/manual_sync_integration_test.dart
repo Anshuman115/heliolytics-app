@@ -6,7 +6,6 @@ import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/data/models/day_bundle.dart';
-import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/ingest_result.dart';
 import 'package:heliolytics/data/models/sync_coverage.dart';
 import 'package:heliolytics/data/services/setup/setup_permissions.dart';
@@ -264,10 +263,6 @@ Future<StrapController> _controller(_Rig rig) async {
   when(() => health.load()).thenAnswer((_) async {});
   when(() => health.setAllDay(any())).thenAnswer((_) async {});
   when(() => health.setLowAlert(any())).thenAnswer((_) async {});
-  final notes = MockNotes();
-  when(
-    () => notes.fetchDay(any()),
-  ).thenAnswer((_) async => const DayNotes(dayKey: '2026-12-10', notes: {}));
   final permissions = MockSetupPermissions();
   when(
     () => permissions.nearbyStatus(),
@@ -286,7 +281,6 @@ Future<StrapController> _controller(_Rig rig) async {
     sync: rig.sync,
     health: health,
     auth: rig.auth,
-    notes: notes,
     find: MockFind(),
     alarms: mockAlarms(),
     permissions: permissions,

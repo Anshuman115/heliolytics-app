@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/today_layout.dart';
 import 'package:heliolytics/modules/edit_today/controllers/edit_today_controller.dart';
 
@@ -170,23 +169,5 @@ void main() {
 
     expect(controller.pageState, EditTodayPageState.thirdPinRefused);
     expect(controller.sheetOpen.value, isTrue);
-  });
-
-  test('the hand note is read and its failure leaves it absent', () async {
-    final fixture = EditTodayFixture()
-      ..notes = const DayNotes(
-        dayKey: editTodayDayKey,
-        notes: {EditTodayController.noteSlot: 'you today'},
-      );
-    final controller = fixture.put();
-    await controller.loadNotes();
-
-    expect(controller.note, 'you today');
-
-    final failing = EditTodayFixture()..notesFail = true;
-    final failed = failing.put();
-    await failed.loadNotes();
-
-    expect(failed.note, isNull);
   });
 }

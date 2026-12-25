@@ -4,9 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
-import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/today_layout.dart';
-import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/storage/today_layout_storage.dart';
 import 'package:heliolytics/modules/edit_today/bindings/edit_today_binding.dart';
 import 'package:heliolytics/modules/today/controllers/today_controller.dart';
@@ -19,8 +17,6 @@ import '../today/today_test_support.dart';
 const String editTodayDayKey = '2026-11-30';
 
 class MockLayoutStorage extends Mock implements TodayLayoutStorage {}
-
-class MockEditNotes extends Mock implements NotesService {}
 
 /// A layout storage whose write fails while [failing] is set.
 class FlakyLayoutStorage extends TodayLayoutStorage {
@@ -35,20 +31,17 @@ class FlakyLayoutStorage extends TodayLayoutStorage {
   }
 }
 
-/// One Edit Today screen over a stubbed phone layout and notes route.
+/// One Edit Today screen over a stubbed phone layout.
 class EditTodayFixture {
   EditTodayFixture({this.savedLayout = const TodayLayout()});
 
   TodayLayout savedLayout;
-  DayNotes? notes = const DayNotes(dayKey: editTodayDayKey);
-  bool notesFail = false;
   bool writePending = false;
   bool writeFails = false;
 
   Completer<void>? writeCompleter;
 
   final MockLayoutStorage storage = MockLayoutStorage();
-  final MockEditNotes notesService = MockEditNotes();
 
   EditTodayController? _controller;
 
@@ -68,14 +61,9 @@ class EditTodayFixture {
     when(() => storage.showAll()).thenAnswer((_) async {
       savedLayout = TodayLayout(pinned: savedLayout.pinned);
     });
-    when(() => notesService.fetchDay(any())).thenAnswer((_) async {
-      if (notesFail) throw StateError('notes failed');
-      return notes ?? const DayNotes(dayKey: editTodayDayKey);
-    });
 
     final controller = EditTodayController(
       storage: storage,
-      notes: notesService,
       dayKey: editTodayDayKey,
     );
     _controller = controller;
@@ -110,13 +98,9 @@ class EditTodayScreen {
       });
     final todayController = today.put();
     Get.put<TodayController>(todayController, tag: EditTodayBinding.todayTag);
-    when(() => notes.fetchDay(any())).thenAnswer((_) async {
-      return const DayNotes(dayKey: editTodayDayKey);
-    });
     storage = today.layout;
     final edit = EditTodayController(
       storage: editStorage ?? storage,
-      notes: notes,
       dayKey: dayKey,
     );
     Get.put<EditTodayController>(edit);
@@ -128,7 +112,6 @@ class EditTodayScreen {
 
   /// The day the page was opened from.
   final String dayKey;
-  final MockEditNotes notes = MockEditNotes();
   late final TodayLayoutStorage storage;
   late final EditTodayController controller;
 

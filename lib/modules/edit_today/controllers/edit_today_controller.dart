@@ -4,9 +4,7 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
-import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/today_layout.dart';
-import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/storage/today_layout_storage.dart';
 
 /// The Edit Today states OpenPencil draws, named after its frames.
@@ -35,21 +33,15 @@ enum EditTodayPageState {
 class EditTodayController extends GetxController {
   EditTodayController({
     required TodayLayoutStorage storage,
-    required NotesService notes,
     this.dayKey,
     DateTime Function()? now,
   }) : _storage = storage,
-       _notes = notes,
        _now = now ?? DateTime.now,
        draft = storage.layout.obs {
     sheetOpen = (!storage.layout.allHidden).obs;
   }
 
-  /// The hand note slot the row reads from the notes route.
-  static const String noteSlot = 'today.edit-today';
-
   final TodayLayoutStorage _storage;
-  final NotesService _notes;
   final String? dayKey;
   final DateTime Function() _now;
 
@@ -62,11 +54,8 @@ class EditTodayController extends GetxController {
   final RxBool savedToast = false.obs;
   final RxBool saving = false.obs;
   final RxBool saveFailed = false.obs;
-  final Rxn<DayNotes> dayNotes = Rxn<DayNotes>();
 
   String get selectedDayKey => dayKey ?? todayDayKey(now: _now());
-
-  String? get note => dayNotes.value?.text(noteSlot);
 
   /// True while Done is writing the draft.
   bool get isSaving => saving.value;
@@ -106,12 +95,6 @@ class EditTodayController extends GetxController {
 
   /// True when both places are taken and this card is not one of them.
   bool isFull(TodayCardId id) => !isPinned(id) && !canPin(id);
-
-  @override
-  void onInit() {
-    super.onInit();
-    unawaited(loadNotes());
-  }
 
   /// Reopens the sheet on the stored layout.
   void startEdit() {
@@ -285,18 +268,5 @@ class EditTodayController extends GetxController {
   void menuEdit() {
     menuCard.value = null;
     startEdit();
-  }
-
-  /// Reads the hand note; a failure leaves it absent.
-  Future<void> loadNotes() async {
-    try {
-      dayNotes.value = await _notes.fetchDay(selectedDayKey);
-    } catch (error) {
-      AppLogger.instance.log(
-        'Edit Today notes failed',
-        tag: 'edit-today',
-        error: error,
-      );
-    }
   }
 }
