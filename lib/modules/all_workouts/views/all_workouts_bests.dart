@@ -56,7 +56,6 @@ class AllWorkoutsBests extends StatelessWidget {
                       _BestTile(
                         name: AllWorkoutsCopy.bestName(best.kind),
                         value: AllWorkoutsCopy.bestValue(best),
-                        exercise: best.label,
                         day: AllWorkoutsCopy.bestDay(
                           best.dayKey,
                           todayKey: controller.todayKey,
@@ -85,14 +84,12 @@ class _BestTile extends StatelessWidget {
   const _BestTile({
     required this.name,
     required this.value,
-    required this.exercise,
     required this.day,
     required this.onTap,
   });
 
   final String name;
   final String value;
-  final String? exercise;
   final String day;
   final VoidCallback onTap;
 
@@ -132,7 +129,6 @@ class _BestTile extends StatelessWidget {
                 height: 19 / TdSize.fsTitle,
               ),
             ),
-            if (exercise case final exercise?) Text(exercise, style: caption),
             Text(day, style: caption),
           ],
         ),

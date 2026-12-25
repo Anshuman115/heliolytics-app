@@ -27,7 +27,6 @@ ActivityMetric _workout({
   required DateTime startedAt,
   int durationSec = 2700,
   double? distanceM,
-  int? sets,
   String sportName = '',
 }) {
   final sport = sportById(sportId)!;
@@ -41,7 +40,6 @@ ActivityMetric _workout({
     sportName: sportName,
     hasDetail: true,
     distanceM: distanceM,
-    sets: sets,
     sportId: sportId,
   );
 }
@@ -78,19 +76,16 @@ List<ActivityMetric> _usualRows() => [
     sportId: 'strength',
     startedAt: DateTime.utc(2026, 11, 26, 5),
     durationSec: 3000,
-    sets: 4,
   ),
   _workout(
     sportId: 'strength',
     startedAt: DateTime.utc(2026, 11, 19, 5),
     durationSec: 2700,
-    sets: 5,
   ),
   _workout(
     sportId: 'strength',
     startedAt: DateTime.utc(2026, 11, 12, 5),
     durationSec: 2500,
-    sets: 3,
   ),
   _workout(
     sportId: 'yoga',

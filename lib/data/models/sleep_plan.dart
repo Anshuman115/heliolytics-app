@@ -1,7 +1,6 @@
 import 'package:json_annotation/json_annotation.dart';
 
 import 'package:heliolytics/core/day_key.dart';
-import 'package:heliolytics/data/models/json_converters.dart';
 
 part 'sleep_plan.g.dart';
 
@@ -63,7 +62,6 @@ class SleepPlan {
     this.bedtime,
     this.nightsWorn,
     this.nights,
-    this.updatedAt,
   });
 
   /// The sleep need read from the profile. The plan keeps no second copy.
@@ -104,9 +102,6 @@ class SleepPlan {
   /// The finished nights the plan's week dots draw, newest last.
   @JsonKey(includeIfNull: false)
   final List<SleepPlanNight>? nights;
-  @UtcDateTimeConverter()
-  @JsonKey(includeIfNull: false)
-  final DateTime? updatedAt;
 
   /// True once a wake time is saved. The server leaves [bedtime] null while
   /// the sleep need is unknown, so a saved plan can still lack lights out.

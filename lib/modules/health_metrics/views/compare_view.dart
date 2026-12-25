@@ -191,7 +191,7 @@ class CompareView extends GetView<CompareController> {
     }
   }
 
-  /// The count, its shared days and the link. A pair with no count and a pair
+  /// The count and its shared days. A pair with no count and a pair
   /// with no shared day both draw OpenPencil's dashed number.
   Widget _hero(ComparePageState state) {
     if (state == ComparePageState.noOverlap) {
@@ -207,7 +207,6 @@ class CompareView extends GetView<CompareController> {
       );
     }
     final count = controller.movedTogetherDays;
-    final link = CompareCopy.linkLabel(controller.link);
     return HealthMetricsHero(
       caption: state == ComparePageState.offline
           ? CompareCopy.savedHeroCaption(controller.savedCopyClock)
@@ -216,15 +215,6 @@ class CompareView extends GetView<CompareController> {
       value: count?.toString(),
       unit: CompareCopy.heroUnit(controller.sharedDays),
       dashed: count == null,
-      chip: link == null
-          ? null
-          : MetricChipSpec(
-              label: link,
-              icon: TdIcons.link,
-              tone: controller.link == CompareLink.strong
-                  ? MetricChipTone.accent
-                  : MetricChipTone.well,
-            ),
     );
   }
 

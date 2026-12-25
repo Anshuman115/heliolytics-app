@@ -2507,7 +2507,6 @@ void main() {
               'rows': 1,
               'dropped': 0,
               'flagged': 0,
-              'trailingBytes': 0,
               'warnings': <String>[],
               'dataThrough': '2026-12-10T08:00:00Z',
             },
@@ -2800,7 +2799,6 @@ void main() {
             status: IngestStatus.partial,
             dropped: 0,
             rows: 9,
-            trailingBytes: 4,
             warnings: ['trailing_fragment offset=16892 count=4'],
           ),
         }, complete: false);

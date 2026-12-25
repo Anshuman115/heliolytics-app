@@ -26,7 +26,7 @@ import '../../../support/getx_test_helpers.dart';
 import '../../../support/memory_settings.dart';
 import '../support/all_workouts_fixture.dart';
 
-List<PersonalBest> _six() => PersonalBests.fromJson(
+List<PersonalBest> _bests() => PersonalBests.fromJson(
   jsonDecode(File('assets/fixtures/live/bests.json').readAsStringSync())
       as Map<String, dynamic>,
 ).bests;
@@ -102,10 +102,10 @@ void main() {
   tearDown(resetGetx);
 
   for (final mode in TdMode.values) {
-    testWidgets('all six draw with values and days, list in view, $mode', (
+    testWidgets('all five draw with values and days, list in view, $mode', (
       tester,
     ) async {
-      await _pump(tester, bests: _six(), mode: mode);
+      await _pump(tester, bests: _bests(), mode: mode);
 
       for (final text in [
         'PERSONAL BESTS',
@@ -117,10 +117,6 @@ void main() {
         '27:10',
         'Fastest 10 km',
         '58:22',
-        'Heaviest lift',
-        '82.5 kg',
-        'Barbell back squat',
-        '12 Dec 2025',
         'Most steps',
         '18,420',
         '4 Oct',
@@ -132,11 +128,10 @@ void main() {
   }
 
   testWidgets('only the bests sent are drawn', (tester) async {
-    await _pump(tester, bests: [_six().last]);
+    await _pump(tester, bests: [_bests().last]);
 
     expect(find.text('Most steps'), findsOneWidget);
     expect(find.text('Longest run'), findsNothing);
-    expect(find.text('Heaviest lift'), findsNothing);
   });
 
   testWidgets('no bests draws no card', (tester) async {
@@ -163,22 +158,22 @@ void main() {
   testWidgets('the card stays when the 30 days hold no workout', (
     tester,
   ) async {
-    await _pump(tester, bests: _six(), rows: const []);
+    await _pump(tester, bests: _bests(), rows: const []);
 
     expect(find.text('PERSONAL BESTS'), findsOneWidget);
     expect(find.text('No workouts yet'), findsOneWidget);
   });
 
   testWidgets('a workout best opens its workout', (tester) async {
-    await _pump(tester, bests: _six());
+    await _pump(tester, bests: _bests());
 
-    await _tapTile(tester, 'Heaviest lift');
+    await _tapTile(tester, 'Longest run');
 
-    expect(find.text('summary act_00S'), findsOneWidget);
+    expect(find.text('summary act_00Z'), findsOneWidget);
   });
 
   testWidgets('every tile is a finger-sized target', (tester) async {
-    await _pump(tester, bests: _six());
+    await _pump(tester, bests: _bests());
 
     for (final name in ['Longest run', 'Fastest 1 km', 'Most steps']) {
       final size = tester.getSize(
@@ -190,24 +185,23 @@ void main() {
   });
 
   testWidgets('most steps opens its day', (tester) async {
-    await _pump(tester, bests: _six());
+    await _pump(tester, bests: _bests());
 
     await _tapTile(tester, 'Most steps');
 
     expect(find.text('day 2026-10-04'), findsOneWidget);
   });
 
-  testWidgets('imperial units draw miles and pounds', (tester) async {
+  testWidgets('imperial units draw miles', (tester) async {
     final prefs = Get.put(DisplayPrefsService(testSettings));
     prefs.units.value = UnitSystem.imperial;
-    await _pump(tester, bests: _six());
+    await _pump(tester, bests: _bests());
 
     expect(find.text('6.4 mi'), findsOneWidget);
-    expect(find.text('181.9 lb'), findsOneWidget);
   });
 
   testWidgets('twice the text size does not overflow', (tester) async {
-    await _pump(tester, bests: _six(), textScale: 2);
+    await _pump(tester, bests: _bests(), textScale: 2);
 
     expect(tester.getBottomLeft(find.text('All')).dy, lessThan(760));
     await _tapTile(tester, 'Most steps');

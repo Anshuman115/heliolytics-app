@@ -50,7 +50,6 @@ abstract final class AllWorkoutsCopy {
     BestKind.fastest1k => 'Fastest 1 km',
     BestKind.fastest5k => 'Fastest 5 km',
     BestKind.fastest10k => 'Fastest 10 km',
-    BestKind.heaviestLift => 'Heaviest lift',
     BestKind.mostSteps => 'Most steps',
   };
 
@@ -58,9 +57,6 @@ abstract final class AllWorkoutsCopy {
     BestKind.longestRun => displayDistance(best.value.toDouble()),
     BestKind.fastest1k || BestKind.fastest5k || BestKind.fastest10k =>
       formatClockDuration(best.value.round()),
-    BestKind.heaviestLift =>
-      '${_weight.format(weightInChosenUnit(best.value.toDouble()))} '
-          '${weightUnitLabel()}',
     BestKind.mostSteps => formatStepCount(best.value.round()),
   };
 
@@ -72,7 +68,6 @@ abstract final class AllWorkoutsCopy {
     return format.format(dayKeyToDate(dayKey));
   }
 
-  static final NumberFormat _weight = NumberFormat('0.#');
   static final DateFormat _bestDay = DateFormat('d MMM');
   static final DateFormat _bestDayYear = DateFormat('d MMM yyyy');
 

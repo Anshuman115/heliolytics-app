@@ -7,7 +7,6 @@ enum BestKind {
   fastest1k,
   fastest5k,
   fastest10k,
-  heaviestLift,
   mostSteps,
 }
 
@@ -20,21 +19,17 @@ class PersonalBest {
     required this.unit,
     required this.dayKey,
     this.activityId,
-    this.label,
   });
 
   final BestKind kind;
 
-  /// Metres, seconds, kilograms or steps, as [unit] says.
+  /// Metres, seconds or steps, as [unit] says.
   final num value;
   final String unit;
   final String dayKey;
 
   /// Null for most steps, which belongs to a day.
   final String? activityId;
-
-  /// The exercise of a lift.
-  final String? label;
 
   factory PersonalBest.fromJson(Map<String, dynamic> json) =>
       _$PersonalBestFromJson(json);

@@ -2374,7 +2374,6 @@ CompareSeries openPencilCompareSeries({int sharedDays = 30}) {
     metrics: const ['hrv', 'sleepScore'],
     sharedDays: sharedDays,
     movedTogetherDays: 23,
-    link: CompareLink.strong,
     series: [
       for (var index = 0; index < 30; index++)
         CompareDay(
@@ -2398,7 +2397,6 @@ CompareSeries openPencilCompareOfflineSeries() => CompareSeries(
   metrics: const ['hrv', 'sleepScore'],
   sharedDays: 29,
   movedTogetherDays: 22,
-  link: CompareLink.strong,
   series: [
     for (var index = 0; index < 30; index++)
       CompareDay(
@@ -2450,7 +2448,6 @@ CompareSeries openPencilCompareRecoverySeries() {
     metrics: const ['hrv', 'recoveryTime'],
     sharedDays: 30,
     movedTogetherDays: 9,
-    link: CompareLink.some,
     series: [
       for (var index = 0; index < 30; index++)
         CompareDay(
@@ -2627,7 +2624,6 @@ class CompareFixture {
           metrics: [first, second],
           sharedDays: base.sharedDays,
           movedTogetherDays: base.movedTogetherDays,
-          link: base.link,
           series: base.series,
         );
       });

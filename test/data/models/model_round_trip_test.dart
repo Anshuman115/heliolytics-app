@@ -382,7 +382,6 @@ void main() {
         {'dayKey': '2026-12-03', 'result': 'miss'},
         {'dayKey': '2026-12-04', 'result': 'hit'},
       ],
-      'updatedAt': '2026-12-05T21:10:00.000Z',
     };
     expect(SleepPlan.fromJson(json).toJson(), json);
   });

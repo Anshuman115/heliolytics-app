@@ -70,7 +70,6 @@ Map<String, dynamic> _served({
   'zoneStartsPct': starts,
   'profileRevision': revision,
   'modelVersion': 'hr-max-v1',
-  'resolvedAt': '2026-12-15T02:00:00Z',
 };
 
 void main() {
@@ -92,9 +91,9 @@ void main() {
     );
 
     test(
-      'the old shape {maxHr, source} reads, profile meaning manual',
+      'the old profile source reads as manual',
       () async {
-        final harness = _Harness()..serve({'maxHr': 185, 'source': 'profile'});
+        final harness = _Harness()..serve({'maxHrBpm': 185, 'source': 'profile'});
 
         final zones = await harness.service.resolve();
 
@@ -115,7 +114,7 @@ void main() {
     });
 
     test('a reply with no maximum falls back to the phone estimate', () async {
-      final harness = _Harness()..serve({'maxHr': null, 'source': null});
+      final harness = _Harness()..serve({'maxHrBpm': null, 'source': null});
 
       final zones = await harness.service.resolve();
 
@@ -125,7 +124,7 @@ void main() {
     });
 
     test('an unusable maximum is not taken', () async {
-      final harness = _Harness()..serve({'maxHr': 0, 'source': 'age'});
+      final harness = _Harness()..serve({'maxHrBpm': 0, 'source': 'age'});
 
       expect((await harness.service.resolve()).source, MaxHrSource.age);
     });

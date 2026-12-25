@@ -43,28 +43,6 @@ enum CompareDayState {
   }
 }
 
-/// The link label the server sets beside the moved-together count: `strong`,
-/// `some` or `weak`.
-enum CompareLink {
-  strong('strong'),
-  some('some'),
-  weak('weak');
-
-  const CompareLink(this.wire);
-
-  /// The value the route sends for this link.
-  final String wire;
-
-  /// The link for a served value, or null when the value is missing or one
-  /// this build does not know.
-  static CompareLink? fromWire(Object? raw) {
-    for (final link in values) {
-      if (link.wire == raw) return link;
-    }
-    return null;
-  }
-}
-
 /// Reads a served day state and keeps an unknown value out of the screen.
 class _CompareDayStateConverter
     implements JsonConverter<CompareDayState?, Object?> {
@@ -75,17 +53,6 @@ class _CompareDayStateConverter
 
   @override
   String? toJson(CompareDayState? object) => object?.wire;
-}
-
-/// Reads a served link and keeps an unknown value out of the screen.
-class _CompareLinkConverter implements JsonConverter<CompareLink?, Object?> {
-  const _CompareLinkConverter();
-
-  @override
-  CompareLink? fromJson(Object? json) => CompareLink.fromWire(json);
-
-  @override
-  String? toJson(CompareLink? object) => object?.wire;
 }
 
 /// One shared day of the two metrics.
@@ -113,7 +80,7 @@ class CompareDay {
 }
 
 /// `GET /api/compare?metrics=a,b&range=6m`: the days both metrics have, the
-/// shared-day count, the moved-together count and the link label.
+/// shared-day count and the moved-together count.
 ///
 /// The server may trim [series] to the drawn window while [sharedDays] and
 /// [movedTogetherDays] cover the whole range, so the share is counted from
@@ -125,7 +92,6 @@ class CompareSeries {
     required this.metrics,
     required this.sharedDays,
     this.movedTogetherDays,
-    this.link,
     this.series = const <CompareDay>[],
   });
 
@@ -142,12 +108,6 @@ class CompareSeries {
   /// server does not send it, and the page then draws no count.
   @JsonKey(includeIfNull: false)
   final int? movedTogetherDays;
-
-  /// The label beside the count, set by the server; null on no shared day or
-  /// when the value is missing or unknown.
-  @_CompareLinkConverter()
-  @JsonKey(includeIfNull: false)
-  final CompareLink? link;
 
   final List<CompareDay> series;
 

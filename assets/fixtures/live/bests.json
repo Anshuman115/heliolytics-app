@@ -1,10 +1,9 @@
 {
   "bests": [
-    {"kind": "longestRun", "value": 10240, "unit": "m", "dayKey": "2026-11-28", "activityId": "act_00Z", "label": null},
-    {"kind": "fastest1k", "value": 298, "unit": "s", "dayKey": "2026-11-28", "activityId": "act_00Z", "label": null},
-    {"kind": "fastest5k", "value": 1630, "unit": "s", "dayKey": "2026-11-20", "activityId": "act_00Y", "label": null},
-    {"kind": "fastest10k", "value": 3502, "unit": "s", "dayKey": "2026-11-28", "activityId": "act_00Z", "label": null},
-    {"kind": "heaviestLift", "value": 82.5, "unit": "kg", "dayKey": "2025-12-12", "activityId": "act_00S", "label": "Barbell back squat"},
-    {"kind": "mostSteps", "value": 18420, "unit": "steps", "dayKey": "2026-10-04", "activityId": null, "label": null}
+    {"kind": "longestRun", "value": 10240, "unit": "m", "dayKey": "2026-11-28", "activityId": "act_00Z"},
+    {"kind": "fastest1k", "value": 298, "unit": "s", "dayKey": "2026-11-28", "activityId": "act_00Z"},
+    {"kind": "fastest5k", "value": 1630, "unit": "s", "dayKey": "2026-11-20", "activityId": "act_00Y"},
+    {"kind": "fastest10k", "value": 3502, "unit": "s", "dayKey": "2026-11-28", "activityId": "act_00Z"},
+    {"kind": "mostSteps", "value": 18420, "unit": "steps", "dayKey": "2026-10-04", "activityId": null}
   ]
 }

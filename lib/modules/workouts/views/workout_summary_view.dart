@@ -44,8 +44,6 @@ class WorkoutSummaryView extends GetView<WorkoutSummaryController> {
                     onEdit: controller.openEdit,
                     showEdit:
                         state == WorkoutSummaryState.run ||
-                        state == WorkoutSummaryState.hiitRounds ||
-                        state == WorkoutSummaryState.strength ||
                         state == WorkoutSummaryState.mind ||
                         state == WorkoutSummaryState.noHrReadings,
                   ),
@@ -116,7 +114,6 @@ class WorkoutSummaryView extends GetView<WorkoutSummaryController> {
   }) => switch (state) {
     _ when !finished => WorkoutSummaryCopy.title,
     WorkoutSummaryState.run ||
-    WorkoutSummaryState.hiitRounds ||
     WorkoutSummaryState.offline ||
     WorkoutSummaryState.saving ||
     WorkoutSummaryState.notSaved ||
@@ -137,7 +134,6 @@ class WorkoutSummaryView extends GetView<WorkoutSummaryController> {
     );
     return switch (state) {
       WorkoutSummaryState.run ||
-      WorkoutSummaryState.hiitRounds ||
         WorkoutSummaryState.offline ||
       WorkoutSummaryState.saving ||
       WorkoutSummaryState.notSaved when controller.justFinished => Column(
@@ -154,11 +150,9 @@ class WorkoutSummaryView extends GetView<WorkoutSummaryController> {
         ],
       ),
       WorkoutSummaryState.run ||
-      WorkoutSummaryState.hiitRounds ||
       WorkoutSummaryState.offline ||
       WorkoutSummaryState.saving ||
       WorkoutSummaryState.notSaved ||
-      WorkoutSummaryState.strength ||
       WorkoutSummaryState.mind ||
       WorkoutSummaryState.noHrReadings => delete,
       WorkoutSummaryState.loading ||

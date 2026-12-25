@@ -12,7 +12,6 @@ PersonalBest _$PersonalBestFromJson(Map<String, dynamic> json) => PersonalBest(
   unit: json['unit'] as String,
   dayKey: json['dayKey'] as String,
   activityId: json['activityId'] as String?,
-  label: json['label'] as String?,
 );
 
 Map<String, dynamic> _$PersonalBestToJson(PersonalBest instance) =>
@@ -22,7 +21,6 @@ Map<String, dynamic> _$PersonalBestToJson(PersonalBest instance) =>
       'unit': instance.unit,
       'dayKey': instance.dayKey,
       'activityId': instance.activityId,
-      'label': instance.label,
     };
 
 const _$BestKindEnumMap = {
@@ -30,7 +28,6 @@ const _$BestKindEnumMap = {
   BestKind.fastest1k: 'fastest1k',
   BestKind.fastest5k: 'fastest5k',
   BestKind.fastest10k: 'fastest10k',
-  BestKind.heaviestLift: 'heaviestLift',
   BestKind.mostSteps: 'mostSteps',
 };
 

@@ -47,7 +47,7 @@ void main() {
     expect(find.text('YOUR USUAL'), findsOneWidget);
     expect(find.text('Run'), findsNWidgets(2));
     expect(find.text('Mon \u00b7 6.9 km in 42:18'), findsOneWidget);
-    expect(find.text('Thu \u00b7 4 sets'), findsOneWidget);
+    expect(find.text('Thu \u00b7 50 min'), findsOneWidget);
     expect(find.text('Sun \u00b7 45 min'), findsOneWidget);
     expect(find.text('RECENT'), findsOneWidget);
     expect(find.text('Tue intervals'), findsOneWidget);
@@ -173,7 +173,7 @@ void main() {
     );
 
     expect(find.text('Strength and intervals'), findsOneWidget);
-    expect(find.text('Sets, reps and rounds'), findsOneWidget);
+    expect(find.text('Time, heart rate and calories'), findsOneWidget);
     expect(find.text('Battle rope'), findsOneWidget);
     expect(find.text('Free training'), findsOneWidget);
     expect(tester.getSize(find.text('Free training')).height, lessThan(20));
