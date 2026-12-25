@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -106,21 +105,6 @@ void main() {
 
     expect(saved?.savedAt, _savedAt);
     expect(saved?.stale, isFalse);
-  });
-
-  test('an entry an older build wrote is never trusted as closed', () async {
-    await box.put(
-      '2026-08-01',
-      jsonEncode(
-        const DayBundle(day: DayMetric(dayKey: '2026-08-01')).toJson(),
-      ),
-    );
-
-    final saved = await storage.read('2026-08-01');
-
-    expect(saved?.bundle.day?.dayKey, '2026-08-01');
-    expect(saved?.savedAt, isNull);
-    expect(saved?.isFinalFor('2026-08-01'), isFalse);
   });
 
   group('closed-day trust', () {

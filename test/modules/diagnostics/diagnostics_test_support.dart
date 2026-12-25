@@ -306,7 +306,6 @@ class RealLogsFixture {
 
   static Future<RealLogsFixture> create() async {
     final dir = await Directory.systemTemp.createTemp('helio_logs_viewer');
-    File('${dir.path}/$logFormatMarkerName').writeAsStringSync('2');
     final store = LogFileStore(directory: dir);
     return RealLogsFixture._(dir, store, AppLogger.forTest(store: store));
   }

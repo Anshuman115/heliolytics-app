@@ -10,13 +10,16 @@ const String cachedDaysBoxName = 'cached_days_box';
 /// One saved day: its bundle, when the phone saved it and whether something
 /// since made the copy untrustworthy ([stale]).
 class SavedDay {
-  const SavedDay({required this.bundle, this.savedAt, this.stale = false});
+  const SavedDay({
+    required this.bundle,
+    required this.savedAt,
+    this.stale = false,
+  });
 
   final DayBundle bundle;
 
-  /// When the phone saved the bundle; null for an entry an older build wrote
-  /// without a stamp.
-  final DateTime? savedAt;
+  /// When the phone saved the bundle.
+  final DateTime savedAt;
 
   /// True after an accepted upload or a profile change: the copy still serves
   /// as the offline fallback but a read of the server comes first.
@@ -26,12 +29,11 @@ class SavedDay {
   /// the server: it was saved after that IST day ended and nothing marked it
   /// stale since. A copy saved during the day is a mid-day snapshot.
   bool isFinalFor(String dayKey) {
-    final at = savedAt;
-    if (stale || at == null) return false;
+    if (stale) return false;
     final closedAt = dayKeyToDate(
       dayKey,
     ).add(const Duration(days: 1, seconds: -istOffsetSec));
-    return !at.toUtc().isBefore(closedAt);
+    return !savedAt.toUtc().isBefore(closedAt);
   }
 }
 
@@ -142,21 +144,18 @@ class DailyBundleCacheStorage {
   }
 
   static String _encode(SavedDay saved) => jsonEncode({
-    'savedAt': saved.savedAt?.toUtc().toIso8601String(),
+    'savedAt': saved.savedAt.toUtc().toIso8601String(),
     'stale': saved.stale,
     'bundle': saved.bundle.toJson(),
   });
 
-  /// An entry an older build wrote is the bare bundle: it has no stamp, so it
-  /// is never trusted as a closed day.
   static SavedDay _decode(String raw) {
     final json = Map<String, dynamic>.from(jsonDecode(raw) as Map);
-    final bundle = json['bundle'];
-    if (bundle is! Map) return SavedDay(bundle: DayBundle.fromJson(json));
-    final at = json['savedAt'];
     return SavedDay(
-      bundle: DayBundle.fromJson(Map<String, dynamic>.from(bundle)),
-      savedAt: at is String ? DateTime.parse(at) : null,
+      bundle: DayBundle.fromJson(
+        Map<String, dynamic>.from(json['bundle'] as Map),
+      ),
+      savedAt: DateTime.parse(json['savedAt'] as String),
       stale: json['stale'] == true,
     );
   }

@@ -41,22 +41,16 @@ class LogRecord {
 
   /// AppLogger's bracketed tag when it looks like a tag rather than data.
   String? get tag {
-    var rest = message;
-    final legacy = _legacyTalkerPrefix.firstMatch(rest);
-    if (legacy != null) rest = rest.substring(legacy.end);
-    if (!rest.startsWith('[')) return null;
-    final end = rest.indexOf('] ');
+    if (!message.startsWith('[')) return null;
+    final end = message.indexOf('] ');
     if (end <= 1) return null;
-    final candidate = rest.substring(1, end);
+    final candidate = message.substring(1, end);
     return _tagPattern.hasMatch(candidate) ? candidate : null;
   }
 
-  /// The message without AppLogger's `[tag]` and, for lines written by older
-  /// builds, Talker's `[title] | [time] |` prefix.
+  /// The message without AppLogger's `[tag]`.
   String get text {
     var rest = message;
-    final legacy = _legacyTalkerPrefix.firstMatch(rest);
-    if (legacy != null) rest = rest.substring(legacy.end);
     while (rest.startsWith('[')) {
       final end = rest.indexOf('] ');
       if (end < 0) break;
@@ -95,8 +89,6 @@ class LogRecord {
     }
     return null;
   }
-
-  static final RegExp _legacyTalkerPrefix = RegExp(r'^\[[^\]]+\] \| [^|]+ \| ');
 
   static final RegExp _tagPattern = RegExp(r'^[A-Za-z][A-Za-z0-9_-]{0,31}$');
 }

@@ -348,7 +348,7 @@ void main() {
     expect(
       safeLogSummary(
         record(
-          '[log] | 9:30:00 | [sync] sync run=1 phase=idle '
+          '[sync] sync run=1 phase=idle '
           'event=run_end outcome=accepted',
         ),
       ),
