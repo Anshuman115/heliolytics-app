@@ -7,6 +7,7 @@ import 'package:get/get.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/core/widgets/strap_parts_card.dart';
+import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/strap_readiness.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_verdict.dart';
@@ -86,6 +87,21 @@ void main() {
     expect(find.byType(BarChart), findsOneWidget);
     // The one arrow left steps the metric; the range draws none.
     expect(find.byIcon(TdIcons.chevronLeft), findsOneWidget);
+  });
+
+  testWidgets('a note that answers after the trend still shows', (
+    tester,
+  ) async {
+    await _pump(tester, TrendPeriod.week);
+    final controller = Get.find<TrendsController>();
+
+    controller.dayNotes.value = const DayNotes(
+      dayKey: '2026-11-30',
+      notes: {'trends.trends-recovery.w': 'all in range'},
+    );
+    await tester.pump();
+
+    expect(find.text('all in range'), findsOneWidget);
   });
 
   testWidgets('Recovery M shows the month average, chart and counts', (
