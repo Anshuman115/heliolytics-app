@@ -9,6 +9,7 @@ import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/strap_parts_card.dart';
+import 'package:heliolytics/core/widgets/strap_parts_copy.dart';
 import 'package:heliolytics/data/models/readiness_components.dart';
 import 'package:heliolytics/data/models/trend_summaries.dart';
 import 'package:heliolytics/modules/trends/controllers/trends_controller.dart';
@@ -263,13 +264,15 @@ class RecoveryTrendView extends StatelessWidget {
           height: TdSize.sp8,
           decoration: BoxDecoration(shape: BoxShape.circle, color: td.dg),
         ),
-        Text(
-          text,
-          style: TextStyle(
-            fontFamily: TdFont.fontSans,
-            fontSize: TdSize.fsCaption,
-            fontWeight: TdWeight.fwRegular,
-            color: td.mut,
+        Expanded(
+          child: Text(
+            text,
+            style: TextStyle(
+              fontFamily: TdFont.fontSans,
+              fontSize: TdSize.fsCaption,
+              fontWeight: TdWeight.fwRegular,
+              color: td.mut,
+            ),
           ),
         ),
       ],
@@ -434,20 +437,12 @@ class RecoveryTrendView extends StatelessWidget {
       day.nightsScored == null
           ? 'Scored'
           : TrendsCopy.nightsScored(day.nightsScored!),
-      _flagsText(day.flags),
+      for (final part in day.strapReadiness?.holdingBack ?? const <String>[])
+        ?StrapPartsCopy.holdingBack(part),
     ].join(' · '),
     ReadinessStatus.noData => TrendsCopy.noStrapScore,
     null => null,
   };
-
-  String _flagsText(List<String> flags) {
-    final mapped = <String>[];
-    for (final flag in flags) {
-      final text = TrendsCopy.readinessFlagText(flag);
-      if (text != null) mapped.add(text);
-    }
-    return mapped.isEmpty ? 'no flags' : mapped.join(', ');
-  }
 
   String _baselineAverageText() {
     final value = controller.recoveryBaselineText;

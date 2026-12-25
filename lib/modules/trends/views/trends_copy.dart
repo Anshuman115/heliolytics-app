@@ -28,34 +28,6 @@ abstract final class TrendsCopy {
 
   static String nightsScored(int nights) => '$nights nights scored';
 
-  /// The words for one server readiness flag code, or null for a code the app
-  /// does not know so it is dropped instead of shown raw.
-  static String? readinessFlagText(String code) {
-    if (code == 'temp_high') return 'temperature high';
-    if (code == 'temp_low') return 'temperature low';
-    if (code == 'load_spike') return 'load spike';
-    if (code == 'low_coverage') return 'low wear coverage';
-    const missing = 'missing:';
-    if (code.startsWith(missing)) {
-      return 'no ${_readinessFlagLabel(code.substring(missing.length))} data';
-    }
-    const stale = 'baseline_stale:';
-    if (code.startsWith(stale)) {
-      return '${_readinessFlagLabel(code.substring(stale.length))} baseline old';
-    }
-    return null;
-  }
-
-  static String _readinessFlagLabel(String name) => switch (name) {
-    'hrv' => 'HRV',
-    'rhr' => 'resting HR',
-    'resp' => 'breath',
-    'sleep' => 'sleep',
-    'load' => 'load',
-    'temp' => 'temperature',
-    _ => name,
-  };
-
   // The year frame.
 
   static const String yearCaption = 'AVERAGE · 12 MONTHS';

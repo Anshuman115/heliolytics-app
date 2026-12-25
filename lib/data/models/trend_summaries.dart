@@ -50,7 +50,6 @@ class RecoveryDaySummary {
     this.readiness,
     this.verdict,
     this.status,
-    this.flags = const [],
     this.baselineAverage,
     this.nightsScored,
     this.hrvDelta,
@@ -61,8 +60,6 @@ class RecoveryDaySummary {
   final int? readiness;
   final Verdict? verdict;
   final ReadinessStatus? status;
-
-  final List<String> flags;
 
   /// The served 30-day readiness baseline. Null when the server has none.
   final double? baselineAverage;

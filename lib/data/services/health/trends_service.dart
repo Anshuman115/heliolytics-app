@@ -60,7 +60,6 @@ class TrendsService {
       readiness: day?.readiness,
       verdict: day?.verdict,
       status: day?.readinessComponents?.status,
-      flags: day?.readinessComponents?.flags ?? const [],
       baselineAverage: day?.recoveryBaseline?.average?.toDouble(),
       nightsScored: day?.recoveryBaseline?.nightsScored,
       hrvDelta: day?.readinessComponents?.contributors
