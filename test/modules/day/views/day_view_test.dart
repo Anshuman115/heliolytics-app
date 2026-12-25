@@ -131,7 +131,7 @@ void main() {
     await _pump(tester, DayViewFixture()..loaded());
 
     expect(find.text('Mon 30 Nov'), findsOneWidget);
-    expect(find.text('Start'), findsOneWidget);
+    expect(find.text('Start workout'), findsOneWidget);
     expect(find.text('84%'), findsOneWidget);
     expect(find.text('TRAINING LOAD'), findsOneWidget);
     expect(find.text('Recover'), findsNothing);
@@ -325,7 +325,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Start'));
+    await tester.tap(find.text('Start workout'));
     await tester.pumpAndSettle();
 
     expect(find.text('Ready stub'), findsOneWidget);

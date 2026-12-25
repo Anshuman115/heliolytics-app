@@ -74,7 +74,7 @@ class TodayView extends GetView<TodayController> {
   /// The strap's battery page, opened from the low battery notice.
   void _openStrap() => Get.toNamed<void>(Routes.strap);
 
-  /// The top bar's Start: pick a sport for a new workout.
+  /// Start workout: pick a sport for a new workout.
   void _openSportChooser() => Get.toNamed<void>(Routes.workoutSportChooser);
 
   /// Tonight's plan and its wind-down reminder.
@@ -230,13 +230,7 @@ class TodayView extends GetView<TodayController> {
                       active: NavTab.today,
                       onTap: (tab) => Get.find<ShellNavController>().open(tab),
                     ),
-                    // A running workout is reachable from every Today state;
-                    // under the live hero only its Still going? question shows.
-                    capsule: editing
-                        ? null
-                        : LiveGlanceCapsule(
-                            underHero: _drawsHero(base, edge),
-                          ),
+                    capsule: editing ? null : _aboveTabs(base, edge),
                   ),
                 ],
               ),
@@ -296,6 +290,26 @@ class TodayView extends GetView<TodayController> {
       ),
     );
   }
+
+  /// The running workout, or the button that starts one, on every day.
+  Widget _aboveTabs(TodayPageState base, TodayPageState? edge) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      // A running workout is reachable from every Today state; under the live
+      // hero only its Still going? question shows.
+      LiveGlanceCapsule(underHero: _drawsHero(base, edge)),
+      if (!controller.workoutRunning.value)
+        Padding(
+          padding: const EdgeInsets.only(bottom: TdSize.sp6),
+          child: TdButton(
+            label: TodayCopy.startWorkout,
+            icon: TdIcons.play,
+            onPressed: _openSportChooser,
+          ),
+        ),
+    ],
+  );
 
   /// The wash behind a sheet; a tap on it closes the sheet.
   Widget _closingScrim(VoidCallback onClose) => GestureDetector(
@@ -611,13 +625,8 @@ class TodayView extends GetView<TodayController> {
             state == TodayPageState.failedToLoad ||
             state == TodayPageState.noDataForDay);
     final onToday = controller.isTodaySelected ? null : controller.goToToday;
-    final onStart =
-        controller.isTodaySelected && !controller.workoutRunning.value
-        ? _openSportChooser
-        : null;
     if (eveningEdge) {
       return TdTopBar(
-        onStart: onStart,
         onStatus: _openStrap,
         kind: TopBarKind.tab,
         title: controller.title,
@@ -629,7 +638,6 @@ class TodayView extends GetView<TodayController> {
     }
     if (edge == TodayPageState.offline) {
       return TdTopBar(
-        onStart: onStart,
         onStatus: _openStrap,
         kind: TopBarKind.tab,
         onToday: onToday,
@@ -643,7 +651,6 @@ class TodayView extends GetView<TodayController> {
     final btOff = controller.strapChipState == TodayStrapChipState.bluetoothOff;
     if (state == TodayPageState.syncFailed) {
       return TdTopBar(
-        onStart: onStart,
         onStatus: _openStrap,
         kind: TopBarKind.tab,
         title: controller.title,
@@ -657,13 +664,11 @@ class TodayView extends GetView<TodayController> {
         controller: controller,
         state: state,
         onOpenStrap: _openStrap,
-        onStart: onStart,
       );
     }
     final edgeColor = edge == TodayPageState.batteryLow ? td.acx : null;
     return switch (state) {
       TodayPageState.loading => TdTopBar(
-        onStart: onStart,
         onStatus: _openStrap,
         kind: TopBarKind.todayEdit,
         onToday: onToday,
@@ -677,7 +682,6 @@ class TodayView extends GetView<TodayController> {
       // No day arrows: the failed bar's status and Edit fill the row, and the
       // header swipe still changes the day.
       TodayPageState.failedToLoad => TdTopBar(
-        onStart: onStart,
         onStatus: controller.signedOut.value
             ? () => Get.toNamed<void>(Routes.server)
             : _openStrap,
@@ -691,7 +695,6 @@ class TodayView extends GetView<TodayController> {
         onEdit: onEdit,
       ),
       TodayPageState.noDataForDay => TdTopBar(
-        onStart: onStart,
         onStatus: _openStrap,
         kind: TopBarKind.todayEdit,
         onToday: onToday,
@@ -703,7 +706,6 @@ class TodayView extends GetView<TodayController> {
         onEdit: onEdit,
       ),
       TodayPageState.calendarSheet || TodayPageState.bluetoothOff => TdTopBar(
-        onStart: onStart,
         onStatus: _openStrap,
         kind: TopBarKind.tab,
         title: controller.title,
@@ -713,7 +715,6 @@ class TodayView extends GetView<TodayController> {
         statusIcon: _batteryIcon,
       ),
       TodayPageState.stale => TdTopBar(
-        onStart: onStart,
         onStatus: _openStrap,
         kind: TopBarKind.tab,
         onToday: onToday,
@@ -728,7 +729,6 @@ class TodayView extends GetView<TodayController> {
       // The Evening plan pill sits where the morning edit entry does.
       TodayPageState.eveningWindDownSoon ||
       TodayPageState.eveningWindDownNow => TdTopBar(
-        onStart: onStart,
         onStatus: _openStrap,
         kind: TopBarKind.eveningPlan,
         title: controller.title,
@@ -744,7 +744,6 @@ class TodayView extends GetView<TodayController> {
       ),
       // A saved copy on screen says so where the battery would sit.
       _ => TdTopBar(
-        onStart: onStart,
         onStatus: _openStrap,
         kind: TopBarKind.tab,
         onToday: onToday,

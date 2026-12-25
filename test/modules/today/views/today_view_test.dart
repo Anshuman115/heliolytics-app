@@ -592,7 +592,8 @@ void main() {
   ) async {
     await _pump(tester, openPencilNoReadiness());
 
-    expect(find.text('Today'), findsOneWidget);
+    // The recovery card and the tab bar.
+    expect(find.text('Today'), findsNWidgets(2));
     expect(find.text('No score'), findsOneWidget);
     expect(find.text('no score'), findsOneWidget);
     expect(find.text('Good'), findsOneWidget);
@@ -690,33 +691,33 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
-      await tester.tap(find.text('Start'));
+      await tester.tap(find.text(TodayCopy.startWorkout));
       await tester.pumpAndSettle();
 
       expect(find.text('chooser'), findsOneWidget);
     });
   }
 
-  testWidgets('a past day has no Start', (tester) async {
+  testWidgets('a past day keeps Start workout', (tester) async {
     await _pump(tester, openPencilPastDay());
 
-    expect(find.text('Start'), findsNothing);
+    expect(find.text(TodayCopy.startWorkout), findsOneWidget);
   });
 
-  testWidgets('Start goes while a workout runs and returns when it ends', (
+  testWidgets('Start workout goes while one runs and returns when it ends', (
     tester,
   ) async {
     final fixture = openPencilGoodMorning();
     await _pump(tester, fixture);
-    expect(find.text('Start'), findsOneWidget);
+    expect(find.text(TodayCopy.startWorkout), findsOneWidget);
 
     fixture.recording.value = glanceRecording();
     await tester.pumpAndSettle();
-    expect(find.text('Start'), findsNothing);
+    expect(find.text(TodayCopy.startWorkout), findsNothing);
 
     fixture.recording.value = null;
     await tester.pumpAndSettle();
-    expect(find.text('Start'), findsOneWidget);
+    expect(find.text(TodayCopy.startWorkout), findsOneWidget);
   });
 
   for (final (detection, line) in [
@@ -786,14 +787,13 @@ void main() {
     await _pump(tester, openPencilPastDay());
 
     expect(find.text('Sat 28 Nov'), findsOneWidget);
-    expect(find.text('Today'), findsOneWidget);
     expect(find.text('ACTIVITIES'), findsOneWidget);
     expect(find.text('2,240 kcal'), findsOneWidget);
     expect(find.text('07:40 \u00b7 6.0 km'), findsOneWidget);
     expect(find.text('18:30'), findsOneWidget);
     expect(find.textContaining('5.2 km'), findsNothing);
 
-    await tester.tap(find.text('Today'));
+    await tester.tap(find.text('Back to today'));
     await tester.pumpAndSettle();
 
     expect(find.text('Mon 30 Nov'), findsOneWidget);
@@ -1680,13 +1680,14 @@ void main() {
     expect(find.text(TodayCopy.retryAction), findsOneWidget);
   });
 
-  testWidgets('a past day that failed to load offers Today', (tester) async {
+  testWidgets('a past day that failed to load offers a way back to today', (
+    tester,
+  ) async {
     final fixture = openPencilFailedToLoad()
       ..initialDayKey = shiftDayKey(todayKey, -1);
     await _pump(tester, fixture);
 
-    // The nav tab reads Today too; the pill is the first, in the top bar.
-    await tester.tap(find.text('Today').first);
+    await tester.tap(find.text('Back to today'));
     await tester.pumpAndSettle();
 
     expect(fixture.controller.selectedDayKey.value, todayKey);
