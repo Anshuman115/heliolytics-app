@@ -34,10 +34,6 @@ void main() {
   test('recovery opens Recovery and recovery time opens Time to recover', () {
     expect(allMetricsDayRoute(AllMetricId.recovery, day), Routes.recovery(day));
     expect(
-      allMetricsDayRoute(AllMetricId.strapReadiness, day),
-      Routes.recovery(day),
-    );
-    expect(
       allMetricsDayRoute(AllMetricId.recoveryTime, day),
       Routes.timeToRecover(day),
     );

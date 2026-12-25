@@ -2,9 +2,7 @@ import 'package:json_annotation/json_annotation.dart';
 
 part 'strap_readiness.g.dart';
 
-/// The strap's own readiness score for one day, shown beside our score as a
-/// labelled second opinion and never combined with it. Unset sub-scores are
-/// null.
+/// The strap's readiness for one day. Its score is the day's recovery score.
 @JsonSerializable()
 class StrapReadiness {
   const StrapReadiness({
@@ -13,6 +11,7 @@ class StrapReadiness {
     this.sleepHrvMs,
     this.sleepRhrBpm,
     this.components,
+    this.holdingBack = const [],
   });
 
   final String dayKey;
@@ -20,6 +19,9 @@ class StrapReadiness {
   final int? sleepHrvMs;
   final int? sleepRhrBpm;
   final StrapReadinessComponents? components;
+
+  /// The names of the parts below the server's limit.
+  final List<String> holdingBack;
 
   factory StrapReadiness.fromJson(Map<String, dynamic> json) =>
       _$StrapReadinessFromJson(json);

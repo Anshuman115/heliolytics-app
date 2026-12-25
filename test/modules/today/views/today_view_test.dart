@@ -587,20 +587,6 @@ void main() {
     expect(find.text('SLEEP'), findsNothing);
   });
 
-  testWidgets('a learning baseline draws the nights and the chip', (
-    tester,
-  ) async {
-    await _pump(tester, openPencilBaselineLearning());
-
-    expect(find.text('3 of 14'), findsOneWidget);
-    expect(find.text('Learning'), findsOneWidget);
-    expect(find.text('Calibrating'), findsOneWidget);
-    expect(find.text('Baseline · 14 nights'), findsOneWidget);
-    expect(find.text('learning you'), findsOneWidget);
-    expect(find.text('SLEEP'), findsOneWidget);
-    expect(find.text('STRESS'), findsOneWidget);
-  });
-
   testWidgets('a withheld score draws the placeholder and the chip', (
     tester,
   ) async {

@@ -98,13 +98,9 @@ abstract final class TodayCopy {
   static const String ellipsis = '\u2026';
 
   // The recovery card's other states.
-  static const String learning = 'Learning';
-  static const String learningNote = 'learning you';
-  static const String calibrating = 'Calibrating';
   static const String noScore = 'No score';
   static const String noScoreNote = 'no score';
   static const String noDataNote = 'no data';
-  static const String baseline = 'Baseline';
 
   // The page's own states.
   static const String offline = 'Offline';
@@ -123,17 +119,10 @@ abstract final class TodayCopy {
   static const String previewRecovery = 'Recovery';
   static const String previewBody = 'Body';
 
-  /// `3 of 14`: the learned nights of the baseline.
-  static String baselineOf(int learned, int total) => '$learned of $total';
-
-  /// `Baseline · 14 nights`.
-  static String baselineNightsLine(int nights) =>
-      '$baseline$separator$nights nights';
-
   /// `2 days`.
   static String days(int count) => count == 1 ? '1 day' : '$count days';
 
-  /// `3 signals`: the readings behind the score that carried a value.
+  /// `3 signals`: the score parts behind the score that carried a value.
   static String signals(int count) =>
       count == 1 ? '1 signal' : '$count signals';
 

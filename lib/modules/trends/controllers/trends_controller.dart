@@ -1146,24 +1146,6 @@ class TrendsController extends GetxController {
   String get recoveryBaselineText =>
       _number(recoveryDay.value?.baselineAverage, 0);
 
-  String get hrvValueText => _number(recoveryDay.value?.hrv.value, 0);
-
-  String get hrvDeltaText => _deltaText(recoveryDay.value?.hrv.delta);
-
-  String get restingHrValueText =>
-      _number(recoveryDay.value?.restingHr.value, 0);
-
-  String get restingHrDeltaText =>
-      _deltaText(recoveryDay.value?.restingHr.delta);
-
-  String get breathValueText => _number(recoveryDay.value?.breath.value, 1);
-
-  String get breathDeltaText => _deltaText(recoveryDay.value?.breath.delta);
-
-  String get sleepValueText => _number(recoveryDay.value?.sleep.value, 0);
-
-  String get sleepDeltaText => _deltaText(recoveryDay.value?.sleep.delta);
-
   // Recovery ranges.
 
   String get recoveryAverageText => _number(recoveryTrend.value?.average, 0);

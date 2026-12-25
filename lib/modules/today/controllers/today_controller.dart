@@ -51,7 +51,6 @@ import 'package:heliolytics/data/services/sync/sync_kinds.dart'
     as sync_kinds;
 import 'package:heliolytics/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/data/services/sync/sync_run.dart';
-import 'package:heliolytics/modules/recovery/controllers/recovery_controller.dart';
 
 /// The Today page states OpenPencil draws (`today/today`, `today/evening` and
 /// `today/today-edges`).
@@ -62,7 +61,6 @@ enum TodayPageState {
   loading,
   failedToLoad,
   noDataForDay,
-  baselineLearning,
   noReadinessScore,
   noSleepSession,
   noActivities,
@@ -226,15 +224,6 @@ class TodayController extends GetxController {
   static const int stepDayCount = 7;
 
   /// The morning check-in runs from 05:00 to 12:00 local.
-  /// The readiness contributors the Recovery card explains; `3 signals`
-  /// counts how many of them carry a value.
-  static const List<String> readinessSignalNames = [
-    'hrv',
-    'sleeping_hr',
-    'resp_rate',
-    'sleep',
-  ];
-
   static final DateFormat _titleFormat = DateFormat('EEE d MMM');
   static final DateFormat _shortDayFormat = DateFormat('EEE d');
 
@@ -862,9 +851,6 @@ class TodayController extends GetxController {
     if (bodyStatus.value == TodayBodyStatus.failed) {
       return TodayPageState.bodySectionError;
     }
-    if (readinessStatus == ReadinessStatus.calibrating) {
-      return TodayPageState.baselineLearning;
-    }
     if (readiness == null) return TodayPageState.noReadinessScore;
     if (mainSleep == null) return TodayPageState.noSleepSession;
     if (missingVitalCount > 0) return TodayPageState.partialSignals;
@@ -1143,9 +1129,6 @@ class TodayController extends GetxController {
 
   Verdict? get verdict => day.value?.verdict;
 
-  ReadinessStatus? get readinessStatus =>
-      day.value?.readinessComponents?.status;
-
   /// The 29 dots: one `readinessBand` per day ending on the shown day, the
   /// shown day last. A day without a band is null.
   List<ReadinessBand?> get dots {
@@ -1157,28 +1140,17 @@ class TodayController extends GetxController {
     ];
   }
 
-  /// The calibration dots' filled count, from the served baseline nights.
-  int get calibrationNights =>
-      day.value?.readinessComponents?.baselineNights ?? 0;
-
-  /// How many nights settle the baseline; the same target Recovery uses.
-  int get calibrationTarget => RecoveryController.calibrationNights;
-
-  /// `3 signals`: the readiness contributors that carry a value.
+  /// `3 signals`: the strap's score parts that carry a value.
   int get signalsCount {
-    final contributors = day.value?.readinessComponents?.contributors;
-    if (contributors == null) return 0;
-    var count = 0;
-    for (final entry in contributors) {
-      if (entry.value == null) continue;
-      if (readinessSignalNames.contains(entry.name)) count++;
-    }
-    return count;
+    final parts = day.value?.strapReadiness?.components;
+    if (parts == null) return 0;
+    return [
+      parts.hrv,
+      parts.skinTemp,
+      parts.restingHr,
+      parts.breathing,
+    ].nonNulls.length;
   }
-
-  /// The number of readiness signals that carry a value, over the count the
-  /// card explains.
-  int get signalTotal => readinessSignalNames.length;
 
   /// One step count per day ending on the shown day, the shown day last.
   List<int?> get stepBars {

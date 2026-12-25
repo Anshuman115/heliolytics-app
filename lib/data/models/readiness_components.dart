@@ -6,28 +6,18 @@ part 'readiness_components.g.dart';
 enum ReadinessStatus {
   @JsonValue('scored')
   scored,
-  @JsonValue('calibrating')
-  calibrating,
-  @JsonValue('no_baseline')
-  noBaseline,
   @JsonValue('no_data')
   noData;
 
-  static ReadinessStatus fromWire(Object? raw) => switch (raw) {
-    'scored' => scored,
-    'calibrating' => calibrating,
-    'no_baseline' => noBaseline,
-    'no_data' => noData,
-    _ => throw FormatException('Unknown readiness status: $raw'),
-  };
+  static ReadinessStatus fromWire(Object? raw) =>
+      raw == 'scored' ? scored : noData;
 }
 
 enum ReadinessBand { good, fair, low }
 
-/// How one contributor moved the readiness score, as the server sets it from
-/// the contributor's own distance and its good direction: a higher HRV helps,
-/// a higher sleeping heart rate holds back. An unknown word on the wire stays
-/// null, and the app draws no state for it.
+/// How one reading compares with the owner's normal, as the server sets it
+/// from the distance and the reading's good direction. An unknown word on the
+/// wire stays null, and the app draws no state for it.
 enum ContributorEffect {
   @JsonValue('helping')
   helping,
@@ -39,8 +29,8 @@ enum ContributorEffect {
   holdingBack,
 }
 
-/// One readiness contributor on the wire: the value the score used and its
-/// distance from the 30-day baseline center. A missing input is null.
+/// One night reading on the wire and its distance from the 30-day baseline
+/// center. A missing input is null.
 @JsonSerializable()
 class ReadinessContributor {
   const ReadinessContributor({
@@ -53,9 +43,6 @@ class ReadinessContributor {
     this.n,
     this.nights,
     this.z,
-    this.sub,
-    this.weight,
-    this.points,
     this.series7,
     this.effect,
   });
@@ -64,11 +51,11 @@ class ReadinessContributor {
   final double? value;
   final double? delta;
 
-  /// The served transformed reading the score used.
+  /// The served transformed reading.
   @JsonKey(includeIfNull: false)
   final double? x;
 
-  /// The baseline center and spread the contributor was scored against.
+  /// The baseline center and spread the reading is compared against.
   @JsonKey(includeIfNull: false)
   final double? center;
   @JsonKey(includeIfNull: false)
@@ -85,14 +72,6 @@ class ReadinessContributor {
   /// it to set [effect]; the app never derives a state from it.
   @JsonKey(includeIfNull: false)
   final double? z;
-
-  /// The contributor's sub-score, weight and points as the server scored them.
-  @JsonKey(includeIfNull: false)
-  final double? sub;
-  @JsonKey(includeIfNull: false)
-  final double? weight;
-  @JsonKey(includeIfNull: false)
-  final double? points;
 
   /// The seven nightly values the detail chart draws, oldest first. A night
   /// with no reading stays null.

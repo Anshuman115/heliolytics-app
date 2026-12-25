@@ -29,36 +29,13 @@ const RecoveryBaseline _baseline = RecoveryBaseline(
   nightsScored: 26,
 );
 
-const StrapReadiness _strap = StrapReadiness(
-  dayKey: _dayKey,
-  score: 91,
-  sleepHrvMs: 62,
-  sleepRhrBpm: 66,
-  components: StrapReadinessComponents(
-    hrv: 89,
-    skinTemp: 100,
-    restingHr: 86,
-    breathing: 100,
-  ),
-);
-
-const List<ReadinessContributor> _contributors = [
-  ReadinessContributor(name: 'hrv', value: 52, delta: 6),
-  ReadinessContributor(name: 'sleeping_hr', value: 54, delta: -3),
-  ReadinessContributor(name: 'resp_rate', value: 14.2, delta: 0.1),
-  ReadinessContributor(name: 'sleep', value: 86, delta: 9),
-];
-
 DayMetric _day({
   int? readiness = 78,
   ReadinessBand? band = ReadinessBand.good,
   Verdict? verdict = Verdict.push,
   ReadinessStatus? readinessStatus = ReadinessStatus.scored,
-  int baselineNights = 26,
-  List<String> flags = const [],
-  List<ReadinessContributor> contributors = _contributors,
+  List<String> holdingBack = const [],
   RecoveryBaseline? baseline = _baseline,
-  StrapReadiness? strap = _strap,
   double? hrv = 52,
   double? restingHr = 54,
   double? respRate = 14.2,
@@ -73,12 +50,16 @@ DayMetric _day({
       ? null
       : ReadinessComponents(
           status: readinessStatus,
-          baselineNights: baselineNights,
-          flags: flags,
-          contributors: contributors,
+          baselineNights: 26,
         ),
   recoveryBaseline: baseline,
-  strapReadiness: strap,
+  strapReadiness: readiness == null
+      ? null
+      : StrapReadiness(
+          dayKey: _dayKey,
+          score: readiness,
+          holdingBack: holdingBack,
+        ),
   hrvRmssd: hrv,
   restingHr: restingHr,
   respRate: respRate,
@@ -109,7 +90,7 @@ void main() {
       );
 
   group('OpenPencil states', () {
-    test('both: our score and the strap estimate are shown apart', () async {
+    test('scored: the strap score and baseline', () async {
       when(() => service.fetchDay(_dayKey)).thenAnswer((_) async => _day());
       final controller = newController();
 
@@ -120,29 +101,9 @@ void main() {
       expect(controller.dayLabel, 'Mon 30 Nov');
       expect(controller.score, 78);
       expect(controller.day.value!.verdict, Verdict.push);
-      expect(controller.contributors.map((row) => row.name), [
-        'hrv',
-        'sleeping_hr',
-        'resp_rate',
-        'sleep',
-      ]);
-      expect(controller.contributors.map((row) => row.value), [
-        '52',
-        '54',
-        '14.2',
-        '86',
-      ]);
-      expect(controller.contributors.map((row) => row.delta), [
-        '+6',
-        '−3',
-        '+0.1',
-        '+9',
-      ]);
       expect(controller.baselineAverage, 71);
       expect(controller.baselineNightsScored, 26);
-      expect(controller.learningNights, isNull);
       expect(controller.rawSignals, isEmpty);
-      expect(controller.day.value!.strapReadiness!.score, 91);
     });
 
     test('low: a low band picks its own note', () async {
@@ -166,101 +127,33 @@ void main() {
       expect(controller.day.value!.verdict, Verdict.rest);
     });
 
-    test('estimate only: raw signals replace contributors', () async {
+    test('no score: raw signals and the baseline stand', () async {
       when(() => service.fetchDay(_dayKey)).thenAnswer(
         (_) async => _day(
           readiness: null,
           band: null,
           verdict: null,
-          readinessStatus: ReadinessStatus.calibrating,
-          baselineNights: 6,
-          baseline: null,
-          hrv: 48,
-          restingHr: 56,
-          respRate: 14.8,
-          sleepMins: 432,
+          readinessStatus: ReadinessStatus.noData,
+          baseline: const RecoveryBaseline(average: 71, nightsScored: 30),
+          hrv: null,
+          sleepMins: null,
         ),
       );
       final controller = newController();
 
       await controller.load();
 
-      expect(controller.state, RecoveryState.calibrating);
+      expect(controller.state, RecoveryState.noScore);
       expect(controller.score, isNull);
-      expect(controller.day.value!.verdict, isNull);
-      expect(controller.learningNights, 6);
-      expect(controller.contributors, isEmpty);
-      expect(controller.rawSignals.map((row) => row.name), [
-        'hrv',
-        'sleeping_hr',
-        'resp_rate',
-        'sleep',
-      ]);
       expect(controller.rawSignals.map((row) => row.value), [
-        '48',
-        '56',
-        '14.8',
-        '7h 12m',
+        '—',
+        '54',
+        '14.2',
+        '86',
       ]);
-      expect(controller.baselineAverage, isNull);
-      expect(controller.baselineNightsScored, isNull);
-      expect(controller.day.value!.strapReadiness!.score, 91);
+      expect(controller.baselineNightsScored, 30);
+      expect(controller.baselineAverage, 71);
     });
-
-    test('no baseline: raw signals and no baseline numbers', () async {
-      when(() => service.fetchDay(_dayKey)).thenAnswer(
-        (_) async => _day(
-          readiness: null,
-          band: null,
-          verdict: null,
-          readinessStatus: ReadinessStatus.noBaseline,
-          baseline: null,
-          hrv: 44,
-          restingHr: 58,
-          respRate: 15,
-          sleepMins: 424,
-        ),
-      );
-      final controller = newController();
-
-      await controller.load();
-
-      expect(controller.state, RecoveryState.noBaseline);
-      expect(controller.score, isNull);
-      expect(controller.baselineAverage, isNull);
-      expect(controller.rawSignals.last.value, '7h 04m');
-    });
-
-    test(
-      'no HRV: the night has no HRV and the sleep score stands in',
-      () async {
-        when(() => service.fetchDay(_dayKey)).thenAnswer(
-          (_) async => _day(
-            readiness: null,
-            band: null,
-            verdict: null,
-            readinessStatus: ReadinessStatus.noData,
-            baseline: const RecoveryBaseline(average: 71, nightsScored: 30),
-            hrv: null,
-            restingHr: 54,
-            respRate: 14.2,
-            sleepMins: null,
-            sleepScore: 86,
-            strap: null,
-          ),
-        );
-        final controller = newController();
-
-        await controller.load();
-
-        expect(controller.state, RecoveryState.noHrv);
-        expect(controller.score, isNull);
-        expect(controller.rawSignals.first.value, '—');
-        expect(controller.rawSignals.last.value, '86');
-        expect(controller.baselineNightsScored, 30);
-        expect(controller.baselineAverage, 71);
-      },
-    );
 
     test('nothing stored: no day row at all', () async {
       when(() => service.fetchDay(_dayKey)).thenAnswer((_) async => null);
@@ -270,7 +163,6 @@ void main() {
 
       expect(controller.state, RecoveryState.nothingStored);
       expect(controller.score, isNull);
-      expect(controller.contributors, isEmpty);
     });
 
     test('loading: the first request is in flight', () async {
@@ -301,7 +193,7 @@ void main() {
 
       expect(controller.status.value, LoadStatus.loading);
       expect(controller.state, RecoveryState.scored);
-      expect(controller.day.value!.strapReadiness!.score, 91);
+      expect(controller.score, 78);
 
       pending.complete(_day());
       await load;
@@ -321,212 +213,18 @@ void main() {
       expect(controller.status.value, LoadStatus.failed);
       expect(controller.state, RecoveryState.error);
       expect(controller.score, isNull);
-      expect(controller.contributors, isEmpty);
     });
   });
 
-  test(
-    'every served contributor with a value is listed in fixed order',
-    () async {
-      when(() => service.fetchDay(_dayKey)).thenAnswer(
-        (_) async => _day(
-          contributors: const [
-            ReadinessContributor(name: 'sleep', value: 86, delta: 9),
-            ReadinessContributor(
-              name: 'skin_temp',
-              value: 34.1817,
-              delta: 0.10375,
-              effect: ContributorEffect.holdingBack,
-            ),
-            ReadinessContributor(name: 'resp_rate', value: 14.2, delta: 0.1),
-            ReadinessContributor(
-              name: 'hrv_balance',
-              value: 4.108215,
-              delta: 0.009697,
-              effect: ContributorEffect.helping,
-            ),
-            ReadinessContributor(name: 'sleeping_hr', value: 54, delta: -3),
-            ReadinessContributor(name: 'hrv', value: 52, delta: 6),
-          ],
-        ),
-      );
-      final controller = newController();
-
-      await controller.load();
-
-      final rows = controller.contributors;
-      expect(rows.map((row) => row.name), [
-        'hrv',
-        'hrv_balance',
-        'sleeping_hr',
-        'resp_rate',
-        'skin_temp',
-        'sleep',
-      ]);
-      // HRV balance is ln(ms) on the wire and shows in ms.
-      expect(rows[1].value, '60.8');
-      expect(rows[1].delta, '+0.6');
-      expect(rows[1].tone, ContributorTone.helps);
-      // Skin temp is an absolute reading: no sign on the value.
-      expect(rows[4].value, '34.2');
-      expect(rows[4].delta, '+0.1');
-      // The server's effect decides, not the direction of the delta.
-      expect(rows[4].tone, ContributorTone.holdsBack);
-    },
-  );
-
-  test(
-    'HRV balance and skin temp are left out when the server sends no value',
-    () async {
-      when(() => service.fetchDay(_dayKey)).thenAnswer(
-        (_) async => _day(
-          contributors: const [
-            ReadinessContributor(name: 'hrv', value: 52, delta: 6),
-            ReadinessContributor(name: 'hrv_balance'),
-            ReadinessContributor(
-              name: 'skin_temp',
-              effect: ContributorEffect.normal,
-            ),
-          ],
-        ),
-      );
-      final controller = newController();
-
-      await controller.load();
-
-      expect(controller.contributors.map((row) => row.name), [
-        'hrv',
-        'sleeping_hr',
-        'resp_rate',
-        'sleep',
-      ]);
-    },
-  );
-
-  test('a missing contributor input keeps its row in place', () async {
-    when(() => service.fetchDay(_dayKey)).thenAnswer(
-      (_) async => _day(
-        contributors: const [
-          ReadinessContributor(name: 'hrv', value: 52, delta: 6),
-          ReadinessContributor(name: 'sleeping_hr', value: 54),
-        ],
-      ),
-    );
-    final controller = newController();
-
-    await controller.load();
-
-    expect(controller.contributors.map((row) => row.name), [
-      'hrv',
-      'sleeping_hr',
-      'resp_rate',
-      'sleep',
-    ]);
-    expect(controller.contributors[1].value, '54');
-    expect(controller.contributors[1].delta, isNull);
-    expect(controller.contributors[2].value, isNull);
-    expect(controller.contributors[3].value, isNull);
-  });
-
-  test('delta tone: direction per contributor and the even band', () async {
-    when(() => service.fetchDay(_dayKey)).thenAnswer(
-      (_) async => _day(
-        contributors: const [
-          ReadinessContributor(name: 'hrv', value: 46, delta: -6),
-          ReadinessContributor(name: 'sleeping_hr', value: 55, delta: 1.4),
-          ReadinessContributor(name: 'resp_rate', value: 14.2, delta: 0.1),
-          ReadinessContributor(name: 'sleep', value: 89, delta: 3),
-        ],
-      ),
-    );
-    final controller = newController();
-
-    await controller.load();
-
-    expect(controller.contributors.map((row) => row.tone), [
-      ContributorTone.holdsBack,
-      ContributorTone.holdsBack,
-      ContributorTone.even,
-      ContributorTone.helps,
-    ]);
-  });
-
-  test('held-back chips come in OpenPencil order whatever order is served', () async {
-    when(() => service.fetchDay(_dayKey)).thenAnswer(
-      (_) async => _day(
-        contributors: const [
-          ReadinessContributor(name: 'sleep', value: 58, delta: -18),
-          ReadinessContributor(name: 'skin_temp', value: 0.4, delta: 0.6),
-          ReadinessContributor(name: 'hrv', value: 31, delta: -21),
-          ReadinessContributor(name: 'resp_rate', value: 16.1, delta: 1.4),
-          ReadinessContributor(name: 'sleeping_hr', value: 62, delta: 8),
-        ],
-      ),
-    );
-    final controller = newController();
-
-    await controller.load();
-
-    expect(controller.heldBackContributors, [
-      'hrv',
-      'sleeping_hr',
-      'resp_rate',
-      'skin_temp',
-      'sleep',
-    ]);
-  });
-
-  test('chips leave out even changes, helping changes and balance', () async {
-    when(() => service.fetchDay(_dayKey)).thenAnswer(
-      (_) async => _day(
-        contributors: const [
-          ReadinessContributor(name: 'hrv', value: 52, delta: 6),
-          ReadinessContributor(name: 'hrv_balance', value: 0.2, delta: -0.9),
-          ReadinessContributor(name: 'sleeping_hr', value: 54, delta: -3),
-          ReadinessContributor(name: 'resp_rate', value: 14.2, delta: 0.3),
-          ReadinessContributor(name: 'skin_temp', value: 0.3, delta: -0.3),
-          ReadinessContributor(name: 'sleep', value: 86, delta: 9),
-        ],
-      ),
-    );
-    final controller = newController();
-
-    await controller.load();
-
-    expect(controller.heldBackContributors, isEmpty);
-  });
-
-  test('chips stay empty while our score is withheld', () async {
-    when(() => service.fetchDay(_dayKey)).thenAnswer(
-      (_) async => _day(
-        readiness: null,
-        band: null,
-        verdict: null,
-        readinessStatus: ReadinessStatus.calibrating,
-        baseline: null,
-        contributors: const [
-          ReadinessContributor(name: 'hrv', value: 31, delta: -21),
-        ],
-      ),
-    );
-    final controller = newController();
-
-    await controller.load();
-
-    expect(controller.state, RecoveryState.calibrating);
-    expect(controller.heldBackContributors, isEmpty);
-  });
-
   group('notes', () {
-    test('the day lines arrive with the day, one getter per row', () async {
+    test('the day line arrives with the day', () async {
       when(() => service.fetchDay(_dayKey)).thenAnswer((_) async => _day());
       final controller = newController();
 
       await controller.load();
 
       expect(controller.dayNotes.value?.dayKey, _dayKey);
-      expect(controller.noteRecovery, recoveryHighNote);
-      expect(controller.noteStrapRead, recoveryHighNote);
+      expect(controller.note, recoveryHighNote);
     });
 
     test('a failed notes fetch leaves null and the day still loads', () async {
@@ -544,8 +242,7 @@ void main() {
       expect(controller.status.value, LoadStatus.ready);
       expect(controller.state, RecoveryState.scored);
       expect(controller.dayNotes.value, isNull);
-      expect(controller.noteRecovery, isNull);
-      expect(controller.noteStrapRead, isNull);
+      expect(controller.note, isNull);
     });
   });
 
@@ -559,15 +256,7 @@ void main() {
 
       expect(controller.status.value, LoadStatus.ready);
       expect(controller.state, RecoveryState.scored);
-      expect(controller.day.value!.strapReadiness!.score, greaterThan(0));
-      expect(controller.contributors.map((row) => row.name), [
-        'hrv',
-        'hrv_balance',
-        'sleeping_hr',
-        'resp_rate',
-        'skin_temp',
-        'sleep',
-      ]);
+      expect(controller.score, controller.day.value!.strapReadiness!.score);
     });
   });
 }

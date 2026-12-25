@@ -268,8 +268,8 @@ class HrvDetailController extends GetxController {
   /// The seven night average ending on the shown day.
   double? get sevenNightAvg => _trend?.average;
 
-  /// The served move against the usual band, the same number Recovery draws.
-  double? get vsNormal => _recovery?.hrv.delta;
+  /// The served move against the usual band.
+  double? get vsNormal => _recovery?.hrvDelta;
 
   /// The related rows, each null when the day has no value.
   int? get restingHr => day.value?.restingHr?.round();

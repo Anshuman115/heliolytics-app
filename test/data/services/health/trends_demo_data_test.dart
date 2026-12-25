@@ -105,12 +105,9 @@ void main() {
 
         final recoveryDay = await service.recoveryDay(today);
         expect(recoveryDay.readiness, 64);
-        expect(recoveryDay.baselineAverage, 71);
+        expect(recoveryDay.baselineAverage, 76);
         expect(recoveryDay.nightsScored, 30);
-        expect(recoveryDay.hrv.delta, 6);
-        expect(recoveryDay.restingHr.delta, -1);
-        expect(recoveryDay.breath.delta, 0);
-        expect(recoveryDay.sleep.value, 81);
+        expect(recoveryDay.hrvDelta, 6);
       },
     );
 

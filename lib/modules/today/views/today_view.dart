@@ -808,7 +808,6 @@ class TodayView extends GetView<TodayController> {
       TodayPageState.eveningWindDownNow => _evening(
         TodayEveningPhase.windDownNow,
       ),
-      TodayPageState.baselineLearning => _standard(TodayHeroMode.learning, gap),
       TodayPageState.noReadinessScore => _standard(TodayHeroMode.noScore, gap),
       TodayPageState.waitingForSync => _stuck(TodayStuckSyncVariant.waiting),
       TodayPageState.retrying => _stuck(TodayStuckSyncVariant.retrying),

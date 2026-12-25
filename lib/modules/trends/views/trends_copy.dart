@@ -24,6 +24,9 @@ abstract final class TrendsCopy {
   }
 
   // The Recovery day footnote.
+  static const String noStrapScore = 'No score from your strap this night';
+
+  static String nightsScored(int nights) => '$nights nights scored';
 
   /// The words for one server readiness flag code, or null for a code the app
   /// does not know so it is dropped instead of shown raw.

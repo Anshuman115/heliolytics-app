@@ -11,6 +11,7 @@ import 'package:heliolytics/data/models/distance_day.dart';
 import 'package:heliolytics/data/models/floors_day.dart';
 import 'package:heliolytics/data/models/hr_detail.dart';
 import 'package:heliolytics/data/models/on_your_feet_day.dart';
+import 'package:heliolytics/data/models/readiness_components.dart';
 import 'package:heliolytics/data/models/recovery_time.dart';
 import 'package:heliolytics/data/models/regularity_day.dart';
 import 'package:heliolytics/data/models/vo2_max_day.dart';
@@ -49,6 +50,7 @@ AllMetricsDay openPencilAllMetricsDay() => const AllMetricsDay(
     dayCaloriesKcal: 2480,
     trainingLoad: 12.4,
     readiness: 78,
+    readinessBand: ReadinessBand.good,
   ),
   recoveryTime: RecoveryTime(
     dayKey: allMetricsDayKey,

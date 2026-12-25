@@ -380,52 +380,13 @@ void main() {
       expect(summary.readiness, 78);
       expect(summary.verdict, Verdict.push);
       expect(summary.status, ReadinessStatus.scored);
-      expect(summary.baselineNights, 21);
       expect(summary.baselineAverage, 71);
       expect(summary.nightsScored, 26);
-      expect(summary.hrv.value, 52);
-      expect(summary.hrv.delta, 6);
-      expect(summary.restingHr.value, 54);
-      expect(summary.restingHr.delta, -3);
-      expect(summary.breath.value, 14.2);
-      expect(summary.breath.delta, 0.1);
-      expect(summary.sleep.value, 86);
-      expect(summary.sleep.delta, 9);
+      expect(summary.hrvDelta, 6);
     });
 
     test(
-      'reads nights scored from readiness baseline nights without recoveryBaseline',
-      () async {
-        final mocked = _mockDio();
-        mocked.adapter.onGet(
-          '$_baseUrl/api/daily-metrics?from=$_dayKey&to=$_dayKey',
-          (server) => server.reply(200, {
-            'days': [
-              _dailyDay(
-                _dayKey,
-                readiness: 78,
-                band: 'good',
-                components: {
-                  'status': 'scored',
-                  'baselineNights': 26,
-                  'flags': <String>[],
-                  'components': [
-                    {'name': 'hrv', 'value': 52, 'delta': 6},
-                  ],
-                },
-              ),
-            ],
-          }),
-        );
-
-        final summary = await _service(mocked.dio).recoveryDay(_dayKey);
-
-        expect(summary.nightsScored, 26);
-      },
-    );
-
-    test(
-      'prefers recoveryBaseline nightsScored over readiness baseline nights',
+      'reads nights scored from recoveryBaseline',
       () async {
         final mocked = _mockDio();
         mocked.adapter.onGet(
@@ -453,11 +414,10 @@ void main() {
         final summary = await _service(mocked.dio).recoveryDay(_dayKey);
 
         expect(summary.nightsScored, 25);
-        expect(summary.baselineNights, 19);
       },
     );
 
-    test('a missing baseline and missing contributors stay null', () async {
+    test('a missing baseline and missing readings stay null', () async {
       final mocked = _mockDio();
       mocked.adapter.onGet(
         '$_baseUrl/api/daily-metrics?from=$_dayKey&to=$_dayKey',
@@ -480,12 +440,7 @@ void main() {
 
       expect(summary.baselineAverage, isNull);
       expect(summary.nightsScored, isNull);
-      expect(summary.hrv.value, 58);
-      expect(summary.hrv.delta, isNull);
-      expect(summary.restingHr.delta, isNull);
-      expect(summary.breath.delta, isNull);
-      expect(summary.sleep.value, 81);
-      expect(summary.sleep.delta, isNull);
+      expect(summary.hrvDelta, isNull);
     });
   });
 

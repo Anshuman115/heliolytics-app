@@ -6,6 +6,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/readiness_components.dart';
+import 'package:heliolytics/data/models/strap_readiness.dart';
 import 'package:heliolytics/data/models/trend_summaries.dart';
 import 'package:heliolytics/data/models/verdict.dart';
 import 'package:heliolytics/data/models/year_trend.dart';
@@ -91,15 +92,20 @@ RecoveryDaySummary recoveryDayFixture() => const RecoveryDaySummary(
   readiness: 78,
   verdict: Verdict.push,
   status: ReadinessStatus.scored,
-  baselineNights: 12,
   baselineAverage: 68,
   nightsScored: 12,
-  contributors: {
-    'hrv': RecoveryContributor(value: 52, delta: 8),
-    'sleeping_hr': RecoveryContributor(value: 54, delta: -3),
-    'resp_rate': RecoveryContributor(value: 14.2, delta: 0.2),
-    'sleep': RecoveryContributor(value: 86, delta: 4),
-  },
+  strapReadiness: StrapReadiness(
+    dayKey: recoveryDayKey,
+    score: 78,
+    sleepHrvMs: 52,
+    sleepRhrBpm: 54,
+    components: StrapReadinessComponents(
+      hrv: 71,
+      skinTemp: 99,
+      restingHr: 86,
+      breathing: 100,
+    ),
+  ),
 );
 
 RecoveryTrendSummary recoveryTrendFixture(TrendPeriod period) =>

@@ -14,6 +14,7 @@ import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/steps.dart';
 import 'package:heliolytics/data/models/deleted_sleep.dart';
 import 'package:heliolytics/data/models/readiness_components.dart';
+import 'package:heliolytics/data/models/strap_readiness.dart';
 import 'package:heliolytics/data/models/sleep_day.dart';
 import 'package:heliolytics/data/models/sleep_plan.dart';
 import 'package:heliolytics/data/models/strap_battery_status.dart';
@@ -165,30 +166,12 @@ void main() {
       expect(controller.state, TodayPageState.noDataForDay);
     });
 
-    test('a calibrating baseline is baselineLearning', () async {
-      final fixture = TodayFixture()
-        ..metric = (dayKey) => dayMetric(
-          dayKey,
-          readiness: null,
-          status: ReadinessStatus.calibrating,
-          baselineNights: 3,
-        );
-      final controller = fixture.put();
-
-      await controller.load();
-
-      expect(controller.state, TodayPageState.baselineLearning);
-      expect(controller.readinessStatus, ReadinessStatus.calibrating);
-      expect(controller.calibrationNights, 3);
-      expect(controller.calibrationTarget, 14);
-    });
-
     test('a withheld score is noReadinessScore', () async {
       final fixture = TodayFixture()
         ..metric = (dayKey) => dayMetric(
           dayKey,
           readiness: null,
-          status: ReadinessStatus.noBaseline,
+          status: ReadinessStatus.noData,
         );
       final controller = fixture.put();
 
@@ -406,23 +389,25 @@ void main() {
   });
 
   group('controller rules', () {
-    test('signals counts readiness contributors with a value', () async {
+    test('signals counts the strap parts with a value', () async {
       final fixture = TodayFixture();
       final controller = fixture.put();
       await controller.load();
 
       expect(controller.signalsCount, 4);
-      expect(controller.signalTotal, 4);
 
       final missingFixture = TodayFixture()
         ..metric = (dayKey) => dayMetric(
           dayKey,
-          contributors: const [
-            ReadinessContributor(name: 'hrv'),
-            ReadinessContributor(name: 'sleeping_hr', value: 54),
-            ReadinessContributor(name: 'resp_rate', value: 14.2),
-            ReadinessContributor(name: 'sleep', value: 86),
-          ],
+          strap: const StrapReadiness(
+            dayKey: todayKey,
+            score: 84,
+            components: StrapReadinessComponents(
+              skinTemp: 99,
+              restingHr: 90,
+              breathing: 100,
+            ),
+          ),
         );
       final missing = missingFixture.put();
       await missing.load();

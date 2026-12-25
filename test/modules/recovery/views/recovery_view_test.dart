@@ -8,7 +8,7 @@ import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
-import 'package:heliolytics/core/widgets/strap_readiness_card.dart';
+import 'package:heliolytics/core/widgets/strap_parts_card.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/day_metric.dart';
 import 'package:heliolytics/data/models/readiness_components.dart';
@@ -40,7 +40,7 @@ const RecoveryBaseline _baseline = RecoveryBaseline(
 
 const StrapReadiness _strap = StrapReadiness(
   dayKey: _dayKey,
-  score: 91,
+  score: 78,
   sleepHrvMs: 62,
   sleepRhrBpm: 66,
   components: StrapReadinessComponents(
@@ -51,20 +51,11 @@ const StrapReadiness _strap = StrapReadiness(
   ),
 );
 
-const List<ReadinessContributor> _contributors = [
-  ReadinessContributor(name: 'hrv', value: 52, delta: 6),
-  ReadinessContributor(name: 'sleeping_hr', value: 54, delta: -3),
-  ReadinessContributor(name: 'resp_rate', value: 14.2, delta: 0.1),
-  ReadinessContributor(name: 'sleep', value: 86, delta: 9),
-];
-
 DayMetric _day({
   int? readiness = 78,
   ReadinessBand? band = ReadinessBand.good,
   Verdict? verdict = Verdict.push,
   ReadinessStatus? readinessStatus = ReadinessStatus.scored,
-  int baselineNights = 26,
-  List<ReadinessContributor> contributors = _contributors,
   RecoveryBaseline? baseline = _baseline,
   StrapReadiness? strap = _strap,
   double? hrv = 52,
@@ -81,8 +72,7 @@ DayMetric _day({
       ? null
       : ReadinessComponents(
           status: readinessStatus,
-          baselineNights: baselineNights,
-          contributors: contributors,
+          baselineNights: 26,
         ),
   recoveryBaseline: baseline,
   strapReadiness: strap,
@@ -93,22 +83,38 @@ DayMetric _day({
   sleepScore: sleepScore,
 );
 
-/// A scored day with a low band, drawn as `Thu 3 Dec`.
-DayMetric _lowDay() => _day(
-  readiness: 38,
-  band: ReadinessBand.low,
-  verdict: Verdict.rest,
-  contributors: const [
-    ReadinessContributor(name: 'hrv', value: 31, delta: -21),
-    ReadinessContributor(name: 'sleeping_hr', value: 62, delta: 8),
-    ReadinessContributor(name: 'resp_rate', value: 16.1, delta: 1.4),
-    ReadinessContributor(name: 'skin_temp', value: 0.4, delta: 0.6),
-    ReadinessContributor(name: 'sleep', value: 58, delta: -18),
-  ],
-  hrv: 31,
-  restingHr: 62,
-  respRate: 16.1,
-  sleepMins: 359,
+const StrapReadiness _oneHeldBack = StrapReadiness(
+  dayKey: _dayKey,
+  score: 58,
+  components: StrapReadinessComponents(
+    hrv: 41,
+    skinTemp: 100,
+    restingHr: 86,
+    breathing: 100,
+  ),
+  holdingBack: ['hrv', 'somethingNew'],
+);
+
+DayMetric _nothing() => _day(
+  readiness: null,
+  band: null,
+  verdict: null,
+  readinessStatus: null,
+  baseline: null,
+  strap: null,
+);
+
+/// A night the strap has no score for.
+DayMetric _noScore({RecoveryBaseline? baseline = _baseline}) => _day(
+  readiness: null,
+  band: null,
+  verdict: null,
+  readinessStatus: ReadinessStatus.noData,
+  baseline: baseline,
+  strap: null,
+  hrv: 48,
+  restingHr: 56,
+  respRate: 14.8,
 );
 
 void main() {
@@ -131,18 +137,19 @@ void main() {
 
   Future<RecoveryController> show(
     WidgetTester tester, {
-    bool showStrap = true,
+    TdMode mode = TdMode.light,
+    Size size = const Size(600, 2600),
+    double textScale = 1,
   }) async {
     tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(600, 2600);
+    tester.view.physicalSize = size;
     addTearDown(tester.view.reset);
     final controller = Get.find<RecoveryController>();
     await tester.pumpWidget(
       MaterialApp(
-        home: themed(
-          TdMode.light,
-          TdDayState.on,
-          RecoveryView(showStrap: showStrap),
+        home: MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
+          child: themed(mode, TdDayState.on, const RecoveryView()),
         ),
       ),
     );
@@ -162,7 +169,7 @@ void main() {
     return controller;
   }
 
-  testWidgets('scored: the score, its contributors and the strap reading', (
+  testWidgets('scored: the score, the strap parts and the baseline', (
     tester,
   ) async {
     final controller = put(_day);
@@ -176,183 +183,106 @@ void main() {
     expect(find.text('Push'), findsOneWidget);
     expect(find.text('sleep carried you'), findsOneWidget);
     expect(find.text('CONTRIBUTORS'), findsOneWidget);
-    expect(find.text('HRV'), findsNWidgets(2));
-    expect(find.text('Resting HR'), findsNWidgets(2));
-    expect(find.text('Breath'), findsOneWidget);
-    expect(find.text('Sleep'), findsOneWidget);
-    expect(find.text('52 ms'), findsOneWidget);
-    expect(find.text('54 bpm'), findsOneWidget);
-    expect(find.text('14.2'), findsOneWidget);
-    expect(find.text('86'), findsNWidgets(2));
-    expect(find.text('+6'), findsOneWidget);
-    expect(find.text('−3'), findsOneWidget);
-    expect(find.text('+0.1'), findsOneWidget);
-    expect(find.text('+9'), findsOneWidget);
+    expect(find.text('HRV'), findsOneWidget);
+    expect(find.text('Skin temp'), findsOneWidget);
+    expect(find.text('Resting HR'), findsOneWidget);
+    expect(find.text('Breathing'), findsOneWidget);
+    expect(find.text('Sleep HRV 62 ms · RHR 66'), findsOneWidget);
     expect(find.text('Baseline 71'), findsOneWidget);
     expect(find.text('Today 78'), findsOneWidget);
     expect(find.text('26 nights scored.'), findsOneWidget);
-    expect(find.text('STRAP READINESS'), findsOneWidget);
-    expect(find.text('Your strap worked this out itself.'), findsOneWidget);
-    expect(find.text('Skin temp'), findsOneWidget);
-    expect(find.text('Breathing'), findsOneWidget);
-    expect(find.text('Sleep HRV 62 ms · RHR 66'), findsOneWidget);
+    expect(find.text('HRV low'), findsNothing);
   });
 
-  testWidgets('scored: HRV balance and skin temp rows with the delta in °C', (
-    tester,
-  ) async {
+  testWidgets('one part holding back draws its chip only', (tester) async {
     final controller = put(
       () => _day(
-        contributors: const [
-          ReadinessContributor(name: 'hrv', value: 52, delta: 6),
-          ReadinessContributor(
-            name: 'hrv_balance',
-            value: 4.108215,
-            delta: 0.009697,
-            effect: ContributorEffect.normal,
-          ),
-          ReadinessContributor(name: 'sleeping_hr', value: 54, delta: -3),
-          ReadinessContributor(name: 'resp_rate', value: 14.2, delta: 0.1),
-          ReadinessContributor(
-            name: 'skin_temp',
-            value: 34.1817,
-            delta: 0.10375,
-            effect: ContributorEffect.normal,
-          ),
-          ReadinessContributor(name: 'sleep', value: 86, delta: 9),
-        ],
+        readiness: 58,
+        band: ReadinessBand.low,
+        verdict: Verdict.rest,
+        strap: _oneHeldBack,
       ),
     );
     await controller.load();
     await show(tester);
 
-    expect(find.text('HRV balance'), findsOneWidget);
-    expect(find.text('60.8 ms'), findsOneWidget);
-    expect(find.text('+0.6'), findsOneWidget);
-    // The strap card also has a Skin temp row.
-    expect(find.text('Skin temp'), findsNWidgets(2));
-    expect(find.text('34.2 °C'), findsOneWidget);
-    expect(find.text('+0.1 °C'), findsOneWidget);
-  });
-
-  testWidgets('low: the fighting note and one chip per held-back contributor', (
-    tester,
-  ) async {
-    when(
-      () => notes.fetchDay(any()),
-    ).thenAnswer((_) async => recoveryNotes(recoveryLowNote));
-    final controller = put(_lowDay);
-    await controller.load();
-    await show(tester);
-
-    expect(find.text('38'), findsOneWidget);
     expect(find.text('Rest'), findsOneWidget);
-    expect(find.text('body is fighting'), findsOneWidget);
-    expect(find.text('Baseline 71'), findsOneWidget);
-    expect(find.text('Today 38'), findsOneWidget);
     expect(find.text('HRV low'), findsOneWidget);
-    expect(find.text('RHR high'), findsOneWidget);
-    expect(find.text('Breath high'), findsOneWidget);
-    expect(find.text('Temp high'), findsOneWidget);
-    expect(find.text('Sleep short'), findsOneWidget);
+    expect(find.text('RHR high'), findsNothing);
+    expect(find.text('somethingNew'), findsNothing);
   });
 
-  testWidgets('calibrating: the learning word and the night dots', (
+  testWidgets('no score: says so, keeps the readings and a resync', (
     tester,
   ) async {
-    final controller = put(
-      () => _day(
-        readiness: null,
-        band: null,
-        verdict: null,
-        readinessStatus: ReadinessStatus.calibrating,
-        baselineNights: 6,
-        baseline: null,
-        hrv: 48,
-        restingHr: 56,
-        respRate: 14.8,
-        sleepMins: 432,
-      ),
-    );
+    final controller = put(_noScore);
     await controller.load();
     await show(tester);
 
-    expect(find.text('Learning'), findsOneWidget);
-    expect(find.text('learning you'), findsOneWidget);
-    expect(find.text('BASELINE'), findsOneWidget);
-    expect(find.text('6 of 14'), findsOneWidget);
+    expect(find.text('No score'), findsOneWidget);
+    expect(
+      find.text('Your strap has no score for this night.'),
+      findsOneWidget,
+    );
     expect(find.text('RAW SIGNALS'), findsOneWidget);
-    expect(find.text('CONTRIBUTORS'), findsNothing);
     expect(find.text('48 ms'), findsOneWidget);
     expect(find.text('56 bpm'), findsOneWidget);
     expect(find.text('7h 12m'), findsOneWidget);
-    expect(find.text('Not enough nights yet.'), findsOneWidget);
-    expect(find.text('Calibrating · 6 of 14 nights.'), findsOneWidget);
-    expect(find.text('STRAP READINESS'), findsOneWidget);
-  });
-
-  testWidgets('no baseline: the word, the raw signals and the reason', (
-    tester,
-  ) async {
-    final controller = put(
-      () => _day(
-        readiness: null,
-        band: null,
-        verdict: null,
-        readinessStatus: ReadinessStatus.noBaseline,
-        baseline: null,
-        hrv: 44,
-        restingHr: 58,
-        respRate: 15,
-        sleepMins: 424,
-      ),
-    );
-    await controller.load();
-    await show(tester);
-
-    expect(find.text('No baseline'), findsOneWidget);
-    expect(find.text('no baseline to compare'), findsOneWidget);
-    expect(find.text('No HRV nights yet.'), findsOneWidget);
-    expect(find.text('No usable HRV baseline yet.'), findsOneWidget);
-    expect(find.text('7h 04m'), findsOneWidget);
-  });
-
-  testWidgets('no HRV: the em dash, the standing baseline and a resync', (
-    tester,
-  ) async {
-    final controller = put(
-      () => _day(
-        readiness: null,
-        band: null,
-        verdict: null,
-        readinessStatus: ReadinessStatus.noData,
-        baseline: const RecoveryBaseline(average: 71, nightsScored: 30),
-        hrv: null,
-        restingHr: 54,
-        respRate: 14.2,
-        sleepMins: null,
-        sleepScore: 86,
-        strap: null,
-      ),
-    );
-    await controller.load();
-    await show(tester);
-
-    expect(find.text('No HRV'), findsOneWidget);
-    expect(find.text('check the strap fit'), findsOneWidget);
-    expect(find.text('—'), findsOneWidget);
-    expect(find.text('30 nights'), findsOneWidget);
-    expect(find.text('Today —'), findsOneWidget);
-    expect(find.text('No overnight HRV this night.'), findsOneWidget);
+    expect(find.text('Baseline 71'), findsOneWidget);
     expect(find.text('Sync again'), findsOneWidget);
+    expect(find.byType(StrapPartsCard), findsNothing);
+    expect(find.text('Push'), findsNothing);
+  });
+
+  testWidgets('no score and no baseline draws no baseline card', (
+    tester,
+  ) async {
+    final controller = put(
+      () => _noScore(
+        baseline: const RecoveryBaseline(average: null, nightsScored: 0),
+      ),
+    );
+    await controller.load();
+    await show(tester);
+
+    expect(find.text('30-DAY BASELINE'), findsNothing);
+  });
+
+  for (final mode in TdMode.values) {
+    for (final (name, day) in [
+      ('scored', () => _day(strap: _oneHeldBack, readiness: 58)),
+      ('no score', _noScore),
+    ]) {
+      testWidgets('${mode.name}: $name fits 360 dp at 2x text', (
+        tester,
+      ) async {
+        final controller = put(day);
+        await controller.load();
+        await show(
+          tester,
+          mode: mode,
+          size: const Size(360, 3200),
+          textScale: 2,
+        );
+
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+
+  testWidgets('a score without readings still shows', (tester) async {
+    final controller = put(() => _day(readinessStatus: null));
+    await controller.load();
+    await show(tester);
+
+    expect(find.text('78'), findsOneWidget);
+    expect(find.text('Nothing stored'), findsNothing);
   });
 
   testWidgets('nothing stored: the empty card takes over the page', (
     tester,
   ) async {
-    final controller = put(
-      () => _day(readinessStatus: null, baseline: null, strap: null),
-    );
+    final controller = put(_nothing);
     await controller.load();
     await show(tester);
 
@@ -408,35 +338,13 @@ void main() {
     expect(find.text('RECOVERY'), findsOneWidget);
   });
 
-  testWidgets('a day without a strap reading has no strap card', (
-    tester,
-  ) async {
-    final controller = put(() => _day(strap: null));
-    await controller.load();
-    await show(tester);
-
-    expect(find.byType(StrapReadinessCard), findsNothing);
-  });
-
-  testWidgets('the strap card is left off when the page asks for it', (
-    tester,
-  ) async {
-    final controller = put(_day);
-    await controller.load();
-    await show(tester, showStrap: false);
-
-    expect(find.byType(StrapReadinessCard), findsNothing);
-  });
-
   testWidgets('Sync now syncs the strap and says why it failed', (
     tester,
   ) async {
     when(
       () => sync.manualSync(),
     ).thenAnswer((_) async => const SyncFailed('Strap not found'));
-    final controller = put(
-      () => _day(readinessStatus: null, baseline: null, strap: null),
-    );
+    final controller = put(_nothing);
     await controller.load();
     await show(tester);
 
