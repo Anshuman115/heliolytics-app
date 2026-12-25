@@ -10,6 +10,9 @@ class SyncRunsMock extends Mock implements SyncOrchestratorService {
   final Rx<SyncRunSnapshot> run = Rx(const SyncRunSnapshot());
 
   @override
+  final Rxn<DateTime> lastSyncDone = Rxn<DateTime>();
+
+  @override
   final onStart = InternalFinalCallback<void>(callback: () {});
 
   @override

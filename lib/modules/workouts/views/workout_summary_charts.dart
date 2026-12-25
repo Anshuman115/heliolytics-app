@@ -8,18 +8,33 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/data/models/hr_detail.dart';
 import 'package:heliolytics/modules/workouts/views/workout_summary_copy.dart';
 
-/// The heart-rate drop line: a falling trace, the minute mark and the dot.
+/// The heart rate from [reach] before [end] to [reach] after it, with the end
+/// marked in the middle.
 class WorkoutDropChart extends StatelessWidget {
-  const WorkoutDropChart({super.key});
+  const WorkoutDropChart({
+    super.key,
+    required this.trace,
+    required this.end,
+    required this.reach,
+  });
+
+  /// The readings in time order; never empty.
+  final List<HrPoint> trace;
+  final DateTime end;
+  final Duration reach;
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
       height: TdSize.sp40,
       child: CustomPaint(
-        painter: _DropPainter(
+        painter: WorkoutDropPainter(
+          trace: trace,
+          end: end,
+          reach: reach,
           line: context.td.acx,
           mark: context.td.line,
           dot: context.td.ac,
@@ -29,16 +44,43 @@ class WorkoutDropChart extends StatelessWidget {
   }
 }
 
-class _DropPainter extends CustomPainter {
-  const _DropPainter({
+class WorkoutDropPainter extends CustomPainter {
+  const WorkoutDropPainter({
+    required this.trace,
+    required this.end,
+    required this.reach,
     required this.line,
     required this.mark,
     required this.dot,
   });
 
+  final List<HrPoint> trace;
+  final DateTime end;
+  final Duration reach;
   final Color line;
   final Color mark;
   final Color dot;
+
+  /// Where each reading of [trace] sits on a canvas of [size].
+  List<Offset> points(Size size) {
+    final low = trace.map((point) => point.bpm).reduce(math.min);
+    final spread = trace.map((point) => point.bpm).reduce(math.max) - low;
+    const inset = TdSize.sp5;
+    final height = size.height - inset * 2;
+    return [
+      for (final point in trace)
+        Offset(
+          size.width /
+              2 *
+              (1 +
+                  point.sampledAt.difference(end).inMilliseconds /
+                      reach.inMilliseconds),
+          spread == 0
+              ? size.height / 2
+              : inset + height * (1 - (point.bpm - low) / spread),
+        ),
+    ];
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -47,26 +89,13 @@ class _DropPainter extends CustomPainter {
       ..color = line
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.6
-      ..strokeCap = StrokeCap.round;
-    final path = Path()
-      ..moveTo(0, size.height * 0.3)
-      ..cubicTo(
-        size.width * 0.18,
-        size.height * 0.26,
-        size.width * 0.34,
-        size.height * 0.36,
-        mid,
-        size.height * 0.5,
-      )
-      ..cubicTo(
-        size.width * 0.68,
-        size.height * 0.68,
-        size.width * 0.84,
-        size.height * 0.78,
-        size.width,
-        size.height * 0.8,
-      );
-    canvas.drawPath(path, paint);
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final readings = points(size);
+    canvas.drawPath(Path()..addPolygon(readings, false), paint);
+    final atEnd = readings.reduce(
+      (a, b) => (b.dx - mid).abs() < (a.dx - mid).abs() ? b : a,
+    );
 
     final markPaint = Paint()
       ..color = mark
@@ -75,13 +104,9 @@ class _DropPainter extends CustomPainter {
       final end = (y + 2).clamp(0.0, size.height);
       canvas.drawLine(Offset(mid, y), Offset(mid, end), markPaint);
     }
+    canvas.drawCircle(atEnd, TdSize.sp5, Paint()..color = dot);
     canvas.drawCircle(
-      Offset(mid, size.height * 0.5),
-      TdSize.sp5,
-      Paint()..color = dot,
-    );
-    canvas.drawCircle(
-      Offset(mid, size.height * 0.5),
+      atEnd,
       TdSize.sp5,
       Paint()
         ..color = mark
@@ -91,7 +116,9 @@ class _DropPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_DropPainter oldDelegate) =>
+  bool shouldRepaint(WorkoutDropPainter oldDelegate) =>
+      oldDelegate.trace != trace ||
+      oldDelegate.end != end ||
       oldDelegate.line != line ||
       oldDelegate.mark != mark ||
       oldDelegate.dot != dot;
