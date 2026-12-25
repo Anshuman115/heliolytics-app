@@ -262,8 +262,12 @@ class WorkoutSummaryScene {
     ),
   );
 
-  static WorkoutSummaryScene noHeartRate() =>
-      WorkoutSummaryScene(WorkoutSummaryHarness(detail: openPencilNoHeartRate()));
+  static WorkoutSummaryScene noHeartRate() => WorkoutSummaryScene(
+    WorkoutSummaryHarness(
+      detail: openPencilNoHeartRate(),
+      syncedAt: openPencilNoHeartRate().startedAt,
+    ),
+  );
 
   static WorkoutSummaryScene manualNoHeartRate() => WorkoutSummaryScene(
     WorkoutSummaryHarness(detail: openPencilManualNoHeartRate()),

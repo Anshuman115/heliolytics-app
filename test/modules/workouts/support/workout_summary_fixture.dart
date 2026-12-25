@@ -8,6 +8,7 @@ import 'package:heliolytics/data/models/activity_detail.dart';
 import 'package:heliolytics/data/models/activity_route.dart';
 import 'package:heliolytics/data/models/activity_metric.dart';
 import 'package:heliolytics/data/models/day_notes.dart';
+import 'package:heliolytics/data/models/hr_detail.dart';
 import 'package:heliolytics/data/models/hr_sample.dart';
 import 'package:heliolytics/data/models/recovery_time.dart';
 import 'package:heliolytics/data/models/recovery_time_summary.dart';
@@ -48,6 +49,15 @@ class MockWorkoutSummarySeries extends Mock
 class MockWorkoutSummaryRecovery extends Mock
     with WorkoutSummaryServiceLifecycle
     implements RecoveryTimeSummaryService {}
+
+/// Readings five seconds apart that fall from [high] to [low] around [end].
+List<HrPoint> dropPoints(DateTime end, {int high = 152, int low = 128}) => [
+  for (var second = -60; second <= 60; second += 5)
+    HrPoint(
+      sampledAt: end.add(Duration(seconds: second)),
+      bpm: high - ((second + 60) * (high - low) / 120).round(),
+    ),
+];
 
 class MockWorkoutSummaryUploader extends Mock
     implements WorkoutSessionService {}
@@ -254,7 +264,11 @@ class WorkoutSummaryHarness {
     bool notSaved = true,
     this.uploadFails = false,
     this.servedId = workoutSummaryId,
+    DateTime? syncedAt,
+    this.dropTrace,
+    this.dropFail = false,
   }) : detail = detail ?? workoutSummaryDetail(),
+       syncedAt = Rxn<DateTime>(syncedAt),
        notes = notes ?? const {},
        samples = samples ?? const [],
        connectivity = connectivity ?? ConnectivityState() {
@@ -307,6 +321,29 @@ class WorkoutSummaryHarness {
       }
       return this.samples;
     });
+    when(
+      () => readSeries.fetchHrDetail(
+        any(),
+        detailFrom: any(named: 'detailFrom'),
+        detailTo: any(named: 'detailTo'),
+      ),
+    ).thenAnswer((invocation) async {
+      if (dropFail) {
+        throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/metrics/hr',
+        );
+      }
+      final from = invocation.namedArguments[#detailFrom] as DateTime;
+      final to = invocation.namedArguments[#detailTo] as DateTime;
+      return HrDetail(
+        secondBySecond: HrSecondBySecond(
+          from: from,
+          to: to,
+          points: dropTrace ?? dropPoints(this.detail.endedAt),
+        ),
+      );
+    });
     when(() => readRecovery.fetchDay(any())).thenAnswer((_) async {
       if (recoveryFail) {
         throw const ApiException(
@@ -331,6 +368,13 @@ class WorkoutSummaryHarness {
   bool notesFail;
   bool seriesFail;
   bool recoveryFail;
+
+  /// When the strap last synced.
+  final Rxn<DateTime> syncedAt;
+
+  /// The readings around the end; null serves [dropPoints].
+  final List<HrPoint>? dropTrace;
+  final bool dropFail;
 
   /// The window the recovery route serves; defaults to the detail's hours.
   final int? servedWindow;
@@ -386,6 +430,7 @@ class WorkoutSummaryHarness {
         recovery: readRecovery,
         connectivity: connectivity,
         hrZones: resolvedHrZones(),
+        syncedAt: syncedAt,
         now: workoutSummaryNow,
       );
 }

@@ -27,6 +27,7 @@ class WorkoutSummaryView extends GetView<WorkoutSummaryController> {
       // Reading the note here keeps the handwritten line tracked when the
       // day notes answer after the detail.
       final note = controller.note;
+      final showDrop = controller.showsHrDrop || controller.hrDropNeedsSync;
       // The sheets sit outside TdScreen's Scaffold: the Material gives their text the theme's style instead of the debug underline.
       final page = Material(
         type: MaterialType.transparency,
@@ -56,6 +57,7 @@ class WorkoutSummaryView extends GetView<WorkoutSummaryController> {
                       controller: controller,
                       state: state,
                       note: note,
+                      showDrop: showDrop,
                     ),
                 ],
               ),
