@@ -253,11 +253,6 @@ class AllMetricsController extends GetxController {
     ],
   };
 
-  /// Every row in OpenPencil's order.
-  static List<AllMetricId> get allRows => [
-    for (final group in AllMetricGroup.values) ...rowsOf(group),
-  ];
-
   /// True when every group is closed and the top action would reopen them.
   bool get allCollapsed => collapsed.length == AllMetricGroup.values.length;
 

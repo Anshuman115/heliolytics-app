@@ -171,8 +171,6 @@ class YourWeekController extends GetxController {
 
   int get recordedDays => week.value == null ? 0 : recordedDaysOf(week.value!);
 
-  int get goalDays => week.value == null ? 0 : goalDaysOf(week.value!);
-
   /// The days of a week that have a reading behind them.
   static int recordedDaysOf(WeekSummary summary) =>
       summary.days.where((day) => day.recorded).length;
@@ -182,14 +180,6 @@ class YourWeekController extends GetxController {
       summary.days.where((day) => day.goalMet ?? false).length;
 
   int get weekSteps => days.fold(0, (sum, day) => sum + (day.steps ?? 0));
-
-  int? get lastWeekSteps => week.value?.lastWeek?.steps;
-
-  /// This week's steps a day over last week's; null without last week's total.
-  double? get stepsRatio {
-    final shown = week.value;
-    return shown == null ? null : ratioOf(shown, asOf: todayKey);
-  }
 
   /// The signed percent change against last week, for the row's right side.
   int? get stepsChangePct {

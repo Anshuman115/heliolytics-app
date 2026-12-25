@@ -151,9 +151,6 @@ class StrapActionsController extends GetxController {
   /// The last battery reading on screen, live while the link has one.
   int? get batteryPercent => _band.batteryStatus.value?.level ?? battery.value;
 
-  /// True while the strap is charging.
-  bool get charging => _band.batteryStatus.value?.isCharging ?? false;
-
   /// How long ago the last sync finished.
   Duration? get sinceLastSync {
     final at = lastSyncAt.value;

@@ -61,9 +61,6 @@ class BackupStatus {
     return BackupOutcome.failed;
   }
 
-  /// True when the last run wrote its copy.
-  bool get backedUp => hasFolder && outcome == BackupOutcome.saved;
-
   /// True when the Data row counts as one of the hub's fixes: no folder, a
   /// failed run, or a status that could not be read.
   bool get needsFix =>

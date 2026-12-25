@@ -669,7 +669,6 @@ void main() {
 
       expect(controller.screenState, TrendsScreenState.tempDay);
       expect(controller.tempValueText, '+0.1');
-      expect(controller.tempAverageText, '+0.1');
       expect(controller.tempMinText, '-0.2');
       expect(controller.tempMaxText, '+0.4');
       expect(controller.tempPointsText, '412');
@@ -701,9 +700,6 @@ void main() {
       expect(controller.screenState, TrendsScreenState.tempWeek);
       expect(controller.tempRangeAverageText, '+0.2');
       expect(controller.tempRangeTodayText, '+0.2');
-      expect(controller.tempRangeGoodText, '4');
-      expect(controller.tempRangeFairText, '1');
-      expect(controller.tempRangeLowText, '1');
       expect(controller.bandCounts.good, 4);
       expect(controller.dots, hasLength(7));
       expect(controller.dots[1], TrendBand.fair);
@@ -720,9 +716,6 @@ void main() {
       await controller.selectPeriod(TrendPeriod.sixMonths);
       expect(controller.screenState, TrendsScreenState.tempSixMonths);
       expect(controller.tempRangeAverageText, '+0.5');
-      expect(controller.tempRangeGoodText, '15');
-      expect(controller.tempRangeFairText, '15');
-      expect(controller.tempRangeLowText, '0');
       expect(controller.bandCounts.good, 15);
       expect(controller.dots, hasLength(12));
       expect(controller.dots.first, TrendBand.good);
@@ -746,7 +739,6 @@ void main() {
       expect(controller.screenState, TrendsScreenState.loadDay);
       expect(controller.loadValueText, '12.4');
       expect(controller.loadDeltaText, '+2.6');
-      expect(controller.loadTodayText, '12.4');
       expect(controller.loadStepsText, '11,240');
       expect(controller.loadZones1to3Text, '2h 05m');
       expect(controller.loadZones4to5Text, '0h 18m');
@@ -775,9 +767,6 @@ void main() {
       expect(controller.screenState, TrendsScreenState.loadWeek);
       expect(controller.loadRangeAverageText, '10.6');
       expect(controller.loadRangeTodayText, '12.4');
-      expect(controller.loadRangeHardText, '2');
-      expect(controller.loadRangeSteadyText, '1');
-      expect(controller.loadRangeEasyText, '2');
       expect(controller.bandCounts.good, 2);
       expect(controller.dots, hasLength(7));
       expect(controller.dots.first, isNull);
@@ -848,9 +837,6 @@ void main() {
       expect(controller.screenState, TrendsScreenState.caloriesWeek);
       expect(controller.caloriesRangeAverageText, '434');
       expect(controller.caloriesRangeTodayText, '540');
-      expect(controller.caloriesRangeBigText, '4');
-      expect(controller.caloriesRangeMidText, '2');
-      expect(controller.caloriesRangeLowText, '1');
       expect(controller.bandCounts.good, 4);
       expect(controller.dots, hasLength(7));
       expect(controller.dots.first, TrendBand.low);
@@ -862,9 +848,6 @@ void main() {
 
       await controller.selectPeriod(TrendPeriod.sixMonths);
       expect(controller.screenState, TrendsScreenState.caloriesSixMonths);
-      expect(controller.caloriesRangeBigText, '15');
-      expect(controller.caloriesRangeMidText, '0');
-      expect(controller.caloriesRangeLowText, '165');
       expect(controller.dots, hasLength(12));
       expect(controller.dots.first, TrendBand.good);
       expect(controller.dots[1], TrendBand.low);
@@ -1046,9 +1029,6 @@ void main() {
       expect(controller.screenState, TrendsScreenState.sleepHrsWeek);
       expect(controller.sleepHrsRangeAverageText, '7.4');
       expect(controller.sleepHrsRangeTodayText, '7.8');
-      expect(controller.sleepHrsRangeGoodText, '2');
-      expect(controller.sleepHrsRangeFairText, '3');
-      expect(controller.sleepHrsRangeLowText, '1');
       expect(controller.bandCounts.good, 2);
       expect(controller.dots, hasLength(7));
       expect(controller.dots[5], isNull);
@@ -1112,7 +1092,6 @@ void main() {
       expect(controller.screenState, TrendsScreenState.inBedWeek);
       expect(controller.inBedRangeAverageText, '8.1');
       expect(controller.inBedRangeTodayText, '8.2');
-      expect(controller.inBedRangeGoodText, '5');
       expect(controller.dots, hasLength(7));
 
       await controller.selectPeriod(TrendPeriod.month);

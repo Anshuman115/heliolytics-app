@@ -60,7 +60,6 @@ void main() {
         find.text(DistanceCopy.captionFor(false, 'MON 30 NOV')),
         findsOneWidget,
       );
-      expect(find.text(DistanceCopy.caption), findsNothing);
       expect(
         find.text(HealthMetricsCopy.dayHeader('MON 30 NOV')),
         findsOneWidget,
@@ -167,7 +166,6 @@ void main() {
       await _pump(tester, DistanceFixture.loading(), mode: mode);
 
       expect(find.text(HealthMetricsCopy.statusSyncing), findsOneWidget);
-      expect(find.text(DistanceCopy.caption), findsNothing);
     });
 
     testWidgets('${mode.name}: yesterday labels itself with its date', (
@@ -186,7 +184,6 @@ void main() {
         find.text(DistanceCopy.captionFor(false, controller.dayLabel)),
         findsOneWidget,
       );
-      expect(find.text(DistanceCopy.caption), findsNothing);
     });
   }
 

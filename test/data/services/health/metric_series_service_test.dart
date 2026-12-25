@@ -569,10 +569,6 @@ void main() {
         expect(compare.metrics, ['hrv', 'sleepScore']);
         expect(compare.sharedDays, 2);
         expect(compare.movedTogetherDays, 1);
-        expect(compare.length, 2);
-        expect(compare.dayAt(0)?.state, CompareDayState.together);
-        expect(compare.dayAt(1)?.state, isNull);
-        expect(compare.dayAt(1)?.a, 51);
         expect(compare.link, isNull);
         expect(compare.movedTogetherShare, closeTo(0.5, 1e-9));
       },

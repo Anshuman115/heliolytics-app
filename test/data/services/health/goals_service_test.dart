@@ -49,7 +49,6 @@ void main() {
 
       expect(goals.steps, 8000);
       expect(goals.limit(GoalKind.steps).max, 30000);
-      expect(goals.isSet, isTrue);
     });
 
     for (final status in [404, 405]) {
@@ -227,7 +226,6 @@ void main() {
 
       final goals = await _service(dio).fetch();
 
-      expect(goals.isSet, isFalse);
       expect(goals.steps, isNull);
       expect(goals.suggested, isNull);
       expect(goals.limit(GoalKind.sleepMin).step, 15);

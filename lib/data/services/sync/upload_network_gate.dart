@@ -55,8 +55,6 @@ class UploadNetworkGate extends GetxService {
     _subscription = _changes.listen(_apply);
   }
 
-  /// True when the phone reported no connection at all at the last read.
-  bool get offline => _offline;
   bool _offline = false;
 
   void _apply(List<ConnectivityResult> results) {

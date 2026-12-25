@@ -75,7 +75,7 @@ class SleepGoalSheet extends StatelessWidget {
               onTryAgain: controller.load,
             )
           else if (state == SleepGoalState.needFromAge)
-            _NeedView(controller: controller, onCancel: onCancel)
+            _NeedView(controller: controller)
           else
             _WheelsView(
               controller: controller,
@@ -431,10 +431,9 @@ class _Banner extends StatelessWidget {
 
 /// The need-from-age view: the need, its source ladder and the two choices.
 class _NeedView extends StatelessWidget {
-  const _NeedView({required this.controller, required this.onCancel});
+  const _NeedView({required this.controller});
 
   final SleepGoalController controller;
-  final VoidCallback onCancel;
 
   @override
   Widget build(BuildContext context) => Obx(() => _content(context));

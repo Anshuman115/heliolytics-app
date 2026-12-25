@@ -26,9 +26,6 @@ class ImportResult {
   @JsonKey(defaultValue: 0)
   final int skipped;
 
-  /// True when the copy added nothing new.
-  bool get nothingNew => records == 0 && settings == 0;
-
   factory ImportResult.fromJson(Map<String, dynamic> json) =>
       _$ImportResultFromJson(json);
 

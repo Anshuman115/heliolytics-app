@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:get/get.dart';
-import 'package:intl/intl.dart';
 
 import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/day_key.dart';
@@ -40,8 +39,6 @@ class ContributorRow {
     this.effect,
     this.n,
     this.nights,
-    this.center,
-    this.sd,
     this.series7 = const [],
   });
 
@@ -61,9 +58,6 @@ class ContributorRow {
   /// The size of the rolling window on `hrv_balance`.
   final int? nights;
 
-  /// The baseline center and spread, in the value's own unit.
-  final double? center;
-  final double? sd;
 
   /// The seven nightly values the detail chart draws, oldest first.
   final List<double?> series7;
@@ -140,8 +134,6 @@ class RecoveryContributorsController extends GetxController {
     'skin_temp': 'temp',
   };
 
-  static final DateFormat _dayFormat = DateFormat('EEE d MMM');
-
   final DailyMetricsService _metrics;
   final YourNormalService _normal;
   final ConnectivityState _connectivity;
@@ -188,8 +180,6 @@ class RecoveryContributorsController extends GetxController {
           effect: component.effect,
           n: component.n,
           nights: component.nights,
-          center: component.center,
-          sd: component.sd,
           series7: name == deviationRow
               ? _deviationSeries()
               : component.series7 ?? const [],
@@ -269,16 +259,6 @@ class RecoveryContributorsController extends GetxController {
   /// The usual band's top edge for the open contributor.
   double? get detailHigh => detailSignal?.high;
 
-  /// Where the open contributor's value sits in its usual band, or null when
-  /// the value or the band is missing.
-  NormalZone? get detailZone {
-    final row = detailRow;
-    final signal = detailSignal;
-    final value = row?.value;
-    if (row == null || value == null || signal == null) return null;
-    return normalZone(value, signal);
-  }
-
   /// True when the open contributor is read as a deviation around zero.
   bool get detailIsDeviation => detailRow?.name == deviationRow;
 
@@ -310,15 +290,6 @@ class RecoveryContributorsController extends GetxController {
   String? get savedCopyClock {
     final saved = _connectivity.savedCopyAt.value;
     return saved == null ? null : formatWallClock(istWallClock(saved));
-  }
-
-  /// `Mon 30 Nov`, the selected day as the detail caption writes it.
-  String get dayLabel {
-    try {
-      return _dayFormat.format(dayKeyToDate(dayKey.value));
-    } on FormatException {
-      return dayKey.value;
-    }
   }
 
   @override

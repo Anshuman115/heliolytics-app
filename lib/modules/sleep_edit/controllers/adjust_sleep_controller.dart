@@ -203,9 +203,6 @@ class AdjustSleepController extends GetxController {
   /// The day the session belongs to, for the page's date line.
   String? get dayKey => times.value?.dayKey;
 
-  /// The score of the session as the server last sent it.
-  int? get score => times.value?.score;
-
   /// The server's hand note for the nap frame, or null when it has none.
   String? get note => dayNotes.value?.text(noteSlot);
 

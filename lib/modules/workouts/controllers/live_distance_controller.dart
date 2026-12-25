@@ -276,11 +276,6 @@ class LiveDistanceController extends GetxController {
   /// measured plus the steps since.
   int? get distanceM => _recorder.distanceFor(steps: usesSteps);
 
-  double? get distanceKm {
-    final metres = distanceM;
-    return metres == null ? null : metres / 1000;
-  }
-
   bool get distanceApproximate => usesSteps;
 
   /// The pace the frame draws: steps while GPS is weak or absent.

@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/data/models/activity_metric.dart';
-import 'package:heliolytics/data/models/user_profile.dart';
 import 'package:heliolytics/core/utils/formatters.dart';
 import 'package:heliolytics/core/day_key.dart';
 
@@ -19,25 +18,11 @@ void main() {
       final deviceInstant = DateTime.parse('2026-10-20T19:00:00+09:00');
       expect(formatChartTime(deviceInstant), '15:30');
     });
-
-    test('a workout span is shown in IST, not device time', () {
-      final label = formatWorkoutTime(DateTime.utc(2026, 10, 20, 0, 0));
-      expect(label, contains('Oct 20'));
-      expect(label, contains('5:30'));
-    });
   });
 
   group('date-only values never shift', () {
-    test('a day key label keeps its calendar date', () {
-      expect(formatSleepComparisonDay('1990-05-04'), 'Fri, May 4');
-    });
-
     test('a birth date survives a parse and format round trip', () {
       expect(dayKeyFor(dayKeyToDate('1990-05-04')), '1990-05-04');
-    });
-
-    test('a future birth date is rejected', () {
-      expect(birthDateError('2999-01-01'), isNotNull);
     });
   });
 

@@ -64,7 +64,6 @@ class EditTodayFixture {
 
     final controller = EditTodayController(
       storage: storage,
-      dayKey: editTodayDayKey,
     );
     _controller = controller;
     return controller;
@@ -101,7 +100,6 @@ class EditTodayScreen {
     storage = today.layout;
     final edit = EditTodayController(
       storage: editStorage ?? storage,
-      dayKey: dayKey,
     );
     Get.put<EditTodayController>(edit);
     setup?.call(edit);

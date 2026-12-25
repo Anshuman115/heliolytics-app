@@ -111,9 +111,6 @@ class SleepScoreController extends GetxController {
 
   SleepScoreFactor? factor(String key) => score.value?.factor(key);
 
-  /// The rating the server gave [key]; null when the factor is absent.
-  SleepFactorRating? ratingOf(String key) => factor(key)?.rating;
-
   /// The factor the detail view shows, or null when none is open.
   SleepScoreFactor? get detailFactor {
     final key = detailKey.value;

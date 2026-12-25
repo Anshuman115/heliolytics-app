@@ -83,9 +83,6 @@ class DeletedSleepList {
   @JsonKey(required: true, disallowNullValue: true)
   final List<DeletedSleep> items;
 
-  /// True when nothing is waiting to be restored.
-  bool get isEmpty => count == 0;
-
   factory DeletedSleepList.fromJson(Map<String, dynamic> json) =>
       _$DeletedSleepListFromJson(json);
 

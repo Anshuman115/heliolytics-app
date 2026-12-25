@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:get/get.dart';
-import 'package:intl/intl.dart';
 
 import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/day_key.dart';
@@ -32,8 +31,6 @@ class NightVitalsController extends GetxController {
 
   /// The hand note slot for this row.
   static const String noteSlot = 'health-metrics.night-vitals';
-
-  static final DateFormat _dayFormat = DateFormat('EEE d MMM');
 
   final SleepService _sleep;
   final NotesService _notes;
@@ -119,15 +116,6 @@ class NightVitalsController extends GetxController {
   String? get savedCopyClock {
     final saved = _connectivity.savedCopyAt.value;
     return saved == null ? null : formatWallClock(istWallClock(saved));
-  }
-
-  /// `Mon 30 Nov`, the selected day as the caption writes it.
-  String get dayLabel {
-    try {
-      return _dayFormat.format(dayKeyToDate(dayKey.value));
-    } on FormatException {
-      return dayKey.value;
-    }
   }
 
   @override

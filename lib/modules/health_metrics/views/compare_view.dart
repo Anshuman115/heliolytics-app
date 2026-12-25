@@ -167,7 +167,12 @@ class CompareView extends GetView<CompareController> {
             ),
           ),
           _dots(state),
-          HealthMetricsNote(text: controller.note),
+          HealthMetricsNote(
+            text: CompareCopy.noOverlapNote(
+              controller.metricA.value,
+              controller.metricB.value,
+            ),
+          ),
         ];
       case ComparePageState.overlaid:
         return [
@@ -179,7 +184,9 @@ class CompareView extends GetView<CompareController> {
             secondLegend: CompareCopy.legendName(controller.metricB.value),
           ),
           _dots(state),
-          HealthMetricsNote(text: controller.note),
+          HealthMetricsNote(
+            text: CompareCopy.togetherNote(controller.movedTogetherShare),
+          ),
         ];
     }
   }

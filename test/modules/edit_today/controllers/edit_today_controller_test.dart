@@ -131,7 +131,6 @@ void main() {
 
     expect(saved, isFalse);
     expect(controller.pageState, EditTodayPageState.saveFailed);
-    expect(controller.hasSaveError, isTrue);
     expect(fixture.savedLayout.pinned, isEmpty);
   });
 

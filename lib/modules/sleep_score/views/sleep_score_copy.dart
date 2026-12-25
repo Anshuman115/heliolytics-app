@@ -26,7 +26,6 @@ abstract final class SleepScoreCopy {
   static const String delete = 'Delete';
   static const String awakeAfterSleep = 'awake after falling asleep';
   static const String awakeAfterSleepCaption = 'AWAKE AFTER SLEEP';
-  static const String minutes = 'm';
   static const String hourAxisStart = '0h';
   static const String hourAxisEnd = '9h';
   static const String minuteAxisStart = '0m';

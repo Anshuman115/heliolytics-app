@@ -1,7 +1,6 @@
 import 'dart:isolate';
 import 'dart:ui';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -336,5 +335,3 @@ Future<void> workoutGlanceBackgroundResponse(
   await LocalWorkoutGlance._savePending(action);
 }
 
-/// True on platforms where the ongoing glance is drawn.
-bool get glanceSupported => defaultTargetPlatform == TargetPlatform.android;

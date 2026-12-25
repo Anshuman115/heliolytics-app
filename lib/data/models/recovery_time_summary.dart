@@ -51,9 +51,6 @@ class RecoveryWorkout {
     if (left <= Duration.zero) return null;
     return (left.inMinutes / 60).ceil();
   }
-
-  /// True when the window is closed at [now], which the row draws as Done.
-  bool doneAt(DateTime now) => !readyAt.isAfter(now);
 }
 
 /// `GET /api/recovery-time` plus the workouts of its day, for the Time to
@@ -97,10 +94,6 @@ class RecoveryTimeSummary {
 
   /// True when a workout sets a recovery value.
   bool get hasWorkout => recovery.workoutId != null || recovery.readyAt != null;
-
-  /// The instant the window closes: the ready time, which is the close time
-  /// once the recovery is done.
-  DateTime? get windowEnd => readyAt;
 
   /// The window's length in hours: the served length, or the source workout's
   /// recovery hours when the server leaves it out.

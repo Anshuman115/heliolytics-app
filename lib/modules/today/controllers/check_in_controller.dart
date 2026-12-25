@@ -54,9 +54,6 @@ class CheckInController extends GetxController {
   final CheckInPendingStorage _pending;
   final DateTime Function() _now;
 
-  /// The day the card answers for.
-  String get dayKey => _dayKey;
-
   final Rxn<CheckIn> checkIn = Rxn<CheckIn>();
 
   /// The answer under the finger: the newest choice.

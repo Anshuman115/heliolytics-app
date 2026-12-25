@@ -231,9 +231,6 @@ class SportChooserController extends GetxController {
     return id == null ? null : sportById(id);
   }
 
-  /// The sport the bottom button acts on.
-  Sport? get ctaSport => selected.value;
-
   /// The sport a start begins with: the chosen one, or free training.
   Sport get startSport => selected.value ?? sportById('free_training')!;
 

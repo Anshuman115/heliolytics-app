@@ -326,8 +326,6 @@ class BodyController extends GetxController {
 
   int? get _dayRestingHr => day.value?.restingHr?.round();
 
-  HrReading? get latestReading => detail.value?.latest;
-
   /// The day's minute samples, oldest first.
   List<HeartRateSample> get minuteSamples =>
       detail.value?.minuteSamples ?? const <HeartRateSample>[];
@@ -427,9 +425,6 @@ class BodyController extends GetxController {
     }
     return count == 0 ? null : sum / count;
   }
-
-  /// True once the baseline card has nights to show.
-  bool get hasOvernightBaseline => overnightNights > 0;
 
   /// `Mon 30 Nov`.
   String get title {

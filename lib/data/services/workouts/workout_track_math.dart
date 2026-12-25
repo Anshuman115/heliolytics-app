@@ -89,9 +89,6 @@ class WorkoutTrackEngine {
   /// True until a fix has arrived.
   bool get findingGps => _finding;
 
-  /// The newest fix's accuracy in whole metres, or null before a fix.
-  int? get accuracyM => _accuracyM;
-
   /// True when the newest fix is weaker than [WorkoutTrackMath.weakAccuracyM].
   bool get weakFix {
     final accuracy = _accuracyM;
@@ -100,9 +97,6 @@ class WorkoutTrackEngine {
 
   /// The accumulated route distance in whole metres.
   int get distanceM => _distanceM.round();
-
-  /// When movement was last seen.
-  DateTime? get stillSince => _stillSince;
 
   /// Rebuilds the engine from a stored workout so tracking continues where it
   /// stopped.
@@ -324,8 +318,6 @@ class WorkoutStepCounter {
   int? _baseline;
   int _offset = 0;
   int _steps = 0;
-
-  int get steps => _steps;
 
   /// Reloads the steps already recorded for a restored workout.
   void restore(int steps) {

@@ -9,15 +9,6 @@ abstract final class Routes {
   /// A route's record id, e.g. the sleep session the Sleep times page trims.
   static const idParam = 'id';
 
-  /// Optional query parameter of /trends naming the metric, e.g.
-  /// /trends?metric=spo2. The Trends controller maps the old health page ids
-  /// to a TrendsMetric and treats an unmapped id as unknown.
-  static const trendsMetricParam = 'metric';
-
-  /// Optional query parameter of /trends naming the day the frame ends on,
-  /// e.g. /trends?metric=hrv&day=2026-11-30.
-  static const trendsDayParam = 'day';
-
   static const home = '/';
   static const auth = '/auth';
   static const intro = '/intro';

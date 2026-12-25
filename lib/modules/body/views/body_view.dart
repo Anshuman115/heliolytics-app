@@ -94,7 +94,6 @@ class BodyView extends GetView<BodyController> {
       if (state == BodyPageState.spotReadings ||
           state == BodyPageState.noSpotReadings)
         BodySpotCard(
-          controller: controller,
           readings: controller.spotReadings ?? const [],
         ),
       if (state == BodyPageState.baseline)

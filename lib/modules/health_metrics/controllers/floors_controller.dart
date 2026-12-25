@@ -28,12 +28,10 @@ enum FloorsBarTone { past, peak, current }
 /// weight it carries.
 class FloorsBar {
   const FloorsBar({
-    required this.hour,
     required this.height,
     required this.tone,
   });
 
-  final int hour;
   final double height;
   final FloorsBarTone tone;
 }
@@ -183,7 +181,6 @@ class FloorsController extends GetxController {
     return [
       for (var hour = 0; hour < 24; hour++)
         FloorsBar(
-          hour: hour,
           height: math.min(
             chartHeight,
             math.max(zeroBarHeight, (values[hour] ?? 0) / scale * chartHeight),

@@ -12,16 +12,11 @@ class UserProfile {
 
   static const String male = 'male';
   static const String female = 'female';
-  static const sexFieldLabel = 'Sex for the training-load formula';
   static const sexOptions = [
     (label: 'Not set', value: null),
     (label: 'Male', value: male),
     (label: 'Female', value: female),
   ];
-
-  static String sexLabel(String? value) =>
-      sexOptions.firstWhere((option) => option.value == value,
-        orElse: () => sexOptions.first).label;
 
   final String? name;
 
@@ -124,11 +119,3 @@ ProfileFieldIssue? weightIssue(String raw) {
   return null;
 }
 
-String? birthDateError(String raw) => switch (birthDateIssue(raw)) {
-  null => null,
-  ProfileFieldIssue.birthDateFormat => 'Enter the date as YYYY-MM-DD.',
-  ProfileFieldIssue.birthDateBefore1900 => 'Enter a date after 1900-01-01.',
-  ProfileFieldIssue.birthDateFuture =>
-    'The birth date cannot be in the future.',
-  _ => null,
-};

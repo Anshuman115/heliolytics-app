@@ -61,7 +61,6 @@ void main() {
       expect(controller.sessionState, WorkoutSessionState.recording);
       expect(controller.elapsedSec, 1476);
       expect(controller.distanceM, 4320);
-      expect(controller.distanceKm, 4.32);
       expect(controller.paceSecPerKm, 342);
       expect(controller.averagePaceSecPerKm, 341);
       expect(controller.steps, 3020);

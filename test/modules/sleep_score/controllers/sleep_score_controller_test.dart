@@ -140,10 +140,6 @@ void main() {
     expect(controller.factors, hasLength(2));
     expect(controller.factor('asleep')!.value, 466);
     expect(controller.factor('asleep')!.need, 450);
-    expect(
-      controller.ratingOf('awakeAfterOnset'),
-      SleepFactorRating.holdingBackALittle,
-    );
     expect(controller.awakeThresholds!.holdingBackMaxMin, 45);
     expect(controller.note, 'all night, all right');
     expect(controller.wakeTimes, hasLength(4));

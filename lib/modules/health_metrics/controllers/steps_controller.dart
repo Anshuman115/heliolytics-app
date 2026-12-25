@@ -59,12 +59,10 @@ enum StepsBarTone { past, peak, current, future }
 /// weight it carries.
 class StepsBar {
   const StepsBar({
-    required this.hour,
     required this.height,
     required this.tone,
   });
 
-  final int hour;
   final double height;
   final StepsBarTone tone;
 }
@@ -336,20 +334,14 @@ class StepsController extends GetxController {
     return [
       for (var hour = 0; hour < 24; hour++)
         if (hour >= values.length || hour > last)
-          StepsBar(
-            hour: hour,
-            height: futureBarHeight,
-            tone: StepsBarTone.future,
-          )
+          const StepsBar(height: futureBarHeight, tone: StepsBarTone.future)
         else if (values[hour] == 0)
           StepsBar(
-            hour: hour,
             height: zeroBarHeight,
             tone: hour == last ? StepsBarTone.current : StepsBarTone.past,
           )
         else
           StepsBar(
-            hour: hour,
             height: math.min(
               chartHeight,
               math.max(zeroBarHeight, values[hour] / peakSteps * chartHeight),

@@ -430,7 +430,6 @@ class _BandCard extends StatelessWidget {
     final colors = context.td;
     final reading = state == StrapHrAlertsPageState.reading;
     final failed = state == StrapHrAlertsPageState.readFailed;
-    final offline = state == StrapHrAlertsPageState.strapOffline;
     final low = controller.low;
     final high = controller.high;
     final hasBand =
@@ -484,7 +483,6 @@ class _BandCard extends StatelessWidget {
               low: low,
               high: high,
               showBand: hasBand,
-              offline: offline,
             ),
           if (!reading && !failed)
             Row(
@@ -523,7 +521,6 @@ class _BandTrack extends StatelessWidget {
     required this.low,
     required this.high,
     required this.showBand,
-    required this.offline,
   });
 
   final int min;
@@ -531,7 +528,6 @@ class _BandTrack extends StatelessWidget {
   final int low;
   final int high;
   final bool showBand;
-  final bool offline;
 
   double _x(int value) {
     final span = (max - min).toDouble();

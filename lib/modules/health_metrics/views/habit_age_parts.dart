@@ -131,7 +131,6 @@ class HabitAgeEstimate extends StatelessWidget {
                 ),
               if (week.chronologicalAge case final realAge?)
                 HabitAgeAgeScale(
-                  age: age,
                   low: low,
                   high: high,
                   realAge: realAge,
@@ -333,12 +332,10 @@ class HabitAgeAgeScale extends StatelessWidget {
   const HabitAgeAgeScale({
     super.key,
     required this.realAge,
-    this.age,
     this.low,
     this.high,
   });
 
-  final int? age;
   final int? low;
   final int? high;
   final int realAge;

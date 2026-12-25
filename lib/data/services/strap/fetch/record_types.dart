@@ -89,11 +89,6 @@ String channelJobPartName(int endpoint, int job) =>
     'ch${endpoint.toRadixString(16).padLeft(4, '0').toUpperCase()}_'
     '${job.toRadixString(16).padLeft(2, '0').toUpperCase()}';
 
-/// Shape of a [channelJobPartName] as the server keys its coverage row.
-final RegExp channelJobPartPattern = RegExp(
-  r'^ch[0-9A-Fa-f]{4}_[0-9A-Fa-f]{2}$',
-);
-
 /// Every channel job a production sync runs, by part name; the plan reads a
 /// cursor for each.
 const List<String> channelJobParts = [...readinessParts, paiChannelJobPart];

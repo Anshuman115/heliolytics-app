@@ -1392,9 +1392,6 @@ class TrendsController extends GetxController {
 
   String get tempValueText => _signedDecimal(tempDay.value?.minute.value, 1);
 
-  String get tempAverageText =>
-      _signedDecimal(tempDay.value?.minute.average, 1);
-
   String get tempMinText => _signedDecimal(tempDay.value?.minute.min, 1);
 
   String get tempMaxText => _signedDecimal(tempDay.value?.minute.max, 1);
@@ -1414,19 +1411,11 @@ class TrendsController extends GetxController {
 
   String get tempRangeTodayText => _signedDecimal(tempTrend.value?.today, 1);
 
-  String get tempRangeGoodText => _bandCountText(tempTrend.value, 0);
-
-  String get tempRangeFairText => _bandCountText(tempTrend.value, 1);
-
-  String get tempRangeLowText => _bandCountText(tempTrend.value, 2);
-
   // Load day and range.
 
   String get loadValueText => _fixed(loadDay.value?.metric.value, 1);
 
   String get loadDeltaText => _signedDecimal(loadDay.value?.metric.delta, 1);
-
-  String get loadTodayText => _fixed(loadDay.value?.metric.value, 1);
 
   String get loadStepsText {
     final steps = loadDay.value?.steps;
@@ -1442,12 +1431,6 @@ class TrendsController extends GetxController {
   String get loadRangeAverageText => _fixed(loadTrend.value?.average, 1);
 
   String get loadRangeTodayText => _fixed(loadTrend.value?.today, 1);
-
-  String get loadRangeHardText => _bandCountText(loadTrend.value, 0);
-
-  String get loadRangeSteadyText => _bandCountText(loadTrend.value, 1);
-
-  String get loadRangeEasyText => _bandCountText(loadTrend.value, 2);
 
   // Calories day and range.
 
@@ -1472,12 +1455,6 @@ class TrendsController extends GetxController {
       _kcalText(caloriesTrend.value?.average);
 
   String get caloriesRangeTodayText => _kcalText(caloriesTrend.value?.today);
-
-  String get caloriesRangeBigText => _bandCountText(caloriesTrend.value, 0);
-
-  String get caloriesRangeMidText => _bandCountText(caloriesTrend.value, 1);
-
-  String get caloriesRangeLowText => _bandCountText(caloriesTrend.value, 2);
 
   // Avg HR day.
 
@@ -1546,12 +1523,6 @@ class TrendsController extends GetxController {
 
   String get sleepHrsRangeTodayText => _hoursText(sleepHrsTrend.value?.today);
 
-  String get sleepHrsRangeGoodText => _bandCountText(sleepHrsTrend.value, 0);
-
-  String get sleepHrsRangeFairText => _bandCountText(sleepHrsTrend.value, 1);
-
-  String get sleepHrsRangeLowText => _bandCountText(sleepHrsTrend.value, 2);
-
   // In bed day and range.
 
   String get inBedValueText => _hoursText(inBedDay.value?.metric.value);
@@ -1568,12 +1539,6 @@ class TrendsController extends GetxController {
   String get inBedRangeAverageText => _hoursText(inBedTrend.value?.average);
 
   String get inBedRangeTodayText => _hoursText(inBedTrend.value?.today);
-
-  String get inBedRangeGoodText => _bandCountText(inBedTrend.value, 0);
-
-  String get inBedRangeFairText => _bandCountText(inBedTrend.value, 1);
-
-  String get inBedRangeLowText => _bandCountText(inBedTrend.value, 2);
 
   // Banded counts and dots.
 
@@ -1671,17 +1636,6 @@ class TrendsController extends GetxController {
   String _pointsText(MetricDaySummary? day) {
     if (day == null) return '—';
     return formatStepCount(day.points);
-  }
-
-  String _bandCountText(MetricTrendSummary? trend, int index) {
-    if (trend == null) return '—';
-    final counts = bandCounts;
-    final value = switch (index) {
-      0 => counts.good,
-      1 => counts.fair,
-      _ => counts.low,
-    };
-    return value.toString();
   }
 
   String _intText(int? value) => value?.toString() ?? '—';

@@ -65,13 +65,7 @@ void main() {
 
     expect(controller.pageState, DeleteSleepState.confirm);
     expect(controller.title, 'Mon 30 Nov');
-    expect(controller.score, 86);
     expect(controller.sleptMins, 466);
-    expect(controller.efficiencyPct, 95);
-    expect(controller.scoreDelta, 9);
-    expect(controller.inBedMins, 491);
-    expect(controller.wakeEvents, 2);
-    expect(controller.naps, 0);
     expect(controller.startedAt, DateTime.utc(2026, 11, 30, 17, 28));
     expect(controller.endedAt, DateTime.utc(2026, 12, 1, 1, 14));
   });
@@ -155,7 +149,6 @@ void main() {
 
     expect(controller.nightDeleted.value, isFalse);
     expect(controller.pageState, DeleteSleepState.confirm);
-    expect(controller.score, 86);
     verify(() => sleep.restoreSession(sleepEditId)).called(1);
     verify(() => trends.sleepDay(sleepEditDayKey)).called(2);
   });

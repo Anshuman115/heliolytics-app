@@ -212,10 +212,8 @@ void main() {
     final page = await loaded();
 
     expect(page.alarmFiredAt, DateTime.utc(2026, 12, 5, 1));
-    expect(page.alarmSkipped, isFalse);
     expect(page.alarmStoppedAt, DateTime.utc(2026, 12, 5, 1, 1));
     expect(page.stopTaps, 1);
-    expect(page.streak, 3);
   });
 
   test('a skipped alarm carries no fired or stopped time', () async {
@@ -226,7 +224,6 @@ void main() {
     );
     final page = await loaded();
 
-    expect(page.alarmSkipped, isTrue);
     expect(page.alarmFiredAt, isNull);
     expect(page.alarmStoppedAt, isNull);
     expect(page.stopTaps, isNull);

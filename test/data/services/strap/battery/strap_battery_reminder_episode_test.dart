@@ -118,7 +118,7 @@ void main() {
     );
 
     permission.granted = true;
-    expect(await service.reevaluate(_strap), BatteryReminderOutcome.posted);
+    expect(await see(13), BatteryReminderOutcome.posted);
     expect(notifier.posts, hasLength(1));
 
     // A pending reminder whose reading recovered sends nothing.

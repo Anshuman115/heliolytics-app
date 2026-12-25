@@ -52,11 +52,6 @@ abstract final class BackupCopy {
   static const String none = 'None';
 
   // The day dots' spoken meaning.
-  static const String dotSaved = 'Copy saved';
-  static const String dotMissed = 'Copy missed';
-  static const String dotNone = 'No schedule';
-  static const String dotPending = 'Packing';
-  static const String dotToday = 'Today';
 
   // Buttons.
   static const String backUpNow = 'Back up now';
@@ -140,10 +135,6 @@ abstract final class BackupCopy {
   /// `14.2 MB · 31 tables`, the row's second line.
   static String copyLine(ExportRun run) =>
       '${sizeExact(run.sizeBytes)}$separator${tables(run.tableCount ?? 0)}';
-
-  /// `14.2 MB · 31 tables` for a copy with no run behind it.
-  static String targetLine(RestoreTarget target) =>
-      '${sizeExact(target.sizeBytes)}$separator${tables(target.tableCount ?? 0)}';
 
   /// `05 Dec · 03:02`, in IST.
   static String copyTitle(ExportRun run) =>

@@ -105,8 +105,6 @@ class OnYourFeetController extends GetxController {
 
   int? get longestSitMin => totals?.longestSitMin;
 
-  bool get longSit => totals?.longSit ?? false;
-
   DateTime? get longestSitStartedAt => totals?.longestSitStartedAt;
 
   /// `14:00`, the longest sit's start in IST.
@@ -114,10 +112,6 @@ class OnYourFeetController extends GetxController {
     final instant = longestSitStartedAt;
     return instant == null ? null : formatWallClock(istWallClock(instant));
   }
-
-  int get recordedMin => day.value?.coverage?.recordedMin ?? 0;
-
-  int get offWristMin => day.value?.coverage?.offWristMin ?? 0;
 
   /// The day's 24 hours, hour 0 first. Hours the server did not send carry no
   /// minutes.
@@ -131,18 +125,6 @@ class OnYourFeetController extends GetxController {
       for (var hour = 0; hour < 24; hour++)
         byHour[hour] ?? OnYourFeetHour(hour: hour),
     ];
-  }
-
-  /// The last hour with a classified minute, or null when none has one.
-  int? get lastRecordedHour {
-    final hours = postureHours;
-    for (var hour = 23; hour >= 0; hour--) {
-      final row = hours[hour];
-      if (row.runMin + row.walkMin + row.standMin + row.sitMin > 0) {
-        return hour;
-      }
-    }
-    return null;
   }
 
   /// The off-wrist stretches as local minutes from midnight, in server order.

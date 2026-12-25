@@ -6,7 +6,6 @@ import 'package:mocktail/mocktail.dart';
 import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/data/models/day_metric.dart';
 import 'package:heliolytics/data/models/readiness_components.dart';
-import 'package:heliolytics/data/models/your_normal.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/modules/health_metrics/controllers/recovery_contributors_controller.dart';
 
@@ -43,7 +42,6 @@ void main() {
     expect(controller.rows.first.value, 52);
     expect(controller.rows.first.effect, ContributorEffect.helping);
     expect(controller.rows.last.effect, ContributorEffect.helping);
-    expect(controller.dayLabel, 'Mon 30 Nov');
     expect(controller.savedCopyClock, isNull);
   });
 
@@ -118,41 +116,12 @@ void main() {
     expect(controller.detailRow?.value, 52);
     expect(controller.detailLow, 44);
     expect(controller.detailHigh, 68);
-    expect(controller.detailZone, NormalZone.normal);
     expect(controller.detailRow?.series7, hasLength(7));
 
     controller.closeDetail();
 
     expect(controller.pageState, RecoveryContributorsPageState.nine);
     expect(controller.detailRow, isNull);
-    expect(controller.detailZone, isNull);
-  });
-
-  test('a detail above the usual band reads above', () async {
-    final controller = await _load(RecoveryContributorsFixture.nine());
-    controller.day.value = const DayMetric(
-      dayKey: healthDayKey,
-      sleepMins: 466,
-      readiness: 78,
-      readinessComponents: ReadinessComponents(
-        status: ReadinessStatus.scored,
-        baselineNights: 30,
-        flags: [],
-        contributors: [
-          ReadinessContributor(
-            name: 'hrv',
-            value: 70,
-            center: 52,
-            sd: 6,
-            effect: ContributorEffect.helping,
-          ),
-        ],
-      ),
-    );
-
-    controller.openDetail('hrv');
-
-    expect(controller.detailZone, NormalZone.high);
   });
 
   test('a contributor with no usual signal draws no band', () async {
@@ -163,7 +132,6 @@ void main() {
     expect(controller.detailRow?.value, 17.2);
     expect(controller.detailSignal, isNull);
     expect(controller.detailLow, isNull);
-    expect(controller.detailZone, isNull);
   });
 
   test('a failed usual-band read keeps the page and hides the band', () async {
@@ -177,7 +145,6 @@ void main() {
     expect(controller.pageState, RecoveryContributorsPageState.oneDetail);
     expect(controller.detailRow?.value, 52);
     expect(controller.detailSignal, isNull);
-    expect(controller.detailZone, isNull);
   });
 
   test('skin temp reads the day deviation against its usual band', () async {
@@ -199,7 +166,6 @@ void main() {
     expect(controller.detailIsDeviation, isTrue);
     expect(controller.detailLow, -0.3);
     expect(controller.detailHigh, 0.4);
-    expect(controller.detailZone, NormalZone.normal);
     expect(controller.detailRow?.series7, [
       0.1,
       null,
@@ -227,7 +193,6 @@ void main() {
     controller.openDetail('skin_temp');
 
     expect(controller.detailRow?.value, -0.42);
-    expect(controller.detailZone, NormalZone.low);
   });
 
   test('a day without a skin temp deviation has no reading', () async {
@@ -292,7 +257,6 @@ void main() {
 
     expect(controller.dayKey.value, '2026-11-29');
     expect(controller.day.value?.dayKey, '2026-11-29');
-    expect(controller.dayLabel, 'Sun 29 Nov');
   });
 
   test('a late reply for an old day never replaces the new day', () async {

@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:get/get.dart';
 
-import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/data/models/today_layout.dart';
 import 'package:heliolytics/data/services/storage/today_layout_storage.dart';
@@ -33,17 +32,12 @@ enum EditTodayPageState {
 class EditTodayController extends GetxController {
   EditTodayController({
     required TodayLayoutStorage storage,
-    this.dayKey,
-    DateTime Function()? now,
   }) : _storage = storage,
-       _now = now ?? DateTime.now,
        draft = storage.layout.obs {
     sheetOpen = (!storage.layout.allHidden).obs;
   }
 
   final TodayLayoutStorage _storage;
-  final String? dayKey;
-  final DateTime Function() _now;
 
   /// The layout being edited; it only reaches the phone on Done.
   final Rx<TodayLayout> draft;
@@ -54,14 +48,6 @@ class EditTodayController extends GetxController {
   final RxBool savedToast = false.obs;
   final RxBool saving = false.obs;
   final RxBool saveFailed = false.obs;
-
-  String get selectedDayKey => dayKey ?? todayDayKey(now: _now());
-
-  /// True while Done is writing the draft.
-  bool get isSaving => saving.value;
-
-  /// True while the sheet reads its save error.
-  bool get hasSaveError => saveFailed.value;
 
   EditTodayPageState get pageState {
     if (saving.value) return EditTodayPageState.saving;

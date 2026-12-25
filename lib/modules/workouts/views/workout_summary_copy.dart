@@ -102,7 +102,6 @@ abstract final class WorkoutSummaryCopy {
 
   static const String paceOnly = 'Pace only';
   static const String noHeartRate = 'No heart rate';
-  static const String why = 'Why';
   static const String noHeartRateAfter = 'No heart rate after the end';
   static const String notEnoughHeartRate = 'Not enough heart rate';
   static const String noZones = 'No zones';
@@ -161,10 +160,6 @@ abstract final class WorkoutSummaryCopy {
 
   /// `1,020` and `6,120`.
   static String count(int value) => formatStepCount(value);
-
-  /// `16k` for 16000 steps; the plain count below ten thousand.
-  static String compactCount(int value) =>
-      value >= 10000 ? '${(value / 1000).round()}k' : formatStepCount(value);
 
   /// `9.6` from the served load in the app's units.
   static String loadText(double load) => load.toStringAsFixed(1);

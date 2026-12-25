@@ -2536,39 +2536,31 @@ DateTime healthCompareNow() => healthIst(12, 0);
 class CompareFixture {
   CompareFixture._({
     this.series,
-    this.note,
-    this.noteSlot,
     this.metricA = CompareController.defaultMetricA,
     this.metricB = CompareController.defaultMetricB,
     this.failing = false,
     this.pending = false,
     this.offlineAt,
-    this.notesFail = false,
     this.dailyFails = false,
     this.now = healthCompareNow,
   });
 
   /// The chart with 23 of 30 days moved together.
   factory CompareFixture.overlaid({
-    String? note = 'often move together',
+    int sharedDays = 30,
     String metricA = CompareController.defaultMetricA,
     DateTime Function()? now,
   }) => CompareFixture._(
-    series: openPencilCompareSeries(),
+    series: openPencilCompareSeries(sharedDays: sharedDays),
     metricA: metricA,
-    note: note,
-    noteSlot: CompareController.overlaidSlot,
     now: now ?? healthCompareNow,
   );
 
   /// HRV against VO2 max with no shared day.
-  factory CompareFixture.noOverlap({String? note = 'VO2 needs a workout'}) =>
-      CompareFixture._(
-        series: openPencilCompareSeries(sharedDays: 0),
-        metricB: 'vo2max',
-        note: note,
-        noteSlot: CompareController.noOverlapSlot,
-      );
+  factory CompareFixture.noOverlap() => CompareFixture._(
+    series: openPencilCompareSeries(sharedDays: 0),
+    metricB: 'vo2max',
+  );
 
   /// HRV against Recovery time: a some link, 9 of 30 together and the
   /// no-workout days mixed.
@@ -2577,8 +2569,6 @@ class CompareFixture {
   }) => CompareFixture._(
     series: openPencilCompareRecoverySeries(),
     metricB: metricB,
-    note: 'sometimes together',
-    noteSlot: CompareController.overlaidSlot,
   );
 
   factory CompareFixture.failed() => CompareFixture._(failing: true);
@@ -2591,45 +2581,25 @@ class CompareFixture {
     offlineAt: healthIst(9, 40),
   );
 
-  /// A failed note read on an otherwise loaded chart.
-  factory CompareFixture.notesFail() =>
-      CompareFixture._(series: openPencilCompareSeries(), notesFail: true);
-
   /// A failed day read, which hides the four day-metric picker rows.
   factory CompareFixture.pickerDayFails() =>
       CompareFixture._(series: openPencilCompareSeries(), dailyFails: true);
 
   final CompareSeries? series;
-  final String? note;
-  final String? noteSlot;
   final String metricA;
   final String metricB;
   final bool failing;
   final bool pending;
   final DateTime? offlineAt;
-  final bool notesFail;
   final bool dailyFails;
   final DateTime Function() now;
 
   final MockMetricSeriesService metricSeries = MockMetricSeriesService();
   final MockDailyMetricsService daily = MockDailyMetricsService();
   final MockHealthMetricsService health = MockHealthMetricsService();
-  final MockNotesService notes = MockNotesService();
   final ConnectivityState connectivity = ConnectivityState();
 
   CompareController put() {
-    when(() => notes.fetchDay(any())).thenAnswer((_) async {
-      if (notesFail) {
-        throw const ApiException(
-          type: ApiFailureType.serverError,
-          path: '/api/notes',
-        );
-      }
-      return healthNotes(
-        note,
-        slot: noteSlot ?? CompareController.overlaidSlot,
-      );
-    });
     final pair = when(
       () => metricSeries.fetchCompare(
         metricA: any(named: 'metricA'),
@@ -2682,7 +2652,6 @@ class CompareFixture {
       metricSeries: metricSeries,
       daily: daily,
       healthMetrics: health,
-      notes: notes,
       connectivity: connectivity,
       now: now,
     );

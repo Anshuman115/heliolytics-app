@@ -7,7 +7,6 @@ abstract final class NightCopy {
   static const String slept = 'SLEPT';
   static const String plan = 'Plan';
   static const String vsPrior = 'vs prior 30 days';
-  static const String separator = ' \u00b7 ';
   static const String percent = '%';
 
   static const String cycle = 'SLEEP CYCLE';
@@ -41,7 +40,6 @@ abstract final class NightCopy {
   static const String showsAfterWake = 'Shows after you wake.';
   static const String noNightSleep = 'No night sleep recorded';
   static const String noRecord = 'No sleep recorded this night.';
-  static const String wearTonight = 'Wear it tonight';
   static const String noTimeline = 'No stage timeline';
   static const String unavailable = 'Night unavailable';
   static const String couldNotLoad = "Couldn't load this night";

@@ -33,10 +33,7 @@ void main() {
     expect(controller.runMin, 12);
     expect(controller.sitMin, 365);
     expect(controller.longestSitMin, 135);
-    expect(controller.longSit, isFalse);
     expect(controller.longestSitClock, '14:00');
-    expect(controller.recordedMin, 945);
-    expect(controller.offWristMin, 0);
     expect(controller.offWristGaps, isEmpty);
     expect(controller.note, isNull);
     expect(controller.dayLabel, 'MON 30 NOV');
@@ -56,14 +53,12 @@ void main() {
     expect(hours[17].standMin, 22);
     expect(hours[17].sitMin, 12);
     expect(hours[4].runMin + hours[4].sitMin, 0);
-    expect(controller.lastRecordedHour, 22);
   });
 
   test('a long sitting day wins over the loaded state', () async {
     final controller = await _load(OnYourFeetFixture.longSittingDay());
 
     expect(controller.pageState, OnYourFeetPageState.longSittingDay);
-    expect(controller.longSit, isTrue);
     expect(controller.onFeetMin, 365);
     expect(controller.longestSitMin, 220);
     expect(controller.longestSitClock, '13:00');
@@ -76,7 +71,6 @@ void main() {
       final controller = await _load(OnYourFeetFixture.strapOff());
 
       expect(controller.pageState, OnYourFeetPageState.strapOff);
-      expect(controller.offWristMin, 180);
       expect(controller.offWristGaps, hasLength(1));
       expect(controller.offWristGaps.single.startMinute, 13 * 60);
       expect(controller.offWristGaps.single.endMinute, 16 * 60);
@@ -100,9 +94,6 @@ void main() {
     expect(controller.runMin, isNull);
     expect(controller.sitMin, isNull);
     expect(controller.longestSitMin, isNull);
-    expect(controller.longSit, isFalse);
-    expect(controller.recordedMin, 0);
-    expect(controller.lastRecordedHour, isNull);
     expect(controller.postureHours[0].sitMin, 0);
   });
 
@@ -163,7 +154,6 @@ void main() {
     expect(controller.postureHours, hasLength(24));
     expect(controller.postureHours[5].runMin, 7);
     expect(controller.postureHours[6].runMin, 0);
-    expect(controller.lastRecordedHour, 5);
   });
 
   test('a failed request draws the failure state', () async {

@@ -35,7 +35,7 @@ class FindDeviceService {
     // Only a drop ends a run: a start on a strap that is not connected yet
     // publishes "not connected" while it opens the link.
     var connected = _band.snapshot.value.isConnected;
-    _linkWatch = _band.snapshot.listen((state) {
+    _band.snapshot.listen((state) {
       if (connected && !state.isConnected) _clear();
       // A new link makes the last failure old news.
       if (!connected && state.isConnected && !finding.value) {
@@ -57,7 +57,6 @@ class FindDeviceService {
   /// The last failure; cleared by the next [start] or a new link.
   final Rxn<FindDeviceFailure> failure = Rxn<FindDeviceFailure>();
 
-  late final StreamSubscription<BandSessionSnapshot> _linkWatch;
   Timer? _timer;
   Future<void> _tail = Future<void>.value();
   int _epoch = 0;
@@ -92,11 +91,6 @@ class FindDeviceService {
         finding.value) {
       _end();
     }
-  }
-
-  void dispose() {
-    unawaited(_linkWatch.cancel());
-    _timer?.cancel();
   }
 
   void _clear() {

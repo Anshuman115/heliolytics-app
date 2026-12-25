@@ -39,9 +39,6 @@ class BackupZip {
   /// The zip's bytes.
   Uint8List get bytes => base64Decode(zipBase64);
 
-  /// True when the zip holds at least one byte.
-  bool get hasBytes => zipBase64.isNotEmpty;
-
   factory BackupZip.fromJson(Map<String, dynamic> json) =>
       _$BackupZipFromJson(json);
 

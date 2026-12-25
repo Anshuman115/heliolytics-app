@@ -69,26 +69,6 @@ void main() {
       expect(CompareSeries.fromJson(series.toJson()).toJson(), series.toJson());
     });
 
-    test('reads every day in the order the server sends them', () {
-      final series = CompareSeries.fromJson({
-        'range': 'week',
-        'metrics': ['hrv', 'sleepScore'],
-        'sharedDays': 3,
-        'series': [
-          {'dayKey': '2026-11-28', 'a': 48, 'b': 79, 'state': 'together'},
-          {'dayKey': '2026-11-29', 'b': 74, 'state': 'mixed'},
-          {'dayKey': '2026-11-30', 'a': 51, 'state': 'apart'},
-        ],
-      });
-
-      expect(series.length, 3);
-      expect(series.dayAt(0)?.dayKey, '2026-11-28');
-      expect(series.dayAt(1)?.a, isNull);
-      expect(series.dayAt(2)?.state, CompareDayState.apart);
-      expect(series.dayAt(3), isNull);
-      expect(series.dayAt(-1), isNull);
-    });
-
     test('a series without the served count has no number to draw', () {
       final series = CompareSeries.fromJson({
         'range': 'week',
@@ -117,7 +97,6 @@ void main() {
         ],
       });
 
-      expect(series.length, 1);
       expect(series.movedTogetherDays, 23);
       expect(series.link, CompareLink.strong);
       expect(series.movedTogetherShare, closeTo(0.77, 0.01));
@@ -154,14 +133,6 @@ void main() {
   });
 
   group('CompareRange', () {
-    test('a range counts back from its last day', () {
-      expect(CompareRange.day.fromDayKey('2026-11-30'), '2026-11-30');
-      expect(CompareRange.week.fromDayKey('2026-11-30'), '2026-11-24');
-      expect(CompareRange.month.fromDayKey('2026-11-30'), '2026-11-01');
-      expect(CompareRange.sixMonths.fromDayKey('2026-11-30'), '2026-06-04');
-      expect(CompareRange.year.fromDayKey('2026-11-30'), '2025-12-01');
-    });
-
     test('the route values match the server spellings', () {
       expect(CompareRange.day.wire, 'day');
       expect(CompareRange.week.wire, 'week');

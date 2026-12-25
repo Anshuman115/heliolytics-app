@@ -219,8 +219,6 @@ void main() {
       days: [for (var i = 0; i < 7; i++) weekDay(i)],
       lastWeekSteps: null,
     );
-    expect(data.lastWeekSteps, isNull);
-    expect(data.stepsRatio, isNull);
     expect(data.state, YourWeekState.sevenDaysUpOnLastWeek);
   });
 
@@ -318,7 +316,6 @@ void main() {
       now: endOfWeek(),
     );
     expect(data.recordedDays, 6);
-    expect(data.goalDays, 6);
     expect(data.weekSteps, 68000);
     expect(data.stepsPerDay, 11333);
     expect(data.workoutsTotal, 4);
@@ -342,7 +339,6 @@ void main() {
       lastWeekSteps: 22270,
       now: istAt(12, 0, month: 12, day: 3),
     );
-    expect(data.stepsRatio, closeTo(1.0677, 0.001));
     expect(data.stepsChangePct, 7);
   });
 
@@ -377,7 +373,6 @@ void main() {
       lastWeekSteps: 50000,
       now: endOfWeek(),
     );
-    expect(data.stepsRatio, closeTo(1.12, 0.001));
     expect(data.stepsChangePct, 12);
     expect(data.state, YourWeekState.sevenDaysUpOnLastWeek);
   });

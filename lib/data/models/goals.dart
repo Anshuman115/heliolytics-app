@@ -105,13 +105,6 @@ class GoalTargets {
   final int workoutsPerWeek;
   final int activeKcal;
 
-  int value(GoalKind kind) => switch (kind) {
-    GoalKind.steps => steps,
-    GoalKind.sleepMin => sleepMin,
-    GoalKind.activeHours => activeHours,
-    GoalKind.activeKcal => activeKcal,
-  };
-
   factory GoalTargets.fromJson(Map<String, dynamic> json) =>
       _$GoalTargetsFromJson(json);
 
@@ -155,8 +148,6 @@ class Goals {
   GoalLimit limit(GoalKind kind) => limits.of(kind);
 
   int? suggestion(GoalKind kind) => suggested?.of(kind);
-
-  bool get isSet => targets != null;
 
   /// The saved goals together, or null while any goal is still unset.
   GoalTargets? get targets {

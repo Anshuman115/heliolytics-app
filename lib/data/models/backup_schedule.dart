@@ -9,16 +9,4 @@ abstract final class BackupSchedule {
 
   /// How many days the dot history covers.
   static const int historyDays = 30;
-
-  /// The next daily run after [now], at [dailyHour] on the same clock as
-  /// [now]. A run due exactly now has already happened, so this is tomorrow's.
-  static DateTime nextRunAt(DateTime now) {
-    final sameDay = now.isUtc
-        ? DateTime.utc(now.year, now.month, now.day, dailyHour)
-        : DateTime(now.year, now.month, now.day, dailyHour);
-    if (sameDay.isAfter(now)) return sameDay;
-    return now.isUtc
-        ? DateTime.utc(now.year, now.month, now.day + 1, dailyHour)
-        : DateTime(now.year, now.month, now.day + 1, dailyHour);
-  }
 }

@@ -164,9 +164,6 @@ abstract final class HealthMetricsCopy {
   static const String lastSevenDays = 'LAST 7 DAYS';
   static const String byDay = 'BY DAY';
 
-  /// `86 of 100`, the week's progress.
-  static String of(int total, int aim) => '$total of $aim';
-
   /// The saved copy is drawn lighter than a live read.
   static const double cachedFade = 0.5;
 

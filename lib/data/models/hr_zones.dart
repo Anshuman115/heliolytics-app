@@ -100,10 +100,6 @@ class HrZoneProfile {
   /// out alone.
   final bool fromServer;
 
-  /// True for a number the phone worked out itself and the owner did not set,
-  /// so screens never show it as a measured limit.
-  bool get isEstimate => !fromServer && source != MaxHrSource.manual;
-
   /// The zone calculator for this maximum.
   HrZoneModel get model => HrZoneModel(maxHr: maxHr, startsPct: zoneStartsPct);
 

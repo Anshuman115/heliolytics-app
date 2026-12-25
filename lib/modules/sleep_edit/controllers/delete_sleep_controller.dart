@@ -7,7 +7,6 @@ import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/data/models/deleted_sleep.dart';
-import 'package:heliolytics/data/models/sleep_day.dart';
 import 'package:heliolytics/data/models/trend_summaries.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/health/sleep_service.dart';
@@ -167,35 +166,11 @@ class DeleteSleepController extends GetxController {
     }
   }
 
-  int? get score => summary.value?.score;
-
   int? get sleptMins => summary.value?.totalMins;
-
-  int? get efficiencyPct => summary.value?.efficiencyPct;
-
-  /// The sleep score move against the prior 30 days, signed.
-  int? get scoreDelta => summary.value?.vsPrior30Score;
-
-  int? get inBedMins => summary.value?.inBedMins;
-
-  int? get wakeEvents => summary.value?.wakeEvents;
-
-  int get naps => summary.value?.naps ?? 0;
-
-  int? get deepMins => summary.value?.deepMins;
-
-  int? get remMins => summary.value?.remMins;
-
-  int? get lightMins => summary.value?.lightMins;
-
-  int? get awakeMins => summary.value?.awakeMins;
 
   DateTime? get startedAt => summary.value?.startedAt;
 
   DateTime? get endedAt => summary.value?.endedAt;
-
-  List<SleepSession> get napSessions =>
-      summary.value?.napSessions ?? const <SleepSession>[];
 
   /// The deleted sessions the list draws, newest delete first.
   List<DeletedSleep> get items =>

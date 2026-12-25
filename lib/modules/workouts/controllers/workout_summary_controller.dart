@@ -490,9 +490,6 @@ class WorkoutSummaryController extends GetxController {
   /// True on the page opened by finishing a workout; false from history.
   bool get justFinished => localClientId != null;
 
-  /// True while the page shows the phone's own copy of an unsaved workout.
-  bool get isLocalCopy => _localCopy;
-
   /// The strap sport type; 223 is the strap's own logged movement.
   int? get sportType => detail.value?.sportType;
 
@@ -557,9 +554,6 @@ class WorkoutSummaryController extends GetxController {
   int? get maxHr => detail.value?.maxHr;
   int? get elevationGainM => detail.value?.elevationGainM;
   int? get avgRestSec => detail.value?.avgRestSec;
-
-  /// The server's date for the compared workout.
-  String? get compareDayKey => detail.value?.compareToLast?.dayKey;
 
   /// This workout's average heart rate minus the compared workout's.
   int? get compareAvgHrDelta => detail.value?.compareToLast?.avgHrDelta;

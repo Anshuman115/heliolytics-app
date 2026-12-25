@@ -302,9 +302,6 @@ class SyncOrchestratorService extends GetxService {
   /// it turns true once [restorePending] has read the saved upload.
   bool get hasPendingUpload => _pending != null;
 
-  /// True while a blocked upload's bytes are kept on the phone.
-  bool get hasBlockedUpload => _blocked.isNotEmpty;
-
   /// True while the pending upload waits because of the upload choices, not
   /// because anything failed.
   bool get uploadHeld => uploadHold != null;

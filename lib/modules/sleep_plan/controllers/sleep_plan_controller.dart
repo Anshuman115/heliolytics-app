@@ -326,13 +326,6 @@ class SleepPlanController extends GetxController {
   /// out time for it.
   bool get tonightOff => plan.value?.nextNightOff(todayKey) ?? false;
 
-  /// Whether today is a night the plan runs.
-  bool get todayOnPlan {
-    final mask = plan.value?.daysMask;
-    if (mask == null || mask.length != weekNightsWindow) return false;
-    return mask[dayKeyToDate(todayKey).weekday - 1] == '1';
-  }
-
   /// The nights the plan runs, Monday first.
   List<bool> get planDays {
     final mask = plan.value?.daysMask;
@@ -370,11 +363,6 @@ class SleepPlanController extends GetxController {
         byKey[shiftDayKey(todayKey, -index)],
     ];
   }
-
-  /// One sleep score per learning day, null when the night has none.
-  List<int?> get learningScores => [
-    for (final day in learningDays) day?.sleepScore,
-  ];
 
   /// How many cells of the learning grid are worn nights.
   int get learningWornCells =>

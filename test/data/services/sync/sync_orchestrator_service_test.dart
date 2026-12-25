@@ -2928,7 +2928,6 @@ void main() {
         final again = h.restart();
         expect(await again.retryLastUpload(), isA<SyncFailed>());
         expect(again.hasPendingUpload, isFalse);
-        expect(again.hasBlockedUpload, isTrue);
         expect(h.repository.requests, hasLength(1));
       },
     );

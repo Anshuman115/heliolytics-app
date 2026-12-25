@@ -368,7 +368,6 @@ void main() {
             ).captured.single
             as VibrationPattern;
     expect(played.onOffMs, [600, 0]);
-    expect(controller.buzzSteps, [600, 0]);
   });
 
   test('the default pattern is Two short with the strap play steps', () async {
@@ -376,7 +375,6 @@ void main() {
 
     expect(controller.pattern.value, WindDownPattern.twoShort);
     expect(controller.pattern.value.label, 'Two short');
-    expect(controller.buzzSteps, [150, 150, 150, 0]);
   });
 
   test('the test buzz waits for a strap link', () async {

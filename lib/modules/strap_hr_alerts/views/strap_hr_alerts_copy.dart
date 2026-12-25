@@ -17,7 +17,6 @@ abstract final class StrapHrAlertsCopy {
   static const String pausedHero = 'Paused';
 
   static const String bandCaption = 'BAND \u00b7 BPM';
-  static const int bandMid = 120;
   static const String reading = 'Reading\u2026';
   static const String notRead = 'Not read';
   static const String readingStrap = 'Reading strap\u2026';

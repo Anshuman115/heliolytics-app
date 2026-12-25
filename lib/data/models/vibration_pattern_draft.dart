@@ -68,14 +68,6 @@ class VibrationPatternDraft {
     ]);
   }
 
-  /// The ON durations, one per pair.
-  List<int> get onMs => [for (final pair in pairs) int.tryParse(pair.on) ?? 0];
-
-  /// The OFF durations, one per pair.
-  List<int> get offMs => [
-    for (final pair in pairs) int.tryParse(pair.off) ?? 0,
-  ];
-
   static bool _isOutOfRange(int ms) =>
       ms < VibrationPattern.minMs || ms > VibrationPattern.maxMs;
 }

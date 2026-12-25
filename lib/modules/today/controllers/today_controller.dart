@@ -19,7 +19,6 @@ import 'package:heliolytics/data/models/readiness_components.dart';
 import 'package:heliolytics/data/models/sleep_day.dart';
 import 'package:heliolytics/data/models/sleep_plan.dart';
 import 'package:heliolytics/data/models/today_layout.dart';
-import 'package:heliolytics/data/models/sport.dart';
 import 'package:heliolytics/data/models/steps.dart';
 import 'package:heliolytics/data/models/strap_battery_status.dart';
 import 'package:heliolytics/data/models/trend_summaries.dart';
@@ -138,28 +137,6 @@ class TodayStressBar {
   final StressZone? zone;
 
   bool get isEmpty => value == null;
-}
-
-/// The live workout Today's live card draws (ticket 093), read from
-/// WorkoutRecorderService; null while no workout records.
-class TodayLiveWorkout {
-  const TodayLiveWorkout({
-    required this.sportName,
-    required this.elapsedSec,
-    this.distanceM,
-    this.calories,
-    this.avgHr,
-    this.steps,
-    this.paused = false,
-  });
-
-  final String sportName;
-  final int elapsedSec;
-  final double? distanceM;
-  final int? calories;
-  final int? avgHr;
-  final int? steps;
-  final bool paused;
 }
 
 /// Today: the selected day's recovery, sleep, load, body, stress and
@@ -336,24 +313,9 @@ class TodayController extends GetxController {
   /// The week the Your week row draws.
   final Rxn<WeekSummary> weekSummary = Rxn<WeekSummary>();
 
-  /// The live workout the during moment draws. Ticket 091 feeds it from
-  /// WorkoutRecorderService; until that service exists it stays null.
-  /// The studio's current recording, as the During moment draws it.
-  TodayLiveWorkout? get liveWorkout {
-    final recording = _recorder.recording.value;
-    if (recording == null) return null;
-    final session = recording.session;
-    if (session.state == WorkoutSessionState.finished) return null;
-    final sport = sportById(session.sportId);
-    return TodayLiveWorkout(
-      sportName: sport?.name ?? session.sportId,
-      elapsedSec: session.elapsedSec ?? 0,
-      distanceM: session.distanceM?.toDouble(),
-      calories: recording.kcal,
-      avgHr: recording.avgBpm,
-      steps: session.steps,
-      paused: session.state == WorkoutSessionState.paused,
-    );
+  bool get _isRecordingWorkout {
+    final session = _recorder.recording.value?.session;
+    return session != null && session.state != WorkoutSessionState.finished;
   }
 
   /// The wall clock the Evening layout reads. The timer below moves it once a
@@ -414,10 +376,10 @@ class TodayController extends GetxController {
   void onInit() {
     super.onInit();
     _startClock();
-    workoutRunning.value = liveWorkout != null;
+    workoutRunning.value = _isRecordingWorkout;
     _recording = ever(
       _recorder.recording,
-      (_) => workoutRunning.value = liveWorkout != null,
+      (_) => workoutRunning.value = _isRecordingWorkout,
     );
     _newDay = ever<String>(_dayKey.today, _onNewDay);
     _syncEnded = ever<SyncRunSnapshot>(_sync.run, _onSyncRun);
@@ -976,45 +938,8 @@ class TodayController extends GetxController {
           ) ==
           6;
 
-  /// The newest recorded workout of the loaded day.
-  ActivityMetric? get lastWorkout {
-    ActivityMetric? newest;
-    for (final activity in activities) {
-      if (activity.kind != ActivityKind.workout) continue;
-      if (newest == null || activity.endedAt.isAfter(newest.endedAt)) {
-        newest = activity;
-      }
-    }
-    return newest;
-  }
-
   /// The user's own steps goal.
   int? get stepsGoal => stepsDay.value?.goal;
-
-  /// Whole minutes until the plan's lights out, wrapping past midnight.
-  int? get minutesToBedtime {
-    final bedtime = plan.value?.bedtimeMin;
-    if (bedtime == null) return null;
-    return (bedtime - _wallMinutes) % _dayMinutes;
-  }
-
-  /// The minutes from the plan's lights out to its wake time.
-  int? get plannedSleepMin {
-    final bed = plan.value?.bedtimeMin;
-    final wake = _clockMinutes(plan.value?.wakeWeekday);
-    if (bed == null || wake == null) return null;
-    return (wake - bed) % _dayMinutes;
-  }
-
-  /// The sports the loaded day recorded, each named once, in order.
-  List<String> get daySportNames {
-    final names = <String>[];
-    for (final activity in activities) {
-      final title = activity.title;
-      if (!names.contains(title)) names.add(title);
-    }
-    return names;
-  }
 
   /// Parses `HH:MM` into minutes after midnight.
   int? _clockMinutes(String? text) {
@@ -1121,8 +1046,6 @@ class TodayController extends GetxController {
   String get todayKey => todayDayKey(now: _now());
 
   int? get readiness => day.value?.readiness;
-
-  ReadinessBand? get readinessBand => day.value?.readinessBand;
 
   Verdict? get verdict => day.value?.verdict;
 
@@ -1451,10 +1374,6 @@ class TodayController extends GetxController {
   /// True when today has not synced its last night yet and no night is served.
   bool get _waitingForLastNight =>
       isTodaySelected && nightAhead && mainSleep == null;
-
-  /// The served wear segments for today, or null before they arrive or when
-  /// the route failed.
-  WearSegmentsDay? get wearSegments => wearDay.value;
 
   /// Worn minutes served for today.
   int? get partialWornMin => wearDay.value?.wornMin;

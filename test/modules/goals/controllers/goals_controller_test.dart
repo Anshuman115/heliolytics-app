@@ -78,7 +78,6 @@ void main() {
     expect(controller.anySet, isFalse);
     expect(controller.value(GoalKind.steps), isNull);
     expect(controller.suggestion(GoalKind.steps), 10000);
-    expect(controller.canUseSuggestions, isTrue);
     expect(controller.unset, isEmpty);
     expect(controller.canSave, isTrue);
   });
@@ -94,16 +93,13 @@ void main() {
     expect(controller.pageState, GoalsPageState.failed);
   });
 
-  test('opening a slider is editing and closing returns to set', () async {
+  test('opening a slider is editing', () async {
     final controller = await loaded(goals());
 
     controller.openEditor(GoalKind.steps);
 
     expect(controller.pageState, GoalsPageState.editing);
     expect(controller.editing.value, GoalKind.steps);
-
-    expect(controller.closeEditor(), isTrue);
-    expect(controller.pageState, GoalsPageState.set);
   });
 
   test('a typed value above the range is out of range', () async {
@@ -157,8 +153,6 @@ void main() {
     final controller = await loaded(goals());
     controller.openEditor(GoalKind.steps);
     controller.setValue(GoalKind.steps, 60000);
-
-    expect(controller.closeEditor(), isFalse);
 
     expect(controller.editing.value, GoalKind.steps);
     expect(controller.pageState, GoalsPageState.outOfRange);

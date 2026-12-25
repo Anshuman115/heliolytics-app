@@ -140,7 +140,6 @@ void main() {
       'activities': <dynamic>[],
     });
     expect(bundle.day, isNull);
-    expect(bundle.mainSleep, isNull);
 
     final withDay = DayBundle.fromJson({
       'day': _dayJson(),

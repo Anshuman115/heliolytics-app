@@ -23,7 +23,6 @@ class EditTodayBinding extends Bindings {
     Get.lazyPut<EditTodayController>(
       () => EditTodayController(
         storage: Get.find<TodayLayoutStorage>(),
-        dayKey: dayKey,
       ),
     );
   }

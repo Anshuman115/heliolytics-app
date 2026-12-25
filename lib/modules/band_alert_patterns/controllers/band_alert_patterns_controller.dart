@@ -130,17 +130,6 @@ class BandAlertPatternsController extends GetxController {
   /// The package the WhatsApp row edits by default.
   static const String whatsAppPackage = 'com.whatsapp';
 
-  /// The step whose value is outside the model's range, or whose text is
-  /// not a number; the first one, or null while every step is valid.
-  int? get firstInvalidIndex {
-    final draft = this.draft.value;
-    final steps = draft.steps;
-    for (var i = 0; i < steps.length; i++) {
-      if (draft.outOfRangeIndexes.contains(i)) return i;
-    }
-    return null;
-  }
-
   /// The pattern the strap starts with for this slot.
   VibrationSlot get vibrationSlot => switch (_slot) {
     PatternSlot.whatsApp => VibrationSlot.appAlerts,
@@ -162,10 +151,6 @@ class BandAlertPatternsController extends GetxController {
   /// The steps that make the pattern the strap plays, with the trailing off a
   /// buzz needs. Null while the draft is invalid.
   VibrationPattern? get buzzPattern => VibrationPattern.forBuzz(steps);
-
-  /// True while a strap connection attempt is opening or authenticating.
-  bool get linkConnecting =>
-      _band.snapshot.value.isConnecting || _band.connectPhase.value != null;
 
   /// The page state OpenPencil draws. The first match wins:
   /// 1. a typed step is invalid,

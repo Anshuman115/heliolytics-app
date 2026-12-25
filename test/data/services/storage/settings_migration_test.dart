@@ -66,7 +66,6 @@ void main() {
       await migrate(_legacy);
 
       expect(ThemeService(settings).mode.value, ThemeMode.dark);
-      expect(UpdateCheckStorage(settings).daily.value, isFalse);
       expect(
         BackupSettingsStorage(settings).folder.value,
         'Documents/Heliolytics',

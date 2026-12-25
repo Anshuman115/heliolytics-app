@@ -279,9 +279,6 @@ class WindDownReminderController extends GetxController {
     saved.value = true;
   }
 
-  /// The chosen pattern's steps, with the trailing off the strap needs.
-  List<int> get buzzSteps => [...draftPattern.value.barMs, 0];
-
   /// The test buzz plays only while the strap has a link.
   bool get canTestBuzz => strapConnected;
 
