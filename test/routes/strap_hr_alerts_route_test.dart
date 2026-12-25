@@ -44,7 +44,7 @@ void main() {
           GetPage<void>(name: '/start', page: () => const Text('start')),
           GetPage<void>(
             name: Routes.strapHrAlerts,
-            page: AppPages.visiblePages()
+            page: AppPages.pages
                 .firstWhere((p) => p.name == Routes.strapHrAlerts)
                 .page,
             binding: StrapHrAlertsBinding(),

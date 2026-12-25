@@ -36,7 +36,6 @@ void main() {
     expect(controller.range.value, CompareRange.month);
     expect(controller.sharedDays, 30);
     expect(controller.movedTogetherDays, 23);
-    expect(controller.link, CompareLink.strong);
     expect(controller.hasOverlap, isTrue);
     expect(controller.savedCopyClock, isNull);
   });
@@ -78,7 +77,6 @@ void main() {
 
     expect(controller.pageState, ComparePageState.overlaid);
     expect(controller.movedTogetherDays, isNull);
-    expect(controller.link, isNull);
   });
 
   test('the axis is one day per period day, oldest first', () async {
@@ -313,7 +311,6 @@ void main() {
       expect(controller.metricB.value, 'recoveryTime');
       expect(controller.movedTogetherDays, 9);
       expect(controller.sharedDays, 30);
-      expect(controller.link, CompareLink.some);
       final noWorkoutDays = controller.days.where(
         (day) => day.b == null && day.state == CompareDayState.mixed,
       );
@@ -395,7 +392,6 @@ void main() {
     expect(controller.hasOverlap, isFalse);
     expect(controller.sharedDays, 0);
     expect(controller.movedTogetherDays, isNull);
-    expect(controller.link, isNull);
   });
 
   test('a failed request draws the notice', () async {
@@ -635,7 +631,6 @@ void main() {
         metrics: ['hrv', 'sleepScore'],
         sharedDays: 365,
         movedTogetherDays: 210,
-        link: CompareLink.some,
       ),
     );
 
@@ -647,7 +642,6 @@ void main() {
 
     expect(controller.range.value, CompareRange.year);
     expect(controller.compare.value?.range, 'year');
-    expect(controller.link, CompareLink.some);
     expect(controller.pageState, ComparePageState.overlaid);
   });
 
@@ -674,7 +668,6 @@ void main() {
         metrics: ['hrv', 'regularity'],
         sharedDays: 30,
         movedTogetherDays: 12,
-        link: CompareLink.some,
       ),
     );
 
@@ -711,7 +704,6 @@ void main() {
         metrics: ['steps', 'sleepScore'],
         sharedDays: 30,
         movedTogetherDays: 3,
-        link: CompareLink.weak,
       ),
     );
     await stalePick;
@@ -720,7 +712,6 @@ void main() {
     expect(controller.metricB.value, 'steps');
     expect(controller.compare.value?.metrics, ['sleepScore', 'steps']);
     expect(controller.movedTogetherDays, 23);
-    expect(controller.link, CompareLink.strong);
     expect(controller.pageState, ComparePageState.overlaid);
   });
 
@@ -747,7 +738,6 @@ void main() {
         metrics: ['hrv', 'sleepScore'],
         sharedDays: 365,
         movedTogetherDays: 210,
-        link: CompareLink.some,
       ),
     );
 

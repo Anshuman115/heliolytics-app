@@ -19,7 +19,6 @@ void main() {
             'unit': 'm',
             'dayKey': '2026-11-20',
             'activityId': 'act_00S',
-            'label': null,
           },
           {
             'kind': 'mostSteps',
@@ -27,7 +26,6 @@ void main() {
             'unit': 'steps',
             'dayKey': '2026-10-04',
             'activityId': null,
-            'label': null,
           },
         ],
       }),

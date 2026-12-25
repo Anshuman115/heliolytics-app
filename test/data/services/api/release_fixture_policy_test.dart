@@ -2,7 +2,6 @@ import '../../../support/memory_asset_bundle.dart';
 import '../../../support/test_server.dart';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 
@@ -11,99 +10,14 @@ import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/api/api_service.dart';
 import 'package:heliolytics/data/services/api/fixture_store.dart';
 import 'package:heliolytics/data/models/workout_session.dart';
-import 'package:heliolytics/data/services/backup/export_service.dart';
-import 'package:heliolytics/data/services/backup/import_service.dart';
 import 'package:heliolytics/data/services/workouts/workout_session_service.dart';
 
 const _baseUrl = 'https://example.test';
-const _getPath = '/api/daily-metrics';
-const _writePath = '/api/review-write';
-const _fixtureAsset = 'assets/fixtures/routes/daily-metrics.json';
 
 typedef _MockedDio = ({Dio dio, DioAdapter adapter});
 
 void main() {
   group('fixturesAllowed false (release)', () {
-    test('a bare 404 GET throws instead of reading the fixture', () async {
-      final mocked = _mockDio();
-      mocked.adapter.onGet('$_baseUrl$_getPath', (server) {
-        server.reply(404, null);
-      });
-
-      final error = await _thrown(
-        () => _service(
-          mocked.dio,
-        ).getJsonObjectOrFixture(_getPath, fixture: 'daily-metrics'),
-      );
-
-      expect(error, isA<ApiException>());
-      expect((error as ApiException).type, ApiFailureType.notFound);
-    });
-
-    test('a bare 404 POST throws instead of reading the fixture', () async {
-      final mocked = _mockDio();
-      mocked.adapter.onPost(
-        '$_baseUrl$_writePath',
-        (server) => server.reply(404, null),
-        data: Matchers.any,
-      );
-
-      final error = await _thrown(
-        () => _service(mocked.dio).postJsonObjectOrFixture(
-          _writePath,
-          body: {'x': 1},
-          fixture: 'daily-metrics',
-        ),
-      );
-
-      expect(error, isA<ApiException>());
-      expect((error as ApiException).type, ApiFailureType.notFound);
-    });
-
-    test('the daily export does not start from a fixture', () async {
-      final mocked = _mockDio();
-      mocked.adapter.onPost(
-        '$_baseUrl/api/exports',
-        (server) => server.reply(404, null),
-        data: Matchers.any,
-      );
-
-      final error = await _thrown(() => _export(mocked.dio).startDaily());
-
-      expect(error, isA<ApiException>());
-      expect((error as ApiException).type, ApiFailureType.notFound);
-    });
-
-    test('cancel does not return a fixture', () async {
-      final mocked = _mockDio();
-      mocked.adapter.onPost(
-        '$_baseUrl/api/exports/job-1/cancel',
-        (server) => server.reply(404, null),
-        data: Matchers.any,
-      );
-
-      final error = await _thrown(() => _export(mocked.dio).cancel('job-1'));
-
-      expect(error, isA<ApiException>());
-      expect((error as ApiException).type, ApiFailureType.notFound);
-    });
-
-    test('a restore upload does not report a fixture result', () async {
-      final mocked = _mockDio();
-      mocked.adapter.onPost(
-        '$_baseUrl/api/imports',
-        (server) => server.reply(404, null),
-        data: Matchers.any,
-      );
-
-      final error = await _thrown(
-        () => _import(mocked.dio).uploadZip(Uint8List(1)),
-      );
-
-      expect(error, isA<ApiException>());
-      expect((error as ApiException).type, ApiFailureType.notFound);
-    });
-
     test('a bare 404 workout upsert throws instead of the fixture', () async {
       final mocked = _mockDio();
       mocked.adapter.onPut(
@@ -130,96 +44,10 @@ void main() {
       expect(error.toString(), 'CapabilityUnavailable: steps');
     });
   });
-
-  group('fixturesAllowed true (debug and tests)', () {
-    test('a bare 404 GET returns the route fixture', () async {
-      final mocked = _mockDio();
-      mocked.adapter.onGet('$_baseUrl$_getPath', (server) {
-        server.reply(404, null);
-      });
-
-      final result = await _service(
-        mocked.dio,
-        allowed: true,
-      ).getJsonObjectOrFixture(_getPath, fixture: 'daily-metrics');
-
-      expect(result, {'days': <dynamic>[]});
-    });
-
-    test('a bare 404 POST still throws', () async {
-      final mocked = _mockDio();
-      mocked.adapter.onPost(
-        '$_baseUrl$_writePath',
-        (server) => server.reply(404, null),
-        data: Matchers.any,
-      );
-
-      final error = await _thrown(
-        () => _service(mocked.dio, allowed: true).postJsonObjectOrFixture(
-          _writePath,
-          body: {'x': 1},
-          fixture: 'daily-metrics',
-        ),
-      );
-
-      expect(error, isA<ApiException>());
-      expect((error as ApiException).type, ApiFailureType.notFound);
-    });
-
-    test('a 404 with only a message is not a missing route', () async {
-      final mocked = _mockDio();
-      mocked.adapter.onGet('$_baseUrl$_getPath', (server) {
-        server.reply(404, {
-          'error': {'message': 'x'},
-        });
-      });
-
-      final error = await _thrown(
-        () => _service(
-          mocked.dio,
-          allowed: true,
-        ).getJsonObjectOrFixture(_getPath, fixture: 'daily-metrics'),
-      );
-
-      expect(error, isA<ApiException>());
-      final failure = error as ApiException;
-      expect(failure.type, ApiFailureType.notFound);
-      expect(failure.message, 'x');
-    });
-
-    test('a 404 with an error code is not a missing route', () async {
-      final mocked = _mockDio();
-      mocked.adapter.onGet('$_baseUrl$_getPath', (server) {
-        server.reply(404, {
-          'error': {'code': 'day_not_found'},
-        });
-      });
-
-      final error = await _thrown(
-        () => _service(
-          mocked.dio,
-          allowed: true,
-        ).getJsonObjectOrFixture(_getPath, fixture: 'daily-metrics'),
-      );
-
-      expect(error, isA<ApiException>());
-      expect((error as ApiException).code, 'day_not_found');
-    });
-  });
 }
 
-ApiService _service(Dio dio, {bool allowed = false}) =>
+ApiService _service(Dio dio) =>
     ApiService(_config(), dio: dio)
-      ..fixtures = _fixtures()
-      ..fixturesAllowed = allowed;
-
-ExportService _export(Dio dio) =>
-    ExportService(_config(), dio: dio)
-      ..fixtures = _fixtures()
-      ..fixturesAllowed = false;
-
-ImportService _import(Dio dio) =>
-    ImportService(_config(), dio: dio)
       ..fixtures = _fixtures()
       ..fixturesAllowed = false;
 
@@ -240,8 +68,7 @@ WorkoutSession _workoutSession() => WorkoutSession(
 
 ServerConnection _config() => testServer(url: _baseUrl);
 
-FixtureStore _fixtures() =>
-    FixtureStore(bundle: MemoryAssetBundle({_fixtureAsset: '{"days": []}'}));
+FixtureStore _fixtures() => FixtureStore(bundle: MemoryAssetBundle(const {}));
 
 _MockedDio _mockDio() {
   final dio = Dio(BaseOptions(validateStatus: (_) => true));

@@ -69,7 +69,6 @@ void main() {
       expect(find.text(CompareCopy.heroCaption), findsOneWidget);
       expect(find.text('23'), findsOneWidget);
       expect(find.text('/30'), findsOneWidget);
-      expect(find.text(CompareCopy.linkStrong), findsOneWidget);
       expect(find.text(CompareCopy.chartCaption), findsOneWidget);
       expect(find.text('HRV ms'), findsOneWidget);
       expect(find.text('Sleep score'), findsOneWidget);
@@ -369,7 +368,6 @@ void main() {
       expect(controller.metricB.value, 'recoveryTime');
       expect(find.text('9'), findsOneWidget);
       expect(find.text('/30'), findsOneWidget);
-      expect(find.text(CompareCopy.linkSome), findsOneWidget);
       expect(find.text(CompareCopy.legendName('recoveryTime')), findsOneWidget);
       expect(find.text('HRV ms'), findsOneWidget);
       expect(find.text('sometimes together'), findsOneWidget);

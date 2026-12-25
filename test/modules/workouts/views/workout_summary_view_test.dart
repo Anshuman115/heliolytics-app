@@ -93,24 +93,20 @@ void main() {
     expect(find.text('6.0'), findsOneWidget);
     expect(find.text('42:18'), findsOneWidget);
     expect(find.text('\u221224'), findsOneWidget);
-    expect(find.text('Faster drop'), findsOneWidget);
     expect(find.text('SPLITS \u00b7 PER KM'), findsOneWidget);
     expect(find.text('7:20'), findsOneWidget);
     expect(find.text('7:03'), findsOneWidget);
     expect(find.text('9.6'), findsOneWidget);
     expect(find.text('8.9'), findsOneWidget);
-    expect(find.text('3.4 \u00b7 Builds'), findsOneWidget);
+    expect(find.text('3.4'), findsOneWidget);
     expect(find.text('18 h'), findsOneWidget);
-    expect(find.text('Steady'), findsOneWidget);
-    expect(find.text('About usual'), findsOneWidget);
     expect(find.text('VS FRI 27 NOV'), findsOneWidget);
-    expect(find.text('9 s/km slower'), findsOneWidget);
     expect(find.text('negative split'), findsOneWidget);
     expect(find.text('Done'), findsNothing);
     expect(find.text('Delete workout'), findsOneWidget);
   });
 
-  testWidgets('a heart rate rise shows plus and no praise', (tester) async {
+  testWidgets('a heart rate rise shows plus', (tester) async {
     await _pump(
       tester,
       WorkoutSummaryScene(
@@ -120,7 +116,6 @@ void main() {
 
     expect(find.text('+3'), findsOneWidget);
     expect(find.text('bpm in 1 min'), findsOneWidget);
-    expect(find.text('faster than usual'), findsNothing);
   });
 
   testWidgets('an unchanged heart rate shows zero', (tester) async {
@@ -183,12 +178,9 @@ void main() {
             distanceM: 0,
             splits: null,
             hrDropBpm: null,
-            hrDropLabel: null,
-            elevationGainM: null,
             trainingLoad: null,
             loadUsual: null,
             trainingEffect: null,
-            trainingEffectLabel: null,
             recoveryHours: null,
             compareToLast: null,
           ),
@@ -204,45 +196,32 @@ void main() {
     expect(find.text('SPLITS \u00b7 PER KM'), findsNothing);
   });
 
-  testWidgets('strength draws the sets, the skips and the lifted total', (
-    tester,
-  ) async {
+  testWidgets('a strength workout draws the general layout', (tester) async {
     await _pump(tester, WorkoutSummaryScene.strength());
 
-    expect(find.text('Workout'), findsOneWidget);
     expect(find.text('Strength'), findsOneWidget);
-    expect(find.text('3,320'), findsNWidgets(2));
-    expect(find.text('8 of 9 done'), findsOneWidget);
-    expect(find.text('Squat'), findsOneWidget);
-    expect(find.text('3 \u00d7 8 \u00b7 60 kg'), findsOneWidget);
-    expect(find.text('skipped'), findsOneWidget);
-    expect(find.text('Hard'), findsOneWidget);
-    expect(find.text('9 s faster'), findsOneWidget);
-    expect(find.text('LIFTED'), findsNWidgets(2));
+    expect(find.text('AVG HR'), findsWidgets);
+    expect(find.text('52:04'), findsOneWidget);
+    expect(find.text('TIME IN ZONES'), findsOneWidget);
     expect(find.text('VS THU 26 NOV'), findsOneWidget);
-    expect(find.text('eight sets done'), findsOneWidget);
-    expect(find.text('Done'), findsNothing);
+    expect(find.text('1,940'), findsOneWidget);
+    expect(find.text('felt strong'), findsOneWidget);
+    expect(find.text('DISTANCE'), findsNothing);
   });
 
-  testWidgets('HIIT draws the round bars and the hardest round', (
-    tester,
-  ) async {
+  testWidgets('a HIIT workout draws the general layout', (tester) async {
     await _pump(tester, WorkoutSummaryScene.hiit());
 
     expect(find.text('HIIT'), findsOneWidget);
-    expect(find.text('ROUNDS'), findsOneWidget);
-    expect(find.text('8'), findsNWidgets(2));
-    expect(find.text('40 s work \u00b7 20 s rest'), findsOneWidget);
-    expect(find.text('Peak bpm'), findsOneWidget);
-    expect(find.text('Round 6 was your hardest.'), findsOneWidget);
-    expect(find.text('Avg \u221214 bpm'), findsOneWidget);
-    expect(find.text('Very hard'), findsOneWidget);
-    expect(find.text('THIS WEEK'), findsOneWidget);
-    expect(find.text('3 sessions'), findsOneWidget);
-    expect(find.text('round 6 hurt'), findsOneWidget);
+    expect(find.text('AVG HR'), findsOneWidget);
+    expect(find.text('24:00'), findsOneWidget);
+    expect(find.text('14.8'), findsOneWidget);
+    expect(find.text('TIME IN ZONES'), findsOneWidget);
+    expect(find.text('hard finish'), findsOneWidget);
+    expect(find.text('DISTANCE'), findsNothing);
   });
 
-  testWidgets('a mind session draws the settled heart rate and its week', (
+  testWidgets('a mind session draws the settled heart rate', (
     tester,
   ) async {
     await _pump(tester, WorkoutSummaryScene.mind());
@@ -252,8 +231,7 @@ void main() {
     expect(find.text('\u221216'), findsOneWidget);
     expect(find.text('78 \u2192 62 bpm'), findsOneWidget);
     expect(find.textContaining('Min 59'), findsOneWidget);
-    expect(find.text('MINDFUL THIS WEEK'), findsOneWidget);
-    expect(find.text('3 of 4'), findsOneWidget);
+    expect(find.text('LOWEST'), findsOneWidget);
     expect(find.text('settled well'), findsOneWidget);
   });
 
@@ -366,20 +344,14 @@ void main() {
     expect(find.text('6.0'), findsOneWidget);
   });
 
-  testWidgets('a missing effect word draws the number alone', (tester) async {
+  testWidgets('a compared workout without a day draws VS alone', (tester) async {
     final harness = WorkoutSummaryHarness(
       detail: workoutSummaryDetail(
-        trainingEffectLabel: null,
-        hrDropLabel: null,
         compareToLast: const ActivityCompare(id: 'act_prev'),
       ),
     );
     await _pump(tester, WorkoutSummaryScene(harness));
 
-    expect(find.text('3.4'), findsOneWidget);
-    expect(find.text('3.4 \u00b7 Builds'), findsNothing);
-    expect(find.text('Faster drop'), findsNothing);
-    expect(find.text('8 s/km faster'), findsNothing);
     expect(find.text('VS'), findsOneWidget);
   });
 
@@ -430,11 +402,9 @@ void main() {
       expect(find.text('176'), findsOneWidget);
       expect(find.text('STEPS'), findsOneWidget);
       expect(find.text('6,120'), findsOneWidget);
-      expect(find.text('CLIMB'), findsOneWidget);
       expect(find.text('Done'), findsOneWidget);
       expect(find.text('Discard copy'), findsOneWidget);
       expect(find.text('Delete workout'), findsNothing);
-      expect(find.text('Steady'), findsNothing);
       expect(find.text('HEART RATE DROP'), findsNothing);
       expect(find.text('LOAD'), findsNothing);
       expect(find.text('TRAINING EFFECT'), findsNothing);

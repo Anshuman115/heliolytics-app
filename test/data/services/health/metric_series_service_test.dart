@@ -550,7 +550,6 @@ void main() {
               'metrics': ['hrv', 'sleepScore'],
               'sharedDays': 2,
               'movedTogetherDays': 1,
-              'link': null,
               'series': [
                 {'dayKey': '2026-11-29', 'a': 48, 'b': 79, 'state': 'together'},
                 {'dayKey': '2026-11-30', 'a': 51, 'b': 74, 'state': null},
@@ -569,7 +568,6 @@ void main() {
         expect(compare.metrics, ['hrv', 'sleepScore']);
         expect(compare.sharedDays, 2);
         expect(compare.movedTogetherDays, 1);
-        expect(compare.link, isNull);
         expect(compare.movedTogetherShare, closeTo(0.5, 1e-9));
       },
     );

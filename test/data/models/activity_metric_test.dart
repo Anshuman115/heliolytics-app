@@ -16,11 +16,10 @@ Map<String, dynamic> _row() => {
 
 void main() {
   group('ActivityMetric new fields', () {
-    test('a row without distanceM, sets and sportId parses as null', () {
+    test('a row without distanceM and sportId parses as null', () {
       final activity = ActivityMetric.fromJson(_row());
 
       expect(activity.distanceM, isNull);
-      expect(activity.sets, isNull);
       expect(activity.sportId, isNull);
     });
 
@@ -28,7 +27,6 @@ void main() {
       final json = ActivityMetric.fromJson(_row()).toJson();
 
       expect(json.containsKey('distanceM'), isFalse);
-      expect(json.containsKey('sets'), isFalse);
       expect(json.containsKey('sportId'), isFalse);
     });
 
@@ -90,16 +88,13 @@ void main() {
       final activity = ActivityMetric.fromJson({
         ..._row(),
         'distanceM': 5120,
-        'sets': 4,
         'sportId': 'run',
       });
 
       expect(activity.distanceM, 5120);
-      expect(activity.sets, 4);
       expect(activity.sport?.name, 'Run');
       final json = activity.toJson();
       expect(json['distanceM'], 5120);
-      expect(json['sets'], 4);
       expect(json['sportId'], 'run');
     });
 

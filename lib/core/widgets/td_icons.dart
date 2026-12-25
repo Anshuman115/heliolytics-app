@@ -9,7 +9,6 @@ abstract final class TdIcons {
   static const IconData activity = LucideIcons.activity;
   static const IconData alarmClock = LucideIcons.alarmClock;
   static const IconData alertCircle = LucideIcons.alertCircle;
-  static const IconData archive = LucideIcons.archive;
   static const IconData armchair = LucideIcons.armchair;
   static const IconData arrowBigUp = LucideIcons.arrowBigUp;
   static const IconData arrowDown = LucideIcons.arrowDown;
@@ -72,18 +71,11 @@ abstract final class TdIcons {
   static const IconData externalLink = LucideIcons.externalLink;
   static const IconData eye = LucideIcons.eye;
   static const IconData eyeOff = LucideIcons.eyeOff;
-  static const IconData fileArchive = LucideIcons.fileArchive;
   static const IconData fileText = LucideIcons.fileText;
-  static const IconData fileSpreadsheet = LucideIcons.fileSpreadsheet;
   static const IconData flag = LucideIcons.flag;
   static const IconData flaskConical = LucideIcons.flaskConical;
   static const IconData flame = LucideIcons.flame;
   static const IconData flower2 = LucideIcons.flower2;
-  static const IconData folder = LucideIcons.folder;
-  static const IconData folderDown = LucideIcons.folderDown;
-  static const IconData folderCheck = LucideIcons.folderCheck;
-  static const IconData folderOpen = LucideIcons.folderOpen;
-  static const IconData folderPlus = LucideIcons.folderPlus;
   static const IconData footprints = LucideIcons.footprints;
   static const IconData gauge = LucideIcons.gauge;
   static const IconData gitCompare = LucideIcons.gitCompare;

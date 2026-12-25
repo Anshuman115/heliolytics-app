@@ -76,10 +76,6 @@ import 'package:heliolytics/data/services/api/server_connection.dart';
 import 'package:heliolytics/data/services/api/api_service.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/api/server_sign_in.dart';
-import 'package:heliolytics/data/services/backup/backup_capabilities_service.dart';
-import 'package:heliolytics/data/services/backup/backup_settings_storage.dart';
-import 'package:heliolytics/data/services/backup/export_service.dart';
-import 'package:heliolytics/data/services/backup/import_service.dart';
 import 'package:heliolytics/core/build_config.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/core/theme/td_theme.dart';
@@ -344,9 +340,6 @@ Future<void> main([List<String> args = const <String>[]]) async {
     permanent: true,
   );
   Get.put(GoalsService(server), permanent: true);
-  Get.put(ExportService(server), permanent: true);
-  Get.put(ImportService(server), permanent: true);
-  Get.put(BackupCapabilitiesService(server), permanent: true);
   Get.put(ZeppSignInService(server), permanent: true);
   Get.put(HealthMetricsService(server), permanent: true);
   Get.put(
@@ -445,7 +438,6 @@ Future<void> main([List<String> args = const <String>[]]) async {
     permanent: true,
   );
   Get.put(WindDownReminderStorage(settings), permanent: true);
-  Get.put(BackupSettingsStorage(settings), permanent: true);
   Get.put(WakeBuzzStorage(settings), permanent: true);
   Get.put(TodayLayoutStorage(settings), permanent: true);
   final updateChecks = Get.put(UpdateCheckStorage(settings), permanent: true);

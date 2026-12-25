@@ -17,7 +17,7 @@ void main() {
   screenCaptureTests('workouts/summary', {
     '00-run': () => _screen(WorkoutSummaryScene.run()),
     '01-strength': () => _screen(WorkoutSummaryScene.strength()),
-    '02-hiit-rounds': () => _screen(WorkoutSummaryScene.hiit()),
+    '02-hiit': () => _screen(WorkoutSummaryScene.hiit()),
     '03-mind': () => _screen(WorkoutSummaryScene.mind()),
     '04-no-hr-readings': () => _screen(WorkoutSummaryScene.noHeartRate()),
     '06-loading': () => _screen(WorkoutSummaryScene.loading()),

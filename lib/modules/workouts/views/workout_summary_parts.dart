@@ -71,49 +71,28 @@ class WorkoutCaption extends StatelessWidget {
   }
 }
 
-/// A card's head: its caption and an optional right-hand value or action.
+/// A card's head: its caption and an optional right-hand action.
 class WorkoutCardHead extends StatelessWidget {
-  const WorkoutCardHead({
-    super.key,
-    required this.caption,
-    this.value,
-    this.trailing,
-  });
+  const WorkoutCardHead({super.key, required this.caption, this.trailing});
 
   final String caption;
-
-  /// The small muted value OpenPencil sets on the right, e.g. `8 of 9 done`.
-  final String? value;
 
   /// A richer right-hand slot, e.g. a pill or a link.
   final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.td;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Expanded(child: WorkoutCaption(caption)),
-        if (value != null)
-          Text(
-            value!,
-            maxLines: 1,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsXs,
-              fontWeight: TdWeight.fwRegular,
-              color: colors.mut,
-              height: 13 / TdSize.fsXs,
-            ),
-          ),
         if (trailing != null) trailing!,
       ],
     );
   }
 }
 
-/// A small muted value on a card head's right, e.g. `Climb 42 m`.
+/// A small muted value on a card head's right, e.g. `Min 59`.
 class WorkoutHeadValue extends StatelessWidget {
   const WorkoutHeadValue(this.text, {super.key});
 
@@ -205,7 +184,7 @@ class WorkoutStat {
   final bool missing;
 }
 
-/// The four-column row of stat tiles.
+/// The row of stat tiles.
 class WorkoutStatRow extends StatelessWidget {
   const WorkoutStatRow({super.key, required this.stats});
 

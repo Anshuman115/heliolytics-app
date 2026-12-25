@@ -49,7 +49,6 @@ void main() {
         metrics: ['hrv', 'sleepScore'],
         sharedDays: 2,
         movedTogetherDays: 1,
-        link: CompareLink.strong,
         series: [
           CompareDay(
             dayKey: '2026-11-01',
@@ -91,26 +90,13 @@ void main() {
         'metrics': ['hrv', 'sleepScore'],
         'sharedDays': 30,
         'movedTogetherDays': 23,
-        'link': 'strong',
         'series': [
           {'dayKey': '2026-11-29', 'a': 51, 'b': 76, 'state': 'together'},
         ],
       });
 
       expect(series.movedTogetherDays, 23);
-      expect(series.link, CompareLink.strong);
       expect(series.movedTogetherShare, closeTo(0.77, 0.01));
-    });
-
-    test('an unknown link reads as null', () {
-      final series = CompareSeries.fromJson({
-        'range': 'month',
-        'metrics': ['hrv', 'sleepScore'],
-        'sharedDays': 30,
-        'link': 'very strong',
-      });
-
-      expect(series.link, isNull);
     });
 
     test('no shared day means no overlap and no share', () {
@@ -121,14 +107,7 @@ void main() {
       );
 
       expect(series.hasOverlap, isFalse);
-      expect(series.link, isNull);
       expect(series.movedTogetherShare, isNull);
-    });
-
-    test('the link values match the server spellings', () {
-      expect(CompareLink.strong.wire, 'strong');
-      expect(CompareLink.some.wire, 'some');
-      expect(CompareLink.weak.wire, 'weak');
     });
   });
 

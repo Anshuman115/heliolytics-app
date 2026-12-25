@@ -36,21 +36,10 @@ enum WorkoutSummaryState {
   offline,
   loadInfo,
   noHrReadings,
-  strength,
-  hiitRounds,
   mind,
   run,
   saving,
   notSaved,
-}
-
-/// The sets of one exercise, in the order the workout recorded them.
-class WorkoutExerciseSets {
-  const WorkoutExerciseSets({required this.exercise, required this.sets});
-
-  /// The exercise name, or null when the server sent none.
-  final String? exercise;
-  final List<ActivitySet> sets;
 }
 
 /// Workouts › Workout summary: one workout's recorded detail.
@@ -62,8 +51,7 @@ class WorkoutExerciseSets {
 /// offline while the phone is offline and this controller still holds the
 /// last good detail of this id; loadInfo while the Load info sheet is open;
 /// noHrReadings when the detail carries no heart rate at all; then the sport
-/// kind: strength when sets are present, HIIT rounds when rounds are present,
-/// mind for a mind and body sport, and run otherwise.
+/// kind: mind for a mind and body sport, and run otherwise.
 class WorkoutSummaryController extends GetxController {
   WorkoutSummaryController({
     required this.id,
@@ -319,12 +307,6 @@ class WorkoutSummaryController extends GetxController {
     if (loaded.avgHr == null && loaded.maxHr == null && loaded.zones.isEmpty) {
       return WorkoutSummaryState.noHrReadings;
     }
-    if ((loaded.sets ?? const []).isNotEmpty) {
-      return WorkoutSummaryState.strength;
-    }
-    if ((loaded.rounds ?? const []).isNotEmpty) {
-      return WorkoutSummaryState.hiitRounds;
-    }
     if (_isMind(loaded)) return WorkoutSummaryState.mind;
     return WorkoutSummaryState.run;
   }
@@ -512,24 +494,10 @@ class WorkoutSummaryController extends GetxController {
 
   double? get loadUsual => detail.value?.loadUsual;
 
-  /// The server's intensity word for the header chip, e.g. `Steady`.
-  String? get intensityLabel => detail.value?.intensityLabel;
-
-  /// The server's band word for the load, e.g. `About usual`.
-  String? get loadLabel => detail.value?.loadLabel;
-
   /// True when [calories] is an estimate.
   bool get caloriesEstimated => detail.value?.caloriesEstimated ?? false;
 
-  /// Sessions of this sport in the workout's week.
-  int? get weekSessions => detail.value?.weekSessions;
-
-  /// The server's word for the rest after sets, e.g. `9 s faster`.
-  String? get avgRestLabel => detail.value?.avgRestLabel;
   double? get trainingEffect => detail.value?.trainingEffect;
-
-  /// The server's word for the training effect; null when none was served.
-  String? get trainingEffectLabel => detail.value?.trainingEffectLabel;
 
   int? get recoveryHours => recoveryHoursFor(
     id: detail.value?.id,
@@ -537,102 +505,18 @@ class WorkoutSummaryController extends GetxController {
     summary: recoverySummary.value,
   );
   int? get hrDropBpm => detail.value?.hrDropBpm;
-
-  /// The server's word for the heart rate drop; null when none was served.
-  String? get hrDropLabel => detail.value?.hrDropLabel;
-
-  double? get vo2Max => detail.value?.vo2Max;
   List<ActivityZone> get zones => detail.value?.zones ?? const [];
   ActivityCompare? get compareToLast => detail.value?.compareToLast;
-
-  /// The server's word for the pace move against the last similar workout.
-  String? get compareLabel => detail.value?.compareToLast?.label;
 
   int? get steps => detail.value?.steps;
   int? get calories => detail.value?.calories;
   int? get avgHr => detail.value?.avgHr;
   int? get maxHr => detail.value?.maxHr;
-  int? get elevationGainM => detail.value?.elevationGainM;
-  int? get avgRestSec => detail.value?.avgRestSec;
 
   /// This workout's average heart rate minus the compared workout's.
   int? get compareAvgHrDelta => detail.value?.compareToLast?.avgHrDelta;
 
-  /// This workout's lifted kilograms minus the compared workout's.
-  int? get compareLiftedKgDelta => detail.value?.compareToLast?.liftedKgDelta;
-
-  // --- Strength ----------------------------------------------------------
-
-  List<ActivitySet> get sets => detail.value?.sets ?? const [];
-
-  /// Total weight lifted in kilograms: the sum of kg times reps over the
-  /// sets that were done.
-  double get liftedKg {
-    var total = 0.0;
-    for (final set in sets) {
-      if (set.done == false) continue;
-      final kg = set.kg;
-      final reps = set.reps;
-      if (kg == null || reps == null) continue;
-      total += kg * reps;
-    }
-    return total;
-  }
-
-  /// Sets done: every set except the ones marked skipped.
-  int get setsDone => sets.where((set) => set.done != false).length;
-
-  /// Sets recorded in all.
-  int get setsTotal => sets.length;
-
-  /// The sets grouped by exercise, in the order first seen.
-  List<WorkoutExerciseSets> get exerciseSets {
-    final order = <String?>[];
-    final byExercise = <String?, List<ActivitySet>>{};
-    for (final set in sets) {
-      final key = set.exercise;
-      byExercise
-          .putIfAbsent(key, () {
-            order.add(key);
-            return <ActivitySet>[];
-          })
-          .add(set);
-    }
-    return [
-      for (final key in order)
-        WorkoutExerciseSets(exercise: key, sets: byExercise[key]!),
-    ];
-  }
-
-  // --- HIIT --------------------------------------------------------------
-
-  List<ActivityRound> get rounds => detail.value?.rounds ?? const [];
-
-  /// The round with the highest peak heart rate; the lowest round number
-  /// wins a tie. Null when no round carries a peak.
-  ActivityRound? get hardestRound {
-    ActivityRound? best;
-    for (final round in rounds) {
-      final bpm = round.bpm;
-      if (bpm == null) continue;
-      if (best == null || bpm > best.bpm!) {
-        best = round;
-      } else if (bpm == best.bpm &&
-          (round.round ?? 1 << 30) < (best.round ?? 1 << 30)) {
-        best = round;
-      }
-    }
-    return best;
-  }
-
-  int? get workSec => detail.value?.workSec;
-  int? get restSec => detail.value?.restSec;
-  int? get avgRestDropBpm => detail.value?.avgRestDropBpm;
-
   // --- Mind --------------------------------------------------------------
-
-  double? get breathRpm => detail.value?.breathRpm;
-  ActivityMindfulWeek? get mindfulWeek => detail.value?.mindfulWeek;
 
   /// Heart rate at the start of a mind workout, from the series window.
   int? get hrStart => samples.isEmpty ? null : samples.first.bpm;

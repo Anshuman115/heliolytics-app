@@ -28,8 +28,8 @@ enum CompareSide {
 /// Health metrics › Compare: two metrics over the current period ending
 /// today, the days they moved together and the sheet that picks either one.
 ///
-/// The server sends each day's relationship and the link label, so this
-/// controller never decides either. The route still accepts a day so old
+/// The server sends each day's relationship, so this controller never decides
+/// it. The route still accepts a day so old
 /// links open, but the series route has no end date: the page always reads
 /// and labels the current period.
 class CompareController extends GetxController {
@@ -175,8 +175,6 @@ class CompareController extends GetxController {
   bool get hasOverlap => compare.value?.hasOverlap ?? false;
 
   /// The label the server set beside the count; the view picks the copy.
-  CompareLink? get link => compare.value?.link;
-
   /// The days the server sent, oldest first.
   List<CompareDay> get days => compare.value?.series ?? const <CompareDay>[];
 

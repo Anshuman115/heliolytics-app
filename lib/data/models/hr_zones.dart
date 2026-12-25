@@ -4,9 +4,8 @@ import 'package:heliolytics/core/utils/hr_zones.dart';
 /// and the five zone start percentages.
 ///
 /// The server sends `{maxHrBpm, source, zoneStartsPct, profileRevision,
-/// modelVersion, resolvedAt}`. A server that has not shipped that shape yet
-/// sends `{maxHr, source}`; both read here. The old `profile` source is the
-/// owner's own value, so it reads as `manual`.
+/// modelVersion}`. The old `profile` source is the owner's own value, so it
+/// reads as `manual`.
 class HrZones {
   const HrZones({
     this.maxHrBpm,
@@ -14,7 +13,6 @@ class HrZones {
     this.zoneStartsPct,
     this.profileRevision,
     this.modelVersion,
-    this.resolvedAt,
   });
 
   final int? maxHrBpm;
@@ -22,7 +20,6 @@ class HrZones {
   final List<double>? zoneStartsPct;
   final int? profileRevision;
   final String? modelVersion;
-  final DateTime? resolvedAt;
 
   /// [maxHrBpm] when it can be used for zones (120 to 230 bpm), else null.
   int? get usableMaxHr {
@@ -43,17 +40,13 @@ class HrZones {
   factory HrZones.fromJson(Map<String, dynamic> json) {
     final starts = json['zoneStartsPct'];
     return HrZones(
-      maxHrBpm: _int(json['maxHrBpm'] ?? json['maxHr']),
+      maxHrBpm: _int(json['maxHrBpm']),
       source: _source(json['source']),
       zoneStartsPct: starts is List
           ? [for (final value in starts) (value as num).toDouble()]
           : null,
       profileRevision: _int(json['profileRevision']),
       modelVersion: json['modelVersion'] as String?,
-      resolvedAt: switch (json['resolvedAt']) {
-        final String raw => DateTime.parse(raw).toUtc(),
-        _ => null,
-      },
     );
   }
 
@@ -63,7 +56,6 @@ class HrZones {
     'zoneStartsPct': ?zoneStartsPct,
     'profileRevision': ?profileRevision,
     'modelVersion': ?modelVersion,
-    'resolvedAt': ?resolvedAt?.toUtc().toIso8601String(),
   };
 
   static int? _int(Object? raw) => raw is num ? raw.toInt() : null;

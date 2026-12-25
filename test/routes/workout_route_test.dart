@@ -313,7 +313,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Thu \u00b7 4 sets'));
+    await tester.tap(find.text('Thu \u00b7 50 min'));
     await tester.pumpAndSettle();
 
     expect(find.text('ready stub'), findsOneWidget);

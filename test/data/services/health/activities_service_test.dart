@@ -251,124 +251,6 @@ void main() {
       );
     });
 
-    test(
-      'strength sets and HIIT rounds parse with their server fields',
-      () async {
-        final mocked = _mockDio();
-        mocked.adapter.onGet(_detailRoute, (server) {
-          server.reply(200, {
-            ..._detailJson,
-            'durationSec': 3124,
-            'sportName': 'Strength',
-            'avgHr': 121,
-            'maxHr': 158,
-            'calories': 286,
-            'trainingEffect': 2.6,
-            'recoveryHours': 12,
-            'steps': 1940,
-            'trainingLoad': 65,
-            'loadUsual': 74,
-            'sets': [
-              {
-                'n': 1,
-                'reps': 8,
-                'kg': 60,
-                'exercise': 'Squat',
-                'at': '2026-12-06T01:50:00Z',
-              },
-              {
-                'n': 2,
-                'reps': 8,
-                'kg': 45,
-                'exercise': 'Bench press',
-                'at': '2026-12-06T01:58:00Z',
-              },
-              {
-                'n': 3,
-                'reps': 10,
-                'kg': 40,
-                'exercise': 'Row',
-                'at': '2026-12-06T02:02:00Z',
-              },
-              {
-                'n': 9,
-                'reps': 8,
-                'kg': 40,
-                'exercise': 'Row',
-                'done': false,
-                'at': '2026-12-06T02:09:00Z',
-              },
-            ],
-            'avgRestSec': 72,
-          });
-        });
-
-        final detail = await _service(mocked.dio).fetchDetail('act_01J');
-
-        expect(detail.steps, 1940);
-        expect(detail.loadUsual, 74);
-        expect(detail.sets, hasLength(4));
-        expect(detail.sets!.first.exercise, 'Squat');
-        expect(detail.sets!.last.kg, 40);
-        expect(detail.sets!.last.done, isFalse);
-        expect(detail.sets!.first.done, isNull);
-        expect(detail.avgRestDropBpm, isNull);
-        expect(detail.avgRestSec, 72);
-        expect(detail.compareToLast, isNull);
-        expect(detail.hrDropBpm, isNull);
-      },
-    );
-
-    test('HIIT rounds and the mind breathing read parse', () async {
-      final mocked = _mockDio();
-      mocked.adapter.onGet(_detailRoute, (server) {
-        server.reply(200, {
-          ..._detailJson,
-          'sportName': 'HIIT',
-          'durationSec': 1440,
-          'avgHr': 163,
-          'maxHr': 181,
-          'steps': null,
-          'trainingLoad': 122,
-          'loadUsual': 74,
-          'workSec': 40,
-          'restSec': 20,
-          'avgRestDropBpm': 14,
-          'rounds': [
-            {'round': 1, 'bpm': 158},
-            {'round': 6, 'bpm': 181},
-            {'round': 8, 'bpm': 176},
-          ],
-        });
-      });
-
-      final hiit = await _service(mocked.dio).fetchDetail('act_01J');
-      expect(hiit.workSec, 40);
-      expect(hiit.restSec, 20);
-      expect(hiit.avgRestDropBpm, 14);
-      expect(hiit.rounds, hasLength(3));
-      expect(hiit.rounds!.last.bpm, 176);
-
-      final mockedMind = _mockDio();
-      mockedMind.adapter.onGet(_detailRoute, (server) {
-        server.reply(200, {
-          ..._detailJson,
-          'sportName': 'Meditation',
-          'durationSec': 900,
-          'avgHr': 68,
-          'minHr': 59,
-          'calories': 21,
-          'breathRpm': 11,
-          'mindfulWeek': {'done': 3, 'total': 4},
-        });
-      });
-
-      final mind = await _service(mockedMind.dio).fetchDetail('act_01J');
-      expect(mind.breathRpm, 11);
-      expect(mind.mindfulWeek?.done, 3);
-      expect(mind.mindfulWeek?.total, 4);
-    });
-
     test('the run summary fields parse from the server example', () async {
       final mocked = _mockDio();
       mocked.adapter.onGet(_detailRoute, (server) {
@@ -383,8 +265,6 @@ void main() {
             'distanceM': 5000,
             'paceDeltaSec': -8,
           },
-          'vo2Max': 46,
-          'elevationGainM': 42,
           'splits': [
             {'km': 1, 'sec': 440},
           ],
@@ -396,15 +276,10 @@ void main() {
       expect(detail.steps, 6120);
       expect(detail.loadUsual, 74);
       expect(detail.hrDropBpm, 24);
-      expect(detail.vo2Max, 46);
-      expect(detail.elevationGainM, 42);
       expect(detail.compareToLast?.id, 'act_00Z');
       expect(detail.compareToLast?.distanceM, 5000);
       expect(detail.compareToLast?.paceDeltaSec, -8);
       expect(detail.splits!.single.sec, 440);
-      // The absent optional fields stay null.
-      expect(detail.workSec, isNull);
-      expect(detail.breathRpm, isNull);
     });
 
     test('a detail failure stays an error and does not fall back', () async {

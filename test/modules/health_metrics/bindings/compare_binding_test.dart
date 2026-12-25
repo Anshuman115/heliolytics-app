@@ -53,7 +53,6 @@ _MockMetricSeries _register() {
       metrics: [first, second],
       sharedDays: 30,
       movedTogetherDays: 23,
-      link: CompareLink.strong,
     );
   });
   when(() => daily.fetchDay(any())).thenAnswer((_) async => comparePickerDay());

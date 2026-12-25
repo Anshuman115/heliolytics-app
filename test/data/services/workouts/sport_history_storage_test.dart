@@ -11,7 +11,6 @@ ActivityMetric _workout({
   int sportType = 1,
   String sportName = '',
   double? distanceM,
-  int? sets,
 }) => ActivityMetric(
   kind: ActivityKind.workout,
   dayKey: '2026-12-11',
@@ -23,7 +22,6 @@ ActivityMetric _workout({
   hasDetail: true,
   sportId: sportId,
   distanceM: distanceM,
-  sets: sets,
 );
 
 void main() {
@@ -39,7 +37,6 @@ void main() {
       _workout(
         startedAt: DateTime.utc(2026, 12, 9, 5, 0),
         sportType: 52,
-        sets: 4,
       ),
     ];
 
@@ -53,7 +50,6 @@ void main() {
     expect(loaded.first.startedAt, DateTime.utc(2026, 12, 10, 4, 30));
     expect(loaded.last.sportId, isNull);
     expect(loaded.last.sportType, 52);
-    expect(loaded.last.sets, 4);
   });
 
   test('an absent copy reads as null', () async {

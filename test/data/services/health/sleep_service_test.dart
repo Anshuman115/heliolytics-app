@@ -153,7 +153,6 @@ void main() {
             {'dayKey': '2026-12-02', 'result': 'hit'},
             {'dayKey': '2026-12-03', 'result': 'miss'},
           ],
-          'updatedAt': '2026-12-05T21:10:00Z',
         });
       });
 
@@ -164,7 +163,6 @@ void main() {
       expect(plan.windDownTime, '22:10');
       expect(plan.nightsWorn!.isLearning, isTrue);
       expect(plan.nights!.map((night) => night.result), ['hit', 'miss']);
-      expect(plan.updatedAt, DateTime.utc(2026, 12, 5, 21, 10));
     });
 
     test('a plan 404 throws a not-found error', () async {
@@ -210,7 +208,6 @@ void main() {
           'daysMask': '1111100',
           'windDownLeadMin': 45,
           'bedtime': '23:00',
-          'updatedAt': '2026-12-05T21:10:00Z',
         }),
         data: {
           'wakeWeekday': '06:45',

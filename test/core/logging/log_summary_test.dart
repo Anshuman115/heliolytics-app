@@ -342,8 +342,8 @@ void main() {
       'event recorded',
     );
     expect(
-      safeLogSummary(record('[backup] hrv=52')),
-      '[backup] event recorded',
+      safeLogSummary(record('[cache] hrv=52')),
+      '[cache] event recorded',
     );
     expect(
       safeLogSummary(

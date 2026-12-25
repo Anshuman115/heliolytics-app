@@ -237,9 +237,6 @@ String _summary(SportUsual item) {
       _duration(last.durationSec),
     );
   }
-  if (item.sport.family == SportFamily.strengthIntervals && last.sets != null) {
-    return SportChooserCopy.sets(last.sets!);
-  }
   return SportChooserCopy.minutes(last.durationSec ~/ 60);
 }
 
