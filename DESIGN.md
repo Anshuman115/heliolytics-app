@@ -11,4 +11,4 @@ The app's design tokens are maintained in [`tool/design_tokens.json`](tool/desig
 - **The accent follows the day.** An on day is lime; an off day is orange.
 - **Light and dark are equal.** Every screen ships in both modes.
 
-The approved design lives in the Pen document `heliolytics-app.pen`. Its Design system page contains the token and component definitions; its section pages contain the screen designs.
+The approved design lives in OpenPencil: `~/OpenPencil/Heliolytics/Heliolytics.fig`. Reuse the Design system components and the approved section frames.
