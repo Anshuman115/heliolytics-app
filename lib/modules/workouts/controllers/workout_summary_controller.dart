@@ -15,6 +15,7 @@ import 'package:heliolytics/data/models/activity_metric.dart';
 import 'package:heliolytics/data/models/activity_route.dart';
 import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/edit_workout_request.dart';
+import 'package:heliolytics/data/models/hr_detail.dart';
 import 'package:heliolytics/data/models/hr_sample.dart';
 import 'package:heliolytics/data/models/recovery_time_summary.dart';
 import 'package:heliolytics/data/models/sport.dart';
@@ -63,6 +64,7 @@ class WorkoutSummaryController extends GetxController {
     required RecoveryTimeSummaryService recovery,
     required ConnectivityState connectivity,
     required HrZonesService hrZones,
+    required Rxn<DateTime> syncedAt,
     DateTime Function()? now,
   }) : _recorder = recorder,
        _serverId = localClientId == null ? id : null,
@@ -72,6 +74,7 @@ class WorkoutSummaryController extends GetxController {
        _recovery = recovery,
        _connectivity = connectivity,
        _hrZones = hrZones,
+       _syncedAt = syncedAt,
        _now = now ?? DateTime.now;
 
   /// The server activity id the page was opened for; empty when the page was
@@ -89,6 +92,9 @@ class WorkoutSummaryController extends GetxController {
   final RecoveryTimeSummaryService _recovery;
   final ConnectivityState _connectivity;
   final HrZonesService _hrZones;
+
+  /// When the strap last synced in full; null before the first sync.
+  final Rxn<DateTime> _syncedAt;
   final DateTime Function() _now;
 
   /// The server id the summary reads. Null while the page shows the phone's
@@ -141,10 +147,18 @@ class WorkoutSummaryController extends GetxController {
   ActivityDetail? _lastGood;
   /// The heart rate inside the workout's span, for the charts.
   final RxList<HeartRateSample> samples = <HeartRateSample>[].obs;
+
+  /// The strap's readings from a minute before the end to a minute after it;
+  /// empty while there is no line to draw.
+  final RxList<HrPoint> dropTrace = <HrPoint>[].obs;
   bool _samplesFailed = false;
   int _generation = 0;
   StreamSubscription<String>? _activityChanges;
   Worker? _landedWorker;
+  Worker? _syncWorker;
+
+  /// How long before and after the end the heart rate drop is read.
+  static const Duration dropReach = Duration(minutes: 1);
 
   @override
   void onInit() {
@@ -165,6 +179,11 @@ class WorkoutSummaryController extends GetxController {
       if (_deleteRouteOpen.value || deletedToast.value) return;
       unawaited(load());
     });
+    _syncWorker = ever(_syncedAt, (_) {
+      if (_localCopy || detail.value == null || hrDropBpm != null) return;
+      if (_deleteRouteOpen.value || deletedToast.value) return;
+      unawaited(load());
+    });
     if (_hrZones.current.value == null) unawaited(_hrZones.resolve());
     unawaited(load());
   }
@@ -173,6 +192,7 @@ class WorkoutSummaryController extends GetxController {
   void onClose() {
     unawaited(_activityChanges?.cancel());
     _landedWorker?.dispose();
+    _syncWorker?.dispose();
     _deleteToastTimer?.cancel();
     super.onClose();
   }
@@ -192,6 +212,7 @@ class WorkoutSummaryController extends GetxController {
     route.value = null;
     routeFailed.value = false;
     samples.clear();
+    dropTrace.clear();
     _samplesFailed = false;
 
     final serverId = _serverId ??= _landedServerId;
@@ -259,7 +280,46 @@ class WorkoutSummaryController extends GetxController {
     final routeLoad = sportFamily == SportFamily.distance
         ? _loadRoute(loaded.id ?? _serverId!, generation)
         : Future<void>.value();
-    await Future.wait<void>([notesLoad, seriesLoad, recoveryLoad, routeLoad]);
+    final dropLoad = showsHrDrop
+        ? _loadDropTrace(loaded.endedAt, generation)
+        : Future<void>.value();
+    await Future.wait<void>([
+      notesLoad,
+      seriesLoad,
+      recoveryLoad,
+      routeLoad,
+      dropLoad,
+    ]);
+  }
+
+  Future<void> _loadDropTrace(DateTime end, int generation) async {
+    final from = end.subtract(dropReach);
+    final to = end.add(dropReach + const Duration(seconds: 1));
+    final dayKey = dayKeyFor(istWallClock(from));
+    // The server serves a detail window inside one day only.
+    if (dayKeyFor(istWallClock(to)) != dayKey) return;
+    try {
+      final read = await _series.fetchHrDetail(
+        dayKey,
+        detailFrom: from,
+        detailTo: to,
+      );
+      if (generation != _generation) return;
+      final points = read.secondBySecond?.points ?? const <HrPoint>[];
+      const slack = Duration(seconds: 5);
+      if (points.isEmpty ||
+          points.first.sampledAt.isAfter(from.add(slack)) ||
+          points.last.sampledAt.isBefore(end.add(dropReach - slack))) {
+        return;
+      }
+      dropTrace.assignAll(points);
+    } catch (error) {
+      AppLogger.instance.log(
+        'Workout summary heart rate drop line did not load',
+        tag: 'workouts',
+        error: error,
+      );
+    }
   }
 
   Future<void> _loadRoute(String serverId, int generation) async {
@@ -505,6 +565,22 @@ class WorkoutSummaryController extends GetxController {
     summary: recoverySummary.value,
   );
   int? get hrDropBpm => detail.value?.hrDropBpm;
+
+  /// True when the heart rate fell after the end.
+  bool get showsHrDrop => (hrDropBpm ?? 0) > 0;
+
+  /// True while the reading after the end is still on the strap: the last sync
+  /// ran before it. A manual entry never gets one.
+  bool get hrDropNeedsSync {
+    final synced = _syncedAt.value;
+    final end = endedAt;
+    return hrDropBpm == null &&
+        synced != null &&
+        end != null &&
+        origin != ActivityOrigin.manual &&
+        synced.isBefore(end.add(dropReach));
+  }
+
   List<ActivityZone> get zones => detail.value?.zones ?? const [];
   ActivityCompare? get compareToLast => detail.value?.compareToLast;
 

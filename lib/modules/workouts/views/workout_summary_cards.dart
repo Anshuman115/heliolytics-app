@@ -13,6 +13,7 @@ import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/route_painter.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/core/widgets/zone_color.dart';
+import 'package:heliolytics/data/models/hr_detail.dart';
 import 'package:heliolytics/data/models/sport.dart';
 import 'package:heliolytics/data/services/workouts/workout_track_math.dart';
 import 'package:heliolytics/modules/workouts/controllers/workout_summary_controller.dart';
@@ -51,8 +52,13 @@ WorkoutStat _recoveryStat(WorkoutSummaryController controller) => WorkoutStat(
   value: WorkoutSummaryCopy.hoursText(controller.recoveryHours!),
 );
 
-WorkoutDropCard _dropCard(WorkoutSummaryController controller) =>
-    WorkoutDropCard(drop: controller.hrDropBpm);
+Widget _dropCard(WorkoutSummaryController controller) => Obx(
+  () => WorkoutDropCard(
+    drop: controller.hrDropBpm,
+    end: controller.endedAt,
+    trace: controller.dropTrace.toList(),
+  ),
+);
 
 /// Everything under the page's top bar: the banner, the activity header and
 /// the cards OpenPencil draws for the state.
@@ -61,11 +67,15 @@ class WorkoutSummaryContent extends StatelessWidget {
     super.key,
     required this.controller,
     required this.state,
+    required this.showDrop,
     this.note,
   });
 
   final WorkoutSummaryController controller;
   final WorkoutSummaryState state;
+
+  /// Draws the heart rate drop card.
+  final bool showDrop;
 
   /// The server's handwritten line for this workout.
   final String? note;
@@ -101,7 +111,7 @@ class WorkoutSummaryContent extends StatelessWidget {
             sportType: controller.sportType,
             sportId: controller.sportId,
           ),
-          _RunCards(controller: controller),
+          _RunCards(controller: controller, showDrop: showDrop),
         ] else if (state == WorkoutSummaryState.noHrReadings) ...[
           _NoHeartRateBanner(subtitle: controller.origin.noHrBanner),
           WorkoutSummaryHeader(
@@ -115,7 +125,7 @@ class WorkoutSummaryContent extends StatelessWidget {
                 ? const WorkoutPaceOnlyChip()
                 : null,
           ),
-          _RunCards(controller: controller),
+          _RunCards(controller: controller, showDrop: showDrop),
         ] else ...[
           WorkoutSummaryHeader(
             title: controller.sportName,
@@ -124,7 +134,10 @@ class WorkoutSummaryContent extends StatelessWidget {
             sportId: controller.sportId,
           ),
           switch (state) {
-            WorkoutSummaryState.run => _RunCards(controller: controller),
+            WorkoutSummaryState.run => _RunCards(
+              controller: controller,
+              showDrop: showDrop,
+            ),
             WorkoutSummaryState.mind => _MindCards(controller: controller),
             WorkoutSummaryState.loadInfo => _LoadCards(controller: controller),
             WorkoutSummaryState.loading ||
@@ -177,9 +190,14 @@ class _NoHeartRateBanner extends StatelessWidget {
 /// The not-saved frame keeps only the cards the phone copy can fill, so the
 /// server-only Drop, Load and Vs cards are left out.
 class _RunCards extends StatelessWidget {
-  const _RunCards({required this.controller, this.serverCards = true});
+  const _RunCards({
+    required this.controller,
+    this.serverCards = true,
+    this.showDrop = false,
+  });
 
   final WorkoutSummaryController controller;
+  final bool showDrop;
 
   /// False on the not-saved frame, which drops the server-only cards.
   final bool serverCards;
@@ -216,7 +234,7 @@ class _RunCards extends StatelessWidget {
                 ? WorkoutSummaryCopy.dash
                 : WorkoutSummaryCopy.durationText(duration),
           ),
-        if (serverCards) _dropCard(controller),
+        if (showDrop) _dropCard(controller),
         WorkoutHrCard(controller: controller),
         if (distanceFamily) WorkoutSplitsCard(controller: controller),
         if (distanceFamily) WorkoutRouteCard(controller: controller),
@@ -249,26 +267,35 @@ class _RunCards extends StatelessWidget {
   }
 }
 
-/// The heart rate drop: the number and the trace.
+/// The heart rate drop: the number and the readings around the end.
 class WorkoutDropCard extends StatelessWidget {
-  const WorkoutDropCard({super.key, required this.drop});
+  const WorkoutDropCard({
+    super.key,
+    required this.drop,
+    required this.end,
+    required this.trace,
+  });
 
-  /// Beats per minute the heart rate fell in the first minute; null draws the
-  /// no-reading placeholder.
+  /// Beats per minute the heart rate fell; null asks for a strap sync.
   final int? drop;
+  final DateTime? end;
+
+  /// The readings around [end]; empty leaves the line out.
+  final List<HrPoint> trace;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
     final drop = this.drop;
+    final end = this.end;
     return WorkoutCard(
       gap: TdSize.sp6,
       children: [
         const WorkoutCardHead(caption: WorkoutSummaryCopy.heartRateDrop),
         if (drop == null)
           const WorkoutPlaceholder(
-            icon: TdIcons.heartOff,
-            text: WorkoutSummaryCopy.noHeartRateAfter,
+            icon: TdIcons.refreshCw,
+            text: WorkoutSummaryCopy.syncForDrop,
           )
         else ...[
           Row(
@@ -299,15 +326,21 @@ class WorkoutDropCard extends StatelessWidget {
               ),
             ],
           ),
-          Transform.flip(flipY: drop < 0, child: const WorkoutDropChart()),
-          const Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              WorkoutTinyCaps(WorkoutSummaryCopy.minuteBefore),
-              WorkoutTinyCaps(WorkoutSummaryCopy.end),
-              WorkoutTinyCaps(WorkoutSummaryCopy.minutesAfter),
-            ],
-          ),
+          if (trace.isNotEmpty && end != null) ...[
+            WorkoutDropChart(
+              trace: trace,
+              end: end,
+              reach: WorkoutSummaryController.dropReach,
+            ),
+            const Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                WorkoutTinyCaps(WorkoutSummaryCopy.minuteBefore),
+                WorkoutTinyCaps(WorkoutSummaryCopy.end),
+                WorkoutTinyCaps(WorkoutSummaryCopy.minuteAfter),
+              ],
+            ),
+          ],
         ],
       ],
     );
@@ -813,7 +846,7 @@ class _MindCards extends StatelessWidget {
             ),
           ],
         ),
-        if (controller.hrDropBpm != null) _dropCard(controller),
+        if (controller.showsHrDrop) _dropCard(controller),
         if (controller.zones.isNotEmpty)
           WorkoutZonesCard(controller: controller),
         WorkoutKeyStats(

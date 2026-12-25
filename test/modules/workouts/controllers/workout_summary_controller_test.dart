@@ -26,6 +26,93 @@ Future<WorkoutSummaryController> _opened(WorkoutSummaryHarness harness) async {
 }
 
 void main() {
+  group('heart rate drop line', () {
+    test('reads the minute before and after the end', () async {
+      final harness = WorkoutSummaryHarness();
+      final controller = await _loaded(harness);
+      final end = harness.detail.endedAt;
+
+      expect(controller.dropTrace, hasLength(25));
+      verify(
+        () => harness.readSeries.fetchHrDetail(
+          '2026-12-06',
+          detailFrom: end.subtract(const Duration(minutes: 1)),
+          detailTo: end.add(const Duration(seconds: 61)),
+        ),
+      ).called(1);
+    });
+
+    test('a workout over midnight reads the day it ended on', () async {
+      final harness = WorkoutSummaryHarness(
+        detail: workoutSummaryDetail(
+          startedAt: DateTime.utc(2026, 12, 25, 16, 28),
+          endedAt: DateTime.utc(2026, 12, 25, 18, 43, 56),
+        ),
+      );
+      await _loaded(harness);
+
+      verify(
+        () => harness.readSeries.fetchHrDetail(
+          '2026-12-26',
+          detailFrom: any(named: 'detailFrom'),
+          detailTo: any(named: 'detailTo'),
+        ),
+      ).called(1);
+    });
+
+    test('an end next to midnight keeps the number without a line', () async {
+      final harness = WorkoutSummaryHarness(
+        detail: workoutSummaryDetail(
+          startedAt: DateTime.utc(2026, 12, 25, 17),
+          endedAt: DateTime.utc(2026, 12, 25, 18, 30, 20),
+        ),
+      );
+      final controller = await _loaded(harness);
+
+      expect(controller.showsHrDrop, isTrue);
+      expect(controller.dropTrace, isEmpty);
+      verifyNever(
+        () => harness.readSeries.fetchHrDetail(
+          any(),
+          detailFrom: any(named: 'detailFrom'),
+          detailTo: any(named: 'detailTo'),
+        ),
+      );
+    });
+
+    test('readings that stop before the minute is over draw no line', () async {
+      final end = workoutSummaryDetail().endedAt;
+      final controller = await _loaded(
+        WorkoutSummaryHarness(
+          dropTrace: [
+            for (final point in dropPoints(end))
+              if (point.sampledAt.isBefore(
+                end.add(const Duration(seconds: 50)),
+              ))
+                point,
+          ],
+        ),
+      );
+
+      expect(controller.showsHrDrop, isTrue);
+      expect(controller.dropTrace, isEmpty);
+    });
+
+    test('a manual workout never asks for a sync', () async {
+      final controller = await _loaded(
+        WorkoutSummaryHarness(
+          detail: workoutSummaryDetail(
+            id: 'man_0123456789abcdef',
+            hrDropBpm: null,
+          ),
+          syncedAt: DateTime.utc(2026, 12, 1),
+        ),
+      );
+
+      expect(controller.hrDropNeedsSync, isFalse);
+    });
+  });
+
   group('page state', () {
     test('every OpenPencil state is reachable from its data', () async {
       final seen = <WorkoutSummaryState>{};

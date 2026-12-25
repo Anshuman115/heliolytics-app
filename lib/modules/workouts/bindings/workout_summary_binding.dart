@@ -6,6 +6,7 @@ import 'package:heliolytics/data/services/health/hr_zones_service.dart';
 import 'package:heliolytics/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/health/recovery_time_summary_service.dart';
+import 'package:heliolytics/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/modules/workouts/controllers/workout_summary_controller.dart';
 import 'package:heliolytics/routes/app_routes.dart';
@@ -32,6 +33,7 @@ class WorkoutSummaryBinding extends Bindings {
         recovery: Get.find<RecoveryTimeSummaryService>(),
         connectivity: Get.find<ConnectivityState>(),
         hrZones: Get.find<HrZonesService>(),
+        syncedAt: Get.find<SyncOrchestratorService>().lastSyncDone,
       ),
     );
   }

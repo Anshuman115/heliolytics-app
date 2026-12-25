@@ -12,6 +12,7 @@ import 'package:heliolytics/data/services/health/hr_zones_service.dart';
 import 'package:heliolytics/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/health/recovery_time_summary_service.dart';
+import 'package:heliolytics/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/modules/workouts/views/workout_summary_view.dart';
 import 'package:heliolytics/routes/app_pages.dart';
@@ -21,6 +22,7 @@ import '../core/support/component_harness.dart';
 import '../support/getx_test_helpers.dart';
 import '../support/hr_zones_support.dart';
 import '../support/setup_state_support.dart';
+import '../support/sync_runs_mock.dart';
 import '../modules/workouts/support/workout_summary_fixture.dart';
 
 const String _id = 'act_01J';
@@ -30,6 +32,7 @@ void main() {
 
   setUp(() {
     Get.put(setupStateFor(), permanent: true);
+    Get.put<SyncOrchestratorService>(SyncRunsMock());
   });
 
   tearDown(() {

@@ -9,6 +9,7 @@ import 'package:heliolytics/core/theme/td_theme.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/activity_detail.dart';
+import 'package:heliolytics/data/models/hr_detail.dart';
 import 'package:heliolytics/modules/workouts/views/workout_summary_charts.dart';
 import 'package:heliolytics/modules/workouts/views/workout_summary_states.dart';
 import 'package:heliolytics/modules/workouts/views/workout_summary_view.dart';
@@ -106,28 +107,85 @@ void main() {
     expect(find.text('Delete workout'), findsOneWidget);
   });
 
-  testWidgets('a heart rate rise shows plus', (tester) async {
-    await _pump(
-      tester,
-      WorkoutSummaryScene(
-        WorkoutSummaryHarness(detail: workoutSummaryDetail(hrDropBpm: -3)),
-      ),
-    );
+  final dropEnd = workoutSummaryDetail().endedAt;
 
-    expect(find.text('+3'), findsOneWidget);
-    expect(find.text('bpm in 1 min'), findsOneWidget);
+  for (final (name, drop, synced) in [
+    ('a rise', -3, dropEnd.add(const Duration(hours: 1))),
+    ('no change', 0, dropEnd.add(const Duration(hours: 1))),
+    ('no reading after a sync', null, dropEnd.add(const Duration(hours: 1))),
+    ('a strap that never synced', null, null),
+  ]) {
+    testWidgets('$name leaves out the heart rate drop card', (tester) async {
+      await _pump(
+        tester,
+        WorkoutSummaryScene(
+          WorkoutSummaryHarness(
+            detail: workoutSummaryDetail(hrDropBpm: drop),
+            syncedAt: synced,
+          ),
+        ),
+      );
+
+      expect(find.text('HEART RATE DROP'), findsNothing);
+      expect(find.text('Sync your strap to see this'), findsNothing);
+    });
+  }
+
+  testWidgets('a sync before the end asks for one, then shows the drop', (
+    tester,
+  ) async {
+    final harness = WorkoutSummaryHarness(
+      detail: workoutSummaryDetail(hrDropBpm: null),
+      syncedAt: dropEnd.add(const Duration(seconds: 59)),
+    );
+    await _pump(tester, WorkoutSummaryScene(harness));
+
+    expect(find.text('HEART RATE DROP'), findsOneWidget);
+    expect(find.text('Sync your strap to see this'), findsOneWidget);
+    expect(find.byType(WorkoutDropChart), findsNothing);
+
+    harness.detail = workoutSummaryDetail();
+    harness.syncedAt.value = dropEnd.add(const Duration(minutes: 5));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sync your strap to see this'), findsNothing);
+    expect(find.text('\u221224'), findsOneWidget);
+    expect(find.byType(WorkoutDropChart), findsOneWidget);
   });
 
-  testWidgets('an unchanged heart rate shows zero', (tester) async {
+  testWidgets('a line that does not load leaves the drop number', (
+    tester,
+  ) async {
     await _pump(
       tester,
-      WorkoutSummaryScene(
-        WorkoutSummaryHarness(detail: workoutSummaryDetail(hrDropBpm: 0)),
-      ),
+      WorkoutSummaryScene(WorkoutSummaryHarness(dropFail: true)),
     );
 
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('\u22120'), findsNothing);
+    expect(find.text('\u221224'), findsOneWidget);
+    expect(find.byType(WorkoutDropChart), findsNothing);
+    expect(find.text('1 min after'), findsNothing);
+  });
+
+  test('the drop line follows the readings, with the end in the middle', () {
+    final end = DateTime.utc(2026, 12, 6, 2);
+    final painter = WorkoutDropPainter(
+      trace: [
+        HrPoint(sampledAt: end.subtract(const Duration(minutes: 1)), bpm: 150),
+        HrPoint(sampledAt: end, bpm: 140),
+        HrPoint(sampledAt: end.add(const Duration(minutes: 1)), bpm: 130),
+      ],
+      end: end,
+      reach: const Duration(minutes: 1),
+      line: Colors.black,
+      mark: Colors.black,
+      dot: Colors.black,
+    );
+
+    expect(painter.points(const Size(200, 40)), const [
+      Offset(0, 5),
+      Offset(100, 20),
+      Offset(200, 35),
+    ]);
   });
 
   for (final mode in [TdMode.light, TdMode.dark]) {
@@ -248,7 +306,7 @@ void main() {
     expect(find.text('Strap off or out of range'), findsOneWidget);
     expect(find.text('Pace only'), findsOneWidget);
     expect(find.text('--'), findsOneWidget);
-    expect(find.text('No heart rate after the end'), findsOneWidget);
+    expect(find.text('Sync your strap to see this'), findsOneWidget);
     expect(find.text('Not enough heart rate'), findsOneWidget);
     expect(find.text('No zones'), findsOneWidget);
     expect(find.text('~380'), findsOneWidget);
