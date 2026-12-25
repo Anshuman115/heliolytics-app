@@ -135,6 +135,22 @@ void main() {
     expect(find.text(YourWeekCopy.dayByDay), findsOneWidget);
   });
 
+  testWidgets('a note and sleep that answer after the week still show', (
+    tester,
+  ) async {
+    final controller = await pumpPage(tester);
+
+    controller.dayNotes.value = const DayNotes(
+      dayKey: todayKey,
+      notes: {YourWeekController.storyNoteSlot: 'a strong week'},
+    );
+    controller.asleepMinsByDay[todayKey] = 420;
+    await tester.pump();
+
+    expect(find.text('a strong week'), findsOneWidget);
+    expect(find.text('7h 0m'), findsOneWidget);
+  });
+
   testWidgets('the day by day link swaps the page', (tester) async {
     await pumpPage(tester);
     await tester.tap(find.text(YourWeekCopy.dayByDay));

@@ -311,7 +311,7 @@ class StressTrendView extends StatelessWidget {
             : (constraints.maxWidth - gap * (count - 1)) / count;
         return BarChart(
           BarChartData(
-            maxY: _traceBarsHeight,
+            maxY: 100,
             minY: 0,
             alignment: BarChartAlignment.spaceBetween,
             barGroups: [

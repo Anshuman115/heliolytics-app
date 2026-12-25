@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
@@ -54,7 +55,10 @@ class _StoryHero extends StatelessWidget {
   final YourWeekController controller;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Obx(() => _card(context));
+
+  /// The Rx reads sit inside this Obx, so a late reply redraws the card.
+  Widget _card(BuildContext context) {
     final td = context.td;
     final pct = controller.stepsChangePct;
     final steps = controller.stepsPerDay;
@@ -214,7 +218,10 @@ class _NumbersCard extends StatelessWidget {
   final YourWeekController controller;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Obx(() => _card(context));
+
+  /// The Rx reads sit inside this Obx, so a late reply redraws the card.
+  Widget _card(BuildContext context) {
     final asleep = controller.avgAsleepMins;
     return TodayCard(
       height: _numbersHeight,

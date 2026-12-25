@@ -452,7 +452,8 @@ class RecoveryTrendView extends StatelessWidget {
 
   String _baselineTodayText() {
     final value = controller.recoveryValueText;
-    return value == '—' ? value : '$value today';
+    if (value == '—') return value;
+    return controller.isToday ? '$value today' : '$value this day';
   }
 
   double _chartHeight(TrendPeriod period) => switch (period) {

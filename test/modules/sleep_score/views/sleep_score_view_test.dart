@@ -9,6 +9,7 @@ import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/sleep_score/controllers/sleep_score_controller.dart';
+import 'package:heliolytics/modules/sleep_score/views/sleep_score_copy.dart';
 import 'package:heliolytics/modules/sleep_score/views/sleep_score_view.dart';
 
 import '../../../core/support/component_harness.dart';
@@ -105,6 +106,16 @@ void main() {
       expect(find.text('to 45m'), findsOneWidget);
       expect(find.text('over 45m'), findsOneWidget);
       expect(find.text('fewer wakes, higher score'), findsOneWidget);
+    });
+
+    testWidgets('the wake line stays off the time asleep detail', (
+      tester,
+    ) async {
+      await _pump(tester, SleepScoreFixture.detail(), mode: mode);
+      Get.find<SleepScoreController>().openDetail(SleepScoreCopy.asleepKey);
+      await tester.pump();
+
+      expect(find.text('fewer wakes, higher score'), findsNothing);
     });
 
     testWidgets('loading draws the reading card and the empty grid', (

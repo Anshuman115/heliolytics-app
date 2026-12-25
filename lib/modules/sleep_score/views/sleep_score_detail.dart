@@ -39,10 +39,11 @@ class SleepScoreDetail extends StatelessWidget {
           ),
           _NightCard(controller: controller),
           if (scale != null) _ScaleCard(factor: factor, thresholds: scale),
-          const TdHandNote(
-            SleepScoreCopy.detailNote,
-            size: TdHandNoteSize.h3,
-          ),
+          if (factor.key == SleepScoreCopy.awakeKey)
+            const TdHandNote(
+              SleepScoreCopy.detailNote,
+              size: TdHandNoteSize.h3,
+            ),
         ],
       );
     });
