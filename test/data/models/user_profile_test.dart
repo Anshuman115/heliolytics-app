@@ -102,15 +102,4 @@ void main() {
       expect(weightIssue('Infinity'), ProfileFieldIssue.weightRange);
     });
   });
-
-  group('birthDateError', () {
-    test('maps each issue to a message the old screen can show', () {
-      expect(birthDateError(''), isNull);
-      expect(birthDateError('1991-06-14'), isNull);
-      expect(birthDateError('14/06/1991'), contains('YYYY-MM-DD'));
-      expect(birthDateError('1900-01-01'), contains('1900'));
-      final tomorrow = dayKeyFor(istToday().add(const Duration(days: 1)));
-      expect(birthDateError(tomorrow), contains('future'));
-    });
-  });
 }

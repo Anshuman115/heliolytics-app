@@ -128,6 +128,7 @@ void main() {
     expect(ok, isTrue);
     expect(f.controller.state, StrapAlarmsPageState.saved);
     expect(f.controller.alarms[1].enabled, isFalse);
+    expect(f.band.holdsEnded, 1);
     expect(hexOf(f.strap.writes.single), '07 01 00 01 08 00 60 00 00 00 01 00');
     f.controller.dismissSaved();
     expect(f.controller.state, StrapAlarmsPageState.list);

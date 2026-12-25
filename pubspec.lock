@@ -225,14 +225,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.0.2"
-  cupertino_icons:
-    dependency: "direct main"
-    description:
-      name: cupertino_icons
-      sha256: "41e005c33bd814be4d3096aff55b1908d419fde52ca656c8c47719ec745873cd"
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.0.9"
   dart_style:
     dependency: transitive
     description:
@@ -600,14 +592,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.3.2"
-  group_button:
-    dependency: transitive
-    description:
-      name: group_button
-      sha256: "0610fcf28ed122bfb4b410fce161a390f7f2531d55d1d65c5375982001415940"
-      url: "https://pub.dev"
-    source: hosted
-    version: "5.3.4"
   gsettings:
     dependency: transitive
     description:
@@ -848,6 +832,30 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "4.0.5"
+  maplibre_gl:
+    dependency: "direct main"
+    description:
+      name: maplibre_gl
+      sha256: "9a2ad95061ba64a57a229cf551700ad4c47e0287ae64f8c9013a7213d183680a"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.28.1"
+  maplibre_gl_platform_interface:
+    dependency: transitive
+    description:
+      name: maplibre_gl_platform_interface
+      sha256: "464dc15d62334011aa66cf90decf047a18411bbb98d0612b6dd51d10e132170e"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.28.1"
+  maplibre_gl_web:
+    dependency: transitive
+    description:
+      name: maplibre_gl_web
+      sha256: "4273d83e2bfc9b9643df04677d774255a396476c8c713f15405038cc4be69e6d"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.28.1"
   matcher:
     dependency: transitive
     description:
@@ -904,6 +912,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "9.6.4"
+  ota_update:
+    dependency: "direct main"
+    description:
+      name: ota_update
+      sha256: "1f4c7c3c4f306729a6c00b84435096ce2d8b28439013f7237173acc699b2abc8"
+      url: "https://pub.dev"
+    source: hosted
+    version: "7.1.0"
   package_config:
     dependency: transitive
     description:
@@ -1309,14 +1325,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "5.3.0"
-  talker_flutter:
-    dependency: "direct main"
-    description:
-      name: talker_flutter
-      sha256: "54cbbf852101721664faf4a05639fd2fdefdc37178327990abea00390690d4bc"
-      url: "https://pub.dev"
-    source: hosted
-    version: "5.1.16"
   talker_logger:
     dependency: transitive
     description:

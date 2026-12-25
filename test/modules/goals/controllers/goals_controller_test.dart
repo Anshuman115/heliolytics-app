@@ -18,7 +18,7 @@ GoalTargets _merged(Map<GoalKind, int> changes) {
     steps: changes[GoalKind.steps] ?? base.steps!,
     sleepMin: changes[GoalKind.sleepMin] ?? base.sleepMin!,
     activeHours: changes[GoalKind.activeHours] ?? base.activeHours!,
-    workoutsPerWeek: changes[GoalKind.workoutsPerWeek] ?? base.workoutsPerWeek!,
+    workoutsPerWeek: base.workoutsPerWeek!,
     activeKcal: changes[GoalKind.activeKcal] ?? base.activeKcal!,
   );
 }
@@ -78,7 +78,6 @@ void main() {
     expect(controller.anySet, isFalse);
     expect(controller.value(GoalKind.steps), isNull);
     expect(controller.suggestion(GoalKind.steps), 10000);
-    expect(controller.canUseSuggestions, isTrue);
     expect(controller.unset, isEmpty);
     expect(controller.canSave, isTrue);
   });
@@ -94,16 +93,13 @@ void main() {
     expect(controller.pageState, GoalsPageState.failed);
   });
 
-  test('opening a slider is editing and closing returns to set', () async {
+  test('opening a slider is editing', () async {
     final controller = await loaded(goals());
 
     controller.openEditor(GoalKind.steps);
 
     expect(controller.pageState, GoalsPageState.editing);
     expect(controller.editing.value, GoalKind.steps);
-
-    expect(controller.closeEditor(), isTrue);
-    expect(controller.pageState, GoalsPageState.set);
   });
 
   test('a typed value above the range is out of range', () async {
@@ -158,8 +154,6 @@ void main() {
     controller.openEditor(GoalKind.steps);
     controller.setValue(GoalKind.steps, 60000);
 
-    expect(controller.closeEditor(), isFalse);
-
     expect(controller.editing.value, GoalKind.steps);
     expect(controller.pageState, GoalsPageState.outOfRange);
   });
@@ -203,7 +197,7 @@ void main() {
         steps: changes[GoalKind.steps]!,
         sleepMin: changes[GoalKind.sleepMin]!,
         activeHours: changes[GoalKind.activeHours]!,
-        workoutsPerWeek: changes[GoalKind.workoutsPerWeek]!,
+        workoutsPerWeek: 4,
         activeKcal: changes[GoalKind.activeKcal]!,
       );
     });
@@ -218,7 +212,6 @@ void main() {
     expect(changes[GoalKind.steps], 10000);
     expect(changes[GoalKind.sleepMin], 465);
     expect(changes[GoalKind.activeHours], 10);
-    expect(changes[GoalKind.workoutsPerWeek], 4);
     expect(changes[GoalKind.activeKcal], 450);
     expect(controller.pageState, GoalsPageState.saved);
     expect(controller.value(GoalKind.steps), 10000);
@@ -235,7 +228,6 @@ void main() {
     verifyNever(() => service.update(any()));
     expect(controller.unset, [
       GoalKind.activeHours,
-      GoalKind.workoutsPerWeek,
       GoalKind.activeKcal,
     ]);
   });
@@ -265,7 +257,6 @@ void main() {
         GoalKind.steps: 3000 + controller.stepOf(GoalKind.steps),
         GoalKind.sleepMin: 375,
         GoalKind.activeHours: 8,
-        GoalKind.workoutsPerWeek: 2,
         GoalKind.activeKcal: 300,
       }),
     ).called(1);

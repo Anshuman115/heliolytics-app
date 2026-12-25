@@ -35,7 +35,7 @@ Heliolytics reads your Helio Strap over Bluetooth and sends the data to a [serve
 
 The first sync can take up to 30 minutes. Later ones only fetch what is new.
 
-To update, install the new APK over the old one. Uninstalling first deletes anything that has not been uploaded.
+The app looks for a new release on GitHub once a day, and **You > About > Updates** downloads and installs it. You can also install the new APK over the old one yourself. Uninstalling first deletes anything that has not been uploaded.
 
 ## On a bigger screen
 
@@ -45,11 +45,11 @@ The [browser dashboard](https://dashboard-heliolytics.anshuman115.in) shows the 
 
 ## Privacy
 
-Your health data goes to your own server. The server sign-in and strap key are kept in the phone's secure storage, and the app only accepts https addresses.
+Your health data goes to your own server. The server sign-in and strap key are kept in the phone's secure storage, and the app only accepts https addresses. The route map draws tiles from [OpenFreeMap](https://openfreemap.org), which sees the map area you view but not your route. The update check asks GitHub for the newest release and sends nothing about you.
 
 ## Development
 
-The app is written in Flutter. `.fvmrc` has the version.
+The app is written in Flutter. `.fvmrc` has the version. Android builds need JDK 21 installed; `android/gradle/gradle-daemon-jvm.properties` makes Gradle use it.
 
 ```sh
 flutter pub get

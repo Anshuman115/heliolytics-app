@@ -25,7 +25,6 @@ class SleepScoreNoScore extends StatelessWidget {
   Widget build(BuildContext context) {
     return Obx(() {
       final edited = controller.pageState == SleepScorePageState.editedNoScore;
-      final note = controller.note;
       final factors = controller.factors.isEmpty
           ? _emptyFactors
           : controller.factors;
@@ -35,10 +34,11 @@ class SleepScoreNoScore extends StatelessWidget {
         children: [
           _Hero(edited: edited),
           _Factors(factors: factors),
-          if (edited)
-            const TdHandNote(SleepScoreCopy.editedNightBody)
-          else if (note != null)
-            TdHandNote(note),
+          TdHandNote(
+            edited
+                ? SleepScoreCopy.editedNightBody
+                : SleepScoreCopy.noScoreNote,
+          ),
           if (edited) SleepScoreActions(controller: controller),
         ],
       );

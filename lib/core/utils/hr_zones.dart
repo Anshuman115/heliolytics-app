@@ -6,25 +6,15 @@ const int defaultMaxHrFallback = 190;
 
 class HrZone {
   final int index; // 0 (rest) .. 5 (max)
-  final int lowBpm;
-  final int? highBpm; // null = open-ended top zone
   final int seconds;
 
-  const HrZone({
-    required this.index,
-    required this.lowBpm,
-    this.highBpm,
-    required this.seconds,
-  });
+  const HrZone({required this.index, required this.seconds});
 }
 
 class HrZoneBreakdown {
   final List<HrZone> zones; // ascending, index 0..5
-  final int totalSeconds;
 
-  const HrZoneBreakdown({required this.zones, required this.totalSeconds});
-
-  bool get hasData => totalSeconds > 0;
+  const HrZoneBreakdown({required this.zones});
 }
 
 const int _maxGapSeconds = 120; // cap dwell per sample so gaps don't inflate
@@ -51,17 +41,10 @@ HrZoneBreakdown computeHrZones(List<HeartRateSample> samples, {int? maxHr}) {
     acc[_zoneFor(sorted[i].bpm, bounds)] += dwell;
   }
 
-  final total = acc.fold<int>(0, (a, b) => a + b);
   final zones = <HrZone>[
-    for (var i = 0; i < bounds.length; i++)
-      HrZone(
-        index: i,
-        lowBpm: bounds[i],
-        highBpm: i < bounds.length - 1 ? bounds[i + 1] : null,
-        seconds: acc[i],
-      ),
+    for (var i = 0; i < bounds.length; i++) HrZone(index: i, seconds: acc[i]),
   ];
-  return HrZoneBreakdown(zones: zones, totalSeconds: total);
+  return HrZoneBreakdown(zones: zones);
 }
 
 int _zoneFor(int bpm, List<int> bounds) {

@@ -186,6 +186,7 @@ class SyncFailed extends SyncRunOutcome {
     this.heldBy,
     this.blockedCode,
     this.held = false,
+    this.serverNeedsTime = false,
     SyncRecovery? recovery,
     super.missingTypes = const {},
   }) : _recovery = recovery;
@@ -220,6 +221,15 @@ class SyncFailed extends SyncRunOutcome {
 
   /// The upload waits because of the owner's upload choices; nothing failed.
   final bool held;
+
+  /// The server ran out of time for the upload and may still be saving it.
+  /// The app sends the same bytes again by itself, and the server answers
+  /// with the saved result.
+  final bool serverNeedsTime;
+
+  /// The upload waits and goes on by itself or by the owner's choice; nothing
+  /// failed.
+  bool get isWaiting => held || serverNeedsTime;
 
   bool get isBlocked => blockedCode != null;
 

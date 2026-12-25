@@ -1,10 +1,7 @@
 import 'package:get/get.dart';
 
-import 'package:heliolytics/data/services/api/connectivity_state.dart';
-import 'package:heliolytics/data/services/app/app_update_capabilities_service.dart';
-import 'package:heliolytics/data/services/app/app_version_service.dart';
+import 'package:heliolytics/data/services/app/app_update_service.dart';
 import 'package:heliolytics/data/services/app/release_service.dart';
-import 'package:heliolytics/data/services/storage/update_check_storage.dart';
 import 'package:heliolytics/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/modules/updates/controllers/updates_controller.dart';
 
@@ -15,10 +12,7 @@ class UpdatesBinding extends Bindings {
     Get.lazyPut<UpdatesController>(
       () => UpdatesController(
         releases: Get.find<ReleaseService>(),
-        capabilities: Get.find<AppUpdateCapabilitiesService>(),
-        version: Get.find<AppVersionService>(),
-        storage: Get.find<UpdateCheckStorage>(),
-        connectivity: Get.find<ConnectivityState>(),
+        updates: Get.find<AppUpdateService>(),
         recorder: Get.find<WorkoutRecorderService>(),
       ),
     );

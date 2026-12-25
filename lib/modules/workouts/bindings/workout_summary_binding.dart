@@ -2,6 +2,7 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/health/activities_service.dart';
+import 'package:heliolytics/data/services/health/hr_zones_service.dart';
 import 'package:heliolytics/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/health/recovery_time_summary_service.dart';
@@ -30,6 +31,7 @@ class WorkoutSummaryBinding extends Bindings {
         series: Get.find<MetricSeriesService>(),
         recovery: Get.find<RecoveryTimeSummaryService>(),
         connectivity: Get.find<ConnectivityState>(),
+        hrZones: Get.find<HrZonesService>(),
       ),
     );
   }

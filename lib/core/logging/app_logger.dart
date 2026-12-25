@@ -124,7 +124,6 @@ class AppLogger {
 
   /// The raw persisted log lines, oldest first. Kept for callers that parse
   /// themselves; the viewer uses [openLogFeed].
-  Future<List<String>> readAllLines() => _store.readAllLines();
 
   /// Deletes the stored history first, then the live history. Throws when a
   /// file could not be removed so the viewer keeps its rows and can retry.

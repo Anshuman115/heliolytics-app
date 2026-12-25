@@ -78,7 +78,7 @@ void main() {
     expect(find.text('10,000'), findsOneWidget);
     expect(find.text('7h 45m'), findsOneWidget);
     expect(find.text('450'), findsOneWidget);
-    expect(find.text('suggested'), findsNWidgets(5));
+    expect(find.text('suggested'), findsNWidgets(4));
     expect(find.text('Use'), findsNothing);
     expect(find.text('Use these'), findsOneWidget);
   });

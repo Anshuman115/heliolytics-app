@@ -3,10 +3,8 @@ import 'dart:async';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
-import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/sleep_plan.dart';
 import 'package:heliolytics/data/models/wind_down_pattern.dart';
-import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/health/sleep_service.dart';
 import 'package:heliolytics/data/services/notifications/notification_permission.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
@@ -26,8 +24,6 @@ import '../sleep_plan_test_support.dart'
 const String windDownToday = '2026-12-04';
 
 class MockSleepService extends Mock implements SleepService {}
-
-class MockNotesService extends Mock implements NotesService {}
 
 class MockNotificationPermission extends Mock
     implements NotificationPermission {}
@@ -91,7 +87,6 @@ class WindDownFixture {
   final bool saved;
 
   final MockSleepService sleep = MockSleepService();
-  final MockNotesService notes = MockNotesService();
   final MockWindDownDeliveryService delivery = windDownDeliveryMock();
   final MockNotificationPermission notifications = MockNotificationPermission();
   final MockBandSessionService band = MockBandSessionService();
@@ -113,19 +108,14 @@ class WindDownFixture {
     final settings = WindDownReminderStorage(store);
 
     when(() => sleep.fetchPlan()).thenAnswer((_) async => windDownPlan());
-    when(
-      () => notes.fetchDay(any()),
-    ).thenAnswer((_) async => const DayNotes(dayKey: windDownToday));
     when(() => notifications.isGranted()).thenAnswer((_) async => granted);
     when(() => notifications.request()).thenAnswer((_) async {});
     snapshot.value = BandSessionSnapshot(linkState: link);
     when(() => band.snapshot).thenAnswer((_) => snapshot);
 
     _stubLifecycle(sleep);
-    _stubLifecycle(notes);
     _stubLifecycle(band);
     Get.put<SleepService>(sleep);
-    Get.put<NotesService>(notes);
     Get.put<NotificationPermission>(notifications);
     Get.put<BandSessionService>(band);
     Get.put<WindDownReminderStorage>(settings);
@@ -138,7 +128,6 @@ class WindDownFixture {
 
     final controller = WindDownReminderController(
       sleep: sleep,
-      notes: notes,
       settings: settings,
       notifications: notifications,
       band: band,

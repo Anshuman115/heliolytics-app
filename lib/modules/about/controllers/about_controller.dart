@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
+import 'package:heliolytics/data/services/app/release_service.dart';
 import 'package:heliolytics/data/services/app/app_version_service.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 
@@ -37,13 +38,16 @@ enum AboutPageState {
 class AboutController extends GetxController {
   AboutController({
     required AppVersionService version,
+    required ReleaseService releases,
     required AuthKeyStorage auth,
     required String platform,
   }) : _version = version,
+       _releases = releases,
        _auth = auth,
        _platform = platform;
 
   final AppVersionService _version;
+  final ReleaseService _releases;
   final AuthKeyStorage _auth;
   final String _platform;
 
@@ -66,6 +70,9 @@ class AboutController extends GetxController {
     }
     return AboutPageState.about;
   }
+
+  /// The newer release's version, or null.
+  String? get availableVersion => _releases.availableVersion;
 
   /// The installed version, such as `1.0.2`; empty before the read lands.
   String get version => _version.version.value;

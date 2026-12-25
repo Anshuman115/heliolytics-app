@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
@@ -13,6 +14,7 @@ import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/modules/workouts/controllers/ready_controller.dart';
+import 'package:heliolytics/routes/app_routes.dart';
 import 'package:heliolytics/modules/workouts/views/ready_copy.dart';
 
 import '../support/ready_fixture.dart';
@@ -235,6 +237,34 @@ void main() {
       expect(controller.state, ReadyPageState.free);
     });
 
+    testWidgets('starting asks for location only while it is missing', (
+      tester,
+    ) async {
+      for (final allowed in [false, true]) {
+        await tester.pumpWidget(
+          GetMaterialApp(
+            key: ValueKey(allowed),
+            home: const SizedBox(),
+            getPages: [
+              GetPage<void>(
+                name: Routes.liveFor(SportFamily.distance),
+                page: () => const SizedBox(),
+              ),
+            ],
+          ),
+        );
+        final harness = ReadyHarness(locationAllowed: allowed);
+        final controller = await _loaded(harness);
+
+        await controller.beginWorkout();
+        await tester.pumpAndSettle();
+
+        expect(harness.routeAsks, allowed ? 0 : 1);
+        await harness.recorder.stop();
+        Get.reset();
+      }
+    });
+
     test('turn on asks for the permission and clears the strip', () async {
       final controller = await _loaded(ReadyHarness(locationAllowed: false));
       expect(controller.state, ReadyPageState.locationOff);
@@ -303,6 +333,102 @@ void main() {
       );
       expect(stale.bpm, isNull);
       expect(stale.strapConnected, isTrue);
+    });
+  });
+
+  group('buzz above', () {
+    test('is off by default and saves 160 for this sport on Done', () async {
+      final harness = ReadyHarness();
+      final controller = await _loaded(harness);
+      expect(controller.setup.value.buzzAbove, isNull);
+
+      controller.openBuzzSheet();
+      expect(controller.buzzOn.value, isFalse);
+      expect(controller.buzzBpm.value, 160);
+      controller.setBuzzOn(true);
+      await controller.saveBuzz();
+
+      expect(controller.buzzSheetOpen.value, isFalse);
+      expect(harness.savedSetup?.buzzAbove, 160);
+      verify(() => harness.storage.save('run', any())).called(1);
+    });
+
+    test('holds at 100 and 220', () async {
+      final controller = await _loaded(ReadyHarness());
+      controller.openBuzzSheet();
+
+      controller.stepBuzz(-100);
+      expect(controller.buzzBpm.value, 100);
+      controller.stepBuzz(-1);
+      expect(controller.buzzBpm.value, 100);
+
+      controller.stepBuzz(100);
+      expect(controller.buzzBpm.value, 220);
+      controller.stepBuzz(1);
+      expect(controller.buzzBpm.value, 220);
+    });
+
+    test('Outdoor keeps it, and off again remembers the last value', () async {
+      final harness = ReadyHarness(
+        storedSetup: const WorkoutSetup(outdoor: true, buzzAbove: 175),
+      );
+      final controller = await _loaded(harness);
+
+      await controller.toggleOutdoor();
+      expect(controller.setup.value.buzzAbove, 175);
+
+      controller.openBuzzSheet();
+      controller.setBuzzOn(false);
+      await controller.saveBuzz();
+      expect(harness.savedSetup?.buzzAbove, isNull);
+      expect(harness.savedSetup?.outdoor, isFalse);
+
+      controller.openBuzzSheet();
+      expect(controller.buzzBpm.value, 175);
+    });
+
+    test('a failed save keeps the old value and says so', () async {
+      final harness = ReadyHarness(
+        storedSetup: const WorkoutSetup(buzzAbove: 150),
+      );
+      final controller = await _loaded(harness);
+      when(
+        () => harness.storage.save(any(), any()),
+      ).thenThrow(StateError('disk'));
+
+      controller.openBuzzSheet();
+      controller.stepBuzz(1);
+      await controller.saveBuzz();
+
+      expect(controller.setup.value.buzzAbove, 150);
+      expect(controller.buzzSaveFailed.value, isTrue);
+      expect(controller.buzzSheetOpen.value, isTrue);
+    });
+
+    test('a second Done while one saves is ignored', () async {
+      final harness = ReadyHarness();
+      final controller = await _loaded(harness);
+      final gate = Completer<void>();
+      when(
+        () => harness.storage.save(any(), any()),
+      ).thenAnswer((_) => gate.future);
+
+      controller.openBuzzSheet();
+      controller.setBuzzOn(true);
+      final first = controller.saveBuzz();
+      await controller.saveBuzz();
+      gate.complete();
+      await first;
+
+      verify(() => harness.storage.save(any(), any())).called(1);
+    });
+
+    test('cannot be set before the saved setup is read', () {
+      final controller = ReadyHarness().controller();
+
+      controller.openBuzzSheet();
+
+      expect(controller.buzzSheetOpen.value, isFalse);
     });
   });
 

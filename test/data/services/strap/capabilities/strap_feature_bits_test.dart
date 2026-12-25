@@ -32,7 +32,6 @@ void main() {
     expect(bits, isNotNull);
     expect(bits!.hasGroup(2), isTrue);
     expect(bits.hasGroup(4), isTrue);
-    expect(bits.activityRecordSize, 8);
   });
 
   test('an activity record size of 4 or less reads as 4', () {
@@ -41,7 +40,6 @@ void main() {
     );
 
     expect(bits, isNotNull);
-    expect(bits!.activityRecordSize, 4);
   });
 
   test('a blob shorter than the header is rejected', () {
@@ -82,6 +80,5 @@ void main() {
     expect(bits.bit(5, 1), isFalse);
     expect(bits.bit(5, 4), isTrue);
     expect(bits.bit(5, 8), isFalse);
-    expect(bits.activityRecordSize, isNull);
   });
 }

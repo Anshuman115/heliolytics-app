@@ -1,124 +1,53 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
-import 'package:heliolytics/data/models/feedback.dart';
 import 'package:heliolytics/modules/help/controllers/help_controller.dart';
 import 'package:heliolytics/modules/help/views/help_copy.dart';
 
-/// You and settings › Help: read the dots, the FAQ, and feedback with an
-/// optional log.
+/// You and settings › Help: read the dots, the FAQ and the way to report a
+/// problem.
 class HelpView extends GetView<HelpController> {
   const HelpView({super.key});
-
-  /// OpenPencil draws the sent toast 134 px above the screen's bottom edge, clear of
-  /// the pinned Done button.
-  static const double _sentToastBottom = 134;
 
   @override
   Widget build(BuildContext context) {
     return Obx(() {
-      final _ = controller.kind.value;
-      final _ = controller.text.value;
-      final _ = controller.attachLog.value;
-      final _ = controller.sending.value;
       final state = controller.state;
-      // Android back steps through the frames; during a send it leaves.
-      final leaves =
-          state == HelpState.readTheDots || state == HelpState.sending;
-      final page = Stack(
-        children: [
-          TdScreen(
-            bottom: _bottom(state),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: TdSize.sp10,
-              children: [
-                TdBackBar(
-                  title: _titleFor(state),
-                  onBack: leaves ? Get.back<void> : controller.back,
-                ),
-                Expanded(child: _body(state)),
-              ],
+      // Android back steps through the frames.
+      final leaves = state == HelpState.readTheDots;
+      final page = TdScreen(
+        bottom: state == HelpState.anAnswer
+            ? const TdHandNote(HelpCopy.ringNote)
+            : null,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: TdSize.sp10,
+          children: [
+            TdBackBar(
+              title: state == HelpState.anAnswer
+                  ? HelpCopy.faqTitle
+                  : HelpCopy.title,
+              onBack: leaves ? Get.back<void> : controller.back,
             ),
-          ),
-          if (state == HelpState.feedbackSent)
-            const Positioned(
-              left: TdSize.sp16,
-              right: TdSize.sp16,
-              bottom: _sentToastBottom,
-              child: TdToast(icon: TdIcons.check, label: HelpCopy.toastSent),
+            Expanded(
+              child: switch (state) {
+                HelpState.readTheDots => _DotsGuide(controller: controller),
+                HelpState.faqList => _FaqList(controller: controller),
+                HelpState.anAnswer => _Answer(controller: controller),
+              },
             ),
-        ],
+          ],
+        ),
       );
       return TdSheetScope(open: !leaves, onClose: controller.back, child: page);
     });
   }
-
-  Widget? _bottom(HelpState state) => switch (state) {
-    HelpState.anAnswer => Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: TdSize.sp10,
-      children: [
-        const TdHandNote(HelpCopy.ringNote),
-        TdButton(
-          label: HelpCopy.feedbackRow,
-          icon: TdIcons.sendHorizontal,
-          kind: ButtonKind.secondary,
-          onPressed: controller.openFeedbackForm,
-        ),
-      ],
-    ),
-    HelpState.feedbackSent => Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: TdSize.sp10,
-      children: [
-        const TdHandNote(HelpCopy.sentNote),
-        TdButton(
-          label: HelpCopy.done,
-          icon: TdIcons.check,
-          onPressed: controller.dismissSent,
-        ),
-      ],
-    ),
-    HelpState.feedbackForm || HelpState.sending => TdButton(
-      label: HelpCopy.send,
-      icon: TdIcons.sendHorizontal,
-      disabled: !controller.canSend,
-      onPressed: controller.canSend ? controller.send : null,
-    ),
-    HelpState.sendFailed => TdButton(
-      label: HelpCopy.tryAgain,
-      icon: TdIcons.refreshCw,
-      disabled: !controller.canSend,
-      onPressed: controller.canSend ? controller.send : null,
-    ),
-    HelpState.readTheDots || HelpState.faqList => null,
-  };
-
-  String _titleFor(HelpState state) => switch (state) {
-    HelpState.readTheDots || HelpState.faqList => HelpCopy.title,
-    HelpState.anAnswer => HelpCopy.faqTitle,
-    _ => HelpCopy.feedbackTitle,
-  };
-
-  Widget _body(HelpState state) => switch (state) {
-    HelpState.readTheDots => _DotsGuide(controller: controller),
-    HelpState.faqList => _FaqList(controller: controller),
-    HelpState.anAnswer => _Answer(controller: controller),
-    HelpState.feedbackForm ||
-    HelpState.sending => _FeedbackForm(controller: controller, failed: false),
-    HelpState.sendFailed => _FeedbackForm(controller: controller, failed: true),
-    HelpState.feedbackSent => _FeedbackSent(controller: controller),
-  };
 }
 
 class _Hero extends StatelessWidget {
@@ -126,16 +55,12 @@ class _Hero extends StatelessWidget {
     required this.word,
     this.sub,
     this.chipLabel,
-    this.chipAccent = false,
-    this.chipIcon,
     this.wordSize = TdSize.fsNum62,
   });
 
   final String word;
   final String? sub;
   final String? chipLabel;
-  final bool chipAccent;
-  final IconData? chipIcon;
   final double wordSize;
 
   @override
@@ -174,8 +99,7 @@ class _Hero extends StatelessWidget {
                 if (chipLabel != null)
                   TdPill(
                     label: chipLabel!,
-                    icon: chipIcon,
-                    tone: chipAccent ? PillTone.accent : PillTone.well,
+                    tone: PillTone.well,
                     size: PillSize.compact,
                   ),
               ],
@@ -332,9 +256,9 @@ class _DotsGuide extends StatelessWidget {
                 onTap: controller.openFaq,
               ),
               _EntryRow(
-                icon: TdIcons.sendHorizontal,
-                label: HelpCopy.feedbackRow,
-                onTap: controller.openFeedbackForm,
+                icon: TdIcons.externalLink,
+                label: HelpCopy.issuesRow,
+                onTap: controller.openIssues,
                 divider: true,
               ),
             ],
@@ -621,287 +545,6 @@ class _SmallKey extends StatelessWidget {
             fontWeight: TdWeight.fwRegular,
             color: colors.mut,
             height: 15 / TdSize.fsSm,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _FeedbackForm extends StatefulWidget {
-  const _FeedbackForm({required this.controller, required this.failed});
-
-  final HelpController controller;
-  final bool failed;
-
-  @override
-  State<_FeedbackForm> createState() => _FeedbackFormState();
-}
-
-class _FeedbackFormState extends State<_FeedbackForm> {
-  late final TextEditingController _text = TextEditingController(
-    text: widget.controller.text.value,
-  );
-
-  HelpController get controller => widget.controller;
-  bool get failed => widget.failed;
-
-  @override
-  void dispose() {
-    _text.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.td;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: TdSize.sp10,
-      children: [
-        if (failed)
-          TdBanner(
-            icon: TdIcons.cloudOff,
-            title: HelpCopy.failedWord,
-            subtitle: HelpCopy.failedSub,
-            actionLabel: HelpCopy.retry,
-            onAction: controller.send,
-            size: TdBannerSize.problem,
-          ),
-        const _Hero(word: HelpCopy.formWord, sub: HelpCopy.formSub),
-        Container(
-          padding: const EdgeInsets.all(TdSize.sp4),
-          decoration: BoxDecoration(
-            color: colors.card,
-            borderRadius: BorderRadius.circular(TdSize.rTile),
-          ),
-          child: Row(
-            spacing: TdSize.sp4,
-            children: [
-              for (final kind in FeedbackKind.values)
-                Expanded(
-                  child: _Segment(
-                    label: HelpCopy.kindSegment(kind),
-                    selected: controller.kind.value == kind,
-                    onTap: () => controller.setKind(kind),
-                  ),
-                ),
-            ],
-          ),
-        ),
-        _Card(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: TdSize.sp10,
-            children: [
-              Container(
-                height: 130,
-                padding: const EdgeInsets.all(TdSize.sp14),
-                decoration: BoxDecoration(
-                  color: colors.well,
-                  borderRadius: BorderRadius.circular(TdSize.rXl),
-                ),
-                child: TextField(
-                  controller: _text,
-                  maxLines: null,
-                  expands: true,
-                  textAlignVertical: TextAlignVertical.top,
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsTitleSm,
-                    fontWeight: TdWeight.fwRegular,
-                    color: colors.ink,
-                    height: 22 / TdSize.fsTitleSm,
-                  ),
-                  decoration: const InputDecoration(
-                    border: InputBorder.none,
-                    isDense: true,
-                    contentPadding: EdgeInsets.zero,
-                  ),
-                  inputFormatters: [
-                    LengthLimitingTextInputFormatter(
-                      HelpController.maxTextLength,
-                    ),
-                  ],
-                  onChanged: controller.setText,
-                ),
-              ),
-              Text(
-                HelpCopy.counter(
-                  controller.text.value.length,
-                  HelpController.maxTextLength,
-                ),
-                style: TextStyle(
-                  fontFamily: TdFont.fontSans,
-                  fontSize: TdSize.fsCaption,
-                  fontWeight: TdWeight.fwRegular,
-                  color: colors.mut,
-                  height: 14 / TdSize.fsCaption,
-                ),
-              ),
-            ],
-          ),
-        ),
-        _Card(
-          padding: const EdgeInsets.all(TdSize.sp18),
-          child: Row(
-            spacing: TdSize.sp12,
-            children: [
-              Icon(TdIcons.scrollText, size: TdSize.sp20, color: colors.acx),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: TdSize.sp2,
-                  children: [
-                    Text(
-                      HelpCopy.attachLog,
-                      maxLines: 1,
-                      style: TextStyle(
-                        fontFamily: TdFont.fontSans,
-                        fontSize: TdSize.fsBodyLg,
-                        fontWeight: TdWeight.fwBold,
-                        color: colors.ink,
-                        height: 19 / TdSize.fsBodyLg,
-                      ),
-                    ),
-                    Text(
-                      HelpCopy.attachLogSub,
-                      maxLines: 1,
-                      style: TextStyle(
-                        fontFamily: TdFont.fontSans,
-                        fontSize: TdSize.fsSm,
-                        fontWeight: TdWeight.fwRegular,
-                        color: colors.mut,
-                        height: 15 / TdSize.fsSm,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              TdToggle(
-                label: HelpCopy.attachLog,
-                value: controller.attachLog.value,
-                onChanged: controller.setAttachLog,
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _Segment extends StatelessWidget {
-  const _Segment({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.td;
-    return TdTap(
-      selected: selected,
-      onTap: onTap,
-      child: Container(
-        height: 38,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: selected ? colors.ink : colors.card,
-          borderRadius: BorderRadius.circular(TdSize.rButton - 4),
-        ),
-        child: Text(
-          label,
-          maxLines: 1,
-          style: TextStyle(
-            fontFamily: TdFont.fontSans,
-            fontSize: TdSize.fsLabel,
-            fontWeight: TdWeight.fwBold,
-            color: selected ? colors.bg : colors.mut,
-            height: 17 / TdSize.fsLabel,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _FeedbackSent extends StatelessWidget {
-  const _FeedbackSent({required this.controller});
-
-  final HelpController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.td;
-    final kind = controller.kind.value ?? FeedbackKind.idea;
-    final note = controller.text.value.trim();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: TdSize.sp10,
-      children: [
-        const _Hero(
-          word: HelpCopy.sentWord,
-          sub: HelpCopy.sentSub,
-          chipLabel: HelpCopy.sentChip,
-          chipAccent: true,
-          chipIcon: TdIcons.check,
-        ),
-        _Card(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: TdSize.sp10,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    HelpCopy.yourNote,
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsCaption,
-                      fontWeight: TdWeight.fwMedium,
-                      color: colors.mut,
-                      letterSpacing: TdSize.lsCaps,
-                      height: 14 / TdSize.fsCaption,
-                    ),
-                  ),
-                  Text(
-                    HelpCopy.kindLabel(kind),
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsCaption,
-                      fontWeight: TdWeight.fwRegular,
-                      color: colors.mut,
-                      height: 14 / TdSize.fsCaption,
-                    ),
-                  ),
-                ],
-              ),
-              if (note.isNotEmpty)
-                Text(
-                  note,
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsTitleSm,
-                    fontWeight: TdWeight.fwRegular,
-                    color: colors.ink,
-                    height: 22 / TdSize.fsTitleSm,
-                  ),
-                ),
-              if (controller.attachLog.value)
-                const TdPill(
-                  label: HelpCopy.logAttached,
-                  icon: TdIcons.paperclip,
-                  tone: PillTone.well,
-                  size: PillSize.compact,
-                ),
-            ],
           ),
         ),
       ],

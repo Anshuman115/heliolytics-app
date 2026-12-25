@@ -17,9 +17,7 @@ import 'package:heliolytics/modules/shell/controllers/shell_nav_controller.dart'
 
 /// The HRV page's title bar: back, the screen name and the info button.
 class HrvDetailHeader extends StatelessWidget {
-  const HrvDetailHeader({super.key, required this.controller});
-
-  final HrvDetailController controller;
+  const HrvDetailHeader({super.key});
 
   @override
   Widget build(BuildContext context) {

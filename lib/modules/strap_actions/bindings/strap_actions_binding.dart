@@ -2,7 +2,7 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/data/services/phone/phone_settings_service.dart';
 import 'package:heliolytics/data/services/storage/setup_state_service.dart';
-import 'package:heliolytics/data/services/strap/actions/strap_actions_background_service.dart';
+import 'package:heliolytics/data/services/strap/actions/strap_background_link_service.dart';
 import 'package:heliolytics/data/services/strap/actions/strap_restart_service.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
@@ -16,7 +16,7 @@ class StrapActionsBinding extends Bindings {
       () => StrapActionsController(
         band: Get.find<BandSessionService>(),
         auth: Get.find<AuthKeyStorage>(),
-        background: Get.find<StrapActionsBackgroundService>(),
+        backgroundLink: Get.find<StrapBackgroundLinkService>(),
         restartService: Get.find<StrapRestartService>(),
         phone: Get.find<PhoneSettingsService>(),
         setupState: Get.find<SetupStateService>(),

@@ -73,35 +73,15 @@ void main() {
   group('day labels follow IST today', () {
     test('today', () {
       expect(formatDayLabel('2026-10-20', now: beforeMidnight), 'Today');
-      expect(formatNavDayLabel('2026-10-20', now: beforeMidnight), 'TODAY');
     });
 
     test('yesterday after IST midnight', () {
       expect(formatDayLabel('2026-10-20', now: afterMidnight), 'Yesterday');
-      expect(formatNavDayLabel('2026-10-20', now: afterMidnight), 'YESTERDAY');
     });
 
     test('older days keep their date', () {
       expect(formatDayLabel('2026-10-18', now: afterMidnight), 'Sun, Oct 18');
-      expect(
-        formatNavDayLabel('2026-10-18', now: afterMidnight),
-        'SUN, OCT 18',
-      );
     });
-  });
-
-  test('clock times render on the IST wall clock', () {
-    expect(
-      _squash(formatTimeOfDay(DateTime.utc(2026, 10, 20, 0, 0))),
-      '5:30 AM',
-    );
-    expect(
-      _squash(formatTimeOfDay(DateTime.utc(2026, 10, 20, 18, 29))),
-      '11:59 PM',
-    );
   });
 }
 
-/// Collapses normal, no-break and narrow no-break spaces to one space.
-String _squash(String value) =>
-    value.replaceAll(RegExp(r'[\s\u00a0\u202f]+'), ' ');

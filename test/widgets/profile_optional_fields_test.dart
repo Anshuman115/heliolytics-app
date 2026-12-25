@@ -17,18 +17,6 @@ void main() {
   });
 
 
-  test('birth date validation rejects rollover and future dates', () {
-    expect(birthDateError('1995-04-12'), isNull);
-    expect(birthDateError('2000-02-29'), isNull);
-    expect(birthDateError('2026-02-30'), isNotNull);
-    expect(birthDateError('2026-13-01'), isNotNull);
-    expect(birthDateError('12-04-1995'), isNotNull);
-    expect(birthDateError('1800-01-01'), isNotNull);
-    final future = DateTime.now().add(const Duration(days: 2));
-    expect(birthDateError(dayKeyFor(future)), isNotNull);
-    expect(birthDateError(''), isNull);
-  });
-
   test('a valid birth date round-trips as a date-only string', () {
     final wire = UserProfile(
       birthDate: dayKeyToDate('1995-04-12'),

@@ -8,7 +8,6 @@ import 'package:heliolytics/data/models/band_alerts_config.dart';
 import 'package:heliolytics/data/models/band_alerts_readiness.dart';
 import 'package:heliolytics/data/models/band_alerts_runtime.dart';
 import 'package:heliolytics/data/models/day_metric.dart';
-import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/strap_battery_status.dart';
 import 'package:heliolytics/data/models/user_profile_details.dart';
 import 'package:heliolytics/data/models/your_normal.dart';
@@ -17,7 +16,6 @@ import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/app/today_day_key_service.dart';
 import 'package:heliolytics/data/services/band_alerts/band_alerts_service.dart';
 import 'package:heliolytics/data/services/health/daily_metrics_service.dart';
-import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/data/services/profile/profile_service.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
@@ -27,6 +25,7 @@ import 'package:heliolytics/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/data/services/sync/sync_run.dart';
 import 'package:heliolytics/modules/you/controllers/you_controller.dart';
 
+import '../updates/updates_test_support.dart';
 import '../../support/test_server.dart';
 
 /// The day the You page is opened on in the fixtures.
@@ -45,7 +44,6 @@ class YouMocks {
   final MockProfileService profile = MockProfileService();
   final MockDailyMetricsService metrics = MockDailyMetricsService();
   final MockYourNormalService normal = MockYourNormalService();
-  final MockNotesService notes = MockNotesService();
   final MockAuthKeyStorage auth = MockAuthKeyStorage();
   final MockBandAlertsService bandAlerts = MockBandAlertsService();
   final MockBandSessionService band = MockBandSessionService();
@@ -63,10 +61,6 @@ class MockDailyMetricsService extends Mock
 class MockYourNormalService extends Mock
     with _ServiceLifecycle
     implements YourNormalService {}
-
-class MockNotesService extends Mock
-    with _ServiceLifecycle
-    implements NotesService {}
 
 class MockAuthKeyStorage extends Mock implements AuthKeyStorage {}
 
@@ -230,7 +224,6 @@ class YouFixture {
     this.profileFailure = ApiFailureType.serverError,
     this.savedCopy = false,
     this.normalFails = false,
-    this.notesFails = false,
     this.deviceFails = false,
   }) : days = days ?? youFullDays(),
        profile = profile ?? youProfileDetails(),
@@ -311,7 +304,6 @@ class YouFixture {
   /// The reads are saved copies: the phone could not reach the server.
   final bool savedCopy;
   final bool normalFails;
-  final bool notesFails;
   final bool deviceFails;
 
   final YouMocks mocks = YouMocks();
@@ -333,6 +325,8 @@ class YouFixture {
     now: () => clock,
   );
 
+  final FakeReleases releases = FakeReleases();
+
   YouController build({String todayKey = youTodayKey}) {
     clock = dayKeyToDate(todayKey);
     _stub();
@@ -344,13 +338,13 @@ class YouFixture {
       profile: mocks.profile,
       metrics: mocks.metrics,
       normal: mocks.normal,
-      notes: mocks.notes,
       auth: mocks.auth,
       connectivity: connectivity,
       bandAlerts: mocks.bandAlerts,
       band: mocks.band,
       sync: mocks.sync,
       server: testServer(),
+      releases: releases,
     );
   }
 
@@ -375,15 +369,6 @@ class YouFixture {
         );
       }
       return normal;
-    });
-    when(() => mocks.notes.fetchDay(youTodayKey)).thenAnswer((_) async {
-      if (notesFails) {
-        throw const ApiException(
-          type: ApiFailureType.serverError,
-          path: NotesService.path,
-        );
-      }
-      return const DayNotes(dayKey: youTodayKey);
     });
     when(
       () => mocks.metrics.fetchRange(

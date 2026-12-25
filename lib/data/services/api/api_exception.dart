@@ -44,6 +44,13 @@ class ApiException implements Exception {
   /// (`internal/middleware/response.go`, `CodeNotFound`).
   static const String unservedRouteCode = 'not_found';
 
+  /// The backend's code for a request it stopped waiting for. An upload may
+  /// still be saved after it.
+  static const String requestTimeoutCode = 'request_timeout';
+
+  /// The server ran out of time for this request; it did not refuse it.
+  bool get isRequestTimeout => code == requestTimeoutCode;
+
   /// A 404 for a route this server does not serve yet: either a bare 404 with
   /// no error object or the backend's `not_found` error. A 404 with any other
   /// error is the route answering that the thing asked for is missing.

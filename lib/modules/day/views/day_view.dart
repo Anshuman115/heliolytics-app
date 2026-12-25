@@ -105,7 +105,9 @@ class DayView extends GetView<DayController> {
       DayPageState.noTrend ||
       DayPageState.hrMissing ||
       DayPageState.loaded ||
-      DayPageState.pastDay => DayLoadedContent(controller: controller),
+      DayPageState.pastDay => SingleChildScrollView(
+        child: DayLoadedContent(controller: controller),
+      ),
     };
   }
 

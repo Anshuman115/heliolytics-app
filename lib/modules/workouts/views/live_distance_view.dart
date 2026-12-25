@@ -87,7 +87,6 @@ class LiveDistanceView extends GetView<LiveDistanceController> {
               WorkoutStopSheet(
                 title: LiveDistanceCopy.looksLikeYouStopped,
                 subtitle: LiveDistanceCopy.stillSinceText(stillSince),
-                note: controller.note,
                 endLabel: LiveDistanceCopy.endAtButton(stillSince),
                 onEnd: controller.endAtStill,
                 onKeepGoing: controller.keepGoing,

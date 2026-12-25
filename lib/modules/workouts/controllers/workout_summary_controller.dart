@@ -6,10 +6,13 @@ import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/ist_time.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
+import 'package:heliolytics/core/utils/hr_zones.dart';
+import 'package:heliolytics/core/route/route_geometry.dart';
 import 'package:heliolytics/core/utils/activity_origin.dart';
 import 'package:heliolytics/core/utils/sport_display.dart';
 import 'package:heliolytics/data/models/activity_detail.dart';
 import 'package:heliolytics/data/models/activity_metric.dart';
+import 'package:heliolytics/data/models/activity_route.dart';
 import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/edit_workout_request.dart';
 import 'package:heliolytics/data/models/hr_sample.dart';
@@ -18,6 +21,7 @@ import 'package:heliolytics/data/models/sport.dart';
 import 'package:heliolytics/data/models/workout_session.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/health/activities_service.dart';
+import 'package:heliolytics/data/services/health/hr_zones_service.dart';
 import 'package:heliolytics/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/health/recovery_time_summary_service.dart';
@@ -31,23 +35,11 @@ enum WorkoutSummaryState {
   failed,
   offline,
   loadInfo,
-  timeToRecover,
   noHrReadings,
-  strength,
-  hiitRounds,
   mind,
   run,
   saving,
   notSaved,
-}
-
-/// The sets of one exercise, in the order the workout recorded them.
-class WorkoutExerciseSets {
-  const WorkoutExerciseSets({required this.exercise, required this.sets});
-
-  /// The exercise name, or null when the server sent none.
-  final String? exercise;
-  final List<ActivitySet> sets;
 }
 
 /// Workouts › Workout summary: one workout's recorded detail.
@@ -58,10 +50,8 @@ class WorkoutExerciseSets {
 /// upload failed;
 /// offline while the phone is offline and this controller still holds the
 /// last good detail of this id; loadInfo while the Load info sheet is open;
-/// timeToRecover while the time to recover view is open; noHrReadings when the
-/// detail carries no heart rate at all; then the sport kind: strength when
-/// sets are present, HIIT rounds when rounds are present, mind for a mind and
-/// body sport, and run otherwise.
+/// noHrReadings when the detail carries no heart rate at all; then the sport
+/// kind: mind for a mind and body sport, and run otherwise.
 class WorkoutSummaryController extends GetxController {
   WorkoutSummaryController({
     required this.id,
@@ -72,6 +62,7 @@ class WorkoutSummaryController extends GetxController {
     required MetricSeriesService series,
     required RecoveryTimeSummaryService recovery,
     required ConnectivityState connectivity,
+    required HrZonesService hrZones,
     DateTime Function()? now,
   }) : _recorder = recorder,
        _serverId = localClientId == null ? id : null,
@@ -80,6 +71,7 @@ class WorkoutSummaryController extends GetxController {
        _series = series,
        _recovery = recovery,
        _connectivity = connectivity,
+       _hrZones = hrZones,
        _now = now ?? DateTime.now;
 
   /// The server activity id the page was opened for; empty when the page was
@@ -96,6 +88,7 @@ class WorkoutSummaryController extends GetxController {
   final MetricSeriesService _series;
   final RecoveryTimeSummaryService _recovery;
   final ConnectivityState _connectivity;
+  final HrZonesService _hrZones;
   final DateTime Function() _now;
 
   /// The server id the summary reads. Null while the page shows the phone's
@@ -110,7 +103,10 @@ class WorkoutSummaryController extends GetxController {
   final dayNotes = Rxn<DayNotes>();
   final recoverySummary = Rxn<RecoveryTimeSummary>();
   final loadInfoOpen = false.obs;
-  final timeToRecoverOpen = false.obs;
+
+  /// The recorded route's line, or null while there is none to show.
+  final route = Rxn<RouteDrawing>();
+  final routeFailed = false.obs;
 
   /// True while the toast under the page offers Undo for the deleted workout.
   final deletedToast = false.obs;
@@ -143,8 +139,9 @@ class WorkoutSummaryController extends GetxController {
       deletedToast.value && !_deleteUndoUsed && !_deleteUndoing.value;
 
   ActivityDetail? _lastGood;
-  List<HeartRateSample> _mindSamples = const [];
-  bool _mindSamplesFailed = false;
+  /// The heart rate inside the workout's span, for the charts.
+  final RxList<HeartRateSample> samples = <HeartRateSample>[].obs;
+  bool _samplesFailed = false;
   int _generation = 0;
   StreamSubscription<String>? _activityChanges;
   Worker? _landedWorker;
@@ -168,6 +165,7 @@ class WorkoutSummaryController extends GetxController {
       if (_deleteRouteOpen.value || deletedToast.value) return;
       unawaited(load());
     });
+    if (_hrZones.current.value == null) unawaited(_hrZones.resolve());
     unawaited(load());
   }
 
@@ -179,10 +177,9 @@ class WorkoutSummaryController extends GetxController {
     super.onClose();
   }
 
-  /// Reads the workout detail and, in parallel, the day's hand notes. A mind
-  /// workout also reads the day heart rate series for its window. A failed
-  /// note read leaves the notes null; a failed series read leaves the mind
-  /// heart rate values null; neither fails the screen. A failed detail read
+  /// Reads the workout detail and, in parallel, the day's hand notes and the
+  /// heart rate series of the workout's window. A failed note or series read
+  /// leaves those values empty; neither fails the screen. A failed detail read
   /// keeps the last good detail, so Retry and the offline state still have
   /// something to show. While the page holds the phone's copy the read comes
   /// from the recorder or its storage instead of the server.
@@ -192,8 +189,10 @@ class WorkoutSummaryController extends GetxController {
     detail.value = null;
     dayNotes.value = null;
     recoverySummary.value = null;
-    _mindSamples = const [];
-    _mindSamplesFailed = false;
+    route.value = null;
+    routeFailed.value = false;
+    samples.clear();
+    _samplesFailed = false;
 
     final serverId = _serverId ??= _landedServerId;
     if (serverId == null) {
@@ -255,11 +254,29 @@ class WorkoutSummaryController extends GetxController {
     status.value = LoadStatus.ready;
 
     final notesLoad = _loadNotes(loaded.dayKey, generation);
-    final seriesLoad = _isMind(loaded)
-        ? _loadMindSamples(loaded, generation)
-        : Future<void>.value();
+    final seriesLoad = _loadSamples(loaded, generation);
     final recoveryLoad = _loadRecovery(loaded.dayKey, generation);
-    await Future.wait<void>([notesLoad, seriesLoad, recoveryLoad]);
+    final routeLoad = sportFamily == SportFamily.distance
+        ? _loadRoute(loaded.id ?? _serverId!, generation)
+        : Future<void>.value();
+    await Future.wait<void>([notesLoad, seriesLoad, recoveryLoad, routeLoad]);
+  }
+
+  Future<void> _loadRoute(String serverId, int generation) async {
+    try {
+      final read = await _activities.fetchRoute(serverId);
+      if (generation != _generation) return;
+      final points = read?.points ?? const <RoutePoint>[];
+      route.value = points.isEmpty ? null : RouteDrawing.from(points);
+    } catch (error) {
+      AppLogger.instance.log('Route read failed', tag: 'workouts', error: error);
+      if (generation == _generation) routeFailed.value = true;
+    }
+  }
+
+  void openRoute() {
+    final serverId = _serverId;
+    if (serverId != null) Get.toNamed<void>(Routes.routeMap(serverId));
   }
 
   /// The page state OpenPencil names, in the documented priority order.
@@ -287,15 +304,8 @@ class WorkoutSummaryController extends GetxController {
     if (_connectivity.offline.value && loaded.id == _serverId) {
       return WorkoutSummaryState.offline;
     }
-    if (timeToRecoverOpen.value) return WorkoutSummaryState.timeToRecover;
     if (loaded.avgHr == null && loaded.maxHr == null && loaded.zones.isEmpty) {
       return WorkoutSummaryState.noHrReadings;
-    }
-    if ((loaded.sets ?? const []).isNotEmpty) {
-      return WorkoutSummaryState.strength;
-    }
-    if ((loaded.rounds ?? const []).isNotEmpty) {
-      return WorkoutSummaryState.hiitRounds;
     }
     if (_isMind(loaded)) return WorkoutSummaryState.mind;
     return WorkoutSummaryState.run;
@@ -315,7 +325,7 @@ class WorkoutSummaryController extends GetxController {
         end: loaded.endedAt,
         recordedStart: loaded.originalStart,
         recordedEnd: loaded.originalEnd,
-        samples: _mindSamples,
+        samples: samples.toList(),
       ),
     );
   }
@@ -446,12 +456,6 @@ class WorkoutSummaryController extends GetxController {
   /// Closes the Load info sheet.
   void closeLoadInfo() => loadInfoOpen.value = false;
 
-  /// Opens the time to recover view.
-  void openTimeToRecover() => timeToRecoverOpen.value = true;
-
-  /// Closes the time to recover view.
-  void closeTimeToRecover() => timeToRecoverOpen.value = false;
-
   // --- Served detail values ---------------------------------------------
 
   /// The workout name: the served sport name, else the strap sport label.
@@ -465,8 +469,8 @@ class WorkoutSummaryController extends GetxController {
   ActivityOrigin get origin =>
       activityOrigin(id: detail.value?.id, localPhoneCopy: _localCopy);
 
-  /// True while the page shows the phone's own copy of an unsaved workout.
-  bool get isLocalCopy => _localCopy;
+  /// True on the page opened by finishing a workout; false from history.
+  bool get justFinished => localClientId != null;
 
   /// The strap sport type; 223 is the strap's own logged movement.
   int? get sportType => detail.value?.sportType;
@@ -474,12 +478,12 @@ class WorkoutSummaryController extends GetxController {
   /// The sport family behind the workout, preferring [sportId].
   SportFamily? get sportFamily => detail.value?.family;
 
-  /// The screen's slot for the hand note: `workouts.summary.<state>`. The
-  /// server writes the line; the phone only reads it.
-  String get noteSlot => 'workouts.summary.${state.name}';
-
-  /// The server's hand note for the current state, or null when it sent none.
-  String? get note => dayNotes.value?.text(noteSlot);
+  /// The server's hand note for this workout, or null when it sent none. A
+  /// phone copy the server has not seen has no note yet.
+  String? get note => switch (detail.value?.id) {
+    final workoutId? => dayNotes.value?.text('workouts.summary.$workoutId'),
+    null => null,
+  };
 
   DateTime? get startedAt => detail.value?.startedAt;
   DateTime? get endedAt => detail.value?.endedAt;
@@ -490,24 +494,10 @@ class WorkoutSummaryController extends GetxController {
 
   double? get loadUsual => detail.value?.loadUsual;
 
-  /// The server's intensity word for the header chip, e.g. `Steady`.
-  String? get intensityLabel => detail.value?.intensityLabel;
-
-  /// The server's band word for the load, e.g. `About usual`.
-  String? get loadLabel => detail.value?.loadLabel;
-
   /// True when [calories] is an estimate.
   bool get caloriesEstimated => detail.value?.caloriesEstimated ?? false;
 
-  /// Sessions of this sport in the workout's week.
-  int? get weekSessions => detail.value?.weekSessions;
-
-  /// The server's word for the rest after sets, e.g. `9 s faster`.
-  String? get avgRestLabel => detail.value?.avgRestLabel;
   double? get trainingEffect => detail.value?.trainingEffect;
-
-  /// The server's word for the training effect; null when none was served.
-  String? get trainingEffectLabel => detail.value?.trainingEffectLabel;
 
   int? get recoveryHours => recoveryHoursFor(
     id: detail.value?.id,
@@ -515,135 +505,65 @@ class WorkoutSummaryController extends GetxController {
     summary: recoverySummary.value,
   );
   int? get hrDropBpm => detail.value?.hrDropBpm;
-
-  /// The server's word for the heart rate drop; null when none was served.
-  String? get hrDropLabel => detail.value?.hrDropLabel;
-
-  double? get vo2Max => detail.value?.vo2Max;
   List<ActivityZone> get zones => detail.value?.zones ?? const [];
   ActivityCompare? get compareToLast => detail.value?.compareToLast;
-
-  /// The server's word for the pace move against the last similar workout.
-  String? get compareLabel => detail.value?.compareToLast?.label;
 
   int? get steps => detail.value?.steps;
   int? get calories => detail.value?.calories;
   int? get avgHr => detail.value?.avgHr;
   int? get maxHr => detail.value?.maxHr;
-  int? get elevationGainM => detail.value?.elevationGainM;
-  int? get avgRestSec => detail.value?.avgRestSec;
-
-  /// The server's date for the compared workout.
-  String? get compareDayKey => detail.value?.compareToLast?.dayKey;
 
   /// This workout's average heart rate minus the compared workout's.
   int? get compareAvgHrDelta => detail.value?.compareToLast?.avgHrDelta;
 
-  /// This workout's lifted kilograms minus the compared workout's.
-  int? get compareLiftedKgDelta => detail.value?.compareToLast?.liftedKgDelta;
-
-  // --- Strength ----------------------------------------------------------
-
-  List<ActivitySet> get sets => detail.value?.sets ?? const [];
-
-  /// Total weight lifted in kilograms: the sum of kg times reps over the
-  /// sets that were done.
-  double get liftedKg {
-    var total = 0.0;
-    for (final set in sets) {
-      if (set.done == false) continue;
-      final kg = set.kg;
-      final reps = set.reps;
-      if (kg == null || reps == null) continue;
-      total += kg * reps;
-    }
-    return total;
-  }
-
-  /// Sets done: every set except the ones marked skipped.
-  int get setsDone => sets.where((set) => set.done != false).length;
-
-  /// Sets recorded in all.
-  int get setsTotal => sets.length;
-
-  /// The sets grouped by exercise, in the order first seen.
-  List<WorkoutExerciseSets> get exerciseSets {
-    final order = <String?>[];
-    final byExercise = <String?, List<ActivitySet>>{};
-    for (final set in sets) {
-      final key = set.exercise;
-      byExercise
-          .putIfAbsent(key, () {
-            order.add(key);
-            return <ActivitySet>[];
-          })
-          .add(set);
-    }
-    return [
-      for (final key in order)
-        WorkoutExerciseSets(exercise: key, sets: byExercise[key]!),
-    ];
-  }
-
-  // --- HIIT --------------------------------------------------------------
-
-  List<ActivityRound> get rounds => detail.value?.rounds ?? const [];
-
-  /// The round with the highest peak heart rate; the lowest round number
-  /// wins a tie. Null when no round carries a peak.
-  ActivityRound? get hardestRound {
-    ActivityRound? best;
-    for (final round in rounds) {
-      final bpm = round.bpm;
-      if (bpm == null) continue;
-      if (best == null || bpm > best.bpm!) {
-        best = round;
-      } else if (bpm == best.bpm &&
-          (round.round ?? 1 << 30) < (best.round ?? 1 << 30)) {
-        best = round;
-      }
-    }
-    return best;
-  }
-
-  int? get workSec => detail.value?.workSec;
-  int? get restSec => detail.value?.restSec;
-  int? get avgRestDropBpm => detail.value?.avgRestDropBpm;
-
   // --- Mind --------------------------------------------------------------
 
-  double? get breathRpm => detail.value?.breathRpm;
-  ActivityMindfulWeek? get mindfulWeek => detail.value?.mindfulWeek;
-
   /// Heart rate at the start of a mind workout, from the series window.
-  int? get hrStart => _mindSamples.isEmpty ? null : _mindSamples.first.bpm;
+  int? get hrStart => samples.isEmpty ? null : samples.first.bpm;
 
   /// Heart rate at the end of a mind workout, from the series window.
-  int? get hrEnd => _mindSamples.isEmpty ? null : _mindSamples.last.bpm;
+  int? get hrEnd => samples.isEmpty ? null : samples.last.bpm;
 
-  /// Lowest heart rate inside a mind workout: from the series window, else
-  /// the one served with the workout.
+  /// Lowest heart rate inside the workout: from the series window, else the
+  /// one served with the workout.
   int? get hrMin {
-    if (_mindSamples.isEmpty) return detail.value?.minHr;
-    var lowest = _mindSamples.first.bpm;
-    for (final sample in _mindSamples) {
+    if (samples.isEmpty) return detail.value?.minHr;
+    var lowest = samples.first.bpm;
+    for (final sample in samples) {
       if (sample.bpm < lowest) lowest = sample.bpm;
     }
     return lowest;
   }
 
-  // --- Time to recover -----------------------------------------------------
+  // --- Heart rate and zones ------------------------------------------------
 
-  /// Hours of recovery left for this workout's window, from the recovery
-  /// summary read; null when the read failed or has not answered.
-  int? get recoveryHoursLeft => recoverySummary.value?.hoursLeft;
+  /// The min under the heart rate chart: the served one, else the window's.
+  int? get minHr => detail.value?.minHr ?? hrMin;
 
-  /// The instant this workout's recovery completes.
-  DateTime? get recoveryReadyAt => recoverySummary.value?.readyAt;
+  /// The chart's bpm axis, from the workout's min and max; null scales the
+  /// line to its own samples.
+  (double, double)? get chartBounds {
+    final low = minHr;
+    final high = maxHr;
+    if (low == null || high == null || high <= low) return null;
+    return (low.toDouble(), high.toDouble());
+  }
 
-  /// Whether the recovery summary read failed.
-  bool get recoveryFailed =>
-      recoverySummary.value == null && status.value == LoadStatus.ready;
+  /// The bpm range of [zone] under the personal profile; 0 is below zone 1.
+  String zoneRange(int zone) {
+    final model =
+        _hrZones.current.value?.model ??
+        const HrZoneModel(maxHr: defaultMaxHrFallback);
+    if (zone <= 0) return '<${model.startBpm(1)}';
+    if (zone >= 5) return '${model.startBpm(5)}+';
+    return '${model.startBpm(zone)}\u2013${model.startBpm(zone + 1) - 1}';
+  }
+
+  /// Opens the heart-rate zones, then reads the page again with them.
+  Future<void> openZones() async {
+    await Get.toNamed<void>(Routes.hrZones);
+    await load();
+  }
 
   // --- Internals -----------------------------------------------------------
 
@@ -663,7 +583,7 @@ class WorkoutSummaryController extends GetxController {
     }
   }
 
-  Future<void> _loadMindSamples(ActivityDetail loaded, int generation) async {
+  Future<void> _loadSamples(ActivityDetail loaded, int generation) async {
     try {
       final all = await _series.fetchHeartRateForDay(loaded.dayKey);
       if (generation != _generation) return;
@@ -674,8 +594,8 @@ class WorkoutSummaryController extends GetxController {
             sample,
       ];
       // The strap's minutes arrive with its next sync.
-      _mindSamples = served.isEmpty ? _phoneSamples() : served;
-      _mindSamplesFailed = false;
+      samples.assignAll(served.isEmpty ? _phoneSamples() : served);
+      _samplesFailed = false;
     } catch (error) {
       if (generation != _generation) return;
       AppLogger.instance.log(
@@ -683,8 +603,8 @@ class WorkoutSummaryController extends GetxController {
         tag: 'workouts',
         error: error,
       );
-      _mindSamples = const [];
-      _mindSamplesFailed = true;
+      samples.clear();
+      _samplesFailed = true;
     }
   }
 
@@ -713,7 +633,7 @@ class WorkoutSummaryController extends GetxController {
   );
 
   /// True when the mind heart rate read failed.
-  bool get mindSeriesFailed => _mindSamplesFailed;
+  bool get mindSeriesFailed => _samplesFailed;
 
   /// The injected clock, for the view's now based values.
   DateTime get now => _now();
@@ -752,7 +672,7 @@ class WorkoutSummaryController extends GetxController {
     }
     final local = _localDetail(recording);
     _localCopy = true;
-    if (_isMind(local)) _mindSamples = _phoneSamples();
+    samples.assignAll(_phoneSamples());
     detail.value = local;
     status.value = LoadStatus.ready;
     await _loadNotes(local.dayKey, generation);

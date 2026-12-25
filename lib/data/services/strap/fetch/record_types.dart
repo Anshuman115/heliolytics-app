@@ -89,14 +89,24 @@ String channelJobPartName(int endpoint, int job) =>
     'ch${endpoint.toRadixString(16).padLeft(4, '0').toUpperCase()}_'
     '${job.toRadixString(16).padLeft(2, '0').toUpperCase()}';
 
-/// Shape of a [channelJobPartName] as the server keys its coverage row.
-final RegExp channelJobPartPattern = RegExp(
-  r'^ch[0-9A-Fa-f]{4}_[0-9A-Fa-f]{2}$',
-);
+/// Every channel job a production sync runs, by part name; the plan reads a
+/// cursor for each.
+const List<String> channelJobParts = [...readinessParts, paiChannelJobPart];
 
-/// Every channel job a production sync runs, by part name. Ticket 122 adds
-/// the readiness and PAI jobs here; the plan reads a cursor for each.
-const List<String> channelJobParts = [paiChannelJobPart];
+/// Readiness module endpoint, its job opcodes and their part names. The stress
+/// threshold job needs module version 3.
+const int readinessEndpoint = 0x0049;
+const int readinessScoreOp = 0x08;
+const int readinessStressOp = 0x0C;
+const int readinessDataOp = 0x06;
+const String readinessScorePart = 'ch0049_08';
+const String readinessStressPart = 'ch0049_0c';
+const String readinessDataPart = 'ch0049_06';
+const List<String> readinessParts = [
+  readinessScorePart,
+  readinessStressPart,
+  readinessDataPart,
+];
 
 /// PAI module endpoint, the job opcode that lists its records, and the part
 /// name of that job (ticket 122). Channel job part names are lower-case hex

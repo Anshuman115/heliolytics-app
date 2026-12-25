@@ -1,24 +1,11 @@
 import 'package:get/get.dart';
 
-import 'package:heliolytics/core/logging/app_logger.dart';
-import 'package:heliolytics/data/services/api/connectivity_state.dart';
-import 'package:heliolytics/data/services/app/app_version_service.dart';
-import 'package:heliolytics/data/services/app/feedback_service.dart';
-import 'package:heliolytics/data/services/storage/feedback_pending_storage.dart';
 import 'package:heliolytics/modules/help/controllers/help_controller.dart';
 
-/// Registers the Help controller over the services from main.dart.
+/// Registers the Help controller.
 class HelpBinding extends Bindings {
   @override
   void dependencies() {
-    Get.lazyPut<HelpController>(
-      () => HelpController(
-        feedback: Get.find<FeedbackService>(),
-        pending: Get.find<FeedbackPendingStorage>(),
-        connectivity: Get.find<ConnectivityState>(),
-        version: Get.find<AppVersionService>(),
-        readLogLines: AppLogger.instance.readAllLines,
-      ),
-    );
+    Get.lazyPut<HelpController>(HelpController.new);
   }
 }

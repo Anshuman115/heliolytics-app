@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:get/get.dart';
 
+import 'package:heliolytics/data/services/app/release_service.dart';
 import 'package:heliolytics/data/services/app/app_version_service.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/modules/about/controllers/about_controller.dart';
@@ -16,6 +17,7 @@ class AboutBinding extends Bindings {
     Get.lazyPut<AboutController>(
       () => AboutController(
         version: Get.find<AppVersionService>(),
+        releases: Get.find<ReleaseService>(),
         auth: Get.find<AuthKeyStorage>(),
         platform: _platformWord,
       ),

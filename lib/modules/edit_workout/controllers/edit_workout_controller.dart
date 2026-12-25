@@ -119,8 +119,6 @@ class EditWorkoutController extends GetxController {
 
   String? get activityId => _request.activityId;
 
-  String? get currentDayKey => dayKey.value.isEmpty ? null : dayKey.value;
-
   /// Today's IST day key on the controller's clock, the last day the add
   /// sheet's day picker may choose.
   String get todayKey => todayDayKey(now: _now());

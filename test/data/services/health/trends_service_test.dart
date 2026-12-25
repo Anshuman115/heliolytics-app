@@ -380,84 +380,41 @@ void main() {
       expect(summary.readiness, 78);
       expect(summary.verdict, Verdict.push);
       expect(summary.status, ReadinessStatus.scored);
-      expect(summary.baselineNights, 21);
       expect(summary.baselineAverage, 71);
       expect(summary.nightsScored, 26);
-      expect(summary.hrv.value, 52);
-      expect(summary.hrv.delta, 6);
-      expect(summary.restingHr.value, 54);
-      expect(summary.restingHr.delta, -3);
-      expect(summary.breath.value, 14.2);
-      expect(summary.breath.delta, 0.1);
-      expect(summary.sleep.value, 86);
-      expect(summary.sleep.delta, 9);
+      expect(summary.hrvDelta, 6);
     });
 
-    test(
-      'reads nights scored from readiness baseline nights without recoveryBaseline',
-      () async {
-        final mocked = _mockDio();
-        mocked.adapter.onGet(
-          '$_baseUrl/api/daily-metrics?from=$_dayKey&to=$_dayKey',
-          (server) => server.reply(200, {
-            'days': [
-              _dailyDay(
-                _dayKey,
-                readiness: 78,
-                band: 'good',
-                components: {
-                  'status': 'scored',
-                  'baselineNights': 26,
-                  'flags': <String>[],
-                  'components': [
-                    {'name': 'hrv', 'value': 52, 'delta': 6},
-                  ],
-                },
-              ),
-            ],
-          }),
-        );
+    test('reads nights scored from recoveryBaseline', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(
+        '$_baseUrl/api/daily-metrics?from=$_dayKey&to=$_dayKey',
+        (server) => server.reply(200, {
+          'days': [
+            _dailyDay(
+              _dayKey,
+              readiness: 78,
+              band: 'good',
+              recoveryBaseline: {'average': 71, 'nightsScored': 25},
+              components: {
+                'status': 'scored',
+                'baselineNights': 19,
+                'flags': <String>[],
+                'components': [
+                  {'name': 'hrv', 'value': 52, 'delta': 6},
+                ],
+              },
+            ),
+          ],
+        }),
+      );
 
-        final summary = await _service(mocked.dio).recoveryDay(_dayKey);
+      final summary = await _service(mocked.dio).recoveryDay(_dayKey);
 
-        expect(summary.nightsScored, 26);
-      },
-    );
+      expect(summary.nightsScored, 25);
+    });
 
-    test(
-      'prefers recoveryBaseline nightsScored over readiness baseline nights',
-      () async {
-        final mocked = _mockDio();
-        mocked.adapter.onGet(
-          '$_baseUrl/api/daily-metrics?from=$_dayKey&to=$_dayKey',
-          (server) => server.reply(200, {
-            'days': [
-              _dailyDay(
-                _dayKey,
-                readiness: 78,
-                band: 'good',
-                recoveryBaseline: {'average': 71, 'nightsScored': 25},
-                components: {
-                  'status': 'scored',
-                  'baselineNights': 19,
-                  'flags': <String>[],
-                  'components': [
-                    {'name': 'hrv', 'value': 52, 'delta': 6},
-                  ],
-                },
-              ),
-            ],
-          }),
-        );
-
-        final summary = await _service(mocked.dio).recoveryDay(_dayKey);
-
-        expect(summary.nightsScored, 25);
-        expect(summary.baselineNights, 19);
-      },
-    );
-
-    test('a missing baseline and missing contributors stay null', () async {
+    test('a missing baseline and missing readings stay null', () async {
       final mocked = _mockDio();
       mocked.adapter.onGet(
         '$_baseUrl/api/daily-metrics?from=$_dayKey&to=$_dayKey',
@@ -480,12 +437,7 @@ void main() {
 
       expect(summary.baselineAverage, isNull);
       expect(summary.nightsScored, isNull);
-      expect(summary.hrv.value, 58);
-      expect(summary.hrv.delta, isNull);
-      expect(summary.restingHr.delta, isNull);
-      expect(summary.breath.delta, isNull);
-      expect(summary.sleep.value, 81);
-      expect(summary.sleep.delta, isNull);
+      expect(summary.hrvDelta, isNull);
     });
   });
 
@@ -686,7 +638,7 @@ void main() {
       expect(summary.sleep, isNotNull);
     });
 
-    test('buckets samples into half hours of the local day', () async {
+    test('buckets samples into half hours of the IST day', () async {
       final mocked = _mockDio();
       mocked.adapter.onGet(
         '$_baseUrl/api/daily-metrics?from=$_dayKey&to=$_dayKey',
@@ -697,9 +649,9 @@ void main() {
       _mockSleepDay(mocked, truncated: false);
       _mockSeries(mocked, _previousKey, const []);
       _mockSeries(mocked, _dayKey, [
-        _sample(_localIso(0, 10), 20),
-        _sample(_localIso(0, 40), 40),
-        _sample(_localIso(22, 40), 60),
+        _sample(_istIso(0, 10), 20),
+        _sample(_istIso(0, 40), 40),
+        _sample(_istIso(22, 40), 60),
       ]);
 
       final summary = await _service(mocked.dio).stressDay(_dayKey);
@@ -934,32 +886,38 @@ void main() {
       },
     );
 
-    test('the week counts a null workout day as zero', () async {
-      final mocked = _mockDio();
-      final from = shiftDayKey(_dayKey, -6);
-      _mockRange(mocked, from, [
-        for (var index = 0; index < 7; index++)
-          _dailyDay(
-            shiftDayKey(from, index),
-            workoutCalories: index == 0
-                ? null
-                : [300, 400, 500, 600, 700, 540][index - 1],
-          ),
-      ]);
+    test(
+      'the week counts a rest day as zero and skips a day with no data',
+      () async {
+        final mocked = _mockDio();
+        final from = shiftDayKey(_dayKey, -6);
+        _mockRange(mocked, from, [
+          for (var index = 0; index < 7; index++)
+            _dailyDay(
+              shiftDayKey(from, index),
+              steps: index == 0 ? 4000 : null,
+              workoutCalories: index < 2
+                  ? null
+                  : [400, 500, 600, 700, 540][index - 2],
+            ),
+        ]);
 
-      final trend = await _service(
-        mocked.dio,
-      ).caloriesTrend(dayKey: _dayKey, period: TrendPeriod.week);
+        final trend = await _service(
+          mocked.dio,
+        ).caloriesTrend(dayKey: _dayKey, period: TrendPeriod.week);
 
-      expect(trend.today, 540);
-      expect(trend.average, closeTo(3040 / 7, 0.001));
-      expect(trend.daysWithData, 7);
-      expect(trend.points.first.value, 0);
-      expect(trend.points.last.value, 540);
-      expect(trend.dailyValues, hasLength(7));
-      expect(trend.dailyValues.first, isNull);
-      expect(trend.dailyValues.last, 540);
-    });
+        expect(trend.today, 540);
+        expect(trend.average, closeTo(2740 / 6, 0.001));
+        expect(trend.daysWithData, 6);
+        expect(trend.points.first.value, 0);
+        expect(trend.points[1].value, isNull);
+        expect(trend.points.last.value, 540);
+        expect(trend.dailyValues, hasLength(7));
+        expect(trend.dailyValues.first, 0);
+        expect(trend.dailyValues[1], isNull);
+        expect(trend.dailyValues.last, 540);
+      },
+    );
   });
 
   group('TrendsService avg hr', () {
@@ -1448,9 +1406,14 @@ Map<String, dynamic> _sample(String at, num value) => {
   'value': value,
 };
 
-/// A UTC instant whose local wall-clock time is [hour]:[minute].
-String _localIso(int hour, int minute) =>
-    DateTime(2026, 11, 30, hour, minute).toUtc().toIso8601String();
+/// A UTC instant whose IST wall-clock time is [hour]:[minute].
+String _istIso(int hour, int minute) => DateTime.utc(
+  2026,
+  11,
+  30,
+  hour,
+  minute,
+).subtract(const Duration(hours: 5, minutes: 30)).toIso8601String();
 
 HealthSample _healthSample(String at, double value) => HealthSample(
   metric: HealthSeries.stress,

@@ -84,7 +84,10 @@ class TodayDayCard extends StatelessWidget {
           ),
         ),
         if (controller.activities.isEmpty)
-          TodayEmptyActivities(onAdd: onAdd)
+          TodayEmptyActivities(
+            autoDetect: controller.autoDetect,
+            onAdd: onAdd,
+          )
         else
           for (final activity in controller.activities)
             TodayActivityRow(

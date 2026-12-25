@@ -10,7 +10,6 @@ import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/edit_workout_request.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
-import 'package:heliolytics/modules/activity/views/activity_view.dart';
 import 'package:heliolytics/modules/all_workouts/controllers/all_workouts_controller.dart';
 import 'package:heliolytics/modules/all_workouts/views/all_workouts_view.dart';
 import 'package:heliolytics/modules/workouts/views/workout_summary_view.dart';
@@ -18,7 +17,6 @@ import 'package:heliolytics/routes/app_routes.dart';
 
 import '../../core/support/component_harness.dart';
 import '../../support/getx_test_helpers.dart';
-import '../activity/views/activity_view_test_support.dart';
 import '../all_workouts/support/all_workouts_fixture.dart';
 import '../workouts/support/workout_summary_fixture.dart';
 import '../workouts/views/workout_summary_scenes.dart';
@@ -129,56 +127,6 @@ void main() {
     expect(captured!.mode, EditWorkoutMode.add);
     expect(captured!.dayKey, allWorkoutsToday);
     expect(captured!.sportId, 'run');
-  });
-
-  testWidgets('Activity pencil opens Edit workout trim for the recorded run', (
-    tester,
-  ) async {
-    final fixture = ActivityViewFixture()..daily();
-    fixture.put();
-    EditWorkoutRequest? captured;
-
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(360, 760);
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      GetMaterialApp(
-        debugShowCheckedModeBanner: false,
-        theme: tdTheme(TdMode.light, TdDayState.on),
-        initialRoute: '/start',
-        getPages: [
-          GetPage<void>(
-            name: '/start',
-            page: () => themed(
-              TdMode.light,
-              TdDayState.on,
-              const ActivityView(),
-            ),
-          ),
-          GetPage<void>(
-            name: Routes.editWorkout,
-            page: () {
-              captured = Get.arguments as EditWorkoutRequest?;
-              return const Text('edit stub');
-            },
-          ),
-        ],
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.byIcon(TdIcons.pencil), findsOneWidget);
-
-    await tester.tap(find.byIcon(TdIcons.pencil));
-    await tester.pumpAndSettle();
-
-    expect(Get.currentRoute, Routes.editWorkout);
-    expect(captured, isNotNull);
-    expect(captured!.mode, EditWorkoutMode.trim);
-    expect(captured!.activityId, 'act_01J');
-    expect(captured!.dayKey, activityDay);
-    expect(captured!.start, activityStart);
-    expect(captured!.end, activityEnd);
-    expect(captured!.samples, isNotEmpty);
   });
 
   testWidgets('Workout summary pencil opens Edit workout trim for the workout', (

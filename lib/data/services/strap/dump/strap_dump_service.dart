@@ -168,10 +168,6 @@ class DumpResult {
       if (type.bytes > 0) type.code: type.bytes,
   };
 
-  /// Types the walk asked the strap for.
-  int get typesRequested =>
-      types.where((t) => t.outcome != DumpTypeOutcome.missing).length;
-
   /// Types read, to the end or not, up to the stop.
   int get typesRead => types
       .where(
@@ -591,6 +587,9 @@ class _DumpReader implements BandLinkPort {
   @override
   Future<StrapAdvertisedTypes?> readAdvertisedTypes() =>
       _advertised ??= _link.readAdvertisedTypes();
+
+  @override
+  bool offersEndpoint(int endpoint) => _link.offersEndpoint(endpoint);
 
   @override
   Future<int> moduleVersion(int endpoint) => _link.moduleVersion(endpoint);

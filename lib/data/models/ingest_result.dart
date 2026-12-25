@@ -36,7 +36,6 @@ class IngestTypeResult {
     required this.dropped,
     this.rows = 0,
     this.flagged = 0,
-    this.trailingBytes = 0,
     this.warnings = const [],
     this.dataThrough,
   });
@@ -48,7 +47,6 @@ class IngestTypeResult {
   final int rows;
   final int dropped;
   final int flagged;
-  final int trailingBytes;
   final List<String> warnings;
 
   /// Newest record time the server holds for this type, when it reports one.
@@ -77,7 +75,6 @@ class IngestTypeResult {
       dropped: dropped.toInt(),
       rows: _count(map, 'rows', code),
       flagged: _count(map, 'flagged', code),
-      trailingBytes: _count(map, 'trailingBytes', code),
       warnings: _warnings(map['warnings'], code),
       dataThrough: _instant(map['dataThrough'], code),
     );

@@ -142,13 +142,6 @@ class HrZonesController extends GetxController {
     return HrZonesPageState.fiveZones;
   }
 
-  /// The zone calculator for the loaded profile.
-  HrZoneModel? get model => profile.value?.model;
-
-  /// The loaded profile's zone starts; the usual zones before the read.
-  List<double> get startsPct =>
-      profile.value?.zoneStartsPct ?? defaultZoneStartsPct;
-
   /// True when the stored starts are not the usual 50 to 90 zones.
   bool get customZones =>
       profile.value != null &&
@@ -248,8 +241,6 @@ class HrZonesController extends GetxController {
     if (draftStartsPct.length < 5) return null;
     return _startBpm(zone, loaded.maxHr) - 1;
   }
-
-  int? get draftMaxBpm => maxSheetOpen.value ? maxDraft.value : null;
 
   /// True when the start at [index] may move one percent: whole percents from
   /// 30 to 99, neighbours at least 2 bpm apart, the last below the maximum.

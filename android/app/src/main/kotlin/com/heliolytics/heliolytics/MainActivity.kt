@@ -1,115 +1,62 @@
 package com.heliolytics.heliolytics
 
-import android.Manifest
-import android.bluetooth.BluetoothAdapter
-import android.content.ComponentName
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
-import android.os.Handler
-import android.os.Looper
-import android.provider.Settings
-import androidx.core.app.ActivityCompat
+import android.os.Bundle
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
-import io.flutter.plugin.common.EventChannel
-import io.flutter.plugin.common.MethodChannel
-import java.util.concurrent.atomic.AtomicBoolean
 
 class MainActivity : FlutterFragmentActivity() {
-    private val channelName = "com.heliolytics/band_alerts"
-    private val eventChannel = "com.heliolytics/band_alerts_events"
+    private var restored = false
 
-    companion object {
-        private const val SERVICE_START_TIMEOUT_MS = 3_000L
+    override fun onCreate(savedInstanceState: Bundle?) {
+        restored = savedInstanceState != null
+        StrapEngine.activities++
+        StrapEngine.obtain(this)
+        super.onCreate(savedInstanceState)
     }
+
+    // An engine given by provideFlutterEngine is destroyed with the activity.
+    override fun getCachedEngineId(): String = StrapEngine.ID
+
+    override fun shouldDestroyEngineWithHost() = false
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
-            .setMethodCallHandler { call, result ->
-                when (call.method) {
-                    "isNotificationListenerEnabled" -> {
-                        result.success(isNotificationListenerEnabled())
-                    }
-                    "openNotificationListenerSettings" -> {
-                        startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                        result.success(null)
-                    }
-                    "startForegroundService" -> startAlertsService(result)
-                    "stopForegroundService" -> {
-                        BandAlertsForegroundService.stop(this)
-                        result.success(null)
-                    }
-                    "setStrapConnected" -> {
-                        BandAlertsForegroundService.setStrapConnected(call.arguments == true)
-                        result.success(null)
-                    }
-                    "getBluetoothAdapterName" -> {
-                        result.success(readBluetoothAdapterName())
-                    }
-                    else -> result.notImplemented()
-                }
-            }
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.heliolytics/phone")
-            .setMethodCallHandler { call, result ->
-                if (call.method == "model") {
-                    result.success("${Build.MANUFACTURER} ${Build.MODEL}")
-                } else {
-                    result.notImplemented()
-                }
-            }
-        EventChannel(flutterEngine.dartExecutor.binaryMessenger, eventChannel)
-            .setStreamHandler(object : EventChannel.StreamHandler {
-                override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
-                    BandAlertsEventHub.setSink(events)
-                }
+        StrapChannels.register(flutterEngine, this)
+        // Dart reads the launch intent once, so a tap that reopens a running
+        // app is handed to the plugins as a new intent.
+        if (StrapEngine.hasShownUi && !restored &&
+            intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0
+        ) {
+            flutterEngine.activityControlSurface.onNewIntent(intent)
+        }
+        StrapEngine.hasShownUi = true
+    }
 
-                override fun onCancel(arguments: Any?) {
-                    BandAlertsEventHub.setSink(null)
-                }
-            })
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        StrapChannels.register(flutterEngine, applicationContext)
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (!CompanionLink.onActivityResult(requestCode, resultCode)) {
+            super.onActivityResult(requestCode, resultCode, data)
+        }
     }
 
     /**
-     * Answers once: the service reports its real start result, or a timeout
-     * stops the Dart side from waiting forever.
+     * The app keeps running unseen only for band alerts, the background link
+     * or a workout that is not finished.
      */
-    private fun startAlertsService(result: MethodChannel.Result) {
-        val replied = AtomicBoolean(false)
-        fun reply(error: String?) {
-            if (!replied.compareAndSet(false, true)) return
-            if (error == null) {
-                result.success(null)
-            } else {
-                result.error("band_alerts_service", error, null)
-            }
-        }
-        Handler(Looper.getMainLooper()).postDelayed(
-            { reply("Band alerts service did not start") },
-            SERVICE_START_TIMEOUT_MS,
-        )
-        BandAlertsForegroundService.start(this) { error ->
-            runOnUiThread { reply(error) }
-        }
-    }
-
-    private fun isNotificationListenerEnabled(): Boolean {
-        val flat = Settings.Secure.getString(
-            contentResolver,
-            "enabled_notification_listeners",
-        ) ?: return false
-        val component = ComponentName(this, BandAlertsNotificationListener::class.java)
-        return flat.contains(component.flattenToString())
-    }
-
-    private fun readBluetoothAdapterName(): String? {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            ActivityCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT)
-            != PackageManager.PERMISSION_GRANTED
+    override fun onDestroy() {
+        super.onDestroy()
+        if (--StrapEngine.activities == 0 &&
+            isFinishing &&
+            !BandAlertsForegroundService.isRunning &&
+            !CompanionLink.isLinked(this) &&
+            !StrapEngine.workoutActive
         ) {
-            return null
+            StrapEngine.release()
         }
-        return BluetoothAdapter.getDefaultAdapter()?.name
     }
 }

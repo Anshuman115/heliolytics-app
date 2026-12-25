@@ -8,23 +8,19 @@ import 'package:heliolytics/core/sync/manual_sync_prompt.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
+import 'package:heliolytics/core/widgets/strap_parts_card.dart';
+import 'package:heliolytics/core/widgets/strap_parts_copy.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/verdict.dart';
 import 'package:heliolytics/modules/recovery/controllers/recovery_controller.dart';
 import 'package:heliolytics/modules/recovery/views/recovery_copy.dart';
-import 'package:heliolytics/modules/recovery/views/recovery_strap_read.dart';
 import 'package:heliolytics/modules/health_metrics/views/recovery_contributors_copy.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
-/// The Recovery page of one day: our score and what built it, the 30-day
-/// baseline, and the strap's own reading underneath.
+/// The Recovery page of one day: the strap's score, its parts and the 30-day
+/// baseline.
 class RecoveryView extends GetView<RecoveryController> {
-  const RecoveryView({super.key, this.showStrap = true});
-
-  /// Whether the Strap's read block is part of the page. The OpenPencil frames of
-  /// `day-details/t3-recovery` crop the block out, so their captures pass
-  /// false; the running screen keeps the block.
-  final bool showStrap;
+  const RecoveryView({super.key});
 
   static const String _title = 'Recovery';
 
@@ -94,54 +90,18 @@ class RecoveryView extends GetView<RecoveryController> {
           ),
           const _HandNoteRow(RecoveryCopy.nothingToScore),
         ];
-      case RecoveryState.calibrating:
-        final nights = c.learningNights ?? 0;
+      case RecoveryState.noScore:
         return [
-          _HeroCard(
-            date: date,
-            word: 'Learning',
-            note: RecoveryCopy.learningYou,
-          ),
-          _CalibrationCard(
-            nights: nights,
-            total: RecoveryController.calibrationNights,
-          ),
+          _HeroCard(date: date, word: RecoveryCopy.noScore),
+          const _StatusCard(text: RecoveryCopy.noStrapScore),
           _RawSignalsCard(rows: c.rawSignals),
-          const _EmptyBaselineCard(hint: 'Not enough nights yet.'),
-          _StatusCard(
-            text:
-                'Calibrating · $nights of '
-                '${RecoveryController.calibrationNights} nights.',
-          ),
-          if (showStrap) ..._strap(c),
-        ];
-      case RecoveryState.noBaseline:
-        return [
-          _HeroCard(
-            date: date,
-            word: 'No baseline',
-            note: RecoveryCopy.noBaseline,
-          ),
-          _RawSignalsCard(rows: c.rawSignals),
-          const _EmptyBaselineCard(hint: 'No HRV nights yet.'),
-          const _StatusCard(text: 'No usable HRV baseline yet.'),
-          if (showStrap) ..._strap(c),
-        ];
-      case RecoveryState.noHrv:
-        return [
-          _HeroCard(
-            date: date,
-            word: 'No HRV',
-            note: RecoveryCopy.checkStrapFit,
-          ),
-          _RawSignalsCard(rows: c.rawSignals),
-          _BaselineCard(
-            average: c.baselineAverage,
-            head: c.baselineNightsScored == null
-                ? null
-                : '${c.baselineNightsScored} nights',
-          ),
-          const _StatusCard(text: 'No overnight HRV this night.'),
+          if (c.baselineAverage != null)
+            _BaselineCard(
+              average: c.baselineAverage,
+              head: c.baselineNightsScored == null
+                  ? null
+                  : '${c.baselineNightsScored} nights',
+            ),
           ManualSyncButton(
             sync: c.manualSync,
             label: 'Sync again',
@@ -155,35 +115,26 @@ class RecoveryView extends GetView<RecoveryController> {
             date: date,
             score: c.score,
             verdict: c.day.value?.verdict,
-            note: _scoredNote(c),
+            note: c.note,
           ),
-          _ContributorsCard(rows: c.contributors),
+          if (c.day.value?.strapReadiness case final strap?)
+            StrapPartsCard(readiness: strap),
           _BaselineCard(
             average: c.baselineAverage,
             score: c.score,
             head: c.baselineAverage == null ? null : '${c.baselineAverage} avg',
           ),
           _StatusCard(
-            text: '${c.baselineNightsScored ?? 0} nights scored.',
-            flags: c.heldBackContributors,
+            text: RecoveryCopy.nightsScored(c.baselineNightsScored ?? 0),
+            flags: [
+              for (final part
+                  in c.day.value?.strapReadiness?.holdingBack ??
+                      const <String>[])
+                ?StrapPartsCopy.holdingBack(part),
+            ],
           ),
-          if (showStrap) ..._strap(c),
         ];
     }
-  }
-
-  List<Widget> _strap(RecoveryController c) => [
-    RecoveryStrapReadCard(state: c.strapState, read: c.strapRead),
-  ];
-
-  /// The served note for the scored page: the row without the strap block, or
-  /// the row with it. While the strap block is still reading, the state note
-  /// stands so the last scored line is never replaced with null.
-  String? _scoredNote(RecoveryController c) {
-    if (c.strapState == StrapReadState.loading) {
-      return RecoveryCopy.sleepCarriedYou;
-    }
-    return showStrap ? c.noteStrapRead : c.noteRecovery;
   }
 }
 
@@ -243,6 +194,21 @@ class _Caption extends StatelessWidget {
   );
 }
 
+/// Two ends of one line; the second moves under the first when large text
+/// leaves no room.
+class _Spread extends StatelessWidget {
+  const _Spread({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    alignment: WrapAlignment.spaceBetween,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    children: children,
+  );
+}
+
 /// The hero: the score and its verdict, or the word that stands in for it.
 class _HeroCard extends StatelessWidget {
   const _HeroCard({
@@ -267,9 +233,7 @@ class _HeroCard extends StatelessWidget {
     return _Card(
       gap: TdSize.sp6,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: CrossAxisAlignment.center,
+        _Spread(
           children: [
             const _Caption('RECOVERY'),
             Text(
@@ -279,9 +243,7 @@ class _HeroCard extends StatelessWidget {
           ],
         ),
         if (value != null)
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.center,
+          _Spread(
             children: [
               // OpenPencil centres the font's natural line inside the 86 px line
               // box; Flutter would scale it, so keep natural metrics and
@@ -289,11 +251,13 @@ class _HeroCard extends StatelessWidget {
               SizedBox(
                 height: 86,
                 child: Center(
+                  widthFactor: 1,
                   child: OverflowBox(
                     fit: OverflowBoxFit.deferToChild,
                     maxHeight: double.infinity,
                     child: Text(
                       '$value',
+                      textScaler: TextScaler.noScaling,
                       style: _sans(
                         size: TdSize.fsHero,
                         weight: TdWeight.fwBold,
@@ -305,16 +269,17 @@ class _HeroCard extends StatelessWidget {
                 ),
               ),
               if (verdict != null)
-                TdVerdict(
-                  icon: TdVerdict.arrowFor(verdict!),
-                  label: verdict!.label,
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: TdVerdict(
+                    icon: TdVerdict.arrowFor(verdict!),
+                    label: verdict!.label,
+                  ),
                 ),
             ],
           )
         else if (pendingWord != null)
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.center,
+          _Spread(
             children: [
               const _PendingNumber(),
               _PendingChip(word: pendingWord),
@@ -482,101 +447,6 @@ class _PendingChip extends StatelessWidget {
   }
 }
 
-class _ContributorsCard extends StatelessWidget {
-  const _ContributorsCard({required this.rows});
-
-  final List<ContributorRead> rows;
-
-  static const Map<String, String> _labels = {
-    'hrv': 'HRV',
-    'hrv_balance': RecoveryCopy.hrvBalanceLabel,
-    'sleeping_hr': 'Resting HR',
-    'resp_rate': 'Breath',
-    'skin_temp': RecoveryCopy.skinTempLabel,
-    'sleep': 'Sleep',
-  };
-
-  static const Map<String, String> _units = {
-    'hrv': 'ms',
-    'hrv_balance': 'ms',
-    'sleeping_hr': 'bpm',
-    'skin_temp': RecoveryCopy.celsius,
-  };
-
-  static const Map<String, IconData> _icons = {
-    'hrv': TdIcons.activity,
-    'hrv_balance': TdIcons.audioWaveform,
-    'sleeping_hr': TdIcons.heart,
-    'resp_rate': TdIcons.wind,
-    'skin_temp': TdIcons.thermometer,
-    'sleep': TdIcons.moon,
-  };
-
-  @override
-  Widget build(BuildContext context) {
-    return _Card(
-      children: [
-        const _Caption('CONTRIBUTORS'),
-        for (var i = 0; i < rows.length; i++)
-          _row(context, rows[i], last: i == rows.length - 1),
-      ],
-    );
-  }
-
-  Widget _row(BuildContext context, ContributorRead row, {bool last = false}) {
-    final td = context.td;
-    final unit = _units[row.name];
-    final value = row.value;
-    return SizedBox(
-      height: 44,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: TdSize.sp11),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              spacing: TdSize.sp8,
-              children: [
-                Icon(
-                  _icons[row.name] ?? TdIcons.activity,
-                  size: TdSize.sp15,
-                  color: td.mut,
-                ),
-                Expanded(
-                  child: Text(
-                    _labels[row.name] ?? row.name,
-                    style: _sans(size: TdSize.fsBody, color: td.mut),
-                  ),
-                ),
-                Text(
-                  value == null
-                      ? '\u2014'
-                      : unit == null
-                      ? value
-                      : '$value $unit',
-                  style: _sans(
-                    size: TdSize.fsTitle,
-                    weight: TdWeight.fwBold,
-                    color: value == null ? td.dim : td.ink,
-                  ),
-                ),
-                if (row.delta != null)
-                  _DeltaChip(
-                    delta: row.delta!,
-                    unit: row.name == 'skin_temp' ? unit : null,
-                    tone: row.tone,
-                  ),
-              ],
-            ),
-          ),
-          if (!last) _Divider(color: td.line),
-        ],
-      ),
-    );
-  }
-}
-
 /// The 1 px line between two rows of a card, drawn on the row boundary.
 class _Divider extends StatelessWidget {
   const _Divider({required this.color});
@@ -593,57 +463,7 @@ class _Divider extends StatelessWidget {
   );
 }
 
-/// The change against the baseline, tinted by whether the controller says it
-/// helped.
-class _DeltaChip extends StatelessWidget {
-  const _DeltaChip({required this.delta, required this.tone, this.unit});
-
-  final String delta;
-
-  /// The unit the change is in when the row's value is not a plain number.
-  final String? unit;
-  final ContributorTone tone;
-
-  @override
-  Widget build(BuildContext context) {
-    final td = context.td;
-    final color = tone == ContributorTone.helps ? td.acx : td.mut;
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        vertical: TdSize.sp3,
-        horizontal: TdSize.sp8,
-      ),
-      decoration: BoxDecoration(
-        color: td.well,
-        borderRadius: BorderRadius.circular(TdSize.rPill),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: TdSize.sp3,
-        children: [
-          if (tone != ContributorTone.even)
-            Icon(
-              delta.startsWith('\u2212')
-                  ? TdIcons.arrowDownRight
-                  : TdIcons.arrowUpRight,
-              size: TdSize.sp14,
-              color: tone == ContributorTone.helps ? td.acx : td.dim,
-            ),
-          Text(
-            unit == null ? delta : '$delta $unit',
-            style: _sans(
-              size: TdSize.fsCaption,
-              weight: TdWeight.fwBold,
-              color: color,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// The four numbers a withheld score falls back to.
+/// The four readings of a night without a score.
 class _RawSignalsCard extends StatelessWidget {
   const _RawSignalsCard({required this.rows});
 
@@ -672,8 +492,8 @@ class _RawSignalsCard extends StatelessWidget {
       children: [
         const _Caption('RAW SIGNALS'),
         for (var i = 0; i < rows.length; i++)
-          SizedBox(
-            height: 44,
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
             child: Stack(
               clipBehavior: Clip.none,
               children: [
@@ -736,9 +556,7 @@ class _BaselineCard extends StatelessWidget {
     return _Card(
       gap: TdSize.sp12,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: CrossAxisAlignment.center,
+        _Spread(
           children: [
             const _Caption('30-DAY BASELINE'),
             Text(
@@ -807,9 +625,7 @@ class _BaselineCard extends StatelessWidget {
               },
             ),
           ),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: CrossAxisAlignment.center,
+        _Spread(
           children: [
             Text(
               avg != null ? 'Baseline $avg' : '',
@@ -830,34 +646,12 @@ class _BaselineCard extends StatelessWidget {
   }
 }
 
-/// The baseline card before any night counts: an empty track and the reason.
-class _EmptyBaselineCard extends StatelessWidget {
-  const _EmptyBaselineCard({required this.hint});
-
-  final String hint;
-
-  @override
-  Widget build(BuildContext context) {
-    return _Card(
-      gap: TdSize.sp12,
-      children: [
-        const _Caption('30-DAY BASELINE'),
-        const _DashedRow(),
-        Text(
-          hint,
-          style: _sans(size: TdSize.fsSm, color: context.td.mut),
-        ),
-      ],
-    );
-  }
-}
-
 class _StatusCard extends StatelessWidget {
   const _StatusCard({required this.text, this.flags = const []});
 
   final String text;
 
-  /// The contributors holding the day back, in OpenPencil order; empty draws none.
+  /// The chip words for the parts holding the day back; empty draws none.
   final List<String> flags;
 
   @override
@@ -883,26 +677,18 @@ class _StatusCard extends StatelessWidget {
           Wrap(
             spacing: TdSize.sp6,
             runSpacing: TdSize.sp6,
-            children: [for (final name in flags) _FlagChip(name)],
+            children: [for (final label in flags) _FlagChip(label)],
           ),
       ],
     );
   }
 }
 
-/// One low-day flag: the accent pill with the contributor's own word.
+/// One low-day flag: the accent pill with the part's word.
 class _FlagChip extends StatelessWidget {
-  const _FlagChip(this.name);
+  const _FlagChip(this.label);
 
-  final String name;
-
-  static const Map<String, String> _labels = {
-    'hrv': 'HRV low',
-    'sleeping_hr': 'RHR high',
-    'resp_rate': 'Breath high',
-    'skin_temp': 'Temp high',
-    'sleep': 'Sleep short',
-  };
+  final String label;
 
   @override
   Widget build(BuildContext context) {
@@ -917,7 +703,7 @@ class _FlagChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(TdSize.rPill),
       ),
       child: Text(
-        _labels[name] ?? name,
+        label,
         style: _sans(
           size: TdSize.fsSm,
           weight: TdWeight.fwBold,
@@ -989,62 +775,6 @@ class _EmptyCard extends StatelessWidget {
           style: _sans(size: TdSize.fsLabel, color: td.mut),
         ),
         ManualSyncButton(sync: sync, label: 'Sync now', onPressed: onSync),
-      ],
-    );
-  }
-}
-
-class _CalibrationCard extends StatelessWidget {
-  const _CalibrationCard({required this.nights, required this.total});
-
-  final int nights;
-  final int total;
-
-  @override
-  Widget build(BuildContext context) {
-    final td = context.td;
-    return _Card(
-      gap: TdSize.sp12,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            const _Caption('BASELINE'),
-            Text(
-              '$nights of $total',
-              style: _sans(
-                size: TdSize.fsLabel,
-                weight: TdWeight.fwBold,
-                color: td.ink,
-              ),
-            ),
-          ],
-        ),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: TdSize.sp8,
-          children: [
-            for (var row = 0; row < total ~/ 7; row++)
-              Row(
-                spacing: TdSize.sp8,
-                children: [
-                  for (var i = row * 7; i < (row + 1) * 7 && i < total; i++)
-                    if (i < nights)
-                      Container(
-                        width: TdSize.sp20,
-                        height: TdSize.sp20,
-                        decoration: BoxDecoration(
-                          color: td.ac,
-                          shape: BoxShape.circle,
-                        ),
-                      )
-                    else
-                      const TdDot(kind: DotKind.empty),
-                ],
-              ),
-          ],
-        ),
       ],
     );
   }

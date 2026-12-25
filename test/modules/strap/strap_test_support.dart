@@ -3,19 +3,20 @@ import 'dart:async';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
-import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/strap_alarm.dart';
 import 'package:heliolytics/data/models/strap_battery_status.dart';
-import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/setup/setup_permissions.dart';
 import 'package:heliolytics/data/services/strap/alarms/strap_alarm_service.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/strap/health_config/strap_health_config.dart';
+import 'package:heliolytics/data/services/strap/health_config/strap_health_settings_service.dart';
+import 'package:heliolytics/data/services/strap/health_config/strap_settings_codec.dart';
 import 'package:heliolytics/data/services/strap/link/band_radio.dart';
 import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/data/services/strap/strap_health_config_service.dart';
 import 'package:heliolytics/data/services/strap/vibration/find_device_service.dart';
+import 'package:heliolytics/data/services/strap/workout/strap_detection_service.dart';
 import 'package:heliolytics/data/services/sync/sync_kinds.dart';
 import 'package:heliolytics/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/data/services/sync/sync_run.dart';
@@ -29,13 +30,15 @@ class MockHealth extends Mock implements StrapHealthConfigService {}
 
 class MockAuth extends Mock implements AuthKeyStorage {}
 
-class MockNotes extends Mock implements NotesService {}
-
 class MockFind extends Mock implements FindDeviceService {}
 
 class MockAlarms extends Mock implements StrapAlarmService {}
 
 class MockSetupPermissions extends Mock implements SetupPermissions {}
+
+class MockSettings extends Mock implements StrapHealthSettingsService {}
+
+class MockDetection extends Mock implements StrapDetectionService {}
 
 /// An alarm service double holding [list] as its last read.
 MockAlarms mockAlarms([StrapAlarmList? list]) {
@@ -44,7 +47,7 @@ MockAlarms mockAlarms([StrapAlarmList? list]) {
   return alarms;
 }
 
-/// 14:30 IST on 11 December 2026, so the notes day is 2026-12-11.
+/// 14:30 IST on 11 December 2026.
 final DateTime strapNow = DateTime.utc(2026, 12, 11, 9);
 
 const String strapDayKey = '2026-12-11';
@@ -122,10 +125,8 @@ class StrapFixture {
     bool initialAutomaticConnectBlocked = false,
     String? initialStrapName = 'HELIO',
     String? initialStrapMac = 'AA:BB:CC:DD:A3:F2',
-    String? initialNote,
     bool initialIdentityFails = false,
     bool initialBatteryFails = false,
-    bool initialNotesFail = false,
     bool initialHealthLoadFails = false,
     SyncKindsSnapshot? kindsState,
   }) : bandRx = Rx<BandSessionSnapshot>(bandState),
@@ -145,11 +146,27 @@ class StrapFixture {
        automaticConnectBlocked = initialAutomaticConnectBlocked,
        strapName = initialStrapName,
        strapMac = initialStrapMac,
-       note = initialNote,
        identityFails = initialIdentityFails,
        batteryFails = initialBatteryFails,
-       notesFail = initialNotesFail,
        healthLoadFails = initialHealthLoadFails {
+    registerFallbackValue(StrapHealthSetting.interval);
+    when(() => settings.reading(any())).thenAnswer(
+      (call) =>
+          readings[call.positionalArguments.first] ??
+          const StrapHealthNotReported(),
+    );
+    when(() => settings.choices(any())).thenAnswer(
+      (call) => choices[call.positionalArguments.first] ?? const [],
+    );
+    when(() => settings.refresh()).thenAnswer((_) async {});
+    when(() => settings.group).thenReturn(groupRx);
+    when(
+      () => settings.setSwitch(any(), any()),
+    ).thenAnswer((_) async => const []);
+    when(
+      () => settings.setValue(any(), any()),
+    ).thenAnswer((_) async => const []);
+    when(() => detection.enabled).thenReturn(detectionRx);
     when(() => band.snapshot).thenReturn(bandRx);
     when(() => find.finding).thenReturn(findingRx);
     when(() => find.failure).thenReturn(findFailureRx);
@@ -179,13 +196,6 @@ class StrapFixture {
       (_) async => batteryFails ? throw StateError('battery') : battery,
     );
 
-    when(() => notes.fetchDay(strapDayKey)).thenAnswer((_) async {
-      if (notesFail) throw StateError('notes');
-      return DayNotes(
-        dayKey: strapDayKey,
-        notes: note == null ? const {} : {StrapController.noteSlot: note!},
-      );
-    });
     when(() => health.load()).thenAnswer((_) async {
       if (healthLoadFails) throw StateError('health');
     });
@@ -221,13 +231,28 @@ class StrapFixture {
   final MockSync sync = MockSync();
   final MockHealth health = MockHealth();
   final MockAuth auth = MockAuth();
-  final MockNotes notes = MockNotes();
   final MockFind find = MockFind();
   final MockAlarms alarms = mockAlarms();
   final RxBool findingRx = false.obs;
   final Rxn<FindDeviceFailure> findFailureRx = Rxn<FindDeviceFailure>();
 
   final MockSetupPermissions permissions = MockSetupPermissions();
+
+  final MockSettings settings = MockSettings();
+  final MockDetection detection = MockDetection();
+
+  /// The health group as last read; null before a read.
+  final Rxn<StrapSettingsGroup> groupRx = Rxn<StrapSettingsGroup>();
+
+  /// What the strap's health group reports; a setting left out is not reported.
+  final RxMap<StrapHealthSetting, StrapHealthReading> readings =
+      <StrapHealthSetting, StrapHealthReading>{}.obs;
+
+  /// The strap's own choices, by setting.
+  final Map<StrapHealthSetting, List<int>> choices = {
+    StrapHealthSetting.lowSpo2Alert: [80, 85, 90],
+  };
+  final Rxn<bool> detectionRx = Rxn<bool>();
 
   /// What the phone says about the Nearby devices permission.
   SetupPermissionStatus nearby = SetupPermissionStatus.granted;
@@ -256,10 +281,8 @@ class StrapFixture {
   bool automaticConnectBlocked;
   String? strapName;
   String? strapMac;
-  String? note;
   bool identityFails;
   bool batteryFails;
-  bool notesFail;
   bool healthLoadFails;
 
   void emitBluetooth(BandRadioState next) {
@@ -274,10 +297,11 @@ class StrapFixture {
       sync: sync,
       health: health,
       auth: auth,
-      notes: notes,
       find: find,
       alarms: alarms,
       permissions: permissions,
+      settings: settings,
+      detection: detection,
       now: now ?? () => strapNow,
     );
     Get.put(controller);

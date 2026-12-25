@@ -27,9 +27,7 @@ void main() {
       expect(goals.limit(GoalKind.steps).min, 1000);
       expect(goals.limit(GoalKind.steps).max, 50000);
       expect(goals.limit(GoalKind.steps).step, 500);
-      expect(goals.suggestion(GoalKind.workoutsPerWeek), 4);
       expect(goals.suggestion(GoalKind.activeKcal), isNull);
-      expect(goals.isSet, isTrue);
     });
 
     test('the range rejects a value outside it', () {
@@ -60,7 +58,6 @@ void main() {
       });
 
       expect(goals.steps, isNull);
-      expect(goals.isSet, isFalse);
       expect(goals.targets, isNull);
       expect(goals.suggestion(GoalKind.steps), 10000);
       expect(goals.suggestion(GoalKind.activeHours), isNull);
@@ -71,7 +68,6 @@ void main() {
 
       expect(targets, isNotNull);
       expect(targets!.steps, 11000);
-      expect(targets.value(GoalKind.workoutsPerWeek), 4);
       expect(GoalTargets.fromJson(targets.toJson()).toJson(), targets.toJson());
     });
 

@@ -299,6 +299,7 @@ class StrapAlarmsController extends GetxController {
   /// writes nothing. A failure keeps the values, marks [saveFailed] and
   /// remembers the write for [retrySave].
   Future<bool> _write(Future<void> Function() write) async {
+    _band.endOwnerHold();
     if (_writing) return false;
     _writing = true;
     saving.value = true;

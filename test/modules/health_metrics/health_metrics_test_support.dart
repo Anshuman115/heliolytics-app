@@ -9,6 +9,7 @@ import 'dart:math' as math;
 import 'package:heliolytics/modules/health_metrics/controllers/vo2_max_controller.dart';
 import 'package:heliolytics/modules/health_metrics/controllers/distance_controller.dart';
 import 'package:heliolytics/data/services/health/activities_service.dart';
+import 'package:heliolytics/data/models/coverage.dart';
 import 'package:heliolytics/data/models/vo2_max_day.dart';
 import 'dart:async';
 
@@ -16,16 +17,13 @@ import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/core/day_key.dart';
-import 'package:heliolytics/data/models/active_minutes_day.dart';
 import 'package:heliolytics/data/models/breathing_day.dart';
 import 'package:heliolytics/data/models/activity_metric.dart';
 import 'package:heliolytics/data/models/day_metric.dart';
 import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/distance_day.dart';
-import 'package:heliolytics/data/models/energy.dart';
 import 'package:heliolytics/data/models/floors_day.dart';
 import 'package:heliolytics/data/models/habit_age_week.dart';
-import 'package:heliolytics/data/models/heart_points_day.dart';
 import 'package:heliolytics/data/models/night_vitals.dart';
 import 'package:heliolytics/data/models/on_your_feet_day.dart';
 import 'package:heliolytics/data/models/readiness_components.dart';
@@ -35,26 +33,20 @@ import 'package:heliolytics/data/models/steps.dart';
 import 'package:heliolytics/data/models/verdict.dart';
 import 'package:heliolytics/data/models/trend_summaries.dart';
 import 'package:heliolytics/data/models/trend_metric_summaries.dart';
-import 'package:heliolytics/data/models/user_profile_details.dart';
 import 'package:heliolytics/data/models/year_trend.dart';
 import 'package:heliolytics/data/models/your_normal.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/health/daily_metrics_service.dart';
-import 'package:heliolytics/data/services/health/energy_service.dart';
 import 'package:heliolytics/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/health/sleep_service.dart';
 import 'package:heliolytics/data/services/health/steps_service.dart';
 import 'package:heliolytics/data/services/health/trends_service.dart';
 import 'package:heliolytics/data/services/health/your_normal_service.dart';
-import 'package:heliolytics/data/services/profile/profile_service.dart';
-import 'package:heliolytics/modules/health_metrics/controllers/active_minutes_controller.dart';
 import 'package:heliolytics/modules/health_metrics/controllers/breathing_controller.dart';
-import 'package:heliolytics/modules/health_metrics/controllers/energy_controller.dart';
 import 'package:heliolytics/modules/health_metrics/controllers/floors_controller.dart';
 import 'package:heliolytics/modules/health_metrics/controllers/habit_age_controller.dart';
-import 'package:heliolytics/modules/health_metrics/controllers/heart_points_controller.dart';
 import 'package:heliolytics/modules/health_metrics/controllers/night_vitals_controller.dart';
 import 'package:heliolytics/modules/health_metrics/controllers/on_your_feet_controller.dart';
 import 'package:heliolytics/modules/health_metrics/controllers/recovery_contributors_controller.dart';
@@ -91,8 +83,6 @@ mixin HealthTestLifecycle {
   final onDelete = InternalFinalCallback<void>(callback: () {});
 }
 
-class MockEnergyService extends Mock implements EnergyService {}
-
 class MockStepsService extends Mock implements StepsService {}
 
 class MockHealthMetricsService extends Mock implements HealthMetricsService {}
@@ -105,22 +95,9 @@ class MockDailyMetricsService extends Mock implements DailyMetricsService {}
 
 class MockYourNormalService extends Mock implements YourNormalService {}
 
-class MockProfileService extends Mock implements ProfileService {}
-
 class MockTrendsService extends Mock implements TrendsService {}
 
 class MockActivitiesService extends Mock implements ActivitiesService {}
-
-/// The profile OpenPencil draws: born 1990, male, 178 cm.
-UserProfileDetails healthProfile({
-  bool withBirthDate = true,
-  bool withSex = true,
-  double? heightCm = 178,
-}) => UserProfileDetails(
-  birthDate: withBirthDate ? DateTime.utc(1990, 4, 12) : null,
-  sex: withSex ? 'male' : null,
-  heightCm: heightCm,
-);
 
 /// The five bands of the OpenPencil scale for men 30 to 39.
 List<Vo2MaxBand> healthVo2Bands() => const [
@@ -131,70 +108,107 @@ List<Vo2MaxBand> healthVo2Bands() => const [
   Vo2MaxBand(label: 'Top', low: 51),
 ];
 
-/// The four runs the source sheet lists, newest first.
+/// The four strap workouts the source sheet lists, newest first.
 List<Vo2MaxSource> healthVo2Sources() => const [
-  Vo2MaxSource(dayKey: '2026-11-30', value: 46.4, sportName: 'Run'),
-  Vo2MaxSource(dayKey: '2026-11-26', value: 45.8, sportName: 'Run'),
-  Vo2MaxSource(dayKey: '2026-11-22', value: 45.1, sportName: 'Brisk walk'),
-  Vo2MaxSource(dayKey: '2026-11-18', value: 45.0, sportName: 'Run'),
+  Vo2MaxSource(
+    activityId: 'act_01J',
+    dayKey: '2026-11-30',
+    value: 46.4,
+    sportName: 'Run',
+  ),
+  Vo2MaxSource(
+    activityId: 'act_01H',
+    dayKey: '2026-11-26',
+    value: 45.8,
+    sportName: 'Run',
+  ),
+  Vo2MaxSource(
+    activityId: 'act_01G',
+    dayKey: '2026-11-22',
+    value: 45.1,
+    sportName: 'Brisk walk',
+  ),
+  Vo2MaxSource(
+    activityId: 'act_01F',
+    dayKey: '2026-11-18',
+    value: 45.0,
+    sportName: 'Run',
+  ),
 ];
 
-/// 30 days ending on [healthDayKey], oldest first, with the strip and the
-/// line OpenPencil draws: six new estimates and the run values between them.
-List<Vo2MaxDayTotal> healthVo2Totals() {
-  const anchors = [45.1, 45.4, 45.6, 45.6, 45.1, 45.8, 46.4];
-  const anchorDays = [0, 5, 10, 15, 19, 24, 29];
-  const newDays = {2, 7, 12, 16, 22, 27};
-  double valueAt(int index) {
-    for (var anchor = 0; anchor < anchorDays.length; anchor++) {
-      final day = anchorDays[anchor];
-      if (index == day) return anchors[anchor];
-      if (index < day) {
-        final from = anchorDays[anchor - 1];
-        final span = day - from;
-        final ratio = (index - from) / span;
-        return anchors[anchor - 1] +
-            (anchors[anchor] - anchors[anchor - 1]) * ratio;
-      }
-    }
-    return anchors.last;
-  }
-
+/// 30 days ending on [healthDayKey], oldest first: workout values on six days
+/// and carried days between them, or no values at all.
+List<Vo2MaxDayTotal> healthVo2Totals({bool values = true}) {
+  const workoutDays = {7: 45.0, 12: 45.4, 16: 45.6, 22: 45.1, 27: 45.8, 29: 46.4};
   return [
     for (var index = 0; index < 30; index++)
       Vo2MaxDayTotal(
         dayKey: shiftDayKey(healthDayKey, index - 29),
-        value: double.parse(valueAt(index).toStringAsFixed(1)),
-        classification: newDays.contains(index)
+        value: values ? workoutDays[index] : null,
+        classification: !values || index < 7
+            ? null
+            : workoutDays.containsKey(index)
             ? Vo2MaxDayWeight.newEstimate
             : Vo2MaxDayWeight.carried,
       ),
   ];
 }
 
-/// The OpenPencil day: 46.4 good for 34, with the scale, the runs and the strip.
+/// The profile estimate 41–51, or the check that withholds it.
+Vo2MaxProfile healthVo2Profile({Vo2MaxWithheld? withheld}) => withheld != null
+    ? Vo2MaxProfile(
+        asOf: '2026-11-30',
+        nights: const Coverage(n: 3, of: 5),
+        withheld: withheld,
+      )
+    : const Vo2MaxProfile(
+        asOf: '2026-11-30',
+        value: 46,
+        low: 41,
+        high: 51,
+        band: Vo2MaxBand(label: 'Good', low: 42, high: 47),
+        fitnessAge: Vo2MaxFitnessAge(low: 20, high: 35),
+        restingHrBpm: 58,
+        nights: Coverage(n: 7, of: 5),
+      );
+
+/// One day as the server sends it for each [source]; null is no number at all.
 Vo2MaxDay healthVo2Max({
-  double? value = 46.4,
-  String? reason,
-  bool withBand = true,
-  bool withScale = true,
+  Vo2MaxOrigin? source = Vo2MaxOrigin.strapWorkout,
+  Vo2MaxProfile? profile,
   List<Vo2MaxSource>? sources,
-}) => Vo2MaxDay(
-  dayKey: healthDayKey,
-  value: value,
-  unit: 'ml/kg/min',
-  sourceWorkoutIds: const ['act_01J'],
-  band: withBand && value != null
-      ? const Vo2MaxBand(label: 'Good', low: 42, high: 47)
-      : null,
-  scale: withScale
-      ? Vo2MaxScale(caption: 'FOR MEN 30–39', bands: healthVo2Bands())
-      : null,
-  fitnessAgeYears: value == null ? null : 34,
-  reason: reason,
-  sources: value == null ? const [] : sources ?? healthVo2Sources(),
-  totals30: value == null ? const [] : healthVo2Totals(),
-);
+}) {
+  final estimate = profile ?? healthVo2Profile();
+  final fromProfile = source == Vo2MaxOrigin.profile;
+  final workout = source == Vo2MaxOrigin.strapWorkout;
+  return Vo2MaxDay(
+    dayKey: healthDayKey,
+    unit: 'ml/kg/min',
+    source: source,
+    value: switch (source) {
+      Vo2MaxOrigin.strapWorkout => 46.4,
+      Vo2MaxOrigin.strapLastValid => 45,
+      Vo2MaxOrigin.profile => estimate.value,
+      null => null,
+    },
+    low: fromProfile ? estimate.low : null,
+    high: fromProfile ? estimate.high : null,
+    valueDay: switch (source) {
+      Vo2MaxOrigin.strapWorkout => healthDayKey,
+      Vo2MaxOrigin.strapLastValid => '2026-11-20',
+      Vo2MaxOrigin.profile => estimate.asOf,
+      null => null,
+    },
+    activityId: workout ? 'act_01J' : null,
+    band: source == null
+        ? null
+        : const Vo2MaxBand(label: 'Good', low: 42, high: 47),
+    scale: Vo2MaxScale(caption: 'FOR MEN 30–39', bands: healthVo2Bands()),
+    profile: estimate,
+    sources: workout ? sources ?? healthVo2Sources() : const [],
+    totals30: healthVo2Totals(values: workout),
+  );
+}
 
 /// The OpenPencil day split by hour: 5.9 km from the route in hour 7 and
 /// 2.5 km from the strap across the day, or 7.9 km all from the strap.
@@ -348,7 +362,7 @@ class MockMetricSeriesService extends Mock implements MetricSeriesService {}
 class MockRecoveryTimeSummaryService extends Mock
     implements RecoveryTimeSummaryService {}
 
-DayNotes healthNotes(String? note, {String slot = EnergyController.noteSlot}) =>
+DayNotes healthNotes(String? note, {required String slot}) =>
     DayNotes(
       dayKey: healthDayKey,
       notes: note == null ? const {} : {slot: note},
@@ -366,40 +380,6 @@ SleepSession healthSleep() => SleepSession(
   wakeMins: 0,
   stagesTruncated: false,
 );
-
-/// The 30 morning weights OpenPencil's dot grid draws, oldest first.
-const List<EnergyWakingBand?> _openPencilBands = [
-  null,
-  EnergyWakingBand.full,
-  null,
-  EnergyWakingBand.full,
-  EnergyWakingBand.full,
-  null,
-  null,
-  null,
-  EnergyWakingBand.full,
-  EnergyWakingBand.full,
-  null,
-  EnergyWakingBand.low,
-  null,
-  EnergyWakingBand.full,
-  EnergyWakingBand.full,
-  EnergyWakingBand.full,
-  null,
-  null,
-  EnergyWakingBand.full,
-  null,
-  null,
-  EnergyWakingBand.full,
-  EnergyWakingBand.full,
-  EnergyWakingBand.full,
-  null,
-  null,
-  EnergyWakingBand.full,
-  EnergyWakingBand.full,
-  null,
-  EnergyWakingBand.full,
-];
 
 const List<StepsDayBand?> _openPencilStepBands = [
   null,
@@ -434,17 +414,6 @@ const List<StepsDayBand?> _openPencilStepBands = [
   StepsDayBand.met,
 ];
 
-List<EnergyWakingDay> _waking30(int todayValue) => [
-  for (var index = 0; index < _openPencilBands.length; index++)
-    EnergyWakingDay(
-      dayKey: _dayKeyAt(index),
-      value: index == _openPencilBands.length - 1
-          ? todayValue
-          : 60 + index % 30,
-      classification: _openPencilBands[index],
-    ),
-];
-
 List<StepsDayTotal> _totals30(int todaySteps) => [
   for (var index = 0; index < _openPencilStepBands.length; index++)
     StepsDayTotal(
@@ -462,209 +431,6 @@ String _dayKeyAt(int index) {
   final day = start.add(Duration(days: index));
   return '${day.year}-${day.month.toString().padLeft(2, '0')}-'
       '${day.day.toString().padLeft(2, '0')}';
-}
-
-/// The curve OpenPencil draws: a rise through the night to the waking value, then a
-/// straight fall to the value now.
-List<EnergyPoint> _curve({
-  required int waking,
-  required int now,
-  required int start,
-  String dayKey = healthDayKey,
-  String? endsAt = "18:20",
-}) {
-  final end = endsAt == null ? 24 * 60 : _minutes(endsAt);
-  const wake = 6 * 60 + 45;
-  final points = <EnergyPoint>[];
-  for (var minute = 0; minute <= end; minute += 5) {
-    final value = minute <= wake
-        ? start + (waking - start) * minute / wake
-        : waking + (now - waking) * (minute - wake) / (end - wake);
-    points.add(
-      EnergyPoint(
-        ts: healthIstOn(dayKey, minute ~/ 60, minute % 60),
-        value: value.round(),
-      ),
-    );
-  }
-  return points;
-}
-
-int _minutes(String clock) {
-  final parts = clock.split(':');
-  return int.parse(parts[0]) * 60 + int.parse(parts[1]);
-}
-
-/// Builds the Energy data for one OpenPencil state over mock services.
-class EnergyFixture {
-  EnergyFixture._({
-    this.day,
-    this.dayKey = healthDayKey,
-    this.note,
-    this.sleep,
-    this.failing = false,
-    this.pending = false,
-    this.breakdown = false,
-    this.offlineAt,
-    this.notesFail = false,
-    this.sleepFails = false,
-  });
-
-  /// 62 now, +54 refilled, −26 spent, woke at 88, curve to 18:20.
-  factory EnergyFixture.dayCurve({
-    String? note = "a good charge",
-    int now = 62,
-  }) => EnergyFixture._(
-    day: EnergyDay(
-      dayKey: healthDayKey,
-      now: now,
-      recharged: 54,
-      drained: 26,
-      series: _curve(waking: 88, now: now, start: 46),
-      drainSplit: const EnergyDrainSplit(movement: 14, stress: 7, awake: 5),
-      rechargeSplit: const EnergyRechargeSplit(sleep: 48, calmRest: 6),
-      waking30: _waking30(88),
-    ),
-    note: note,
-    sleep: healthSleep(),
-  );
-
-  /// 18 now, the low chip and the rest-early note.
-  factory EnergyFixture.low({String? note = "rest early tonight"}) =>
-      EnergyFixture._(
-        dayKey: "2026-12-03",
-        day: EnergyDay(
-          dayKey: "2026-12-03",
-          now: 18,
-          recharged: 21,
-          drained: 21,
-          series: _curve(
-            waking: 39,
-            now: 18,
-            start: 30,
-            dayKey: "2026-12-03",
-            endsAt: "18:00",
-          ),
-          drainSplit: const EnergyDrainSplit(movement: 8, stress: 9, awake: 4),
-          rechargeSplit: const EnergyRechargeSplit(sleep: 18, calmRest: 3),
-          waking30: _waking30(39),
-        ),
-        note: note,
-        sleep: healthSleep(),
-      );
-
-  /// The day curve with the where-it-went sheet open.
-  factory EnergyFixture.breakdown() {
-    final fixture = EnergyFixture.dayCurve(note: null);
-    return EnergyFixture._(
-      day: fixture.day,
-      sleep: fixture.sleep,
-      breakdown: true,
-    );
-  }
-
-  /// The first night: no number, no curve and no morning weights.
-  factory EnergyFixture.firstNight() => EnergyFixture._(
-    day: const EnergyDay(dayKey: healthDayKey, firstNight: true),
-    note: null,
-  );
-
-  factory EnergyFixture.failed() => EnergyFixture._(failing: true);
-
-  factory EnergyFixture.loading() => EnergyFixture._(pending: true);
-
-  /// The saved copy from 09:40, with the frame's cached numbers.
-  factory EnergyFixture.offline() {
-    final fixture = EnergyFixture.dayCurve(note: null, now: 71);
-    return EnergyFixture._(
-      day: fixture.day,
-      sleep: fixture.sleep,
-      offlineAt: healthIst(9, 40),
-    );
-  }
-
-  /// A failed note read on an otherwise loaded day.
-  factory EnergyFixture.notesFail() {
-    final fixture = EnergyFixture.dayCurve(note: null);
-    return EnergyFixture._(
-      day: fixture.day,
-      sleep: fixture.sleep,
-      notesFail: true,
-    );
-  }
-
-  /// A failed sleep read on an otherwise loaded day.
-  factory EnergyFixture.sleepFails() {
-    final fixture = EnergyFixture.dayCurve();
-    return EnergyFixture._(
-      day: fixture.day,
-      note: fixture.note,
-      sleepFails: true,
-    );
-  }
-
-  final EnergyDay? day;
-  final String dayKey;
-  final String? note;
-  final SleepSession? sleep;
-  final bool failing;
-  final bool pending;
-  final bool breakdown;
-  final DateTime? offlineAt;
-  final bool notesFail;
-  final bool sleepFails;
-
-  final MockEnergyService energy = MockEnergyService();
-  final MockSleepService sleepService = MockSleepService();
-  final MockNotesService notes = MockNotesService();
-  final ConnectivityState connectivity = ConnectivityState();
-
-  EnergyController put() {
-    when(() => notes.fetchDay(any())).thenAnswer((_) async {
-      if (notesFail) {
-        throw const ApiException(
-          type: ApiFailureType.serverError,
-          path: '/api/notes',
-        );
-      }
-      return healthNotes(note);
-    });
-    when(() => sleepService.fetchDay(any())).thenAnswer((_) async {
-      if (sleepFails) {
-        throw const ApiException(
-          type: ApiFailureType.serverError,
-          path: '/api/sleep',
-        );
-      }
-      return SleepDay(dayKey: dayKey, main: sleep);
-    });
-    if (pending) {
-      when(
-        () => energy.fetchDay(healthDayKey),
-      ).thenAnswer((_) => Completer<EnergyDay>().future);
-    } else if (failing) {
-      when(() => energy.fetchDay(any())).thenAnswer(
-        (_) async => throw const ApiException(
-          type: ApiFailureType.serverError,
-          path: '/api/energy',
-        ),
-      );
-    } else {
-      when(() => energy.fetchDay(any())).thenAnswer((_) async => day!);
-    }
-    final saved = offlineAt;
-    if (saved != null) connectivity.markSavedCopy(saved);
-    final controller = EnergyController(
-      dayKey: dayKey,
-      energy: energy,
-      sleep: sleepService,
-      notes: notes,
-      connectivity: connectivity,
-    );
-    Get.put(controller);
-    if (breakdown) controller.openBreakdown();
-    return controller;
-  }
 }
 
 /// Builds the Steps data for one OpenPencil state over mock services.
@@ -1070,11 +836,6 @@ List<int> _hours(Map<int, int> values) => [
   for (var hour = 0; hour < 24; hour++) values[hour] ?? 0,
 ];
 
-/// The seven day keys ending on [healthDayKey], oldest first.
-List<String> _lastSevenDays() => [
-  for (var offset = 6; offset >= 0; offset--) _dayKeyAt(29 - offset),
-];
-
 /// The 30 day bands OpenPencil draws on the two week rows, oldest first.
 const List<String> _openPencilHealthBands = [
   'close',
@@ -1110,343 +871,6 @@ const List<String> _openPencilHealthBands = [
   'met',
 ];
 
-List<HeartPointsDayTotal> _heartTotals30() => [
-  for (var index = 0; index < _openPencilHealthBands.length; index++)
-    HeartPointsDayTotal(
-      dayKey: _dayKeyAt(index),
-      total7: switch (_openPencilHealthBands[index]) {
-        'met' => 104,
-        'low' => 64,
-        _ => 88,
-      },
-    ),
-];
-
-List<HeartPointsPerDay> _heartDays7(List<int> points) {
-  final days = _lastSevenDays();
-  return [
-    for (var index = 0; index < days.length; index++)
-      HeartPointsPerDay(dayKey: days[index], points: points[index]),
-  ];
-}
-
-/// The week OpenPencil draws: 86 of 100, 14 to go, four sources, seven bars.
-HeartPointsDay _heartDay() => HeartPointsDay(
-  dayKey: healthDayKey,
-  points: 12,
-  total7: 86,
-  aim: 100,
-  sources: const [
-    HeartPointsSource(
-      kind: 'workout',
-      label: 'Outdoor Running',
-      points: 38,
-      refId: 'act_01J',
-    ),
-    HeartPointsSource(kind: 'walking', label: 'Walking', points: 21),
-    HeartPointsSource(
-      kind: 'workout',
-      label: 'Yoga',
-      points: 9,
-      refId: 'act_02J',
-    ),
-    HeartPointsSource(kind: 'everyday', label: 'Everyday', points: 18),
-  ],
-  days7: _heartDays7(const [12, 0, 18, 9, 14, 21, 12]),
-  series30: _heartTotals30(),
-);
-
-/// Builds the Heart points data for one OpenPencil state over mock services.
-class HeartPointsFixture {
-  HeartPointsFixture._({
-    this.day,
-    this.note,
-    this.failing = false,
-    this.pending = false,
-    this.offlineAt,
-    this.notesFail = false,
-    this.sourcesOpen = false,
-  });
-
-  factory HeartPointsFixture.sevenDayTotal({String? note = 'nearly there'}) =>
-      HeartPointsFixture._(day: _heartDay(), note: note);
-
-  /// The same week with the sources sheet open.
-  factory HeartPointsFixture.detail({String? note = 'nearly there'}) =>
-      HeartPointsFixture._(day: _heartDay(), note: note, sourcesOpen: true);
-
-  /// No points in the last seven days.
-  factory HeartPointsFixture.noneYet({String? note = 'a brisk walk counts'}) =>
-      HeartPointsFixture._(
-        day: const HeartPointsDay(
-          dayKey: healthDayKey,
-          points: 0,
-          total7: 0,
-          aim: 100,
-        ),
-        note: note,
-      );
-
-  factory HeartPointsFixture.failed() => HeartPointsFixture._(failing: true);
-
-  factory HeartPointsFixture.loading() => HeartPointsFixture._(pending: true);
-
-  /// The saved copy from 09:40: 74 of 100 with 26 to go.
-  factory HeartPointsFixture.offline() => HeartPointsFixture._(
-    day: HeartPointsDay(
-      dayKey: healthDayKey,
-      points: 6,
-      total7: 74,
-      aim: 100,
-      days7: _heartDays7(const [8, 10, 6, 12, 9, 23, 6]),
-      series30: _heartTotals30(),
-    ),
-    offlineAt: healthIst(9, 40),
-  );
-
-  /// A failed note read on an otherwise loaded week.
-  factory HeartPointsFixture.notesFail() =>
-      HeartPointsFixture._(day: _heartDay(), notesFail: true);
-
-  final HeartPointsDay? day;
-  final String dayKey = healthDayKey;
-  final String? note;
-  final bool failing;
-  final bool pending;
-  final DateTime? offlineAt;
-  final bool notesFail;
-  final bool sourcesOpen;
-
-  final MockHealthMetricsService metrics = MockHealthMetricsService();
-  final MockNotesService notes = MockNotesService();
-  final ConnectivityState connectivity = ConnectivityState();
-
-  HeartPointsController put() {
-    when(() => notes.fetchDay(any())).thenAnswer((_) async {
-      if (notesFail) {
-        throw const ApiException(
-          type: ApiFailureType.serverError,
-          path: '/api/notes',
-        );
-      }
-      return healthNotes(note, slot: HeartPointsController.noteSlot);
-    });
-    if (pending) {
-      when(
-        () => metrics.fetchHeartPoints(dayKey),
-      ).thenAnswer((_) => Completer<HeartPointsDay>().future);
-    } else if (failing) {
-      when(() => metrics.fetchHeartPoints(any())).thenAnswer(
-        (_) async => throw const ApiException(
-          type: ApiFailureType.serverError,
-          path: HealthMetricsService.heartPointsPath,
-        ),
-      );
-    } else {
-      when(() => metrics.fetchHeartPoints(any())).thenAnswer((_) async => day!);
-    }
-    final saved = offlineAt;
-    if (saved != null) connectivity.markSavedCopy(saved);
-    final controller = HeartPointsController(
-      dayKey: dayKey,
-      metrics: metrics,
-      notes: notes,
-      connectivity: connectivity,
-    );
-    Get.put(controller);
-    if (sourcesOpen) controller.openSources();
-    return controller;
-  }
-}
-
-List<ActiveMinutesDayTotal> _activeTotals30() => [
-  for (var index = 0; index < _openPencilHealthBands.length; index++)
-    ActiveMinutesDayTotal(
-      dayKey: _dayKeyAt(index),
-      total7: switch (_openPencilHealthBands[index]) {
-        'met' => 164,
-        'low' => 96,
-        _ => 132,
-      },
-    ),
-];
-
-List<ActiveMinutesDaySplit> _activeDays7(List<(int, int)> minutes) {
-  final days = _lastSevenDays();
-  return [
-    for (var index = 0; index < days.length; index++)
-      ActiveMinutesDaySplit(
-        dayKey: days[index],
-        moderate: minutes[index].$1,
-        vigorous: minutes[index].$2,
-      ),
-  ];
-}
-
-/// The week OpenPencil draws at or above the aim: 164 of 150, met on the Sunday
-/// before the frame's day.
-const List<(int, int)> _openPencilMinuteWeek = [
-  (18, 0),
-  (12, 6),
-  (10, 4),
-  (8, 4),
-  (13, 7),
-  (21, 8),
-  (11, 8),
-];
-
-/// The week OpenPencil draws below the aim: 118 of 150, 32 to go.
-const List<(int, int)> _steadyMinuteWeek = [
-  (12, 0),
-  (14, 7),
-  (0, 0),
-  (9, 5),
-  (16, 0),
-  (12, 9),
-  (12, 10),
-];
-
-/// Builds the Active minutes data for one OpenPencil state over mock services.
-class ActiveMinutesFixture {
-  ActiveMinutesFixture._({
-    this.day,
-    this.note,
-    this.failing = false,
-    this.pending = false,
-    this.period = ActiveMinutesPeriod.week,
-    this.offlineAt,
-    this.notesFail = false,
-  });
-
-  /// 118 of 150 with 32 to go and no met day.
-  factory ActiveMinutesFixture.weekVs150({String? note = 'steady week'}) =>
-      ActiveMinutesFixture._(
-        day: _activeWeek(_steadyMinuteWeek, total7: 118),
-        note: note,
-      );
-
-  /// 164 of 150, met on the Sunday before the frame's day.
-  factory ActiveMinutesFixture.aimMet({String? note = 'met this week'}) =>
-      ActiveMinutesFixture._(
-        day: _activeWeek(
-          _openPencilMinuteWeek,
-          total7: 164,
-          aimMetOn: '2026-11-29',
-        ),
-        note: note,
-      );
-
-  /// 32 minutes in the selected day, 14 brisk, 9 hard, 12 from heart rate.
-  factory ActiveMinutesFixture.dayDetail({String? note = 'the run did most'}) =>
-      ActiveMinutesFixture._(
-        day: ActiveMinutesDay(
-          dayKey: healthDayKey,
-          moderate: 14,
-          vigorous: 9,
-          hourly: const [
-            ActiveMinutesHour(hour: 7, moderate: 9, vigorous: 13),
-            ActiveMinutesHour(hour: 18, moderate: 12, vigorous: 0),
-          ],
-          total7: 164,
-          aim: 150,
-          fromHrMin: 12,
-          aimMetOn: '2026-11-29',
-          days7: _activeDays7(_openPencilMinuteWeek),
-          series30: _activeTotals30(),
-        ),
-        note: note,
-        period: ActiveMinutesPeriod.day,
-      );
-
-  factory ActiveMinutesFixture.failed() =>
-      ActiveMinutesFixture._(failing: true);
-
-  factory ActiveMinutesFixture.loading() =>
-      ActiveMinutesFixture._(pending: true);
-
-  /// The saved copy from 09:40: 109 of 150 with 41 to go.
-  factory ActiveMinutesFixture.offline() => ActiveMinutesFixture._(
-    day: _activeWeek(_steadyMinuteWeek, total7: 109),
-    offlineAt: healthIst(9, 40),
-  );
-
-  /// A failed note read on an otherwise loaded week.
-  factory ActiveMinutesFixture.notesFail() => ActiveMinutesFixture._(
-    day: _activeWeek(_steadyMinuteWeek, total7: 118),
-    notesFail: true,
-  );
-
-  final ActiveMinutesDay? day;
-  final String dayKey = healthDayKey;
-  final String? note;
-  final bool failing;
-  final bool pending;
-  final ActiveMinutesPeriod period;
-  final DateTime? offlineAt;
-  final bool notesFail;
-
-  final MockHealthMetricsService metrics = MockHealthMetricsService();
-  final MockNotesService notes = MockNotesService();
-  final ConnectivityState connectivity = ConnectivityState();
-
-  ActiveMinutesController put() {
-    when(() => notes.fetchDay(any())).thenAnswer((_) async {
-      if (notesFail) {
-        throw const ApiException(
-          type: ApiFailureType.serverError,
-          path: '/api/notes',
-        );
-      }
-      return healthNotes(note, slot: ActiveMinutesController.noteSlot);
-    });
-    if (pending) {
-      when(
-        () => metrics.fetchActiveMinutes(dayKey),
-      ).thenAnswer((_) => Completer<ActiveMinutesDay>().future);
-    } else if (failing) {
-      when(() => metrics.fetchActiveMinutes(any())).thenAnswer(
-        (_) async => throw const ApiException(
-          type: ApiFailureType.serverError,
-          path: HealthMetricsService.activeMinutesPath,
-        ),
-      );
-    } else {
-      when(
-        () => metrics.fetchActiveMinutes(any()),
-      ).thenAnswer((_) async => day!);
-    }
-    final saved = offlineAt;
-    if (saved != null) connectivity.markSavedCopy(saved);
-    final controller = ActiveMinutesController(
-      dayKey: dayKey,
-      metrics: metrics,
-      notes: notes,
-      connectivity: connectivity,
-    );
-    Get.put(controller);
-    if (period != ActiveMinutesPeriod.week) controller.selectPeriod(period);
-    return controller;
-  }
-}
-
-ActiveMinutesDay _activeWeek(
-  List<(int, int)> days, {
-  required int total7,
-  String? aimMetOn,
-}) => ActiveMinutesDay(
-  dayKey: healthDayKey,
-  moderate: days.last.$1,
-  vigorous: days.last.$2,
-  hourly: [
-    ActiveMinutesHour(hour: 7, moderate: days.last.$1, vigorous: days.last.$2),
-  ],
-  total7: total7,
-  aim: 150,
-  aimMetOn: aimMetOn,
-  days7: _activeDays7(days),
-  series30: _activeTotals30(),
-);
-
 List<FloorsDayTotal> _floorTotals30(int todayFloors, {String? todayBand}) => [
   for (var index = 0; index < _openPencilHealthBands.length; index++)
     FloorsDayTotal(
@@ -1467,16 +891,10 @@ List<FloorsHour> _floorHours(Map<int, int> values) => [
 
 /// Builds the Floors data for one OpenPencil state over mock services.
 class FloorsFixture {
-  FloorsFixture._({
-    this.day,
-    this.note,
-    this.failing = false,
-    this.pending = false,
-    this.notesFail = false,
-  });
+  FloorsFixture._({this.day, this.failing = false, this.pending = false});
 
   /// 12 against the goal of 10, met at 09:42 and recorded to 15:10.
-  factory FloorsFixture.loaded({String? note}) => FloorsFixture._(
+  factory FloorsFixture.loaded() => FloorsFixture._(
     day: FloorsDay(
       dayKey: healthDayKey,
       total: 12,
@@ -1486,11 +904,10 @@ class FloorsFixture {
       hourly: _floorHours({6: 1, 7: 3, 8: 2, 9: 1, 12: 1, 17: 2, 18: 1, 19: 1}),
       totals30: _floorTotals30(12),
     ),
-    note: note,
   );
 
   /// A recorded day with no floors.
-  factory FloorsFixture.flatDay({String? note = 'flat day'}) => FloorsFixture._(
+  factory FloorsFixture.flatDay() => FloorsFixture._(
     day: FloorsDay(
       dayKey: healthDayKey,
       total: 0,
@@ -1499,46 +916,26 @@ class FloorsFixture {
       hourly: _floorHours({}),
       totals30: _floorTotals30(0, todayBand: 'low'),
     ),
-    note: note,
   );
 
   /// The strap has never supplied floors.
   factory FloorsFixture.neverCounted() =>
       FloorsFixture._(day: const FloorsDay(dayKey: healthDayKey));
 
-  factory FloorsFixture.failed({String? note = 'cloud is quiet'}) =>
-      FloorsFixture._(failing: true, note: note);
+  factory FloorsFixture.failed() => FloorsFixture._(failing: true);
 
   factory FloorsFixture.loading() => FloorsFixture._(pending: true);
 
-  /// A failed note read on an otherwise loaded day.
-  factory FloorsFixture.notesFail() {
-    final fixture = FloorsFixture.loaded();
-    return FloorsFixture._(day: fixture.day, notesFail: true);
-  }
-
   final FloorsDay? day;
-  final String? note;
   final bool failing;
   final bool pending;
-  final bool notesFail;
 
   /// The day every Floors frame draws.
   String get dayKey => healthDayKey;
 
   final MockHealthMetricsService health = MockHealthMetricsService();
-  final MockNotesService notes = MockNotesService();
 
   FloorsController put() {
-    when(() => notes.fetchDay(any())).thenAnswer((_) async {
-      if (notesFail) {
-        throw const ApiException(
-          type: ApiFailureType.serverError,
-          path: '/api/notes',
-        );
-      }
-      return healthNotes(note, slot: FloorsController.noteSlot);
-    });
     if (pending) {
       when(
         () => health.fetchFloors(dayKey),
@@ -1556,7 +953,6 @@ class FloorsFixture {
     final controller = FloorsController(
       dayKey: dayKey,
       health: health,
-      notes: notes,
     );
     Get.put(controller);
     return controller;
@@ -1988,48 +1384,85 @@ class YourNormalFixture {
   }
 }
 
-/// The six habits OpenPencil draws, summing to −2.9 years.
+/// Six habits, largest effect first and the absent one last.
 const List<HabitAgeHabit> _habitAgeHabits = [
-  HabitAgeHabit(key: 'strength', label: 'Strength', effectYears: 0),
-  HabitAgeHabit(
-    key: 'vo2max',
-    label: 'VO2 max',
-    effectYears: -1.0,
-    input: '46 ml/kg/min',
-  ),
   HabitAgeHabit(
     key: 'steps',
     label: 'Steps',
-    effectYears: -0.8,
+    effectYears: -1.2,
     input: '11,240 a day',
+    typical: '7,803 a day',
+  ),
+  HabitAgeHabit(
+    key: 'resting_hr',
+    label: 'Resting heart rate',
+    effectYears: -0.7,
+    input: '54 bpm',
+    typical: '59 bpm',
   ),
   HabitAgeHabit(
     key: 'regularity',
-    label: 'Regularity',
+    label: 'Sleep regularity',
     effectYears: -0.4,
-    input: 'Bedtimes steady',
-  ),
-  HabitAgeHabit(
-    key: 'rhr',
-    label: 'Resting HR',
-    effectYears: -0.7,
-    input: '54 bpm asleep',
+    input: '86',
+    typical: '81',
   ),
   HabitAgeHabit(
     key: 'sleep',
     label: 'Time asleep',
+    effectYears: 0.3,
+    input: '6h 10m',
+    typical: '7h 0m',
+  ),
+  HabitAgeHabit(
+    key: 'strength',
+    label: 'Strength',
     effectYears: 0,
-    input: '7h 46m a night',
+    input: '0 min a week',
+    typical: '0 min a week',
+  ),
+  HabitAgeHabit(
+    key: 'vo2max',
+    label: 'VO2 max',
+    typical: '39.7',
+    reason: 'not_enough_workouts',
   ),
 ];
 
-/// The birth date that makes the frame's owner 34 on [healthDayKey].
-final UserProfileDetails _habitAgeProfile = UserProfileDetails(
-  birthDate: DateTime.utc(1992, 6, 15),
-  sex: 'male',
-);
+/// The estimate of Sunday 29 Nov, or the check that withholds it.
+HabitAgeWeek healthHabitAge({
+  HabitAgeWithheld? withheld,
+  bool early = false,
+  bool capped = false,
+  int? changeFromLastWeek = -1,
+  double? pace = 0.5,
+}) {
+  final served = withheld == null;
+  return HabitAgeWeek(
+    asOf: '2026-11-29',
+    nextUpdate: '2026-12-06',
+    chronologicalAge: 34,
+    age: served ? 31 : null,
+    low: served ? 27 : null,
+    high: served ? 35 : null,
+    offsetYears: served ? -2.9 : null,
+    early: served && early,
+    capped: served && capped,
+    changeFromLastWeek: served ? changeFromLastWeek : null,
+    pace: served ? pace : null,
+    habits: served ? _habitAgeHabits : const [],
+    withheld: withheld,
+    coverage: const HabitAgeCoverage(
+      spanDays: 182,
+      restingHr: Coverage(n: 38, of: 21),
+      steps: Coverage(n: 40, of: 21),
+      regularity: Coverage(n: 5, of: 2),
+      sleep: Coverage(n: 39, of: 21),
+      vo2maxWorkouts: Coverage(n: 1, of: 3),
+    ),
+  );
+}
 
-/// The seven nights OpenPencil's breathing chart draws, ending on [healthDayKey].
 List<BreathingNight> _breathingNights({double latest = 4.2}) => [
   const BreathingNight(dayKey: '2026-11-24', perHour: 3.9),
   const BreathingNight(dayKey: '2026-11-25', perHour: 4.6),
@@ -2173,153 +1606,48 @@ class BreathingFixture {
   }
 }
 
-/// Builds the Habit Age data for one OpenPencil state over mock services.
+/// Builds the Habit Age data for one page state over mock services.
 class HabitAgeFixture {
   HabitAgeFixture._({
     this.week,
-    this.note,
-    this.profileDetails,
     this.failing = false,
     this.pending = false,
     this.offlineAt,
-    this.notesFail = false,
-    this.profileFails = false,
   });
 
-  /// 31 years, likely 30 to 33, aging at 0.8 years a year.
-  factory HabitAgeFixture.estimate({
-    String? note = 'an estimate, not a verdict',
+  /// 31, likely 27 to 35, with all six habits.
+  factory HabitAgeFixture.estimate({HabitAgeWeek? week}) =>
+      HabitAgeFixture._(week: week ?? healthHabitAge());
+
+  /// Withheld for [reason], with [have] of [need] for the counted ones.
+  factory HabitAgeFixture.withheld(
+    HabitAgeWithheldReason reason, {
+    int? have,
+    int? need,
   }) => HabitAgeFixture._(
-    week: const HabitAgeWeek(
-      weekStart: healthDayKey,
-      age: 31,
-      low: 30,
-      high: 33,
-      pace: 0.8,
-      habits: _habitAgeHabits,
-      nextUpdate: '2026-12-06',
-      wornDays: HabitAgeCoverage(n: 30, of: 30),
-      fullDays: HabitAgeCoverage(n: 20, of: 20),
-      sleepNights: HabitAgeCoverage(n: 7, of: 7),
+    week: healthHabitAge(
+      withheld: HabitAgeWithheld(reason: reason, have: have, need: need),
     ),
-    note: note,
-    profileDetails: _habitAgeProfile,
-  );
-
-  /// 18 of 30 worn days: the first estimate is still building.
-  factory HabitAgeFixture.building({String? note = 'learning you'}) =>
-      HabitAgeFixture._(
-        week: const HabitAgeWeek(
-          weekStart: healthDayKey,
-          withheld: 'building',
-          nextUpdate: '2026-12-06',
-          wornDays: HabitAgeCoverage(n: 18, of: 30),
-        ),
-        note: note,
-        profileDetails: _habitAgeProfile,
-      );
-
-  /// 12 of 20 full days and 5 of 7 sleep nights.
-  factory HabitAgeFixture.notEnoughData({
-    String? note = 'give it a few days',
-  }) => HabitAgeFixture._(
-    week: const HabitAgeWeek(
-      weekStart: '2026-11-23',
-      withheld: 'not_enough_data',
-      habits: [
-        HabitAgeHabit(key: 'rhr', label: 'Resting HR', reason: 'More nights'),
-      ],
-      fullDays: HabitAgeCoverage(n: 12, of: 20),
-      sleepNights: HabitAgeCoverage(n: 5, of: 7),
-    ),
-    note: note,
-    profileDetails: _habitAgeProfile,
-  );
-
-  /// Birth date and sex both missing.
-  factory HabitAgeFixture.needsProfile({String? note = 'two quick adds'}) =>
-      HabitAgeFixture._(
-        week: const HabitAgeWeek(
-          weekStart: healthDayKey,
-          withheld: 'needs_profile',
-        ),
-        note: note,
-        profileDetails: const UserProfileDetails(),
-      );
-
-  /// Sex missing, birth date present, and no hand note: one Add row.
-  factory HabitAgeFixture.oneFieldGap() => HabitAgeFixture._(
-    week: const HabitAgeWeek(
-      weekStart: healthDayKey,
-      withheld: 'needs_profile',
-    ),
-    profileDetails: UserProfileDetails(birthDate: DateTime.utc(1992, 6, 15)),
   );
 
   factory HabitAgeFixture.failed() => HabitAgeFixture._(failing: true);
 
   factory HabitAgeFixture.loading() => HabitAgeFixture._(pending: true);
 
-  /// The saved copy from 09:40, with the frame's 31.
-  factory HabitAgeFixture.offline() {
-    final fixture = HabitAgeFixture.estimate(note: null);
-    return HabitAgeFixture._(
-      week: fixture.week,
-      profileDetails: fixture.profileDetails,
-      offlineAt: healthIst(9, 2),
-    );
-  }
-
-  /// A failed note read on an otherwise loaded week.
-  factory HabitAgeFixture.notesFail() {
-    final fixture = HabitAgeFixture.estimate(note: null);
-    return HabitAgeFixture._(
-      week: fixture.week,
-      profileDetails: fixture.profileDetails,
-      notesFail: true,
-    );
-  }
-
-  /// A failed profile read on an otherwise loaded week.
-  factory HabitAgeFixture.profileFail() {
-    final fixture = HabitAgeFixture.estimate(note: null);
-    return HabitAgeFixture._(week: fixture.week, profileFails: true);
-  }
+  /// The saved copy from 09:02.
+  factory HabitAgeFixture.offline() =>
+      HabitAgeFixture._(week: healthHabitAge(), offlineAt: healthIst(9, 2));
 
   final HabitAgeWeek? week;
   final String dayKey = healthDayKey;
-  final String? note;
-  final UserProfileDetails? profileDetails;
   final bool failing;
   final bool pending;
   final DateTime? offlineAt;
-  final bool notesFail;
-  final bool profileFails;
 
   final MockHealthMetricsService health = MockHealthMetricsService();
-  final MockProfileService profileService = MockProfileService();
-  final MockNotesService notes = MockNotesService();
   final ConnectivityState connectivity = ConnectivityState();
 
   HabitAgeController put() {
-    when(() => notes.fetchDay(any())).thenAnswer((_) async {
-      if (notesFail) {
-        throw const ApiException(
-          type: ApiFailureType.serverError,
-          path: '/api/notes',
-        );
-      }
-      return healthNotes(note, slot: HabitAgeController.noteSlot);
-    });
-    when(() => profileService.fetchProfile()).thenAnswer((_) async {
-      if (profileFails) {
-        throw const ApiException(
-          type: ApiFailureType.serverError,
-          path: ProfileService.profilePath,
-        );
-      }
-      return profileDetails ?? _habitAgeProfile;
-    });
     if (pending) {
       when(
         () => health.fetchHabitAge(any()),
@@ -2339,8 +1667,6 @@ class HabitAgeFixture {
     final controller = HabitAgeController(
       dayKey: dayKey,
       healthMetrics: health,
-      profile: profileService,
-      notes: notes,
       connectivity: connectivity,
     );
     Get.put(controller);
@@ -2508,29 +1834,24 @@ YourNormal healthYourNormal() => const YourNormal(
 class RecoveryContributorsFixture {
   RecoveryContributorsFixture._({
     this.days = const [],
-    this.note,
     this.failing = false,
     this.pending = false,
     this.offlineAt,
-    this.notesFail = false,
     this.normalFails = false,
   });
 
   /// Nine of nine, 78 Push, 52 ms HRV helping.
-  factory RecoveryContributorsFixture.nine({
-    String? note = "yesterday's Load weighed in",
-  }) => RecoveryContributorsFixture._(days: recoveryDays(), note: note);
+  factory RecoveryContributorsFixture.nine() =>
+      RecoveryContributorsFixture._(days: recoveryDays());
 
   /// Six of nine: skin temp and blood oxygen have no reading, Load is still
   /// learning its baseline.
-  factory RecoveryContributorsFixture.someMissing({
-    String? note = "scored from what's there",
-  }) => RecoveryContributorsFixture._(
+  factory RecoveryContributorsFixture.someMissing() =>
+      RecoveryContributorsFixture._(
     days: recoveryDays(
       contributors: openPencilContributors(someMissing: true),
       skinDeviations: const [0.0, 0.2, -0.1, 0.1, 0.3, 0.0, null],
     ),
-    note: note,
   );
 
   /// Nine readings whose skin temperature deviations are [deviations], oldest
@@ -2556,17 +1877,11 @@ class RecoveryContributorsFixture {
 
   /// The saved copy from 09:02, with the frame's 78.
   factory RecoveryContributorsFixture.offline() {
-    final fixture = RecoveryContributorsFixture.nine(note: null);
+    final fixture = RecoveryContributorsFixture.nine();
     return RecoveryContributorsFixture._(
       days: fixture.days,
       offlineAt: healthIst(9, 2),
     );
-  }
-
-  /// A failed note read on an otherwise loaded day.
-  factory RecoveryContributorsFixture.notesFail() {
-    final fixture = RecoveryContributorsFixture.nine(note: null);
-    return RecoveryContributorsFixture._(days: fixture.days, notesFail: true);
   }
 
   /// A failed usual-band read on an otherwise loaded day.
@@ -2576,28 +1891,16 @@ class RecoveryContributorsFixture {
   }
 
   final List<DayMetric> days;
-  final String? note;
   final bool failing;
   final bool pending;
   final DateTime? offlineAt;
-  final bool notesFail;
   final bool normalFails;
 
   final MockDailyMetricsService metrics = MockDailyMetricsService();
   final MockYourNormalService normal = MockYourNormalService();
-  final MockNotesService notes = MockNotesService();
   final ConnectivityState connectivity = ConnectivityState();
 
   RecoveryContributorsController put() {
-    when(() => notes.fetchDay(any())).thenAnswer((_) async {
-      if (notesFail) {
-        throw const ApiException(
-          type: ApiFailureType.serverError,
-          path: '/api/notes',
-        );
-      }
-      return healthNotes(note, slot: RecoveryContributorsController.noteSlot);
-    });
     if (pending) {
       when(
         () => metrics.fetchRange(
@@ -2640,7 +1943,6 @@ class RecoveryContributorsFixture {
       dayKey: healthDayKey,
       metrics: metrics,
       normal: normal,
-      notes: notes,
       connectivity: connectivity,
     );
     Get.put(controller);
@@ -2766,54 +2068,44 @@ class NightVitalsFixture {
 class Vo2MaxFixture {
   Vo2MaxFixture._({
     this.day,
-    this.note,
     this.failing = false,
     this.pending = false,
     this.offlineAt,
-    this.notesFail = false,
-    this.profileFail = false,
-    this.profileDetails,
     this.withSheet = false,
   });
 
-  /// 46.4 good for 34, with the scale, the four runs and the strip.
-  factory Vo2MaxFixture.value({String? note = 'good for your age'}) =>
-      Vo2MaxFixture._(day: healthVo2Max(), note: note);
+  /// 46.4 from the newest run, with the scale, four workouts and the strip.
+  factory Vo2MaxFixture.value() => Vo2MaxFixture._(day: healthVo2Max());
+
+  /// The headline from [source].
+  factory Vo2MaxFixture.from(Vo2MaxOrigin? source) =>
+      Vo2MaxFixture._(day: healthVo2Max(source: source));
+
+  /// No number, with the profile estimate withheld for [reason].
+  factory Vo2MaxFixture.withheld(
+    Vo2MaxWithheldReason reason, {
+    int? have,
+    int? need,
+  }) => Vo2MaxFixture._(
+    day: healthVo2Max(
+      source: null,
+      profile: healthVo2Profile(
+        withheld: Vo2MaxWithheld(reason: reason, have: have, need: need),
+      ),
+    ),
+  );
 
   /// The value state with the source sheet open.
   factory Vo2MaxFixture.sourceSheet() =>
       Vo2MaxFixture._(day: healthVo2Max(), withSheet: true);
 
-  /// No estimate, with the scale still drawn.
-  factory Vo2MaxFixture.noEstimate({String? note = 'one run will do'}) =>
-      Vo2MaxFixture._(
-        day: healthVo2Max(
-          value: null,
-          reason: Vo2MaxController.noEstimateReason,
-        ),
-        note: note,
-      );
-
-  /// A carried value with no band and no scale.
-  factory Vo2MaxFixture.needsProfile({String? note}) => Vo2MaxFixture._(
-    day: Vo2MaxDay(
-      dayKey: healthDayKey,
-      value: 46.4,
-      unit: 'ml/kg/min',
-      reason: Vo2MaxController.needsProfileReason,
-      sources: healthVo2Sources(),
-      totals30: healthVo2Totals(),
-    ),
-    note: note,
-    profileDetails: healthProfile(withBirthDate: false),
-  );
-
-  /// A full value with ten runs behind it, more than the sheet fits whole.
+  /// Ten workouts, more than the sheet fits whole.
   factory Vo2MaxFixture.manySources() => Vo2MaxFixture._(
     day: healthVo2Max(
       sources: [
         for (var index = 0; index < 10; index++)
           Vo2MaxSource(
+            activityId: 'act_$index',
             dayKey: shiftDayKey(healthDayKey, -index * 3),
             value: 46.4 - index * 0.2,
             sportName: index.isEven ? 'Run' : 'Brisk walk',
@@ -2822,63 +2114,25 @@ class Vo2MaxFixture {
     ),
   );
 
-  /// A full value with a profile that has no birth date.
-  factory Vo2MaxFixture.profileMissing() => Vo2MaxFixture._(
-    day: healthVo2Max(),
-    profileDetails: healthProfile(withBirthDate: false),
-  );
-
   factory Vo2MaxFixture.failed() => Vo2MaxFixture._(failing: true);
 
   factory Vo2MaxFixture.loading() => Vo2MaxFixture._(pending: true);
 
-  /// The saved copy from 09:40, with the frame's 46.4.
+  /// The saved copy from 09:40.
   factory Vo2MaxFixture.offline() =>
       Vo2MaxFixture._(day: healthVo2Max(), offlineAt: healthIst(9, 40));
 
-  /// A failed note read on an otherwise loaded day.
-  factory Vo2MaxFixture.notesFail() =>
-      Vo2MaxFixture._(day: healthVo2Max(), notesFail: true);
-
-  /// A failed profile read on an otherwise loaded day.
-  factory Vo2MaxFixture.profileFail() =>
-      Vo2MaxFixture._(day: healthVo2Max(), profileFail: true);
-
   final Vo2MaxDay? day;
-  final String? note;
   final bool failing;
   final bool pending;
   final DateTime? offlineAt;
-  final bool notesFail;
-  final bool profileFail;
-  final UserProfileDetails? profileDetails;
   final bool withSheet;
   final String dayKey = healthDayKey;
 
   final MockHealthMetricsService health = MockHealthMetricsService();
-  final MockNotesService notes = MockNotesService();
-  final MockProfileService profileService = MockProfileService();
   final ConnectivityState connectivity = ConnectivityState();
 
   Vo2MaxController create() {
-    when(() => notes.fetchDay(any())).thenAnswer((_) async {
-      if (notesFail) {
-        throw const ApiException(
-          type: ApiFailureType.serverError,
-          path: '/api/notes',
-        );
-      }
-      return healthNotes(note, slot: Vo2MaxController.noteSlot);
-    });
-    when(() => profileService.fetchProfile()).thenAnswer((_) async {
-      if (profileFail) {
-        throw const ApiException(
-          type: ApiFailureType.serverError,
-          path: ProfileService.profilePath,
-        );
-      }
-      return profileDetails ?? healthProfile();
-    });
     if (pending) {
       when(
         () => health.fetchVo2Max(dayKey),
@@ -2898,8 +2152,6 @@ class Vo2MaxFixture {
     final controller = Vo2MaxController(
       dayKey: dayKey,
       healthMetrics: health,
-      notes: notes,
-      profile: profileService,
       connectivity: connectivity,
     );
     if (withSheet) controller.sourceSheetOpen.value = true;
@@ -3122,7 +2374,6 @@ CompareSeries openPencilCompareSeries({int sharedDays = 30}) {
     metrics: const ['hrv', 'sleepScore'],
     sharedDays: sharedDays,
     movedTogetherDays: 23,
-    link: CompareLink.strong,
     series: [
       for (var index = 0; index < 30; index++)
         CompareDay(
@@ -3146,7 +2397,6 @@ CompareSeries openPencilCompareOfflineSeries() => CompareSeries(
   metrics: const ['hrv', 'sleepScore'],
   sharedDays: 29,
   movedTogetherDays: 22,
-  link: CompareLink.strong,
   series: [
     for (var index = 0; index < 30; index++)
       CompareDay(
@@ -3198,7 +2448,6 @@ CompareSeries openPencilCompareRecoverySeries() {
     metrics: const ['hrv', 'recoveryTime'],
     sharedDays: 30,
     movedTogetherDays: 9,
-    link: CompareLink.some,
     series: [
       for (var index = 0; index < 30; index++)
         CompareDay(
@@ -3284,39 +2533,31 @@ DateTime healthCompareNow() => healthIst(12, 0);
 class CompareFixture {
   CompareFixture._({
     this.series,
-    this.note,
-    this.noteSlot,
     this.metricA = CompareController.defaultMetricA,
     this.metricB = CompareController.defaultMetricB,
     this.failing = false,
     this.pending = false,
     this.offlineAt,
-    this.notesFail = false,
     this.dailyFails = false,
     this.now = healthCompareNow,
   });
 
   /// The chart with 23 of 30 days moved together.
   factory CompareFixture.overlaid({
-    String? note = 'often move together',
+    int sharedDays = 30,
     String metricA = CompareController.defaultMetricA,
     DateTime Function()? now,
   }) => CompareFixture._(
-    series: openPencilCompareSeries(),
+    series: openPencilCompareSeries(sharedDays: sharedDays),
     metricA: metricA,
-    note: note,
-    noteSlot: CompareController.overlaidSlot,
     now: now ?? healthCompareNow,
   );
 
   /// HRV against VO2 max with no shared day.
-  factory CompareFixture.noOverlap({String? note = 'VO2 needs a workout'}) =>
-      CompareFixture._(
-        series: openPencilCompareSeries(sharedDays: 0),
-        metricB: 'vo2max',
-        note: note,
-        noteSlot: CompareController.noOverlapSlot,
-      );
+  factory CompareFixture.noOverlap() => CompareFixture._(
+    series: openPencilCompareSeries(sharedDays: 0),
+    metricB: 'vo2max',
+  );
 
   /// HRV against Recovery time: a some link, 9 of 30 together and the
   /// no-workout days mixed.
@@ -3325,8 +2566,6 @@ class CompareFixture {
   }) => CompareFixture._(
     series: openPencilCompareRecoverySeries(),
     metricB: metricB,
-    note: 'sometimes together',
-    noteSlot: CompareController.overlaidSlot,
   );
 
   factory CompareFixture.failed() => CompareFixture._(failing: true);
@@ -3339,45 +2578,25 @@ class CompareFixture {
     offlineAt: healthIst(9, 40),
   );
 
-  /// A failed note read on an otherwise loaded chart.
-  factory CompareFixture.notesFail() =>
-      CompareFixture._(series: openPencilCompareSeries(), notesFail: true);
-
   /// A failed day read, which hides the four day-metric picker rows.
   factory CompareFixture.pickerDayFails() =>
       CompareFixture._(series: openPencilCompareSeries(), dailyFails: true);
 
   final CompareSeries? series;
-  final String? note;
-  final String? noteSlot;
   final String metricA;
   final String metricB;
   final bool failing;
   final bool pending;
   final DateTime? offlineAt;
-  final bool notesFail;
   final bool dailyFails;
   final DateTime Function() now;
 
   final MockMetricSeriesService metricSeries = MockMetricSeriesService();
   final MockDailyMetricsService daily = MockDailyMetricsService();
   final MockHealthMetricsService health = MockHealthMetricsService();
-  final MockNotesService notes = MockNotesService();
   final ConnectivityState connectivity = ConnectivityState();
 
   CompareController put() {
-    when(() => notes.fetchDay(any())).thenAnswer((_) async {
-      if (notesFail) {
-        throw const ApiException(
-          type: ApiFailureType.serverError,
-          path: '/api/notes',
-        );
-      }
-      return healthNotes(
-        note,
-        slot: noteSlot ?? CompareController.overlaidSlot,
-      );
-    });
     final pair = when(
       () => metricSeries.fetchCompare(
         metricA: any(named: 'metricA'),
@@ -3405,7 +2624,6 @@ class CompareFixture {
           metrics: [first, second],
           sharedDays: base.sharedDays,
           movedTogetherDays: base.movedTogetherDays,
-          link: base.link,
           series: base.series,
         );
       });
@@ -3430,7 +2648,6 @@ class CompareFixture {
       metricSeries: metricSeries,
       daily: daily,
       healthMetrics: health,
-      notes: notes,
       connectivity: connectivity,
       now: now,
     );

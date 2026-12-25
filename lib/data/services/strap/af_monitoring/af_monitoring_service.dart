@@ -32,6 +32,7 @@ class AfMonitoringService extends GetxService {
   /// when the strap is unavailable or does not accept the write; the stored
   /// value is then unchanged.
   Future<void> setEnabled(bool on) async {
+    _band.endOwnerHold();
     final bool accepted;
     try {
       accepted = await _band.withLink(

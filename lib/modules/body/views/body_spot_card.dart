@@ -8,14 +8,12 @@ import 'package:heliolytics/core/utils/formatters.dart';
 import 'package:heliolytics/core/widgets/components/td_card.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/hr_detail.dart';
-import 'package:heliolytics/modules/body/controllers/body_controller.dart';
 import 'package:heliolytics/modules/body/views/body_copy.dart';
 
 /// The manual spot readings: one row per reading, or the empty summary row.
 class BodySpotCard extends StatelessWidget {
-  const BodySpotCard({super.key, required this.controller, required this.readings});
+  const BodySpotCard({super.key, required this.readings});
 
-  final BodyController controller;
   final List<SpotReading> readings;
 
   @override

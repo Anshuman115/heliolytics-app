@@ -339,26 +339,15 @@ void main() {
       expect(controller.isToday, isTrue);
       expect(controller.recoveryValueText, '78');
       expect(controller.recoveryBaselineText, '68');
-      expect(controller.hrvValueText, '52');
-      expect(controller.hrvDeltaText, '+8');
-      expect(controller.restingHrValueText, '54');
-      expect(controller.restingHrDeltaText, '−3');
-      expect(controller.breathValueText, '14.2');
-      expect(controller.breathDeltaText, '+0.2');
-      expect(controller.sleepValueText, '86');
-      expect(controller.sleepDeltaText, '+4');
     });
 
     test(
-      'a served negative delta and a missing baseline stay as served',
+      'a missing baseline stays as served',
       () async {
         final service = _MockTrendsService();
         when(() => service.recoveryDay(any())).thenAnswer(
-          (_) async => _recoveryDay(
-            hrvDelta: -6,
-            baselineAverage: null,
-            nightsScored: null,
-          ),
+          (_) async =>
+              _recoveryDay(baselineAverage: null, nightsScored: null),
         );
 
         final controller = TrendsController(
@@ -368,7 +357,6 @@ void main() {
         );
         await controller.load();
 
-        expect(controller.hrvDeltaText, '−6');
         expect(controller.recoveryBaselineText, '—');
       },
     );
@@ -681,7 +669,6 @@ void main() {
 
       expect(controller.screenState, TrendsScreenState.tempDay);
       expect(controller.tempValueText, '+0.1');
-      expect(controller.tempAverageText, '+0.1');
       expect(controller.tempMinText, '-0.2');
       expect(controller.tempMaxText, '+0.4');
       expect(controller.tempPointsText, '412');
@@ -713,9 +700,6 @@ void main() {
       expect(controller.screenState, TrendsScreenState.tempWeek);
       expect(controller.tempRangeAverageText, '+0.2');
       expect(controller.tempRangeTodayText, '+0.2');
-      expect(controller.tempRangeGoodText, '4');
-      expect(controller.tempRangeFairText, '1');
-      expect(controller.tempRangeLowText, '1');
       expect(controller.bandCounts.good, 4);
       expect(controller.dots, hasLength(7));
       expect(controller.dots[1], TrendBand.fair);
@@ -732,9 +716,6 @@ void main() {
       await controller.selectPeriod(TrendPeriod.sixMonths);
       expect(controller.screenState, TrendsScreenState.tempSixMonths);
       expect(controller.tempRangeAverageText, '+0.5');
-      expect(controller.tempRangeGoodText, '15');
-      expect(controller.tempRangeFairText, '15');
-      expect(controller.tempRangeLowText, '0');
       expect(controller.bandCounts.good, 15);
       expect(controller.dots, hasLength(12));
       expect(controller.dots.first, TrendBand.good);
@@ -758,7 +739,6 @@ void main() {
       expect(controller.screenState, TrendsScreenState.loadDay);
       expect(controller.loadValueText, '12.4');
       expect(controller.loadDeltaText, '+2.6');
-      expect(controller.loadTodayText, '12.4');
       expect(controller.loadStepsText, '11,240');
       expect(controller.loadZones1to3Text, '2h 05m');
       expect(controller.loadZones4to5Text, '0h 18m');
@@ -787,9 +767,6 @@ void main() {
       expect(controller.screenState, TrendsScreenState.loadWeek);
       expect(controller.loadRangeAverageText, '10.6');
       expect(controller.loadRangeTodayText, '12.4');
-      expect(controller.loadRangeHardText, '2');
-      expect(controller.loadRangeSteadyText, '1');
-      expect(controller.loadRangeEasyText, '2');
       expect(controller.bandCounts.good, 2);
       expect(controller.dots, hasLength(7));
       expect(controller.dots.first, isNull);
@@ -860,9 +837,6 @@ void main() {
       expect(controller.screenState, TrendsScreenState.caloriesWeek);
       expect(controller.caloriesRangeAverageText, '434');
       expect(controller.caloriesRangeTodayText, '540');
-      expect(controller.caloriesRangeBigText, '4');
-      expect(controller.caloriesRangeMidText, '2');
-      expect(controller.caloriesRangeLowText, '1');
       expect(controller.bandCounts.good, 4);
       expect(controller.dots, hasLength(7));
       expect(controller.dots.first, TrendBand.low);
@@ -874,9 +848,6 @@ void main() {
 
       await controller.selectPeriod(TrendPeriod.sixMonths);
       expect(controller.screenState, TrendsScreenState.caloriesSixMonths);
-      expect(controller.caloriesRangeBigText, '15');
-      expect(controller.caloriesRangeMidText, '0');
-      expect(controller.caloriesRangeLowText, '165');
       expect(controller.dots, hasLength(12));
       expect(controller.dots.first, TrendBand.good);
       expect(controller.dots[1], TrendBand.low);
@@ -1058,9 +1029,6 @@ void main() {
       expect(controller.screenState, TrendsScreenState.sleepHrsWeek);
       expect(controller.sleepHrsRangeAverageText, '7.4');
       expect(controller.sleepHrsRangeTodayText, '7.8');
-      expect(controller.sleepHrsRangeGoodText, '2');
-      expect(controller.sleepHrsRangeFairText, '3');
-      expect(controller.sleepHrsRangeLowText, '1');
       expect(controller.bandCounts.good, 2);
       expect(controller.dots, hasLength(7));
       expect(controller.dots[5], isNull);
@@ -1124,7 +1092,6 @@ void main() {
       expect(controller.screenState, TrendsScreenState.inBedWeek);
       expect(controller.inBedRangeAverageText, '8.1');
       expect(controller.inBedRangeTodayText, '8.2');
-      expect(controller.inBedRangeGoodText, '5');
       expect(controller.dots, hasLength(7));
 
       await controller.selectPeriod(TrendPeriod.month);
@@ -1931,21 +1898,13 @@ YearTrendSummary _yearSummary({int weeksWithData = 52, double average = 66}) =>
 RecoveryDaySummary _recoveryDay({
   double? baselineAverage = 68,
   int? nightsScored = 12,
-  double? hrvDelta = 8,
 }) => RecoveryDaySummary(
   dayKey: _dayKey,
   readiness: 78,
   verdict: Verdict.push,
   status: ReadinessStatus.scored,
-  baselineNights: 12,
   baselineAverage: baselineAverage,
   nightsScored: nightsScored,
-  contributors: {
-    'hrv': RecoveryContributor(value: 52, delta: hrvDelta),
-    'sleeping_hr': const RecoveryContributor(value: 54, delta: -3),
-    'resp_rate': const RecoveryContributor(value: 14.2, delta: 0.2),
-    'sleep': const RecoveryContributor(value: 86, delta: 4),
-  },
 );
 
 RecoveryTrendSummary _recoveryTrend({
@@ -2141,7 +2100,7 @@ MetricTrendSummary _caloriesTrend(TrendPeriod period) => switch (period) {
     toDayKey: _dayKey,
     today: 540,
     average: 434.2857,
-    dailyValues: [null, 300, 400, 500, 600, 700, 540],
+    dailyValues: [0, 300, 400, 500, 600, 700, 540],
   ),
   TrendPeriod.month => MetricTrendSummary(
     fromDayKey: '2026-11-01',

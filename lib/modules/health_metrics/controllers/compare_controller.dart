@@ -8,12 +8,10 @@ import 'package:heliolytics/core/ist_time.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/core/utils/display_format.dart';
 import 'package:heliolytics/data/models/compare_series.dart';
-import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/data/services/health/metric_series_service.dart';
-import 'package:heliolytics/data/services/health/notes_service.dart';
 
 /// The Compare page states OpenPencil draws (`health-metrics/compare`).
 enum ComparePageState { loading, failed, offline, noOverlap, overlaid }
@@ -30,8 +28,8 @@ enum CompareSide {
 /// Health metrics › Compare: two metrics over the current period ending
 /// today, the days they moved together and the sheet that picks either one.
 ///
-/// The server sends each day's relationship and the link label, so this
-/// controller never decides either. The route still accepts a day so old
+/// The server sends each day's relationship, so this controller never decides
+/// it. The route still accepts a day so old
 /// links open, but the series route has no end date: the page always reads
 /// and labels the current period.
 class CompareController extends GetxController {
@@ -41,7 +39,6 @@ class CompareController extends GetxController {
     required MetricSeriesService metricSeries,
     required DailyMetricsService daily,
     required HealthMetricsService healthMetrics,
-    required NotesService notes,
     required ConnectivityState connectivity,
     DateTime Function()? now,
   }) {
@@ -53,7 +50,6 @@ class CompareController extends GetxController {
       metricSeries: metricSeries,
       daily: daily,
       healthMetrics: healthMetrics,
-      notes: notes,
       connectivity: connectivity,
     );
   }
@@ -65,7 +61,6 @@ class CompareController extends GetxController {
     required MetricSeriesService metricSeries,
     required DailyMetricsService daily,
     required HealthMetricsService healthMetrics,
-    required NotesService notes,
     required ConnectivityState connectivity,
   }) : metricA = metricA.obs,
        metricB = metricB.obs,
@@ -73,7 +68,6 @@ class CompareController extends GetxController {
        _metricSeries = metricSeries,
        _daily = daily,
        _health = healthMetrics,
-       _notes = notes,
        _connectivity = connectivity;
 
   /// The first metric OpenPencil compares: HRV.
@@ -81,12 +75,6 @@ class CompareController extends GetxController {
 
   /// The second metric OpenPencil compares it with: Sleep score.
   static const String defaultMetricB = 'sleepScore';
-
-  /// The data note slot on a chart with days in common.
-  static const String overlaidSlot = 'health-metrics.compare.overlaid';
-
-  /// The data note slot when the two metrics share no day.
-  static const String noOverlapSlot = 'health-metrics.compare.no-overlap';
 
   /// The metric ids the picker offers for either pill, in the order OpenPencil
   /// lists them. Labels and units are view copy, so only ids travel.
@@ -102,7 +90,6 @@ class CompareController extends GetxController {
   /// Workout links remain readable, but do not offer unavailable metrics.
   static const List<String> supportedIds = [
     ...pickerIds,
-    'energy',
     'vo2max',
     'recoveryTime',
   ];
@@ -123,7 +110,6 @@ class CompareController extends GetxController {
   final MetricSeriesService _metricSeries;
   final DailyMetricsService _daily;
   final HealthMetricsService _health;
-  final NotesService _notes;
   final ConnectivityState _connectivity;
 
   /// The metric the page compares from; set by the route.
@@ -141,7 +127,6 @@ class CompareController extends GetxController {
 
   final Rx<LoadStatus> status = LoadStatus.loading.obs;
   final Rxn<CompareSeries> compare = Rxn<CompareSeries>();
-  final Rxn<DayNotes> dayNotes = Rxn<DayNotes>();
 
   /// True while the picker sheet is open; the view stacks it over the page.
   final RxBool pickerOpen = false.obs;
@@ -183,13 +168,13 @@ class CompareController extends GetxController {
 
   int get sharedDays => compare.value?.sharedDays ?? 0;
 
-  double? get movedTogetherShare => compare.value?.movedTogetherShare;
+  /// Null under a week of shared days, too few to describe the pair.
+  double? get movedTogetherShare =>
+      sharedDays < 7 ? null : compare.value?.movedTogetherShare;
 
   bool get hasOverlap => compare.value?.hasOverlap ?? false;
 
   /// The label the server set beside the count; the view picks the copy.
-  CompareLink? get link => compare.value?.link;
-
   /// The days the server sent, oldest first.
   List<CompareDay> get days => compare.value?.series ?? const <CompareDay>[];
 
@@ -235,27 +220,6 @@ class CompareController extends GetxController {
   /// the values belong to another range.
   num? pickerValue(String id) =>
       _pickerQuery == range.value.wire ? picker[id] : null;
-
-  /// The data note slot for the current state; null on loading, failed and
-  /// offline, whose notes are view copy.
-  String? get noteSlot {
-    switch (pageState) {
-      case ComparePageState.overlaid:
-        return overlaidSlot;
-      case ComparePageState.noOverlap:
-        return noOverlapSlot;
-      case ComparePageState.loading:
-      case ComparePageState.failed:
-      case ComparePageState.offline:
-        return null;
-    }
-  }
-
-  /// The server's note for the current state, or null when it has none.
-  String? get note {
-    final slot = noteSlot;
-    return slot == null ? null : dayNotes.value?.text(slot);
-  }
 
   /// True when the phone reports no network; the failed notice reads it to
   /// pick its line.
@@ -324,7 +288,6 @@ class CompareController extends GetxController {
     final first = metricA.value;
     final second = metricB.value;
     final period = range.value;
-    final notes = _readNotes(key, generation);
     final pickerRead = _readPicker(key, generation, period);
     try {
       final series = await _metricSeries.fetchCompare(
@@ -347,22 +310,7 @@ class CompareController extends GetxController {
       if (generation != _generation) return;
       status.value = LoadStatus.failed;
     }
-    await Future.wait([notes, pickerRead]);
-  }
-
-  Future<void> _readNotes(String key, int generation) async {
-    try {
-      final notes = await _notes.fetchDay(key);
-      if (generation == _generation && key == dayKey.value) {
-        dayNotes.value = notes;
-      }
-    } catch (error) {
-      AppLogger.instance.log(
-        'Compare notes failed',
-        tag: 'health-metrics',
-        error: error,
-      );
-    }
+    await pickerRead;
   }
 
   /// Reads what the picker sheet shows. Sleep, Resting HR, Stress and Steps

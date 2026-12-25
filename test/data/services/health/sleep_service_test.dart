@@ -153,7 +153,6 @@ void main() {
             {'dayKey': '2026-12-02', 'result': 'hit'},
             {'dayKey': '2026-12-03', 'result': 'miss'},
           ],
-          'updatedAt': '2026-12-05T21:10:00Z',
         });
       });
 
@@ -164,7 +163,6 @@ void main() {
       expect(plan.windDownTime, '22:10');
       expect(plan.nightsWorn!.isLearning, isTrue);
       expect(plan.nights!.map((night) => night.result), ['hit', 'miss']);
-      expect(plan.updatedAt, DateTime.utc(2026, 12, 5, 21, 10));
     });
 
     test('a plan 404 throws a not-found error', () async {
@@ -210,7 +208,6 @@ void main() {
           'daysMask': '1111100',
           'windDownLeadMin': 45,
           'bedtime': '23:00',
-          'updatedAt': '2026-12-05T21:10:00Z',
         }),
         data: {
           'wakeWeekday': '06:45',
@@ -345,7 +342,6 @@ void main() {
       expect(times.start, DateTime.utc(2026, 12, 5, 8, 40));
       expect(times.start!.isUtc, isTrue);
       expect(times.originalEnd, DateTime.utc(2026, 12, 5, 9, 25));
-      expect(times.durationMin, 42);
       expect(times.stageMin!.rem, 9);
     });
 
@@ -541,7 +537,6 @@ void main() {
 
       expect(times.edited, isTrue);
       expect(times.score, 85);
-      expect(times.durationMin, 454);
       final sent = jsonDecode(
         utf8.decode(mocked.requests.single.data as List<int>),
       );
@@ -768,7 +763,6 @@ void main() {
       final deleted = await _service(mocked.dio).fetchDeleted();
 
       expect(deleted.count, 2);
-      expect(deleted.isEmpty, isFalse);
       expect(deleted.items.first.dayKey, '2026-11-30');
       expect(deleted.items.first.durationMin, 466);
       expect(deleted.items.first.score, 86);

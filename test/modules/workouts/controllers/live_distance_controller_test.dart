@@ -10,6 +10,7 @@ import 'package:heliolytics/data/models/workout_setup.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/modules/workouts/controllers/live_distance_controller.dart';
+import 'package:heliolytics/modules/workouts/views/live_distance_copy.dart';
 
 import '../live_distance_test_support.dart';
 
@@ -60,7 +61,6 @@ void main() {
       expect(controller.sessionState, WorkoutSessionState.recording);
       expect(controller.elapsedSec, 1476);
       expect(controller.distanceM, 4320);
-      expect(controller.distanceKm, 4.32);
       expect(controller.paceSecPerKm, 342);
       expect(controller.averagePaceSecPerKm, 341);
       expect(controller.steps, 3020);
@@ -73,8 +73,6 @@ void main() {
       expect(controller.offline, isFalse);
       expect(controller.notSaved.value, isFalse);
       expect(controller.stillSec, 2);
-      expect(controller.note, 'smooth');
-      expect(controller.noteSlot, 'workouts.live-distance.00-recording');
     });
 
     test('maps the strap heart rate onto the shared zone model', () async {
@@ -109,7 +107,6 @@ void main() {
       expect(sessions, hasLength(1));
       expect(sessions.single.state, WorkoutSessionState.recording);
       expect(harness.controller.clientId, startsWith('w_'));
-      expect(verify(() => harness.notes.fetchDay(any())).callCount, 1);
     });
 
     test(
@@ -133,16 +130,6 @@ void main() {
 
       expect(harness.controller.status.value, LoadStatus.ready);
       expect(harness.controller.batteryPercent.value, isNull);
-      expect(harness.controller.state, LiveDistanceState.recording);
-    });
-
-    test('keeps the screen ready when the notes fail', () async {
-      final harness = LiveDistanceFixture.create();
-      when(() => harness.notes.fetchDay(any())).thenThrow(Exception('notes'));
-      await harness.controller.load();
-
-      expect(harness.controller.status.value, LoadStatus.ready);
-      expect(harness.controller.note, isNull);
       expect(harness.controller.state, LiveDistanceState.recording);
     });
 
@@ -171,7 +158,6 @@ void main() {
         band: harness.band,
         setupStorage: harness.setupStorage,
         connectivity: harness.connectivity,
-        notes: harness.notes,
         now: () => harness.clock.now,
         locationAllowed: () async => true,
         requestLocationPermission: () async => true,
@@ -201,7 +187,6 @@ void main() {
       expect(harness.controller.state, LiveDistanceState.paused);
       expect(harness.controller.sessionState, WorkoutSessionState.paused);
       expect(harness.controller.elapsedSec, 1536);
-      expect(harness.controller.note, isNull);
 
       harness.clock.advance(const Duration(seconds: 84));
       expect(harness.controller.elapsedSec, 1536);
@@ -232,6 +217,7 @@ void main() {
       );
 
       expect(harness.controller.pauseHrDropBpm, 34);
+      expect(LiveDistanceCopy.pausedChipText(126, -3), '126 \u00b7 +3');
     });
 
     test('resumes and keeps counting elapsed time', () async {
@@ -344,7 +330,6 @@ void main() {
       expect(harness.controller.distanceApproximate, isTrue);
       expect(harness.controller.distanceM, 4300);
       expect(harness.controller.paceSecPerKm, 350);
-      expect(harness.controller.note, isNull);
     });
 
     test('a 25 metre fix is still good', () async {
@@ -380,7 +365,6 @@ void main() {
       expect(harness.controller.steps, isNull);
       expect(harness.controller.kcal, isNull);
       expect(harness.controller.averageBpm, 141);
-      expect(harness.controller.note, isNull);
     });
   });
 
@@ -393,7 +377,6 @@ void main() {
       expect(harness.controller.usesSteps, isTrue);
       expect(harness.controller.distanceM, 4300);
       expect(harness.controller.paceSecPerKm, 350);
-      expect(harness.controller.note, isNull);
     });
 
     test('the page follows the GPS stream, not a late system answer', () async {
@@ -462,7 +445,6 @@ void main() {
 
       expect(harness.controller.zone, 1);
       expect(harness.controller.state, LiveDistanceState.autoPaused);
-      expect(harness.controller.note, 'near resting heart rate');
     });
 
     test('the offer waits for the still window', () async {
@@ -485,7 +467,6 @@ void main() {
       harness.controller.keepGoing();
 
       expect(harness.controller.state, LiveDistanceState.recording);
-      expect(harness.controller.note, 'smooth');
     });
 
     test('end at still stops the workout where movement stopped', () async {

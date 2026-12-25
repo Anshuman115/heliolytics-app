@@ -17,6 +17,11 @@ StrapReadiness _$StrapReadinessFromJson(Map<String, dynamic> json) =>
           : StrapReadinessComponents.fromJson(
               json['components'] as Map<String, dynamic>,
             ),
+      holdingBack:
+          (json['holdingBack'] as List<dynamic>?)
+              ?.map((e) => e as String)
+              .toList() ??
+          const [],
     );
 
 Map<String, dynamic> _$StrapReadinessToJson(StrapReadiness instance) =>
@@ -26,6 +31,7 @@ Map<String, dynamic> _$StrapReadinessToJson(StrapReadiness instance) =>
       'sleepHrvMs': instance.sleepHrvMs,
       'sleepRhrBpm': instance.sleepRhrBpm,
       'components': instance.components?.toJson(),
+      'holdingBack': instance.holdingBack,
     };
 
 StrapReadinessComponents _$StrapReadinessComponentsFromJson(

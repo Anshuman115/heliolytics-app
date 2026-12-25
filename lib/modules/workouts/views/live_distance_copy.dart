@@ -3,6 +3,7 @@ import 'package:heliolytics/core/utils/formatters.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/workouts/workout_track_math.dart';
 import 'package:heliolytics/modules/workouts/controllers/live_distance_controller.dart';
+import 'package:heliolytics/modules/workouts/views/workout_summary_copy.dart';
 
 /// The words the Live · distance screen puts around its numbers.
 abstract final class LiveDistanceCopy {
@@ -96,30 +97,33 @@ abstract final class LiveDistanceCopy {
       state != LiveDistanceState.autoPaused &&
       state != LiveDistanceState.findingGps;
 
-  /// The strap and fix line under the sport name.
+  /// The strap and fix line under the sport name. Without [showStrap] only the
+  /// fix is named: the heart-rate card says what is wrong with the strap.
   static String status({
     required LiveDistanceState state,
     required int? batteryPercent,
     required int? accuracyM,
+    bool showStrap = true,
   }) {
-    final strapText = batteryPercent == null
+    final strapText = !showStrap
+        ? null
+        : batteryPercent == null
         ? strap
         : '$strap $batteryPercent$percent';
-    if (state == LiveDistanceState.offline) {
-      final strapLower = batteryPercent == null
-          ? strap.toLowerCase()
-          : '${strap.toLowerCase()} $batteryPercent$percent';
-      return '$offlineTitle$separator$strapLower';
-    }
-    if (state == LiveDistanceState.locationOff) {
-      return '$strapText$separator$noLocation';
-    }
-    if (state == LiveDistanceState.findingGps) {
-      return '$strapText$separator$findingGpsStatus';
-    }
-    final accuracy = accuracyM;
-    if (accuracy == null) return strapText;
-    return '$strapText$separator$gps \u00b1$accuracy m';
+    final fix = switch (state) {
+      LiveDistanceState.offline => null,
+      LiveDistanceState.locationOff => noLocation,
+      LiveDistanceState.findingGps => findingGpsStatus,
+      _ => accuracyM == null ? null : '$gps \u00b1$accuracyM m',
+    };
+    return [
+      if (state == LiveDistanceState.offline) offlineTitle,
+      if (state == LiveDistanceState.offline)
+        ?strapText?.toLowerCase()
+      else
+        ?strapText,
+      ?fix,
+    ].join(separator);
   }
 
   static String clock(int seconds) => formatClockDuration(seconds);
@@ -139,10 +143,11 @@ abstract final class LiveDistanceCopy {
 
   static String pausedChipText(int? bpm, int? dropBpm) {
     if (bpm == null) return empty;
-    return dropBpm == null
-        ? '$bpm'
-        : '$bpm$separator'
-              'down $dropBpm';
+    if (dropBpm == null) return '$bpm';
+    final change = dropBpm < 0
+        ? WorkoutSummaryCopy.dropValue(dropBpm)
+        : 'down $dropBpm';
+    return '$bpm$separator$change';
   }
 
   static String distanceText(int? metres, {required bool approximate}) {

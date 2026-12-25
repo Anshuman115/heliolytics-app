@@ -13,7 +13,7 @@ import 'package:heliolytics/modules/today/views/today_parts.dart';
 import 'package:heliolytics/modules/today/views/your_week_copy.dart';
 import 'package:heliolytics/modules/today/views/your_week_ring.dart';
 
-/// The day by day page: seven rows of steps, active minutes and the night
+/// The day by day page: seven rows of steps and the night
 /// after each day.
 class YourWeekDayByDay extends StatelessWidget {
   const YourWeekDayByDay({super.key, required this.controller});
@@ -115,7 +115,6 @@ class _DayRow extends StatelessWidget {
     final td = context.td;
     final recorded = day.recorded;
     final steps = day.steps;
-    final active = day.activeMin;
     final asleep = asleepMins;
     return SizedBox(
       height: YourWeekDayByDay._rowHeight,
@@ -161,8 +160,8 @@ class _DayRow extends StatelessWidget {
                       ],
                     ),
                     Text(
-                      recorded && steps != null && active != null
-                          ? YourWeekCopy.dayRow(steps, active)
+                      recorded && steps != null
+                          ? YourWeekCopy.dayRow(steps)
                           : YourWeekCopy.nothingRecorded,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,

@@ -146,12 +146,17 @@ class BodyController extends GetxController {
   bool _sawLiveSample = false;
   Worker? _liveWorker;
 
+  /// False when the page opened over a run it must leave on: a workout's, or
+  /// the Body page's of another day.
+  bool _startedLive = false;
+
   @override
   void onInit() {
     super.onInit();
     _liveWorker = ever(_liveHr.state, _onLiveChanged);
     live.value = _liveHr.state.value;
     if (live.value.bpm != null) _sawLiveSample = true;
+    _startedLive = !live.value.isMonitoring;
     unawaited(_liveHr.startMonitoring());
     unawaited(load());
   }
@@ -159,7 +164,7 @@ class BodyController extends GetxController {
   @override
   void onClose() {
     _liveWorker?.dispose();
-    unawaited(_liveHr.stopMonitoring());
+    if (_startedLive) unawaited(_liveHr.stopMonitoring());
     super.onClose();
   }
 
@@ -227,7 +232,10 @@ class BodyController extends GetxController {
   late final ManualSync manualSync = ManualSync(_sync);
 
   /// Starts the live heart-rate run, or retries after a failed start.
-  void startLive() => unawaited(_liveHr.startMonitoring());
+  void startLive() {
+    _liveHr.endOwnerHold();
+    unawaited(_liveHr.startMonitoring());
+  }
 
   /// Asks for the ten-minute window that starts at [from]'s minute.
   Future<void> openDetailAt(DateTime from) async {
@@ -317,8 +325,6 @@ class BodyController extends GetxController {
       detail.value?.latest?.sampledAt ?? _lastMinuteSample?.sampledAt;
 
   int? get _dayRestingHr => day.value?.restingHr?.round();
-
-  HrReading? get latestReading => detail.value?.latest;
 
   /// The day's minute samples, oldest first.
   List<HeartRateSample> get minuteSamples =>
@@ -419,9 +425,6 @@ class BodyController extends GetxController {
     }
     return count == 0 ? null : sum / count;
   }
-
-  /// True once the baseline card has nights to show.
-  bool get hasOvernightBaseline => overnightNights > 0;
 
   /// `Mon 30 Nov`.
   String get title {

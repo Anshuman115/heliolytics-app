@@ -89,9 +89,12 @@ abstract class BandLinkPort {
   /// not cached after a failure.
   Future<StrapAdvertisedTypes?> readAdvertisedTypes();
 
-  /// Version of the module on [endpoint] (PAI `0x0022`, sleep `0x0032`), read
-  /// once per connection. 0 when the endpoint is not listed or the read
-  /// failed; a failure is not cached.
+  /// False only when the strap's endpoint list was read and lacks [endpoint].
+  bool offersEndpoint(int endpoint);
+
+  /// Version of the module on [endpoint] (PAI `0x0022`, sleep `0x0032`,
+  /// readiness `0x0049`), read once per connection. 0 when the endpoint is not
+  /// listed or the read failed; a failure is not cached.
   Future<int> moduleVersion(int endpoint);
 
   /// One channel job request `<op> since u32` on [endpoint] and its reply:

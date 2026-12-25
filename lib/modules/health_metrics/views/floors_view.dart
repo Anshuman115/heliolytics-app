@@ -72,7 +72,7 @@ class FloorsView extends GetView<FloorsController> {
     final note = switch (state) {
       FloorsPageState.failed => HealthMetricsCopy.cloudIsQuiet,
       FloorsPageState.flatDay => HealthMetricsCopy.flatDay,
-      _ => controller.note,
+      _ => null,
     };
     return switch (state) {
       FloorsPageState.loading => const [

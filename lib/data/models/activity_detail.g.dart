@@ -28,66 +28,13 @@ Map<String, dynamic> _$ActivitySplitToJson(ActivitySplit instance) =>
       'zone': ?instance.zone,
     };
 
-ActivitySet _$ActivitySetFromJson(Map<String, dynamic> json) => ActivitySet(
-  n: (json['n'] as num?)?.toInt(),
-  reps: (json['reps'] as num?)?.toInt(),
-  kg: (json['kg'] as num?)?.toDouble(),
-  at: _$JsonConverterFromJson<String, DateTime>(
-    json['at'],
-    const UtcDateTimeConverter().fromJson,
-  ),
-  exercise: json['exercise'] as String?,
-  done: json['done'] as bool?,
-  restSec: (json['restSec'] as num?)?.toInt(),
-);
-
-Map<String, dynamic> _$ActivitySetToJson(ActivitySet instance) =>
-    <String, dynamic>{
-      'n': ?instance.n,
-      'reps': ?instance.reps,
-      'kg': ?instance.kg,
-      'at': ?_$JsonConverterToJson<String, DateTime>(
-        instance.at,
-        const UtcDateTimeConverter().toJson,
-      ),
-      'exercise': ?instance.exercise,
-      'done': ?instance.done,
-      'restSec': ?instance.restSec,
-    };
-
-Value? _$JsonConverterFromJson<Json, Value>(
-  Object? json,
-  Value? Function(Json json) fromJson,
-) => json == null ? null : fromJson(json as Json);
-
-Json? _$JsonConverterToJson<Json, Value>(
-  Value? value,
-  Json? Function(Value value) toJson,
-) => value == null ? null : toJson(value);
-
-ActivityRound _$ActivityRoundFromJson(Map<String, dynamic> json) =>
-    ActivityRound(
-      round: (json['round'] as num?)?.toInt(),
-      bpm: (json['bpm'] as num?)?.toInt(),
-      restDropBpm: (json['restDropBpm'] as num?)?.toInt(),
-    );
-
-Map<String, dynamic> _$ActivityRoundToJson(ActivityRound instance) =>
-    <String, dynamic>{
-      'round': instance.round,
-      'bpm': instance.bpm,
-      'restDropBpm': ?instance.restDropBpm,
-    };
-
 ActivityCompare _$ActivityCompareFromJson(Map<String, dynamic> json) =>
     ActivityCompare(
       id: json['id'] as String?,
       distanceM: (json['distanceM'] as num?)?.toInt(),
       paceDeltaSec: (json['paceDeltaSec'] as num?)?.toInt(),
-      label: json['label'] as String?,
       dayKey: json['dayKey'] as String?,
       avgHrDelta: (json['avgHrDelta'] as num?)?.toInt(),
-      liftedKgDelta: (json['liftedKgDelta'] as num?)?.toInt(),
     );
 
 Map<String, dynamic> _$ActivityCompareToJson(ActivityCompare instance) =>
@@ -95,21 +42,9 @@ Map<String, dynamic> _$ActivityCompareToJson(ActivityCompare instance) =>
       'id': ?instance.id,
       'distanceM': ?instance.distanceM,
       'paceDeltaSec': ?instance.paceDeltaSec,
-      'label': ?instance.label,
       'dayKey': ?instance.dayKey,
       'avgHrDelta': ?instance.avgHrDelta,
-      'liftedKgDelta': ?instance.liftedKgDelta,
     };
-
-ActivityMindfulWeek _$ActivityMindfulWeekFromJson(Map<String, dynamic> json) =>
-    ActivityMindfulWeek(
-      done: (json['done'] as num?)?.toInt(),
-      total: (json['total'] as num?)?.toInt(),
-    );
-
-Map<String, dynamic> _$ActivityMindfulWeekToJson(
-  ActivityMindfulWeek instance,
-) => <String, dynamic>{'done': ?instance.done, 'total': ?instance.total};
 
 ActivityDetail _$ActivityDetailFromJson(
   Map<String, dynamic> json,
@@ -148,12 +83,6 @@ ActivityDetail _$ActivityDetailFromJson(
   splits: (json['splits'] as List<dynamic>?)
       ?.map((e) => ActivitySplit.fromJson(e as Map<String, dynamic>))
       .toList(),
-  sets: (json['sets'] as List<dynamic>?)
-      ?.map((e) => ActivitySet.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  rounds: (json['rounds'] as List<dynamic>?)
-      ?.map((e) => ActivityRound.fromJson(e as Map<String, dynamic>))
-      .toList(),
   source: json['source'] as String?,
   steps: (json['steps'] as num?)?.toInt(),
   loadUsual: (json['loadUsual'] as num?)?.toDouble(),
@@ -161,25 +90,7 @@ ActivityDetail _$ActivityDetailFromJson(
   compareToLast: json['compareToLast'] == null
       ? null
       : ActivityCompare.fromJson(json['compareToLast'] as Map<String, dynamic>),
-  vo2Max: (json['vo2Max'] as num?)?.toDouble(),
-  elevationGainM: (json['elevationGainM'] as num?)?.toInt(),
-  workSec: (json['workSec'] as num?)?.toInt(),
-  restSec: (json['restSec'] as num?)?.toInt(),
-  breathRpm: (json['breathRpm'] as num?)?.toDouble(),
-  mindfulWeek: json['mindfulWeek'] == null
-      ? null
-      : ActivityMindfulWeek.fromJson(
-          json['mindfulWeek'] as Map<String, dynamic>,
-        ),
-  avgRestSec: (json['avgRestSec'] as num?)?.toInt(),
-  avgRestDropBpm: (json['avgRestDropBpm'] as num?)?.toInt(),
-  trainingEffectLabel: json['trainingEffectLabel'] as String?,
-  hrDropLabel: json['hrDropLabel'] as String?,
-  intensityLabel: json['intensityLabel'] as String?,
-  loadLabel: json['loadLabel'] as String?,
   caloriesEstimated: json['caloriesEstimated'] as bool?,
-  weekSessions: (json['weekSessions'] as num?)?.toInt(),
-  avgRestLabel: json['avgRestLabel'] as String?,
 );
 
 Map<String, dynamic> _$ActivityDetailToJson(ActivityDetail instance) =>
@@ -212,31 +123,25 @@ Map<String, dynamic> _$ActivityDetailToJson(ActivityDetail instance) =>
       'recoveryHours': instance.recoveryHours,
       'zones': instance.zones.map((e) => e.toJson()).toList(),
       'splits': instance.splits?.map((e) => e.toJson()).toList(),
-      'sets': instance.sets?.map((e) => e.toJson()).toList(),
-      'rounds': instance.rounds?.map((e) => e.toJson()).toList(),
       'source': instance.source,
       'steps': ?instance.steps,
       'loadUsual': ?instance.loadUsual,
       'hrDropBpm': ?instance.hrDropBpm,
       'compareToLast': ?instance.compareToLast?.toJson(),
-      'vo2Max': ?instance.vo2Max,
-      'elevationGainM': ?instance.elevationGainM,
-      'workSec': ?instance.workSec,
-      'restSec': ?instance.restSec,
-      'breathRpm': ?instance.breathRpm,
-      'mindfulWeek': ?instance.mindfulWeek?.toJson(),
-      'avgRestSec': ?instance.avgRestSec,
-      'avgRestDropBpm': ?instance.avgRestDropBpm,
-      'trainingEffectLabel': ?instance.trainingEffectLabel,
-      'hrDropLabel': ?instance.hrDropLabel,
-      'intensityLabel': ?instance.intensityLabel,
-      'loadLabel': ?instance.loadLabel,
       'caloriesEstimated': ?instance.caloriesEstimated,
-      'weekSessions': ?instance.weekSessions,
-      'avgRestLabel': ?instance.avgRestLabel,
     };
+
+Value? _$JsonConverterFromJson<Json, Value>(
+  Object? json,
+  Value? Function(Json json) fromJson,
+) => json == null ? null : fromJson(json as Json);
 
 const _$ActivityKindEnumMap = {
   ActivityKind.workout: 'workout',
   ActivityKind.auto: 'auto',
 };
+
+Json? _$JsonConverterToJson<Json, Value>(
+  Value? value,
+  Json? Function(Value value) toJson,
+) => value == null ? null : toJson(value);

@@ -169,9 +169,6 @@ class StrapWearController extends GetxController {
   /// The injected clock, for the view's day grid.
   DateTime get nowForView => _now();
 
-  /// When the strap last reported worn, on the away frame.
-  DateTime? get lastSeenAt => lastSyncAt.value;
-
   WearSegmentsDay? get _shownDay => offline ? savedToday.value : today.value;
 
   /// Worn minutes today, from the saved copy when offline; null when the day
@@ -594,10 +591,6 @@ class StrapWearController extends GetxController {
     final minute = int.tryParse(parts[1]) ?? 0;
     return hour * 60 + minute;
   }
-
-  /// The worn minutes for the day at [dayKey]; null when unknown.
-  int? wornMinFor(String dayKey) =>
-      (week[dayKey] ?? savedWeek[dayKey])?.wornMin;
 
   /// The week dot for the day at [dayKey]: good at a full day (the served
   /// threshold, else today's [scoringFloorMin]), fair when the server does not

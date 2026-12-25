@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/data/models/activity_metric.dart';
 import 'package:heliolytics/data/models/sport.dart';
+import 'package:heliolytics/data/models/workout_setup.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/modules/workouts/controllers/ready_controller.dart';
@@ -32,8 +33,10 @@ class ReadyScreenFixture {
     ),
   );
 
-  factory ReadyScreenFixture.run() =>
-      ReadyScreenFixture._('run', ReadyHarness(activities: _runLast()));
+  factory ReadyScreenFixture.run({WorkoutSetup? setup}) => ReadyScreenFixture._(
+    'run',
+    ReadyHarness(activities: _runLast(), storedSetup: setup),
+  );
 
   factory ReadyScreenFixture.strapNotConnected() => ReadyScreenFixture._(
     'run',

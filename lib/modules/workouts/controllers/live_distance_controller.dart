@@ -5,18 +5,17 @@ import 'package:get/get.dart';
 import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
-import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/sport.dart';
 import 'package:heliolytics/data/models/workout_session.dart';
 import 'package:heliolytics/data/models/workout_setup.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
-import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/data/services/workouts/workout_location_permission.dart';
 import 'package:heliolytics/data/services/workouts/strap_release.dart';
 import 'package:heliolytics/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/data/services/workouts/workout_setup_storage.dart';
+import 'package:heliolytics/modules/workouts/views/route_location_prompt.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
 /// The Live · distance frames OpenPencil draws, highest priority first:
@@ -58,7 +57,6 @@ class LiveDistanceController extends GetxController {
     required BandSessionService band,
     required WorkoutSetupStorage setupStorage,
     required ConnectivityState connectivity,
-    required NotesService notes,
     DateTime Function()? now,
     Future<bool> Function()? locationAllowed,
     Future<bool> Function()? requestLocationPermission,
@@ -68,11 +66,10 @@ class LiveDistanceController extends GetxController {
        _band = band,
        _setupStorage = setupStorage,
        _connectivity = connectivity,
-       _notes = notes,
        _now = now ?? DateTime.now,
        _locationAllowed = locationAllowed ?? _defaultLocationAllowed,
        _requestLocationPermission =
-           requestLocationPermission ?? _defaultRequestLocationPermission,
+           requestLocationPermission ?? turnOnRouteLocation,
        _openSummary = openSummary ?? _defaultOpenSummary {
     setup = Rx<WorkoutSetup>(WorkoutSetup.defaultsFor(sport));
     live = Rx<LiveHrState>(_liveHr.state.value);
@@ -90,7 +87,6 @@ class LiveDistanceController extends GetxController {
   final BandSessionService _band;
   final WorkoutSetupStorage _setupStorage;
   final ConnectivityState _connectivity;
-  final NotesService _notes;
   final DateTime Function() _now;
   final Future<bool> Function() _locationAllowed;
   final Future<bool> Function() _requestLocationPermission;
@@ -108,7 +104,6 @@ class LiveDistanceController extends GetxController {
   late final String dayKey;
 
   final status = LoadStatus.loading.obs;
-  final dayNotes = Rxn<DayNotes>();
   final batteryPercent = RxnInt();
   final locationGranted = true.obs;
   final mapOpen = false.obs;
@@ -179,7 +174,7 @@ class LiveDistanceController extends GetxController {
   }
 
   /// Starts the recording and reads the strap battery, the location
-  /// permission, the profile's max heart rate and the day's notes.
+  /// permission and the profile's max heart rate.
   Future<void> load() async {
     status.value = LoadStatus.loading;
     setup.value = await _readSetup();
@@ -200,11 +195,7 @@ class LiveDistanceController extends GetxController {
       return;
     }
     unawaited(_recorder.push());
-    await Future.wait<void>([
-      _loadBattery(),
-      _loadLocationPermission(),
-      _loadNotes(),
-    ]);
+    await Future.wait<void>([_loadBattery(), _loadLocationPermission()]);
     status.value = LoadStatus.ready;
   }
 
@@ -226,30 +217,10 @@ class LiveDistanceController extends GetxController {
     return LiveDistanceState.recording;
   }
 
-  /// The hand-note slot of the current frame, when the server computes it.
-  ///
-  /// Only the pace and still-heart-rate lines depend on the user's data. The
-  /// other OpenPencil notes are fixed for their frame and live in the view copy.
-  String? get noteSlot => switch (state) {
-    LiveDistanceState.recording => 'workouts.live-distance.00-recording',
-    LiveDistanceState.autoPaused =>
-      'workouts.live-distance.05-looks-like-you-stopped',
-    LiveDistanceState.paused ||
-    LiveDistanceState.locationOff ||
-    LiveDistanceState.findingGps ||
-    LiveDistanceState.gpsWeak ||
-    LiveDistanceState.offline ||
-    LiveDistanceState.notSaved ||
-    LiveDistanceState.mapView => null,
-  };
-
-  /// The server's hand note for the current frame, or null when it has none.
-  String? get note {
-    final slot = noteSlot;
-    return slot == null ? null : dayNotes.value?.text(slot);
-  }
-
   WorkoutSession? get session => _recorder.session;
+
+  /// The workout's pauses, which break the drawn route.
+  List<WorkoutPause> get pauses => session?.pauses ?? const <WorkoutPause>[];
 
   /// The route the phone has recorded, oldest point first.
   List<WorkoutTrackPoint> get track =>
@@ -305,11 +276,6 @@ class LiveDistanceController extends GetxController {
   /// measured plus the steps since.
   int? get distanceM => _recorder.distanceFor(steps: usesSteps);
 
-  double? get distanceKm {
-    final metres = distanceM;
-    return metres == null ? null : metres / 1000;
-  }
-
   bool get distanceApproximate => usesSteps;
 
   /// The pace the frame draws: steps while GPS is weak or absent.
@@ -343,12 +309,13 @@ class LiveDistanceController extends GetxController {
     return 0;
   }
 
-  /// The drop in heart rate since the pause started, when both readings exist.
+  /// The fall in heart rate since the pause started, negative for a rise; null
+  /// unless both readings exist.
   int? get pauseHrDropBpm {
     final before = _bpmBeforePause;
     final now = bpm;
     if (before == null || now == null) return null;
-    return (before - now).clamp(0, 999);
+    return before - now;
   }
 
   bool get offline => _connectivity.offline.value;
@@ -487,24 +454,9 @@ class LiveDistanceController extends GetxController {
     }
   }
 
-  Future<void> _loadNotes() async {
-    try {
-      dayNotes.value = await _notes.fetchDay(dayKey);
-    } catch (error) {
-      AppLogger.instance.log(
-        'Live workout notes failed',
-        tag: 'workouts',
-        error: error,
-      );
-    }
-  }
-
   static const PlatformWorkoutLocationPermission _locationPermission =
       PlatformWorkoutLocationPermission();
 
   static Future<bool> _defaultLocationAllowed() =>
       _locationPermission.isUsable();
-
-  static Future<bool> _defaultRequestLocationPermission() =>
-      _locationPermission.turnOn();
 }

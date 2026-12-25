@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/core/controllers/load_status.dart';
@@ -25,7 +26,7 @@ void main() {
 
   tearDown(resetGetx);
 
-  test('the overlaid state draws the count, the link and the note', () async {
+  test('the overlaid state draws the count and the link', () async {
     final controller = await _load(CompareFixture.overlaid());
 
     expect(controller.pageState, ComparePageState.overlaid);
@@ -35,10 +36,7 @@ void main() {
     expect(controller.range.value, CompareRange.month);
     expect(controller.sharedDays, 30);
     expect(controller.movedTogetherDays, 23);
-    expect(controller.movedTogetherShare, closeTo(23 / 30, 1e-9));
-    expect(controller.link, CompareLink.strong);
     expect(controller.hasOverlap, isTrue);
-    expect(controller.note, 'often move together');
     expect(controller.savedCopyClock, isNull);
   });
 
@@ -79,8 +77,6 @@ void main() {
 
     expect(controller.pageState, ComparePageState.overlaid);
     expect(controller.movedTogetherDays, isNull);
-    expect(controller.movedTogetherShare, isNull);
-    expect(controller.link, isNull);
   });
 
   test('the axis is one day per period day, oldest first', () async {
@@ -216,7 +212,6 @@ void main() {
       controller.openPicker(CompareSide.second);
       expect(controller.pickerOpen.value, isTrue);
       expect(controller.pageState, ComparePageState.overlaid);
-      expect(controller.note, 'often move together');
 
       controller.closePicker();
       expect(controller.pageState, ComparePageState.overlaid);
@@ -316,8 +311,6 @@ void main() {
       expect(controller.metricB.value, 'recoveryTime');
       expect(controller.movedTogetherDays, 9);
       expect(controller.sharedDays, 30);
-      expect(controller.link, CompareLink.some);
-      expect(controller.note, 'sometimes together');
       final noWorkoutDays = controller.days.where(
         (day) => day.b == null && day.state == CompareDayState.mixed,
       );
@@ -382,6 +375,15 @@ void main() {
     ).called(1);
   });
 
+  test('the share needs a week of shared days', () async {
+    final few = await _load(CompareFixture.overlaid(sharedDays: 6));
+    expect(few.movedTogetherShare, isNull);
+    Get.reset();
+
+    final week = await _load(CompareFixture.overlaid(sharedDays: 7));
+    expect(week.movedTogetherShare, isNotNull);
+  });
+
   test('no shared day draws the no-overlap state', () async {
     final controller = await _load(CompareFixture.noOverlap());
 
@@ -390,9 +392,6 @@ void main() {
     expect(controller.hasOverlap, isFalse);
     expect(controller.sharedDays, 0);
     expect(controller.movedTogetherDays, isNull);
-    expect(controller.movedTogetherShare, isNull);
-    expect(controller.link, isNull);
-    expect(controller.note, 'VO2 needs a workout');
   });
 
   test('a failed request draws the notice', () async {
@@ -400,7 +399,6 @@ void main() {
 
     expect(controller.pageState, ComparePageState.failed);
     expect(controller.status.value, LoadStatus.failed);
-    expect(controller.note, isNull);
   });
 
   test('a pending request keeps the loading state', () async {
@@ -416,15 +414,7 @@ void main() {
     expect(controller.pageState, ComparePageState.offline);
     expect(controller.movedTogetherDays, 22);
     expect(controller.sharedDays, 29);
-    expect(controller.note, isNull);
     expect(controller.savedCopyClock, '09:40');
-  });
-
-  test('a failed note read leaves the note empty', () async {
-    final controller = await _load(CompareFixture.notesFail());
-
-    expect(controller.pageState, ComparePageState.overlaid);
-    expect(controller.note, isNull);
   });
 
   test('a failed day read leaves the day-metric previews empty', () async {
@@ -455,18 +445,8 @@ void main() {
     expect(controller.axisDays, hasLength(30));
     expect(controller.axisDays.first, '2026-11-12');
     expect(controller.axisDays.last, '2026-12-11');
-    verify(() => fixture.notes.fetchDay('2026-12-11')).called(2);
     verify(() => fixture.daily.fetchDay('2026-12-11')).called(2);
     verify(() => fixture.health.fetchRegularity('2026-12-11')).called(2);
-  });
-
-  test('energy stays a link while its picker row is gone', () async {
-    expect(CompareController.pickerIds, isNot(contains('energy')));
-    expect(CompareController.supportedIds, contains('energy'));
-    final controller = await _load(CompareFixture.overlaid(metricA: 'energy'));
-
-    expect(controller.metricA.value, 'energy');
-    expect(controller.metricB.value, 'sleepScore');
   });
 
   test('an unknown first metric falls back to the default', () async {
@@ -651,7 +631,6 @@ void main() {
         metrics: ['hrv', 'sleepScore'],
         sharedDays: 365,
         movedTogetherDays: 210,
-        link: CompareLink.some,
       ),
     );
 
@@ -663,7 +642,6 @@ void main() {
 
     expect(controller.range.value, CompareRange.year);
     expect(controller.compare.value?.range, 'year');
-    expect(controller.link, CompareLink.some);
     expect(controller.pageState, ComparePageState.overlaid);
   });
 
@@ -690,7 +668,6 @@ void main() {
         metrics: ['hrv', 'regularity'],
         sharedDays: 30,
         movedTogetherDays: 12,
-        link: CompareLink.some,
       ),
     );
 
@@ -727,7 +704,6 @@ void main() {
         metrics: ['steps', 'sleepScore'],
         sharedDays: 30,
         movedTogetherDays: 3,
-        link: CompareLink.weak,
       ),
     );
     await stalePick;
@@ -736,7 +712,6 @@ void main() {
     expect(controller.metricB.value, 'steps');
     expect(controller.compare.value?.metrics, ['sleepScore', 'steps']);
     expect(controller.movedTogetherDays, 23);
-    expect(controller.link, CompareLink.strong);
     expect(controller.pageState, ComparePageState.overlaid);
   });
 
@@ -763,7 +738,6 @@ void main() {
         metrics: ['hrv', 'sleepScore'],
         sharedDays: 365,
         movedTogetherDays: 210,
-        link: CompareLink.some,
       ),
     );
 

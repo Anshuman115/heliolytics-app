@@ -17,10 +17,6 @@ class DayBundle {
   @JsonKey(defaultValue: <ActivityMetric>[])
   final List<ActivityMetric> activities;
 
-  SleepSession? get mainSleep => sleep?.main;
-
-  List<SleepSession> get naps => sleep?.naps ?? const [];
-
   Map<String, dynamic> toJson() => _$DayBundleToJson(this);
 
   factory DayBundle.fromJson(Map<String, dynamic> json) =>

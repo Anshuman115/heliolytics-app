@@ -198,6 +198,10 @@ class FakeAlarmBand extends Fake
   final StreamController<void> push = StreamController<void>.broadcast();
   int leases = 0;
   Object? unavailable;
+  int holdsEnded = 0;
+
+  @override
+  void endOwnerHold() => holdsEnded++;
 
   /// The job that holds the strap until [free] is called.
   BandSessionOp? heldBy;

@@ -4,10 +4,9 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
-import 'package:heliolytics/data/models/strap_actions_background.dart';
 import 'package:heliolytics/data/services/phone/phone_settings_service.dart';
 import 'package:heliolytics/data/services/storage/setup_state_service.dart';
-import 'package:heliolytics/data/services/strap/actions/strap_actions_background_service.dart';
+import 'package:heliolytics/data/services/strap/actions/strap_background_link_service.dart';
 import 'package:heliolytics/data/services/strap/actions/strap_restart_service.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
@@ -41,16 +40,14 @@ enum StrapActionsNotice {
 /// The Strap actions controller: disconnect, restart, forget, the background
 /// link and an on-demand connect.
 ///
-/// The link and the saved strap details come from the services in main.dart.
-/// The background link comes from the `strap-actions-background` capability
-/// until the phone has a real source, and is read only while it is shown.
-/// [restart] writes General key `0x2D` once, through the restart service,
-/// then waits for a new session.
+/// The link, the saved strap details and the background link come from the
+/// services in main.dart. [restart] writes General key `0x2D` once, through
+/// the restart service, then waits for a new session.
 class StrapActionsController extends GetxController {
   StrapActionsController({
     required BandSessionService band,
     required AuthKeyStorage auth,
-    required StrapActionsBackgroundService background,
+    required StrapBackgroundLinkService backgroundLink,
     required StrapRestartService restartService,
     required PhoneSettingsService phone,
     required SetupStateService setupState,
@@ -60,7 +57,7 @@ class StrapActionsController extends GetxController {
     Duration reconnectDelay = const Duration(seconds: 10),
   }) : _band = band,
        _auth = auth,
-       _background = background,
+       _backgroundLink = backgroundLink,
        _restartService = restartService,
        _phone = phone,
        _setupState = setupState,
@@ -71,7 +68,7 @@ class StrapActionsController extends GetxController {
 
   final BandSessionService _band;
   final AuthKeyStorage _auth;
-  final StrapActionsBackgroundService _background;
+  final StrapBackgroundLinkService _backgroundLink;
   final StrapRestartService _restartService;
   final PhoneSettingsService _phone;
   final SetupStateService _setupState;
@@ -96,10 +93,6 @@ class StrapActionsController extends GetxController {
 
   /// The last read state of the page data.
   final Rx<LoadStatus> status = Rx(LoadStatus.loading);
-
-  /// The background link setting and the reconnect count; null before the
-  /// first read.
-  final Rxn<StrapActionsBackground> background = Rxn<StrapActionsBackground>();
 
   /// The saved strap label, `HELIO ..A3F2`.
   final RxString strapLabel = ''.obs;
@@ -158,9 +151,6 @@ class StrapActionsController extends GetxController {
   /// The last battery reading on screen, live while the link has one.
   int? get batteryPercent => _band.batteryStatus.value?.level ?? battery.value;
 
-  /// True while the strap is charging.
-  bool get charging => _band.batteryStatus.value?.isCharging ?? false;
-
   /// How long ago the last sync finished.
   Duration? get sinceLastSync {
     final at = lastSyncAt.value;
@@ -181,17 +171,18 @@ class StrapActionsController extends GetxController {
   /// True once the link attempt has spent its first try and is retrying.
   bool get retrying => _band.connectPhase.value == BandConnectPhase.retrying;
 
-  /// Whether the page offers the background link. It stays off until the real
-  /// link lands (WP-24); the service and its frames are kept for then. Tests
-  /// turn it on to exercise those frames.
-  static bool backgroundLinkShown = false;
+  /// The background link as the OS holds it; null before the first read.
+  BackgroundLinkState? get backgroundLink => _backgroundLink.state.value;
 
   /// True when the phone cannot keep the background link.
   bool get backgroundUnsupported =>
-      backgroundLinkShown && background.value?.supported == false;
+      backgroundLink == BackgroundLinkState.unavailable;
 
   /// True when the background link is on.
-  bool get backgroundLinked => background.value?.linked ?? false;
+  bool get backgroundLinked => backgroundLink == BackgroundLinkState.linked;
+
+  /// True when the user turned the system prompt down.
+  bool get backgroundDeclined => backgroundLink == BackgroundLinkState.declined;
 
   /// The page state to show. Priority: the restart frames, then the reconnect
   /// attempt, then the background frames, then the not-connected banner, then
@@ -205,7 +196,7 @@ class StrapActionsController extends GetxController {
       return StrapActionsPageState.backgroundUnsupported;
     }
     if (!strapConnected) return StrapActionsPageState.strapNotConnected;
-    if (backgroundLinkShown && background.value != null && !backgroundLinked) {
+    if (backgroundLink == BackgroundLinkState.notLinked || backgroundDeclined) {
       return StrapActionsPageState.backgroundConnection;
     }
     return StrapActionsPageState.manage;
@@ -230,8 +221,8 @@ class StrapActionsController extends GetxController {
     ]);
   }
 
-  /// Reads the strap label, battery, last sync, the shown background link and
-  /// link state. A reply from an older load never replaces a newer one.
+  /// Reads the strap label, battery, last sync, the background link and link
+  /// state. A reply from an older load never replaces a newer one.
   Future<void> load() {
     final generation = ++_generation;
     status.value = LoadStatus.loading;
@@ -245,13 +236,9 @@ class StrapActionsController extends GetxController {
 
   Future<void> _load(int generation) async {
     try {
-      final (identity, backgroundValue, _) = await (
+      final (identity, _, _) = await (
         _readIdentity(),
-        // Only sample data fills the background link, so a build that hides it
-        // never reads it.
-        backgroundLinkShown
-            ? _background.fetch()
-            : Future<StrapActionsBackground?>.value(),
+        _backgroundLink.refresh(),
         // The page's first build creates this controller; the probe takes the
         // strap lease, which rebuilds watchers, so it starts after the build.
         Future.microtask(_probeRestart),
@@ -261,7 +248,6 @@ class StrapActionsController extends GetxController {
       strapLabel.value = identity.label;
       battery.value = identity.battery;
       lastSyncAt.value = identity.lastSyncAt;
-      background.value = backgroundValue;
       status.value = LoadStatus.ready;
     } catch (error) {
       if (generation != _generation) return;
@@ -497,8 +483,9 @@ class StrapActionsController extends GetxController {
     }
   }
 
-  /// Turns the background link on or off. A second tap while one runs returns
-  /// the open call. A failure keeps the old value and sets [linkFailed].
+  /// Turns the background link on or off; on shows the system prompt. A second
+  /// tap while one runs returns the open call. A declined prompt shows as
+  /// [backgroundDeclined]; a failure sets [StrapActionsNotice.linkFailed].
   Future<void> setBackgroundLinked(bool on) {
     final open = _backgroundInFlight;
     if (open != null) return open;
@@ -513,8 +500,19 @@ class StrapActionsController extends GetxController {
   Future<void> _setBackgroundLinked(bool on) async {
     notice.value = null;
     try {
-      background.value = await _background.setLinked(on);
-    } catch (_) {
+      if (!on) return await _backgroundLink.unlink();
+      switch (await _backgroundLink.link()) {
+        case BackgroundLinkOutcome.linked || BackgroundLinkOutcome.declined:
+          break;
+        case BackgroundLinkOutcome.notFound || BackgroundLinkOutcome.failed:
+          notice.value = StrapActionsNotice.linkFailed;
+      }
+    } catch (error) {
+      AppLogger.instance.log(
+        'Background link change failed',
+        tag: _logTag,
+        error: error,
+      );
       notice.value = StrapActionsNotice.linkFailed;
     }
   }

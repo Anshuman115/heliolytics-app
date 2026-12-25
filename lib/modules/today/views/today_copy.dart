@@ -28,7 +28,6 @@ abstract final class TodayCopy {
   static const String allHidden = 'All hidden';
   static const String onlyRecoveryShows = 'Only Recovery shows.';
   static const String showCards = 'Show cards';
-  static const String justTheNumber = 'just the number';
   static const String add = 'Add';
   static const String retryAction = 'Retry';
   static const String sync = 'Sync';
@@ -41,7 +40,7 @@ abstract final class TodayCopy {
   static const String sleepNotYet = 'Not yet';
   static const String sleepAfterWake = 'Shows after you wake';
   static const String noActivities = 'No activities';
-  static const String autoDetectOn = 'Auto-detect is on';
+  static String autoDetect(bool on) => 'Auto-detect is ${on ? 'on' : 'off'}';
   static const String stale = 'Stale';
   static const String staleNote = 'stale';
   static const String couldNotLoadBody = "Couldn't load body";
@@ -85,9 +84,7 @@ abstract final class TodayCopy {
   /// `1 page` or `12 pages`.
   static String pages(int count) => count == 1 ? '1 page' : '$count pages';
 
-  static const String trimp = 'TRIMP';
   static const String kcalSuffix = ' kcal';
-  static const String stepsSuffix = ' steps';
   static const String percentSuffix = '%';
   static const String dash = '\u2014';
   static const String separator = ' \u00b7 ';
@@ -98,13 +95,9 @@ abstract final class TodayCopy {
   static const String ellipsis = '\u2026';
 
   // The recovery card's other states.
-  static const String learning = 'Learning';
-  static const String learningNote = 'learning you';
-  static const String calibrating = 'Calibrating';
   static const String noScore = 'No score';
   static const String noScoreNote = 'no score';
   static const String noDataNote = 'no data';
-  static const String baseline = 'Baseline';
 
   // The page's own states.
   static const String offline = 'Offline';
@@ -123,17 +116,10 @@ abstract final class TodayCopy {
   static const String previewRecovery = 'Recovery';
   static const String previewBody = 'Body';
 
-  /// `3 of 14`: the learned nights of the baseline.
-  static String baselineOf(int learned, int total) => '$learned of $total';
-
-  /// `Baseline · 14 nights`.
-  static String baselineNightsLine(int nights) =>
-      '$baseline$separator$nights nights';
-
   /// `2 days`.
   static String days(int count) => count == 1 ? '1 day' : '$count days';
 
-  /// `3 signals`: the readings behind the score that carried a value.
+  /// `3 signals`: the score parts behind the score that carried a value.
   static String signals(int count) =>
       count == 1 ? '1 signal' : '$count signals';
 
@@ -173,10 +159,6 @@ abstract final class TodayCopy {
   static String kcal(int? value) => value == null
       ? '$dash$kcalSuffix'
       : '${formatStepCount(value)}$kcalSuffix';
-
-  static String steps(int? value) => value == null
-      ? '$dash$stepsSuffix'
-      : '${formatStepCount(value)}$stepsSuffix';
 
   static String percent(int? value) =>
       value == null ? ellipsis : '$value$percentSuffix';
@@ -323,7 +305,6 @@ abstract final class TodayCopy {
   static const String gotIt = 'Got it';
   static const String stepsChip = 'Steps';
   static const String caloriesChip = 'Calories';
-  static const String energyChip = 'Energy';
   static const String chargingLabel = 'charging';
   static const String offLabel = 'off';
 
@@ -375,13 +356,6 @@ abstract final class TodayCopy {
     if (ago.inHours < 24) return '${ago.inHours}h ago';
     return '${ago.inDays}d ago';
   }
-
-  /// The recovery card's line under the last dots.
-  static String usualStanding(String? verdictLabel) => switch (verdictLabel) {
-    'Push' => 'Above your usual',
-    'Rest' => 'Below your usual',
-    _ => 'Near your usual',
-  };
 
   /// `Charging 80%`.
   static String chargingPercent(int? percent) =>

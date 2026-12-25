@@ -3,9 +3,12 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/services/strap/live_hr/live_hr_service.dart';
+import 'package:heliolytics/modules/body/controllers/body_controller.dart';
 import 'package:heliolytics/modules/body/views/body_view.dart';
 
 import '../../../core/support/component_harness.dart';
@@ -148,6 +151,18 @@ void main() {
     expect(find.text('4 off'), findsOneWidget);
     expect(find.text('high'), findsNWidgets(3));
     expect(find.text('low'), findsOneWidget);
+  });
+
+  testWidgets('a note that answers after the day still shows', (tester) async {
+    await _pump(tester, BodyFixture()..outOfRange()..notesFail());
+
+    Get.find<BodyController>().dayNotes.value = const DayNotes(
+      dayKey: '2026-11-30',
+      notes: {BodyController.noteSlot: 'two off'},
+    );
+    await tester.pump();
+
+    expect(find.text('two off'), findsOneWidget);
   });
 
   testWidgets('a missing server note leaves the hero note out', (

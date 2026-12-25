@@ -371,7 +371,6 @@ void main() {
     fixture.weekError = StateError('cloud');
     await controller.load();
     expect(controller.status.value, LoadStatus.ready);
-    expect(controller.wornMinFor('2026-12-05'), 1300);
     expect(controller.state, StrapWearPageState.onWrist);
   });
 
@@ -382,12 +381,12 @@ void main() {
     fixture.weekCompleter = null;
     final newer = controller.load();
     await newer;
-    expect(controller.wornMinFor('2026-12-05'), 1300);
+    expect(controller.dayKindFor('2026-12-05'), WearDayKind.good);
     first.complete(
       WearSegmentsRange(days: [wearDay('2026-12-05', wornMin: 100)]),
     );
     await controller.loaded;
-    expect(controller.wornMinFor('2026-12-05'), 1300);
+    expect(controller.dayKindFor('2026-12-05'), WearDayKind.good);
   });
 
   test('week dots use the served threshold for a full day', () async {
@@ -409,13 +408,6 @@ void main() {
     expect(controller.dayKindFor('2026-12-09'), WearDayKind.low);
     expect(controller.dayKindFor('2026-12-10'), WearDayKind.low);
     expect(controller.dayKindFor('2026-12-01'), WearDayKind.empty);
-  });
-
-  test('week worn minutes come from the fetched week', () async {
-    final controller = StrapWearFixture().put();
-    await controller.loaded;
-    expect(controller.wornMinFor('2026-12-07'), 900);
-    expect(controller.wornMinFor('2026-12-05'), 1300);
   });
 
   test('worn since yesterday 22:10 through now reads 22:10', () async {

@@ -3,17 +3,14 @@ import 'dart:async';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
-import 'package:heliolytics/data/models/active_minutes_day.dart';
 import 'package:heliolytics/data/models/all_metrics_day.dart';
 import 'package:heliolytics/data/models/breathing_day.dart';
 import 'package:heliolytics/data/models/day_metric.dart';
-import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/distance_day.dart';
-import 'package:heliolytics/data/models/energy.dart';
 import 'package:heliolytics/data/models/floors_day.dart';
-import 'package:heliolytics/data/models/heart_points_day.dart';
 import 'package:heliolytics/data/models/hr_detail.dart';
 import 'package:heliolytics/data/models/on_your_feet_day.dart';
+import 'package:heliolytics/data/models/readiness_components.dart';
 import 'package:heliolytics/data/models/recovery_time.dart';
 import 'package:heliolytics/data/models/regularity_day.dart';
 import 'package:heliolytics/data/models/vo2_max_day.dart';
@@ -21,7 +18,6 @@ import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/health/all_metrics_service.dart';
 import 'package:heliolytics/data/services/health/metric_series_service.dart';
-import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/modules/all_metrics/controllers/all_metrics_controller.dart';
 
@@ -30,8 +26,6 @@ const String allMetricsDayKey = '2026-11-30';
 class MockAllMetricsService extends Mock implements AllMetricsService {}
 
 class MockMetricSeries extends Mock implements MetricSeriesService {}
-
-class MockAllMetricsNotes extends Mock implements NotesService {}
 
 class MockAllMetricsAuth extends Mock implements AuthKeyStorage {}
 
@@ -52,8 +46,8 @@ AllMetricsDay openPencilAllMetricsDay() => const AllMetricsDay(
     dayCaloriesKcal: 2480,
     trainingLoad: 12.4,
     readiness: 78,
+    readinessBand: ReadinessBand.good,
   ),
-  energy: EnergyDay(dayKey: allMetricsDayKey, now: 64),
   recoveryTime: RecoveryTime(
     dayKey: allMetricsDayKey,
     hoursLeft: 9,
@@ -61,12 +55,6 @@ AllMetricsDay openPencilAllMetricsDay() => const AllMetricsDay(
   vo2Max: Vo2MaxDay(dayKey: allMetricsDayKey, value: 46),
   regularity: RegularityDay(dayKey: allMetricsDayKey, index: 82),
   breathing: BreathingDay(dayKey: allMetricsDayKey, perHour: 3),
-  heartPoints: HeartPointsDay(dayKey: allMetricsDayKey, points: 38),
-  activeMinutes: ActiveMinutesDay(
-    dayKey: allMetricsDayKey,
-    moderate: 38,
-    vigorous: 8,
-  ),
   distance: DistanceDay(dayKey: allMetricsDayKey, totalM: 8400),
   floors: FloorsDay(dayKey: allMetricsDayKey, total: 12),
   onYourFeet: OnYourFeetDay(
@@ -81,18 +69,15 @@ class AllMetricsFixture {
 
   AllMetricsDay? day = openPencilAllMetricsDay();
   HrDetail hr = const HrDetail(latest: HrReading(bpm: 68));
-  DayNotes? notes = const DayNotes(dayKey: allMetricsDayKey);
   DateTime? savedAt;
   bool offline = false;
   bool pending = false;
   bool failing = false;
-  bool notesFail = false;
   String initialQuery = '';
   bool collapsedAll = false;
 
   final MockAllMetricsService service = MockAllMetricsService();
   final MockMetricSeries series = MockMetricSeries();
-  final MockAllMetricsNotes notesService = MockAllMetricsNotes();
   final MockAllMetricsAuth auth = MockAllMetricsAuth();
   final ConnectivityState connectivity = ConnectivityState();
 
@@ -119,15 +104,6 @@ class AllMetricsFixture {
       }
       return hr;
     });
-    when(() => notesService.fetchDay(any())).thenAnswer((_) async {
-      if (notesFail) {
-        throw const ApiException(
-          type: ApiFailureType.serverError,
-          path: '/api/notes',
-        );
-      }
-      return notes ?? const DayNotes(dayKey: allMetricsDayKey);
-    });
     when(() => auth.readLastFetchAt()).thenAnswer((_) async => savedAt);
     connectivity.offline.value = offline;
 
@@ -135,7 +111,6 @@ class AllMetricsFixture {
       dayKey: allMetricsDayKey,
       service: service,
       series: series,
-      notes: notesService,
       auth: auth,
       connectivity: connectivity,
     );

@@ -29,7 +29,6 @@ CompareSeries _$CompareSeriesFromJson(Map<String, dynamic> json) =>
           .toList(),
       sharedDays: (json['sharedDays'] as num).toInt(),
       movedTogetherDays: (json['movedTogetherDays'] as num?)?.toInt(),
-      link: const _CompareLinkConverter().fromJson(json['link']),
       series:
           (json['series'] as List<dynamic>?)
               ?.map((e) => CompareDay.fromJson(e as Map<String, dynamic>))
@@ -43,6 +42,5 @@ Map<String, dynamic> _$CompareSeriesToJson(CompareSeries instance) =>
       'metrics': instance.metrics,
       'sharedDays': instance.sharedDays,
       'movedTogetherDays': ?instance.movedTogetherDays,
-      'link': ?const _CompareLinkConverter().toJson(instance.link),
       'series': instance.series.map((e) => e.toJson()).toList(),
     };

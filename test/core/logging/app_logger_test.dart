@@ -25,7 +25,6 @@ void main() {
   test('HTTP logs never hold bodies, auth headers or error bodies', () async {
     final dir = await Directory.systemTemp.createTemp('helio_log_http');
     addTearDown(() => dir.delete(recursive: true));
-    File('${dir.path}/$logFormatMarkerName').writeAsStringSync('2');
     final store = LogFileStore(directory: dir);
     final talker = Talker(
       settings: TalkerSettings(enabled: true, useConsoleLogs: false),
@@ -41,12 +40,12 @@ void main() {
     );
 
     adapter.onPut(
-      '$_baseUrl/api/imports',
+      '$_baseUrl/api/ingest',
       (server) => server.reply(200, '{}'),
       data: Matchers.any,
     );
     await dio.put(
-      '$_baseUrl/api/imports',
+      '$_baseUrl/api/ingest',
       data: Uint8List.fromList([0x48, 0x4C, 0x5F, 0x53, 0x45, 0x4E, 0x54]),
       options: Options(
         headers: {
@@ -57,12 +56,12 @@ void main() {
     );
 
     adapter.onPost(
-      '$_baseUrl/api/exports',
+      '$_baseUrl/api/workouts',
       (server) => server.reply(202, {'ok': true}),
       data: Matchers.any,
     );
     await dio.post(
-      '$_baseUrl/api/exports',
+      '$_baseUrl/api/workouts',
       data: {'note': 'SENTINEL_BODY'},
       options: Options(headers: {'X-Heliolytics-Auth': 'SENTINEL_AUTH'}),
     );
@@ -118,33 +117,6 @@ void main() {
     expect(capped.substring(0, persistedLogMessageMaxChars), 'a' * 2000);
     expect(persistedLogMessage('short'), 'short');
   });
-
-  test(
-    'first use deletes only old app log files and writes the marker',
-    () async {
-      final dir = await Directory.systemTemp.createTemp('helio_log_purge');
-      addTearDown(() => dir.delete(recursive: true));
-      final first = File('${dir.path}/app-0.jsonl')
-        ..writeAsStringSync('{"message":"old"}');
-      final last = File('${dir.path}/app-4.jsonl')
-        ..writeAsStringSync('{"message":"old"}');
-      final keep = File('${dir.path}/notes.txt')..writeAsStringSync('keep');
-      final foreign = File('${dir.path}/app-other.txt')
-        ..writeAsStringSync('keep');
-
-      final store = LogFileStore(directory: dir);
-
-      expect(await store.readAllLines(), isEmpty);
-      expect(first.existsSync(), isFalse);
-      expect(last.existsSync(), isFalse);
-      expect(keep.existsSync(), isTrue);
-      expect(foreign.existsSync(), isTrue);
-      expect(File('${dir.path}/$logFormatMarkerName').existsSync(), isTrue);
-
-      await store.append('{"message":"new"}');
-      expect(await store.readAllLines(), ['{"message":"new"}']);
-    },
-  );
 
   test('opening a logger does not replay disk into Talker', () async {
     final dir = await _logDir();
@@ -316,7 +288,6 @@ Future<Directory> _logDir() async {
   addTearDown(() async {
     if (await dir.exists()) await dir.delete(recursive: true);
   });
-  File('${dir.path}/$logFormatMarkerName').writeAsStringSync('2');
   return dir;
 }
 

@@ -8,7 +8,8 @@ import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
-import 'package:heliolytics/core/widgets/td_icons.dart';
+import 'package:heliolytics/core/widgets/strap_parts_card.dart';
+import 'package:heliolytics/core/widgets/strap_parts_copy.dart';
 import 'package:heliolytics/data/models/readiness_components.dart';
 import 'package:heliolytics/data/models/trend_summaries.dart';
 import 'package:heliolytics/modules/trends/controllers/trends_controller.dart';
@@ -57,9 +58,10 @@ class RecoveryTrendView extends StatelessWidget {
       spacing: TdSize.sp10,
       children: [
         _dayHero(context, day),
-        if (day.readiness != null)
+        if (day.readiness != null && controller.isToday)
           const TdHandNote('you today', size: TdHandNoteSize.h3),
-        _contributors(context),
+        if (day.strapReadiness case final strap?)
+          StrapPartsCard(readiness: strap),
         _baseline(context, day),
         if (status != null) _status(context, status),
       ],
@@ -143,41 +145,42 @@ class RecoveryTrendView extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             _caption(context, _averageCaption(period)),
-            Container(
-              height: TdSize.sp24 + TdSize.sp1,
-              padding: const EdgeInsets.symmetric(
-                vertical: TdSize.sp5,
-                horizontal: TdSize.sp9,
-              ),
-              decoration: BoxDecoration(
-                color: td.ink,
-                borderRadius: BorderRadius.circular(TdSize.rPill),
-              ),
-              child: Row(
-                spacing: TdSize.sp4,
-                children: [
-                  Text(
-                    'TODAY',
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsTiny,
-                      fontWeight: TdWeight.fwRegular,
-                      color: td.mut,
-                      letterSpacing: 1,
+            if (controller.isToday)
+              Container(
+                height: TdSize.sp24 + TdSize.sp1,
+                padding: const EdgeInsets.symmetric(
+                  vertical: TdSize.sp5,
+                  horizontal: TdSize.sp9,
+                ),
+                decoration: BoxDecoration(
+                  color: td.ink,
+                  borderRadius: BorderRadius.circular(TdSize.rPill),
+                ),
+                child: Row(
+                  spacing: TdSize.sp4,
+                  children: [
+                    Text(
+                      'TODAY',
+                      style: TextStyle(
+                        fontFamily: TdFont.fontSans,
+                        fontSize: TdSize.fsTiny,
+                        fontWeight: TdWeight.fwRegular,
+                        color: td.mut,
+                        letterSpacing: 1,
+                      ),
                     ),
-                  ),
-                  Text(
-                    controller.recoveryTodayValueText,
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsSm,
-                      fontWeight: TdWeight.fwBold,
-                      color: td.card,
+                    Text(
+                      controller.recoveryTodayValueText,
+                      style: TextStyle(
+                        fontFamily: TdFont.fontSans,
+                        fontSize: TdSize.fsSm,
+                        fontWeight: TdWeight.fwBold,
+                        color: td.card,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
           ],
         ),
         Row(
@@ -207,101 +210,6 @@ class RecoveryTrendView extends StatelessWidget {
           ],
         ),
       ],
-    );
-  }
-
-  Widget _contributors(BuildContext context) {
-    return TdCard(
-      padding: const EdgeInsets.symmetric(
-        vertical: TdSize.sp12,
-        horizontal: TdSize.sp20,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _caption(context, 'CONTRIBUTORS'),
-          _contributorRow(
-            context,
-            icon: TdIcons.heartPulse,
-            label: 'HRV',
-            value: _withUnit(controller.hrvValueText, 'ms'),
-            delta: controller.hrvDeltaText,
-          ),
-          _contributorRow(
-            context,
-            icon: TdIcons.heart,
-            label: 'Resting HR',
-            value: _withUnit(controller.restingHrValueText, 'bpm'),
-            delta: controller.restingHrDeltaText,
-          ),
-          _contributorRow(
-            context,
-            icon: TdIcons.wind,
-            label: 'Breath',
-            value: _withUnit(controller.breathValueText, 'rpm'),
-            delta: controller.breathDeltaText,
-          ),
-          _contributorRow(
-            context,
-            icon: TdIcons.moon,
-            label: 'Sleep',
-            value: _withUnit(controller.sleepValueText, '%', space: false),
-            delta: controller.sleepDeltaText,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _contributorRow(
-    BuildContext context, {
-    required IconData icon,
-    required String label,
-    required String value,
-    required String delta,
-  }) {
-    final td = context.td;
-    return SizedBox(
-      height: TdSize.sp32 + TdSize.sp1,
-      child: Row(
-        spacing: TdSize.sp9,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Icon(icon, size: TdSize.sp15, color: td.acx),
-          Text(
-            label,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsSm,
-              fontWeight: TdWeight.fwRegular,
-              color: td.mut,
-            ),
-          ),
-          const Spacer(),
-          Text(
-            value,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsLabel,
-              fontWeight: TdWeight.fwBold,
-              color: td.ink,
-            ),
-          ),
-          SizedBox(
-            width: TdSize.sp40 + TdSize.sp4,
-            child: Text(
-              delta,
-              textAlign: TextAlign.right,
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsCaption,
-                fontWeight: TdWeight.fwBold,
-                color: td.acx,
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -357,13 +265,15 @@ class RecoveryTrendView extends StatelessWidget {
           height: TdSize.sp8,
           decoration: BoxDecoration(shape: BoxShape.circle, color: td.dg),
         ),
-        Text(
-          text,
-          style: TextStyle(
-            fontFamily: TdFont.fontSans,
-            fontSize: TdSize.fsCaption,
-            fontWeight: TdWeight.fwRegular,
-            color: td.mut,
+        Expanded(
+          child: Text(
+            text,
+            style: TextStyle(
+              fontFamily: TdFont.fontSans,
+              fontSize: TdSize.fsCaption,
+              fontWeight: TdWeight.fwRegular,
+              color: td.mut,
+            ),
           ),
         ),
       ],
@@ -527,24 +437,13 @@ class RecoveryTrendView extends StatelessWidget {
     ReadinessStatus.scored => [
       day.nightsScored == null
           ? 'Scored'
-          : 'Scored over ${day.nightsScored} nights',
-      _flagsText(day.flags),
+          : TrendsCopy.nightsScored(day.nightsScored!),
+      for (final part in day.strapReadiness?.holdingBack ?? const <String>[])
+        ?StrapPartsCopy.holdingBack(part),
     ].join(' · '),
-    ReadinessStatus.calibrating =>
-      'Calibrating · ${day.baselineNights} of 14 nights',
-    ReadinessStatus.noBaseline => 'No usable HRV baseline yet',
-    ReadinessStatus.noData => 'No overnight HRV data',
+    ReadinessStatus.noData => TrendsCopy.noStrapScore,
     null => null,
   };
-
-  String _flagsText(List<String> flags) {
-    final mapped = <String>[];
-    for (final flag in flags) {
-      final text = TrendsCopy.readinessFlagText(flag);
-      if (text != null) mapped.add(text);
-    }
-    return mapped.isEmpty ? 'no flags' : mapped.join(', ');
-  }
 
   String _baselineAverageText() {
     final value = controller.recoveryBaselineText;
@@ -553,11 +452,9 @@ class RecoveryTrendView extends StatelessWidget {
 
   String _baselineTodayText() {
     final value = controller.recoveryValueText;
-    return value == '—' ? value : '$value today';
+    if (value == '—') return value;
+    return controller.isToday ? '$value today' : '$value this day';
   }
-
-  String _withUnit(String value, String unit, {bool space = true}) =>
-      value == '—' ? value : '$value${space ? ' ' : ''}$unit';
 
   double _chartHeight(TrendPeriod period) => switch (period) {
     TrendPeriod.day => _weekChartHeight,

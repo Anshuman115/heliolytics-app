@@ -342,13 +342,13 @@ void main() {
       'event recorded',
     );
     expect(
-      safeLogSummary(record('[backup] hrv=52')),
-      '[backup] event recorded',
+      safeLogSummary(record('[cache] hrv=52')),
+      '[cache] event recorded',
     );
     expect(
       safeLogSummary(
         record(
-          '[log] | 9:30:00 | [sync] sync run=1 phase=idle '
+          '[sync] sync run=1 phase=idle '
           'event=run_end outcome=accepted',
         ),
       ),

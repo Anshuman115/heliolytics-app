@@ -5,15 +5,14 @@ import 'package:intl/intl.dart';
 
 import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/day_key.dart';
-import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/core/utils/display_format.dart';
 import 'package:heliolytics/data/models/all_metrics_day.dart';
-import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/hr_detail.dart';
+import 'package:heliolytics/data/models/readiness_components.dart';
+import 'package:heliolytics/data/models/vo2_max_day.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/health/all_metrics_service.dart';
 import 'package:heliolytics/data/services/health/metric_series_service.dart';
-import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 
 /// The All metrics states OpenPencil draws, named after its frames.
@@ -36,20 +35,17 @@ enum AllMetricsPageState {
 /// The five groups OpenPencil draws, in order.
 enum AllMetricGroup { recovery, sleep, activity, heart, body }
 
-/// The twenty-two rows OpenPencil draws.
+/// The rows of the list.
 enum AllMetricId {
   recovery,
-  energy,
   recoveryTime,
   vo2Max,
   sleep,
   regularity,
   disturbances,
   steps,
-  heartPoints,
   calories,
   load,
-  activeMinutes,
   distance,
   floors,
   onYourFeet,
@@ -89,19 +85,14 @@ class AllMetricsController extends GetxController {
     this.dayKey,
     required AllMetricsService service,
     required MetricSeriesService series,
-    required NotesService notes,
     required AuthKeyStorage auth,
     required ConnectivityState connectivity,
     DateTime Function()? now,
   }) : _service = service,
        _series = series,
-       _notes = notes,
        _auth = auth,
        _connectivity = connectivity,
        _now = now ?? DateTime.now;
-
-  /// The hand note slot this screen reads from the notes route.
-  static const String noteSlot = 'today.all-metrics';
 
   static final DateFormat _titleFormat = DateFormat('EEE d MMM');
 
@@ -110,7 +101,6 @@ class AllMetricsController extends GetxController {
 
   final AllMetricsService _service;
   final MetricSeriesService _series;
-  final NotesService _notes;
   final AuthKeyStorage _auth;
   final ConnectivityState _connectivity;
   final DateTime Function() _now;
@@ -122,7 +112,6 @@ class AllMetricsController extends GetxController {
   final RxBool filling = false.obs;
   final Rxn<AllMetricsDay> data = Rxn<AllMetricsDay>();
   final Rxn<HrDetail> hrDetail = Rxn<HrDetail>();
-  final Rxn<DayNotes> dayNotes = Rxn<DayNotes>();
   final Rxn<DateTime> lastSavedAt = Rxn<DateTime>();
 
   final RxString query = ''.obs;
@@ -139,9 +128,6 @@ class AllMetricsController extends GetxController {
       return selectedDayKey;
     }
   }
-
-  /// The server's hand note for this screen, or null when it has none.
-  String? get note => dayNotes.value?.text(noteSlot);
 
   /// Hours since the saved copy was fetched; null when the phone has no stamp.
   int? get savedHoursAgo {
@@ -225,11 +211,8 @@ class AllMetricsController extends GetxController {
     final day = data.value;
     if (day == null || filling.value) return true;
     return switch (id) {
-      AllMetricId.energy => day.energy != null,
       AllMetricId.recoveryTime => day.recoveryTime != null,
       AllMetricId.vo2Max => day.vo2Max != null,
-      AllMetricId.heartPoints => day.heartPoints != null,
-      AllMetricId.activeMinutes => day.activeMinutes != null,
       AllMetricId.distance => day.distance != null,
       AllMetricId.floors => day.floors != null,
       AllMetricId.onYourFeet => day.onYourFeet != null,
@@ -241,7 +224,6 @@ class AllMetricsController extends GetxController {
   static List<AllMetricId> rowsOf(AllMetricGroup group) => switch (group) {
     AllMetricGroup.recovery => const [
       AllMetricId.recovery,
-      AllMetricId.energy,
       AllMetricId.recoveryTime,
       AllMetricId.vo2Max,
     ],
@@ -252,10 +234,8 @@ class AllMetricsController extends GetxController {
     ],
     AllMetricGroup.activity => const [
       AllMetricId.steps,
-      AllMetricId.heartPoints,
       AllMetricId.calories,
       AllMetricId.load,
-      AllMetricId.activeMinutes,
       AllMetricId.distance,
       AllMetricId.floors,
       AllMetricId.onYourFeet,
@@ -273,11 +253,6 @@ class AllMetricsController extends GetxController {
     ],
   };
 
-  /// Every row in OpenPencil's order.
-  static List<AllMetricId> get allRows => [
-    for (final group in AllMetricGroup.values) ...rowsOf(group),
-  ];
-
   /// True when every group is closed and the top action would reopen them.
   bool get allCollapsed => collapsed.length == AllMetricGroup.values.length;
 
@@ -290,14 +265,12 @@ class AllMetricsController extends GetxController {
   }
 
   /// Reads the day summary, the detail routes, the latest heart rate and the
-  /// saved stamp together. The hand note fails on its own.
+  /// saved stamp together.
   Future<void> load() async {
     status.value = LoadStatus.loading;
     filling.value = false;
     data.value = null;
     hrDetail.value = null;
-    dayNotes.value = null;
-    final notes = _readNotes();
     try {
       final day = selectedDayKey;
       final reads = Future.wait<Object?>([
@@ -316,7 +289,6 @@ class AllMetricsController extends GetxController {
       filling.value = false;
       status.value = LoadStatus.failed;
     }
-    await notes;
   }
 
   /// Draws the daily summary's rows while the slower reads are still out. The
@@ -340,17 +312,14 @@ class AllMetricsController extends GetxController {
     final distanceM = day.distance?.totalM;
     return switch (id) {
       AllMetricId.recovery => _int(day.day?.readiness),
-      AllMetricId.energy => _int(day.energy?.now),
       AllMetricId.recoveryTime => _int(day.recoveryTime?.hoursLeft),
-      AllMetricId.vo2Max => _decimal(day.vo2Max?.value),
+      AllMetricId.vo2Max => _vo2Max(day.vo2Max),
       AllMetricId.sleep => _int(day.day?.sleepScore),
       AllMetricId.regularity => _int(day.regularity.index),
       AllMetricId.disturbances => _decimal(day.breathing.perHour),
       AllMetricId.steps => _int(day.day?.steps),
-      AllMetricId.heartPoints => _int(day.heartPoints?.points),
       AllMetricId.calories => _int(day.day?.dayCaloriesKcal),
       AllMetricId.load => _decimal(day.day?.trainingLoad),
-      AllMetricId.activeMinutes => _int(_activeMinutes(day)),
       AllMetricId.distance => _decimal(
         distanceM == null ? null : distanceInChosenUnit(distanceM / 1000),
       ),
@@ -366,24 +335,32 @@ class AllMetricsController extends GetxController {
     };
   }
 
-  /// The row's dot from OpenPencil's bands. A missing value has no dot.
+  /// The row's dot: the served band for recovery, OpenPencil's bands for the
+  /// rest. A missing value has no dot.
   AllMetricBand? bandFor(AllMetricId id) {
     final day = data.value;
     if (day == null) return null;
+    if (id == AllMetricId.recovery) {
+      return switch (day.day?.readinessBand) {
+        ReadinessBand.good => AllMetricBand.good,
+        ReadinessBand.fair => AllMetricBand.fair,
+        ReadinessBand.low => AllMetricBand.low,
+        null => null,
+      };
+    }
     final distanceM = day.distance?.totalM;
     final value = switch (id) {
-      AllMetricId.recovery => day.day?.readiness?.toDouble(),
-      AllMetricId.energy => day.energy?.now?.toDouble(),
+      AllMetricId.recovery => null,
       AllMetricId.recoveryTime => day.recoveryTime?.hoursLeft?.toDouble(),
-      AllMetricId.vo2Max => day.vo2Max?.value,
+      // An estimate from the profile is a range, so it gets no band dot.
+      AllMetricId.vo2Max =>
+        day.vo2Max?.source == Vo2MaxOrigin.profile ? null : day.vo2Max?.value,
       AllMetricId.sleep => day.day?.sleepScore?.toDouble(),
       AllMetricId.regularity => day.regularity.index?.toDouble(),
       AllMetricId.disturbances => day.breathing.perHour,
       AllMetricId.steps => day.day?.steps?.toDouble(),
-      AllMetricId.heartPoints => day.heartPoints?.points?.toDouble(),
       AllMetricId.calories => day.day?.dayCaloriesKcal?.toDouble(),
       AllMetricId.load => day.day?.trainingLoad,
-      AllMetricId.activeMinutes => _activeMinutes(day)?.toDouble(),
       AllMetricId.distance => distanceM == null ? null : distanceM / 1000,
       AllMetricId.floors => day.floors?.total?.toDouble(),
       AllMetricId.onYourFeet => day.onYourFeet?.totals?.onFeetMin?.toDouble(),
@@ -439,15 +416,6 @@ class AllMetricsController extends GetxController {
     }
   }
 
-  static int? _activeMinutes(AllMetricsDay day) {
-    final active = day.activeMinutes;
-    if (active == null) return null;
-    final moderate = active.moderate;
-    final vigorous = active.vigorous;
-    if (moderate == null && vigorous == null) return null;
-    return (moderate ?? 0) + (vigorous ?? 0);
-  }
-
   static String _searchText(AllMetricId id) {
     final buffer = StringBuffer();
     for (var index = 0; index < id.name.length; index++) {
@@ -471,6 +439,14 @@ class AllMetricsController extends GetxController {
     return '$hours h ${rest.toString().padLeft(2, '0')}';
   }
 
+  /// An estimate from the profile is its range, never its middle.
+  static String? _vo2Max(Vo2MaxDay? day) {
+    if (day?.source != Vo2MaxOrigin.profile) return _decimal(day?.value);
+    final (low, high) = (day!.low, day.high);
+    if (low == null || high == null) return null;
+    return '${low.round()}\u2013${high.round()}';
+  }
+
   static String? _decimal(double? value) {
     if (value == null) return null;
     if (value == value.roundToDouble()) return value.toStringAsFixed(0);
@@ -484,8 +460,7 @@ class AllMetricsController extends GetxController {
   }
 
   static AllMetricBand _bandFor(AllMetricId id, double value) => switch (id) {
-    AllMetricId.recovery => _higherIsBetter(value, 70, 40),
-    AllMetricId.energy => _higherIsBetter(value, 80, 40),
+    AllMetricId.recovery => throw StateError('No band for $id'),
     AllMetricId.recoveryTime =>
       value <= 0
           ? AllMetricBand.good
@@ -495,10 +470,8 @@ class AllMetricsController extends GetxController {
     AllMetricId.regularity => _higherIsBetter(value, 80, 60),
     AllMetricId.disturbances => _lowerIsBetter(value, 5, 10),
     AllMetricId.steps => _higherIsBetter(value, 8000, 4000),
-    AllMetricId.heartPoints => _higherIsBetter(value, 40, 20),
     AllMetricId.calories => _higherIsBetter(value, 2000, 1000),
     AllMetricId.load => _higherIsBetter(value, 14, 7),
-    AllMetricId.activeMinutes => _higherIsBetter(value, 30, 15),
     AllMetricId.distance => _higherIsBetter(value, 5, 2),
     AllMetricId.floors => _higherIsBetter(value, 10, 5),
     AllMetricId.onYourFeet => _higherIsBetter(value, 480, 180),
@@ -526,16 +499,4 @@ class AllMetricsController extends GetxController {
 
   static AllMetricBand _inRange(double value, double low, double high) =>
       value >= low && value <= high ? AllMetricBand.good : AllMetricBand.fair;
-
-  Future<void> _readNotes() async {
-    try {
-      dayNotes.value = await _notes.fetchDay(selectedDayKey);
-    } catch (error) {
-      AppLogger.instance.log(
-        'All metrics notes failed',
-        tag: 'all-metrics',
-        error: error,
-      );
-    }
-  }
 }

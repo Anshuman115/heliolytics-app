@@ -107,12 +107,6 @@ class SleepGoalController extends GetxController {
   /// The goal's range from the Goals limits; null before the read lands.
   GoalLimit? get limit => goals.value?.limit(goalKind);
 
-  int? get minMin => limit?.min;
-
-  int? get maxMin => limit?.max;
-
-  int? get stepMin => limit?.step;
-
   /// The stored goal; null when the person has not set one.
   int? get goalMin => goals.value?.sleepMin;
 
@@ -162,14 +156,13 @@ class SleepGoalController extends GetxController {
     return range.allows(draft);
   }
 
-  /// True when the four goals beside the sleep goal are stored, so a save can
+  /// True when the goals beside the sleep goal are stored, so a save can
   /// send a full set.
   bool get otherGoalsSet {
     final stored = goals.value;
     if (stored == null) return false;
     return stored.steps != null &&
         stored.activeHours != null &&
-        stored.workoutsPerWeek != null &&
         stored.activeKcal != null;
   }
 

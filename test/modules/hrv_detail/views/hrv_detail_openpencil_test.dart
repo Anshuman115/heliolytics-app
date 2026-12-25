@@ -127,7 +127,7 @@ Fixture _past() {
   );
   fixture.recovery = const RecoveryDaySummary(
     dayKey: '2026-11-27',
-    contributors: {'hrv': RecoveryContributor(value: 43, delta: -3)},
+    hrvDelta: -3,
   );
   fixture.notes = const DayNotes(
     dayKey: '2026-11-27',

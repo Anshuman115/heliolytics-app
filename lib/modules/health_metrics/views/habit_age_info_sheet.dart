@@ -15,8 +15,6 @@ class HabitAgeInfoSheet extends StatelessWidget {
 
   final VoidCallback onClose;
 
-  static const double _height = 346;
-
   @override
   Widget build(BuildContext context) {
     final td = context.td;
@@ -33,7 +31,9 @@ class HabitAgeInfoSheet extends StatelessWidget {
           alignment: Alignment.bottomCenter,
           child: Container(
             width: double.infinity,
-            height: _height,
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(context).height * 0.9,
+            ),
             padding: const EdgeInsets.fromLTRB(
               TdSize.sp20,
               TdSize.sp10,
@@ -46,14 +46,16 @@ class HabitAgeInfoSheet extends StatelessWidget {
                 top: Radius.circular(TdSize.rCard),
               ),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SizedBox(height: 4, child: Center(child: TdGrabHandle())),
-                const SizedBox(height: TdSize.sp12),
-                SizedBox(
-                  height: 22,
-                  child: Row(
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const SizedBox(
+                    height: 4,
+                    child: Center(child: TdGrabHandle()),
+                  ),
+                  const SizedBox(height: TdSize.sp12),
+                  Row(
                     children: [
                       Expanded(
                         child: Text(
@@ -75,24 +77,30 @@ class HabitAgeInfoSheet extends StatelessWidget {
                       ),
                     ],
                   ),
-                ),
-                const SizedBox(height: TdSize.sp12),
-                SizedBox(
-                  height: 10,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 3,
-                    children: [
-                      Expanded(flex: 90, child: _segment(td.ac, TdSize.rPill)),
-                      Expanded(flex: 100, child: _segment(td.dl, TdSize.rPill)),
-                      Expanded(flex: 92, child: _segment(td.dl, TdSize.rPill)),
-                    ],
+                  const SizedBox(height: TdSize.sp12),
+                  SizedBox(
+                    height: 10,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: 3,
+                      children: [
+                        Expanded(
+                          flex: 90,
+                          child: _segment(td.ac, TdSize.rPill),
+                        ),
+                        Expanded(
+                          flex: 100,
+                          child: _segment(td.dl, TdSize.rPill),
+                        ),
+                        Expanded(
+                          flex: 92,
+                          child: _segment(td.dl, TdSize.rPill),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: TdSize.sp6),
-                SizedBox(
-                  height: 14,
-                  child: Row(
+                  const SizedBox(height: TdSize.sp6),
+                  Row(
                     children: [
                       for (final word in const [
                         HabitAgeCopy.younger,
@@ -105,7 +113,8 @@ class HabitAgeInfoSheet extends StatelessWidget {
                               : word == HabitAgeCopy.yourAge
                               ? 100
                               : 90,
-                          child: Center(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
                             child: Text(
                               word,
                               style: TextStyle(
@@ -120,34 +129,20 @@ class HabitAgeInfoSheet extends StatelessWidget {
                         ),
                     ],
                   ),
-                ),
-                const SizedBox(height: TdSize.sp12),
-                const _Section(
-                  caption: HabitAgeCopy.whatItIs,
-                  body: HabitAgeCopy.whatItIsBody,
-                ),
-                const SizedBox(height: TdSize.sp12),
-                const _Section(
-                  caption: HabitAgeCopy.howItWorks,
-                  body: HabitAgeCopy.howItWorksBody,
-                ),
-                const SizedBox(height: TdSize.sp12),
-                SizedBox(
-                  height: 15,
-                  child: Text(
-                    HabitAgeCopy.notMedical,
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsSm,
-                      fontWeight: TdWeight.fwRegular,
-                      color: td.mut,
-                      height: 15 / TdSize.fsSm,
-                    ),
+                  const SizedBox(height: TdSize.sp12),
+                  const _Section(
+                    caption: HabitAgeCopy.whatItIs,
+                    body: HabitAgeCopy.whatItIsBody,
                   ),
-                ),
-                const SizedBox(height: TdSize.sp12),
-                TdButton(label: HabitAgeCopy.gotIt, onPressed: onClose),
-              ],
+                  const SizedBox(height: TdSize.sp12),
+                  const _Section(
+                    caption: HabitAgeCopy.howItWorks,
+                    body: HabitAgeCopy.howItWorksBody,
+                  ),
+                  const SizedBox(height: TdSize.sp12),
+                  TdButton(label: HabitAgeCopy.gotIt, onPressed: onClose),
+                ],
+              ),
             ),
           ),
         ),
@@ -175,32 +170,26 @@ class _Section extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SizedBox(
-          height: 14,
-          child: Text(
-            caption,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsCaption,
-              fontWeight: TdWeight.fwMedium,
-              color: td.mut,
-              letterSpacing: TdSize.lsCaps,
-              height: 14 / TdSize.fsCaption,
-            ),
+        Text(
+          caption,
+          style: TextStyle(
+            fontFamily: TdFont.fontSans,
+            fontSize: TdSize.fsCaption,
+            fontWeight: TdWeight.fwMedium,
+            color: td.mut,
+            letterSpacing: TdSize.lsCaps,
+            height: 14 / TdSize.fsCaption,
           ),
         ),
         const SizedBox(height: 3),
-        SizedBox(
-          height: 19,
-          child: Text(
-            body,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsBodyLg,
-              fontWeight: TdWeight.fwMedium,
-              color: td.ink,
-              height: 19 / TdSize.fsBodyLg,
-            ),
+        Text(
+          body,
+          style: TextStyle(
+            fontFamily: TdFont.fontSans,
+            fontSize: TdSize.fsBodyLg,
+            fontWeight: TdWeight.fwMedium,
+            color: td.ink,
+            height: 19 / TdSize.fsBodyLg,
           ),
         ),
       ],

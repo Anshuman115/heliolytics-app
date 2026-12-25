@@ -11,11 +11,12 @@ import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/workouts/controllers/ready_controller.dart';
 import 'package:heliolytics/modules/workouts/views/on_resume.dart';
+import 'package:heliolytics/modules/workouts/views/ready_buzz_sheet.dart';
 import 'package:heliolytics/modules/workouts/views/ready_copy.dart';
 import 'package:heliolytics/modules/workouts/views/ready_header.dart';
 import 'package:heliolytics/modules/workouts/views/ready_hero_card.dart';
 import 'package:heliolytics/modules/workouts/views/ready_last_time.dart';
-import 'package:heliolytics/modules/workouts/views/ready_outdoor_switch.dart';
+import 'package:heliolytics/modules/workouts/views/ready_setup_card.dart';
 import 'package:heliolytics/modules/workouts/views/ready_status_views.dart';
 import 'package:heliolytics/modules/workouts/views/running_workout_dialog.dart';
 
@@ -64,15 +65,32 @@ class ReadyView extends GetView<ReadyController> {
               ),
               _ => ReadyLastTime(controller: controller),
             },
-            if (controller.sport.gps) ReadyOutdoorSwitch(controller: controller),
+            ReadySetupCard(controller: controller),
             if (lastStartedAt != null)
               TdHandNote(ReadyCopy.beatWeekday(lastStartedAt)),
           ],
         ),
       );
+      final buzzSheet = controller.buzzSheetOpen.value;
+      // The sheet sits outside TdScreen's Scaffold: the Material gives its
+      // text the theme's style instead of the debug underline.
+      final body = TdSheetScope(
+        open: buzzSheet,
+        onClose: controller.closeBuzzSheet,
+        child: Material(
+          type: MaterialType.transparency,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              screen,
+              if (buzzSheet) ReadyBuzzSheet(controller: controller),
+            ],
+          ),
+        ),
+      );
       final page = _problemStates.contains(state)
-          ? DayTone(state: TdDayState.off, child: screen)
-          : screen;
+          ? DayTone(state: TdDayState.off, child: body)
+          : body;
       return OnResume(
         onResume: () => unawaited(controller.recheckLocation()),
         child: page,

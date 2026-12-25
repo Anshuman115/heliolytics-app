@@ -41,7 +41,6 @@ void main() {
       expect(controller.sleepStartClock, '22:58');
       expect(controller.sleepEndClock, '06:44');
       expect(controller.note, 'settled early');
-      expect(controller.dayLabel, 'Mon 30 Nov');
       expect(controller.savedCopyClock, isNull);
     },
   );
@@ -93,7 +92,6 @@ void main() {
     await controller.setDay('2026-11-29');
 
     expect(controller.dayKey.value, '2026-11-29');
-    expect(controller.dayLabel, 'Sun 29 Nov');
   });
 
   test('next day with a failed note read keeps no old note', () async {

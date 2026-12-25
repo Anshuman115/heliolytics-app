@@ -88,7 +88,7 @@ class BreathTrendView extends StatelessWidget {
       children: [
         TrendHero(
           caption: _averageCaption(controller.period.value),
-          todayValue: _decimal(trend?.today),
+          todayValue: controller.isToday ? _decimal(trend?.today) : null,
           value: _decimal(trend?.average),
           unit: 'br/min',
         ),

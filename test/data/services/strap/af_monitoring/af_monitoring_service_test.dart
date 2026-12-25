@@ -67,6 +67,7 @@ void main() {
     await service.setEnabled(true);
 
     expect(link.sent, [true]);
+    verify(() => band.endOwnerHold()).called(1);
     expect(service.enabled.value, isTrue);
     expect(store.getBool(AfMonitoringService.storageKey), isTrue);
     verify(

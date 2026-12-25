@@ -121,8 +121,8 @@ class WorkoutSplitBars extends StatelessWidget {
     final slowest = splits.reduce((a, b) => a > b ? a : b);
     final fastest = splits.reduce((a, b) => a < b ? a : b);
     final spread = slowest - fastest;
-    return SizedBox(
-      height: 100,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 100),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -209,162 +209,6 @@ class _ZoneDot extends StatelessWidget {
   }
 }
 
-/// The rest after each strength set, one bar per set.
-class WorkoutRestBars extends StatelessWidget {
-  const WorkoutRestBars({super.key, required this.rests});
-
-  /// Rest after each set, in seconds.
-  final List<int> rests;
-
-  static const double _minHeight = 32.5;
-  static const double _maxHeight = 45;
-
-  @override
-  Widget build(BuildContext context) {
-    if (rests.isEmpty) return const SizedBox.shrink();
-    final low = rests.reduce((a, b) => a < b ? a : b);
-    final high = rests.reduce((a, b) => a > b ? a : b);
-    final spread = high - low;
-    return SizedBox(
-      height: 50,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          for (final rest in rests)
-            Container(
-              width: 31.5,
-              height: spread == 0
-                  ? _maxHeight
-                  : _minHeight +
-                        (rest - low) / spread * (_maxHeight - _minHeight),
-              decoration: BoxDecoration(
-                color: context.td.dg,
-                borderRadius: BorderRadius.circular(TdSize.rSm),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-/// The heart-rate drop during the rest after each HIIT round.
-class WorkoutRecoveryBars extends StatelessWidget {
-  const WorkoutRecoveryBars({super.key, required this.drops});
-
-  /// Drop after each round, in bpm, sent as a positive number.
-  final List<int> drops;
-
-  static const double _minHeight = 26.5;
-  static const double _maxHeight = 35;
-
-  @override
-  Widget build(BuildContext context) {
-    if (drops.isEmpty) return const SizedBox.shrink();
-    final low = drops.reduce((a, b) => a < b ? a : b);
-    final high = drops.reduce((a, b) => a > b ? a : b);
-    final spread = high - low;
-    return SizedBox(
-      height: 40,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          for (final drop in drops)
-            Container(
-              width: 36.5,
-              height: spread == 0
-                  ? _maxHeight
-                  : _minHeight +
-                        (drop - low) / spread * (_maxHeight - _minHeight),
-              decoration: BoxDecoration(
-                color: context.td.df,
-                borderRadius: BorderRadius.circular(TdSize.rSm),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-/// One HIIT round: its peak over a bar, and its number.
-class WorkoutRoundBars extends StatelessWidget {
-  const WorkoutRoundBars({super.key, required this.rounds});
-
-  /// Peak heart rate per round, ascending round order.
-  final List<int> rounds;
-
-  static const double _minHeight = 22;
-  static const double _maxHeight = 82;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.td;
-    if (rounds.isEmpty) return const SizedBox.shrink();
-    final low = rounds.reduce((a, b) => a < b ? a : b);
-    final high = rounds.reduce((a, b) => a > b ? a : b);
-    final spread = high - low;
-    final hardest = rounds.indexOf(high);
-    return SizedBox(
-      height: 112,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          for (var index = 0; index < rounds.length; index++)
-            SizedBox(
-              width: 31.5,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                spacing: TdSize.sp3,
-                children: [
-                  Text(
-                    '${rounds[index]}',
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsTiny,
-                      fontWeight: TdWeight.fwRegular,
-                      color: index == hardest ? colors.ink : colors.mut,
-                      height: 11 / TdSize.fsTiny,
-                    ),
-                  ),
-                  Container(
-                    width: TdSize.sp26,
-                    height: spread == 0
-                        ? _maxHeight
-                        : _minHeight +
-                              (rounds[index] - low) /
-                                  spread *
-                                  (_maxHeight - _minHeight),
-                    decoration: BoxDecoration(
-                      color: index == hardest ? colors.ac : colors.dg,
-                      borderRadius: BorderRadius.circular(TdSize.r8),
-                    ),
-                  ),
-                  Text(
-                    '${index + 1}',
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsXs,
-                      fontWeight: TdWeight.fwRegular,
-                      color: colors.mut,
-                      height: 13 / TdSize.fsXs,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
 /// The mind workout's heart-rate line over its baseline.
 class WorkoutCalmChart extends StatelessWidget {
   const WorkoutCalmChart({super.key, required this.values});
@@ -438,57 +282,6 @@ class _CalmPainter extends CustomPainter {
       oldDelegate.values != values ||
       oldDelegate.line != line ||
       oldDelegate.baseline != baseline;
-}
-
-/// The time-to-recover clock: one ring per hour left, nine to a row.
-class WorkoutRecoveryClock extends StatelessWidget {
-  const WorkoutRecoveryClock({super.key, required this.hours});
-
-  final int hours;
-
-  static const int _perRow = 9;
-
-  @override
-  Widget build(BuildContext context) {
-    final rows = [
-      for (var start = 0; start < hours; start += _perRow)
-        [for (var i = start; i < hours && i < start + _perRow; i++) i],
-    ];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: TdSize.sp8,
-      children: [
-        for (final row in rows)
-          SizedBox(
-            height: TdSize.sp20,
-            child: Row(
-              spacing: TdSize.sp8,
-              children: [for (final _ in row) const _ClockRing()],
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-class _ClockRing extends StatelessWidget {
-  const _ClockRing();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: TdSize.sp20,
-      height: TdSize.sp20,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(
-          color: context.td.dl,
-          width: 1.5,
-          strokeAlign: BorderSide.strokeAlignCenter,
-        ),
-      ),
-    );
-  }
 }
 
 /// The load track: the workout's load and the usual mark.
@@ -578,6 +371,7 @@ class WorkoutEffectScale extends StatelessWidget {
                       alignment: Alignment.centerLeft,
                       child: FractionallySizedBox(
                         widthFactor: (effect - index).clamp(0.0, 1.0),
+                        heightFactor: 1,
                         child: ColoredBox(color: colors.ac),
                       ),
                     ),
@@ -601,8 +395,8 @@ class WorkoutPlaceholder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return SizedBox(
-      height: 55,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 55),
       child: DottedBorder(
         options: RoundedRectDottedBorderOptions(
           radius: const Radius.circular(TdSize.rXl),

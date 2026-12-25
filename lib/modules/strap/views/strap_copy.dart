@@ -1,6 +1,7 @@
 import 'package:heliolytics/core/widgets/bluetooth_off_copy.dart';
 import 'package:heliolytics/data/models/strap_alarm.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
+import 'package:heliolytics/data/services/strap/health_config/strap_health_settings_service.dart';
 import 'package:heliolytics/data/services/strap/link/band_session_lock.dart';
 import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/data/services/sync/sync_kinds.dart';
@@ -83,6 +84,44 @@ abstract final class StrapCopy {
   static const String unknownLevel = 'Unknown';
   static const String neverSynced = 'Never synced';
   static const String syncedJustNow = 'Synced just now';
+
+  static const String workoutDetection = 'Workout detection';
+  static const String workoutDetectionLine =
+      'Finds walks, runs and other workouts by itself';
+  static const String on = 'On';
+  static const String notSetHere = 'Not set here';
+  static const String shareHeartRate = 'Share live heart rate';
+  static const String shareHeartRateLine =
+      'Lets gym machines and watches read it. Uses more battery.';
+  static const String turnedOffOnStrap = 'This is turned off on the strap.';
+  static const String turningOn = 'Turning on\u2026';
+  static const String settingNotConfirmed =
+      'The strap did not confirm the change.';
+  static const String settingNotChanged = 'Could not change the setting.';
+
+  static String detectionState(bool? enabled) => switch (enabled) {
+    true => on,
+    false => off,
+    null => notSetHere,
+  };
+
+  /// `Stress is not being recorded`, the title of a reading that is off.
+  static String notRecorded(StrapHealthSetting setting) {
+    final reading = switch (setting) {
+      StrapHealthSetting.interval => 'Heart rate',
+      StrapHealthSetting.detailedSleep => 'Detailed sleep',
+      StrapHealthSetting.stress => 'Stress',
+      StrapHealthSetting.sleepBreathing => 'Sleep breathing',
+      _ => throw ArgumentError.value(setting, 'setting', 'not a reading'),
+    };
+    return '$reading is not being recorded';
+  }
+
+  static String? settingFailure(StrapSettingFailure? failure) {
+    if (failure == null) return null;
+    if (failure.unconfirmed) return settingNotConfirmed;
+    return failure.message ?? settingNotChanged;
+  }
 
   static const String reReads = 'Read again re-reads strap settings.';
 

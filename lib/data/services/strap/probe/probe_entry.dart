@@ -89,6 +89,7 @@ abstract final class ProbeKind {
   static const authInfo = 'auth_info';
   static const sportList = 'sport_list';
   static const paiVersion = 'pai_version';
+  static const readinessVersion = 'readiness_version';
   static const sleepVersion = 'sleep_version';
 
   /// The bytes written to switch AF monitoring, after the strap accepted them.

@@ -79,10 +79,6 @@ abstract final class DiagnosticsCopy {
 
   static final NumberFormat _grouped = NumberFormat.decimalPattern('en_US');
 
-  /// `link`, the hero chip while the find test connects.
-  static String findCodeLabel(DiagnosticsController controller) =>
-      '0x${DiagnosticsController.testPattern.onOffMs.length.toRadixString(16)}';
-
   /// The find card pill: the endpoint while idle or waiting, `live` while
   /// buzzing, `ok` after a finished buzz.
   static String? findPill(DiagnosticsController controller) {

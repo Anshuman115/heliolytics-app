@@ -36,6 +36,8 @@ abstract final class BandAlertsCopy {
   static const String fix = 'Fix';
   static const String ellipsis = '\u00b7\u00b7\u00b7';
   static const String everythingGranted = 'Everything granted';
+  static const String remindersHint =
+      'Turn each reminder on or off in Android notification settings.';
   static const String notificationAccess = 'Notification access';
   static const String phonePermission = 'Phone permission';
   static const String notificationPermission = 'Notification permission';
@@ -44,7 +46,6 @@ abstract final class BandAlertsCopy {
   static const String oneMoment = 'One moment.';
   static const String queuedUntilReady = 'Queued until ready';
   static const String noBuzzesYet = 'No buzzes yet';
-  static const String callsAndAppsOff = 'Calls and apps are both off';
   static const String noAppCanBuzz = 'No app can buzz';
   static const String callsOnly = 'Calls only';
   static const String none = 'None';
@@ -96,12 +97,6 @@ abstract final class BandAlertsCopy {
         (controller.config.callsOnly || controller.selectedApps > 0 ? 1 : 0);
     return '$granted / $gateTotal';
   }
-
-  /// `Opening session.` and the other lines under the linking progress.
-  static const String linkingDots = '\u00b7\u00b7\u00b7';
-
-  /// The accessibility label of the master switch row.
-  static const String masterSwitchSemantics = 'Band alerts switch';
 
   /// The big word of the off hero.
   static const String heroOff = 'Off';

@@ -6,7 +6,6 @@ import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/data/models/day_bundle.dart';
-import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/ingest_result.dart';
 import 'package:heliolytics/data/models/sync_coverage.dart';
 import 'package:heliolytics/data/services/setup/setup_permissions.dart';
@@ -20,6 +19,7 @@ import 'package:heliolytics/data/services/strap/fetch/record_types.dart';
 import 'package:heliolytics/data/services/strap/fetch/sync_page_anchor.dart';
 import 'package:heliolytics/data/services/strap/health_config/health_config_service.dart';
 import 'package:heliolytics/data/services/strap/health_config/strap_health_config.dart';
+import 'package:heliolytics/data/services/strap/health_config/strap_health_settings_service.dart';
 import 'package:heliolytics/data/services/strap/link/band_link.dart';
 import 'package:heliolytics/data/services/strap/link/band_radio.dart';
 import 'package:heliolytics/data/services/strap/link/band_session.dart';
@@ -78,6 +78,9 @@ class _Link extends BandLink {
   Future<StrapEndpointList?> readEndpointList({
     Duration timeout = const Duration(seconds: 4),
   }) async => null;
+
+  @override
+  bool offersEndpoint(int endpoint) => false;
 
   @override
   Future<int> moduleVersion(int endpoint) async =>
@@ -260,23 +263,29 @@ Future<StrapController> _controller(_Rig rig) async {
   when(() => health.load()).thenAnswer((_) async {});
   when(() => health.setAllDay(any())).thenAnswer((_) async {});
   when(() => health.setLowAlert(any())).thenAnswer((_) async {});
-  final notes = MockNotes();
-  when(
-    () => notes.fetchDay(any()),
-  ).thenAnswer((_) async => const DayNotes(dayKey: '2026-12-10', notes: {}));
   final permissions = MockSetupPermissions();
   when(
     () => permissions.nearbyStatus(),
   ).thenAnswer((_) async => SetupPermissionStatus.granted);
+  final settings = MockSettings();
+  when(
+    () => settings.reading(any()),
+  ).thenReturn(const StrapHealthNotReported());
+  when(() => settings.choices(any())).thenReturn(const []);
+  when(() => settings.refresh()).thenAnswer((_) async {});
+  when(() => settings.group).thenReturn(Rxn());
+  final detection = MockDetection();
+  when(() => detection.enabled).thenReturn(Rxn<bool>());
   final controller = StrapController(
     band: rig.band,
     sync: rig.sync,
     health: health,
     auth: rig.auth,
-    notes: notes,
     find: MockFind(),
     alarms: mockAlarms(),
     permissions: permissions,
+    settings: settings,
+    detection: detection,
     now: () => rig.now,
   );
   controller.onInit();
@@ -286,7 +295,10 @@ Future<StrapController> _controller(_Rig rig) async {
 }
 
 void main() {
-  setUpAll(() => registerFallbackValue(const DayBundle()));
+  setUpAll(() {
+    registerFallbackValue(const DayBundle());
+    registerFallbackValue(StrapHealthSetting.interval);
+  });
   tearDown(Get.reset);
 
   test('Sync now within 120 s of a success still checks the delta', () async {

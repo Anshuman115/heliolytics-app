@@ -1,4 +1,3 @@
-import 'package:intl/intl.dart';
 
 /// Every word and number format on Health metrics › Breathing disturbances.
 /// OpenPencil's frames for `health-metrics/breathing-disturbances` carry the text;
@@ -59,15 +58,6 @@ abstract final class BreathingCopy {
   static String weekdayLabel(int? weekday) {
     if (weekday == null || weekday < 1 || weekday > 7) return '';
     return weekdayLabels[weekday - 1];
-  }
-
-  static final DateFormat _dayFormat = DateFormat('EEEE');
-
-  /// `Monday`, the full weekday a night row names.
-  static String weekdayFull(int? weekday) {
-    if (weekday == null || weekday < 1 || weekday > 7) return '';
-    final date = DateTime.utc(2026, 11, 23 + weekday - 1);
-    return _dayFormat.format(date);
   }
 
   // Failed.

@@ -7,7 +7,6 @@ import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/ist_time.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/core/utils/display_format.dart';
-import 'package:heliolytics/data/models/activity_metric.dart';
 import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/recovery_time_summary.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
@@ -38,8 +37,6 @@ class RecoveryWorkoutRow {
   final int? hoursLeft;
 
   String get title => workout.title;
-
-  ActivityKind get kind => workout.kind;
 
   bool get isAuto => workout.isAuto;
 
@@ -142,9 +139,6 @@ class TimeToRecoverController extends GetxController {
     }
     return summary.value?.sourceWorkout;
   }
-
-  /// The listed workout with the longest window, which sets the day.
-  RecoveryWorkout? get longestWorkout => summary.value?.longestWorkout;
 
   /// The recent workouts with the hours each still needs at this moment.
   List<RecoveryWorkoutRow> get workoutRows {

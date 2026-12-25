@@ -7,7 +7,6 @@ import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/data/models/band_alerts_runtime.dart';
 import 'package:heliolytics/data/models/day_metric.dart';
-import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/strap_battery_status.dart';
 import 'package:heliolytics/data/models/user_profile_details.dart';
 import 'package:heliolytics/data/models/your_normal.dart';
@@ -15,9 +14,9 @@ import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/api/server_connection.dart';
 import 'package:heliolytics/data/services/app/today_day_key_service.dart';
+import 'package:heliolytics/data/services/app/release_service.dart';
 import 'package:heliolytics/data/services/band_alerts/band_alerts_service.dart';
 import 'package:heliolytics/data/services/health/daily_metrics_service.dart';
-import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/data/services/profile/profile_service.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
@@ -74,18 +73,18 @@ class YouController extends GetxController {
     required ProfileService profile,
     required DailyMetricsService metrics,
     required YourNormalService normal,
-    required NotesService notes,
     required AuthKeyStorage auth,
     required ConnectivityState connectivity,
     required BandAlertsService bandAlerts,
     required BandSessionService band,
     required SyncOrchestratorService sync,
+    required ReleaseService releases,
     required this.server,
   }) : _dayKey = dayKey,
+       _releases = releases,
        _profileService = profile,
        _metrics = metrics,
        _normalService = normal,
-       _notes = notes,
        _auth = auth,
        _connectivity = connectivity,
        _bandAlerts = bandAlerts,
@@ -111,12 +110,12 @@ class YouController extends GetxController {
   final ProfileService _profileService;
   final DailyMetricsService _metrics;
   final YourNormalService _normalService;
-  final NotesService _notes;
   final AuthKeyStorage _auth;
   final ConnectivityState _connectivity;
   final BandAlertsService _bandAlerts;
   final BandSessionService _band;
   final SyncOrchestratorService _sync;
+  final ReleaseService _releases;
   final ServerConnection server;
 
   /// The records card: loading, the served 30 days, or the card's own error.
@@ -138,11 +137,13 @@ class YouController extends GetxController {
   /// the server. Taken when the reads of a load are done.
   final RxBool offline = false.obs;
   final Rxn<YourNormal> normal = Rxn<YourNormal>();
-  final Rxn<DayNotes> dayNotes = Rxn<DayNotes>();
   final RxnBool authKeySaved = RxnBool();
   final RxnString strapName = RxnString();
   final RxnString strapSuffix = RxnString();
   final RxnInt batteryPercent = RxnInt();
+
+  /// The newer release's version, or null.
+  String? get availableVersion => _releases.availableVersion;
 
   /// When the last full sync finished, the same time Today and Strap show.
   Rxn<DateTime> get syncedAt => _sync.lastSyncDone;
@@ -199,8 +200,8 @@ class YouController extends GetxController {
     super.onClose();
   }
 
-  /// Reads the records, the profile, the usual bands, the day's notes and the
-  /// phone's strap settings in parallel.
+  /// Reads the records, the profile, the usual bands and the phone's strap
+  /// settings in parallel.
   Future<void> load() async {
     final generation = ++_generation;
     days.clear();
@@ -209,7 +210,6 @@ class YouController extends GetxController {
     profileStatus.value = LoadStatus.loading;
     offline.value = false;
     normal.value = null;
-    dayNotes.value = null;
     authKeySaved.value = null;
     strapName.value = null;
     strapSuffix.value = null;
@@ -218,7 +218,6 @@ class YouController extends GetxController {
       _readDevice(generation),
       _readProfile(generation),
       _readNormal(generation),
-      _readNotes(generation),
       _readRecords(generation),
     ]);
     _syncOffline(generation);
@@ -235,7 +234,6 @@ class YouController extends GetxController {
       if (records) _readRecords(generation),
       if (profile) _readProfile(generation),
       if (normal.value == null) _readNormal(generation),
-      if (dayNotes.value == null) _readNotes(generation),
     ]);
     _syncOffline(generation);
   }
@@ -496,16 +494,6 @@ class YouController extends GetxController {
       normal.value = loaded;
     } catch (error) {
       _log('You baselines failed', error);
-    }
-  }
-
-  Future<void> _readNotes(int generation) async {
-    try {
-      final loaded = await _notes.fetchDay(todayKey);
-      if (generation != _generation) return;
-      dayNotes.value = loaded;
-    } catch (error) {
-      _log('You notes failed', error);
     }
   }
 

@@ -209,20 +209,6 @@ void main() {
     expect(controller.draftWake.value, '07:00');
   });
 
-  test(
-    'todayOnPlan reads the mask bit for the day, weekends included',
-    () async {
-      final controller = await loaded(plan: planFixture(daysMask: '1111110'));
-      final sunday = await loaded(
-        plan: planFixture(daysMask: '1111110'),
-        today: '2026-12-06',
-      );
-
-      expect(controller.todayOnPlan, isTrue);
-      expect(sunday.todayOnPlan, isFalse);
-    },
-  );
-
   test('every day copies the weekday wake to the weekend', () async {
     SleepPlanUpdate? sent;
     when(() => sleep.savePlan(any())).thenAnswer((invocation) async {
@@ -628,14 +614,6 @@ void main() {
     expect(controller.pageState, SleepPlanPageState.set);
   });
 
-  test('todayOnPlan follows the mask for the day', () async {
-    final saturday = await loaded();
-    final friday = await loaded(today: sleepFriday);
-
-    expect(saturday.todayOnPlan, isFalse);
-    expect(friday.todayOnPlan, isTrue);
-  });
-
   test('Friday night wakes by the weekend time, Sunday night by the weekday '
       'time', () async {
     final friday = await loaded(today: sleepFriday);
@@ -822,9 +800,6 @@ void main() {
     expect(days, hasLength(SleepPlanController.learningWindowDays));
     expect(days.first?.sleepScore, 71);
     expect(days.last?.sleepScore, 88);
-    expect(controller.learningScores.first, 71);
-    expect(controller.learningScores.last, 88);
-    expect(controller.learningScores[5], isNull);
   });
 
   test('the learning grid holds the worn nights bands and today', () async {
@@ -953,7 +928,6 @@ void main() {
 
     expect(controller.pageState, SleepPlanPageState.set);
     expect(controller.learningDays, hasLength(30));
-    expect(controller.learningScores.every((score) => score == null), isTrue);
   });
 
   test('a notes failure leaves the hand note null', () async {

@@ -68,12 +68,14 @@ class GoalsService extends ApiService {
     final steps = value(GoalKind.steps);
     final sleepMin = value(GoalKind.sleepMin);
     final activeHours = value(GoalKind.activeHours);
-    final workoutsPerWeek = value(GoalKind.workoutsPerWeek);
+    final workoutsPerWeek =
+        fresh.workoutsPerWeek ??
+        fresh.suggested?.workoutsPerWeek ??
+        fresh.limits.workoutsPerWeek.min;
     final activeKcal = value(GoalKind.activeKcal);
     if (steps == null ||
         sleepMin == null ||
         activeHours == null ||
-        workoutsPerWeek == null ||
         activeKcal == null) {
       throw StateError('every goal must have a value before a write');
     }

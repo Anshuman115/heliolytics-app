@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:get/get.dart';
 
@@ -25,6 +27,7 @@ import 'package:heliolytics/data/services/sync/cloud_sync_repository.dart';
 import 'package:heliolytics/data/services/sync/ingest_request_encoder.dart';
 import 'package:heliolytics/data/services/sync/pending_upload.dart';
 import 'package:heliolytics/data/services/sync/pending_upload_store.dart';
+import 'package:heliolytics/data/services/sync/session_catalog.dart';
 import 'package:heliolytics/data/services/sync/sync_committer.dart';
 import 'package:heliolytics/data/services/sync/sync_fetcher.dart';
 import 'package:heliolytics/data/services/sync/sync_kinds.dart';
@@ -299,9 +302,6 @@ class SyncOrchestratorService extends GetxService {
   /// it turns true once [restorePending] has read the saved upload.
   bool get hasPendingUpload => _pending != null;
 
-  /// True while a blocked upload's bytes are kept on the phone.
-  bool get hasBlockedUpload => _blocked.isNotEmpty;
-
   /// True while the pending upload waits because of the upload choices, not
   /// because anything failed.
   bool get uploadHeld => uploadHold != null;
@@ -446,7 +446,11 @@ class SyncOrchestratorService extends GetxService {
   /// readable one, otherwise capped exponential backoff with jitter. A
   /// `Retry-After` of zero names no time, so it counts as unreadable: the
   /// resend must not loop.
+  ///
+  /// The strap read is over and its bytes are saved, so setup ends here: left
+  /// pending, it would hold back the resend of the first upload.
   Future<void> _scheduleRetry(PendingUpload pending, Object? error) async {
+    await _auth.completeSetup();
     final asked = switch (error) {
       ApiException(
         type: ApiFailureType.rateLimited || ApiFailureType.serverBusy,
@@ -598,7 +602,12 @@ class SyncOrchestratorService extends GetxService {
   /// Bluetooth off arms the run for one ready signal and is explained; a
   /// dismissal cancels it. A missing permission is explained and stays
   /// retryable.
-  Future<SyncRunOutcome> manualSync() => _manualRequest ??= _manualOnce()
+  Future<SyncRunOutcome> manualSync() {
+    _band.endOwnerHold();
+    return _requestSync();
+  }
+
+  Future<SyncRunOutcome> _requestSync() => _manualRequest ??= _manualOnce()
       .whenComplete(() => _manualRequest = null);
 
   Future<SyncRunOutcome> _manualOnce() async {
@@ -698,7 +707,7 @@ class SyncOrchestratorService extends GetxService {
         cancelManualResume();
         if (_closed) return;
         unawaited(
-          manualSync().catchError((Object e) {
+          _requestSync().catchError((Object e) {
             syncLog('• Bluetooth resume failed', error: e);
             return const SyncFailed(
               'Sync failed after Bluetooth turned on. Try again.',
@@ -725,6 +734,7 @@ class SyncOrchestratorService extends GetxService {
   /// settings, so a bad pairing fails before the first sync.
   /// Returns false after recording the failure in [lastError].
   Future<bool> connectForSetup() {
+    _band.endOwnerHold();
     syncLog('Connecting for initial setup');
     return _guarded(
       () => _band.withLink(BandSessionOp.strapConfig, (link) async {
@@ -738,6 +748,7 @@ class SyncOrchestratorService extends GetxService {
   /// Final setup step: the first sync, which fetches everything the strap
   /// holds.
   Future<SyncRunOutcome> startSetupSync() async {
+    _band.endOwnerHold();
     await _auth.markSetupPending();
     return _sync(trigger: 'setup');
   }
@@ -768,7 +779,7 @@ class SyncOrchestratorService extends GetxService {
     if (!await _autoEligible() || _closed || _running || _pending != null) {
       return;
     }
-    if (_strapBusy || _band.automaticConnectBlocked) return;
+    if (_strapBusy || _automaticBlocked) return;
     if (await _fetchedRecently()) {
       syncLog(
         'Auto-sync skipped: last fetch is within '
@@ -782,7 +793,7 @@ class SyncOrchestratorService extends GetxService {
         _running ||
         _pending != null ||
         _strapBusy ||
-        _band.automaticConnectBlocked) {
+        _automaticBlocked) {
       return;
     }
     syncLog('Auto-sync: connecting to saved strap');
@@ -856,6 +867,10 @@ class SyncOrchestratorService extends GetxService {
       _endActiveRun();
     }
   }
+
+  /// A rejected key or the owner's disconnect.
+  bool get _automaticBlocked =>
+      _band.automaticConnectBlocked || _band.disconnectedByOwner;
 
   /// True when an automatic run would be refused: live HR is running, or some
   /// operation holds the strap other than band alerts that can pause now.
@@ -990,7 +1005,9 @@ class SyncOrchestratorService extends GetxService {
               );
               await link.writeClock();
               // The clock replies of this write belong to this upload too.
-              return session.withProbe(link.probeEntries);
+              return _withoutKnownReadiness(
+                session.withProbe(link.probeEntries),
+              );
             } finally {
               link.onPageAccepted = null;
             }
@@ -1135,6 +1152,13 @@ class SyncOrchestratorService extends GetxService {
       _traceReasonHint = SyncTraceReason.coverageUnavailable;
       throw const CoverageUnavailableException();
     }
+    try {
+      await _clocks?.forgetReadinessConfirmed(
+        readinessParts.where((part) => !coverage.cursors.containsKey(part)),
+      );
+    } catch (e) {
+      syncLog('• confirmed readiness replies not cleared', error: e);
+    }
     final plan = SyncWindow.plan(
       coverage: coverage,
       now: _now(),
@@ -1149,6 +1173,85 @@ class SyncOrchestratorService extends GetxService {
       syncLog('Gap to fill: ${gap.inHours}h ${gap.inMinutes.remainder(60)}m');
     }
     return plan;
+  }
+
+  /// The strap answers its readiness jobs on every request, so a reply the
+  /// server already confirmed adds no part, and one without records (no
+  /// cursor) only travels with other data.
+  SyncPayload _withoutKnownReadiness(SyncPayload payload) {
+    final replies = [
+      for (final entry in payload.catalog.chunked)
+        if (readinessParts.contains(entry.code) &&
+            payload.rawByCode.containsKey(entry.code))
+          entry,
+    ];
+    if (replies.isEmpty) return payload;
+    final confirmed =
+        _clocks?.readinessConfirmed(
+          _readinessScope(
+            _repository().destination,
+            payload.session.deviceMac,
+          ),
+        ) ??
+        const {};
+    final drop = <String>{};
+    final recordless = <String>{};
+    var hasNewScore = false;
+    for (final entry in replies) {
+      if (entry.cursor == null) {
+        recordless.add(entry.code);
+      } else if (confirmed[entry.code] ==
+          _digest(payload.rawByCode[entry.code]!)) {
+        drop.add(entry.code);
+      } else {
+        hasNewScore = true;
+      }
+    }
+    if (!hasNewScore &&
+        payload.rawByCode.keys.every(readinessParts.contains)) {
+      drop.addAll(recordless);
+    }
+    if (drop.isEmpty) return payload;
+    return SyncPayload(
+      session: payload.session,
+      catalog: SessionCatalog(
+        chunked: List.unmodifiable([
+          for (final entry in payload.catalog.chunked)
+            if (!drop.contains(entry.code)) entry,
+        ]),
+        strapConfig: payload.catalog.strapConfig,
+      ),
+      rawByCode: Map.unmodifiable({
+        for (final entry in payload.rawByCode.entries)
+          if (!drop.contains(entry.key)) entry.key: entry.value,
+      }),
+      incompleteTypes: payload.incompleteTypes,
+      probe: payload.probe,
+    );
+  }
+
+  static String _readinessScope(String destination, String? mac) =>
+      '$destination $mac';
+
+  static String _digest(Uint8List bytes) => sha256.convert(bytes).toString();
+
+  Future<void> _confirmReadiness(
+    PendingUpload pending,
+    IngestResult result,
+  ) async {
+    final stored = {
+      for (final entry in pending.readinessDigests.entries)
+        if (!result.rejectedCodes.contains(entry.key)) entry.key: entry.value,
+    };
+    if (stored.isEmpty) return;
+    try {
+      await _clocks?.saveReadinessConfirmed(
+        _readinessScope(pending.destination, pending.deviceMac),
+        stored,
+      );
+    } catch (e) {
+      syncLog('• confirmed readiness replies not saved', error: e);
+    }
   }
 
   /// Freezes the fetched bytes, saves them on the phone, and only then sends.
@@ -1228,6 +1331,13 @@ class SyncOrchestratorService extends GetxService {
           deviceMac: part.session.deviceMac,
           missingTypes: missing,
           savedAt: _now(),
+          readinessDigests: {
+            for (final entry in part.catalog.chunked)
+              if (encoded.jobParts.contains(entry.code) &&
+                  readinessParts.contains(entry.code) &&
+                  entry.cursor != null)
+                entry.code: _digest(part.rawByCode[entry.code]!),
+          },
         ),
       );
     }
@@ -1343,6 +1453,7 @@ class SyncOrchestratorService extends GetxService {
         }
         await _keepKinds(kinds.value.uploaded(result, _now()));
         _relink.add(pending, result);
+        await _confirmReadiness(pending, result);
         final lastPart = _queue.isEmpty;
         await _clearRetry();
         if (lastPart) {
@@ -1443,6 +1554,7 @@ class SyncOrchestratorService extends GetxService {
           _uploadMessage(error, offline: await _phoneOffline()),
           hasPendingUpload: true,
           canRetryUpload: true,
+          serverNeedsTime: error is ApiException && error.isRequestTimeout,
           failureType: _failureType(error),
           recovery: SyncRecovery.retryUpload,
           missingTypes: pending.missingTypes,
@@ -1525,6 +1637,10 @@ class SyncOrchestratorService extends GetxService {
   }
 
   String _uploadMessage(Object error, {bool offline = false}) {
+    if (error is ApiException && error.isRequestTimeout) {
+      return 'The server needs more time for this upload. '
+          'The app tries again by itself.';
+    }
     final friendly = friendlyApiError(error, offline: offline);
     if (friendly != null) {
       // No network is not a Cloud failure: the upload simply waits.

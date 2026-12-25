@@ -3,6 +3,7 @@ import 'package:heliolytics/core/utils/stress_zones.dart';
 import 'package:heliolytics/data/models/health_sample.dart';
 import 'package:heliolytics/data/models/readiness_components.dart';
 import 'package:heliolytics/data/models/sleep_day.dart';
+import 'package:heliolytics/data/models/strap_readiness.dart';
 import 'package:heliolytics/data/models/verdict.dart';
 
 /// Periods the Trends screen can show.
@@ -42,15 +43,6 @@ class TrendPoint {
   final double? value;
 }
 
-/// One recovery contributor: today's reading and the move the server reports
-/// against its 30-day baseline.
-class RecoveryContributor {
-  const RecoveryContributor({this.value, this.delta});
-
-  final double? value;
-  final double? delta;
-}
-
 /// The Trends Recovery day frame.
 class RecoveryDaySummary {
   const RecoveryDaySummary({
@@ -58,11 +50,10 @@ class RecoveryDaySummary {
     this.readiness,
     this.verdict,
     this.status,
-    this.baselineNights = 0,
-    this.flags = const [],
     this.baselineAverage,
     this.nightsScored,
-    this.contributors = const {},
+    this.hrvDelta,
+    this.strapReadiness,
   });
 
   final String dayKey;
@@ -70,30 +61,16 @@ class RecoveryDaySummary {
   final Verdict? verdict;
   final ReadinessStatus? status;
 
-  /// Nights the server counted for calibration, from readiness components.
-  final int baselineNights;
-  final List<String> flags;
-
   /// The served 30-day readiness baseline. Null when the server has none.
   final double? baselineAverage;
 
   /// Nights the served baseline was scored over. Null when there is none.
   final int? nightsScored;
 
-  /// Served contributors by wire name. Missing names stay absent, so their
-  /// getters return null values.
-  final Map<String, RecoveryContributor> contributors;
+  /// The served move of last night's HRV against its baseline.
+  final double? hrvDelta;
 
-  RecoveryContributor get hrv => _contributor('hrv');
-
-  RecoveryContributor get restingHr => _contributor('sleeping_hr');
-
-  RecoveryContributor get breath => _contributor('resp_rate');
-
-  RecoveryContributor get sleep => _contributor('sleep');
-
-  RecoveryContributor _contributor(String name) =>
-      contributors[name] ?? const RecoveryContributor();
+  final StrapReadiness? strapReadiness;
 }
 
 /// One sleep night, combining daily metrics with the staged session.

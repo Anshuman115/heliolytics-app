@@ -9,7 +9,7 @@ import 'package:heliolytics/core/theme/td_theme.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/data/services/phone/phone_settings_service.dart';
 import 'package:heliolytics/data/services/storage/setup_state_service.dart';
-import 'package:heliolytics/data/services/strap/actions/strap_actions_background_service.dart';
+import 'package:heliolytics/data/services/strap/actions/strap_background_link_service.dart';
 import 'package:heliolytics/data/services/strap/actions/strap_restart_service.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
@@ -27,7 +27,7 @@ void _putServices(StrapActionsFixture fixture, {SetupStateService? setup}) {
   Get.put<SetupStateService>(setup ?? fixture.setup, permanent: true);
   Get.put<BandSessionService>(fixture.band, permanent: true);
   Get.put<AuthKeyStorage>(fixture.auth, permanent: true);
-  Get.put<StrapActionsBackgroundService>(fixture.background, permanent: true);
+  Get.put<StrapBackgroundLinkService>(fixture.background, permanent: true);
   Get.put<StrapRestartService>(fixture.restart, permanent: true);
   Get.put<PhoneSettingsService>(fixture.phone, permanent: true);
 }

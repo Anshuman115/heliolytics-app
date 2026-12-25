@@ -1,6 +1,5 @@
-import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-
-import 'package:heliolytics/core/logging/app_logger.dart';
+import 'package:heliolytics/data/services/notifications/reminder_rules.dart';
+import 'package:heliolytics/data/services/notifications/reminder_scheduler.dart';
 
 /// The phone's "Strap is off" note.
 abstract interface class OffBodyNotifier {
@@ -10,50 +9,13 @@ abstract interface class OffBodyNotifier {
 }
 
 class LocalOffBodyNotifier implements OffBodyNotifier {
-  LocalOffBodyNotifier({FlutterLocalNotificationsPlugin? plugin})
-    : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
+  LocalOffBodyNotifier(this._reminders);
 
-  static const int notificationId = 3403;
-
-  final FlutterLocalNotificationsPlugin _plugin;
+  final ReminderScheduler _reminders;
 
   @override
-  Future<void> show() async {
-    try {
-      await _plugin.show(
-        id: notificationId,
-        title: 'Strap is off',
-        body: 'Put it on to keep tracking.',
-        notificationDetails: const NotificationDetails(
-          android: AndroidNotificationDetails(
-            'strap_off_body',
-            'Off-body reminder',
-            channelDescription: 'Strap is off',
-            icon: 'ic_stat_heliolytics',
-            importance: Importance.defaultImportance,
-            autoCancel: true,
-          ),
-        ),
-      );
-    } catch (error) {
-      AppLogger.instance.log(
-        'Off-body note failed',
-        tag: 'off-body',
-        error: error,
-      );
-    }
-  }
+  Future<void> show() => _reminders.raise(Reminder.strapOff, episode: 'off');
 
   @override
-  Future<void> cancel() async {
-    try {
-      await _plugin.cancel(id: notificationId);
-    } catch (error) {
-      AppLogger.instance.log(
-        'Off-body note cancel failed',
-        tag: 'off-body',
-        error: error,
-      );
-    }
-  }
+  Future<void> cancel() => _reminders.clear(Reminder.strapOff);
 }

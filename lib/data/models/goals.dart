@@ -2,8 +2,8 @@ import 'package:json_annotation/json_annotation.dart';
 
 part 'goals.g.dart';
 
-/// The five goals the Goals sheet edits, in the order OpenPencil draws them.
-enum GoalKind { steps, sleepMin, activeHours, workoutsPerWeek, activeKcal }
+/// The goals the Goals sheet edits, in the order OpenPencil draws them.
+enum GoalKind { steps, sleepMin, activeHours, activeKcal }
 
 /// One goal's allowed range and the amount the slider moves by.
 @JsonSerializable()
@@ -47,7 +47,6 @@ class GoalLimits {
     GoalKind.steps => steps,
     GoalKind.sleepMin => sleepMin,
     GoalKind.activeHours => activeHours,
-    GoalKind.workoutsPerWeek => workoutsPerWeek,
     GoalKind.activeKcal => activeKcal,
   };
 
@@ -80,7 +79,6 @@ class GoalSuggestions {
     GoalKind.steps => steps,
     GoalKind.sleepMin => sleepMin,
     GoalKind.activeHours => activeHours,
-    GoalKind.workoutsPerWeek => workoutsPerWeek,
     GoalKind.activeKcal => activeKcal,
   };
 
@@ -90,7 +88,7 @@ class GoalSuggestions {
   Map<String, dynamic> toJson() => _$GoalSuggestionsToJson(this);
 }
 
-/// The five targets as one value, which is also what `PUT /api/goals` writes.
+/// Every stored target as one value, which is also what `PUT /api/goals` writes.
 @JsonSerializable()
 class GoalTargets {
   const GoalTargets({
@@ -106,14 +104,6 @@ class GoalTargets {
   final int activeHours;
   final int workoutsPerWeek;
   final int activeKcal;
-
-  int value(GoalKind kind) => switch (kind) {
-    GoalKind.steps => steps,
-    GoalKind.sleepMin => sleepMin,
-    GoalKind.activeHours => activeHours,
-    GoalKind.workoutsPerWeek => workoutsPerWeek,
-    GoalKind.activeKcal => activeKcal,
-  };
 
   factory GoalTargets.fromJson(Map<String, dynamic> json) =>
       _$GoalTargetsFromJson(json);
@@ -152,15 +142,12 @@ class Goals {
     GoalKind.steps => steps,
     GoalKind.sleepMin => sleepMin,
     GoalKind.activeHours => activeHours,
-    GoalKind.workoutsPerWeek => workoutsPerWeek,
     GoalKind.activeKcal => activeKcal,
   };
 
   GoalLimit limit(GoalKind kind) => limits.of(kind);
 
   int? suggestion(GoalKind kind) => suggested?.of(kind);
-
-  bool get isSet => targets != null;
 
   /// The saved goals together, or null while any goal is still unset.
   GoalTargets? get targets {

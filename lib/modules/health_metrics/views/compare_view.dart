@@ -167,7 +167,12 @@ class CompareView extends GetView<CompareController> {
             ),
           ),
           _dots(state),
-          HealthMetricsNote(text: controller.note),
+          HealthMetricsNote(
+            text: CompareCopy.noOverlapNote(
+              controller.metricA.value,
+              controller.metricB.value,
+            ),
+          ),
         ];
       case ComparePageState.overlaid:
         return [
@@ -179,12 +184,14 @@ class CompareView extends GetView<CompareController> {
             secondLegend: CompareCopy.legendName(controller.metricB.value),
           ),
           _dots(state),
-          HealthMetricsNote(text: controller.note),
+          HealthMetricsNote(
+            text: CompareCopy.togetherNote(controller.movedTogetherShare),
+          ),
         ];
     }
   }
 
-  /// The count, its shared days and the link. A pair with no count and a pair
+  /// The count and its shared days. A pair with no count and a pair
   /// with no shared day both draw OpenPencil's dashed number.
   Widget _hero(ComparePageState state) {
     if (state == ComparePageState.noOverlap) {
@@ -200,7 +207,6 @@ class CompareView extends GetView<CompareController> {
       );
     }
     final count = controller.movedTogetherDays;
-    final link = CompareCopy.linkLabel(controller.link);
     return HealthMetricsHero(
       caption: state == ComparePageState.offline
           ? CompareCopy.savedHeroCaption(controller.savedCopyClock)
@@ -209,15 +215,6 @@ class CompareView extends GetView<CompareController> {
       value: count?.toString(),
       unit: CompareCopy.heroUnit(controller.sharedDays),
       dashed: count == null,
-      chip: link == null
-          ? null
-          : MetricChipSpec(
-              label: link,
-              icon: TdIcons.link,
-              tone: controller.link == CompareLink.strong
-                  ? MetricChipTone.accent
-                  : MetricChipTone.well,
-            ),
     );
   }
 

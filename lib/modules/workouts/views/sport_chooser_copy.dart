@@ -60,8 +60,6 @@ abstract final class SportChooserCopy {
   static String distanceIn(double metres, String duration) =>
       '${displayDistance(metres)} in $duration';
 
-  static String sets(int count) => '$count sets';
-
   static String minutes(int count) => '$count min';
 
   static String familyTitle(SportFamily family) => switch (family) {
@@ -76,7 +74,7 @@ abstract final class SportChooserCopy {
   static String familySubtitle(SportFamily family) => switch (family) {
     SportFamily.distance => 'Route, distance and pace',
     SportFamily.indoorCardio => 'Time, heart rate and calories',
-    SportFamily.strengthIntervals => 'Sets, reps and rounds',
+    SportFamily.strengthIntervals => 'Time, heart rate and calories',
     SportFamily.mindBody => 'Time and heart rate',
     SportFamily.games => 'Time, heart rate and effort',
     SportFamily.other => 'Time and heart rate',

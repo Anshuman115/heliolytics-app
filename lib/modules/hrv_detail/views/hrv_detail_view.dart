@@ -42,7 +42,7 @@ class HrvDetailView extends GetView<HrvDetailController> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: TdSize.sp10,
     children: [
-      HrvDetailHeader(controller: controller),
+      const HrvDetailHeader(),
       if (state == HrvDetailPageState.failed) _failedBanner(),
       if (state == HrvDetailPageState.offline) _offlineBanner(),
       HrvWeekStrip(controller: controller),

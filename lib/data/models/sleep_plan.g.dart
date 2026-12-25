@@ -43,10 +43,6 @@ SleepPlan _$SleepPlanFromJson(Map<String, dynamic> json) => SleepPlan(
   nights: (json['nights'] as List<dynamic>?)
       ?.map((e) => SleepPlanNight.fromJson(e as Map<String, dynamic>))
       .toList(),
-  updatedAt: _$JsonConverterFromJson<String, DateTime>(
-    json['updatedAt'],
-    const UtcDateTimeConverter().fromJson,
-  ),
 );
 
 Map<String, dynamic> _$SleepPlanToJson(SleepPlan instance) => <String, dynamic>{
@@ -60,26 +56,12 @@ Map<String, dynamic> _$SleepPlanToJson(SleepPlan instance) => <String, dynamic>{
   'bedtime': ?instance.bedtime,
   'nightsWorn': ?instance.nightsWorn?.toJson(),
   'nights': ?instance.nights?.map((e) => e.toJson()).toList(),
-  'updatedAt': ?_$JsonConverterToJson<String, DateTime>(
-    instance.updatedAt,
-    const UtcDateTimeConverter().toJson,
-  ),
 };
 
 const _$SleepTargetSourceEnumMap = {
   SleepTargetSource.goal: 'goal',
   SleepTargetSource.need: 'need',
 };
-
-Value? _$JsonConverterFromJson<Json, Value>(
-  Object? json,
-  Value? Function(Json json) fromJson,
-) => json == null ? null : fromJson(json as Json);
-
-Json? _$JsonConverterToJson<Json, Value>(
-  Value? value,
-  Json? Function(Value value) toJson,
-) => value == null ? null : toJson(value);
 
 SleepPlanUpdate _$SleepPlanUpdateFromJson(Map<String, dynamic> json) =>
     SleepPlanUpdate(

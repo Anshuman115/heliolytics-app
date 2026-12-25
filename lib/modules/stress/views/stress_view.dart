@@ -22,7 +22,12 @@ import 'package:heliolytics/modules/stress/views/stress_zone_card.dart';
 /// Day details › Stress: the latest reading, the half-hour day chart and the
 /// two zone splits.
 class StressView extends GetView<StressController> {
-  const StressView({super.key});
+  const StressView({super.key, String? tag}) : viewTag = tag;
+
+  final String? viewTag;
+
+  @override
+  String? get tag => viewTag;
 
   @override
   Widget build(BuildContext context) {

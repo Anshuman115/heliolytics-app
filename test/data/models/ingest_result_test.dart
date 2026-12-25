@@ -11,7 +11,6 @@ Map<String, dynamic> _response() => {
       'status': 'partial',
       'rows': 1234,
       'dropped': 0,
-      'trailingBytes': 4,
       'warnings': ['trailing_fragment offset=16892 count=4'],
       'dataThrough': '2026-10-01T18:30:00Z',
     },
@@ -19,7 +18,6 @@ Map<String, dynamic> _response() => {
       'status': 'raw_only',
       'rows': 0,
       'dropped': 13,
-      'trailingBytes': 0,
       'warnings': ['spo2_sleep_placeholder offset=1 count=13'],
       'dataThrough': null,
     },
@@ -81,7 +79,7 @@ void main() {
   });
 
   group('per-type fields', () {
-    test('parses rows, dropped, flagged, trailingBytes, warnings and dataThrough', () {
+    test('parses rows, dropped, flagged, warnings and dataThrough', () {
       final response = _response();
       (response['types'] as Map)['0x01']['flagged'] = 7;
 
@@ -91,7 +89,6 @@ void main() {
       expect(type.rows, 1234);
       expect(type.dropped, 0);
       expect(type.flagged, 7);
-      expect(type.trailingBytes, 4);
       expect(type.warnings, ['trailing_fragment offset=16892 count=4']);
       expect(type.dataThrough, DateTime.utc(2026, 10, 1, 18, 30));
       expect(type.dataThrough!.isUtc, isTrue);
@@ -120,7 +117,6 @@ void main() {
       final type = result.types['0x25']!;
       expect(type.rows, 0);
       expect(type.flagged, 0);
-      expect(type.trailingBytes, 0);
       expect(type.warnings, isEmpty);
       expect(type.dataThrough, isNull);
     });
@@ -129,7 +125,6 @@ void main() {
       for (final (key, value) in <(String, Object)>[
         ('rows', 'many'),
         ('flagged', 'some'),
-        ('trailingBytes', true),
         ('warnings', 'trailing'),
         ('dataThrough', 'yesterday'),
         ('dataThrough', 5),

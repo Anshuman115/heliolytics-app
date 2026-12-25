@@ -26,6 +26,28 @@ class ChannelReply {
 
   bool get hasRecords => status == 0 && raw.length > headerLength;
 
+  /// The newest `u32` time that opens a whole record of [recordLength] bytes;
+  /// null when the reply has none. Without a length, the records are the equal
+  /// parts the count byte names.
+  DateTime? latestRecordTime([int? recordLength]) {
+    if (!hasRecords) return null;
+    final bytes = records;
+    final count = raw[2];
+    final size =
+        recordLength ??
+        (count > 0 && bytes.length % count == 0 ? bytes.length ~/ count : 0);
+    if (size < 4) return null;
+    final data = ByteData.sublistView(bytes);
+    var latest = 0;
+    for (var at = 0; at + size <= bytes.length; at += size) {
+      final seconds = data.getUint32(at, Endian.little);
+      if (seconds > latest) latest = seconds;
+    }
+    return latest == 0
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(latest * 1000, isUtc: true);
+  }
+
   /// Null when [reply] is too short or does not answer [op].
   static ChannelReply? parse(Uint8List reply, int op) {
     if (reply.length < headerLength || reply[0] != op + 1) return null;

@@ -69,7 +69,6 @@ void main() {
       expect(find.text(CompareCopy.heroCaption), findsOneWidget);
       expect(find.text('23'), findsOneWidget);
       expect(find.text('/30'), findsOneWidget);
-      expect(find.text(CompareCopy.linkStrong), findsOneWidget);
       expect(find.text(CompareCopy.chartCaption), findsOneWidget);
       expect(find.text('HRV ms'), findsOneWidget);
       expect(find.text('Sleep score'), findsOneWidget);
@@ -369,7 +368,6 @@ void main() {
       expect(controller.metricB.value, 'recoveryTime');
       expect(find.text('9'), findsOneWidget);
       expect(find.text('/30'), findsOneWidget);
-      expect(find.text(CompareCopy.linkSome), findsOneWidget);
       expect(find.text(CompareCopy.legendName('recoveryTime')), findsOneWidget);
       expect(find.text('HRV ms'), findsOneWidget);
       expect(find.text('sometimes together'), findsOneWidget);
@@ -404,6 +402,19 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(CompareCopy.pickHeading), findsNothing);
+  });
+
+  test('the line names how often the pair moves together', () {
+    expect(CompareCopy.togetherNote(0.6), 'often move together');
+    expect(CompareCopy.togetherNote(0.59), 'sometimes together');
+    expect(CompareCopy.togetherNote(0.3), 'sometimes together');
+    expect(CompareCopy.togetherNote(0.29), 'rarely together');
+    expect(CompareCopy.togetherNote(null), isNull);
+  });
+
+  test('only VO2 max explains a pair with no shared day', () {
+    expect(CompareCopy.noOverlapNote('hrv', 'steps'), isNull);
+    expect(CompareCopy.noOverlapNote('vo2max', 'hrv'), isNotNull);
   });
 
   testWidgets('a pair with no shared day asks for a longer range', (

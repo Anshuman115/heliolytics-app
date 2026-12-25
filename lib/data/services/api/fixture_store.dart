@@ -17,8 +17,8 @@ class CapabilityUnavailable implements Exception {
 }
 
 /// The capability fixture [name] from [store], or [CapabilityUnavailable] when
-/// fixtures are not allowed in this build. Route and capability fixtures exist
-/// only in debug builds and tests.
+/// fixtures are not allowed in this build. Capability fixtures exist only in
+/// debug builds and tests.
 Future<Map<String, dynamic>> gatedCapability(
   FixtureStore store,
   String name, {
@@ -39,21 +39,14 @@ class FixtureMissingError extends Error {
   String toString() => 'FixtureMissingError: $asset ($reason)';
 }
 
-/// Loads the bundled JSON fixtures that stand in for routes the server does
-/// not serve yet. Routes the server now serves live in `assets/fixtures/live/`,
-/// which is not bundled: going live is
-/// `git mv assets/fixtures/routes/x.json assets/fixtures/live/x.json`.
+/// Loads the bundled capability fixtures and demo data.
 class FixtureStore {
   FixtureStore({AssetBundle? bundle}) : _bundle = bundle ?? rootBundle;
 
-  static const String routeDir = 'assets/fixtures/routes';
   static const String capabilityDir = 'assets/fixtures/capabilities';
   static const String demoDir = 'assets/fixtures/demo';
 
   final AssetBundle _bundle;
-
-  Future<Map<String, dynamic>> route(String name) =>
-      _load('$routeDir/$name.json');
 
   Future<Map<String, dynamic>> capability(String name) =>
       _load('$capabilityDir/$name.json');

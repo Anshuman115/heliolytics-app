@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/data/models/activity_metric.dart';
+import 'package:heliolytics/data/models/personal_best.dart';
 import 'package:heliolytics/data/models/sport.dart';
 import 'package:heliolytics/core/widgets/components/td_dot.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
@@ -70,8 +71,10 @@ class AllWorkoutsController extends GetxController {
   final status = LoadStatus.loading.obs;
   final filter = AllWorkoutsFilter.all.obs;
   final activities = <ActivityMetric>[].obs;
+  final bests = <PersonalBest>[].obs;
 
   int _generation = 0;
+  int _bestsGeneration = 0;
   StreamSubscription<String>? _activityChanges;
 
   @override
@@ -79,6 +82,7 @@ class AllWorkoutsController extends GetxController {
     super.onInit();
     _activityChanges = _activities.changes.listen((changed) {
       if (changed.compareTo(fromKey) < 0 || changed.compareTo(todayKey) > 0) {
+        unawaited(_loadBests());
         return;
       }
       unawaited(load());
@@ -92,8 +96,23 @@ class AllWorkoutsController extends GetxController {
     super.onClose();
   }
 
+  /// Reads the list and, on its own, the bests.
+  Future<void> load() {
+    unawaited(_loadBests());
+    return _loadList();
+  }
+
+  Future<void> _loadBests() async {
+    final generation = ++_bestsGeneration;
+    var served = const <PersonalBest>[];
+    try {
+      served = await _activities.fetchBests();
+    } catch (_) {}
+    if (generation == _bestsGeneration && !isClosed) bests.assignAll(served);
+  }
+
   /// Reads the 30 days ending today, narrowed by the selected sport.
-  Future<void> load() async {
+  Future<void> _loadList() async {
     final generation = ++_generation;
     status.value = LoadStatus.loading;
     final today = todayDayKey(now: _now());
@@ -121,7 +140,7 @@ class AllWorkoutsController extends GetxController {
   Future<void> selectFilter(AllWorkoutsFilter next) async {
     if (filter.value == next) return;
     filter.value = next;
-    await load();
+    await _loadList();
   }
 
   /// The page state OpenPencil names, in the documented priority order.

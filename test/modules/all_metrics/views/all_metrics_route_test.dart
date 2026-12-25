@@ -7,8 +7,7 @@ import 'package:heliolytics/routes/app_routes.dart';
 void main() {
   const day = '2026-11-30';
 
-  test('the energy and steps rows open their health pages', () {
-    expect(allMetricsDayRoute(AllMetricId.energy, day), Routes.energy(day));
+  test('the steps row opens its health page', () {
     expect(allMetricsDayRoute(AllMetricId.steps, day), Routes.steps(day));
   });
 

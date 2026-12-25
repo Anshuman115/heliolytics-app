@@ -19,7 +19,6 @@ import 'package:heliolytics/data/models/readiness_components.dart';
 import 'package:heliolytics/data/models/sleep_day.dart';
 import 'package:heliolytics/data/models/sleep_plan.dart';
 import 'package:heliolytics/data/models/today_layout.dart';
-import 'package:heliolytics/data/models/sport.dart';
 import 'package:heliolytics/data/models/steps.dart';
 import 'package:heliolytics/data/models/strap_battery_status.dart';
 import 'package:heliolytics/data/models/trend_summaries.dart';
@@ -42,6 +41,7 @@ import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/strap/link/band_radio.dart';
 import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
+import 'package:heliolytics/data/services/strap/workout/strap_detection_service.dart';
 import 'package:heliolytics/data/services/storage/today_layout_storage.dart';
 import 'package:heliolytics/data/models/workout_session.dart';
 import 'package:heliolytics/data/services/workouts/workout_recorder_service.dart';
@@ -50,7 +50,6 @@ import 'package:heliolytics/data/services/sync/sync_kinds.dart'
     as sync_kinds;
 import 'package:heliolytics/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/data/services/sync/sync_run.dart';
-import 'package:heliolytics/modules/recovery/controllers/recovery_controller.dart';
 
 /// The Today page states OpenPencil draws (`today/today`, `today/evening` and
 /// `today/today-edges`).
@@ -61,7 +60,6 @@ enum TodayPageState {
   loading,
   failedToLoad,
   noDataForDay,
-  baselineLearning,
   noReadinessScore,
   noSleepSession,
   noActivities,
@@ -141,28 +139,6 @@ class TodayStressBar {
   bool get isEmpty => value == null;
 }
 
-/// The live workout Today's live card draws (ticket 093), read from
-/// WorkoutRecorderService; null while no workout records.
-class TodayLiveWorkout {
-  const TodayLiveWorkout({
-    required this.sportName,
-    required this.elapsedSec,
-    this.distanceM,
-    this.calories,
-    this.avgHr,
-    this.steps,
-    this.paused = false,
-  });
-
-  final String sportName;
-  final int elapsedSec;
-  final double? distanceM;
-  final int? calories;
-  final int? avgHr;
-  final int? steps;
-  final bool paused;
-}
-
 /// Today: the selected day's recovery, sleep, load, body, stress and
 /// activities, the phone's strap state for the top bar, and the Evening
 /// countdown from the sleep plan.
@@ -180,6 +156,7 @@ class TodayController extends GetxController {
     required WindDownReminderStorage reminder,
     required TodayLayoutStorage layout,
     required WorkoutRecorderService recorder,
+    required StrapDetectionService detection,
     required TodayDayKeyService dayKey,
     required ProfileService profile,
     required CheckInsService checkIns,
@@ -198,6 +175,7 @@ class TodayController extends GetxController {
        _reminder = reminder,
        _layout = layout,
        _recorder = recorder,
+       _detection = detection,
        _dayKey = dayKey,
        _profile = profile,
        _checkIns = checkIns,
@@ -223,17 +201,6 @@ class TodayController extends GetxController {
   static const int stepDayCount = 7;
 
   /// The morning check-in runs from 05:00 to 12:00 local.
-  static const int wakingEndMin = 12 * 60;
-
-  /// The readiness contributors the Recovery card explains; `3 signals`
-  /// counts how many of them carry a value.
-  static const List<String> readinessSignalNames = [
-    'hrv',
-    'sleeping_hr',
-    'resp_rate',
-    'sleep',
-  ];
-
   static final DateFormat _titleFormat = DateFormat('EEE d MMM');
   static final DateFormat _shortDayFormat = DateFormat('EEE d');
 
@@ -249,6 +216,7 @@ class TodayController extends GetxController {
   final WindDownReminderStorage _reminder;
   final TodayLayoutStorage _layout;
   final WorkoutRecorderService _recorder;
+  final StrapDetectionService _detection;
   final TodayDayKeyService _dayKey;
   final ProfileService _profile;
   final CheckInsService _checkIns;
@@ -261,7 +229,15 @@ class TodayController extends GetxController {
   Worker? _newDay;
   Worker? _syncEnded;
   Worker? _liveBattery;
+  Worker? _recording;
   StreamSubscription<void>? _regained;
+
+  /// True while a workout records or is paused. It changes only when one
+  /// starts or ends, so the page does not redraw on every recorder tick.
+  final RxBool workoutRunning = false.obs;
+
+  /// The strap's workout detection as last set; null when it is not known.
+  bool? get autoDetect => _detection.enabled.value;
 
   /// True when the last load could not read the day from the server, so the
   /// page shows saved data or its failed state.
@@ -337,24 +313,9 @@ class TodayController extends GetxController {
   /// The week the Your week row draws.
   final Rxn<WeekSummary> weekSummary = Rxn<WeekSummary>();
 
-  /// The live workout the during moment draws. Ticket 091 feeds it from
-  /// WorkoutRecorderService; until that service exists it stays null.
-  /// The studio's current recording, as the During moment draws it.
-  TodayLiveWorkout? get liveWorkout {
-    final recording = _recorder.recording.value;
-    if (recording == null) return null;
-    final session = recording.session;
-    if (session.state == WorkoutSessionState.finished) return null;
-    final sport = sportById(session.sportId);
-    return TodayLiveWorkout(
-      sportName: sport?.name ?? session.sportId,
-      elapsedSec: session.elapsedSec ?? 0,
-      distanceM: session.distanceM?.toDouble(),
-      calories: recording.kcal,
-      avgHr: recording.avgBpm,
-      steps: session.steps,
-      paused: session.state == WorkoutSessionState.paused,
-    );
+  bool get _isRecordingWorkout {
+    final session = _recorder.recording.value?.session;
+    return session != null && session.state != WorkoutSessionState.finished;
   }
 
   /// The wall clock the Evening layout reads. The timer below moves it once a
@@ -415,6 +376,11 @@ class TodayController extends GetxController {
   void onInit() {
     super.onInit();
     _startClock();
+    workoutRunning.value = _isRecordingWorkout;
+    _recording = ever(
+      _recorder.recording,
+      (_) => workoutRunning.value = _isRecordingWorkout,
+    );
     _newDay = ever<String>(_dayKey.today, _onNewDay);
     _syncEnded = ever<SyncRunSnapshot>(_sync.run, _onSyncRun);
     _liveBattery = ever<StrapBatteryStatus?>(_band.batteryStatus, (status) {
@@ -442,6 +408,7 @@ class TodayController extends GetxController {
     _newDay?.dispose();
     _syncEnded?.dispose();
     _liveBattery?.dispose();
+    _recording?.dispose();
     unawaited(_regained?.cancel());
     _generation++;
     _clockTimer?.cancel();
@@ -846,9 +813,6 @@ class TodayController extends GetxController {
     if (bodyStatus.value == TodayBodyStatus.failed) {
       return TodayPageState.bodySectionError;
     }
-    if (readinessStatus == ReadinessStatus.calibrating) {
-      return TodayPageState.baselineLearning;
-    }
     if (readiness == null) return TodayPageState.noReadinessScore;
     if (mainSleep == null) return TodayPageState.noSleepSession;
     if (missingVitalCount > 0) return TodayPageState.partialSignals;
@@ -863,9 +827,6 @@ class TodayController extends GetxController {
   /// The hand note for this row on the loaded day, or null when the server
   /// has none. The state's own line is drawn from the state, not from here.
   String? get note => dayNotes.value?.text(noteSlot);
-
-  /// The hand note the Edit Today row reads from the same notes payload.
-  String? get editNote => dayNotes.value?.text('today.edit-today');
 
   /// The cards below the recovery hero, pinned first in their saved order,
   /// then the rest by time of day. Hidden cards are left out.
@@ -977,45 +938,8 @@ class TodayController extends GetxController {
           ) ==
           6;
 
-  /// The newest recorded workout of the loaded day.
-  ActivityMetric? get lastWorkout {
-    ActivityMetric? newest;
-    for (final activity in activities) {
-      if (activity.kind != ActivityKind.workout) continue;
-      if (newest == null || activity.endedAt.isAfter(newest.endedAt)) {
-        newest = activity;
-      }
-    }
-    return newest;
-  }
-
   /// The user's own steps goal.
   int? get stepsGoal => stepsDay.value?.goal;
-
-  /// Whole minutes until the plan's lights out, wrapping past midnight.
-  int? get minutesToBedtime {
-    final bedtime = plan.value?.bedtimeMin;
-    if (bedtime == null) return null;
-    return (bedtime - _wallMinutes) % _dayMinutes;
-  }
-
-  /// The minutes from the plan's lights out to its wake time.
-  int? get plannedSleepMin {
-    final bed = plan.value?.bedtimeMin;
-    final wake = _clockMinutes(plan.value?.wakeWeekday);
-    if (bed == null || wake == null) return null;
-    return (wake - bed) % _dayMinutes;
-  }
-
-  /// The sports the loaded day recorded, each named once, in order.
-  List<String> get daySportNames {
-    final names = <String>[];
-    for (final activity in activities) {
-      final title = activity.title;
-      if (!names.contains(title)) names.add(title);
-    }
-    return names;
-  }
 
   /// Parses `HH:MM` into minutes after midnight.
   int? _clockMinutes(String? text) {
@@ -1123,12 +1047,7 @@ class TodayController extends GetxController {
 
   int? get readiness => day.value?.readiness;
 
-  ReadinessBand? get readinessBand => day.value?.readinessBand;
-
   Verdict? get verdict => day.value?.verdict;
-
-  ReadinessStatus? get readinessStatus =>
-      day.value?.readinessComponents?.status;
 
   /// The 29 dots: one `readinessBand` per day ending on the shown day, the
   /// shown day last. A day without a band is null.
@@ -1141,28 +1060,17 @@ class TodayController extends GetxController {
     ];
   }
 
-  /// The calibration dots' filled count, from the served baseline nights.
-  int get calibrationNights =>
-      day.value?.readinessComponents?.baselineNights ?? 0;
-
-  /// How many nights settle the baseline; the same target Recovery uses.
-  int get calibrationTarget => RecoveryController.calibrationNights;
-
-  /// `3 signals`: the readiness contributors that carry a value.
+  /// `3 signals`: the strap's score parts that carry a value.
   int get signalsCount {
-    final contributors = day.value?.readinessComponents?.contributors;
-    if (contributors == null) return 0;
-    var count = 0;
-    for (final entry in contributors) {
-      if (entry.value == null) continue;
-      if (readinessSignalNames.contains(entry.name)) count++;
-    }
-    return count;
+    final parts = day.value?.strapReadiness?.components;
+    if (parts == null) return 0;
+    return [
+      parts.hrv,
+      parts.skinTemp,
+      parts.restingHr,
+      parts.breathing,
+    ].nonNulls.length;
   }
-
-  /// The number of readiness signals that carry a value, over the count the
-  /// card explains.
-  int get signalTotal => readinessSignalNames.length;
 
   /// One step count per day ending on the shown day, the shown day last.
   List<int?> get stepBars {
@@ -1467,10 +1375,6 @@ class TodayController extends GetxController {
   bool get _waitingForLastNight =>
       isTodaySelected && nightAhead && mainSleep == null;
 
-  /// The served wear segments for today, or null before they arrive or when
-  /// the route failed.
-  WearSegmentsDay? get wearSegments => wearDay.value;
-
   /// Worn minutes served for today.
   int? get partialWornMin => wearDay.value?.wornMin;
 
@@ -1594,8 +1498,8 @@ class TodayController extends GetxController {
     if (outcome is! SyncFailed) {
       return _syncThrew.value ? TodaySyncFailure.other : null;
     }
-    // A held upload waits by the owner's choice; nothing failed.
-    if (outcome.held || outcome.cause == SyncFailureCause.bluetoothOff) {
+    // A waiting upload did not fail.
+    if (outcome.isWaiting || outcome.cause == SyncFailureCause.bluetoothOff) {
       return null;
     }
     final failure = _band.snapshot.value.failure;

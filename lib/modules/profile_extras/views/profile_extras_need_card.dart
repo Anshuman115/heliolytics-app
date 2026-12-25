@@ -79,8 +79,8 @@ class ProfileExtrasNeedCard extends StatelessWidget {
                 ),
             ],
           ),
-          SizedBox(
-            height: 43,
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 43),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -101,16 +101,21 @@ class ProfileExtrasNeedCard extends StatelessWidget {
                     ),
                   )
                 else
-                  Text(
-                    formatHoursMinutes(needMin),
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsNum34,
-                      fontWeight: TdWeight.fwBold,
-                      color: colors.ink,
-                      letterSpacing: -1,
-                      height: 43 / TdSize.fsNum34,
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        formatHoursMinutes(needMin),
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontFamily: TdFont.fontSans,
+                          fontSize: TdSize.fsNum34,
+                          fontWeight: TdWeight.fwBold,
+                          color: colors.ink,
+                          letterSpacing: -1,
+                          height: 43 / TdSize.fsNum34,
+                        ),
+                      ),
                     ),
                   ),
                 TdStepper(

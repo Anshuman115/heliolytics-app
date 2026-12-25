@@ -1,5 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
@@ -9,7 +11,6 @@ import 'package:heliolytics/core/widgets/components/td_skeleton.dart';
 import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/components/td_toggle.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
-import 'package:heliolytics/data/services/strap/health_config/strap_health_constants.dart';
 import 'package:heliolytics/modules/strap/controllers/strap_controller.dart';
 import 'package:heliolytics/modules/strap/views/strap_copy.dart';
 
@@ -20,7 +21,10 @@ class StrapSpo2Card extends StatelessWidget {
     super.key,
     required this.controller,
     required this.locked,
+    required this.lowAlertChoices,
   });
+
+  final List<int> lowAlertChoices;
 
   final StrapController controller;
 
@@ -133,9 +137,10 @@ class StrapSpo2Card extends StatelessWidget {
           ),
           if (loading)
             const TdSkeleton(height: 36, radius: TdSize.rTile)
-          else
+          else if (lowAlertChoices.isNotEmpty)
             _Segment(
               controller: controller,
+              choices: lowAlertChoices,
               dimmed: applying,
               locked: locked,
             ),
@@ -200,9 +205,12 @@ class StrapSpo2Card extends StatelessWidget {
 class _Segment extends StatelessWidget {
   const _Segment({
     required this.controller,
+    required this.choices,
     required this.dimmed,
     required this.locked,
   });
+
+  final List<int> choices;
 
   final StrapController controller;
   final bool locked;
@@ -210,34 +218,63 @@ class _Segment extends StatelessWidget {
   /// True while a write is in flight, when OpenPencil fades the chosen value.
   final bool dimmed;
 
+  /// The narrowest a choice gets before the segment wraps.
+  static const double _minChoiceWidth = 36;
+
+  /// Page, card and segment padding on both sides.
+  static const double _sideInsets =
+      2 * (TdSize.sp16 + TdSize.sp18 + TdSize.sp4);
+
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
+    final scaler = MediaQuery.textScalerOf(context);
+    // Counted from the screen: the page measures intrinsic heights, which a
+    // LayoutBuilder cannot answer.
+    final width = MediaQuery.sizeOf(context).width - _sideInsets;
+    final perRow = math.max(
+      1,
+      (width + TdSize.sp4) ~/ (scaler.scale(_minChoiceWidth) + TdSize.sp4),
+    );
+    final columns = math.min(perRow, choices.length);
     return Container(
-      height: 36,
       padding: const EdgeInsets.all(TdSize.sp4),
       decoration: BoxDecoration(
         color: colors.well,
         borderRadius: BorderRadius.circular(TdSize.rTile),
       ),
-      child: Row(
+      child: Column(
         spacing: TdSize.sp4,
         children: [
-          for (final value in strapHealthLowAlertChoices)
-            Expanded(
-              child: _SegmentChoice(
-                label: StrapCopy.thresholdChoice(value),
-                selected: value == controller.lowAlertSelected,
-                dimmed: dimmed,
-                onTap: locked || value == controller.lowAlertSelected
-                    ? null
-                    : () => controller.setLowAlert(value),
+          for (var from = 0; from < choices.length; from += columns)
+            SizedBox(
+              height: math.max(28, scaler.scale(17)),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: TdSize.sp4,
+                children: [
+                  for (var i = from; i < from + columns; i++)
+                    Expanded(
+                      child: i < choices.length
+                          ? _choice(choices[i])
+                          : const SizedBox.shrink(),
+                    ),
+                ],
               ),
             ),
         ],
       ),
     );
   }
+
+  Widget _choice(int value) => _SegmentChoice(
+    label: StrapCopy.thresholdChoice(value),
+    selected: value == controller.lowAlertSelected,
+    dimmed: dimmed,
+    onTap: locked || value == controller.lowAlertSelected
+        ? null
+        : () => controller.setLowAlert(value),
+  );
 }
 
 class _SegmentChoice extends StatelessWidget {

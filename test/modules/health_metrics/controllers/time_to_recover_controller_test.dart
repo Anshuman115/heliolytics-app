@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/core/controllers/load_status.dart';
-import 'package:heliolytics/data/models/activity_metric.dart';
 import 'package:heliolytics/data/models/recovery_time.dart';
 import 'package:heliolytics/data/models/recovery_time_summary.dart';
 import 'package:heliolytics/modules/health_metrics/controllers/time_to_recover_controller.dart';
@@ -39,7 +38,6 @@ void main() {
       expect(controller.workoutId, 'act_run');
       expect(controller.note, 'walks are fine');
       expect(controller.sourceWorkout?.title, 'Outdoor Running');
-      expect(controller.longestWorkout?.title, 'Outdoor Running');
       expect(controller.savedCopyClock, isNull);
     },
   );
@@ -58,7 +56,6 @@ void main() {
     expect(rows.map((row) => row.hoursLeft), [9, 3, null]);
     expect(rows.map((row) => row.done), [false, false, true]);
     expect(rows.last.isAuto, isTrue);
-    expect(rows.first.kind, ActivityKind.workout);
     expect(rows.first.endedAt, healthIst(7, 52));
   });
 

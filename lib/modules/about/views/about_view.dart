@@ -187,7 +187,7 @@ class _AppCard extends StatelessWidget {
           ),
           _ValueRow(label: AboutCopy.platformRow, value: controller.platform),
           _ValueRow(label: AboutCopy.strapRow, value: controller.strapLabel),
-          const _UpdatesEntry(),
+          _UpdatesEntry(available: controller.availableVersion),
         ],
       ),
     );
@@ -240,11 +240,14 @@ class _ValueRow extends StatelessWidget {
 
 /// The Updates entry inside the app card, opening the Updates page.
 class _UpdatesEntry extends StatelessWidget {
-  const _UpdatesEntry();
+  const _UpdatesEntry({required this.available});
+
+  final String? available;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
+    final version = available;
     return TdTap(
       onTap: () => Get.toNamed<void>(Routes.updates),
       child: Container(
@@ -272,7 +275,21 @@ class _UpdatesEntry extends StatelessWidget {
                 height: 18 / TdSize.fsBody,
               ),
             ),
-            const Spacer(),
+            Expanded(
+              child: Text(
+                version == null ? '' : AboutCopy.updateAvailable(version),
+                textAlign: TextAlign.end,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: TdFont.fontSans,
+                  fontSize: TdSize.fsSm,
+                  fontWeight: TdWeight.fwSemibold,
+                  color: colors.acx,
+                  height: 15 / TdSize.fsSm,
+                ),
+              ),
+            ),
             Icon(TdIcons.chevronRight, size: TdSize.sp14, color: colors.mut),
           ],
         ),

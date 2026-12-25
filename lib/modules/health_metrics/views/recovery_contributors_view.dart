@@ -20,8 +20,8 @@ import 'package:heliolytics/modules/health_metrics/views/health_metrics_copy.dar
 import 'package:heliolytics/modules/health_metrics/views/health_metrics_parts.dart';
 import 'package:heliolytics/modules/health_metrics/views/recovery_contributors_copy.dart';
 
-/// Health metrics › Recovery contributors: the day's readiness score and the
-/// nine signals under it, with one contributor opened over its seven nights.
+/// Health metrics › Recovery contributors: the day's readiness score and last
+/// night's readings against normal, with one opened over its seven nights.
 class RecoveryContributorsView extends GetView<RecoveryContributorsController> {
   const RecoveryContributorsView({super.key});
 
@@ -36,8 +36,7 @@ class RecoveryContributorsView extends GetView<RecoveryContributorsController> {
               : HealthMetricsCopy.cloudIsQuiet,
         RecoveryContributorsPageState.offline =>
           RecoveryContributorsCopy.savedCopy,
-        RecoveryContributorsPageState.loading => null,
-        _ => controller.note,
+        _ => null,
       };
       final detail = state == RecoveryContributorsPageState.oneDetail;
       return TdSheetScope(
@@ -307,8 +306,8 @@ class _ContributorsCard extends StatelessWidget {
   }
 }
 
-/// The 12 px dot at the row's end: filled for a helping signal, a ring for a
-/// normal one, pale for a holding back one, hollow while it has no reading.
+/// The 12 px dot at the row's end: filled for a better than usual reading, a
+/// ring for a normal one, pale for an off one, hollow while it has no reading.
 class _StateDot extends StatelessWidget {
   const _StateDot({required this.row});
 

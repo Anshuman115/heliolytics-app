@@ -18,6 +18,7 @@ import 'package:heliolytics/data/services/workouts/workout_location_permission.d
 import 'package:heliolytics/data/services/workouts/strap_release.dart';
 import 'package:heliolytics/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/data/services/workouts/workout_setup_storage.dart';
+import 'package:heliolytics/modules/workouts/views/route_location_prompt.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
 /// The Ready screen states, highest priority first:
@@ -59,6 +60,7 @@ class ReadyController extends GetxController {
     DateTime Function()? now,
     Future<bool> Function()? locationAllowed,
     Future<bool> Function()? requestLocationPermission,
+    Future<void> Function()? askForRoute,
   }) : _sport = Rx<Sport>(sport),
        _activities = activities,
        _recorder = recorder,
@@ -69,7 +71,8 @@ class ReadyController extends GetxController {
        _hrZones = hrZones,
        _locationAllowed = locationAllowed ?? _defaultLocationAllowed,
        _requestLocationPermission =
-           requestLocationPermission ?? _defaultRequestLocationPermission {
+           requestLocationPermission ?? turnOnRouteLocation,
+       _askForRoute = askForRoute ?? askForRouteLocation {
     setup = Rx<WorkoutSetup>(WorkoutSetup.defaultsFor(sport));
     live = Rx<LiveHrState>(_liveHr.state.value);
     dayKey = todayDayKey(now: (now ?? DateTime.now)());
@@ -77,6 +80,11 @@ class ReadyController extends GetxController {
 
   /// The battery level at or below which the strap warning shows.
   static const int batteryLowPercent = 20;
+
+  static const int buzzDefaultBpm = 160;
+  static const int buzzMinBpm = 100;
+  static const int buzzMaxBpm = 220;
+  static const int buzzStepBpm = 5;
 
   final Rx<Sport> _sport;
 
@@ -92,6 +100,7 @@ class ReadyController extends GetxController {
   final HrZonesService _hrZones;
   final Future<bool> Function() _locationAllowed;
   final Future<bool> Function() _requestLocationPermission;
+  final Future<void> Function() _askForRoute;
 
   late final Rx<WorkoutSetup> setup;
   late final Rx<LiveHrState> live;
@@ -107,6 +116,21 @@ class ReadyController extends GetxController {
 
   /// True while a Connect the user tapped is running.
   final connecting = false.obs;
+
+  /// True once the sport's saved setup is read, so a choice made on the Buzz
+  /// above sheet is not saved over it or replaced by it.
+  final setupLoaded = false.obs;
+
+  final buzzSheetOpen = false.obs;
+
+  /// The sheet's switch and limit, saved on Done.
+  final buzzOn = false.obs;
+  final buzzBpm = buzzDefaultBpm.obs;
+  final buzzSaving = false.obs;
+  final buzzSaveFailed = false.obs;
+
+  /// The limit the switch was last turned off at.
+  int? _lastBuzzBpm;
 
   Worker? _liveWorker;
   Worker? _strapWorker;
@@ -159,6 +183,7 @@ class ReadyController extends GetxController {
   /// Starts live heart rate, busy until it has started or failed. The page
   /// opening and the banner's Connect both use it.
   Future<void> connect() async {
+    _liveHr.endOwnerHold();
     if (connecting.value) return;
     connecting.value = true;
     try {
@@ -173,6 +198,8 @@ class ReadyController extends GetxController {
     if (next.id == sport.id) return;
     _sport.value = next;
     setup.value = WorkoutSetup.defaultsFor(next);
+    setupLoaded.value = false;
+    _lastBuzzBpm = null;
     lastWorkout.value = null;
     lastTimeStatus.value = LoadStatus.loading;
     await load();
@@ -187,6 +214,7 @@ class ReadyController extends GetxController {
     // Another sport was picked meanwhile, and reads its own.
     if (asked.id != sport.id) return;
     setup.value = saved ?? WorkoutSetup.defaultsFor(sport);
+    setupLoaded.value = true;
     await Future.wait<void>([
       loadLastTime(),
       _loadBattery(),
@@ -306,8 +334,62 @@ class ReadyController extends GetxController {
 
   /// Turns Outdoor on or off and rechecks the permission when it goes on.
   Future<void> toggleOutdoor() async {
-    setup.value = WorkoutSetup(outdoor: !setup.value.outdoor);
+    setup.value = setup.value.withOutdoor(!setup.value.outdoor);
     await _loadLocationPermission();
+  }
+
+  void openBuzzSheet() {
+    if (!setupLoaded.value) return;
+    final limit = setup.value.buzzAbove;
+    buzzOn.value = limit != null;
+    buzzBpm.value = limit ?? _lastBuzzBpm ?? buzzDefaultBpm;
+    buzzSaveFailed.value = false;
+    buzzSheetOpen.value = true;
+  }
+
+  /// Closes the sheet without saving; a running save keeps it up.
+  void closeBuzzSheet() {
+    if (!buzzSaving.value) buzzSheetOpen.value = false;
+  }
+
+  void setBuzzOn(bool on) {
+    if (!buzzSaving.value) buzzOn.value = on;
+  }
+
+  /// Moves the limit by [steps] of [buzzStepBpm], within the allowed range.
+  void stepBuzz(int steps) {
+    if (buzzSaving.value) return;
+    buzzBpm.value = (buzzBpm.value + steps * buzzStepBpm).clamp(
+      buzzMinBpm,
+      buzzMaxBpm,
+    );
+  }
+
+  /// Saves the sheet's choice for this sport and closes it. A failed save
+  /// keeps the old limit and leaves the sheet up.
+  Future<void> saveBuzz() async {
+    if (buzzSaving.value) return;
+    buzzSaving.value = true;
+    buzzSaveFailed.value = false;
+    final next = WorkoutSetup(
+      outdoor: setup.value.outdoor,
+      buzzAbove: buzzOn.value ? buzzBpm.value : null,
+    );
+    try {
+      await _setupStorage.save(sport.id, next);
+      _lastBuzzBpm = buzzBpm.value;
+      setup.value = next;
+      buzzSheetOpen.value = false;
+    } catch (error) {
+      AppLogger.instance.log(
+        'Ready buzz limit save failed',
+        tag: 'workouts',
+        error: error,
+      );
+      buzzSaveFailed.value = true;
+    } finally {
+      buzzSaving.value = false;
+    }
   }
 
   /// The sport of another workout that is still running, which [beginWorkout]
@@ -324,14 +406,26 @@ class ReadyController extends GetxController {
   /// Ends and saves the running workout, then starts this one.
   Future<void> endRunningAndBegin() async {
     await _recorder.stop();
-    if (!isClosed) beginWorkout();
+    if (!isClosed) await beginWorkout();
   }
 
   /// Starts recording on the tap, then opens the live screen.
   ///
   /// The setup pages leave the stack, so minimising the live screen shows the
   /// tabs with the workout above the tab bar, not this page's Start again.
-  void beginWorkout() {
+  Future<void> beginWorkout() async {
+    if (locationOff) {
+      try {
+        await _askForRoute();
+      } catch (error) {
+        AppLogger.instance.log(
+          'Ready location request failed',
+          tag: 'workouts',
+          error: error,
+        );
+      }
+      if (isClosed) return;
+    }
     unawaited(_startRecording());
     unawaited(_saveSetup());
     _openLive(sport);
@@ -431,7 +525,4 @@ class ReadyController extends GetxController {
 
   static Future<bool> _defaultLocationAllowed() =>
       _locationPermission.isUsable();
-
-  static Future<bool> _defaultRequestLocationPermission() =>
-      _locationPermission.turnOn();
 }

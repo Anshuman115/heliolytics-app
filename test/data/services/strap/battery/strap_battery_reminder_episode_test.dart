@@ -90,6 +90,13 @@ void main() {
     expect(notifier.posts, hasLength(1));
   });
 
+  test('charging removes the posted reminder', () async {
+    await see(14);
+    await see(14, charging: true);
+
+    expect(notifier.cancels, [notifier.posts.single.id]);
+  });
+
   test('plugging in low and unplugging does not start another drop', () async {
     expect(await see(12, charging: true), BatteryReminderOutcome.suppressed);
     expect(await see(14), BatteryReminderOutcome.statusOnly);
@@ -111,7 +118,7 @@ void main() {
     );
 
     permission.granted = true;
-    expect(await service.reevaluate(_strap), BatteryReminderOutcome.posted);
+    expect(await see(13), BatteryReminderOutcome.posted);
     expect(notifier.posts, hasLength(1));
 
     // A pending reminder whose reading recovered sends nothing.

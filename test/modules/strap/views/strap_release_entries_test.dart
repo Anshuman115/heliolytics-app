@@ -35,8 +35,8 @@ void main() {
     resetGetx();
   });
 
-  const hidden = ['HR alerts'];
-  const kept = [
+  const entries = [
+    'HR alerts',
     'Off-body',
     'Actions',
     'Battery',
@@ -46,24 +46,14 @@ void main() {
     'Phone alerts',
   ];
 
-  testWidgets('a build outside debug draws no entry for the screens without '
-      'a strap protocol', (tester) async {
-    debugSetRelease(true);
-    await _pumpStrap(tester);
+  for (final release in [true, false]) {
+    testWidgets('every entry is drawn, release: $release', (tester) async {
+      debugSetRelease(release);
+      await _pumpStrap(tester);
 
-    for (final label in hidden) {
-      expect(find.text(label), findsNothing, reason: label);
-    }
-    for (final label in kept) {
-      expect(find.text(label), findsOneWidget, reason: label);
-    }
-  });
-
-  testWidgets('a debug build draws every entry', (tester) async {
-    await _pumpStrap(tester);
-
-    for (final label in [...hidden, ...kept]) {
-      expect(find.text(label), findsOneWidget, reason: label);
-    }
-  });
+      for (final label in entries) {
+        expect(find.text(label), findsOneWidget, reason: label);
+      }
+    });
+  }
 }

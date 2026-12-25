@@ -9,7 +9,6 @@ import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/data/services/health/metric_series_service.dart';
-import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/modules/health_metrics/bindings/compare_binding.dart';
 import 'package:heliolytics/modules/health_metrics/controllers/compare_controller.dart';
 import 'package:heliolytics/routes/app_routes.dart';
@@ -35,13 +34,10 @@ class _MockHealth extends Mock
     with _ServiceLifecycle
     implements HealthMetricsService {}
 
-class _MockNotes extends Mock with _ServiceLifecycle implements NotesService {}
-
-({_MockMetricSeries metricSeries, _MockNotes notes}) _register() {
+_MockMetricSeries _register() {
   final metricSeries = _MockMetricSeries();
   final daily = _MockDaily();
   final health = _MockHealth();
-  final notes = _MockNotes();
   when(
     () => metricSeries.fetchCompare(
       metricA: any(named: 'metricA'),
@@ -57,25 +53,17 @@ class _MockNotes extends Mock with _ServiceLifecycle implements NotesService {}
       metrics: [first, second],
       sharedDays: 30,
       movedTogetherDays: 23,
-      link: CompareLink.strong,
     );
   });
   when(() => daily.fetchDay(any())).thenAnswer((_) async => comparePickerDay());
   when(() => health.fetchRegularity(any())).thenAnswer(
     (_) async => const RegularityDay(dayKey: healthDayKey, index: 84),
   );
-  when(() => notes.fetchDay(any())).thenAnswer(
-    (_) async => healthNotes(
-      'often move together',
-      slot: CompareController.overlaidSlot,
-    ),
-  );
   Get.put<MetricSeriesService>(metricSeries);
   Get.put<DailyMetricsService>(daily);
   Get.put<HealthMetricsService>(health);
-  Get.put<NotesService>(notes);
   Get.put<ConnectivityState>(ConnectivityState());
-  return (metricSeries: metricSeries, notes: notes);
+  return metricSeries;
 }
 
 void main() {
@@ -85,7 +73,7 @@ void main() {
   tearDown(resetGetx);
 
   test('the binding ignores the carried day and reads today', () async {
-    final services = _register();
+    _register();
     Get.parameters = {
       Routes.dayKeyParam: '2026-11-30',
       Routes.compareMetricParam: 'bogus',
@@ -99,7 +87,6 @@ void main() {
     expect(controller.metricB.value, CompareController.defaultMetricB);
     expect(controller.dayKey.value, todayDayKey());
     expect(controller.axisDays.last, todayDayKey());
-    verify(() => services.notes.fetchDay(todayDayKey())).called(1);
   });
 
   test('the binding still accepts a supported first metric', () async {
@@ -113,7 +100,7 @@ void main() {
     expect(controller.metricA.value, 'steps');
     expect(controller.metricB.value, 'sleepScore');
     verify(
-      () => services.metricSeries.fetchCompare(
+      () => services.fetchCompare(
         metricA: 'steps',
         metricB: 'sleepScore',
         range: CompareRange.month,

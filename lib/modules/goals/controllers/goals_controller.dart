@@ -43,7 +43,7 @@ enum GoalsPageState {
   set,
 }
 
-/// Goals: the five goals, their ranges and the 30-day suggestions, with the
+/// Goals: the goals, their ranges and the 30-day suggestions, with the
 /// draft the sheet edits and the save it sends.
 ///
 /// The page state priority is: loading, failed, offline, out of range,
@@ -148,17 +148,14 @@ class GoalsController extends GetxController {
     return suggested != null && suggested != value(kind);
   }
 
-  /// True when any row offers a suggestion to take.
-  bool get canUseSuggestions => GoalKind.values.any(canUseSuggestion);
-
   /// True when at least one goal is stored.
   bool get anySet => GoalKind.values.any((kind) => value(kind) != null);
 
   /// The number a row shows: its value, else its suggestion.
   int? shown(GoalKind kind) => value(kind) ?? suggestion(kind);
 
-  /// The goals with neither a value nor a suggestion. The server stores all
-  /// five goals at once, so Save waits until the person sets these.
+  /// The goals with neither a value nor a suggestion. The server stores every
+  /// goal at once, so Save waits until the person sets these.
   List<GoalKind> get unset => [
     for (final kind in GoalKind.values)
       if (shown(kind) == null) kind,
@@ -176,17 +173,13 @@ class GoalsController extends GetxController {
   bool get editable =>
       status.value == LoadStatus.ready && !offline.value && !saving.value;
 
-  /// True when Save may send the draft. The server stores all five goals at
+  /// True when Save may send the draft. The server stores every goal at
   /// once, so every row needs a number; a shown suggestion counts and is
   /// saved with the rest.
   bool get canSave => editable && unset.isEmpty && inRange;
 
   /// The slider's step for [kind]; one before the read lands.
   int stepOf(GoalKind kind) => limit(kind)?.step ?? 1;
-
-  int? minOf(GoalKind kind) => limit(kind)?.min;
-
-  int? maxOf(GoalKind kind) => limit(kind)?.max;
 
   /// True when the value reported out of range is above its maximum.
   bool get outOfRangeOverMax {
@@ -203,14 +196,6 @@ class GoalsController extends GetxController {
     editing.value = kind;
     outOfRange.value = null;
     _clearSaveReport();
-  }
-
-  /// Closes the open slider. A row reporting an out of range value stays open
-  /// so the report keeps its place.
-  bool closeEditor() {
-    if (outOfRange.value != null) return false;
-    editing.value = null;
-    return true;
   }
 
   /// Takes a typed value and reports it when it sits outside the range.

@@ -97,6 +97,9 @@ class _ScriptedLink extends Fake implements BandLink {
   @override
   List<int> takePushedTypes() => const [];
 
+  @override
+  bool offersEndpoint(int endpoint) => false;
+
   /// The sleep module answers version 2, so 0x42 is read; the PAI module does
   /// not answer, so the PAI job is skipped.
   @override

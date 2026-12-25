@@ -7,7 +7,13 @@ part of 'workout_setup.dart';
 // **************************************************************************
 
 WorkoutSetup _$WorkoutSetupFromJson(Map<String, dynamic> json) =>
-    WorkoutSetup(outdoor: json['outdoor'] as bool? ?? false);
+    WorkoutSetup(
+      outdoor: json['outdoor'] as bool? ?? false,
+      buzzAbove: (json['buzzAbove'] as num?)?.toInt(),
+    );
 
 Map<String, dynamic> _$WorkoutSetupToJson(WorkoutSetup instance) =>
-    <String, dynamic>{'outdoor': instance.outdoor};
+    <String, dynamic>{
+      'outdoor': instance.outdoor,
+      'buzzAbove': ?instance.buzzAbove,
+    };

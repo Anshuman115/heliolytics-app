@@ -129,7 +129,9 @@ class YearTrendView extends StatelessWidget {
     return _yearContent(
       context,
       sparse: state == TrendsScreenState.sparseYear,
-      note: controller.noteFor(_noteRow(controller.metric.value)),
+      note: controller.yearIsLatest
+          ? controller.noteFor(_noteRow(controller.metric.value))
+          : null,
     );
   }
 

@@ -83,6 +83,15 @@ class _FakeSession extends BandSession {
 
   bool get waiting => _wait != null;
 
+  /// The GATT link of the low-power connect is up; its handshake is running.
+  void strapReached() => _onReturned!();
+
+  void handshakeDone() {
+    failure = null;
+    _wait!.complete(BandConnected(current = _FakeLink()));
+    _wait = null;
+  }
+
   @override
   Future<BandConnectResult> connectWhenInRange({
     required String mac,
@@ -589,15 +598,105 @@ void main() {
       expect(await off, isTrue);
       expect(rig.state.config.enabled, isFalse);
       expect(rig.activeOp, BandSessionOp.none);
-      expect(calls.sublist(calls.length - 3), [
-        'startForegroundService',
-        'setStrapConnected',
-        'stopForegroundService',
-      ]);
+      expect(calls.last, 'stopForegroundService');
       expect(rig.enabledStored, isFalse);
     });
 
+    test('a drop while a sync holds the strap shows as waiting', () async {
+      final rig = await _Rig.create();
+      expect(await rig.service.setEnabled(true), isTrue);
+
+      await rig.service.yieldFor(() async {
+        await rig.session.current!.disconnect();
+        await settle();
+        expect(strapShown.last, isFalse);
+      });
+    });
+
+    test('the strap reported near twice at a cold start makes one attempt',
+        () async {
+      final rig = await _Rig.create(
+        enabled: true,
+        start: false,
+        connected: false,
+      );
+
+      await Future.wait([
+        rig.service.onStrapNear(),
+        rig.service.onStrapNear(),
+      ]);
+      await settle();
+
+      expect(rig.session.connects, 1);
+      expect(rig.session.waits, 1);
+    });
+
+    test('the strap reported near joins the attempt, before and after GATT '
+        'connects', () async {
+      final rig = await _Rig.create(enabled: true, connected: false);
+      expect(rig.session.waiting, isTrue);
+
+      await rig.service.onStrapNear();
+      expect(rig.session.connects, 1);
+      expect(rig.session.waits, 1);
+      expect(rig.session.waiting, isTrue);
+
+      rig.session.strapReached();
+      final near = rig.service.onStrapNear();
+      final sync = rig.band.open(BandSessionOp.sync);
+      await settle();
+      expect(rig.session.connects, 1);
+      expect(rig.session.waiting, isTrue);
+
+      rig.session.handshakeDone();
+      (await sync).release();
+      await near;
+      await settle();
+
+      expect(rig.session.connects, 1);
+      expect(rig.session.waits, 1);
+      expect(rig.state.runtime, BandAlertsRuntime.forwarding);
+    });
+
+    test('a disconnect while others joined the handshake stops them all',
+        () async {
+      final rig = await _Rig.create(enabled: true, connected: false);
+      rig.session.strapReached();
+      final sync = expectLater(
+        rig.band.open(BandSessionOp.sync),
+        throwsA(isA<BandUnavailable>()),
+      );
+      await settle();
+
+      await rig.band.disconnect();
+      await sync;
+      await settle();
+
+      expect(rig.session.connects, 1);
+      expect(rig.band.snapshot.value.isConnected, isFalse);
+    });
+
+    for (final MapEntry(key: name, value: action) in {
+      'turning alerts on': (BandAlertsService s) => s.setEnabled(true),
+      'Retry': (BandAlertsService s) => s.retry(),
+    }.entries) {
+      test('a cold start stays off a disconnected strap until $name', () async {
+        await testSettings.set(strapConnectHoldStorageKey, true);
+        final rig = await _Rig.create(enabled: true);
+        await rig.service.onAppResumed();
+        expect(rig.session.connects, 0);
+        expect(rig.session.waits, 0);
+
+        await action(rig.service);
+        await settle();
+
+        expect(rig.session.connects, 1);
+        expect(rig.state.runtime, BandAlertsRuntime.forwarding);
+      });
+    }
+
     test('losing the strap pauses forwarding and keeps the choice', () async {
+
       final rig = await _Rig.create();
       expect(await rig.service.setEnabled(true), isTrue);
       await rig.session.current!.disconnect();
@@ -608,7 +707,7 @@ void main() {
         rig.state.errorMessage,
         'Strap disconnected. Alerts resume when it is in range.',
       );
-      expect(strapShown, [true, false]);
+      expect(strapShown, [false, true, false]);
       expect(rig.enabledStored, isTrue);
       expect(rig.activeOp, BandSessionOp.none);
       expect(calls, isNot(contains('stopForegroundService')));

@@ -3,6 +3,8 @@ name: release
 # A tag such as v1.0.3 on main builds the signed APKs and publishes them as
 # heliolytics-arm64.apk and heliolytics-arm32.apk. heliolytics.apk is a copy of
 # arm64, because the website links to releases/latest/download/heliolytics.apk.
+# The app finds its update by the names heliolytics-arm64.apk and
+# heliolytics-arm32.apk, and refuses a draft or a prerelease.
 on:
   push:
     tags: ["v*"]
@@ -42,6 +44,12 @@ jobs:
             "storePassword=$KEYSTORE_PASSWORD" \
             "keyPassword=$KEYSTORE_PASSWORD" \
             "keyAlias=heliolytics" > android/key.properties
+
+      - name: Set up JDK
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
 
       - name: Set up Flutter
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0

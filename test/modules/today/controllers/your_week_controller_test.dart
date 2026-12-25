@@ -30,14 +30,12 @@ WeekSummaryDay weekDay(
   bool recorded = true,
   int steps = 10000,
   bool goalMet = true,
-  int activeMin = 40,
   int workouts = 0,
 }) => WeekSummaryDay(
   dayKey: shiftDayKey(weekStart, index),
   recorded: recorded,
   steps: recorded ? steps : null,
   goalMet: recorded ? goalMet : null,
-  activeMin: recorded ? activeMin : null,
   workouts: recorded ? workouts : 0,
   asleepAfter: recorded ? '22:45' : null,
 );
@@ -53,7 +51,6 @@ WeekSummary weekSummary({
   days: days ?? [for (var i = 0; i < 7; i++) weekDay(i)],
   lastWeek: WeekSummaryLastWeek(
     steps: lastWeekSteps,
-    activeMin: 380,
     workouts: lastWeekWorkouts,
   ),
   busiestDay: busiestDay,
@@ -97,7 +94,7 @@ void main() {
     when(() => notes.fetchDay(any())).thenAnswer(
       (_) async => const DayNotes(
         dayKey: todayKey,
-        notes: {'today.your-week': 'good week'},
+        notes: {'today.your-week.week-story-page': 'good week'},
       ),
     );
   });
@@ -222,8 +219,6 @@ void main() {
       days: [for (var i = 0; i < 7; i++) weekDay(i)],
       lastWeekSteps: null,
     );
-    expect(data.lastWeekSteps, isNull);
-    expect(data.stepsRatio, isNull);
     expect(data.state, YourWeekState.sevenDaysUpOnLastWeek);
   });
 
@@ -309,22 +304,20 @@ void main() {
   test('totals and the averages the story page draws', () async {
     final data = await loaded(
       days: [
-        weekDay(0, steps: 11240, activeMin: 48, workouts: 1, goalMet: true),
-        weekDay(1, steps: 8900, activeMin: 31),
-        weekDay(2, steps: 12300, activeMin: 62, workouts: 1),
+        weekDay(0, steps: 11240, workouts: 1, goalMet: true),
+        weekDay(1, steps: 8900),
+        weekDay(2, steps: 12300, workouts: 1),
         weekDay(3, recorded: false),
-        weekDay(4, steps: 10800, activeMin: 44, workouts: 1),
-        weekDay(5, steps: 13900, activeMin: 75),
-        weekDay(6, steps: 10860, activeMin: 52, workouts: 1),
+        weekDay(4, steps: 10800, workouts: 1),
+        weekDay(5, steps: 13900),
+        weekDay(6, steps: 10860, workouts: 1),
       ],
       busiestDay: shiftDayKey(weekStart, 5),
       now: endOfWeek(),
     );
     expect(data.recordedDays, 6);
-    expect(data.goalDays, 6);
     expect(data.weekSteps, 68000);
     expect(data.stepsPerDay, 11333);
-    expect(data.activeMinTotal, 312);
     expect(data.workoutsTotal, 4);
     expect(data.lastWeekWorkouts, 3);
     expect(data.workoutsDelta, 1);
@@ -346,7 +339,6 @@ void main() {
       lastWeekSteps: 22270,
       now: istAt(12, 0, month: 12, day: 3),
     );
-    expect(data.stepsRatio, closeTo(1.0677, 0.001));
     expect(data.stepsChangePct, 7);
   });
 
@@ -381,14 +373,13 @@ void main() {
       lastWeekSteps: 50000,
       now: endOfWeek(),
     );
-    expect(data.stepsRatio, closeTo(1.12, 0.001));
     expect(data.stepsChangePct, 12);
     expect(data.state, YourWeekState.sevenDaysUpOnLastWeek);
   });
 
   test('the note comes from the server and a failure leaves it null', () async {
     final data = await loaded();
-    expect(data.note, 'good week');
+    expect(data.storyNote, 'good week');
     when(() => notes.fetchDay(any())).thenAnswer(
       (_) => Future<DayNotes>.error(
         const ApiException(
@@ -399,7 +390,7 @@ void main() {
     );
     final second = controller();
     await second.load();
-    expect(second.note, isNull);
+    expect(second.storyNote, isNull);
   });
 
   test('a failed refresh keeps the week that loaded', () async {

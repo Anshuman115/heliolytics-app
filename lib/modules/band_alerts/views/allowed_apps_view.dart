@@ -164,7 +164,6 @@ class _SuggestedCard extends StatelessWidget {
         children: [
           for (final entry in bandAlertsSuggestedApps.entries)
             _AppRow(
-              packageId: entry.key,
               label: entry.value,
               selected: controller.isSelected(entry.key),
               onTap: () => controller.togglePackage(
@@ -186,14 +185,12 @@ class _SuggestedCard extends StatelessWidget {
 /// wave opens that app's pattern page.
 class _AppRow extends StatelessWidget {
   const _AppRow({
-    required this.packageId,
     required this.label,
     required this.selected,
     required this.onTap,
     required this.onWaveTap,
   });
 
-  final String packageId;
   final String label;
   final bool selected;
   final VoidCallback onTap;

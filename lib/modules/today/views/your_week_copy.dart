@@ -17,12 +17,11 @@ abstract final class YourWeekCopy {
   static const String weekInNumbers = 'THE WEEK IN NUMBERS';
   static const String againstLastWeek = 'AGAINST LAST WEEK';
   static const String lastSavedWeek = 'LAST SAVED WEEK';
-  static const String activeMin = 'Active min';
   static const String workouts = 'Workouts';
   static const String avgAsleep = 'Avg asleep';
   static const String dayByDay = 'Day by day';
   static const String daysCount = '7 days';
-  static const String stepsActiveAsleep = 'Steps · active · asleep';
+  static const String stepsActiveAsleep = 'Steps · asleep';
   static const String nothingRecorded = 'Nothing recorded';
   static const String tonight = 'Tonight';
   static const String asleepCounts = 'Asleep counts the night after.';
@@ -42,13 +41,11 @@ abstract final class YourWeekCopy {
     required String weekStart,
     required String weekEnd,
     required int? stepsADayCount,
-    required int activeMin,
     required int workouts,
     required int? asleepMins,
   }) => [
     '$title · ${weekRange(weekStart, weekEnd)}',
     if (stepsADayCount != null) '${stepsValue(stepsADayCount)} steps a day',
-    '$activeMin min active',
     '$workouts ${workouts == 1 ? 'workout' : 'workouts'}',
     if (asleepMins != null) 'Avg asleep ${asleep(asleepMins)}',
   ].join('\n');
@@ -86,9 +83,8 @@ abstract final class YourWeekCopy {
   static String weekday(String dayKey) =>
       DateFormat('EEEE').format(dayKeyToDate(dayKey));
 
-  /// `11,240 steps · 48 min`.
-  static String dayRow(int steps, int activeMin) =>
-      '${formatStepCount(steps)} steps · $activeMin min';
+  /// `11,240 steps`.
+  static String dayRow(int steps) => '${formatStepCount(steps)} steps';
 
   /// `11,330`, the story page's steps a day.
   static String stepsValue(int steps) => formatStepCount(steps);

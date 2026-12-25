@@ -25,11 +25,7 @@ LiveModesFixture _badminton() {
     bpm: 147,
     fixture: recordingFixture(elapsedSec: 1930, kcal: 412),
     samples: [
-      for (final (index, bpm) in [138, 142, 151, 149, 147].indexed)
-        LiveHrSample(
-          bpm: bpm,
-          at: clock.now.subtract(Duration(seconds: (5 - index) * 5)),
-        ),
+      for (final bpm in [138, 142, 151, 149, 147]) LiveHrSample(bpm: bpm),
     ],
   );
 }

@@ -11,7 +11,7 @@ import 'package:heliolytics/modules/settings_hub/views/settings_hub_card.dart';
 import 'package:heliolytics/modules/settings_hub/views/settings_hub_copy.dart';
 import 'package:heliolytics/modules/settings_hub/views/settings_hub_hero.dart';
 
-/// You & settings › Settings: the five area rows and the number to fix.
+/// You & settings › Settings: the five area rows.
 class SettingsHubView extends GetView<SettingsHubController> {
   const SettingsHubView({super.key});
 
@@ -34,8 +34,7 @@ class SettingsHubView extends GetView<SettingsHubController> {
                 onAction: controller.load,
                 size: TdBannerSize.problem,
               ),
-            if (state == SettingsHubPageState.warning &&
-                controller.preferencesFailed)
+            if (state == SettingsHubPageState.warning)
               TdBanner(
                 icon: TdIcons.cloudOff,
                 title: SettingsHubCopy.loadFailedTitle,
@@ -44,12 +43,7 @@ class SettingsHubView extends GetView<SettingsHubController> {
                 onAction: controller.load,
                 size: TdBannerSize.problem,
               ),
-            SettingsHubHero(
-              state: state,
-              fixCount: controller.fixCount,
-              preferencesFailed: controller.preferencesFailed,
-              hasFolder: controller.backupStatus?.hasFolder ?? false,
-            ),
+            SettingsHubHero(state: state),
             SettingsHubCard(controller: controller, state: state),
             const Spacer(),
             TdHandNote(_note(state)),
@@ -62,9 +56,7 @@ class SettingsHubView extends GetView<SettingsHubController> {
   String _note(SettingsHubPageState state) => switch (state) {
     SettingsHubPageState.loading => SettingsHubCopy.noteLoading,
     SettingsHubPageState.offline => SettingsHubCopy.noteOffline,
-    SettingsHubPageState.warning => SettingsHubCopy.noteFixes(
-      controller.fixCount,
-    ),
+    SettingsHubPageState.warning => SettingsHubCopy.noteOneFix,
     SettingsHubPageState.list => SettingsHubCopy.noteAllSet,
   };
 }

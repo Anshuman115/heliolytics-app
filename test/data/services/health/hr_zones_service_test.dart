@@ -70,7 +70,6 @@ Map<String, dynamic> _served({
   'zoneStartsPct': starts,
   'profileRevision': revision,
   'modelVersion': 'hr-max-v1',
-  'resolvedAt': '2026-12-15T02:00:00Z',
 };
 
 void main() {
@@ -88,14 +87,13 @@ void main() {
         expect(zones.zoneStartsPct, [55, 65, 75, 85, 95]);
         expect(zones.revision, 42);
         expect(zones.fromServer, isTrue);
-        expect(zones.isEstimate, isFalse);
       },
     );
 
     test(
-      'the old shape {maxHr, source} reads, profile meaning manual',
+      'the old profile source reads as manual',
       () async {
-        final harness = _Harness()..serve({'maxHr': 185, 'source': 'profile'});
+        final harness = _Harness()..serve({'maxHrBpm': 185, 'source': 'profile'});
 
         final zones = await harness.service.resolve();
 
@@ -116,18 +114,17 @@ void main() {
     });
 
     test('a reply with no maximum falls back to the phone estimate', () async {
-      final harness = _Harness()..serve({'maxHr': null, 'source': null});
+      final harness = _Harness()..serve({'maxHrBpm': null, 'source': null});
 
       final zones = await harness.service.resolve();
 
       expect(zones.maxHr, 187);
       expect(zones.source, MaxHrSource.age);
       expect(zones.fromServer, isFalse);
-      expect(zones.isEstimate, isTrue);
     });
 
     test('an unusable maximum is not taken', () async {
-      final harness = _Harness()..serve({'maxHr': 0, 'source': 'age'});
+      final harness = _Harness()..serve({'maxHrBpm': 0, 'source': 'age'});
 
       expect((await harness.service.resolve()).source, MaxHrSource.age);
     });
@@ -175,7 +172,6 @@ void main() {
 
       expect(zones.maxHr, 187);
       expect(zones.source, MaxHrSource.age);
-      expect(zones.isEstimate, isTrue);
     });
 
     test('a manual maximum wins over age', () async {
@@ -186,7 +182,6 @@ void main() {
 
       expect(zones.maxHr, 185);
       expect(zones.source, MaxHrSource.manual);
-      expect(zones.isEstimate, isFalse);
     });
 
     test('without an age the strap maximum stands in', () async {
@@ -265,7 +260,6 @@ void main() {
 
       expect(saved.maxHr, 185);
       expect(saved.source, MaxHrSource.manual);
-      expect(saved.isEstimate, isFalse);
       expect(saved.revision, 7);
       expect(saved.fromServer, isTrue);
       expect(harness.service.current.value?.maxHr, 185);

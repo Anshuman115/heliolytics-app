@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import 'package:heliolytics/routes/app_routes.dart';
-import 'package:heliolytics/routes/release_hidden.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
@@ -207,7 +206,7 @@ class StrapEntryChips extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: TdSize.sp5,
       children: [
-        ?_row([
+        _row([
           (StrapCopy.batteryEntry, Routes.strapBattery),
           (StrapCopy.wearEntry, Routes.strapWear),
           (StrapCopy.queueEntry, Routes.uploadQueue),
@@ -215,8 +214,7 @@ class StrapEntryChips extends StatelessWidget {
         ]),
         // The alarms are read on their own page, after this one was drawn.
         Obx(
-          () =>
-              _row([
+          () => _row([
                 (
                   StrapCopy.alarmsSummary(controller.alarmList),
                   Routes.strapAlarms,
@@ -225,11 +223,10 @@ class StrapEntryChips extends StatelessWidget {
                 (StrapCopy.hrAlertsEntry, Routes.strapHrAlerts),
                 (StrapCopy.offBodyEntry, Routes.strapOffBody),
                 (StrapCopy.actionsEntry, Routes.strapActions),
-              ]) ??
-              const SizedBox.shrink(),
+              ]),
         ),
         if (!controlsOnly)
-          ?_row([
+          _row([
             if (syncEntry != null) (syncEntry, Routes.syncKinds),
             (StrapCopy.wakeBuzzEntry, Routes.sleepWakeBuzz),
           ]),
@@ -237,22 +234,13 @@ class StrapEntryChips extends StatelessWidget {
     );
   }
 
-  /// One row of entries, each with the page it opens, less the ones
-  /// [releaseHidden] hides; null when none is left, so the column draws no
-  /// empty row.
-  Widget? _row(List<(String, String)> entries) {
-    final shown = [
-      for (final entry in entries)
-        if (!releaseHidden(entry.$2)) entry,
-    ];
-    if (shown.isEmpty) {
-      return null;
-    }
+  /// One row of entries, each with the page it opens.
+  Widget _row(List<(String, String)> entries) {
     return Wrap(
       spacing: TdSize.sp6,
       runSpacing: TdSize.sp5,
       children: [
-        for (final (label, route) in shown)
+        for (final (label, route) in entries)
           TdPill(
             label: label,
             tone: PillTone.well,

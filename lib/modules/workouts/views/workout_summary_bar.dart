@@ -23,7 +23,7 @@ class WorkoutSummaryBar extends StatelessWidget {
   final String title;
   final VoidCallback onBack;
 
-  /// OpenPencil draws the pencil on the strength, mind and no-heart-rate frames.
+  /// OpenPencil draws the pencil on the mind and no-heart-rate frames.
   final bool showEdit;
 
   /// Opens Edit workout for this workout.

@@ -83,16 +83,6 @@ class SleepTimes {
   @JsonKey(includeIfNull: false)
   final SleepStageMinutes? stageMin;
 
-  /// The time from [start] to [end] in minutes; null while either is missing
-  /// or the end is not after the start.
-  int? get durationMin {
-    final from = start;
-    final to = end;
-    if (from == null || to == null) return null;
-    final minutes = to.difference(from).inMinutes;
-    return minutes > 0 ? minutes : null;
-  }
-
   factory SleepTimes.fromJson(Map<String, dynamic> json) =>
       _$SleepTimesFromJson(json);
 

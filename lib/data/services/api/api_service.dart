@@ -89,6 +89,13 @@ class ApiService extends GetxService {
     );
   }
 
+  /// The body of a GET that is not JSON, such as a GPX file.
+  Future<String> getText(String path) async {
+    final response = await send(_buildGet(path));
+    _ensureSuccess(path, response);
+    return response.data as String;
+  }
+
   ApiRequest _buildGet(String path, {Map<String, String>? query}) {
     return ApiRequest.get(_resolve(path, query: query));
   }
@@ -157,13 +164,9 @@ class ApiService extends GetxService {
     return response;
   }
 
-  /// Uploads and exports move large bodies, so they alone may outlast the 30
-  /// second limit a write has.
-  static const List<String> _bulkRoutes = [
-    '/api/ingest',
-    '/api/imports',
-    '/api/exports',
-  ];
+  /// Uploads move large bodies, so they alone may outlast the 30 second limit
+  /// a write has.
+  static const List<String> _bulkRoutes = ['/api/ingest'];
 
   /// How long a read waits for a silent server before the saved copy takes
   /// its place. The server answers a read well within a second.
@@ -266,82 +269,24 @@ class ApiService extends GetxService {
 
   /// Logged here, since pages show the same words for every failed read.
   ApiException _unreadable(String path, Object cause) {
-    AppLogger.instance.log('Unreadable reply from $path', error: cause);
+    // A FormatException quotes the reply, which may hold coordinates.
+    AppLogger.instance.log(
+      'Unreadable reply from $path',
+      error: cause is FormatException ? cause.message : cause,
+    );
     return ApiException.malformed(path: path, cause: cause);
   }
 
-  /// Fixtures for routes the server does not serve yet. Tests replace this.
+  /// Demo data and capability fixtures. Tests replace this.
   FixtureStore fixtures = FixtureStore();
 
   /// Serves every read from `assets/fixtures/demo/` ([demoMode]). Tests
   /// replace this.
   bool demo = demoMode;
 
-  /// Route and capability fixtures exist only in debug builds and tests.
+  /// Capability fixtures exist only in debug builds and tests.
   /// Tests set this to false to model a release or profile build.
   bool fixturesAllowed = debugBuild;
-
-  /// Like [getJsonObject], but a route the server has not registered (404 with
-  /// no error object) returns the bundled [fixture] instead. Every other
-  /// failure is rethrown unchanged. In demo mode a route without demo data
-  /// uses the same [fixture].
-  Future<Map<String, dynamic>> getJsonObjectOrFixture(
-    String path, {
-    Map<String, String>? query,
-    required String fixture,
-  }) => readOrFixture(
-    path,
-    query: query,
-    fixture: fixture,
-    read: () => getJsonObject(path, query: query),
-  );
-
-  /// The same demo rule for a POST, but a POST never falls back to the
-  /// bundled [fixture] outside demo mode: a write must not report a success
-  /// the server did not send.
-  Future<Map<String, dynamic>> postJsonObjectOrFixture(
-    String path, {
-    Map<String, dynamic>? body,
-    required String fixture,
-  }) => readOrFixture(
-    path,
-    fixture: fixture,
-    write: true,
-    read: () async {
-      final request = await buildJsonPost(path, body);
-      return decodeJsonObject(path, await send(request));
-    },
-  );
-
-  /// The fixture rule every route the server does not serve yet follows: in
-  /// demo mode the demo file for [path] is read first, then a 404 without an
-  /// error object returns the bundled [fixture]. Every other failure is
-  /// rethrown unchanged. Outside demo mode a fixture is only allowed for a
-  /// read in a build where [fixturesAllowed] is true, and only for a bare 404
-  /// with no structured error object; a [write] never falls back.
-  Future<Map<String, dynamic>> readOrFixture(
-    String path, {
-    Map<String, String>? query,
-    required String fixture,
-    required Future<Map<String, dynamic>> Function() read,
-    bool write = false,
-  }) async {
-    if (demo) {
-      try {
-        return await _demoGet(path, query);
-      } on FixtureMissingError {
-        return fixtures.route(fixture);
-      }
-    }
-    try {
-      return await read();
-    } on ApiException catch (error) {
-      if (error.isUnservedRoute && fixturesAllowed && !write) {
-        return fixtures.route(fixture);
-      }
-      rethrow;
-    }
-  }
 
   /// The demo file for [path] (`/api/metrics/hr` reads `metrics-hr.json`).
   /// With `from` and `to` in [query], every top-level list keeps only the

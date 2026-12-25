@@ -13,6 +13,9 @@ import 'package:heliolytics/routes/app_routes.dart';
 
 /// Registers the Body controller over the services from main.dart.
 class BodyBinding extends Bindings {
+  /// One controller per day, so a page opened over another day's shows its own.
+  static String? get tag => Get.parameters[Routes.dayKeyParam];
+
   @override
   void dependencies() {
     Get.lazyPut<BodyController>(
@@ -26,6 +29,7 @@ class BodyBinding extends Bindings {
         liveHr: Get.find<LiveHrService>(),
         sync: Get.find<SyncOrchestratorService>(),
       ),
+      tag: tag,
     );
   }
 }

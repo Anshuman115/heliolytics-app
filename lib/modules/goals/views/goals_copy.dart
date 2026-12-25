@@ -38,12 +38,11 @@ abstract final class GoalsCopy {
   static const String loadFailed = 'Goals didn\u2019t load.';
   static const String tryAgain = 'Try again';
 
-  /// The row's name: Steps, Sleep, Active hours, Workouts, Calories.
+  /// The row's name: Steps, Sleep, Active hours, Calories.
   static String label(GoalKind kind) => switch (kind) {
     GoalKind.steps => 'Steps',
     GoalKind.sleepMin => 'Sleep',
     GoalKind.activeHours => 'Active hours',
-    GoalKind.workoutsPerWeek => 'Workouts',
     GoalKind.activeKcal => 'Calories',
   };
 
@@ -52,19 +51,17 @@ abstract final class GoalsCopy {
     GoalKind.steps => 'a day',
     GoalKind.sleepMin => 'a night',
     GoalKind.activeHours => 'of 24',
-    GoalKind.workoutsPerWeek => 'a week',
     GoalKind.activeKcal => 'active kcal',
   };
 
   /// The open row's name, period folded in: Steps a day.
   static String editorLabel(GoalKind kind) => '${label(kind)} ${period(kind)}';
 
-  /// The word after a typed value: steps, hours, workouts, kcal.
+  /// The word after a typed value: steps, hours, kcal.
   static String typedUnit(GoalKind kind) => switch (kind) {
     GoalKind.steps => 'steps',
     GoalKind.sleepMin => 'hours',
     GoalKind.activeHours => 'hours',
-    GoalKind.workoutsPerWeek => 'workouts',
     GoalKind.activeKcal => 'kcal',
   };
 
@@ -72,7 +69,7 @@ abstract final class GoalsCopy {
   static String value(GoalKind kind, int value) => switch (kind) {
     GoalKind.steps || GoalKind.activeKcal => _grouped.format(value),
     GoalKind.sleepMin => _duration(value),
-    GoalKind.activeHours || GoalKind.workoutsPerWeek => '$value',
+    GoalKind.activeHours => '$value',
   };
 
   /// `suggested 450`.
@@ -96,7 +93,6 @@ abstract final class GoalsCopy {
     GoalKind.steps => '${_grouped.format(value)} steps a day',
     GoalKind.sleepMin => '${_duration(value)} a night',
     GoalKind.activeHours => '$value hours of 24',
-    GoalKind.workoutsPerWeek => '$value workouts a week',
     GoalKind.activeKcal => '${_grouped.format(value)} active kcal',
   };
 

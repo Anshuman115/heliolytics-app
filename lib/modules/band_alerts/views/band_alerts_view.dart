@@ -345,6 +345,16 @@ class _SetupCard extends StatelessWidget {
                 height: 14 / TdSize.fsCaption,
               ),
             ),
+          Text(
+            BandAlertsCopy.remindersHint,
+            style: TextStyle(
+              fontFamily: TdFont.fontSans,
+              fontSize: TdSize.fsCaption,
+              fontWeight: TdWeight.fwRegular,
+              color: colors.mut,
+              height: 14 / TdSize.fsCaption,
+            ),
+          ),
           // OpenPencil puts the button 3px under the last gate row, the card's
           // own gap, with no extra space before it.
           if (showButton)
@@ -566,7 +576,7 @@ class _ForwardingCard extends StatelessWidget {
           if (controller.forwardCalls ||
               state == BandAlertsPageState.offSetupRequired)
             _CallPatternRow(controller: controller),
-          _LastForwardLine(controller: controller, state: state),
+          _LastForwardLine(state: state),
         ],
       ),
     );
@@ -624,9 +634,8 @@ class _CallPatternRow extends StatelessWidget {
 /// and listed as an OpenPencil fix to propose. The connecting state's queued line
 /// and the ready state's no buzzes line have sources, so they stay.
 class _LastForwardLine extends StatelessWidget {
-  const _LastForwardLine({required this.controller, required this.state});
+  const _LastForwardLine({required this.state});
 
-  final BandAlertsController controller;
   final BandAlertsPageState state;
 
   @override

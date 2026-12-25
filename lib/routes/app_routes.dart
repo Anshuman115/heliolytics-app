@@ -9,15 +9,6 @@ abstract final class Routes {
   /// A route's record id, e.g. the sleep session the Sleep times page trims.
   static const idParam = 'id';
 
-  /// Optional query parameter of /trends naming the metric, e.g.
-  /// /trends?metric=spo2. The Trends controller maps the old health page ids
-  /// to a TrendsMetric and treats an unmapped id as unknown.
-  static const trendsMetricParam = 'metric';
-
-  /// Optional query parameter of /trends naming the day the frame ends on,
-  /// e.g. /trends?metric=hrv&day=2026-11-30.
-  static const trendsDayParam = 'day';
-
   static const home = '/';
   static const auth = '/auth';
   static const intro = '/intro';
@@ -27,6 +18,10 @@ abstract final class Routes {
 
   /// You & settings › Profile extras, opened from the Profile edit extras row.
   static const profileExtras = '/profile/extras';
+  static const confirmParam = 'confirm';
+
+  /// Profile extras asked to save the activity level again, changed or not.
+  static const confirmActivity = '$profileExtras?$confirmParam=activity';
   static const strap = '/strap';
 
   /// Strap › Sync by kind, opened from the Strap page and First sync.
@@ -66,6 +61,9 @@ abstract final class Routes {
 
   /// Strap › Off-body reminder, opened from the Strap page Off-body entry.
   static const strapOffBody = '/strap/off-body';
+
+  /// Strap › Workout detection, opened from the Strap page row.
+  static const strapWorkoutDetection = '/strap/workout-detection';
 
   /// Strap › Manage strap, opened from the Strap page Manage entry.
   static const manageStrap = '/strap/manage';
@@ -132,12 +130,6 @@ abstract final class Routes {
   /// You & settings › Appearance, opened from Preferences.
   static const appearance = '/you/settings/appearance';
 
-  /// You & settings › Backup, opened from the Settings hub's Data row.
-  static const backup = '/you/settings/backup';
-
-  /// You & settings › Data export, opened from the Data page.
-  static const dataExport = '/you/settings/data-export';
-
   /// You & settings › Help, opened from the Settings hub Help row.
   static const help = '/you/settings/help';
 
@@ -180,12 +172,6 @@ abstract final class Routes {
   /// Goals & recaps › Goals, the goal sheet drawn over the current page.
   static const goals = '/goals';
 
-  /// Goals & recaps › Goals and bests.
-  static const goalsBests = '/goals/bests';
-
-  /// Goals & recaps › Badges, opened from the All badges row.
-  static const goalsBadges = '/goals/badges';
-
   static const workoutSportChooser = '/workouts/sport';
   static const workoutReady = '/workouts/ready';
   static const workoutLive = '/workouts/live';
@@ -225,31 +211,25 @@ abstract final class Routes {
   static String workoutSummaryLocal(String clientId) =>
       '/workouts/summary/local/${ApiPath.segment(clientId)}';
 
+  /// Workouts › Route map of the served activity in the path.
+  static const routeMapPattern = '/workouts/route/:$idParam';
+
+  static String routeMap(String id) =>
+      '/workouts/route/${ApiPath.segment(id)}';
+
   /// The live screen a workout of [family] opens: distance sports open the
   /// distance screen, every other family opens the modes screen.
   static String liveFor(SportFamily family) =>
       family == SportFamily.distance ? workoutLive : workoutLiveModes;
 
-  static const dayPattern = '/day/:$dayKeyParam';
-  static const activityDayPattern = '/activity-day/:$dayKeyParam';
-  static const recoveryPattern = '/recovery/:$dayKeyParam';
+  static const dayPattern = '/day/:$dayKeyParam';  static const recoveryPattern = '/recovery/:$dayKeyParam';
   static const bodyPattern = '/body/:$dayKeyParam';
   static const stressPattern = '/stress/:$dayKeyParam';
   static const nightPattern = '/night/:$dayKeyParam';
   static const hrvPattern = '/hrv/:$dayKeyParam';
 
-  /// Health metrics › Energy. The day rides in the query so the row can open
-  /// on any day: /health/energy?dayKey=2026-11-30.
-  static const healthEnergy = '/health/energy';
-
   /// Health metrics › Steps, with the same day query.
   static const healthSteps = '/health/steps';
-
-  /// Health metrics › Heart points, with the same day query.
-  static const healthHeartPoints = '/health/heart-points';
-
-  /// Health metrics › Active minutes, with the same day query.
-  static const healthActiveMinutes = '/health/active-minutes';
 
   /// Health metrics › Floors, with the same day query.
   static const healthFloors = '/health/floors';
@@ -300,19 +280,11 @@ abstract final class Routes {
   static String editTodayFor(String dayKey) =>
       '$editToday?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
 
-  static String day(String dayKey) => '/day/$dayKey';
-  static String activityDay(String dayKey) => '/activity-day/$dayKey';
-  static String recovery(String dayKey) => '/recovery/$dayKey';
+  static String day(String dayKey) => '/day/$dayKey';  static String recovery(String dayKey) => '/recovery/$dayKey';
   static String body(String dayKey) => '/body/$dayKey';
   static String stress(String dayKey) => '/stress/$dayKey';
-  static String energy(String dayKey) =>
-      '$healthEnergy?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
   static String steps(String dayKey) =>
       '$healthSteps?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
-  static String heartPoints(String dayKey) =>
-      '$healthHeartPoints?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
-  static String activeMinutes(String dayKey) =>
-      '$healthActiveMinutes?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
   static String floors(String dayKey) =>
       '$healthFloors?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
   static String onYourFeet(String dayKey) =>

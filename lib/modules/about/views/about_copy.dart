@@ -11,6 +11,7 @@ abstract final class AboutCopy {
   static const String strapRow = 'Strap';
 
   static const String updatesEntry = 'Updates';
+  static String updateAvailable(String version) => '$version available';
 
   static const String creditsCaption = 'MADE WITH';
   static const String creditsYear = '2026';

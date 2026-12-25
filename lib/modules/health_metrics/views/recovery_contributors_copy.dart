@@ -51,10 +51,10 @@ abstract final class RecoveryContributorsCopy {
 
   /// The effect word OpenPencil prints under the label; null draws no caption.
   static String? effect(ContributorEffect? effect) => switch (effect) {
-    ContributorEffect.helping => 'Helping',
+    ContributorEffect.helping => 'Better than usual',
     ContributorEffect.normal => 'Your normal',
-    ContributorEffect.holdingBackALittle => 'Holding back a little',
-    ContributorEffect.holdingBack => 'Holding back',
+    ContributorEffect.holdingBackALittle => 'A little off',
+    ContributorEffect.holdingBack => 'Off your normal',
     null => null,
   };
 

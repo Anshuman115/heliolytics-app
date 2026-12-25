@@ -9,6 +9,7 @@ import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/data/models/trend_metric_summaries.dart';
 import 'package:heliolytics/data/models/trend_summaries.dart';
 import 'package:heliolytics/modules/trends/controllers/trends_controller.dart';
+import 'package:heliolytics/modules/trends/views/trend_metric_parts.dart';
 import 'package:heliolytics/modules/trends/views/trends_view.dart';
 
 import '../../../support/getx_test_helpers.dart';
@@ -22,6 +23,41 @@ const List<double> _wide = [27, 44, 90, 43, 60];
 void main() {
   setUpAll(() => registerFallbackValue(TrendPeriod.day));
   tearDown(resetGetx);
+
+  testWidgets('a value past the frame widens it and a lone point has a dot', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: themed(
+          TdMode.light,
+          TdDayState.on,
+          const SizedBox(
+            width: 300,
+            height: 120,
+            child: TrendLineChart(
+              points: [
+                TrendChartPoint(x: 100, value: 97),
+                TrendChartPoint(x: 400, value: 86),
+                TrendChartPoint(x: 401, value: 95),
+              ],
+              minY: 91.5,
+              maxY: 100.5,
+              minX: 0,
+              maxX: trendDayLastMinute,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final data = tester.widget<LineChart>(find.byType(LineChart)).data;
+    expect(data.minY, lessThan(86));
+    expect(data.maxY, 100.5);
+    expect((data.minX, data.maxX), (0, 1439));
+    expect(data.lineBarsData.first.dotData.show, isTrue);
+    expect(data.lineBarsData[1].dotData.show, isFalse);
+  });
 
   testWidgets('the Day line holds every minute and the band', (tester) async {
     final controller = await metricController(

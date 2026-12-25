@@ -10,6 +10,8 @@ const String strapNameStorageKey = 'heliolytics.strap_name';
 const String strapSetupPendingStorageKey = 'heliolytics.strap_setup_pending';
 const String strapBatteryStorageKey = 'heliolytics.strap_battery';
 const String strapLastFetchStorageKey = 'heliolytics.strap_last_fetch';
+const String strapConnectHoldStorageKey = 'heliolytics.strap_connect_hold';
+const String strapKeyRejectedStorageKey = 'heliolytics.strap_key_rejected';
 
 /// What this phone knows about its strap. The auth key and the strap address
 /// are secrets and live in the secure store; the name, the battery, the last
@@ -65,6 +67,19 @@ class AuthKeyStorage {
     _settings.remove(strapBatteryStorageKey),
     _settings.remove(strapLastFetchStorageKey),
   ]);
+
+  Future<void> saveConnectHold(bool held) =>
+      _settings.set(strapConnectHoldStorageKey, held ? true : null);
+
+  /// The owner disconnected the strap.
+  bool get ownerHold => _settings.getBool(strapConnectHoldStorageKey) ?? false;
+
+  Future<void> saveKeyRejected(bool rejected) =>
+      _settings.set(strapKeyRejectedStorageKey, rejected ? true : null);
+
+  /// The owner's disconnect or a rejected key.
+  Future<bool> isConnectHeld() async =>
+      ownerHold || (_settings.getBool(strapKeyRejectedStorageKey) ?? false);
 
   Future<void> markSetupPending() =>
       _settings.set(strapSetupPendingStorageKey, true);

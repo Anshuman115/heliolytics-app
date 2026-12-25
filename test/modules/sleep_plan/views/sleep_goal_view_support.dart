@@ -109,7 +109,7 @@ class SleepGoalFixture {
         steps: changes[GoalKind.steps] ?? 11000,
         sleepMin: changes[GoalKind.sleepMin] ?? 480,
         activeHours: changes[GoalKind.activeHours] ?? 10,
-        workoutsPerWeek: changes[GoalKind.workoutsPerWeek] ?? 4,
+        workoutsPerWeek: 4,
         activeKcal: changes[GoalKind.activeKcal] ?? 450,
       );
     });

@@ -6,6 +6,9 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:heliolytics/core/widgets/strap_parts_card.dart';
+import 'package:heliolytics/data/models/day_notes.dart';
+import 'package:heliolytics/data/models/strap_readiness.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_verdict.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
@@ -33,7 +36,7 @@ void main() {
     expect(find.text('Trends'), findsOneWidget);
     expect(find.text('30 days'), findsOneWidget);
     expect(find.text('Recovery'), findsOneWidget);
-    expect(find.text('Sleep'), findsNWidgets(2));
+    expect(find.text('Sleep'), findsOneWidget);
     expect(find.text('Stress'), findsOneWidget);
     expect(find.text('Day'), findsOneWidget);
     expect(find.text('W'), findsOneWidget);
@@ -48,22 +51,20 @@ void main() {
     expect(find.text('you today'), findsOneWidget);
 
     expect(find.text('CONTRIBUTORS'), findsOneWidget);
-    expect(find.text('HRV'), findsOneWidget);
-    expect(find.text('52 ms'), findsOneWidget);
-    expect(find.text('+8'), findsOneWidget);
+    expect(find.text('HRV'), findsWidgets);
+    expect(find.text('71'), findsOneWidget);
+    expect(find.text('Skin temp'), findsOneWidget);
+    expect(find.text('99'), findsOneWidget);
     expect(find.text('Resting HR'), findsOneWidget);
-    expect(find.text('54 bpm'), findsOneWidget);
-    expect(find.text('−3'), findsOneWidget);
-    expect(find.text('Breath'), findsOneWidget);
-    expect(find.text('14.2 rpm'), findsOneWidget);
-    expect(find.text('+0.2'), findsOneWidget);
-    expect(find.text('86%'), findsOneWidget);
-    expect(find.text('+4'), findsOneWidget);
+    expect(find.text('86'), findsOneWidget);
+    expect(find.text('Breathing'), findsOneWidget);
+    expect(find.text('100'), findsOneWidget);
+    expect(find.text('Sleep HRV 52 ms · RHR 54'), findsOneWidget);
 
     expect(find.text('30-DAY BASELINE'), findsOneWidget);
     expect(find.text('68 avg'), findsOneWidget);
     expect(find.text('78 today'), findsOneWidget);
-    expect(find.text('Scored over 12 nights · no flags'), findsOneWidget);
+    expect(find.text('12 nights scored'), findsOneWidget);
   });
 
   testWidgets('Recovery W shows the average, chart and band counts', (
@@ -86,6 +87,32 @@ void main() {
     expect(find.byType(BarChart), findsOneWidget);
     // The one arrow left steps the metric; the range draws none.
     expect(find.byIcon(TdIcons.chevronLeft), findsOneWidget);
+  });
+
+  testWidgets('a note that answers after the trend still shows', (
+    tester,
+  ) async {
+    await _pump(tester, TrendPeriod.week);
+    final controller = Get.find<TrendsController>();
+
+    controller.dayNotes.value = const DayNotes(
+      dayKey: '2026-11-30',
+      notes: {'trends.trends-recovery.w': 'all in range'},
+    );
+    await tester.pump();
+
+    expect(find.text('all in range'), findsOneWidget);
+  });
+
+  testWidgets('a range ending on a past day has no TODAY chip', (tester) async {
+    await _pump(tester, TrendPeriod.week);
+    final controller = Get.find<TrendsController>();
+    controller.dayKey.value = '2026-11-29';
+    await controller.load();
+    await tester.pump();
+
+    expect(find.text('TODAY'), findsNothing);
+    expect(find.text('70'), findsOneWidget);
   });
 
   testWidgets('Recovery M shows the month average, chart and counts', (
@@ -215,7 +242,7 @@ void main() {
     expect(find.text('AVERAGE · 12 MONTHS'), findsOneWidget);
   });
 
-  testWidgets('Recovery Day without nights scored shows Scored and mapped flags', (
+  testWidgets('Recovery Day without a baseline says only Scored', (
     tester,
   ) async {
     await _pump(
@@ -224,33 +251,48 @@ void main() {
       day: const RecoveryDaySummary(
         dayKey: recoveryDayKey,
         readiness: 78,
-        verdict: Verdict.push,
+        verdict: Verdict.train,
         status: ReadinessStatus.scored,
-        flags: ['missing:load'],
       ),
     );
 
-    expect(find.text('Scored · no load data'), findsOneWidget);
+    expect(find.text('Scored'), findsOneWidget);
   });
 
-  testWidgets('Recovery Day drops flags with no mapped text', (tester) async {
+  testWidgets('Recovery Day names every low part without overflowing', (
+    tester,
+  ) async {
     await _pump(
       tester,
       TrendPeriod.day,
+      width: 520,
       day: const RecoveryDaySummary(
         dayKey: recoveryDayKey,
-        readiness: 78,
-        verdict: Verdict.push,
+        readiness: 31,
+        verdict: Verdict.rest,
         status: ReadinessStatus.scored,
-        nightsScored: 12,
-        flags: ['unknown_code', 'low_coverage'],
+        nightsScored: 28,
+        strapReadiness: StrapReadiness(
+          dayKey: recoveryDayKey,
+          score: 31,
+          holdingBack: [
+            'hrv',
+            'skinTemp',
+            'restingHr',
+            'breathing',
+            'somethingNew',
+          ],
+        ),
       ),
     );
 
     expect(
-      find.text('Scored over 12 nights · low wear coverage'),
+      find.text(
+        '28 nights scored · HRV low · Temp high · RHR high · Breath high',
+      ),
       findsOneWidget,
     );
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Recovery Day points an Easy verdict down', (tester) async {
@@ -270,12 +312,37 @@ void main() {
     expect(chip.icon, TdIcons.arrowDownRight);
   });
 
+  testWidgets('Recovery Day has no strap card without a strap score', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      TrendPeriod.day,
+      day: const RecoveryDaySummary(dayKey: recoveryDayKey),
+    );
+
+    expect(find.byType(StrapPartsCard), findsNothing);
+  });
+
+  testWidgets('Recovery Day shows the strap parts', (tester) async {
+    await _pump(
+      tester,
+      TrendPeriod.day,
+      day: const RecoveryDaySummary(
+        dayKey: recoveryDayKey,
+        readiness: 87,
+        strapReadiness: StrapReadiness(dayKey: recoveryDayKey, score: 87),
+      ),
+    );
+    expect(find.byType(StrapPartsCard), findsOneWidget);
+  });
+
   testWidgets('Recovery Day renders in the dark theme', (tester) async {
     await _pump(tester, TrendPeriod.day, mode: TdMode.dark);
 
     expect(find.text('TODAY · MON 30 NOV'), findsOneWidget);
     expect(find.text('Push'), findsOneWidget);
-    expect(find.text('Scored over 12 nights · no flags'), findsOneWidget);
+    expect(find.text('12 nights scored'), findsOneWidget);
   });
 }
 
@@ -288,9 +355,10 @@ Future<void> _pump(
   Completer<YearTrendSummary>? pending,
   ConnectivityState? connectivity,
   RecoveryDaySummary? day,
+  double width = 800,
 }) async {
   tester.view.devicePixelRatio = 1;
-  tester.view.physicalSize = const Size(800, 900);
+  tester.view.physicalSize = Size(width, 900);
   addTearDown(tester.view.reset);
 
   recoveryController(

@@ -43,8 +43,6 @@ abstract final class SleepPlanCopy {
   static const String missing = '\u2014';
   static const List<String> dayLetters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
-  static const List<int> needStepsMin = [420, 480, 540];
-
   static String tonightWake(String wake) => 'Tonight \u00b7 wake $wake';
 
   static String windDownLine(String time, {required bool on}) =>
@@ -69,8 +67,6 @@ abstract final class SleepPlanCopy {
       '${minutes ~/ 60}h ${(minutes % 60).toString().padLeft(2, '0')}m';
 
   static String hours(int value) => '${value}h';
-
-  static String minutes(int value) => '$value min';
 
   static String nightsOnPlan(int on, int total) => '$on of $total';
 

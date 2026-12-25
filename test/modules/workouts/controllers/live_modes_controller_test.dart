@@ -17,7 +17,6 @@ Future<LiveModesFixture> _loaded({
   bool startFails = false,
   int? bpm = 152,
   LiveHrPhase phase = LiveHrPhase.fresh,
-  bool notesFail = false,
   bool batteryFails = false,
   void Function(String clientId)? openSummary,
 }) async {
@@ -26,7 +25,6 @@ Future<LiveModesFixture> _loaded({
     startFails: startFails,
     bpm: bpm,
     phase: phase,
-    notesFail: notesFail,
     batteryFails: batteryFails,
     openSummary: openSummary,
   );
@@ -66,7 +64,6 @@ void main() {
       expect(controller.hardMinutes, 9);
       expect(controller.batteryPercent.value, 84);
       expect(controller.zone, 4);
-      expect(controller.note, 'in it');
       verify(() => harness.uploader.upsert(any(), any())).called(1);
     });
 
@@ -104,7 +101,6 @@ void main() {
         recorder: harness.recorder,
         liveHr: harness.liveHr,
         band: harness.band,
-        notes: harness.notes,
         now: () => harness.clock.now,
       );
       await reopened.load();
@@ -115,11 +111,10 @@ void main() {
       expect(reopened.status.value, LoadStatus.ready);
     });
 
-    test('a notes or battery failure keeps the page ready', () async {
-      final harness = await _loaded(notesFail: true, batteryFails: true);
+    test('a battery failure keeps the page ready', () async {
+      final harness = await _loaded(batteryFails: true);
 
       expect(harness.controller.status.value, LoadStatus.ready);
-      expect(harness.controller.note, isNull);
       expect(harness.controller.batteryPercent.value, isNull);
     });
   });
@@ -129,7 +124,6 @@ void main() {
       final harness = await _loaded(phase: LiveHrPhase.idle, bpm: null);
 
       expect(harness.controller.state, LiveModesState.strapAway);
-      expect(harness.controller.note, 'fills in later');
       expect(harness.controller.zone, isNull);
     });
 

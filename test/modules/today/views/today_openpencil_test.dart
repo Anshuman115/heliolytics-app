@@ -11,25 +11,20 @@ import 'package:mocktail/mocktail.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/data/models/check_in.dart';
 import 'package:heliolytics/data/models/day_bundle.dart';
-import 'package:heliolytics/data/models/nudges.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/health/check_ins_service.dart';
-import 'package:heliolytics/data/services/health/nudges_service.dart';
 import 'package:heliolytics/data/services/storage/check_in_pending_storage.dart';
 import 'package:heliolytics/data/services/strap/link/band_radio.dart';
 import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/data/services/sync/sync_run.dart';
 import 'package:heliolytics/modules/today/controllers/check_in_controller.dart';
-import 'package:heliolytics/modules/today/controllers/strap_alert_controller.dart';
 import 'package:heliolytics/modules/today/controllers/today_controller.dart';
 import 'package:heliolytics/modules/today/views/today_view.dart';
 
 import '../../../core/support/screen_harness.dart';
 import '../../live_glance/live_glance_test_support.dart';
 import '../today_test_support.dart';
-
-class MockNudges extends Mock implements NudgesService {}
 
 class MockCheckIns extends Mock implements CheckInsService {}
 
@@ -41,12 +36,10 @@ Widget _screen(TodayFixture fixture) {
   return const TodayView();
 }
 
-/// The page with a check-in card and, when [alerts] has rows, the strap alert
-/// row over them.
+/// The page with a check-in card.
 Widget _conditional(
   TodayFixture fixture, {
   CheckIn? answer,
-  List<Nudge> alerts = const [],
   Future<CheckIn> Function()? fetch,
   Future<void> Function()? save,
   ConnectivityState? connectivity,
@@ -82,20 +75,6 @@ Widget _conditional(
   Get.put<CheckInController>(controller);
   if (prepare != null) prepare(controller);
   addTearDown(() => Get.delete<CheckInController>(force: true));
-  if (alerts.isNotEmpty) {
-    final nudges = MockNudges();
-    when(
-      () => nudges.fetchHealthDay(any(), allowFixture: false),
-    ).thenAnswer((_) async => Nudges(items: alerts));
-    Get.put<StrapAlertController>(
-      StrapAlertController(
-        nudges: nudges,
-        notes: fixture.controller.dayNotes,
-        selectedDay: fixture.controller.selectedDayKey,
-      ),
-    );
-    addTearDown(() => Get.delete<StrapAlertController>(force: true));
-  }
   return const TodayView();
 }
 
@@ -131,7 +110,6 @@ void main() {
     '03-loading': () => _screen(TodayFixture()..pending = true),
     '04-failed-to-load': () => _screen(openPencilFailedToLoad()),
     '06-no-data-for-day': () => _screen(openPencilNoData()),
-    '07-baseline-learning': () => _screen(openPencilBaselineLearning()),
     '08-no-readiness-score': () => _screen(openPencilNoReadiness()),
     '09-no-sleep-session': () => _screen(openPencilNoSleep()),
     '10-no-activities': () => _screen(openPencilNoActivities()),
@@ -144,26 +122,6 @@ void main() {
     '17-body-section-error': () => _screen(openPencilBodyError()),
     '18-morning-check-in': () =>
         _conditional(openPencilGoodMorning()..now = istAt(6, 52)),
-    '19-strap-alert-checked-in': () => _conditional(
-      openPencilGoodMorning()..now = istAt(11, 50),
-      answer: CheckIn(dayKey: todayKey, score: 4, answeredAt: istAt(6, 55)),
-      alerts: [
-        Nudge(
-          id: 'ndg_hr',
-          type: 'highHeartRate',
-          at: istAt(11, 42),
-          value: 128,
-          unit: 'bpm',
-          atRest: true,
-        ),
-        Nudge(
-          id: 'ndg_stress',
-          type: 'highStress',
-          at: istAt(11, 20),
-          value: 82,
-        ),
-      ],
-    ),
     // A distance run started at 07:10, now 07:34:36: 4.3 km of an 8 km goal
     // at 5:42 /km, 152 bpm now and 148 average, 238 kcal, and a day with no
     // activities.
@@ -192,6 +150,9 @@ void main() {
     '25-roomier-cards': () => _screen(openPencilGoodMorning()),
     // The phone's radio is off: the header chip reads Bluetooth off.
     '26-bluetooth-off-chip': () =>
+        _screen(openPencilGoodMorning()..bluetooth = BandRadioState.off),
+    '27-start-pill': () => _screen(openPencilGoodMorning()),
+    '28-start-pill-bluetooth-off': () =>
         _screen(openPencilGoodMorning()..bluetooth = BandRadioState.off),
   });
   screenCaptureTests('today/check-in', {

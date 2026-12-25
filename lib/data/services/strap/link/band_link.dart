@@ -20,9 +20,11 @@ import 'package:heliolytics/data/services/strap/health_config/strap_health_const
 import 'package:heliolytics/data/services/strap/modules/strap_auth_info_module.dart';
 import 'package:heliolytics/data/services/strap/modules/strap_battery_module.dart';
 import 'package:heliolytics/data/services/strap/modules/strap_connection_size_module.dart';
+import 'package:heliolytics/data/services/strap/modules/strap_health_event_module.dart';
 import 'package:heliolytics/data/services/strap/modules/strap_live_activity_module.dart';
 import 'package:heliolytics/data/services/strap/modules/strap_sport_list_module.dart';
 import 'package:heliolytics/data/services/strap/probe/probe_entry.dart';
+import 'package:heliolytics/data/services/strap/workout/strap_workout_protocol.dart';
 import 'package:heliolytics/data/services/strap/link/encrypted_endpoint.dart';
 import 'package:heliolytics/data/services/strap/link/device_handshake.dart';
 import 'package:heliolytics/data/services/strap/link/live_hr_stream.dart';
@@ -162,6 +164,10 @@ class BandLink implements BandLinkPort {
   }
 
   @override
+  bool offersEndpoint(int endpoint) =>
+      endpointListAllows(endpointList, endpoint);
+
+  @override
   Future<int> moduleVersion(int endpoint) async {
     final cached = _moduleVersions[endpoint];
     if (cached != null) return cached;
@@ -170,7 +176,11 @@ class BandLink implements BandLinkPort {
       return 0;
     }
     final sleep = endpoint == sleepEndpoint;
-    final kind = sleep ? ProbeKind.sleepVersion : ProbeKind.paiVersion;
+    final kind = switch (endpoint) {
+      sleepEndpoint => ProbeKind.sleepVersion,
+      readinessEndpoint => ProbeKind.readinessVersion,
+      _ => ProbeKind.paiVersion,
+    };
     final Uint8List? reply;
     try {
       final waiter = awaitEndpointPayload(endpoint);
@@ -183,7 +193,7 @@ class BandLink implements BandLinkPort {
       return 0;
     }
     recordProbe(kind, reply, endpoint: endpoint);
-    // PAI: `01 xx version`; sleep: `02 version ...`.
+    // PAI and readiness: `01 xx version`; sleep: `02 version ...`.
     final version = reply == null
         ? 0
         : sleep
@@ -279,6 +289,9 @@ class BandLink implements BandLinkPort {
 
   /// An unsolicited `04` settings message on endpoint 0x000A.
   void Function(Uint8List)? onSettingsPush;
+
+  /// A `0D` health alert on endpoint 0x001D.
+  void Function(Uint8List)? onHealthEvent;
 
   /// True once the post-auth encrypted channel is open on this link.
   bool get hasModuleChannel => _comms != null;
@@ -1050,6 +1063,9 @@ class BandLink implements BandLinkPort {
     _fetcher?.onControl(value);
   }
 
+  @visibleForTesting
+  set liveHr(LiveHrStream stream) => _liveHr = stream;
+
   /// Feeds one endpoint payload to the link as the comms layer would.
   @visibleForTesting
   void handleEndpointPayload(int endpoint, Uint8List payload) {
@@ -1134,6 +1150,16 @@ class BandLink implements BandLinkPort {
       onAlarmsChanged?.call();
       return;
     }
+    // Kept from the live HR control traffic that shares the endpoint.
+    if (endpoint == liveHrControlEndpoint &&
+        payload.isNotEmpty &&
+        payload[0] == strapHealthEventPush) {
+      log(
+        '← endpoint 0x001d (${payload.length}B): ${_hex(payload)} (health alert)',
+      );
+      onHealthEvent?.call(payload);
+      return;
+    }
     final waiter = _endpointWaiters.remove(endpoint);
     if (waiter != null && !waiter.isCompleted) waiter.complete(payload);
 
@@ -1189,7 +1215,10 @@ class BandLink implements BandLinkPort {
     }
 
     _liveHr?.onEndpointPayload(endpoint, payload);
-    if (endpoint == liveHrSampleEndpoint) return;
+    if (endpoint == liveHrSampleEndpoint ||
+        (endpoint == strapWorkoutEndpoint && isStrapWorkoutFrame(payload))) {
+      return;
+    }
     final hex = payload.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
     log(
       '← endpoint 0x${endpoint.toRadixString(16).padLeft(4, '0')} '
@@ -1204,6 +1233,8 @@ class BandLink implements BandLinkPort {
       recordProbe(ProbeKind.clockWrite, payload);
     } else if (endpoint == liveHrControlEndpoint) {
       // The live HR stream decodes its own acks.
+    } else if (endpoint == strapWorkoutEndpoint) {
+      // One frame a second for the whole workout.
     } else {
       final kind =
           probeEndpointKinds[endpoint] ??

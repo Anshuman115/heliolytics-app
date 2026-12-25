@@ -3,7 +3,6 @@ import 'package:intl/intl.dart';
 
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
-import 'package:heliolytics/data/models/compare_series.dart';
 import 'package:heliolytics/modules/health_metrics/views/health_metrics_copy.dart';
 
 /// Every word and number format on Health metrics › Compare. OpenPencil's frames for
@@ -35,18 +34,15 @@ abstract final class CompareCopy {
   /// `/30`, the shared days beside the count.
   static String heroUnit(int sharedDays) => '/$sharedDays';
 
-  // Link labels.
-  static const String linkStrong = 'Strong link';
-  static const String linkSome = 'Some link';
-  static const String linkWeak = 'Weak link';
-
-  /// The pill's words, or null when the server sends no link.
-  static String? linkLabel(CompareLink? link) => switch (link) {
-    CompareLink.strong => linkStrong,
-    CompareLink.some => linkSome,
-    CompareLink.weak => linkWeak,
+  static String? togetherNote(double? share) => switch (share) {
     null => null,
+    >= 0.6 => 'often move together',
+    >= 0.3 => 'sometimes together',
+    _ => 'rarely together',
   };
+
+  static String? noOverlapNote(String metricA, String metricB) =>
+      metricA == 'vo2max' || metricB == 'vo2max' ? 'VO2 needs a workout' : null;
 
   // The dots card legends.
   static const String legendTogether = 'Together';
@@ -82,7 +78,6 @@ abstract final class CompareCopy {
     'restingHr' => 'Resting HR',
     'stressAvg' => 'Stress',
     'steps' => 'Steps',
-    'energy' => 'Energy',
     'regularity' => 'Regularity',
     'recoveryTime' => 'Recovery time',
     'vo2max' => 'VO2 max',
@@ -97,7 +92,6 @@ abstract final class CompareCopy {
     'restingHr' => 'Resting HR bpm',
     'stressAvg' => 'Stress',
     'steps' => 'Steps',
-    'energy' => 'Energy',
     'regularity' => 'Regularity',
     'recoveryTime' => 'Recovery h',
     'vo2max' => 'VO2 max',
@@ -110,7 +104,6 @@ abstract final class CompareCopy {
     'restingHr' => TdIcons.heart,
     'stressAvg' => TdIcons.activity,
     'steps' => TdIcons.footprints,
-    'energy' => TdIcons.batteryFull,
     'regularity' => TdIcons.repeat,
     'recoveryTime' => TdIcons.timer,
     'hrv' => TdIcons.audioWaveform,

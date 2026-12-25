@@ -59,7 +59,6 @@ class DayActivityRow {
     required this.timeText,
     required this.durationText,
     required this.sportType,
-    this.id,
     this.sportId,
     this.suggestion,
   });
@@ -69,7 +68,6 @@ class DayActivityRow {
   final String timeText;
   final String durationText;
   final int sportType;
-  final String? id;
   final String? sportId;
 
   /// The served suggestion whose opaque id is exactly this auto row's id.
@@ -559,7 +557,6 @@ class DayController extends GetxController {
         ),
         durationText: formatClockDuration(activity.durationSec),
         sportType: activity.sportType,
-        id: activity.id,
         sportId: activity.sportId,
         suggestion: activity.isAuto && activity.id != null
             ? suggestionsById[activity.id]
@@ -569,10 +566,11 @@ class DayController extends GetxController {
 
   void openStrainSheet() => strainSheetOpen.value = true;
 
-  /// Opens the activity page for the row at [index].
+  /// Opens the summary of the workout at [index].
   void openActivityAt(int index) {
     if (index < 0 || index >= activities.length) return;
-    Get.toNamed<void>(Routes.activityDay(dayKey), arguments: activities[index]);
+    final id = activities[index].id;
+    if (id != null) Get.toNamed<void>(Routes.workoutSummary(id));
   }
 
   /// Opens the suggested editor for [row], carrying the day's already-read

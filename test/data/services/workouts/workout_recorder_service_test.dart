@@ -24,7 +24,7 @@ class _PromptPositionSource extends FakeWorkoutPositionSource {
   final prompt = Completer<bool>();
 
   @override
-  Future<bool> ensurePermission() => prompt.future;
+  Future<bool> hasPermission() => prompt.future;
 }
 
 /// A recorder with no seeded values and a strap the test drives.
@@ -170,7 +170,7 @@ void main() {
 
       expect(started.outdoor, isFalse);
       expect(started.findingGps, isFalse);
-      expect(positions.permissionRequests, 0);
+      expect(positions.permissionChecks, 0);
       expect(positions.positionSubscriptions, 0);
 
       steps.add(0);
@@ -321,6 +321,7 @@ void main() {
         final rig = _LiveRig();
         unawaited(rig.recorder.start('badminton'));
         async.flushMicrotasks();
+        verify(() => rig.liveHr.endOwnerHold()).called(1);
         rig.starts = 0;
 
         for (final (index, wait) in [5, 10, 20, 30, 30].indexed) {

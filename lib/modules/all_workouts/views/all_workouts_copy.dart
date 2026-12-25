@@ -7,6 +7,7 @@ import 'package:heliolytics/core/ist_time.dart';
 import 'package:heliolytics/core/utils/display_format.dart';
 import 'package:heliolytics/core/utils/formatters.dart';
 import 'package:heliolytics/data/models/activity_metric.dart';
+import 'package:heliolytics/data/models/personal_best.dart';
 import 'package:heliolytics/modules/all_workouts/controllers/all_workouts_controller.dart';
 
 /// The words, icons and number formats of the All workouts frames.
@@ -41,6 +42,34 @@ abstract final class AllWorkoutsCopy {
   static const String offlineTitle = "You're offline";
   static const String savedCopy = 'Saved copy shown';
   static const String retry = 'Retry';
+
+  static const String bests = 'PERSONAL BESTS';
+
+  static String bestName(BestKind kind) => switch (kind) {
+    BestKind.longestRun => 'Longest run',
+    BestKind.fastest1k => 'Fastest 1 km',
+    BestKind.fastest5k => 'Fastest 5 km',
+    BestKind.fastest10k => 'Fastest 10 km',
+    BestKind.mostSteps => 'Most steps',
+  };
+
+  static String bestValue(PersonalBest best) => switch (best.kind) {
+    BestKind.longestRun => displayDistance(best.value.toDouble()),
+    BestKind.fastest1k || BestKind.fastest5k || BestKind.fastest10k =>
+      formatClockDuration(best.value.round()),
+    BestKind.mostSteps => formatStepCount(best.value.round()),
+  };
+
+  /// `12 Nov`, with the year when it is not this year's.
+  static String bestDay(String dayKey, {required String todayKey}) {
+    final format = dayKey.substring(0, 4) == todayKey.substring(0, 4)
+        ? _bestDay
+        : _bestDayYear;
+    return format.format(dayKeyToDate(dayKey));
+  }
+
+  static final DateFormat _bestDay = DateFormat('d MMM');
+  static final DateFormat _bestDayYear = DateFormat('d MMM yyyy');
 
   static final DateFormat _dayMonth = DateFormat('EEE d MMM');
 

@@ -3,23 +3,22 @@ import 'dart:async';
 import 'package:get/get.dart';
 
 import 'package:heliolytics/core/controllers/load_status.dart';
-import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
-import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/strap_alarm.dart';
 import 'package:heliolytics/data/models/strap_battery_status.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
-import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/setup/setup_permissions.dart';
 import 'package:heliolytics/data/services/strap/alarms/strap_alarm_service.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/strap/health_config/strap_health_config.dart';
+import 'package:heliolytics/data/services/strap/health_config/strap_health_settings_service.dart';
 import 'package:heliolytics/data/services/strap/link/band_radio.dart';
 import 'package:heliolytics/data/services/strap/link/band_session_lock.dart';
 import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/data/services/strap/strap_health_config_service.dart';
 import 'package:heliolytics/data/services/strap/vibration/find_device_service.dart';
+import 'package:heliolytics/data/services/strap/workout/strap_detection_service.dart';
 import 'package:heliolytics/data/services/sync/sync_kinds.dart';
 import 'package:heliolytics/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/data/services/sync/sync_run.dart';
@@ -97,6 +96,14 @@ enum StrapHealthCaption {
   failed,
 }
 
+/// A write from the Strap page that did not land. [message] is the service's
+/// reason; [unconfirmed] is true when the strap did not hold the value.
+typedef StrapSettingFailure = ({
+  StrapHealthSetting setting,
+  String? message,
+  bool unconfirmed,
+});
+
 /// The Strap page: connection, sync and the health settings card.
 class StrapController extends GetxController {
   StrapController({
@@ -104,40 +111,55 @@ class StrapController extends GetxController {
     required SyncOrchestratorService sync,
     required StrapHealthConfigService health,
     required AuthKeyStorage auth,
-    required NotesService notes,
     required FindDeviceService find,
     required StrapAlarmService alarms,
     required SetupPermissions permissions,
+    required StrapHealthSettingsService settings,
+    required StrapDetectionService detection,
     DateTime Function()? now,
   }) : _band = band,
        _sync = sync,
        _health = health,
        _auth = auth,
-       _notes = notes,
        _find = find,
        _alarms = alarms,
        _permissions = permissions,
+       _settings = settings,
+       _detection = detection,
        _now = now ?? DateTime.now {
     _lastConfig = health.state.value.config;
   }
-
-  /// The server note drawn at the bottom of this row.
-  static const String noteSlot = 'strap.strap';
 
   /// The threshold picked when the user has saved none. OpenPencil draws it selected.
   static const int defaultLowAlert = 85;
 
   static const String _logTag = 'strap';
 
+  /// The readings that get a card while the strap reports them off.
+  static const List<StrapHealthSetting> _recordedReadings = [
+    StrapHealthSetting.interval,
+    StrapHealthSetting.detailedSleep,
+    StrapHealthSetting.stress,
+    StrapHealthSetting.sleepBreathing,
+  ];
+
   final BandSessionService _band;
   final SyncOrchestratorService _sync;
   final StrapHealthConfigService _health;
   final AuthKeyStorage _auth;
-  final NotesService _notes;
   final FindDeviceService _find;
   final StrapAlarmService _alarms;
   final SetupPermissions _permissions;
+  final StrapHealthSettingsService _settings;
+  final StrapDetectionService _detection;
   final DateTime Function() _now;
+
+  final RxBool _readingSettings = false.obs;
+
+  /// The setting being written from this page; null when none is.
+  final Rxn<StrapHealthSetting> writing = Rxn<StrapHealthSetting>();
+
+  final Rxn<StrapSettingFailure> _settingFailure = Rxn<StrapSettingFailure>();
 
   final List<StreamSubscription<Object?>> _subscriptions = [];
   Future<void>? _loading;
@@ -174,7 +196,6 @@ class StrapController extends GetxController {
   final RxnString strapName = RxnString();
   final RxnString strapMac = RxnString();
   final RxnInt batteryPercent = RxnInt();
-  final Rxn<DayNotes> dayNotes = Rxn<DayNotes>();
 
   /// When the last full sync finished, the same time Today and You show.
   Rxn<DateTime> get lastSyncAt => _sync.lastSyncDone;
@@ -218,8 +239,8 @@ class StrapController extends GetxController {
     _loading = Future<void>.microtask(load);
   }
 
-  /// Reads the stored strap status, today's note and, when the strap is
-  /// already connected, the health settings. Each read fails on its own.
+  /// Reads the stored strap status and, when the strap is already connected,
+  /// the health settings. Each read fails on its own.
   Future<void> load() async {
     loadStatus.value = LoadStatus.loading;
     _statusReadFailed = false;
@@ -227,7 +248,6 @@ class StrapController extends GetxController {
     await Future.wait([
       _readIdentity(),
       _readBattery(),
-      _readNotes(),
       _readNearby(),
       _readBluetooth(),
       health,
@@ -321,7 +341,8 @@ class StrapController extends GetxController {
       if (outcome.hasPendingUpload) {
         // Held by the upload choices, or no server answer: the network is
         // down.
-        return outcome.held || (outcome.failureType == null && kinds.hasRun)
+        return outcome.isWaiting ||
+                (outcome.failureType == null && kinds.hasRun)
             ? StrapPageState.uploadWaiting
             : StrapPageState.uploadFailed;
       }
@@ -410,6 +431,59 @@ class StrapController extends GetxController {
   /// read, so no value is drawn as if the strap confirmed it.
   int? get lowAlertSelected => allDayUnread ? null : lowAlertChoice;
 
+  /// The low-alert segments: off and the strap's own choices. Before they are
+  /// read, only the value already known.
+  List<int> get lowAlertChoices {
+    final offered = _settings.choices(StrapHealthSetting.lowSpo2Alert);
+    if (offered.isNotEmpty) return [0, ...offered];
+    return [?(healthState.desired.lowAlert ?? lowAlertReported)];
+  }
+
+  /// The readings the strap reports as off.
+  List<StrapHealthSetting> get readingsOff => [
+    for (final setting in _recordedReadings)
+      if (_settings.reading(setting) is StrapHealthOff) setting,
+  ];
+
+  /// Whether the strap shares its live heart rate; null when not reported.
+  bool? get sharing =>
+      switch (_settings.reading(StrapHealthSetting.broadcast)) {
+        StrapHealthNotReported() => null,
+        StrapHealthOff() => false,
+        _ => true,
+      };
+
+  /// The last workout detection value the strap accepted from this app.
+  bool? get workoutDetection => _detection.enabled.value;
+
+  /// The last failed write of [setting]; null when it did not fail.
+  StrapSettingFailure? settingFailureFor(StrapHealthSetting setting) {
+    final failure = _settingFailure.value;
+    return failure?.setting == setting ? failure : null;
+  }
+
+  /// Turns a reading on: every minute, or the first choice, where the strap
+  /// offers choices.
+  Future<void> turnOn(StrapHealthSetting setting) => _write(setting, () {
+    final offered = _settings.choices(setting);
+    if (offered.isEmpty) return _settings.setSwitch(setting, true);
+    return _settings.setValue(
+      setting,
+      offered.contains(strapHrIntervalEveryMinute)
+          ? strapHrIntervalEveryMinute
+          : offered.first,
+    );
+  });
+
+  Future<void> toggleSharing() async {
+    final on = sharing;
+    if (on == null) return;
+    await _write(
+      StrapHealthSetting.broadcast,
+      () => _settings.setSwitch(StrapHealthSetting.broadcast, !on),
+    );
+  }
+
   /// The strap's alarm list as last read; null until one read succeeded.
   StrapAlarmList? get alarmList => _alarms.list.value;
 
@@ -497,7 +571,8 @@ class StrapController extends GetxController {
   bool get hasPendingUpload => _sync.hasPendingUpload;
 
   /// True while those bytes wait because of the upload choices.
-  bool get uploadHeld => _sync.uploadHeld;
+  bool get uploadHeld =>
+      _sync.uploadHeld || (lastFailure?.serverNeedsTime ?? false);
 
   /// True while those bytes wait for Wi-Fi.
   bool get uploadWaitsForWifi => _sync.uploadHold == UploadHold.waitingForWifi;
@@ -544,15 +619,14 @@ class StrapController extends GetxController {
     return remaining?.inMinutes;
   }
 
-  /// The server's note for this row, or null when it has none.
-  String? get note => dayNotes.value?.text(noteSlot);
-
   /// True while a sync, a connect or a settings read or write is running, when
   /// a change to the strap's settings would be dropped.
   bool get settingsLocked =>
       healthState.isBusy ||
       _sync.run.value.isRunning ||
-      _band.snapshot.value.isConnecting;
+      _band.snapshot.value.isConnecting ||
+      _readingSettings.value ||
+      writing.value != null;
 
   /// Runs the one manual sync policy: a delta is always checked, a running
   /// operation is joined, and Bluetooth off is explained.
@@ -608,6 +682,8 @@ class StrapController extends GetxController {
       }
     }
     await _guard('Strap health read failed', () => _health.load());
+    _settingFailure.value = null;
+    unawaited(_refreshSettings());
     await _readBattery();
     if (isClosed) return;
     if (healthState.phase == StrapHealthConfigPhase.ready) {
@@ -676,6 +752,51 @@ class StrapController extends GetxController {
     if (!_band.snapshot.value.isConnected) return;
     if (_sync.run.value.isRunning) return;
     await _guard('Strap health read failed', () => _health.load());
+    unawaited(_refreshSettings());
+  }
+
+  /// Reads the whole health group, which the reading cards, the sharing row
+  /// and the SpO2 choices draw.
+  Future<void> _refreshSettings() async {
+    if (_readingSettings.value) return;
+    if (!_band.snapshot.value.isConnected || _sync.run.value.isRunning) return;
+    _readingSettings.value = true;
+    await _guard('Strap settings read failed', _settings.refresh);
+    _readingSettings.value = false;
+  }
+
+  Future<void> _write(
+    StrapHealthSetting setting,
+    Future<List<StrapHealthUnconfirmed>> Function() write,
+  ) async {
+    if (writing.value != null) return;
+    writing.value = setting;
+    _settingFailure.value = null;
+    try {
+      final unconfirmed = await write();
+      if (unconfirmed.any((value) => value.setting == setting)) {
+        _settingFailure.value = (
+          setting: setting,
+          message: null,
+          unconfirmed: true,
+        );
+      }
+    } on StrapHealthSettingsFailure catch (error) {
+      _settingFailure.value = (
+        setting: setting,
+        message: error.message,
+        unconfirmed: false,
+      );
+    } catch (error) {
+      _log('Strap setting write failed', error);
+      _settingFailure.value = (
+        setting: setting,
+        message: null,
+        unconfirmed: false,
+      );
+    } finally {
+      writing.value = null;
+    }
   }
 
   Future<void> _readIdentity() async {
@@ -702,14 +823,6 @@ class StrapController extends GetxController {
       batteryPercent.value = _band.batteryStatus.value?.level ?? saved;
     } catch (error) {
       _log('Strap battery failed', error);
-    }
-  }
-
-  Future<void> _readNotes() async {
-    try {
-      dayNotes.value = await _notes.fetchDay(todayDayKey(now: _now()));
-    } catch (error) {
-      _log('Strap notes failed', error);
     }
   }
 
@@ -742,6 +855,8 @@ class StrapController extends GetxController {
     // A run the page did not start (the shell's automatic sync) may have
     // moved the battery, and the last sync time is read against the clock.
     if (next.hasEnded) {
+      // The run may have connected the strap after the page opened.
+      if (_settings.group.value == null) unawaited(_refreshSettings());
       unawaited(_readBattery());
       tick();
     }

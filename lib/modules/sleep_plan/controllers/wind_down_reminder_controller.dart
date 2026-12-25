@@ -5,12 +5,10 @@ import 'package:get/get.dart';
 import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
-import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/sleep_plan.dart';
 import 'package:heliolytics/data/models/vibration_pattern.dart';
 import 'package:heliolytics/data/models/wind_down_pattern.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
-import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/health/sleep_service.dart';
 import 'package:heliolytics/data/services/notifications/notification_permission.dart';
 import 'package:heliolytics/data/services/notifications/wind_down_delivery_service.dart';
@@ -50,7 +48,6 @@ enum WindDownPageState {
 class WindDownReminderController extends GetxController {
   WindDownReminderController({
     required SleepService sleep,
-    required NotesService notes,
     required WindDownReminderStorage settings,
     required NotificationPermission notifications,
     required BandSessionService band,
@@ -58,7 +55,6 @@ class WindDownReminderController extends GetxController {
     required WindDownDeliveryService delivery,
     String Function()? today,
   }) : _sleep = sleep,
-       _notes = notes,
        _settings = settings,
        _notifications = notifications,
        _band = band,
@@ -66,14 +62,10 @@ class WindDownReminderController extends GetxController {
        _delivery = delivery,
        _today = today ?? todayDayKey;
 
-  /// The row's hand note slot.
-  static const String noteSlot = 'sleep.wind-down-reminder';
-
   /// The leads the screen draws, in minutes before lights out.
   static const List<int> _leadOptionsMin = [15, 30, 45, 60];
 
   final SleepService _sleep;
-  final NotesService _notes;
   final WindDownReminderStorage _settings;
   final NotificationPermission _notifications;
   final BandSessionService _band;
@@ -100,8 +92,6 @@ class WindDownReminderController extends GetxController {
   /// The plan read's own state; the page draws no frame for it.
   final Rx<LoadStatus> planStatus = LoadStatus.loading.obs;
 
-  final Rxn<DayNotes> dayNotes = Rxn<DayNotes>();
-
   /// The phone's notification switch, true until the read says otherwise.
   final RxBool notificationsGranted = true.obs;
 
@@ -118,12 +108,11 @@ class WindDownReminderController extends GetxController {
     unawaited(load());
   }
 
-  /// Reads the plan, the note and the notification switch.
+  /// Reads the plan and the notification switch.
   ///
   /// The plan read only fills the times; a failure leaves them blank and logs.
   Future<void> load() async {
     planStatus.value = LoadStatus.loading;
-    final notesFuture = _readNotes();
     final permissionFuture = _readPermission();
     try {
       plan.value = await _sleep.fetchPlan();
@@ -138,7 +127,7 @@ class WindDownReminderController extends GetxController {
       );
       planStatus.value = LoadStatus.failed;
     }
-    await Future.wait([notesFuture, permissionFuture]);
+    await permissionFuture;
     // A strap alarm that could not be written earlier is tried again here.
     unawaited(_delivery.sync());
   }
@@ -202,9 +191,6 @@ class WindDownReminderController extends GetxController {
     final minute = (minutes % 60).toString().padLeft(2, '0');
     return '$hour:$minute';
   }
-
-  /// The server's hand note for the reminder row, or null.
-  String? get note => dayNotes.value?.text(noteSlot);
 
   Future<void> setEnabled(bool value) async {
     _clearSaved();
@@ -293,9 +279,6 @@ class WindDownReminderController extends GetxController {
     saved.value = true;
   }
 
-  /// The chosen pattern's steps, with the trailing off the strap needs.
-  List<int> get buzzSteps => [...draftPattern.value.barMs, 0];
-
   /// The test buzz plays only while the strap has a link.
   bool get canTestBuzz => strapConnected;
 
@@ -368,18 +351,6 @@ class WindDownReminderController extends GetxController {
         error: error,
       );
       return false;
-    }
-  }
-
-  Future<void> _readNotes() async {
-    try {
-      dayNotes.value = await _notes.fetchDay(_today());
-    } catch (error) {
-      AppLogger.instance.log(
-        'Wind down notes failed',
-        tag: 'wind_down',
-        error: error,
-      );
     }
   }
 }

@@ -36,20 +36,6 @@ void main() {
       seen.add(
         (await _loaded(
           WorkoutSummaryHarness(
-            detail: workoutSummaryDetail(sets: strengthSets()),
-          ),
-        )).state,
-      );
-      seen.add(
-        (await _loaded(
-          WorkoutSummaryHarness(
-            detail: workoutSummaryDetail(rounds: hiitRounds()),
-          ),
-        )).state,
-      );
-      seen.add(
-        (await _loaded(
-          WorkoutSummaryHarness(
             detail: workoutSummaryDetail(
               sportType: 60,
               sportName: 'Yoga',
@@ -86,8 +72,6 @@ void main() {
       info.openLoadInfo();
       seen.add(info.state);
       info.closeLoadInfo();
-      info.openTimeToRecover();
-      seen.add(info.state);
 
       final local = await _loaded(WorkoutSummaryHarness.local());
       seen.add(local.state);
@@ -154,37 +138,11 @@ void main() {
       expect(controller.state, WorkoutSummaryState.noHrReadings);
     });
 
-    test('strength wins over rounds and mind', () async {
-      final controller = await _loaded(
-        WorkoutSummaryHarness(
-          detail: workoutSummaryDetail(
-            sportType: 60,
-            sets: strengthSets(),
-            rounds: hiitRounds(),
-          ),
-        ),
-      );
-      expect(controller.state, WorkoutSummaryState.strength);
-    });
-
-    test('rounds win over mind', () async {
-      final controller = await _loaded(
-        WorkoutSummaryHarness(
-          detail: workoutSummaryDetail(sportType: 60, rounds: hiitRounds()),
-        ),
-      );
-      expect(controller.state, WorkoutSummaryState.hiitRounds);
-    });
-
-    test('load info and time to recover open and close', () async {
+    test('load info opens and closes', () async {
       final controller = await _loaded(WorkoutSummaryHarness());
       controller.openLoadInfo();
       expect(controller.state, WorkoutSummaryState.loadInfo);
       controller.closeLoadInfo();
-      expect(controller.state, WorkoutSummaryState.run);
-      controller.openTimeToRecover();
-      expect(controller.state, WorkoutSummaryState.timeToRecover);
-      controller.closeTimeToRecover();
       expect(controller.state, WorkoutSummaryState.run);
     });
   });
@@ -209,7 +167,7 @@ void main() {
       },
     );
 
-    test('served values pass through with their labels', () async {
+    test('served values pass through', () async {
       final harness = WorkoutSummaryHarness();
       final controller = await _loaded(harness);
 
@@ -221,21 +179,14 @@ void main() {
       expect(controller.trainingLoad, 8.6);
       expect(controller.loadUsual, 7.4);
       expect(controller.trainingEffect, 3.4);
-      expect(controller.trainingEffectLabel, 'Builds');
       expect(controller.recoveryHours, 22);
       expect(controller.hrDropBpm, 24);
-      expect(controller.hrDropLabel, 'faster than usual');
-      expect(controller.vo2Max, 46);
       expect(controller.zones, hasLength(2));
       expect(controller.compareToLast?.paceDeltaSec, -8);
-      expect(controller.compareLabel, '8 s/km faster');
       expect(controller.steps, 6120);
       expect(controller.calories, 412);
       expect(controller.avgHr, 148);
       expect(controller.maxHr, 176);
-      expect(controller.elevationGainM, 42);
-      expect(controller.recoveryHoursLeft, 18);
-      expect(controller.recoveryReadyAt, DateTime.utc(2026, 12, 7, 0, 22));
       verify(() => harness.readNotes.fetchDay(workoutSummaryDayKey)).called(1);
       verify(
         () => harness.readRecovery.fetchDay(workoutSummaryDayKey),
@@ -252,90 +203,12 @@ void main() {
       expect(controller.recoveryHours, 22);
     });
 
-    test('absent labels stay null', () async {
-      final controller = await _loaded(
-        WorkoutSummaryHarness(
-          detail: workoutSummaryDetail(
-            trainingEffectLabel: null,
-            hrDropLabel: null,
-            compareToLast: const ActivityCompare(
-              id: 'act_00Z',
-              distanceM: 5000,
-              paceDeltaSec: -8,
-            ),
-          ),
-        ),
-      );
-      expect(controller.trainingEffectLabel, isNull);
-      expect(controller.hrDropLabel, isNull);
-      expect(controller.compareLabel, isNull);
-    });
-
-    test('a recovery read failure leaves the recovery values null', () async {
+    test('a recovery read failure keeps the hours of the detail', () async {
       final controller = await _loaded(
         WorkoutSummaryHarness(recoveryFail: true),
       );
       expect(controller.state, WorkoutSummaryState.run);
-      expect(controller.recoveryHoursLeft, isNull);
-      expect(controller.recoveryFailed, isTrue);
-    });
-  });
-
-  group('strength rules', () {
-    test('liftedKg sums done sets only and counts are exact', () async {
-      final controller = await _loaded(
-        WorkoutSummaryHarness(
-          detail: workoutSummaryDetail(sets: strengthSets()),
-        ),
-      );
-      // Squat 8x60 twice plus Bench 8x45; the skipped Row set is out.
-      expect(controller.liftedKg, 1320);
-      expect(controller.setsDone, 3);
-      expect(controller.setsTotal, 4);
-    });
-
-    test('sets group by exercise in order', () async {
-      final controller = await _loaded(
-        WorkoutSummaryHarness(
-          detail: workoutSummaryDetail(sets: strengthSets()),
-        ),
-      );
-      final groups = controller.exerciseSets;
-      expect(groups.map((group) => group.exercise), [
-        'Squat',
-        'Bench press',
-        'Row',
-      ]);
-      expect(groups.first.sets, hasLength(2));
-      expect(groups.last.sets.single.done, isFalse);
-    });
-  });
-
-  group('HIIT rules', () {
-    test('hardest round is the highest peak', () async {
-      final controller = await _loaded(
-        WorkoutSummaryHarness(
-          detail: workoutSummaryDetail(rounds: hiitRounds()),
-        ),
-      );
-      expect(controller.hardestRound?.round, 6);
-      expect(controller.hardestRound?.bpm, 181);
-      expect(controller.rounds, hasLength(8));
-    });
-
-    test('a tie picks the lower round number', () async {
-      final controller = await _loaded(
-        WorkoutSummaryHarness(
-          detail: workoutSummaryDetail(
-            rounds: const [
-              ActivityRound(round: 5, bpm: 181),
-              ActivityRound(round: 3, bpm: 181),
-              ActivityRound(round: 7, bpm: 170),
-            ],
-          ),
-        ),
-      );
-      expect(controller.hardestRound?.round, 3);
+      expect(controller.recoveryHours, 22);
     });
   });
 
@@ -382,32 +255,29 @@ void main() {
       expect(controller.mindSeriesFailed, isTrue);
     });
 
-    test('a non-mind workout never reads the series', () async {
-      final harness = WorkoutSummaryHarness();
-      await _loaded(harness);
-      verifyNever(() => harness.readSeries.fetchHeartRateForDay(any()));
+    test('every served workout keeps the heart rate of its window', () async {
+      final controller = await _loaded(
+        WorkoutSummaryHarness(samples: mindSamples()),
+      );
+      expect([for (final sample in controller.samples) sample.bpm], [78, 59, 62, 95]);
     });
   });
 
   group('notes', () {
-    test('the note comes from the served slot for the current state', () async {
+    test('the note is the one written for this workout', () async {
       final controller = await _loaded(
         WorkoutSummaryHarness(
-          detail: workoutSummaryDetail(sets: strengthSets()),
           notes: const {
-            'workouts.summary.strength': 'eight sets done',
-            'workouts.summary.run': 'negative split',
+            'workouts.summary.$workoutSummaryId': 'longest in 30 days',
+            'workouts.summary.act_other': 'another workout',
           },
         ),
       );
-      expect(controller.state, WorkoutSummaryState.strength);
-      expect(controller.noteSlot, 'workouts.summary.strength');
-      expect(controller.note, 'eight sets done');
+      expect(controller.note, 'longest in 30 days');
     });
 
     test('no slot means no note', () async {
       final controller = await _loaded(WorkoutSummaryHarness());
-      expect(controller.noteSlot, 'workouts.summary.run');
       expect(controller.note, isNull);
     });
 
@@ -499,9 +369,7 @@ void main() {
     });
 
     test('loads the not-saved state from the recorder', () async {
-      final harness = WorkoutSummaryHarness.local(
-        notes: const {'workouts.summary.notSaved': 'negative split'},
-      );
+      final harness = WorkoutSummaryHarness.local();
       final controller = await _loaded(harness);
 
       expect(controller.state, WorkoutSummaryState.notSaved);
@@ -534,10 +402,7 @@ void main() {
       expect(controller.trainingLoad, isNull);
       expect(controller.hrDropBpm, isNull);
       expect(controller.compareToLast, isNull);
-      expect(controller.intensityLabel, isNull);
-      expect(controller.elevationGainM, isNull);
-      expect(controller.noteSlot, 'workouts.summary.notSaved');
-      expect(controller.note, 'negative split');
+      expect(controller.note, isNull);
       verifyNever(() => harness.readActivities.fetchDetail(any()));
       verify(() => harness.readNotes.fetchDay('2026-12-11')).called(1);
     });

@@ -11,6 +11,7 @@ import 'package:heliolytics/data/models/today_layout.dart';
 import 'package:heliolytics/modules/edit_today/bindings/edit_today_binding.dart';
 import 'package:heliolytics/modules/edit_today/controllers/edit_today_controller.dart';
 import 'package:heliolytics/modules/edit_today/views/edit_today_copy.dart';
+import 'package:heliolytics/modules/today/views/today_copy.dart';
 import 'package:heliolytics/modules/today/controllers/today_controller.dart';
 import 'package:heliolytics/modules/today/views/today_view.dart';
 
@@ -195,10 +196,10 @@ void main() {
     );
     await _pump(tester, screen);
 
-    expect(find.text(EditTodayCopy.allHidden), findsOneWidget);
-    expect(find.text(EditTodayCopy.onlyRecoveryShows), findsOneWidget);
+    expect(find.text(TodayCopy.allHidden), findsOneWidget);
+    expect(find.text(TodayCopy.onlyRecoveryShows), findsOneWidget);
 
-    await tester.tap(find.text(EditTodayCopy.showCards));
+    await tester.tap(find.text(TodayCopy.showCards));
     await tester.pumpAndSettle();
 
     expect(screen.controller.sheetOpen.value, isTrue);

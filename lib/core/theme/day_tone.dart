@@ -3,14 +3,6 @@
 import 'package:flutter/material.dart';
 
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
-import 'package:heliolytics/data/models/verdict.dart';
-
-/// Maps a day's verdict to its tone: Push, Train and a missing verdict are on
-/// days; Easy and Rest are off days.
-TdDayState dayToneFor(Verdict? verdict) => switch (verdict) {
-  Verdict.push || Verdict.train || null => TdDayState.on,
-  Verdict.easy || Verdict.rest => TdDayState.off,
-};
 
 /// Applies one day's tone to everything below it, keeping the current
 /// appearance mode and every other theme extension.

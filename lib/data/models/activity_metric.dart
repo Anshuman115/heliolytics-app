@@ -19,14 +19,6 @@ enum ActivityKind {
     'auto' => auto,
     _ => throw FormatException('Unknown activity kind: $raw'),
   };
-
-  (String, String) get _labels => switch (this) {
-    ActivityKind.workout => ('Recorded workout', 'WORKOUT'),
-    ActivityKind.auto => ('Auto-detected', 'AUTO SESSION'),
-  };
-
-  String get label => _labels.$1;
-  String get shortLabel => _labels.$2;
 }
 
 @JsonSerializable()
@@ -47,7 +39,6 @@ class ActivityMetric {
     this.minHr,
     this.steps,
     this.distanceM,
-    this.sets,
     this.sportId,
     this.trainingLoad,
     this.loadVsUsual,
@@ -81,10 +72,6 @@ class ActivityMetric {
   /// The workout distance, when the server sends one.
   @JsonKey(includeIfNull: false)
   final double? distanceM;
-
-  /// The number of sets a strength workout logged, when the server sends it.
-  @JsonKey(includeIfNull: false)
-  final int? sets;
 
   /// The phone sport id the workout was recorded with; absent for a workout
   /// recorded on the strap alone.

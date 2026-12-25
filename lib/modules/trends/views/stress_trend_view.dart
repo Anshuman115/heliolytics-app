@@ -311,7 +311,7 @@ class StressTrendView extends StatelessWidget {
             : (constraints.maxWidth - gap * (count - 1)) / count;
         return BarChart(
           BarChartData(
-            maxY: _traceBarsHeight,
+            maxY: 100,
             minY: 0,
             alignment: BarChartAlignment.spaceBetween,
             barGroups: [
@@ -456,7 +456,7 @@ class StressTrendView extends StatelessWidget {
     caption: _averageCaption(period),
     value: controller.stressAverageText,
     unit: '',
-    todayValue: controller.stressTodayValueText,
+    todayValue: controller.isToday ? controller.stressTodayValueText : null,
   );
 
   Widget _chartCard(

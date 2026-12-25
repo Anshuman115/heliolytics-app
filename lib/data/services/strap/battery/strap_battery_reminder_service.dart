@@ -124,19 +124,6 @@ class StrapBatteryReminderService extends ApiService {
     () => _apply(strapId, level, charging, observedAt.toUtc()),
   );
 
-  /// Runs the stored latest reading again, for when notifications come back:
-  /// the current reading decides, not the one that was blocked.
-  Future<BatteryReminderOutcome> reevaluate(String strapId) async {
-    final last = episodes?.read(strapId);
-    if (last == null) return BatteryReminderOutcome.ignored;
-    return observe(
-      strapId,
-      level: last.lastLevel,
-      charging: last.lastCharging,
-      observedAt: last.observedAt,
-    );
-  }
-
   /// Drops this strap's episode, for Forget.
   Future<void> clearFor(String strapId) => _serial(strapId, () async {
     final episode = episodes?.read(strapId);
@@ -211,6 +198,9 @@ class StrapBatteryReminderService extends ApiService {
     }
     final base = current ?? next(0, BatteryEpisodePhase.armed);
     if (charging) {
+      if (current != null && current.phase != BatteryEpisodePhase.armed) {
+        await _cancel(strapId, current.number);
+      }
       final phase = base.phase == BatteryEpisodePhase.armed
           ? BatteryEpisodePhase.issued
           : base.phase;

@@ -167,10 +167,11 @@ class TrendsView extends GetView<TrendsController> {
     _ => false,
   };
 
-  /// The selected row's body. The metric and the range are both read here so
-  /// the page rebuilds when either one changes, and the body remounts on a
-  /// range change so its chart starts fresh.
+  /// The selected row's body. The metric, the range and the notes are read here
+  /// so the page rebuilds when one changes, and the body remounts on a range
+  /// change so its chart starts fresh.
   Widget _body() {
+    controller.dayNotes.value;
     final metric = controller.metric.value;
     final period = controller.period.value;
     final state = controller.screenState;

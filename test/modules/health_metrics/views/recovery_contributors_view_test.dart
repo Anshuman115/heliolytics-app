@@ -61,9 +61,9 @@ void main() {
       expect(find.text('Push'), findsOneWidget);
       expect(find.text('9 of 9'), findsOneWidget);
       expect(find.text('HRV'), findsOneWidget);
-      expect(find.text('Helping'), findsNWidgets(4));
+      expect(find.text('Better than usual'), findsNWidgets(4));
       expect(find.text('Your normal'), findsNWidgets(4));
-      expect(find.text('Holding back a little'), findsOneWidget);
+      expect(find.text('A little off'), findsOneWidget);
       expect(find.text('52 ms'), findsOneWidget);
       expect(find.text('54 bpm'), findsOneWidget);
       expect(find.text('7h 46m'), findsOneWidget);
@@ -73,7 +73,6 @@ void main() {
       expect(find.text('17.2'), findsOneWidget);
       expect(find.text('97%'), findsOneWidget);
       expect(find.text('23:34'), findsOneWidget);
-      expect(find.text("yesterday's Load weighed in"), findsOneWidget);
       expect(find.byIcon(TdIcons.activity), findsOneWidget);
       expect(find.byIcon(TdIcons.arrowUpRight), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -91,7 +90,6 @@ void main() {
       expect(find.text('6 of 9'), findsOneWidget);
       expect(find.text('No reading'), findsNWidgets(2));
       expect(find.text('Learning \u00b7 3 of 7'), findsOneWidget);
-      expect(find.text("scored from what's there"), findsOneWidget);
       expect(find.text('9 of 9'), findsNothing);
       expect(find.text('52 ms'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -106,7 +104,7 @@ void main() {
         mode: mode,
       );
 
-      expect(find.text('Helping'), findsNWidgets(3));
+      expect(find.text('Better than usual'), findsNWidgets(3));
       expect(find.text('Your normal'), findsNWidgets(4));
       expect(tester.takeException(), isNull);
     });
@@ -116,7 +114,7 @@ void main() {
     ) async {
       await _pump(
         tester,
-        RecoveryContributorsFixture.nine(note: 'right in your normal'),
+        RecoveryContributorsFixture.nine(),
         mode: mode,
       );
       await tester.tap(find.text('HRV'));
@@ -126,7 +124,7 @@ void main() {
       expect(find.text('HRV \u00b7 LAST NIGHT'), findsOneWidget);
       expect(find.text('52'), findsOneWidget);
       expect(find.text('ms'), findsOneWidget);
-      expect(find.text('Helping'), findsOneWidget);
+      expect(find.text('Better than usual'), findsOneWidget);
       expect(find.text('LAST 7 NIGHTS'), findsOneWidget);
       expect(find.text('Normal 44\u201368'), findsOneWidget);
       expect(find.text('Tu'), findsOneWidget);
@@ -135,7 +133,6 @@ void main() {
       expect(find.text('54 bpm'), findsOneWidget);
       expect(find.text('Sleep'), findsOneWidget);
       expect(find.text('86'), findsOneWidget);
-      expect(find.text('right in your normal'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -321,8 +318,8 @@ void main() {
       await _pump(tester, RecoveryContributorsFixture.nine(), mode: mode);
 
       for (final (row, number, unit, effect) in [
-        ("Last night's sleep", '7h 46m', '', 'Helping'),
-        ('Heart settled', '23:34', '', 'Helping'),
+        ("Last night's sleep", '7h 46m', '', 'Better than usual'),
+        ('Heart settled', '23:34', '', 'Better than usual'),
         ('Blood oxygen', '97', '%', 'Your normal'),
         ('Skin temp', '+0.1', '\u00b0', 'Your normal'),
       ]) {

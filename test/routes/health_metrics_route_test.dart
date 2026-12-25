@@ -6,13 +6,10 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/td_theme.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
-import 'package:heliolytics/data/models/active_minutes_day.dart';
 import 'package:heliolytics/data/models/day_metric.dart';
 import 'package:heliolytics/data/models/activity_metric.dart';
 import 'package:heliolytics/data/models/day_notes.dart';
-import 'package:heliolytics/data/models/energy.dart';
 import 'package:heliolytics/data/models/floors_day.dart';
-import 'package:heliolytics/data/models/heart_points_day.dart';
 import 'package:heliolytics/data/models/on_your_feet_day.dart';
 import 'package:heliolytics/data/models/night_vitals.dart';
 import 'package:heliolytics/data/models/readiness_components.dart';
@@ -28,7 +25,6 @@ import 'package:heliolytics/data/models/your_normal.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/health/activities_service.dart';
 import 'package:heliolytics/data/services/health/daily_metrics_service.dart';
-import 'package:heliolytics/data/services/health/energy_service.dart';
 import 'package:heliolytics/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/data/services/health/hr_zones_service.dart';
 import 'package:heliolytics/data/services/health/metric_series_service.dart';
@@ -40,10 +36,7 @@ import 'package:heliolytics/data/services/health/steps_service.dart';
 import 'package:heliolytics/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/data/services/profile/profile_service.dart';
 import 'package:heliolytics/data/services/profile/user_profile_storage.dart';
-import 'package:heliolytics/modules/health_metrics/controllers/active_minutes_controller.dart';
-import 'package:heliolytics/modules/health_metrics/controllers/energy_controller.dart';
 import 'package:heliolytics/modules/health_metrics/controllers/floors_controller.dart';
-import 'package:heliolytics/modules/health_metrics/controllers/heart_points_controller.dart';
 import 'package:heliolytics/modules/health_metrics/controllers/night_vitals_controller.dart';
 import 'package:heliolytics/modules/health_metrics/controllers/on_your_feet_controller.dart';
 import 'package:heliolytics/modules/health_metrics/controllers/recovery_contributors_controller.dart';
@@ -52,10 +45,7 @@ import 'package:heliolytics/modules/health_metrics/controllers/steps_controller.
 import 'package:heliolytics/modules/health_metrics/controllers/distance_controller.dart';
 import 'package:heliolytics/modules/health_metrics/controllers/vo2_max_controller.dart';
 import 'package:heliolytics/modules/health_metrics/controllers/your_normal_controller.dart';
-import 'package:heliolytics/modules/health_metrics/views/active_minutes_view.dart';
-import 'package:heliolytics/modules/health_metrics/views/energy_view.dart';
 import 'package:heliolytics/modules/health_metrics/views/floors_view.dart';
-import 'package:heliolytics/modules/health_metrics/views/heart_points_view.dart';
 import 'package:heliolytics/modules/health_metrics/views/night_vitals_view.dart';
 import 'package:heliolytics/modules/health_metrics/views/on_your_feet_view.dart';
 import 'package:heliolytics/modules/health_metrics/views/recovery_contributors_view.dart';
@@ -64,7 +54,6 @@ import 'package:heliolytics/modules/health_metrics/views/steps_view.dart';
 import 'package:heliolytics/modules/health_metrics/views/distance_view.dart';
 import 'package:heliolytics/modules/health_metrics/views/vo2_max_view.dart';
 import 'package:heliolytics/modules/health_metrics/views/your_normal_view.dart';
-import 'package:heliolytics/modules/activity/views/activity_view.dart';
 import 'package:heliolytics/routes/app_pages.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
@@ -74,19 +63,6 @@ import '../support/hr_zones_support.dart';
 import '../support/setup_state_support.dart';
 import '../support/test_server.dart';
 import '../support/memory_settings.dart';
-
-/// The energy route as GetX sees it: a real service, with the read stubbed.
-class _StubEnergy extends EnergyService {
-  _StubEnergy() : super(testServer());
-
-  final List<String> fetched = [];
-
-  @override
-  Future<EnergyDay> fetchDay(String dayKey, {bool allowFixture = true}) async {
-    fetched.add(dayKey);
-    return EnergyDay(dayKey: dayKey, now: 62);
-  }
-}
 
 class _StubSteps extends StepsService {
   _StubSteps() : super(testServer());
@@ -104,35 +80,9 @@ class _StubHealthMetrics extends HealthMetricsService {
   _StubHealthMetrics() : super(testServer());
 
   final List<String> fetched = [];
-  final List<String> heartFetched = [];
-  final List<String> activeFetched = [];
   final List<String> regularities = [];
   final List<String> vo2Fetched = [];
   final List<String> distanceFetched = [];
-
-  @override
-  Future<HeartPointsDay> fetchHeartPoints(
-    String dayKey, {
-    bool allowFixture = true,
-  }) async {
-    heartFetched.add(dayKey);
-    return HeartPointsDay(dayKey: dayKey, points: 12, total7: 86, aim: 100);
-  }
-
-  @override
-  Future<ActiveMinutesDay> fetchActiveMinutes(
-    String dayKey, {
-    bool allowFixture = true,
-  }) async {
-    activeFetched.add(dayKey);
-    return ActiveMinutesDay(
-      dayKey: dayKey,
-      moderate: 12,
-      vigorous: 10,
-      total7: 118,
-      aim: 150,
-    );
-  }
 
   @override
   Future<FloorsDay> fetchFloors(String dayKey) async {
@@ -157,14 +107,15 @@ class _StubHealthMetrics extends HealthMetricsService {
   }
 
   @override
-  Future<Vo2MaxDay> fetchVo2Max(String dayKey, {bool allowFixture = true}) async {
+  Future<Vo2MaxDay> fetchVo2Max(String dayKey) async {
     vo2Fetched.add(dayKey);
     return Vo2MaxDay(
       dayKey: dayKey,
+      source: Vo2MaxOrigin.strapWorkout,
       value: 46.4,
       unit: 'ml/kg/min',
+      valueDay: dayKey,
       band: const Vo2MaxBand(label: 'Good', low: 42, high: 47),
-      fitnessAgeYears: 34,
     );
   }
 
@@ -356,7 +307,6 @@ void main() {
 
   setUpAll(loadOpenPencilFonts);
 
-  late _StubEnergy energy;
   late _StubHealthMetrics healthMetrics;
   late _StubSteps steps;
   late _StubNotes notes;
@@ -366,8 +316,6 @@ void main() {
   setUp(() {
     Get.put(setupStateFor(), permanent: true);
     Get.put(ConnectivityState());
-    energy = _StubEnergy();
-    Get.put<EnergyService>(energy);
     steps = _StubSteps();
     Get.put<StepsService>(steps);
     healthMetrics = _StubHealthMetrics();
@@ -412,41 +360,25 @@ void main() {
           GetPage<void>(name: '/start', page: () => const Text('start')),
           ...AppPages.pages.where(
             (page) =>
-                page.name == Routes.healthEnergy ||
                 page.name == Routes.healthSteps ||
-                page.name == Routes.healthHeartPoints ||
-                page.name == Routes.healthActiveMinutes ||
                 page.name == Routes.healthFloors ||
                 page.name == Routes.healthOnYourFeet ||
                 page.name == Routes.healthRegularity ||
                 page.name == Routes.healthYourNormal ||
                 page.name == Routes.healthVo2Max ||
                 page.name == Routes.healthDistance ||
-                page.name == Routes.activityDayPattern ||
                 page.name == Routes.healthRecoveryContributors ||
                 page.name == Routes.healthNightVitals,
+          ),
+          GetPage<void>(
+            name: Routes.workoutSummaryPattern,
+            page: () => const Text('summary stub'),
           ),
         ],
       ),
     );
     await tester.pumpAndSettle();
   }
-
-  testWidgets('the energy route opens the page for the day in the query', (
-    tester,
-  ) async {
-    await open(tester);
-
-    Get.toNamed<void>(Routes.energy('2026-11-30'));
-    await tester.pumpAndSettle();
-
-    expect(find.byType(EnergyView), findsOneWidget);
-    final controller = Get.find<EnergyController>();
-    expect(controller.dayKey.value, '2026-11-30');
-    expect(controller.pageState, EnergyPageState.dayCurve);
-    expect(energy.fetched, ['2026-11-30']);
-    expect(notes.fetched, ['2026-11-30']);
-  });
 
   testWidgets('the steps route opens the page for the day in the query', (
     tester,
@@ -499,40 +431,6 @@ void main() {
     },
   );
 
-  testWidgets(
-    'the heart points route opens the page for the day in the query',
-    (tester) async {
-      await open(tester);
-
-      Get.toNamed<void>(Routes.heartPoints('2026-11-30'));
-      await tester.pumpAndSettle();
-
-      expect(find.byType(HeartPointsView), findsOneWidget);
-      final controller = Get.find<HeartPointsController>();
-      expect(controller.dayKey.value, '2026-11-30');
-      expect(controller.pageState, HeartPointsPageState.sevenDayTotal);
-      expect(controller.total7, 86);
-      expect(healthMetrics.heartFetched, ['2026-11-30']);
-      expect(notes.fetched, ['2026-11-30']);
-    },
-  );
-
-  testWidgets('the active minutes route opens the page for the day in the '
-      'query', (tester) async {
-    await open(tester);
-
-    Get.toNamed<void>(Routes.activeMinutes('2026-11-30'));
-    await tester.pumpAndSettle();
-
-    expect(find.byType(ActiveMinutesView), findsOneWidget);
-    final controller = Get.find<ActiveMinutesController>();
-    expect(controller.dayKey.value, '2026-11-30');
-    expect(controller.pageState, ActiveMinutesPageState.weekVs150);
-    expect(controller.total7, 118);
-    expect(healthMetrics.activeFetched, ['2026-11-30']);
-    expect(notes.fetched, ['2026-11-30']);
-  });
-
   testWidgets('the regularity route opens the page for the day in the query', (
     tester,
   ) async {
@@ -563,7 +461,6 @@ void main() {
     expect(controller.readiness, 78);
     expect(controller.rows, hasLength(1));
     expect(metrics.ranges, ['2026-11-24..2026-11-30']);
-    expect(notes.fetched, ['2026-11-30']);
     expect(normal.fetched, ['2026-11-30']);
   });
 
@@ -609,10 +506,9 @@ void main() {
     expect(find.byType(Vo2MaxView), findsOneWidget);
     final controller = Get.find<Vo2MaxController>();
     expect(controller.dayKey.value, '2026-11-30');
-    expect(controller.pageState, Vo2MaxPageState.value);
-    expect(controller.value, 46.4);
+    expect(controller.pageState, Vo2MaxPageState.ready);
+    expect(controller.day?.value, 46.4);
     expect(healthMetrics.vo2Fetched, ['2026-11-30']);
-    expect(notes.fetched, ['2026-11-30']);
   });
 
   testWidgets('the distance route opens the page for the day in the query', (
@@ -635,6 +531,6 @@ void main() {
     await tester.tap(find.text('Outdoor Running'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(ActivityView), findsOneWidget);
+    expect(Get.currentRoute, Routes.workoutSummary('act_01J'));
   });
 }

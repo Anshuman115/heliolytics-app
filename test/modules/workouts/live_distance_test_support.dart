@@ -3,13 +3,11 @@ import 'dart:async';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
-import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/sport.dart';
 import 'package:heliolytics/data/models/workout_session.dart';
 import 'package:heliolytics/data/models/workout_setup.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/health/hr_zones_service.dart';
-import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/data/services/strap/live_hr/live_hr_service.dart';
@@ -40,8 +38,6 @@ class MockBandSessionService extends Mock implements BandSessionService {}
 class MockWorkoutSetupStorage extends Mock implements WorkoutSetupStorage {}
 
 class MockConnectivityState extends Mock implements ConnectivityState {}
-
-class MockNotesService extends Mock implements NotesService {}
 
 /// The values a seeded screen test starts its workout part way through.
 class WorkoutSeed {
@@ -104,7 +100,7 @@ WorkoutSeed recordingFixture({
 
 class _NoopPositionSource implements WorkoutPositionSource {
   @override
-  Future<bool> ensurePermission() async => false;
+  Future<bool> hasPermission() async => false;
 
   @override
   Stream<WorkoutPosition> positions() => const Stream.empty();
@@ -236,14 +232,14 @@ class FakeWorkoutPositionSource implements WorkoutPositionSource {
   FakeWorkoutPositionSource({this.permissionGranted = true});
 
   bool permissionGranted;
-  int permissionRequests = 0;
+  int permissionChecks = 0;
   int positionSubscriptions = 0;
   final StreamController<WorkoutPosition> _controller =
       StreamController<WorkoutPosition>.broadcast();
 
   @override
-  Future<bool> ensurePermission() async {
-    permissionRequests++;
+  Future<bool> hasPermission() async {
+    permissionChecks++;
     return permissionGranted;
   }
 
@@ -318,7 +314,6 @@ class LiveDistanceFixture {
     required this.band,
     required this.setupStorage,
     required this.connectivity,
-    required this.notes,
     required this.recorder,
     required this.controller,
   });
@@ -331,7 +326,6 @@ class LiveDistanceFixture {
   final MockBandSessionService band;
   final MockWorkoutSetupStorage setupStorage;
   final MockConnectivityState connectivity;
-  final MockNotesService notes;
   final WorkoutRecorderService recorder;
   final LiveDistanceController controller;
 
@@ -343,7 +337,6 @@ class LiveDistanceFixture {
     bool locationAllowed = true,
     TestClock? clock,
     WorkoutSetup? setup,
-    DayNotes? dayNotes,
     bool uploadFails = false,
     void Function(String clientId)? openSummary,
     bool requestLocationAllowed = true,
@@ -355,7 +348,6 @@ class LiveDistanceFixture {
     when(() => band.snapshot).thenReturn(const BandSessionSnapshot().obs);
     final setupStorage = MockWorkoutSetupStorage();
     final connectivity = MockConnectivityState();
-    final notes = MockNotesService();
     final time = clock ?? TestClock();
     final live = Rx<LiveHrState>(
       LiveHrState(phase: LiveHrPhase.fresh, bpm: bpm, sampledAt: time.now),
@@ -376,9 +368,6 @@ class LiveDistanceFixture {
       (_) async => setup ?? const WorkoutSetup(outdoor: true),
     );
     when(() => connectivity.offline).thenReturn(offlineState);
-    when(
-      () => notes.fetchDay(any()),
-    ).thenAnswer((_) async => dayNotes ?? livedistanceNotes());
 
     final recorder = recorderFor(
       time,
@@ -393,7 +382,6 @@ class LiveDistanceFixture {
       band: band,
       setupStorage: setupStorage,
       connectivity: connectivity,
-      notes: notes,
       now: () => time.now,
       locationAllowed: () async => locationAllowed,
       requestLocationPermission:
@@ -410,7 +398,6 @@ class LiveDistanceFixture {
       band: band,
       setupStorage: setupStorage,
       connectivity: connectivity,
-      notes: notes,
       recorder: recorder,
       controller: controller,
     );
@@ -419,17 +406,3 @@ class LiveDistanceFixture {
   /// Registers the controller so a widget under test can find it.
   LiveDistanceController put() => Get.put(controller);
 }
-
-/// Every hand-note slot the row draws, with a distinct line.
-DayNotes livedistanceNotes() => const DayNotes(
-  dayKey: '2026-12-11',
-  notes: {
-    'workouts.live-distance.00-recording': 'smooth',
-    'workouts.live-distance.01-paused': 'breathe',
-    'workouts.live-distance.04-gps-weak': 'weak GPS',
-    'workouts.live-distance.05-looks-like-you-stopped':
-        'near resting heart rate',
-    'workouts.live-distance.07-finding-gps': 'almost there',
-    'workouts.live-distance.10-location-off': "phone can't see you",
-  },
-);

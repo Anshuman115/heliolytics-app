@@ -224,7 +224,6 @@ void main() {
 
       screen.controller.openMaxSheet();
       expect(screen.controller.pageState, HrZonesPageState.setMax);
-      expect(screen.controller.draftMaxBpm, 186);
 
       screen.controller.stepMax(-1);
       final ok = await screen.controller.saveMaxDraft();
@@ -248,13 +247,11 @@ void main() {
       for (var i = 0; i < 80; i++) {
         screen.controller.stepMax(-1);
       }
-      expect(screen.controller.draftMaxBpm, 120);
       expect(screen.controller.canStepMaxDown, isFalse);
 
       for (var i = 0; i < 200; i++) {
         screen.controller.stepMax(1);
       }
-      expect(screen.controller.draftMaxBpm, 230);
       expect(screen.controller.canStepMaxUp, isFalse);
     });
 
@@ -277,7 +274,6 @@ void main() {
       expect(ok, isFalse);
       expect(screen.controller.pageState, HrZonesPageState.saveFailed);
       expect(screen.controller.maxSheetOpen.value, isTrue);
-      expect(screen.controller.draftMaxBpm, 185);
       expect(
         screen.controller.saveErrorMessage,
         'Max heart rate must be 120 to 230',

@@ -110,7 +110,6 @@ class LogsController extends GetxController {
 
   int _generation = 0;
   Timer? _applyTimer;
-  Map<LogsFilter, int> _counts = {for (final c in LogsFilter.values) c: 0};
   int _dayCount = 0;
   DateTime? _visibleDay;
   List<LogRecord> _all = <LogRecord>[];
@@ -220,20 +219,15 @@ class LogsController extends GetxController {
     final needle = query.value.trim().toLowerCase();
     final visible = <LogRecord>[];
     final days = <DateTime>{};
-    final counts = {for (final c in LogsFilter.values) c: 0};
     for (final record in _all) {
       if (needle.isNotEmpty && !record.message.toLowerCase().contains(needle)) {
         continue;
-      }
-      for (final chip in LogsFilter.values) {
-        if (chip.keeps(record.level)) counts[chip] = counts[chip]! + 1;
       }
       if (!filter.value.keeps(record.level)) continue;
       visible.add(record);
       days.add(istToday(now: record.at));
     }
 
-    _counts = counts;
     entries.assignAll(visible);
     _dayCount = days.length;
     _visibleDay = days.length == 1 ? days.first : null;
@@ -259,9 +253,6 @@ class LogsController extends GetxController {
     }
     rows.assignAll(built);
   }
-
-  /// Entries under [chip] that also pass the current search, for its count.
-  int countFor(LogsFilter chip) => _counts[chip]!;
 
   /// Switches the chip and refilters the list.
   void setFilter(LogsFilter chip) {

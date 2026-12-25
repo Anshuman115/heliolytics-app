@@ -141,6 +141,22 @@ class _FetchLink extends BandLink {
     bool encrypt = false,
   }) async {}
 
+  /// Readiness job replies by opcode; null means the strap has no module.
+  Map<int, List<int>>? readiness;
+
+  @override
+  bool offersEndpoint(int endpoint) => readiness != null;
+
+  @override
+  Future<ChannelJobResult> runChannelJob(
+    int endpoint,
+    int op,
+    DateTime since,
+  ) async => (
+    reply: Uint8List.fromList(readiness![op] ?? [op + 1, 2, 0]),
+    outcome: TypeFetchOutcome.complete,
+  );
+
   @override
   Future<int> moduleVersion(int endpoint) async =>
       endpoint == sleepEndpoint ? 2 : 0;
@@ -206,6 +222,7 @@ class _FakeSession extends BandSession {
   Completer<void>? connectGate;
   Map<int, TypeFetchResult> results = _oneSession();
   Set<int> throwOn = {};
+  Map<int, List<int>>? readiness;
   Uint8List? endpointListReply;
   void Function(_FetchLink link)? onLink;
   _FetchLink? current;
@@ -231,7 +248,8 @@ class _FakeSession extends BandSession {
     if (f != null) return BandConnectFailed(f);
     final link = current = _FetchLink(results)
       ..throwOn.addAll(throwOn)
-      ..endpointListReply = endpointListReply;
+      ..endpointListReply = endpointListReply
+      ..readiness = readiness;
     onLink?.call(link);
     return BandConnected(link);
   }
@@ -1008,6 +1026,103 @@ void main() {
     );
   });
 
+  group('readiness replies', () {
+    List<int> score(int value) => [
+      0x09, 0, 1, 0x80, 0x5d, 0x2b, 0x6a, ...List.filled(39, 0), value,
+    ];
+
+    /// A strap with a score and nothing else, against a server that keeps
+    /// the cursor of what it accepted.
+    Future<_Harness> scored() async {
+      final h = await _harness();
+      h.session.results = {};
+      h.session.readiness = {0x08: score(91)};
+      var held = false;
+      h.coverage = () async => SyncCoverage(
+        hasData: held,
+        types: {for (final code in SyncCoverage.measuredTypeCodes) code: null},
+        cursors: held ? {readinessScorePart: h.now} : const {},
+      );
+      h.repository.respond = (request) {
+        held = true;
+        return IngestResult(sessionId: request.sessionId, complete: true);
+      };
+      return h;
+    }
+
+    String body(_Harness h) => latin1.decode(h.repository.requests.last.body);
+
+    test('the confirmed reply is not sent twice', () async {
+      final h = await scored();
+
+      await h.service.connect();
+      final second = await h.service.connect();
+
+      expect(second, isA<SyncNothingNew>());
+      expect(h.repository.requests, hasLength(1));
+      expect(body(h), contains('ch0049_08_raw.bin'));
+    });
+
+    test('a score changed the same day is sent', () async {
+      final h = await scored();
+      await h.service.connect();
+      h.session.readiness![0x08] = score(74);
+
+      await h.service.connect();
+
+      expect(h.repository.requests, hasLength(2));
+      expect(body(h), contains('ch0049_08_raw.bin'));
+    });
+
+    test('an emptied server gets the reply again', () async {
+      final h = await scored();
+      await h.service.connect();
+      h.coverage = () async =>
+          const SyncCoverage(hasData: false, types: {});
+
+      await h.service.connect();
+
+      expect(h.repository.requests, hasLength(2));
+      expect(body(h), contains('ch0049_08_raw.bin'));
+    });
+
+    test('another server gets the reply', () async {
+      final h = await scored();
+      await h.service.connect();
+      h.repository.destinationId = 'dest-b';
+
+      await h.service.connect();
+
+      expect(h.repository.requests, hasLength(2));
+    });
+
+    test('a reply whose upload failed is sent again', () async {
+      final h = await scored();
+      h.repository.error = const ApiException(
+        type: ApiFailureType.clientError,
+        path: '/api/ingest',
+        statusCode: 400,
+      );
+      await h.service.connect();
+      h.repository.error = null;
+
+      await h.service.connect();
+
+      expect(h.repository.requests, hasLength(2));
+      expect(body(h), contains('ch0049_08_raw.bin'));
+    });
+
+    test('a reply without records is not sent on its own', () async {
+      final h = await scored();
+      h.session.readiness = const {};
+
+      final outcome = await h.service.connect();
+
+      expect(outcome, isA<SyncNothingNew>());
+      expect(h.repository.requests, isEmpty);
+    });
+  });
+
   group('run outcomes', () {
     test(
       'one failed type and one valid type upload only the valid bytes',
@@ -1530,7 +1645,7 @@ void main() {
   });
 
   group('setup', () {
-    test('a failed upload keeps setup pending and a retry clears it', () async {
+    test('a saved first upload ends setup and a retry sends it', () async {
       final h = await _harness();
       h.repository.error = Exception('offline');
 
@@ -1538,7 +1653,7 @@ void main() {
 
       expect(outcome, isA<SyncFailed>());
       expect((outcome as SyncFailed).hasPendingUpload, isTrue);
-      expect(await h.auth.isSetupPending(), isTrue);
+      expect(await h.auth.isSetupPending(), isFalse);
       expect(await h.auth.readLastFetchAt(), h.now);
 
       h.repository.error = null;
@@ -1550,6 +1665,58 @@ void main() {
       expect(h.service.lastError.value, isNull);
       expect(await h.auth.isSetupPending(), isFalse);
       expect(h.afterUploads, 1);
+    });
+
+    test('a first upload the server needs more time for is sent again by itself '
+        'until it is stored', () async {
+      final h = await _harness(memoryUploads: true);
+      h.repository.error = const ApiException(
+        type: ApiFailureType.serverBusy,
+        path: '/api/ingest',
+        statusCode: 503,
+        code: ApiException.requestTimeoutCode,
+      );
+
+      final failed = await h.service.startSetupSync() as SyncFailed;
+
+      expect(failed.serverNeedsTime, isTrue);
+      expect(failed.message, contains('needs more time'));
+      expect(failed.message, isNot(contains('busy')));
+      expect(h.repository.requests, hasLength(1));
+      await h.service.settled;
+      h.service.onDelete();
+
+      fakeAsync((async) {
+        void advance(Duration by) {
+          h.now = h.now.add(by);
+          async.elapse(by);
+          async.flushMicrotasks();
+        }
+
+        final again = h.restart();
+        unawaited(again.scheduleAutoConnect());
+        async.flushMicrotasks();
+        advance(const Duration(seconds: 29));
+        expect(h.repository.requests, hasLength(1));
+        advance(const Duration(seconds: 1));
+        expect(h.repository.requests, hasLength(2));
+
+        h.repository.error = null;
+        advance(const Duration(seconds: 60));
+
+        expect(h.repository.requests, hasLength(3));
+        for (final resent in h.repository.requests.skip(1)) {
+          expect(resent.sessionId, h.repository.requests.first.sessionId);
+          expect(resent.body, h.repository.requests.first.body);
+        }
+        expect(again.run.value.outcome, isA<SyncAccepted>());
+        expect(again.hasPendingUpload, isFalse);
+        expect(h.afterUploads, 1);
+
+        advance(const Duration(hours: 1));
+        expect(h.repository.requests, hasLength(3));
+      });
+      expect(h.session.connects, 1);
     });
 
     test(
@@ -1765,7 +1932,19 @@ void main() {
       expect(h.service.lastError.value, isNull);
     }
 
+    test('after the owner disconnected the strap, until Sync now', () async {
+      final h = await _harness();
+      await h.band.disconnect();
+
+      await expectSkipped(h);
+      await h.service.manualSync();
+
+      expect(h.session.connects, 1);
+      expect(h.band.disconnectedByOwner, isFalse);
+    });
+
     test('without a paired strap', () async {
+
       await expectSkipped(await _harness(paired: false));
     });
 
@@ -2328,7 +2507,6 @@ void main() {
               'rows': 1,
               'dropped': 0,
               'flagged': 0,
-              'trailingBytes': 0,
               'warnings': <String>[],
               'dataThrough': '2026-12-10T08:00:00Z',
             },
@@ -2621,7 +2799,6 @@ void main() {
             status: IngestStatus.partial,
             dropped: 0,
             rows: 9,
-            trailingBytes: 4,
             warnings: ['trailing_fragment offset=16892 count=4'],
           ),
         }, complete: false);
@@ -2749,7 +2926,6 @@ void main() {
         final again = h.restart();
         expect(await again.retryLastUpload(), isA<SyncFailed>());
         expect(again.hasPendingUpload, isFalse);
-        expect(again.hasBlockedUpload, isTrue);
         expect(h.repository.requests, hasLength(1));
       },
     );

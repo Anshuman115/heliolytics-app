@@ -78,6 +78,7 @@ abstract final class YouCopy {
   static const String diagnostics = 'Diagnostics';
   static const String logs = 'Logs';
   static const String about = 'About';
+  static String updateAvailable(String version) => '$version available';
   static const String forwarding = 'Forwarding';
   static const String connecting = 'Connecting';
   static const String setupRequired = 'Setup required';

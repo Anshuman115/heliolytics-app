@@ -339,6 +339,41 @@ void main() {
     );
   });
 
+  test('confirming the activity saves it unchanged', () async {
+    final controller = ProfileExtrasController(
+      profile: profile,
+      connectivity: connectivity,
+      confirmingActivity: true,
+    );
+    await controller.load();
+
+    expect(controller.isDirty, isFalse);
+    expect(controller.canSave, isTrue);
+
+    await controller.save();
+
+    verify(
+      () => profile.submitProfileExtras(
+        activityLevel: 'mid',
+        onBetaBlockers: false,
+        pregnant: false,
+        sleepNeedMin: 450,
+      ),
+    ).called(1);
+  });
+
+  test('confirming with no level chosen keeps Save off', () async {
+    when(() => profile.fetchProfile()).thenAnswer((_) async => _unset);
+    final controller = ProfileExtrasController(
+      profile: profile,
+      connectivity: connectivity,
+      confirmingActivity: true,
+    );
+    await controller.load();
+
+    expect(controller.canSave, isFalse);
+  });
+
   test('a failed save keeps the draft and Retry sends it again', () async {
     var attempts = 0;
     when(

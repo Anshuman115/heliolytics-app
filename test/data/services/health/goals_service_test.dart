@@ -49,8 +49,6 @@ void main() {
 
       expect(goals.steps, 8000);
       expect(goals.limit(GoalKind.steps).max, 30000);
-      expect(goals.suggestion(GoalKind.workoutsPerWeek), 3);
-      expect(goals.isSet, isTrue);
     });
 
     for (final status in [404, 405]) {
@@ -197,12 +195,12 @@ void main() {
         GoalKind.steps: 10000,
         GoalKind.sleepMin: 465,
         GoalKind.activeHours: 10,
-        GoalKind.workoutsPerWeek: 4,
         GoalKind.activeKcal: 450,
       });
 
       expect(targets.steps, 10000);
       expect(saved.single.activeKcal, 450);
+      expect(saved.single.workoutsPerWeek, _limits.workoutsPerWeek.min);
     });
 
     test('parses the served shape with no goals set', () async {
@@ -228,7 +226,6 @@ void main() {
 
       final goals = await _service(dio).fetch();
 
-      expect(goals.isSet, isFalse);
       expect(goals.steps, isNull);
       expect(goals.suggested, isNull);
       expect(goals.limit(GoalKind.sleepMin).step, 15);
@@ -265,7 +262,6 @@ void main() {
 
       expect(goals.suggestion(GoalKind.steps), 8000);
       expect(goals.suggestion(GoalKind.sleepMin), isNull);
-      expect(goals.suggestion(GoalKind.workoutsPerWeek), 3);
     });
 
     test('offline fails the read and does not use the fixture', () async {

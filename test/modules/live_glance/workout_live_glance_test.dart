@@ -112,7 +112,7 @@ void main() {
       );
 
       expect(plugin.shownId, LocalWorkoutGlance.notificationId);
-      expect(plugin.shownTitle, 'Thirty Dots · live');
+      expect(plugin.shownTitle, 'Heliolytics · live');
       expect(plugin.shownBody, 'Run\n5:42 /km · 152 bpm');
       final android = plugin.shownDetails!.android!;
       expect(android.usesChronometer, isTrue);

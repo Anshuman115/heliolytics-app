@@ -16,9 +16,9 @@ import 'package:heliolytics/modules/today/views/today_copy.dart';
 import 'package:heliolytics/modules/today/views/today_parts.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
-/// The recovery card's variants: the scored hero, the baseline in progress,
-/// the withheld score, the empty day and the loading skeleton.
-enum TodayHeroMode { score, learning, noScore, empty, loading, stale, pastDay }
+/// The recovery card's variants: the scored hero, the missing score, the empty
+/// day and the loading skeleton.
+enum TodayHeroMode { score, noScore, empty, loading, stale, pastDay }
 
 /// The recovery hero: the score and its verdict, the day dots, the legend and
 /// the day's hand note.
@@ -36,24 +36,20 @@ class TodayHero extends StatelessWidget {
   /// Opens the recovery page. The foot stays outside the tap.
   final VoidCallback? onTap;
 
-  bool get _learning => mode == TodayHeroMode.learning;
-
   @override
   Widget build(BuildContext context) =>
       TodayObx(controller: controller, builder: _build);
 
   Widget _build(BuildContext context) {
-    final td = context.td;
     final note = switch (mode) {
       TodayHeroMode.score => controller.note,
-      TodayHeroMode.learning => TodayCopy.learningNote,
       TodayHeroMode.noScore => TodayCopy.noScoreNote,
       TodayHeroMode.empty => TodayCopy.noDataNote,
       TodayHeroMode.loading => TodayCopy.syncing,
       TodayHeroMode.stale => TodayCopy.staleNote,
       TodayHeroMode.pastDay => controller.displayedShortDay,
     };
-    final gap = _learning ? TdSize.sp7 : TdSize.sp6;
+    const gap = TdSize.sp6;
     final sections = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: gap,
@@ -79,10 +75,9 @@ class TodayHero extends StatelessWidget {
           },
         ),
         SizedBox(
-          height: _learning ? TdSize.sp16 : TdSize.sp64 + TdSize.sp12,
+          height: TdSize.sp64 + TdSize.sp12,
           child: switch (mode) {
             TodayHeroMode.loading => const _DotsSkeleton(),
-            TodayHeroMode.learning => _nights(context),
             TodayHeroMode.noScore => _dots(context),
             TodayHeroMode.empty => const TodayEmptyDots(),
             _ => _dots(context),
@@ -111,13 +106,7 @@ class TodayHero extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              if (_learning)
-                Text(
-                  TodayCopy.baselineNightsLine(controller.calibrationTarget),
-                  style: todaySans(size: TdSize.fsXs, color: td.mut),
-                )
-              else
-                const _Legend(),
+              const _Legend(),
               if (note != null)
                 Flexible(child: TdHandNote(note, size: TdHandNoteSize.compact)),
             ],
@@ -127,24 +116,11 @@ class TodayHero extends StatelessWidget {
     );
   }
 
-  /// The right end of the head row: the baseline count, the day the card
-  /// shows or the number of signals behind the score. A past day leaves it
-  /// empty: the top bar names the day and holds the way back to today.
+  /// The right end of the head row: the day the card shows or the number of
+  /// signals behind the score. A past day leaves it empty: the top bar names
+  /// the day and holds the way back to today.
   Widget _headRight(BuildContext context) {
     final td = context.td;
-    if (_learning) {
-      return Text(
-        TodayCopy.baselineOf(
-          controller.calibrationNights,
-          controller.calibrationTarget,
-        ),
-        style: todaySans(
-          size: TdSize.fsXs,
-          weight: TdWeight.fwMedium,
-          color: td.mut,
-        ),
-      );
-    }
     if (mode == TodayHeroMode.pastDay) return const SizedBox.shrink();
     final String label;
     if (mode == TodayHeroMode.stale) {
@@ -169,25 +145,6 @@ class TodayHero extends StatelessWidget {
 
   Widget _value(BuildContext context) {
     final td = context.td;
-    if (_learning) {
-      return Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Text(
-            TodayCopy.learning,
-            style: todaySans(
-              size: TdSize.fsDisplayXs,
-              weight: TdWeight.fwBold,
-              color: td.ink,
-              letterSpacing: -1.6,
-              height: 0.95,
-            ),
-          ),
-          _chip(context, TodayCopy.calibrating),
-        ],
-      );
-    }
     final score = controller.readiness;
     final verdict = controller.verdict;
     final stale = mode == TodayHeroMode.stale;
@@ -243,7 +200,7 @@ class TodayHero extends StatelessWidget {
     );
   }
 
-  /// The Calibrating and No score chips: `well` fill, `fs-xs` bold.
+  /// The Stale and No score chips: `well` fill, `fs-xs` bold.
   Widget _chip(BuildContext context, String label) => Container(
     padding: const EdgeInsets.symmetric(
       vertical: TdSize.sp3,
@@ -262,34 +219,6 @@ class TodayHero extends StatelessWidget {
       ),
     ),
   );
-
-  /// The 14 nights of the baseline: filled nights accent, pending nights a
-  /// hollow ring.
-  Widget _nights(BuildContext context) {
-    final td = context.td;
-    final learned = controller.calibrationNights;
-    return Row(
-      spacing: TdSize.sp5,
-      children: [
-        for (var index = 0; index < controller.calibrationTarget; index++)
-          Container(
-            width: TdSize.sp13,
-            height: TdSize.sp13,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: index < learned ? td.ac : null,
-              border: index < learned
-                  ? null
-                  : Border.all(
-                      color: td.df,
-                      width: TdSize.rHair,
-                      strokeAlign: BorderSide.strokeAlignCenter,
-                    ),
-            ),
-          ),
-      ],
-    );
-  }
 
   static IconData _verdictIcon(Verdict verdict) => switch (verdict) {
     Verdict.push => TdIcons.arrowUpRight,

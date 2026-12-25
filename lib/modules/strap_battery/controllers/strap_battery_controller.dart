@@ -9,7 +9,6 @@ import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/core/utils/strap_label.dart';
 import 'package:heliolytics/data/models/strap_battery_reminder.dart';
 import 'package:heliolytics/data/models/battery_history.dart';
-import 'package:heliolytics/data/models/strap_battery_status.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
@@ -196,9 +195,6 @@ class StrapBatteryController extends GetxController {
     return now >= 2 * usual;
   }
 
-  /// The 15 percent reminder threshold OpenPencil draws.
-  static const int reminderLevel = 15;
-
   /// Whether the 15 percent reminder is on; null before it is read.
   bool? get reminderEnabled => reminder.value?.enabled;
 
@@ -215,9 +211,6 @@ class StrapBatteryController extends GetxController {
     if (hours < 24) return 'Sent ${hours}h ago';
     return 'Sent ${ago.inDays}d ago';
   }
-
-  /// The last live strap status, for the charging card and hero chip.
-  StrapBatteryStatus? get liveStatus => _band.batteryStatus.value;
 
   /// Minutes to a full charge, as the strap reported it.
   int? get chargeMinutes => _band.batteryStatus.value?.chargeTimeMinutes;

@@ -218,17 +218,11 @@ class MorningSummaryController extends GetxController {
   /// When the strap alarm fired; null when it did not.
   DateTime? get alarmFiredAt => summary.value?.alarm?.firedAt;
 
-  /// True when the alarm was skipped.
-  bool get alarmSkipped => summary.value?.alarm?.skipped ?? false;
-
   /// When the alarm was stopped.
   DateTime? get alarmStoppedAt => summary.value?.alarm?.stoppedAt;
 
   /// How many taps on the strap stopped the alarm.
   int? get stopTaps => summary.value?.alarm?.stopTaps;
-
-  /// The nights that hit the plan in a row, this night included.
-  int? get streak => summary.value?.streak;
 
   /// The nights of the seven days ending on [dayKey], oldest first; a day
   /// without a finished night is null and draws an empty dot.

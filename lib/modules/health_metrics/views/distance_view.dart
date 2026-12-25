@@ -168,12 +168,9 @@ class DistanceView extends GetView<DistanceController> {
 
   /// The workout behind the route hour, when the activities read found it.
   VoidCallback? get _openRouteActivity {
-    final activity = controller.routeActivity;
-    if (activity == null) return null;
-    return () => Get.toNamed<void>(
-      Routes.activityDay(controller.dayKey.value),
-      arguments: activity,
-    );
+    final id = controller.routeActivity?.id;
+    if (id == null) return null;
+    return () => Get.toNamed<void>(Routes.workoutSummary(id));
   }
 
   MetricChipSpec _chip(DistancePageState state) => switch (state) {

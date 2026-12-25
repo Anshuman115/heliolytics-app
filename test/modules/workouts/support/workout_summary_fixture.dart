@@ -5,6 +5,7 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/core/utils/workout_hr_stats.dart';
 import 'package:heliolytics/data/models/activity_detail.dart';
+import 'package:heliolytics/data/models/activity_route.dart';
 import 'package:heliolytics/data/models/activity_metric.dart';
 import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/hr_sample.dart';
@@ -78,19 +79,12 @@ ActivityDetail workoutSummaryDetail({
   double? trainingLoad = 8.6,
   double? loadUsual = 7.4,
   int? recoveryHours = 22,
-  String? intensityLabel,
-  String? loadLabel,
-  int? weekSessions,
-  String? avgRestLabel,
   double? trainingEffect = 3.4,
-  String? trainingEffectLabel = 'Builds',
   int? hrDropBpm = 24,
-  String? hrDropLabel = 'faster than usual',
   ActivityCompare? compareToLast = const ActivityCompare(
     id: 'act_00Z',
     distanceM: 5000,
     paceDeltaSec: -8,
-    label: '8 s/km faster',
   ),
   List<ActivityZone> zones = const [
     ActivityZone(zone: 1, sec: 200),
@@ -100,17 +94,7 @@ ActivityDetail workoutSummaryDetail({
     ActivitySplit(km: 1, sec: 440),
     ActivitySplit(km: 2, sec: 432),
   ],
-  List<ActivitySet>? sets,
-  List<ActivityRound>? rounds,
-  double? vo2Max = 46,
-  int? elevationGainM = 42,
   int? steps = 6120,
-  int? workSec,
-  int? restSec,
-  double? breathRpm,
-  ActivityMindfulWeek? mindfulWeek,
-  int? avgRestSec,
-  int? avgRestDropBpm,
   DateTime? startedAt,
   DateTime? endedAt,
 }) {
@@ -130,54 +114,20 @@ ActivityDetail workoutSummaryDetail({
     distanceM: distanceM,
     calories: calories,
     caloriesEstimated: caloriesEstimated,
-    intensityLabel: intensityLabel,
-    loadLabel: loadLabel,
-    weekSessions: weekSessions,
-    avgRestLabel: avgRestLabel,
     avgHr: avgHr,
     maxHr: maxHr,
     minHr: minHr,
     trainingLoad: trainingLoad,
     loadUsual: loadUsual,
     trainingEffect: trainingEffect,
-    trainingEffectLabel: trainingEffectLabel,
     recoveryHours: recoveryHours,
     hrDropBpm: hrDropBpm,
-    hrDropLabel: hrDropLabel,
     compareToLast: compareToLast,
-    vo2Max: vo2Max,
-    elevationGainM: elevationGainM,
     steps: steps,
     zones: zones,
     splits: splits,
-    sets: sets,
-    rounds: rounds,
-    workSec: workSec,
-    restSec: restSec,
-    breathRpm: breathRpm,
-    mindfulWeek: mindfulWeek,
-    avgRestSec: avgRestSec,
-    avgRestDropBpm: avgRestDropBpm,
   );
 }
-
-List<ActivitySet> strengthSets() => const [
-  ActivitySet(n: 1, reps: 8, kg: 60, exercise: 'Squat'),
-  ActivitySet(n: 2, reps: 8, kg: 60, exercise: 'Squat'),
-  ActivitySet(n: 3, reps: 8, kg: 45, exercise: 'Bench press'),
-  ActivitySet(n: 9, reps: 8, kg: 40, exercise: 'Row', done: false),
-];
-
-List<ActivityRound> hiitRounds() => const [
-  ActivityRound(round: 1, bpm: 158),
-  ActivityRound(round: 2, bpm: 166),
-  ActivityRound(round: 3, bpm: 171),
-  ActivityRound(round: 4, bpm: 175),
-  ActivityRound(round: 5, bpm: 178),
-  ActivityRound(round: 6, bpm: 181),
-  ActivityRound(round: 7, bpm: 179),
-  ActivityRound(round: 8, bpm: 176),
-];
 
 List<HeartRateSample> mindSamples() {
   final start = DateTime.utc(2026, 12, 6, 1, 40);
@@ -335,6 +285,7 @@ class WorkoutSummaryHarness {
       }
       return this.detail;
     });
+    when(() => readActivities.fetchRoute(any())).thenAnswer((_) async => route);
     when(() => readActivities.deleteActivity(any())).thenAnswer((_) async {});
     when(() => readActivities.restoreActivity(any())).thenAnswer((_) async {});
     when(() => readActivities.markChanged(any())).thenAnswer((_) {});
@@ -374,6 +325,9 @@ class WorkoutSummaryHarness {
   final Map<String, String> notes;
   final List<HeartRateSample> samples;
   bool detailFail;
+
+  /// The route the server holds; null answers like a workout without GPS.
+  ActivityRoute? route;
   bool notesFail;
   bool seriesFail;
   bool recoveryFail;
@@ -431,6 +385,7 @@ class WorkoutSummaryHarness {
         series: readSeries,
         recovery: readRecovery,
         connectivity: connectivity,
+        hrZones: resolvedHrZones(),
         now: workoutSummaryNow,
       );
 }

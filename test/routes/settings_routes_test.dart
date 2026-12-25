@@ -3,7 +3,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
-import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/theme/td_theme.dart';
@@ -100,47 +99,5 @@ void main() {
 
     expect(Get.currentRoute, Routes.appearance);
     expect(find.text('appearance page'), findsOneWidget);
-  });
-
-  testWidgets('the Data row reads the backup and opens it', (tester) async {
-    final fixture = SettingsHubFixture.list();
-    var reads = 0;
-    when(() => fixture.exports.status(any())).thenAnswer((_) async {
-      reads++;
-      return goodBackupJob();
-    });
-    fixture.put();
-    await tester.pumpWidget(
-      GetMaterialApp(
-        theme: tdTheme(TdMode.light, TdDayState.on),
-        initialRoute: Routes.settings,
-        getPages: [
-          GetPage<void>(
-            name: Routes.settings,
-            page: () => const SettingsHubView(),
-          ),
-          GetPage<void>(
-            name: Routes.backup,
-            page: () => const Text('backup page'),
-          ),
-        ],
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.textContaining('Backed up'), findsOneWidget);
-
-    await tester.tap(find.text('Data'));
-    await tester.pumpAndSettle();
-
-    expect(Get.currentRoute, Routes.backup);
-    expect(find.text('backup page'), findsOneWidget);
-
-    final beforeReturn = reads;
-    Get.back<void>();
-    await tester.pumpAndSettle();
-
-    expect(Get.currentRoute, Routes.settings);
-    expect(reads, greaterThan(beforeReturn));
   });
 }

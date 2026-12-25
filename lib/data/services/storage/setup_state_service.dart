@@ -7,6 +7,7 @@ import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/strap/strap_state_cleaner.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 import 'package:heliolytics/routes/middlewares/setup_gate_middleware.dart';
+import 'package:heliolytics/routes/replace_all_pages.dart';
 
 /// Server, onboarding and auth-key status for [SetupGateMiddleware].
 ///
@@ -32,7 +33,7 @@ class SetupStateService extends GetxService {
        _strapState = strapState,
        onboardingDone = onboardingDone.obs,
        hasKey = hasKey.obs,
-       _goTo = goTo ?? Get.offAllNamed,
+       _goTo = goTo ?? replaceAllPages,
        _coldStartResume = coldStartResume;
 
   final ServerConnection _server;

@@ -39,9 +39,8 @@ enum LiveHrPhase {
 
 class LiveHrSample {
   final int bpm;
-  final DateTime at;
 
-  const LiveHrSample({required this.bpm, required this.at});
+  const LiveHrSample({required this.bpm});
 }
 
 class LiveHrState {
@@ -124,6 +123,9 @@ class LiveHrService extends GetxService {
     }
   }
 
+  /// The strap may connect again: the owner asked for heart rate by hand.
+  void endOwnerHold() => _band.endOwnerHold();
+
   /// Starts a run. Calling it while a run is starting, waiting or fresh does
   /// nothing. A stale run has stopped hearing the strap, so it is ended and a
   /// new one is started.
@@ -189,7 +191,7 @@ class LiveHrService extends GetxService {
     final at = _now();
     final next = [
       ...state.value.recentSamples,
-      LiveHrSample(bpm: bpm, at: at),
+      LiveHrSample(bpm: bpm),
     ];
     if (next.length > liveHrSampleBufferMax) {
       next.removeRange(0, next.length - liveHrSampleBufferMax);

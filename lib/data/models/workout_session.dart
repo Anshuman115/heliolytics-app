@@ -20,16 +20,6 @@ enum WorkoutSportFamily {
   @JsonValue('other')
   other;
 
-  static WorkoutSportFamily fromWire(Object? raw) => switch (raw) {
-    'distance' => distance,
-    'indoorCardio' => indoorCardio,
-    'strength' => strength,
-    'mindBody' => mindBody,
-    'games' => games,
-    'other' => other,
-    _ => throw FormatException('Unknown sport family: $raw'),
-  };
-
   /// The family the sport chooser groups [family] under.
   static WorkoutSportFamily forSport(SportFamily family) => switch (family) {
     SportFamily.distance => distance,

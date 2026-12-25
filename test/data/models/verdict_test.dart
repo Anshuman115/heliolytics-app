@@ -1,7 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:heliolytics/core/theme/day_tone.dart';
-import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/data/models/day_metric.dart';
 import 'package:heliolytics/data/models/verdict.dart';
 
@@ -43,19 +41,6 @@ void main() {
     test('toJson writes the wire value back', () {
       final json = _dayJson()..['verdict'] = 'Train';
       expect(DayMetric.fromJson(json).toJson()['verdict'], 'Train');
-    });
-  });
-
-  group('dayToneFor', () {
-    test('Push, Train and a missing verdict are on days', () {
-      expect(dayToneFor(Verdict.push), TdDayState.on);
-      expect(dayToneFor(Verdict.train), TdDayState.on);
-      expect(dayToneFor(null), TdDayState.on);
-    });
-
-    test('Easy and Rest are off days', () {
-      expect(dayToneFor(Verdict.easy), TdDayState.off);
-      expect(dayToneFor(Verdict.rest), TdDayState.off);
     });
   });
 }
