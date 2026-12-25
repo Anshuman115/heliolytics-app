@@ -179,6 +179,18 @@ void main() {
     expect(f.controller.state, StrapHrAlertsPageState.off);
   });
 
+  test('saving with no change keeps alerts a slow interval paused', () async {
+    final f = await _loaded(
+      HrAlertsFixture(values: {interval: 5, highKey: 140, lowKey: 45}),
+    );
+    expect(f.controller.state, StrapHrAlertsPageState.intervalTooSparse);
+
+    await f.controller.save();
+
+    expect(f.writes, isEmpty);
+    expect(f.controller.high, 140);
+  });
+
   test('another value held shows the strap value until retried', () async {
     final f = await _loaded(
       HrAlertsFixture(values: {interval: 0xfe, highKey: 140, lowKey: 45}),

@@ -1160,21 +1160,16 @@ class TrendsController extends GetxController {
 
   // Year frame.
 
-  /// The readiness year chart's value domain, read from the OpenPencil bars:
-  /// week 29's 35 px bar is the 54 low and the 126 px bar is the 79 high.
-  static const double _readinessYearMin = 44;
-  static const double _readinessYearMax = 80;
+  static const double _readinessYearMax = 100;
 
   /// Whether the year frame draws the good, fair and low week counts. The
   /// server bands only readiness.
   bool get yearHasCounts => metric.value == TrendsMetric.recovery;
 
-  /// The values the year bars span: the fixed readiness domain, or zero to the
+  /// The values the year bars span: the whole readiness scale, or zero to the
   /// highest weekly average for a metric without one.
   ({double min, double max}) get yearDomain {
-    if (yearHasCounts) {
-      return (min: _readinessYearMin, max: _readinessYearMax);
-    }
+    if (yearHasCounts) return (min: 0, max: _readinessYearMax);
     final top = yearTrend?.maxAverage ?? 0;
     return (min: 0, max: top > 0 ? top : 1);
   }

@@ -47,7 +47,7 @@ class CaloriesTrendView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp10,
       children: [
-        _dayCard(context, day != null),
+        _dayCard(context, day?.metric.value != null),
         _compareCard(context),
         TrendRowsCard(
           caption: TrendsCopy.dayName(controller),
@@ -311,7 +311,9 @@ class CaloriesTrendView extends StatelessWidget {
     var count = 0;
     for (var index = start; index < start + length; index++) {
       if (index >= days.length) break;
-      sum += days[index] ?? 0;
+      final value = days[index];
+      if (value == null) continue;
+      sum += value;
       count++;
     }
     return count == 0 ? null : sum / count;

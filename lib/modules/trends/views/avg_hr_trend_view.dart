@@ -128,6 +128,8 @@ class AvgHrTrendView extends StatelessWidget {
               bandHigh: controller.avgHrBandHigh,
               minY: domain?.min,
               maxY: domain?.max,
+              minX: 0,
+              maxX: trendDayLastMinute,
             ),
           ),
           Row(

@@ -156,6 +156,7 @@ class OnYourFeetController extends GetxController {
   Future<void> setDay(String day) async {
     if (day == dayKey.value) return;
     dayKey.value = day;
+    dayNotes.value = null;
     await load();
   }
 

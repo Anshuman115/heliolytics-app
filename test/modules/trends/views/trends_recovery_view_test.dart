@@ -104,6 +104,17 @@ void main() {
     expect(find.text('all in range'), findsOneWidget);
   });
 
+  testWidgets('a range ending on a past day has no TODAY chip', (tester) async {
+    await _pump(tester, TrendPeriod.week);
+    final controller = Get.find<TrendsController>();
+    controller.dayKey.value = '2026-11-29';
+    await controller.load();
+    await tester.pump();
+
+    expect(find.text('TODAY'), findsNothing);
+    expect(find.text('70'), findsOneWidget);
+  });
+
   testWidgets('Recovery M shows the month average, chart and counts', (
     tester,
   ) async {

@@ -456,7 +456,7 @@ class StressTrendView extends StatelessWidget {
     caption: _averageCaption(period),
     value: controller.stressAverageText,
     unit: '',
-    todayValue: controller.stressTodayValueText,
+    todayValue: controller.isToday ? controller.stressTodayValueText : null,
   );
 
   Widget _chartCard(

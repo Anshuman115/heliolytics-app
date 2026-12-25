@@ -15,25 +15,24 @@ enum BandedMetric { temp, load, calories, sleepHrs, inBed }
 /// null means the day has no reading and stays null, so the caller can leave
 /// the day out of tiles and dots.
 TrendBand? trendBand(BandedMetric metric, double? value) {
-  final resolved = value ?? (_countsNullAsZero(metric) ? 0 : null);
-  if (resolved == null) return null;
+  if (value == null) return null;
 
   switch (metric) {
     case BandedMetric.temp:
-      if (resolved.abs() <= 0.5) return TrendBand.good;
-      return resolved > 0 ? TrendBand.fair : TrendBand.low;
+      if (value.abs() <= 0.5) return TrendBand.good;
+      return value > 0 ? TrendBand.fair : TrendBand.low;
     case BandedMetric.load:
-      if (resolved >= 14) return TrendBand.good;
-      if (resolved >= 7) return TrendBand.fair;
+      if (value >= 14) return TrendBand.good;
+      if (value >= 7) return TrendBand.fair;
       return TrendBand.low;
     case BandedMetric.calories:
-      if (resolved >= 500) return TrendBand.good;
-      if (resolved >= 300) return TrendBand.fair;
+      if (value >= 500) return TrendBand.good;
+      if (value >= 300) return TrendBand.fair;
       return TrendBand.low;
     case BandedMetric.sleepHrs:
     case BandedMetric.inBed:
-      if (resolved >= 480) return TrendBand.good;
-      if (resolved >= 420) return TrendBand.fair;
+      if (value >= 480) return TrendBand.good;
+      if (value >= 420) return TrendBand.fair;
       return TrendBand.low;
   }
 }
@@ -75,10 +74,7 @@ class BandCounts {
   final int low;
 }
 
-/// Counts the three bands over [values] for [metric].
-///
-/// A null value is skipped, except for Calories, where it counts as 0 and lands
-/// in the low band.
+/// Counts the three bands over [values] for [metric]. A null value is skipped.
 BandCounts countBands(BandedMetric metric, Iterable<double?> values) {
   var good = 0;
   var fair = 0;
@@ -102,8 +98,8 @@ BandCounts countBands(BandedMetric metric, Iterable<double?> values) {
 ///
 /// [dailyValues] holds one value per day from the first day of the range, so
 /// its first 15 entries are the oldest bucket. A bucket's band comes from the
-/// mean of its days: a null Calories day counts as 0, any other null day is left
-/// out, and a bucket with no reading at all is null.
+/// mean of its days: a null day is left out, and a bucket with no reading at
+/// all is null.
 List<TrendBand?> sixMonthDots(BandedMetric metric, List<double?> dailyValues) =>
     [
       for (var bucket = 0; bucket < 12; bucket++)
@@ -120,16 +116,9 @@ TrendBand? _bucketBand(
   var count = 0;
   for (var index = start; index < start + length; index++) {
     final value = index < values.length ? values[index] : null;
-    if (value == null) {
-      if (!_countsNullAsZero(metric)) continue;
-      count++;
-      continue;
-    }
+    if (value == null) continue;
     sum += value;
     count++;
   }
   return count == 0 ? null : trendBand(metric, sum / count);
 }
-
-bool _countsNullAsZero(BandedMetric metric) =>
-    metric == BandedMetric.calories;

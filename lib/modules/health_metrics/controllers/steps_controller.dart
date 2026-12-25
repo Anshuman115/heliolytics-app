@@ -367,6 +367,7 @@ class StepsController extends GetxController {
   Future<void> setDay(String day) async {
     if (day == dayKey.value) return;
     dayKey.value = day;
+    dayNotes.value = null;
     _historyKey = null;
     await Future.wait([load(), if (period.value.fromHistory) _loadHistory()]);
   }

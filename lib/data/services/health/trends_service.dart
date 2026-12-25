@@ -638,8 +638,8 @@ class TrendsService {
   /// The Calories day frame: the served workout calories, its 30-day mean, the
   /// day's recorded workouts and the whole day's total.
   ///
-  /// A null workout total means no workout and counts as 0. The day total is
-  /// `dayCaloriesKcal` and is never replaced by the workout total.
+  /// The day total is `dayCaloriesKcal` and is never replaced by the workout
+  /// total.
   Future<CaloriesDaySummary> caloriesDay(String dayKey) async {
     final from = shiftDayKey(dayKey, 1 - priorDays);
     final daysFuture = _dailyMetrics.fetchRange(from: from, to: dayKey);
@@ -648,17 +648,15 @@ class TrendsService {
     final activities = await activitiesFuture;
     final day = _findDay(days, dayKey);
 
-    final value = day?.workoutCalories?.toDouble() ?? 0;
-    final baseline = _mean([
-      for (final entry in days) entry.workoutCalories?.toDouble() ?? 0,
-    ]);
+    final value = _workoutKcal(day);
+    final baseline = _mean(days.map(_workoutKcal).whereType<double>().toList());
 
     return CaloriesDaySummary(
       metric: MetricDaySummary(
         dayKey: dayKey,
         value: value,
         baseline: baseline,
-        delta: baseline == null ? null : value - baseline,
+        delta: value == null || baseline == null ? null : value - baseline,
       ),
       workoutCount: day?.workoutCount ?? 0,
       dayTotalKcal: day?.dayCaloriesKcal,
@@ -678,12 +676,17 @@ class TrendsService {
   Future<MetricTrendSummary> caloriesTrend({
     required String dayKey,
     required TrendPeriod period,
-  }) => _metricTrend(
-    dayKey: dayKey,
-    period: period,
-    valueOf: (day) => day?.workoutCalories?.toDouble() ?? 0,
-    dailyValueOf: (day) => day?.workoutCalories?.toDouble(),
-  );
+  }) => _metricTrend(dayKey: dayKey, period: period, valueOf: _workoutKcal);
+
+  /// The day's workout total: 0 on a day the strap recorded without a workout,
+  /// null on a day with no data.
+  double? _workoutKcal(DayMetric? day) {
+    if (day == null) return null;
+    final total = day.workoutCalories;
+    if (total != null) return total.toDouble();
+    final recorded = day.steps ?? day.avgHr ?? day.dayCaloriesKcal;
+    return recorded == null ? null : 0;
+  }
 
   /// The Avg HR day frame: the served day average, the 30-day mean, the day
   /// chip and the minute series.
@@ -878,7 +881,6 @@ class TrendsService {
     required String dayKey,
     required TrendPeriod period,
     required double? Function(DayMetric? day) valueOf,
-    double? Function(DayMetric? day)? dailyValueOf,
   }) {
     final from = period.fromDayKey(dayKey);
     return _metricTrendAsync(
@@ -886,7 +888,6 @@ class TrendsService {
       period: period,
       from: from,
       valueOf: valueOf,
-      dailyValueOf: dailyValueOf,
     );
   }
 
@@ -895,7 +896,6 @@ class TrendsService {
     required TrendPeriod period,
     required String from,
     required double? Function(DayMetric? day) valueOf,
-    double? Function(DayMetric? day)? dailyValueOf,
   }) async {
     final days = await _dailyMetrics.fetchRange(from: from, to: dayKey);
     return _summaryFromDays(
@@ -905,7 +905,6 @@ class TrendsService {
       dayKey: dayKey,
       period: period,
       valueOf: valueOf,
-      dailyValueOf: dailyValueOf,
     );
   }
 
@@ -916,10 +915,8 @@ class TrendsService {
     required String dayKey,
     required TrendPeriod period,
     required double? Function(DayMetric? day) valueOf,
-    double? Function(DayMetric? day)? dailyValueOf,
   }) {
     final values = days.map((day) => valueOf(day)).whereType<double>().toList();
-    final servedValueOf = dailyValueOf ?? valueOf;
     return MetricTrendSummary(
       fromDayKey: from,
       toDayKey: dayKey,
@@ -936,7 +933,7 @@ class TrendsService {
       ),
       dailyValues: [
         for (var index = 0; index < period.days; index++)
-          servedValueOf(byKey[shiftDayKey(from, index)]),
+          valueOf(byKey[shiftDayKey(from, index)]),
       ],
     );
   }
@@ -1079,8 +1076,8 @@ class TrendsService {
   List<StressHourPoint> _halfHours(List<HealthSample> samples) {
     final buckets = <int, List<double>>{};
     for (final sample in samples) {
-      final local = sample.sampledAt.toLocal();
-      final halfHour = local.hour * 2 + (local.minute >= 30 ? 1 : 0);
+      final wall = istWallClock(sample.sampledAt);
+      final halfHour = wall.hour * 2 + (wall.minute >= 30 ? 1 : 0);
       (buckets[halfHour] ??= []).add(sample.value);
     }
     return [

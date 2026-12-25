@@ -39,8 +39,8 @@ void main() {
       expect(trendBand(BandedMetric.calories, 299.99), TrendBand.low);
     });
 
-    test('a null total is a day without a workout and counts as zero', () {
-      expect(trendBand(BandedMetric.calories, null), TrendBand.low);
+    test('a null total is a day with no data and has no band', () {
+      expect(trendBand(BandedMetric.calories, null), isNull);
     });
   });
 

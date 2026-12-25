@@ -7,7 +7,6 @@ import 'package:intl/intl.dart';
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
-import 'package:heliolytics/core/widgets/chart_bounds.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/data/models/trend_metric_summaries.dart';
 import 'package:heliolytics/data/models/trend_summaries.dart';
@@ -28,31 +27,17 @@ const String _sdnnNoteRow = 'trends-hrv-sdnn';
 const double _frameMinY = 18;
 const double _frameMaxY = 69;
 
-/// The HRV line over [points] and the usual band, on a domain that holds all of
-/// them so nothing draws past the card.
 TrendLineChart _hrvChart(
   List<TrendChartPoint> points, {
   double? bandLow,
   double? bandHigh,
-}) {
-  final (minY, maxY) = chartLineBounds(
-    [
-      for (final point in points)
-        if (point.value != null) point.value!,
-    ],
-    bandLow: bandLow,
-    bandHigh: bandHigh,
-    minY: _frameMinY,
-    maxY: _frameMaxY,
-  );
-  return TrendLineChart(
-    points: points,
-    bandLow: bandLow,
-    bandHigh: bandHigh,
-    minY: minY,
-    maxY: maxY,
-  );
-}
+}) => TrendLineChart(
+  points: points,
+  bandLow: bandLow,
+  bandHigh: bandHigh,
+  minY: _frameMinY,
+  maxY: _frameMaxY,
+);
 
 /// The Trends · HRV body: the Day frame, the W, M and 6M frames, the no-minutes
 /// frame and the HRV · SDNN measures row.
@@ -111,7 +96,7 @@ class HrvTrendView extends StatelessWidget {
       children: [
         TrendHero(
           caption: _averageCaption(controller.period.value),
-          todayValue: controller.hrvRangeTodayText,
+          todayValue: controller.isToday ? controller.hrvRangeTodayText : null,
           value: controller.hrvRangeAverageText,
           unit: 'ms',
         ),
@@ -174,7 +159,9 @@ class HrvTrendView extends StatelessWidget {
         _measurePills(context),
         TrendHero(
           caption: _averageCaption(controller.period.value),
-          todayValue: isSdnn
+          todayValue: !controller.isToday
+              ? null
+              : isSdnn
               ? controller.sdnnTodayText
               : controller.rmssdTodayText,
           value: isSdnn

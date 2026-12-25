@@ -2100,7 +2100,7 @@ MetricTrendSummary _caloriesTrend(TrendPeriod period) => switch (period) {
     toDayKey: _dayKey,
     today: 540,
     average: 434.2857,
-    dailyValues: [null, 300, 400, 500, 600, 700, 540],
+    dailyValues: [0, 300, 400, 500, 600, 700, 540],
   ),
   TrendPeriod.month => MetricTrendSummary(
     fromDayKey: '2026-11-01',

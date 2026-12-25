@@ -355,41 +355,42 @@ class SleepTrendView extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             _caption(context, _averageCaption(period)),
-            Container(
-              height: TdSize.sp24 + TdSize.sp1,
-              padding: const EdgeInsets.symmetric(
-                vertical: TdSize.sp5,
-                horizontal: TdSize.sp9,
-              ),
-              decoration: BoxDecoration(
-                color: td.ink,
-                borderRadius: BorderRadius.circular(TdSize.rPill),
-              ),
-              child: Row(
-                spacing: TdSize.sp4,
-                children: [
-                  Text(
-                    'TODAY',
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsTiny,
-                      fontWeight: TdWeight.fwRegular,
-                      color: td.mut,
-                      letterSpacing: 1,
+            if (controller.isToday)
+              Container(
+                height: TdSize.sp24 + TdSize.sp1,
+                padding: const EdgeInsets.symmetric(
+                  vertical: TdSize.sp5,
+                  horizontal: TdSize.sp9,
+                ),
+                decoration: BoxDecoration(
+                  color: td.ink,
+                  borderRadius: BorderRadius.circular(TdSize.rPill),
+                ),
+                child: Row(
+                  spacing: TdSize.sp4,
+                  children: [
+                    Text(
+                      'TODAY',
+                      style: TextStyle(
+                        fontFamily: TdFont.fontSans,
+                        fontSize: TdSize.fsTiny,
+                        fontWeight: TdWeight.fwRegular,
+                        color: td.mut,
+                        letterSpacing: 1,
+                      ),
                     ),
-                  ),
-                  Text(
-                    controller.sleepTodayValueText,
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsSm,
-                      fontWeight: TdWeight.fwBold,
-                      color: td.card,
+                    Text(
+                      controller.sleepTodayValueText,
+                      style: TextStyle(
+                        fontFamily: TdFont.fontSans,
+                        fontSize: TdSize.fsSm,
+                        fontWeight: TdWeight.fwBold,
+                        color: td.card,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
           ],
         ),
         Row(

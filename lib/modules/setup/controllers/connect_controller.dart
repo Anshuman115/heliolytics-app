@@ -64,6 +64,8 @@ class ConnectController extends GetxController {
     _left = true;
     if (!_inFlight) return;
     await _band.disconnect();
+    // Leaving the page is not the owner disconnecting the strap.
+    _band.endOwnerHold();
   }
 
   void _applyPhase(BandConnectPhase? phase) {
