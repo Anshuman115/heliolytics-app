@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
-import 'package:heliolytics/core/widgets/strap_readiness_card.dart';
+import 'package:heliolytics/core/widgets/strap_parts_card.dart';
 import 'package:heliolytics/data/models/strap_readiness.dart';
 
 import '../support/component_harness.dart';
@@ -47,7 +47,7 @@ void main() {
             mode,
             TdDayState.on,
             SingleChildScrollView(
-              child: StrapReadinessCard(readiness: readiness),
+              child: StrapPartsCard(readiness: readiness),
             ),
           ),
         ),
@@ -63,12 +63,13 @@ void main() {
   ];
 
   for (final mode in TdMode.values) {
-    testWidgets('${mode.name}: score and four parts at 2x on 360 dp', (
+    testWidgets('${mode.name}: four parts at 2x on 360 dp', (
       tester,
     ) async {
       await pump(tester, _full, mode);
 
-      expect(find.text('87'), findsOneWidget);
+      expect(find.text('CONTRIBUTORS'), findsOneWidget);
+      expect(find.text('87'), findsNothing);
       expect(find.text('Sleep HRV 61 ms · RHR 53'), findsOneWidget);
       expect(bars(tester), [0.78, 0.99, 0.9, 1.0]);
       expect(tester.takeException(), isNull);

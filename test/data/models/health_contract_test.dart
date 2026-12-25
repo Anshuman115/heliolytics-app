@@ -229,7 +229,7 @@ void main() {
     );
   });
 
-  test('readiness early states keep nulls, baselines and flags', () {
+  test('an old or unknown readiness status reads as no data', () {
     final components = ReadinessComponents.fromJson({
       'status': 'calibrating',
       'score': null,
@@ -256,7 +256,7 @@ void main() {
       ],
       'flags': ['missing:resp_rate', 'temp_high'],
     });
-    expect(components.status, ReadinessStatus.calibrating);
+    expect(components.status, ReadinessStatus.noData);
     expect(components.baselineNights, 6);
     expect(components.flags, ['missing:resp_rate', 'temp_high']);
 

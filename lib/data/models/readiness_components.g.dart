@@ -18,9 +18,6 @@ ReadinessContributor _$ReadinessContributorFromJson(
   n: (json['n'] as num?)?.toInt(),
   nights: (json['nights'] as num?)?.toInt(),
   z: (json['z'] as num?)?.toDouble(),
-  sub: (json['sub'] as num?)?.toDouble(),
-  weight: (json['weight'] as num?)?.toDouble(),
-  points: (json['points'] as num?)?.toDouble(),
   series7: (json['series7'] as List<dynamic>?)
       ?.map((e) => (e as num?)?.toDouble())
       .toList(),
@@ -43,9 +40,6 @@ Map<String, dynamic> _$ReadinessContributorToJson(
   'n': ?instance.n,
   'nights': ?instance.nights,
   'z': ?instance.z,
-  'sub': ?instance.sub,
-  'weight': ?instance.weight,
-  'points': ?instance.points,
   'series7': ?instance.series7,
   'effect': ?_$ContributorEffectEnumMap[instance.effect],
 };
@@ -90,7 +84,5 @@ Map<String, dynamic> _$ReadinessComponentsToJson(
 
 const _$ReadinessStatusEnumMap = {
   ReadinessStatus.scored: 'scored',
-  ReadinessStatus.calibrating: 'calibrating',
-  ReadinessStatus.noBaseline: 'no_baseline',
   ReadinessStatus.noData: 'no_data',
 };

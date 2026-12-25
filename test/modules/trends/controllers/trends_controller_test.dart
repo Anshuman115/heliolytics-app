@@ -339,26 +339,15 @@ void main() {
       expect(controller.isToday, isTrue);
       expect(controller.recoveryValueText, '78');
       expect(controller.recoveryBaselineText, '68');
-      expect(controller.hrvValueText, '52');
-      expect(controller.hrvDeltaText, '+8');
-      expect(controller.restingHrValueText, '54');
-      expect(controller.restingHrDeltaText, '−3');
-      expect(controller.breathValueText, '14.2');
-      expect(controller.breathDeltaText, '+0.2');
-      expect(controller.sleepValueText, '86');
-      expect(controller.sleepDeltaText, '+4');
     });
 
     test(
-      'a served negative delta and a missing baseline stay as served',
+      'a missing baseline stays as served',
       () async {
         final service = _MockTrendsService();
         when(() => service.recoveryDay(any())).thenAnswer(
-          (_) async => _recoveryDay(
-            hrvDelta: -6,
-            baselineAverage: null,
-            nightsScored: null,
-          ),
+          (_) async =>
+              _recoveryDay(baselineAverage: null, nightsScored: null),
         );
 
         final controller = TrendsController(
@@ -368,7 +357,6 @@ void main() {
         );
         await controller.load();
 
-        expect(controller.hrvDeltaText, '−6');
         expect(controller.recoveryBaselineText, '—');
       },
     );
@@ -1931,21 +1919,13 @@ YearTrendSummary _yearSummary({int weeksWithData = 52, double average = 66}) =>
 RecoveryDaySummary _recoveryDay({
   double? baselineAverage = 68,
   int? nightsScored = 12,
-  double? hrvDelta = 8,
 }) => RecoveryDaySummary(
   dayKey: _dayKey,
   readiness: 78,
   verdict: Verdict.push,
   status: ReadinessStatus.scored,
-  baselineNights: 12,
   baselineAverage: baselineAverage,
   nightsScored: nightsScored,
-  contributors: {
-    'hrv': RecoveryContributor(value: 52, delta: hrvDelta),
-    'sleeping_hr': const RecoveryContributor(value: 54, delta: -3),
-    'resp_rate': const RecoveryContributor(value: 14.2, delta: 0.2),
-    'sleep': const RecoveryContributor(value: 86, delta: 4),
-  },
 );
 
 RecoveryTrendSummary _recoveryTrend({

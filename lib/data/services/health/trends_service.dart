@@ -51,54 +51,21 @@ class TrendsService {
 
   /// The Recovery day frame.
   ///
-  /// The baseline and the contributor deltas are served on the daily-metrics
-  /// day; the client never recomputes them. A missing served field stays null.
+  /// The baseline is served on the daily-metrics day; the client never
+  /// recomputes it. A missing served field stays null.
   Future<RecoveryDaySummary> recoveryDay(String dayKey) async {
     final day = await _dailyMetrics.fetchDay(dayKey);
-    final components =
-        day?.readinessComponents?.contributors ??
-        const <ReadinessContributor>[];
-    final served = <String, ReadinessContributor>{
-      for (final component in components) component.name: component,
-    };
-    final contributors = <String, RecoveryContributor>{
-      for (final entry in served.entries)
-        entry.key: RecoveryContributor(
-          value: entry.value.value,
-          delta: entry.value.delta,
-        ),
-    };
-    // The frame prints the day's own reading in its fixed unit beside the
-    // served delta.
-    contributors['hrv'] = RecoveryContributor(
-      value: day?.hrvRmssd,
-      delta: served['hrv']?.delta,
-    );
-    contributors['sleeping_hr'] = RecoveryContributor(
-      value: day?.restingHr,
-      delta: served['sleeping_hr']?.delta,
-    );
-    contributors['resp_rate'] = RecoveryContributor(
-      value: day?.respRate,
-      delta: served['resp_rate']?.delta,
-    );
-    contributors['sleep'] = RecoveryContributor(
-      value: day?.sleepScore?.toDouble(),
-      delta: served['sleep']?.delta,
-    );
-
     return RecoveryDaySummary(
       dayKey: dayKey,
       readiness: day?.readiness,
       verdict: day?.verdict,
       status: day?.readinessComponents?.status,
-      baselineNights: day?.readinessComponents?.baselineNights ?? 0,
-      flags: day?.readinessComponents?.flags ?? const [],
       baselineAverage: day?.recoveryBaseline?.average?.toDouble(),
-      nightsScored:
-          day?.recoveryBaseline?.nightsScored ??
-          day?.readinessComponents?.baselineNights,
-      contributors: contributors,
+      nightsScored: day?.recoveryBaseline?.nightsScored,
+      hrvDelta: day?.readinessComponents?.contributors
+          .where((component) => component.name == 'hrv')
+          .firstOrNull
+          ?.delta,
       strapReadiness: day?.strapReadiness,
     );
   }

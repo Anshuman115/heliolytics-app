@@ -10,6 +10,7 @@ import 'package:heliolytics/core/utils/display_format.dart';
 import 'package:heliolytics/data/models/all_metrics_day.dart';
 import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/hr_detail.dart';
+import 'package:heliolytics/data/models/readiness_components.dart';
 import 'package:heliolytics/data/models/vo2_max_day.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/health/all_metrics_service.dart';
@@ -40,7 +41,6 @@ enum AllMetricGroup { recovery, sleep, activity, heart, body }
 /// The rows of the list.
 enum AllMetricId {
   recovery,
-  strapReadiness,
   recoveryTime,
   vo2Max,
   sleep,
@@ -237,7 +237,6 @@ class AllMetricsController extends GetxController {
   static List<AllMetricId> rowsOf(AllMetricGroup group) => switch (group) {
     AllMetricGroup.recovery => const [
       AllMetricId.recovery,
-      AllMetricId.strapReadiness,
       AllMetricId.recoveryTime,
       AllMetricId.vo2Max,
     ],
@@ -334,7 +333,6 @@ class AllMetricsController extends GetxController {
     final distanceM = day.distance?.totalM;
     return switch (id) {
       AllMetricId.recovery => _int(day.day?.readiness),
-      AllMetricId.strapReadiness => _int(day.day?.strapReadiness?.score),
       AllMetricId.recoveryTime => _int(day.recoveryTime?.hoursLeft),
       AllMetricId.vo2Max => _vo2Max(day.vo2Max),
       AllMetricId.sleep => _int(day.day?.sleepScore),
@@ -358,15 +356,22 @@ class AllMetricsController extends GetxController {
     };
   }
 
-  /// The row's dot from OpenPencil's bands. A missing value has no dot.
+  /// The row's dot: the served band for recovery, OpenPencil's bands for the
+  /// rest. A missing value has no dot.
   AllMetricBand? bandFor(AllMetricId id) {
     final day = data.value;
     if (day == null) return null;
+    if (id == AllMetricId.recovery) {
+      return switch (day.day?.readinessBand) {
+        ReadinessBand.good => AllMetricBand.good,
+        ReadinessBand.fair => AllMetricBand.fair,
+        ReadinessBand.low => AllMetricBand.low,
+        null => null,
+      };
+    }
     final distanceM = day.distance?.totalM;
     final value = switch (id) {
-      AllMetricId.recovery => day.day?.readiness?.toDouble(),
-      // The app's bands do not apply to the strap's score.
-      AllMetricId.strapReadiness => null,
+      AllMetricId.recovery => null,
       AllMetricId.recoveryTime => day.recoveryTime?.hoursLeft?.toDouble(),
       // An estimate from the profile is a range, so it gets no band dot.
       AllMetricId.vo2Max =>
@@ -476,8 +481,7 @@ class AllMetricsController extends GetxController {
   }
 
   static AllMetricBand _bandFor(AllMetricId id, double value) => switch (id) {
-    AllMetricId.recovery => _higherIsBetter(value, 70, 40),
-    AllMetricId.strapReadiness => throw StateError('No band for $id'),
+    AllMetricId.recovery => throw StateError('No band for $id'),
     AllMetricId.recoveryTime =>
       value <= 0
           ? AllMetricBand.good

@@ -80,8 +80,8 @@ class ContributorRow {
       n! < RecoveryContributorsController.learningNights;
 }
 
-/// Health metrics › Recovery contributors: the day's readiness score, its
-/// nine contributors in OpenPencil's order and the detail card for one of them.
+/// Health metrics › Recovery contributors: the day's readiness score, nine
+/// night readings in OpenPencil's order and the detail card for one of them.
 ///
 /// The rows come from `readinessComponents` on the day's daily metrics. The
 /// server sets each contributor's `effect`; the app never derives it from `z`.

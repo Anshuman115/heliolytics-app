@@ -138,6 +138,7 @@ void main() {
           'restingHr': 86,
           'breathing': 100,
         },
+        'holdingBack': <String>[],
       };
     expect(DayMetric.fromJson(json).toJson(), json);
   });
@@ -161,6 +162,7 @@ void main() {
         'restingHr': 86,
         'breathing': 100,
       },
+      'holdingBack': ['skinTemp'],
     };
     final strap = StrapReadiness.fromJson(json);
     expect(strap.score, 91);
@@ -176,7 +178,7 @@ void main() {
 
   test('ReadinessComponents round trips', () {
     final json = {
-      'status': 'calibrating',
+      'status': 'no_data',
       'baselineNights': 6,
       'flags': ['temp_high'],
       'components': <dynamic>[],
@@ -203,9 +205,6 @@ void main() {
       'sd': 0.12,
       'n': 14,
       'z': 0.68,
-      'sub': 67,
-      'weight': 0.3,
-      'points': 20.1,
       'series7': [50, 53, 49, 52, 51, 54, 52],
       'effect': 'holdingBackALittle',
     };
@@ -240,7 +239,7 @@ void main() {
   });
 
   test('ReadinessComponents without flags is a contract error', () {
-    final json = {'status': 'calibrating', 'baselineNights': 6};
+    final json = {'status': 'no_data', 'baselineNights': 6};
     expect(
       () => ReadinessComponents.fromJson(json),
       throwsA(isA<MissingRequiredKeysException>()),

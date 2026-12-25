@@ -110,7 +110,6 @@ void main() {
     '03-loading': () => _screen(TodayFixture()..pending = true),
     '04-failed-to-load': () => _screen(openPencilFailedToLoad()),
     '06-no-data-for-day': () => _screen(openPencilNoData()),
-    '07-baseline-learning': () => _screen(openPencilBaselineLearning()),
     '08-no-readiness-score': () => _screen(openPencilNoReadiness()),
     '09-no-sleep-session': () => _screen(openPencilNoSleep()),
     '10-no-activities': () => _screen(openPencilNoActivities()),

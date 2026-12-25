@@ -173,7 +173,7 @@ class Fixture {
   );
   RecoveryDaySummary recovery = const RecoveryDaySummary(
     dayKey: todayKey,
-    contributors: {'hrv': RecoveryContributor(value: 52, delta: 2)},
+    hrvDelta: 2,
   );
   List<DayMetric>? stripDays;
   DateTime? lastSavedAt;

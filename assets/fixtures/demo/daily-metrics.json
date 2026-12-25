@@ -77,7 +77,7 @@
    },
    "strapReadiness": {
     "dayKey": "@D-199",
-    "score": 62,
+    "score": 65,
     "updatedAt": "@T-199@07:10",
     "sleepHrvMs": 58,
     "sleepRhrBpm": 62,
@@ -86,7 +86,8 @@
      "skinTemp": 98,
      "restingHr": 80,
      "breathing": 93
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -166,7 +167,7 @@
    },
    "strapReadiness": {
     "dayKey": "@D-198",
-    "score": 76,
+    "score": 77,
     "updatedAt": "@T-198@07:10",
     "sleepHrvMs": 68,
     "sleepRhrBpm": 62,
@@ -175,7 +176,8 @@
      "skinTemp": 94,
      "restingHr": 72,
      "breathing": 92
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -205,8 +207,8 @@
    "trainingLoad": 9.8,
    "paiScore": 81,
    "readiness": 74,
-   "readinessBand": "good",
-   "verdict": "Train",
+   "readinessBand": "fair",
+   "verdict": "Easy",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -255,7 +257,7 @@
    },
    "strapReadiness": {
     "dayKey": "@D-197",
-    "score": 67,
+    "score": 74,
     "updatedAt": "@T-197@07:10",
     "sleepHrvMs": 58,
     "sleepRhrBpm": 59,
@@ -264,7 +266,8 @@
      "skinTemp": 86,
      "restingHr": 95,
      "breathing": 95
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -294,8 +297,8 @@
    "trainingLoad": 5.8,
    "paiScore": 57,
    "readiness": 69,
-   "readinessBand": "good",
-   "verdict": "Train",
+   "readinessBand": "fair",
+   "verdict": "Easy",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -344,7 +347,7 @@
    },
    "strapReadiness": {
     "dayKey": "@D-196",
-    "score": 63,
+    "score": 69,
     "updatedAt": "@T-196@07:10",
     "sleepHrvMs": 63,
     "sleepRhrBpm": 63,
@@ -353,7 +356,8 @@
      "skinTemp": 86,
      "restingHr": 97,
      "breathing": 88
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -442,7 +446,8 @@
      "skinTemp": 90,
      "restingHr": 86,
      "breathing": 88
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -522,7 +527,7 @@
    },
    "strapReadiness": {
     "dayKey": "@D-194",
-    "score": 85,
+    "score": 78,
     "updatedAt": "@T-194@07:10",
     "sleepHrvMs": 61,
     "sleepRhrBpm": 59,
@@ -531,7 +536,8 @@
      "skinTemp": 87,
      "restingHr": 94,
      "breathing": 89
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -562,7 +568,7 @@
    "paiScore": 110,
    "readiness": 81,
    "readinessBand": "good",
-   "verdict": "Push",
+   "verdict": "Train",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -611,7 +617,7 @@
    },
    "strapReadiness": {
     "dayKey": "@D-193",
-    "score": 80,
+    "score": 81,
     "updatedAt": "@T-193@07:10",
     "sleepHrvMs": 67,
     "sleepRhrBpm": 59,
@@ -620,7 +626,8 @@
      "skinTemp": 87,
      "restingHr": 92,
      "breathing": 86
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -700,7 +707,7 @@
    },
    "strapReadiness": {
     "dayKey": "@D-192",
-    "score": 72,
+    "score": 79,
     "updatedAt": "@T-192@07:10",
     "sleepHrvMs": 74,
     "sleepRhrBpm": 61,
@@ -709,7 +716,8 @@
      "skinTemp": 88,
      "restingHr": 71,
      "breathing": 97
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -789,7 +797,7 @@
    },
    "strapReadiness": {
     "dayKey": "@D-191",
-    "score": 84,
+    "score": 77,
     "updatedAt": "@T-191@07:10",
     "sleepHrvMs": 58,
     "sleepRhrBpm": 61,
@@ -798,7 +806,8 @@
      "skinTemp": 97,
      "restingHr": 98,
      "breathing": 86
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -829,7 +838,7 @@
    "paiScore": 46,
    "readiness": 80,
    "readinessBand": "good",
-   "verdict": "Push",
+   "verdict": "Train",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -878,7 +887,7 @@
    },
    "strapReadiness": {
     "dayKey": "@D-190",
-    "score": 88,
+    "score": 80,
     "updatedAt": "@T-190@07:10",
     "sleepHrvMs": 66,
     "sleepRhrBpm": 57,
@@ -887,7 +896,8 @@
      "skinTemp": 90,
      "restingHr": 71,
      "breathing": 87
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -918,7 +928,7 @@
    "paiScore": 56,
    "readiness": 82,
    "readinessBand": "good",
-   "verdict": "Push",
+   "verdict": "Train",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -967,7 +977,7 @@
    },
    "strapReadiness": {
     "dayKey": "@D-189",
-    "score": 83,
+    "score": 82,
     "updatedAt": "@T-189@07:10",
     "sleepHrvMs": 65,
     "sleepRhrBpm": 62,
@@ -976,7 +986,8 @@
      "skinTemp": 95,
      "restingHr": 99,
      "breathing": 87
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -1056,7 +1067,7 @@
    },
    "strapReadiness": {
     "dayKey": "@D-188",
-    "score": 87,
+    "score": 92,
     "updatedAt": "@T-188@07:10",
     "sleepHrvMs": 67,
     "sleepRhrBpm": 59,
@@ -1065,7 +1076,8 @@
      "skinTemp": 89,
      "restingHr": 78,
      "breathing": 88
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -1145,7 +1157,7 @@
    },
    "strapReadiness": {
     "dayKey": "@D-187",
-    "score": 97,
+    "score": 91,
     "updatedAt": "@T-187@07:10",
     "sleepHrvMs": 63,
     "sleepRhrBpm": 60,
@@ -1154,7 +1166,8 @@
      "skinTemp": 98,
      "restingHr": 87,
      "breathing": 85
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -1234,7 +1247,7 @@
    },
    "strapReadiness": {
     "dayKey": "@D-186",
-    "score": 93,
+    "score": 96,
     "updatedAt": "@T-186@07:10",
     "sleepHrvMs": 74,
     "sleepRhrBpm": 59,
@@ -1243,7 +1256,8 @@
      "skinTemp": 98,
      "restingHr": 70,
      "breathing": 90
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -1274,7 +1288,7 @@
    "paiScore": 64,
    "readiness": 83,
    "readinessBand": "good",
-   "verdict": "Push",
+   "verdict": "Train",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -1332,7 +1346,8 @@
      "skinTemp": 87,
      "restingHr": 100,
      "breathing": 93
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -1412,7 +1427,7 @@
    },
    "strapReadiness": {
     "dayKey": "@D-184",
-    "score": 88,
+    "score": 79,
     "updatedAt": "@T-184@07:10",
     "sleepHrvMs": 72,
     "sleepRhrBpm": 58,
@@ -1421,7 +1436,8 @@
      "skinTemp": 91,
      "restingHr": 81,
      "breathing": 98
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -1501,7 +1517,7 @@
    },
    "strapReadiness": {
     "dayKey": "@D-183",
-    "score": 91,
+    "score": 93,
     "updatedAt": "@T-183@07:10",
     "sleepHrvMs": 70,
     "sleepRhrBpm": 58,
@@ -1510,7 +1526,8 @@
      "skinTemp": 95,
      "restingHr": 84,
      "breathing": 99
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -1590,7 +1607,7 @@
    },
    "strapReadiness": {
     "dayKey": "@D-182",
-    "score": 91,
+    "score": 79,
     "updatedAt": "@T-182@07:10",
     "sleepHrvMs": 69,
     "sleepRhrBpm": 56,
@@ -1599,7 +1616,8 @@
      "skinTemp": 91,
      "restingHr": 92,
      "breathing": 97
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -1679,7 +1697,7 @@
    },
    "strapReadiness": {
     "dayKey": "@D-181",
-    "score": 87,
+    "score": 78,
     "updatedAt": "@T-181@07:10",
     "sleepHrvMs": 68,
     "sleepRhrBpm": 59,
@@ -1688,7 +1706,8 @@
      "skinTemp": 90,
      "restingHr": 93,
      "breathing": 100
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -1718,8 +1737,8 @@
    "trainingLoad": 14.4,
    "paiScore": 92,
    "readiness": 71,
-   "readinessBand": "good",
-   "verdict": "Train",
+   "readinessBand": "fair",
+   "verdict": "Easy",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -1768,7 +1787,7 @@
    },
    "strapReadiness": {
     "dayKey": "@D-180",
-    "score": 77,
+    "score": 71,
     "updatedAt": "@T-180@07:10",
     "sleepHrvMs": 69,
     "sleepRhrBpm": 60,
@@ -1777,7 +1796,8 @@
      "skinTemp": 86,
      "restingHr": 76,
      "breathing": 98
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -1807,8 +1827,8 @@
    "trainingLoad": 17.1,
    "paiScore": 74,
    "readiness": 72,
-   "readinessBand": "good",
-   "verdict": "Train",
+   "readinessBand": "fair",
+   "verdict": "Easy",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -1857,7 +1877,7 @@
    },
    "strapReadiness": {
     "dayKey": "@D-179",
-    "score": 64,
+    "score": 72,
     "updatedAt": "@T-179@07:10",
     "sleepHrvMs": 71,
     "sleepRhrBpm": 60,
@@ -1866,7 +1886,8 @@
      "skinTemp": 95,
      "restingHr": 91,
      "breathing": 97
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -1946,7 +1967,7 @@
    },
    "strapReadiness": {
     "dayKey": "@D-178",
-    "score": 72,
+    "score": 78,
     "updatedAt": "@T-178@07:10",
     "sleepHrvMs": 59,
     "sleepRhrBpm": 63,
@@ -1955,7 +1976,8 @@
      "skinTemp": 85,
      "restingHr": 93,
      "breathing": 86
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -1986,7 +2008,7 @@
    "paiScore": 53,
    "readiness": 86,
    "readinessBand": "good",
-   "verdict": "Push",
+   "verdict": "Train",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -2035,7 +2057,7 @@
    },
    "strapReadiness": {
     "dayKey": "@D-177",
-    "score": 87,
+    "score": 86,
     "updatedAt": "@T-177@07:10",
     "sleepHrvMs": 66,
     "sleepRhrBpm": 58,
@@ -2044,7 +2066,8 @@
      "skinTemp": 97,
      "restingHr": 82,
      "breathing": 91
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -2075,7 +2098,7 @@
    "paiScore": 95,
    "readiness": 87,
    "readinessBand": "good",
-   "verdict": "Push",
+   "verdict": "Train",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -2124,7 +2147,7 @@
    },
    "strapReadiness": {
     "dayKey": "@D-176",
-    "score": 99,
+    "score": 87,
     "updatedAt": "@T-176@07:10",
     "sleepHrvMs": 68,
     "sleepRhrBpm": 60,
@@ -2133,7 +2156,8 @@
      "skinTemp": 99,
      "restingHr": 92,
      "breathing": 89
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -2213,7 +2237,7 @@
    },
    "strapReadiness": {
     "dayKey": "@D-175",
-    "score": 68,
+    "score": 66,
     "updatedAt": "@T-175@07:10",
     "sleepHrvMs": 67,
     "sleepRhrBpm": 61,
@@ -2222,7 +2246,8 @@
      "skinTemp": 100,
      "restingHr": 76,
      "breathing": 96
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -2302,7 +2327,7 @@
    },
    "strapReadiness": {
     "dayKey": "@D-174",
-    "score": 85,
+    "score": 77,
     "updatedAt": "@T-174@07:10",
     "sleepHrvMs": 60,
     "sleepRhrBpm": 62,
@@ -2311,7 +2336,8 @@
      "skinTemp": 98,
      "restingHr": 93,
      "breathing": 95
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -2341,8 +2367,8 @@
    "trainingLoad": 6.9,
    "paiScore": 86,
    "readiness": 69,
-   "readinessBand": "good",
-   "verdict": "Train",
+   "readinessBand": "fair",
+   "verdict": "Easy",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -2391,7 +2417,7 @@
    },
    "strapReadiness": {
     "dayKey": "@D-173",
-    "score": 61,
+    "score": 69,
     "updatedAt": "@T-173@07:10",
     "sleepHrvMs": 66,
     "sleepRhrBpm": 61,
@@ -2400,7 +2426,8 @@
      "skinTemp": 89,
      "restingHr": 78,
      "breathing": 86
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -2431,7 +2458,7 @@
    "paiScore": 78,
    "readiness": 80,
    "readinessBand": "good",
-   "verdict": "Push",
+   "verdict": "Train",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -2480,7 +2507,7 @@
    },
    "strapReadiness": {
     "dayKey": "@D-172",
-    "score": 79,
+    "score": 80,
     "updatedAt": "@T-172@07:10",
     "sleepHrvMs": 61,
     "sleepRhrBpm": 61,
@@ -2489,7 +2516,8 @@
      "skinTemp": 98,
      "restingHr": 89,
      "breathing": 92
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -2519,8 +2547,8 @@
    "trainingLoad": 7.8,
    "paiScore": 92,
    "readiness": 71,
-   "readinessBand": "good",
-   "verdict": "Train",
+   "readinessBand": "fair",
+   "verdict": "Easy",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -2569,7 +2597,7 @@
    },
    "strapReadiness": {
     "dayKey": "@D-171",
-    "score": 82,
+    "score": 71,
     "updatedAt": "@T-171@07:10",
     "sleepHrvMs": 57,
     "sleepRhrBpm": 63,
@@ -2578,7 +2606,8 @@
      "skinTemp": 94,
      "restingHr": 71,
      "breathing": 92
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -2608,8 +2637,8 @@
    "trainingLoad": 7.1,
    "paiScore": 76,
    "readiness": 67,
-   "readinessBand": "good",
-   "verdict": "Train",
+   "readinessBand": "fair",
+   "verdict": "Easy",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -2658,7 +2687,7 @@
    },
    "strapReadiness": {
     "dayKey": "@D-170",
-    "score": 73,
+    "score": 67,
     "updatedAt": "@T-170@07:10",
     "sleepHrvMs": 63,
     "sleepRhrBpm": 62,
@@ -2667,7 +2696,8 @@
      "skinTemp": 94,
      "restingHr": 92,
      "breathing": 97
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -2697,8 +2727,8 @@
    "trainingLoad": 9.1,
    "paiScore": 106,
    "readiness": 74,
-   "readinessBand": "good",
-   "verdict": "Train",
+   "readinessBand": "fair",
+   "verdict": "Easy",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -2742,7 +2772,7 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 78,
     "nightsScored": 30
    },
    "strapReadiness": {
@@ -2756,7 +2786,8 @@
      "skinTemp": 98,
      "restingHr": 90,
      "breathing": 100
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -2786,8 +2817,8 @@
    "trainingLoad": 8.2,
    "paiScore": 109,
    "readiness": 72,
-   "readinessBand": "good",
-   "verdict": "Train",
+   "readinessBand": "fair",
+   "verdict": "Easy",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -2831,12 +2862,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 79,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-168",
-    "score": 65,
+    "score": 72,
     "updatedAt": "@T-168@07:10",
     "sleepHrvMs": 58,
     "sleepRhrBpm": 61,
@@ -2845,7 +2876,8 @@
      "skinTemp": 96,
      "restingHr": 89,
      "breathing": 100
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -2875,8 +2907,8 @@
    "trainingLoad": 7.8,
    "paiScore": 55,
    "readiness": 55,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -2920,21 +2952,22 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 79,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-167",
-    "score": 51,
+    "score": 55,
     "updatedAt": "@T-167@07:10",
     "sleepHrvMs": 53,
     "sleepRhrBpm": 63,
     "components": {
-     "hrv": 85,
+     "hrv": 50,
      "skinTemp": 94,
      "restingHr": 86,
      "breathing": 93
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -2964,8 +2997,8 @@
    "trainingLoad": 1.9,
    "paiScore": 102,
    "readiness": 54,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -3009,21 +3042,22 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 78,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-166",
-    "score": 60,
+    "score": 54,
     "updatedAt": "@T-166@07:10",
     "sleepHrvMs": 59,
     "sleepRhrBpm": 62,
     "components": {
-     "hrv": 87,
+     "hrv": 49,
      "skinTemp": 100,
      "restingHr": 81,
      "breathing": 95
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -3053,8 +3087,8 @@
    "trainingLoad": 3.2,
    "paiScore": 104,
    "readiness": 51,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -3098,21 +3132,22 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 77,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-165",
-    "score": 53,
+    "score": 51,
     "updatedAt": "@T-165@07:10",
     "sleepHrvMs": 54,
     "sleepRhrBpm": 62,
     "components": {
-     "hrv": 97,
+     "hrv": 46,
      "skinTemp": 88,
      "restingHr": 97,
      "breathing": 99
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -3142,8 +3177,8 @@
    "trainingLoad": 0,
    "paiScore": 48,
    "readiness": 71,
-   "readinessBand": "good",
-   "verdict": "Train",
+   "readinessBand": "fair",
+   "verdict": "Easy",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -3187,12 +3222,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 77,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-164",
-    "score": 72,
+    "score": 71,
     "updatedAt": "@T-164@07:10",
     "sleepHrvMs": 60,
     "sleepRhrBpm": 65,
@@ -3201,7 +3236,8 @@
      "skinTemp": 87,
      "restingHr": 83,
      "breathing": 88
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -3231,8 +3267,8 @@
    "trainingLoad": 7.3,
    "paiScore": 70,
    "readiness": 57,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -3276,21 +3312,22 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 76,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-163",
-    "score": 67,
+    "score": 57,
     "updatedAt": "@T-163@07:10",
     "sleepHrvMs": 48,
     "sleepRhrBpm": 65,
     "components": {
-     "hrv": 74,
+     "hrv": 52,
      "skinTemp": 92,
      "restingHr": 84,
      "breathing": 93
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -3320,8 +3357,8 @@
    "trainingLoad": 3.7,
    "paiScore": 88,
    "readiness": 45,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -3365,21 +3402,22 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 76,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-162",
-    "score": 55,
+    "score": 45,
     "updatedAt": "@T-162@07:10",
     "sleepHrvMs": 55,
     "sleepRhrBpm": 66,
     "components": {
-     "hrv": 79,
+     "hrv": 40,
      "skinTemp": 94,
      "restingHr": 70,
      "breathing": 97
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -3409,8 +3447,8 @@
    "trainingLoad": 9.1,
    "paiScore": 52,
    "readiness": 53,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -3454,21 +3492,22 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 74,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-161",
-    "score": 65,
+    "score": 53,
     "updatedAt": "@T-161@07:10",
     "sleepHrvMs": 59,
     "sleepRhrBpm": 63,
     "components": {
-     "hrv": 71,
+     "hrv": 48,
      "skinTemp": 94,
      "restingHr": 95,
      "breathing": 99
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -3543,12 +3582,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 74,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-160",
-    "score": 56,
+    "score": 60,
     "updatedAt": "@T-160@07:10",
     "sleepHrvMs": 54,
     "sleepRhrBpm": 67,
@@ -3557,7 +3596,8 @@
      "skinTemp": 92,
      "restingHr": 97,
      "breathing": 97
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -3632,12 +3672,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 73,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-159",
-    "score": 71,
+    "score": 65,
     "updatedAt": "@T-159@07:10",
     "sleepHrvMs": 51,
     "sleepRhrBpm": 63,
@@ -3646,7 +3686,8 @@
      "skinTemp": 94,
      "restingHr": 90,
      "breathing": 98
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -3676,8 +3717,8 @@
    "trainingLoad": 7.4,
    "paiScore": 92,
    "readiness": 54,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -3721,7 +3762,7 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 72,
     "nightsScored": 30
    },
    "strapReadiness": {
@@ -3731,11 +3772,12 @@
     "sleepHrvMs": 53,
     "sleepRhrBpm": 70,
     "components": {
-     "hrv": 71,
+     "hrv": 49,
      "skinTemp": 96,
      "restingHr": 76,
      "breathing": 99
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -3765,8 +3807,8 @@
    "trainingLoad": 3.2,
    "paiScore": 56,
    "readiness": 47,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -3815,16 +3857,17 @@
    },
    "strapReadiness": {
     "dayKey": "@D-157",
-    "score": 45,
+    "score": 47,
     "updatedAt": "@T-157@07:10",
     "sleepHrvMs": 53,
     "sleepRhrBpm": 62,
     "components": {
-     "hrv": 72,
+     "hrv": 42,
      "skinTemp": 91,
      "restingHr": 88,
      "breathing": 91
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -3854,8 +3897,8 @@
    "trainingLoad": 8.7,
    "paiScore": 46,
    "readiness": 53,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -3899,21 +3942,22 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 70,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-156",
-    "score": 58,
+    "score": 53,
     "updatedAt": "@T-156@07:10",
     "sleepHrvMs": 49,
     "sleepRhrBpm": 65,
     "components": {
-     "hrv": 86,
+     "hrv": 48,
      "skinTemp": 88,
      "restingHr": 93,
      "breathing": 87
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -3943,8 +3987,8 @@
    "trainingLoad": 4.1,
    "paiScore": 96,
    "readiness": 40,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -3988,21 +4032,22 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 68,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-155",
-    "score": 34,
+    "score": 40,
     "updatedAt": "@T-155@07:10",
     "sleepHrvMs": 53,
     "sleepRhrBpm": 64,
     "components": {
-     "hrv": 80,
+     "hrv": 50,
      "skinTemp": 89,
      "restingHr": 72,
      "breathing": 89
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -4032,8 +4077,8 @@
    "trainingLoad": 1.9,
    "paiScore": 91,
    "readiness": 50,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -4077,21 +4122,22 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 67,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-154",
-    "score": 45,
+    "score": 50,
     "updatedAt": "@T-154@07:10",
     "sleepHrvMs": 58,
     "sleepRhrBpm": 64,
     "components": {
-     "hrv": 80,
+     "hrv": 45,
      "skinTemp": 98,
      "restingHr": 80,
      "breathing": 93
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -4121,8 +4167,8 @@
    "trainingLoad": 5.1,
    "paiScore": 76,
    "readiness": 49,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -4166,21 +4212,22 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 66,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-153",
-    "score": 52,
+    "score": 49,
     "updatedAt": "@T-153@07:10",
     "sleepHrvMs": 54,
     "sleepRhrBpm": 65,
     "components": {
-     "hrv": 73,
+     "hrv": 44,
      "skinTemp": 91,
      "restingHr": 74,
      "breathing": 100
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -4210,8 +4257,8 @@
    "trainingLoad": 1.9,
    "paiScore": 79,
    "readiness": 53,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -4255,21 +4302,22 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 64,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-152",
-    "score": 56,
+    "score": 53,
     "updatedAt": "@T-152@07:10",
     "sleepHrvMs": 54,
     "sleepRhrBpm": 66,
     "components": {
-     "hrv": 70,
+     "hrv": 48,
      "skinTemp": 90,
      "restingHr": 97,
      "breathing": 89
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -4299,8 +4347,8 @@
    "trainingLoad": 3.3,
    "paiScore": 74,
    "readiness": 47,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -4344,21 +4392,22 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 64,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-151",
-    "score": 52,
+    "score": 47,
     "updatedAt": "@T-151@07:10",
     "sleepHrvMs": 51,
     "sleepRhrBpm": 66,
     "components": {
-     "hrv": 85,
+     "hrv": 42,
      "skinTemp": 99,
      "restingHr": 83,
      "breathing": 93
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -4388,8 +4437,8 @@
    "trainingLoad": 5.5,
    "paiScore": 95,
    "readiness": 56,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -4433,21 +4482,22 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 62,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-150",
-    "score": 60,
+    "score": 56,
     "updatedAt": "@T-150@07:10",
     "sleepHrvMs": 58,
     "sleepRhrBpm": 64,
     "components": {
-     "hrv": 87,
+     "hrv": 51,
      "skinTemp": 92,
      "restingHr": 86,
      "breathing": 96
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -4477,8 +4527,8 @@
    "trainingLoad": 3.5,
    "paiScore": 95,
    "readiness": 68,
-   "readinessBand": "good",
-   "verdict": "Train",
+   "readinessBand": "fair",
+   "verdict": "Easy",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -4522,12 +4572,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 62,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-149",
-    "score": 67,
+    "score": 68,
     "updatedAt": "@T-149@07:10",
     "sleepHrvMs": 57,
     "sleepRhrBpm": 65,
@@ -4536,7 +4586,8 @@
      "skinTemp": 97,
      "restingHr": 86,
      "breathing": 87
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -4566,8 +4617,8 @@
    "trainingLoad": 4.7,
    "paiScore": 103,
    "readiness": 52,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -4611,21 +4662,22 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 62,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-148",
-    "score": 62,
+    "score": 52,
     "updatedAt": "@T-148@07:10",
     "sleepHrvMs": 57,
     "sleepRhrBpm": 63,
     "components": {
-     "hrv": 94,
+     "hrv": 47,
      "skinTemp": 99,
      "restingHr": 91,
      "breathing": 95
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -4700,12 +4752,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 61,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-147",
-    "score": 58,
+    "score": 65,
     "updatedAt": "@T-147@07:10",
     "sleepHrvMs": 51,
     "sleepRhrBpm": 64,
@@ -4714,7 +4766,8 @@
      "skinTemp": 91,
      "restingHr": 80,
      "breathing": 100
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -4744,8 +4797,8 @@
    "trainingLoad": 5.7,
    "paiScore": 46,
    "readiness": 42,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -4789,21 +4842,22 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 60,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-146",
-    "score": 54,
+    "score": 42,
     "updatedAt": "@T-146@07:10",
     "sleepHrvMs": 56,
     "sleepRhrBpm": 61,
     "components": {
-     "hrv": 80,
+     "hrv": 52,
      "skinTemp": 87,
      "restingHr": 80,
      "breathing": 88
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -4833,8 +4887,8 @@
    "trainingLoad": 6.1,
    "paiScore": 107,
    "readiness": 55,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -4878,21 +4932,22 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 59,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-145",
-    "score": 60,
+    "score": 55,
     "updatedAt": "@T-145@07:10",
     "sleepHrvMs": 55,
     "sleepRhrBpm": 63,
     "components": {
-     "hrv": 86,
+     "hrv": 50,
      "skinTemp": 96,
      "restingHr": 70,
      "breathing": 96
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -4922,8 +4977,8 @@
    "trainingLoad": 13.7,
    "paiScore": 63,
    "readiness": 57,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -4967,21 +5022,22 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 58,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-144",
-    "score": 68,
+    "score": 57,
     "updatedAt": "@T-144@07:10",
     "sleepHrvMs": 67,
     "sleepRhrBpm": 61,
     "components": {
-     "hrv": 95,
+     "hrv": 52,
      "skinTemp": 90,
      "restingHr": 93,
      "breathing": 99
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -5011,8 +5067,8 @@
    "trainingLoad": 5.6,
    "paiScore": 107,
    "readiness": 71,
-   "readinessBand": "good",
-   "verdict": "Train",
+   "readinessBand": "fair",
+   "verdict": "Easy",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -5056,12 +5112,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 58,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-143",
-    "score": 68,
+    "score": 71,
     "updatedAt": "@T-143@07:10",
     "sleepHrvMs": 60,
     "sleepRhrBpm": 62,
@@ -5070,7 +5126,8 @@
      "skinTemp": 91,
      "restingHr": 95,
      "breathing": 89
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -5100,8 +5157,8 @@
    "trainingLoad": 11.1,
    "paiScore": 93,
    "readiness": 68,
-   "readinessBand": "good",
-   "verdict": "Train",
+   "readinessBand": "fair",
+   "verdict": "Easy",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -5145,12 +5202,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 58,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-142",
-    "score": 76,
+    "score": 68,
     "updatedAt": "@T-142@07:10",
     "sleepHrvMs": 59,
     "sleepRhrBpm": 61,
@@ -5159,7 +5216,8 @@
      "skinTemp": 92,
      "restingHr": 82,
      "breathing": 87
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -5189,8 +5247,8 @@
    "trainingLoad": 16.7,
    "paiScore": 107,
    "readiness": 67,
-   "readinessBand": "good",
-   "verdict": "Train",
+   "readinessBand": "fair",
+   "verdict": "Easy",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -5234,12 +5292,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 57,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-141",
-    "score": 68,
+    "score": 67,
     "updatedAt": "@T-141@07:10",
     "sleepHrvMs": 61,
     "sleepRhrBpm": 64,
@@ -5248,7 +5306,8 @@
      "skinTemp": 94,
      "restingHr": 73,
      "breathing": 86
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -5278,8 +5337,8 @@
    "trainingLoad": 14.4,
    "paiScore": 109,
    "readiness": 71,
-   "readinessBand": "good",
-   "verdict": "Train",
+   "readinessBand": "fair",
+   "verdict": "Easy",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -5323,12 +5382,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 57,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-140",
-    "score": 79,
+    "score": 71,
     "updatedAt": "@T-140@07:10",
     "sleepHrvMs": 67,
     "sleepRhrBpm": 61,
@@ -5337,7 +5396,8 @@
      "skinTemp": 85,
      "restingHr": 82,
      "breathing": 100
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -5412,12 +5472,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 57,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-139",
-    "score": 74,
+    "score": 78,
     "updatedAt": "@T-139@07:10",
     "sleepHrvMs": 63,
     "sleepRhrBpm": 59,
@@ -5426,7 +5486,8 @@
      "skinTemp": 99,
      "restingHr": 71,
      "breathing": 94
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -5501,12 +5562,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 58,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-138",
-    "score": 81,
+    "score": 77,
     "updatedAt": "@T-138@07:10",
     "sleepHrvMs": 70,
     "sleepRhrBpm": 62,
@@ -5515,7 +5576,8 @@
      "skinTemp": 90,
      "restingHr": 85,
      "breathing": 100
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -5545,8 +5607,8 @@
    "trainingLoad": 9.8,
    "paiScore": 75,
    "readiness": 67,
-   "readinessBand": "good",
-   "verdict": "Train",
+   "readinessBand": "fair",
+   "verdict": "Easy",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -5590,12 +5652,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 58,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-137",
-    "score": 60,
+    "score": 67,
     "updatedAt": "@T-137@07:10",
     "sleepHrvMs": 69,
     "sleepRhrBpm": 61,
@@ -5604,7 +5666,8 @@
      "skinTemp": 97,
      "restingHr": 81,
      "breathing": 90
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -5635,7 +5698,7 @@
    "paiScore": 80,
    "readiness": 80,
    "readinessBand": "good",
-   "verdict": "Push",
+   "verdict": "Train",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -5679,12 +5742,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 58,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-136",
-    "score": 79,
+    "score": 80,
     "updatedAt": "@T-136@07:10",
     "sleepHrvMs": 64,
     "sleepRhrBpm": 58,
@@ -5693,7 +5756,8 @@
      "skinTemp": 88,
      "restingHr": 70,
      "breathing": 90
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -5723,8 +5787,8 @@
    "trainingLoad": 11.8,
    "paiScore": 84,
    "readiness": 71,
-   "readinessBand": "good",
-   "verdict": "Train",
+   "readinessBand": "fair",
+   "verdict": "Easy",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -5768,12 +5832,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 59,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-135",
-    "score": 80,
+    "score": 71,
     "updatedAt": "@T-135@07:10",
     "sleepHrvMs": 65,
     "sleepRhrBpm": 59,
@@ -5782,7 +5846,8 @@
      "skinTemp": 94,
      "restingHr": 98,
      "breathing": 94
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -5813,7 +5878,7 @@
    "paiScore": 90,
    "readiness": 86,
    "readinessBand": "good",
-   "verdict": "Push",
+   "verdict": "Train",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -5857,12 +5922,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 60,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-134",
-    "score": 93,
+    "score": 86,
     "updatedAt": "@T-134@07:10",
     "sleepHrvMs": 61,
     "sleepRhrBpm": 62,
@@ -5871,7 +5936,8 @@
      "skinTemp": 98,
      "restingHr": 94,
      "breathing": 98
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -5902,7 +5968,7 @@
    "paiScore": 61,
    "readiness": 82,
    "readinessBand": "good",
-   "verdict": "Push",
+   "verdict": "Train",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -5946,12 +6012,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 60,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-133",
-    "score": 81,
+    "score": 82,
     "updatedAt": "@T-133@07:10",
     "sleepHrvMs": 65,
     "sleepRhrBpm": 62,
@@ -5960,7 +6026,8 @@
      "skinTemp": 94,
      "restingHr": 97,
      "breathing": 87
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -5991,7 +6058,7 @@
    "paiScore": 73,
    "readiness": 81,
    "readinessBand": "good",
-   "verdict": "Push",
+   "verdict": "Train",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -6035,12 +6102,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 61,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-132",
-    "score": 91,
+    "score": 81,
     "updatedAt": "@T-132@07:10",
     "sleepHrvMs": 73,
     "sleepRhrBpm": 59,
@@ -6049,7 +6116,8 @@
      "skinTemp": 85,
      "restingHr": 85,
      "breathing": 94
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -6124,12 +6192,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 62,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-131",
-    "score": 73,
+    "score": 78,
     "updatedAt": "@T-131@07:10",
     "sleepHrvMs": 65,
     "sleepRhrBpm": 59,
@@ -6138,7 +6206,8 @@
      "skinTemp": 92,
      "restingHr": 84,
      "breathing": 88
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -6169,7 +6238,7 @@
    "paiScore": 42,
    "readiness": 82,
    "readinessBand": "good",
-   "verdict": "Push",
+   "verdict": "Train",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -6213,12 +6282,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 63,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-130",
-    "score": 86,
+    "score": 82,
     "updatedAt": "@T-130@07:10",
     "sleepHrvMs": 71,
     "sleepRhrBpm": 60,
@@ -6227,7 +6296,8 @@
      "skinTemp": 99,
      "restingHr": 100,
      "breathing": 92
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -6258,7 +6328,7 @@
    "paiScore": 76,
    "readiness": 85,
    "readinessBand": "good",
-   "verdict": "Push",
+   "verdict": "Train",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -6302,12 +6372,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 64,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-129",
-    "score": 93,
+    "score": 85,
     "updatedAt": "@T-129@07:10",
     "sleepHrvMs": 71,
     "sleepRhrBpm": 61,
@@ -6316,7 +6386,8 @@
      "skinTemp": 93,
      "restingHr": 96,
      "breathing": 88
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -6347,7 +6418,7 @@
    "paiScore": 80,
    "readiness": 86,
    "readinessBand": "good",
-   "verdict": "Push",
+   "verdict": "Train",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -6391,12 +6462,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 64,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-128",
-    "score": 97,
+    "score": 86,
     "updatedAt": "@T-128@07:10",
     "sleepHrvMs": 69,
     "sleepRhrBpm": 56,
@@ -6405,7 +6476,8 @@
      "skinTemp": 94,
      "restingHr": 88,
      "breathing": 95
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -6480,12 +6552,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 65,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-127",
-    "score": 72,
+    "score": 75,
     "updatedAt": "@T-127@07:10",
     "sleepHrvMs": 68,
     "sleepRhrBpm": 57,
@@ -6494,7 +6566,8 @@
      "skinTemp": 97,
      "restingHr": 74,
      "breathing": 92
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -6569,12 +6642,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 66,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-126",
-    "score": 93,
+    "score": 96,
     "updatedAt": "@T-126@07:10",
     "sleepHrvMs": 70,
     "sleepRhrBpm": 59,
@@ -6583,7 +6656,8 @@
      "skinTemp": 95,
      "restingHr": 87,
      "breathing": 96
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -6658,12 +6732,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 68,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-125",
-    "score": 86,
+    "score": 77,
     "updatedAt": "@T-125@07:10",
     "sleepHrvMs": 61,
     "sleepRhrBpm": 58,
@@ -6672,7 +6746,8 @@
      "skinTemp": 97,
      "restingHr": 96,
      "breathing": 96
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -6747,12 +6822,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 69,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-124",
-    "score": 94,
+    "score": 95,
     "updatedAt": "@T-124@07:10",
     "sleepHrvMs": 65,
     "sleepRhrBpm": 59,
@@ -6761,7 +6836,8 @@
      "skinTemp": 88,
      "restingHr": 83,
      "breathing": 95
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -6792,7 +6868,7 @@
    "paiScore": 44,
    "readiness": 81,
    "readinessBand": "good",
-   "verdict": "Push",
+   "verdict": "Train",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -6841,7 +6917,7 @@
    },
    "strapReadiness": {
     "dayKey": "@D-123",
-    "score": 78,
+    "score": 81,
     "updatedAt": "@T-123@07:10",
     "sleepHrvMs": 65,
     "sleepRhrBpm": 59,
@@ -6850,7 +6926,8 @@
      "skinTemp": 90,
      "restingHr": 99,
      "breathing": 86
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -6925,12 +7002,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 72,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-122",
-    "score": 94,
+    "score": 88,
     "updatedAt": "@T-122@07:10",
     "sleepHrvMs": 67,
     "sleepRhrBpm": 56,
@@ -6939,7 +7016,8 @@
      "skinTemp": 93,
      "restingHr": 92,
      "breathing": 90
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -6970,7 +7048,7 @@
    "paiScore": 97,
    "readiness": 86,
    "readinessBand": "good",
-   "verdict": "Push",
+   "verdict": "Train",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -7014,12 +7092,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 73,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-121",
-    "score": 88,
+    "score": 86,
     "updatedAt": "@T-121@07:10",
     "sleepHrvMs": 66,
     "sleepRhrBpm": 59,
@@ -7028,7 +7106,8 @@
      "skinTemp": 85,
      "restingHr": 78,
      "breathing": 96
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -7103,12 +7182,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 74,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-120",
-    "score": 87,
+    "score": 78,
     "updatedAt": "@T-120@07:10",
     "sleepHrvMs": 64,
     "sleepRhrBpm": 61,
@@ -7117,7 +7196,8 @@
      "skinTemp": 91,
      "restingHr": 94,
      "breathing": 92
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -7147,8 +7227,8 @@
    "trainingLoad": 17.3,
    "paiScore": 105,
    "readiness": 73,
-   "readinessBand": "good",
-   "verdict": "Train",
+   "readinessBand": "fair",
+   "verdict": "Easy",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -7192,12 +7272,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 75,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-119",
-    "score": 66,
+    "score": 73,
     "updatedAt": "@T-119@07:10",
     "sleepHrvMs": 60,
     "sleepRhrBpm": 61,
@@ -7206,7 +7286,8 @@
      "skinTemp": 89,
      "restingHr": 86,
      "breathing": 98
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -7236,8 +7317,8 @@
    "trainingLoad": 12.5,
    "paiScore": 93,
    "readiness": 73,
-   "readinessBand": "good",
-   "verdict": "Train",
+   "readinessBand": "fair",
+   "verdict": "Easy",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -7281,12 +7362,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 75,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-118",
-    "score": 77,
+    "score": 73,
     "updatedAt": "@T-118@07:10",
     "sleepHrvMs": 65,
     "sleepRhrBpm": 58,
@@ -7295,7 +7376,8 @@
      "skinTemp": 97,
      "restingHr": 82,
      "breathing": 87
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -7325,8 +7407,8 @@
    "trainingLoad": 10.9,
    "paiScore": 98,
    "readiness": 70,
-   "readinessBand": "good",
-   "verdict": "Train",
+   "readinessBand": "fair",
+   "verdict": "Easy",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -7370,7 +7452,7 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 76,
     "nightsScored": 30
    },
    "strapReadiness": {
@@ -7384,7 +7466,8 @@
      "skinTemp": 88,
      "restingHr": 71,
      "breathing": 98
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -7459,12 +7542,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 76,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-116",
-    "score": 62,
+    "score": 60,
     "updatedAt": "@T-116@07:10",
     "sleepHrvMs": 56,
     "sleepRhrBpm": 62,
@@ -7473,7 +7556,8 @@
      "skinTemp": 94,
      "restingHr": 98,
      "breathing": 89
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -7548,12 +7632,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 76,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-115",
-    "score": 78,
+    "score": 79,
     "updatedAt": "@T-115@07:10",
     "sleepHrvMs": 61,
     "sleepRhrBpm": 60,
@@ -7562,7 +7646,8 @@
      "skinTemp": 89,
      "restingHr": 95,
      "breathing": 99
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -7637,12 +7722,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 77,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-114",
-    "score": 79,
+    "score": 77,
     "updatedAt": "@T-114@07:10",
     "sleepHrvMs": 58,
     "sleepRhrBpm": 64,
@@ -7651,7 +7736,8 @@
      "skinTemp": 85,
      "restingHr": 76,
      "breathing": 91
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -7681,8 +7767,8 @@
    "trainingLoad": 8.2,
    "paiScore": 87,
    "readiness": 71,
-   "readinessBand": "good",
-   "verdict": "Train",
+   "readinessBand": "fair",
+   "verdict": "Easy",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -7726,12 +7812,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 78,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-113",
-    "score": 64,
+    "score": 71,
     "updatedAt": "@T-113@07:10",
     "sleepHrvMs": 59,
     "sleepRhrBpm": 64,
@@ -7740,7 +7826,8 @@
      "skinTemp": 92,
      "restingHr": 93,
      "breathing": 89
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -7770,8 +7857,8 @@
    "trainingLoad": 5.3,
    "paiScore": 85,
    "readiness": 74,
-   "readinessBand": "good",
-   "verdict": "Train",
+   "readinessBand": "fair",
+   "verdict": "Easy",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -7815,12 +7902,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 78,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-112",
-    "score": 83,
+    "score": 74,
     "updatedAt": "@T-112@07:10",
     "sleepHrvMs": 60,
     "sleepRhrBpm": 60,
@@ -7829,7 +7916,8 @@
      "skinTemp": 90,
      "restingHr": 99,
      "breathing": 86
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -7859,8 +7947,8 @@
    "trainingLoad": 10.0,
    "paiScore": 40,
    "readiness": 51,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -7904,21 +7992,22 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 78,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-111",
-    "score": 56,
+    "score": 51,
     "updatedAt": "@T-111@07:10",
     "sleepHrvMs": 57,
     "sleepRhrBpm": 65,
     "components": {
-     "hrv": 70,
+     "hrv": 46,
      "skinTemp": 85,
      "restingHr": 86,
      "breathing": 93
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -7948,8 +8037,8 @@
    "trainingLoad": 9.4,
    "paiScore": 78,
    "readiness": 56,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -7993,21 +8082,22 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 78,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-110",
-    "score": 50,
+    "score": 56,
     "updatedAt": "@T-110@07:10",
     "sleepHrvMs": 57,
     "sleepRhrBpm": 61,
     "components": {
-     "hrv": 90,
+     "hrv": 51,
      "skinTemp": 86,
      "restingHr": 72,
      "breathing": 97
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -8037,8 +8127,8 @@
    "trainingLoad": 6.2,
    "paiScore": 49,
    "readiness": 54,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -8082,7 +8172,7 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 77,
     "nightsScored": 30
    },
    "strapReadiness": {
@@ -8092,11 +8182,12 @@
     "sleepHrvMs": 60,
     "sleepRhrBpm": 64,
     "components": {
-     "hrv": 98,
+     "hrv": 49,
      "skinTemp": 86,
      "restingHr": 75,
      "breathing": 95
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -8171,12 +8262,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 76,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-108",
-    "score": 69,
+    "score": 64,
     "updatedAt": "@T-108@07:10",
     "sleepHrvMs": 56,
     "sleepRhrBpm": 65,
@@ -8185,7 +8276,8 @@
      "skinTemp": 87,
      "restingHr": 80,
      "breathing": 97
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -8260,12 +8352,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 76,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-107",
-    "score": 66,
+    "score": 64,
     "updatedAt": "@T-107@07:10",
     "sleepHrvMs": 54,
     "sleepRhrBpm": 62,
@@ -8274,7 +8366,8 @@
      "skinTemp": 88,
      "restingHr": 72,
      "breathing": 85
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -8349,12 +8442,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 76,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-106",
-    "score": 60,
+    "score": 63,
     "updatedAt": "@T-106@07:10",
     "sleepHrvMs": 53,
     "sleepRhrBpm": 64,
@@ -8363,7 +8456,8 @@
      "skinTemp": 97,
      "restingHr": 75,
      "breathing": 89
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -8393,8 +8487,8 @@
    "trainingLoad": 8.1,
    "paiScore": 82,
    "readiness": 54,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -8438,21 +8532,22 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 75,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-105",
-    "score": 66,
+    "score": 54,
     "updatedAt": "@T-105@07:10",
     "sleepHrvMs": 57,
     "sleepRhrBpm": 65,
     "components": {
-     "hrv": 89,
+     "hrv": 49,
      "skinTemp": 89,
      "restingHr": 79,
      "breathing": 95
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -8482,8 +8577,8 @@
    "trainingLoad": 4.6,
    "paiScore": 110,
    "readiness": 45,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -8527,21 +8622,22 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 75,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-104",
-    "score": 51,
+    "score": 45,
     "updatedAt": "@T-104@07:10",
     "sleepHrvMs": 49,
     "sleepRhrBpm": 64,
     "components": {
-     "hrv": 100,
+     "hrv": 40,
      "skinTemp": 91,
      "restingHr": 84,
      "breathing": 94
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -8571,8 +8667,8 @@
    "trainingLoad": 5.7,
    "paiScore": 44,
    "readiness": 54,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -8616,21 +8712,22 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 73,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-103",
-    "score": 57,
+    "score": 54,
     "updatedAt": "@T-103@07:10",
     "sleepHrvMs": 51,
     "sleepRhrBpm": 66,
     "components": {
-     "hrv": 92,
+     "hrv": 49,
      "skinTemp": 87,
      "restingHr": 73,
      "breathing": 92
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -8660,8 +8757,8 @@
    "trainingLoad": 7.9,
    "paiScore": 90,
    "readiness": 49,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -8705,21 +8802,22 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 72,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-102",
-    "score": 59,
+    "score": 49,
     "updatedAt": "@T-102@07:10",
     "sleepHrvMs": 49,
     "sleepRhrBpm": 65,
     "components": {
-     "hrv": 92,
+     "hrv": 44,
      "skinTemp": 89,
      "restingHr": 81,
      "breathing": 85
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -8749,8 +8847,8 @@
    "trainingLoad": 3.9,
    "paiScore": 53,
    "readiness": 46,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -8799,16 +8897,17 @@
    },
    "strapReadiness": {
     "dayKey": "@D-101",
-    "score": 43,
+    "score": 46,
     "updatedAt": "@T-101@07:10",
     "sleepHrvMs": 53,
     "sleepRhrBpm": 65,
     "components": {
-     "hrv": 99,
+     "hrv": 41,
      "skinTemp": 92,
      "restingHr": 86,
      "breathing": 90
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -8838,8 +8937,8 @@
    "trainingLoad": 3.0,
    "paiScore": 108,
    "readiness": 46,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -8883,21 +8982,22 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 70,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-100",
-    "score": 48,
+    "score": 46,
     "updatedAt": "@T-100@07:10",
     "sleepHrvMs": 51,
     "sleepRhrBpm": 63,
     "components": {
-     "hrv": 76,
+     "hrv": 41,
      "skinTemp": 99,
      "restingHr": 73,
      "breathing": 93
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -8927,8 +9027,8 @@
    "trainingLoad": 1.7,
    "paiScore": 54,
    "readiness": 48,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -8972,21 +9072,22 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 69,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-99",
-    "score": 44,
+    "score": 48,
     "updatedAt": "@T-99@07:10",
     "sleepHrvMs": 48,
     "sleepRhrBpm": 66,
     "components": {
-     "hrv": 86,
+     "hrv": 43,
      "skinTemp": 97,
      "restingHr": 83,
      "breathing": 89
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -9016,8 +9117,8 @@
    "trainingLoad": 1.8,
    "paiScore": 103,
    "readiness": 45,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -9061,21 +9162,22 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 68,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-98",
-    "score": 52,
+    "score": 45,
     "updatedAt": "@T-98@07:10",
     "sleepHrvMs": 50,
     "sleepRhrBpm": 63,
     "components": {
-     "hrv": 83,
+     "hrv": 40,
      "skinTemp": 99,
      "restingHr": 85,
      "breathing": 90
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -9105,8 +9207,8 @@
    "trainingLoad": 5.9,
    "paiScore": 96,
    "readiness": 53,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -9150,21 +9252,22 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 66,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-97",
-    "score": 58,
+    "score": 53,
     "updatedAt": "@T-97@07:10",
     "sleepHrvMs": 53,
     "sleepRhrBpm": 65,
     "components": {
-     "hrv": 73,
+     "hrv": 48,
      "skinTemp": 92,
      "restingHr": 79,
      "breathing": 86
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -9194,8 +9297,8 @@
    "trainingLoad": 6.5,
    "paiScore": 84,
    "readiness": 46,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -9239,21 +9342,22 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 66,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-96",
-    "score": 57,
+    "score": 46,
     "updatedAt": "@T-96@07:10",
     "sleepHrvMs": 54,
     "sleepRhrBpm": 65,
     "components": {
-     "hrv": 87,
+     "hrv": 41,
      "skinTemp": 90,
      "restingHr": 80,
      "breathing": 94
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -9283,8 +9387,8 @@
    "trainingLoad": 7.0,
    "paiScore": 58,
    "readiness": 52,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -9328,7 +9432,7 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 64,
     "nightsScored": 30
    },
    "strapReadiness": {
@@ -9338,11 +9442,12 @@
     "sleepHrvMs": 56,
     "sleepRhrBpm": 67,
     "components": {
-     "hrv": 90,
+     "hrv": 47,
      "skinTemp": 98,
      "restingHr": 82,
      "breathing": 99
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -9417,12 +9522,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 63,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-94",
-    "score": 70,
+    "score": 65,
     "updatedAt": "@T-94@07:10",
     "sleepHrvMs": 56,
     "sleepRhrBpm": 65,
@@ -9431,7 +9536,8 @@
      "skinTemp": 91,
      "restingHr": 85,
      "breathing": 93
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -9461,8 +9567,8 @@
    "trainingLoad": 6.1,
    "paiScore": 78,
    "readiness": 52,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -9506,7 +9612,7 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 62,
     "nightsScored": 30
    },
    "strapReadiness": {
@@ -9516,11 +9622,12 @@
     "sleepHrvMs": 57,
     "sleepRhrBpm": 64,
     "components": {
-     "hrv": 72,
+     "hrv": 47,
      "skinTemp": 96,
      "restingHr": 78,
      "breathing": 87
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -9550,8 +9657,8 @@
    "trainingLoad": 5.2,
    "paiScore": 56,
    "readiness": 46,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -9595,21 +9702,22 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 61,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-92",
-    "score": 45,
+    "score": 46,
     "updatedAt": "@T-92@07:10",
     "sleepHrvMs": 61,
     "sleepRhrBpm": 65,
     "components": {
-     "hrv": 82,
+     "hrv": 41,
      "skinTemp": 87,
      "restingHr": 93,
      "breathing": 88
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -9684,12 +9792,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 60,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-91",
-    "score": 59,
+    "score": 63,
     "updatedAt": "@T-91@07:10",
     "sleepHrvMs": 57,
     "sleepRhrBpm": 63,
@@ -9698,7 +9806,8 @@
      "skinTemp": 88,
      "restingHr": 88,
      "breathing": 97
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -9728,8 +9837,8 @@
    "trainingLoad": 4.0,
    "paiScore": 103,
    "readiness": 54,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -9773,21 +9882,22 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 59,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-90",
-    "score": 53,
+    "score": 54,
     "updatedAt": "@T-90@07:10",
     "sleepHrvMs": 59,
     "sleepRhrBpm": 64,
     "components": {
-     "hrv": 85,
+     "hrv": 49,
      "skinTemp": 87,
      "restingHr": 86,
      "breathing": 85
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -9862,12 +9972,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 58,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-89",
-    "score": 82,
+    "score": 77,
     "updatedAt": "@T-89@07:10",
     "sleepHrvMs": 56,
     "sleepRhrBpm": 65,
@@ -9876,7 +9986,8 @@
      "skinTemp": 97,
      "restingHr": 72,
      "breathing": 89
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -9951,12 +10062,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 58,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-88",
-    "score": 54,
+    "score": 61,
     "updatedAt": "@T-88@07:10",
     "sleepHrvMs": 61,
     "sleepRhrBpm": 62,
@@ -9965,7 +10076,8 @@
      "skinTemp": 90,
      "restingHr": 73,
      "breathing": 85
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -10040,12 +10152,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 58,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-87",
-    "score": 69,
+    "score": 61,
     "updatedAt": "@T-87@07:10",
     "sleepHrvMs": 52,
     "sleepRhrBpm": 65,
@@ -10054,7 +10166,8 @@
      "skinTemp": 86,
      "restingHr": 85,
      "breathing": 90
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -10129,12 +10242,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 58,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-86",
-    "score": 64,
+    "score": 62,
     "updatedAt": "@T-86@07:10",
     "sleepHrvMs": 61,
     "sleepRhrBpm": 64,
@@ -10143,7 +10256,8 @@
      "skinTemp": 87,
      "restingHr": 88,
      "breathing": 96
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -10218,12 +10332,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 58,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-85",
-    "score": 73,
+    "score": 75,
     "updatedAt": "@T-85@07:10",
     "sleepHrvMs": 64,
     "sleepRhrBpm": 63,
@@ -10232,7 +10346,8 @@
      "skinTemp": 92,
      "restingHr": 74,
      "breathing": 85
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -10262,8 +10377,8 @@
    "trainingLoad": 14.8,
    "paiScore": 75,
    "readiness": 70,
-   "readinessBand": "good",
-   "verdict": "Train",
+   "readinessBand": "fair",
+   "verdict": "Easy",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -10307,12 +10422,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 58,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-84",
-    "score": 69,
+    "score": 70,
     "updatedAt": "@T-84@07:10",
     "sleepHrvMs": 60,
     "sleepRhrBpm": 60,
@@ -10321,7 +10436,8 @@
      "skinTemp": 98,
      "restingHr": 92,
      "breathing": 96
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -10351,8 +10467,8 @@
    "trainingLoad": 8.1,
    "paiScore": 69,
    "readiness": 59,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -10396,21 +10512,22 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 57,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-83",
-    "score": 57,
+    "score": 59,
     "updatedAt": "@T-83@07:10",
     "sleepHrvMs": 63,
     "sleepRhrBpm": 60,
     "components": {
-     "hrv": 74,
+     "hrv": 54,
      "skinTemp": 88,
      "restingHr": 74,
      "breathing": 88
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -10485,12 +10602,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 57,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-82",
-    "score": 77,
+    "score": 76,
     "updatedAt": "@T-82@07:10",
     "sleepHrvMs": 66,
     "sleepRhrBpm": 60,
@@ -10499,7 +10616,8 @@
      "skinTemp": 90,
      "restingHr": 70,
      "breathing": 97
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -10530,7 +10648,7 @@
    "paiScore": 48,
    "readiness": 80,
    "readinessBand": "good",
-   "verdict": "Push",
+   "verdict": "Train",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -10574,12 +10692,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 57,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-81",
-    "score": 92,
+    "score": 80,
     "updatedAt": "@T-81@07:10",
     "sleepHrvMs": 59,
     "sleepRhrBpm": 60,
@@ -10588,7 +10706,8 @@
      "skinTemp": 89,
      "restingHr": 72,
      "breathing": 95
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -10663,12 +10782,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 58,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-80",
-    "score": 82,
+    "score": 88,
     "updatedAt": "@T-80@07:10",
     "sleepHrvMs": 71,
     "sleepRhrBpm": 64,
@@ -10677,7 +10796,8 @@
      "skinTemp": 97,
      "restingHr": 74,
      "breathing": 98
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -10708,7 +10828,7 @@
    "paiScore": 47,
    "readiness": 82,
    "readinessBand": "good",
-   "verdict": "Push",
+   "verdict": "Train",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -10752,12 +10872,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 59,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-79",
-    "score": 89,
+    "score": 82,
     "updatedAt": "@T-79@07:10",
     "sleepHrvMs": 73,
     "sleepRhrBpm": 58,
@@ -10766,7 +10886,8 @@
      "skinTemp": 96,
      "restingHr": 94,
      "breathing": 92
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -10797,7 +10918,7 @@
    "paiScore": 85,
    "readiness": 82,
    "readinessBand": "good",
-   "verdict": "Push",
+   "verdict": "Train",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -10841,12 +10962,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 60,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-78",
-    "score": 92,
+    "score": 82,
     "updatedAt": "@T-78@07:10",
     "sleepHrvMs": 65,
     "sleepRhrBpm": 59,
@@ -10855,7 +10976,8 @@
      "skinTemp": 91,
      "restingHr": 96,
      "breathing": 100
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -10930,12 +11052,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 61,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-77",
-    "score": 80,
+    "score": 76,
     "updatedAt": "@T-77@07:10",
     "sleepHrvMs": 65,
     "sleepRhrBpm": 60,
@@ -10944,7 +11066,8 @@
      "skinTemp": 88,
      "restingHr": 80,
      "breathing": 94
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -10974,8 +11097,8 @@
    "trainingLoad": 17.8,
    "paiScore": 62,
    "readiness": 72,
-   "readinessBand": "good",
-   "verdict": "Train",
+   "readinessBand": "fair",
+   "verdict": "Easy",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -11019,12 +11142,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 61,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-76",
-    "score": 82,
+    "score": 72,
     "updatedAt": "@T-76@07:10",
     "sleepHrvMs": 76,
     "sleepRhrBpm": 59,
@@ -11033,7 +11156,8 @@
      "skinTemp": 86,
      "restingHr": 75,
      "breathing": 95
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -11108,12 +11232,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 61,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-75",
-    "score": 89,
+    "score": 96,
     "updatedAt": "@T-75@07:10",
     "sleepHrvMs": 62,
     "sleepRhrBpm": 60,
@@ -11122,7 +11246,8 @@
      "skinTemp": 99,
      "restingHr": 93,
      "breathing": 98
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -11197,12 +11322,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 63,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-74",
-    "score": 100,
+    "score": 96,
     "updatedAt": "@T-74@07:10",
     "sleepHrvMs": 66,
     "sleepRhrBpm": 58,
@@ -11211,7 +11336,8 @@
      "skinTemp": 87,
      "restingHr": 80,
      "breathing": 100
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -11242,7 +11368,7 @@
    "paiScore": 46,
    "readiness": 81,
    "readinessBand": "good",
-   "verdict": "Push",
+   "verdict": "Train",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -11286,12 +11412,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 64,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-73",
-    "score": 86,
+    "score": 81,
     "updatedAt": "@T-73@07:10",
     "sleepHrvMs": 64,
     "sleepRhrBpm": 58,
@@ -11300,7 +11426,8 @@
      "skinTemp": 94,
      "restingHr": 96,
      "breathing": 100
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -11331,7 +11458,7 @@
    "paiScore": 99,
    "readiness": 84,
    "readinessBand": "good",
-   "verdict": "Push",
+   "verdict": "Train",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -11375,7 +11502,7 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 65,
     "nightsScored": 30
    },
    "strapReadiness": {
@@ -11389,7 +11516,8 @@
      "skinTemp": 86,
      "restingHr": 74,
      "breathing": 88
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -11464,12 +11592,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 66,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-71",
-    "score": 86,
+    "score": 89,
     "updatedAt": "@T-71@07:10",
     "sleepHrvMs": 70,
     "sleepRhrBpm": 55,
@@ -11478,7 +11606,8 @@
      "skinTemp": 91,
      "restingHr": 74,
      "breathing": 86
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -11553,12 +11682,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 68,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-70",
-    "score": 75,
+    "score": 65,
     "updatedAt": "@T-70@07:10",
     "sleepHrvMs": 74,
     "sleepRhrBpm": 54,
@@ -11567,7 +11696,8 @@
      "skinTemp": 88,
      "restingHr": 99,
      "breathing": 88
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -11598,7 +11728,7 @@
    "paiScore": 70,
    "readiness": 80,
    "readinessBand": "good",
-   "verdict": "Push",
+   "verdict": "Train",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -11642,12 +11772,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 69,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-69",
-    "score": 87,
+    "score": 80,
     "updatedAt": "@T-69@07:10",
     "sleepHrvMs": 67,
     "sleepRhrBpm": 59,
@@ -11656,7 +11786,8 @@
      "skinTemp": 93,
      "restingHr": 98,
      "breathing": 96
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -11731,12 +11862,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 70,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-68",
-    "score": 89,
+    "score": 96,
     "updatedAt": "@T-68@07:10",
     "sleepHrvMs": 69,
     "sleepRhrBpm": 59,
@@ -11745,7 +11876,8 @@
      "skinTemp": 90,
      "restingHr": 72,
      "breathing": 94
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -11776,7 +11908,7 @@
    "paiScore": 87,
    "readiness": 80,
    "readinessBand": "good",
-   "verdict": "Push",
+   "verdict": "Train",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -11825,7 +11957,7 @@
    },
    "strapReadiness": {
     "dayKey": "@D-67",
-    "score": 86,
+    "score": 80,
     "updatedAt": "@T-67@07:10",
     "sleepHrvMs": 63,
     "sleepRhrBpm": 60,
@@ -11834,7 +11966,8 @@
      "skinTemp": 100,
      "restingHr": 88,
      "breathing": 96
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -11864,8 +11997,8 @@
    "trainingLoad": 16.4,
    "paiScore": 56,
    "readiness": 74,
-   "readinessBand": "good",
-   "verdict": "Train",
+   "readinessBand": "fair",
+   "verdict": "Easy",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -11909,12 +12042,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 72,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-66",
-    "score": 85,
+    "score": 74,
     "updatedAt": "@T-66@07:10",
     "sleepHrvMs": 73,
     "sleepRhrBpm": 59,
@@ -11923,7 +12056,8 @@
      "skinTemp": 85,
      "restingHr": 77,
      "breathing": 93
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -11953,8 +12087,8 @@
    "trainingLoad": 12.0,
    "paiScore": 76,
    "readiness": 67,
-   "readinessBand": "good",
-   "verdict": "Train",
+   "readinessBand": "fair",
+   "verdict": "Easy",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -11998,12 +12132,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 73,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-65",
-    "score": 62,
+    "score": 67,
     "updatedAt": "@T-65@07:10",
     "sleepHrvMs": 60,
     "sleepRhrBpm": 59,
@@ -12012,7 +12146,8 @@
      "skinTemp": 87,
      "restingHr": 80,
      "breathing": 93
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -12042,8 +12177,8 @@
    "trainingLoad": 11.5,
    "paiScore": 91,
    "readiness": 70,
-   "readinessBand": "good",
-   "verdict": "Train",
+   "readinessBand": "fair",
+   "verdict": "Easy",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -12087,12 +12222,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 74,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-64",
-    "score": 63,
+    "score": 70,
     "updatedAt": "@T-64@07:10",
     "sleepHrvMs": 60,
     "sleepRhrBpm": 60,
@@ -12101,7 +12236,8 @@
      "skinTemp": 91,
      "restingHr": 80,
      "breathing": 92
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -12131,8 +12267,8 @@
    "trainingLoad": 16.6,
    "paiScore": 68,
    "readiness": 74,
-   "readinessBand": "good",
-   "verdict": "Train",
+   "readinessBand": "fair",
+   "verdict": "Easy",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -12176,12 +12312,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 74,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-63",
-    "score": 75,
+    "score": 74,
     "updatedAt": "@T-63@07:10",
     "sleepHrvMs": 60,
     "sleepRhrBpm": 57,
@@ -12190,7 +12326,8 @@
      "skinTemp": 95,
      "restingHr": 81,
      "breathing": 93
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -12220,8 +12357,8 @@
    "trainingLoad": 18.5,
    "paiScore": 98,
    "readiness": 70,
-   "readinessBand": "good",
-   "verdict": "Train",
+   "readinessBand": "fair",
+   "verdict": "Easy",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -12265,12 +12402,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 75,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-62",
-    "score": 67,
+    "score": 70,
     "updatedAt": "@T-62@07:10",
     "sleepHrvMs": 62,
     "sleepRhrBpm": 61,
@@ -12279,7 +12416,8 @@
      "skinTemp": 87,
      "restingHr": 85,
      "breathing": 95
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -12309,8 +12447,8 @@
    "trainingLoad": 10.8,
    "paiScore": 65,
    "readiness": 72,
-   "readinessBand": "good",
-   "verdict": "Train",
+   "readinessBand": "fair",
+   "verdict": "Easy",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -12354,12 +12492,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 75,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-61",
-    "score": 64,
+    "score": 72,
     "updatedAt": "@T-61@07:10",
     "sleepHrvMs": 62,
     "sleepRhrBpm": 60,
@@ -12368,7 +12506,8 @@
      "skinTemp": 95,
      "restingHr": 94,
      "breathing": 91
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -12398,8 +12537,8 @@
    "trainingLoad": 8.9,
    "paiScore": 85,
    "readiness": 74,
-   "readinessBand": "good",
-   "verdict": "Train",
+   "readinessBand": "fair",
+   "verdict": "Easy",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -12443,12 +12582,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 76,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-60",
-    "score": 71,
+    "score": 74,
     "updatedAt": "@T-60@07:10",
     "sleepHrvMs": 63,
     "sleepRhrBpm": 61,
@@ -12457,7 +12596,8 @@
      "skinTemp": 97,
      "restingHr": 70,
      "breathing": 92
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -12532,12 +12672,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 76,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-59",
-    "score": 79,
+    "score": 75,
     "updatedAt": "@T-59@07:10",
     "sleepHrvMs": 74,
     "sleepRhrBpm": 61,
@@ -12546,7 +12686,8 @@
      "skinTemp": 93,
      "restingHr": 85,
      "breathing": 89
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -12576,8 +12717,8 @@
    "trainingLoad": 9.5,
    "paiScore": 65,
    "readiness": 73,
-   "readinessBand": "good",
-   "verdict": "Train",
+   "readinessBand": "fair",
+   "verdict": "Easy",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -12621,12 +12762,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 76,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-58",
-    "score": 78,
+    "score": 73,
     "updatedAt": "@T-58@07:10",
     "sleepHrvMs": 67,
     "sleepRhrBpm": 63,
@@ -12635,7 +12776,8 @@
      "skinTemp": 90,
      "restingHr": 71,
      "breathing": 100
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -12710,12 +12852,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 77,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-57",
-    "score": 70,
+    "score": 77,
     "updatedAt": "@T-57@07:10",
     "sleepHrvMs": 57,
     "sleepRhrBpm": 61,
@@ -12724,7 +12866,8 @@
      "skinTemp": 94,
      "restingHr": 81,
      "breathing": 95
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -12799,12 +12942,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 77,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-56",
-    "score": 75,
+    "score": 63,
     "updatedAt": "@T-56@07:10",
     "sleepHrvMs": 60,
     "sleepRhrBpm": 64,
@@ -12813,7 +12956,8 @@
      "skinTemp": 90,
      "restingHr": 73,
      "breathing": 89
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -12888,12 +13032,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 77,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-55",
-    "score": 72,
+    "score": 64,
     "updatedAt": "@T-55@07:10",
     "sleepHrvMs": 57,
     "sleepRhrBpm": 63,
@@ -12902,7 +13046,8 @@
      "skinTemp": 92,
      "restingHr": 100,
      "breathing": 95
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -12932,8 +13077,8 @@
    "trainingLoad": 7.3,
    "paiScore": 49,
    "readiness": 52,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -12977,21 +13122,22 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 77,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-54",
-    "score": 54,
+    "score": 52,
     "updatedAt": "@T-54@07:10",
     "sleepHrvMs": 57,
     "sleepRhrBpm": 62,
     "components": {
-     "hrv": 77,
+     "hrv": 47,
      "skinTemp": 95,
      "restingHr": 78,
      "breathing": 86
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -13021,8 +13167,8 @@
    "trainingLoad": 2.5,
    "paiScore": 78,
    "readiness": 53,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -13066,21 +13212,22 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 76,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-53",
-    "score": 62,
+    "score": 53,
     "updatedAt": "@T-53@07:10",
     "sleepHrvMs": 57,
     "sleepRhrBpm": 61,
     "components": {
-     "hrv": 76,
+     "hrv": 48,
      "skinTemp": 99,
      "restingHr": 100,
      "breathing": 95
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -13110,8 +13257,8 @@
    "trainingLoad": 7.0,
    "paiScore": 53,
    "readiness": 58,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -13155,21 +13302,22 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 76,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-52",
-    "score": 55,
+    "score": 58,
     "updatedAt": "@T-52@07:10",
     "sleepHrvMs": 57,
     "sleepRhrBpm": 64,
     "components": {
-     "hrv": 85,
+     "hrv": 53,
      "skinTemp": 89,
      "restingHr": 96,
      "breathing": 98
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -13244,12 +13392,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 75,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-51",
-    "score": 59,
+    "score": 66,
     "updatedAt": "@T-51@07:10",
     "sleepHrvMs": 59,
     "sleepRhrBpm": 65,
@@ -13258,7 +13406,8 @@
      "skinTemp": 98,
      "restingHr": 96,
      "breathing": 100
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -13288,8 +13437,8 @@
    "trainingLoad": 3.6,
    "paiScore": 57,
    "readiness": 68,
-   "readinessBand": "good",
-   "verdict": "Train",
+   "readinessBand": "fair",
+   "verdict": "Easy",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -13333,12 +13482,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 75,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-50",
-    "score": 79,
+    "score": 68,
     "updatedAt": "@T-50@07:10",
     "sleepHrvMs": 51,
     "sleepRhrBpm": 66,
@@ -13347,7 +13496,8 @@
      "skinTemp": 94,
      "restingHr": 96,
      "breathing": 95
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -13377,8 +13527,8 @@
    "trainingLoad": 7.7,
    "paiScore": 93,
    "readiness": 52,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -13422,21 +13572,22 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 74,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-49",
-    "score": 61,
+    "score": 52,
     "updatedAt": "@T-49@07:10",
     "sleepHrvMs": 45,
     "sleepRhrBpm": 64,
     "components": {
-     "hrv": 79,
+     "hrv": 47,
      "skinTemp": 98,
      "restingHr": 95,
      "breathing": 85
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -13466,8 +13617,8 @@
    "trainingLoad": 10.5,
    "paiScore": 89,
    "readiness": 53,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -13511,21 +13662,22 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 73,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-48",
-    "score": 54,
+    "score": 53,
     "updatedAt": "@T-48@07:10",
     "sleepHrvMs": 53,
     "sleepRhrBpm": 66,
     "components": {
-     "hrv": 92,
+     "hrv": 48,
      "skinTemp": 86,
      "restingHr": 99,
      "breathing": 97
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -13555,8 +13707,8 @@
    "trainingLoad": 7.4,
    "paiScore": 64,
    "readiness": 40,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -13600,21 +13752,22 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 72,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-47",
-    "score": 37,
+    "score": 40,
     "updatedAt": "@T-47@07:10",
     "sleepHrvMs": 60,
     "sleepRhrBpm": 66,
     "components": {
-     "hrv": 91,
+     "hrv": 50,
      "skinTemp": 87,
      "restingHr": 75,
      "breathing": 90
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -13644,8 +13797,8 @@
    "trainingLoad": 8.8,
    "paiScore": 110,
    "readiness": 52,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -13694,16 +13847,17 @@
    },
    "strapReadiness": {
     "dayKey": "@D-46",
-    "score": 54,
+    "score": 52,
     "updatedAt": "@T-46@07:10",
     "sleepHrvMs": 51,
     "sleepRhrBpm": 66,
     "components": {
-     "hrv": 86,
+     "hrv": 47,
      "skinTemp": 92,
      "restingHr": 100,
      "breathing": 90
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -13733,8 +13887,8 @@
    "trainingLoad": 3.8,
    "paiScore": 71,
    "readiness": 40,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -13778,21 +13932,22 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 70,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-45",
-    "score": 42,
+    "score": 40,
     "updatedAt": "@T-45@07:10",
     "sleepHrvMs": 51,
     "sleepRhrBpm": 66,
     "components": {
-     "hrv": 82,
+     "hrv": 50,
      "skinTemp": 88,
      "restingHr": 82,
      "breathing": 93
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -13822,8 +13977,8 @@
    "trainingLoad": 2.6,
    "paiScore": 67,
    "readiness": 46,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -13867,21 +14022,22 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 69,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-44",
-    "score": 51,
+    "score": 46,
     "updatedAt": "@T-44@07:10",
     "sleepHrvMs": 51,
     "sleepRhrBpm": 67,
     "components": {
-     "hrv": 96,
+     "hrv": 41,
      "skinTemp": 88,
      "restingHr": 76,
      "breathing": 98
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -13911,8 +14067,8 @@
    "trainingLoad": 6.7,
    "paiScore": 108,
    "readiness": 41,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -13956,21 +14112,22 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 67,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-43",
-    "score": 52,
+    "score": 41,
     "updatedAt": "@T-43@07:10",
     "sleepHrvMs": 44,
     "sleepRhrBpm": 65,
     "components": {
-     "hrv": 72,
+     "hrv": 51,
      "skinTemp": 86,
      "restingHr": 92,
      "breathing": 87
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -14000,8 +14157,8 @@
    "trainingLoad": 0.9,
    "paiScore": 87,
    "readiness": 46,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -14045,21 +14202,22 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 66,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-42",
-    "score": 38,
+    "score": 46,
     "updatedAt": "@T-42@07:10",
     "sleepHrvMs": 56,
     "sleepRhrBpm": 64,
     "components": {
-     "hrv": 87,
+     "hrv": 41,
      "skinTemp": 89,
      "restingHr": 73,
      "breathing": 86
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -14134,12 +14292,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 64,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-41",
-    "score": 55,
+    "score": 61,
     "updatedAt": "@T-41@07:10",
     "sleepHrvMs": 52,
     "sleepRhrBpm": 61,
@@ -14148,7 +14306,8 @@
      "skinTemp": 87,
      "restingHr": 78,
      "breathing": 88
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -14178,8 +14337,8 @@
    "trainingLoad": 0.5,
    "paiScore": 80,
    "readiness": 55,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -14223,21 +14382,22 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 63,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-40",
-    "score": 54,
+    "score": 55,
     "updatedAt": "@T-40@07:10",
     "sleepHrvMs": 57,
     "sleepRhrBpm": 66,
     "components": {
-     "hrv": 92,
+     "hrv": 50,
      "skinTemp": 98,
      "restingHr": 78,
      "breathing": 96
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -14312,12 +14472,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 63,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-39",
-    "score": 70,
+    "score": 60,
     "updatedAt": "@T-39@07:10",
     "sleepHrvMs": 57,
     "sleepRhrBpm": 66,
@@ -14326,7 +14486,8 @@
      "skinTemp": 91,
      "restingHr": 99,
      "breathing": 86
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -14356,8 +14517,8 @@
    "trainingLoad": 8.7,
    "paiScore": 57,
    "readiness": 45,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -14401,21 +14562,22 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 62,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-38",
-    "score": 42,
+    "score": 45,
     "updatedAt": "@T-38@07:10",
     "sleepHrvMs": 51,
     "sleepRhrBpm": 66,
     "components": {
-     "hrv": 88,
+     "hrv": 40,
      "skinTemp": 89,
      "restingHr": 93,
      "breathing": 100
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -14445,8 +14607,8 @@
    "trainingLoad": 7.6,
    "paiScore": 109,
    "readiness": 56,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -14490,21 +14652,22 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 61,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-37",
-    "score": 60,
+    "score": 56,
     "updatedAt": "@T-37@07:10",
     "sleepHrvMs": 53,
     "sleepRhrBpm": 65,
     "components": {
-     "hrv": 90,
+     "hrv": 51,
      "skinTemp": 97,
      "restingHr": 81,
      "breathing": 87
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -14534,8 +14697,8 @@
    "trainingLoad": 7.9,
    "paiScore": 55,
    "readiness": 49,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -14579,21 +14742,22 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 60,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-36",
-    "score": 54,
+    "score": 49,
     "updatedAt": "@T-36@07:10",
     "sleepHrvMs": 54,
     "sleepRhrBpm": 66,
     "components": {
-     "hrv": 95,
+     "hrv": 44,
      "skinTemp": 95,
      "restingHr": 93,
      "breathing": 88
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -14623,8 +14787,8 @@
    "trainingLoad": 9.4,
    "paiScore": 76,
    "readiness": 49,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -14668,21 +14832,22 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 59,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-35",
-    "score": 47,
+    "score": 49,
     "updatedAt": "@T-35@07:10",
     "sleepHrvMs": 55,
     "sleepRhrBpm": 64,
     "components": {
-     "hrv": 84,
+     "hrv": 44,
      "skinTemp": 100,
      "restingHr": 97,
      "breathing": 100
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -14757,12 +14922,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 58,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-34",
-    "score": 75,
+    "score": 64,
     "updatedAt": "@T-34@07:10",
     "sleepHrvMs": 62,
     "sleepRhrBpm": 62,
@@ -14771,7 +14936,8 @@
      "skinTemp": 86,
      "restingHr": 98,
      "breathing": 88
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -14801,8 +14967,8 @@
    "trainingLoad": 5.3,
    "paiScore": 72,
    "readiness": 68,
-   "readinessBand": "good",
-   "verdict": "Train",
+   "readinessBand": "fair",
+   "verdict": "Easy",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -14846,12 +15012,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 58,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-33",
-    "score": 67,
+    "score": 68,
     "updatedAt": "@T-33@07:10",
     "sleepHrvMs": 59,
     "sleepRhrBpm": 65,
@@ -14860,7 +15026,8 @@
      "skinTemp": 87,
      "restingHr": 79,
      "breathing": 98
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -14935,12 +15102,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 58,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-32",
-    "score": 70,
+    "score": 61,
     "updatedAt": "@T-32@07:10",
     "sleepHrvMs": 57,
     "sleepRhrBpm": 63,
@@ -14949,7 +15116,8 @@
      "skinTemp": 90,
      "restingHr": 81,
      "breathing": 100
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -15024,12 +15192,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 58,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-31",
-    "score": 55,
+    "score": 63,
     "updatedAt": "@T-31@07:10",
     "sleepHrvMs": 61,
     "sleepRhrBpm": 62,
@@ -15038,7 +15206,8 @@
      "skinTemp": 87,
      "restingHr": 96,
      "breathing": 89
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -15068,8 +15237,8 @@
    "trainingLoad": 2.6,
    "paiScore": 106,
    "readiness": 55,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -15113,21 +15282,22 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 57,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-30",
-    "score": 48,
+    "score": 55,
     "updatedAt": "@T-30@07:10",
     "sleepHrvMs": 59,
     "sleepRhrBpm": 64,
     "components": {
-     "hrv": 95,
+     "hrv": 50,
      "skinTemp": 92,
      "restingHr": 89,
      "breathing": 90
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -15202,12 +15372,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 57,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-29",
-    "score": 61,
+    "score": 63,
     "updatedAt": "@T-29@07:10",
     "sleepHrvMs": 56,
     "sleepRhrBpm": 60,
@@ -15216,7 +15386,8 @@
      "skinTemp": 97,
      "restingHr": 88,
      "breathing": 85
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -15246,8 +15417,8 @@
    "trainingLoad": 7.8,
    "paiScore": 98,
    "readiness": 67,
-   "readinessBand": "good",
-   "verdict": "Train",
+   "readinessBand": "fair",
+   "verdict": "Easy",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -15291,12 +15462,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 56,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-28",
-    "score": 59,
+    "score": 67,
     "updatedAt": "@T-28@07:10",
     "sleepHrvMs": 64,
     "sleepRhrBpm": 62,
@@ -15305,7 +15476,8 @@
      "skinTemp": 88,
      "restingHr": 78,
      "breathing": 87
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -15380,12 +15552,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 56,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-27",
-    "score": 59,
+    "score": 61,
     "updatedAt": "@T-27@07:10",
     "sleepHrvMs": 66,
     "sleepRhrBpm": 62,
@@ -15394,7 +15566,8 @@
      "skinTemp": 92,
      "restingHr": 97,
      "breathing": 93
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -15424,8 +15597,8 @@
    "trainingLoad": 9.3,
    "paiScore": 63,
    "readiness": 73,
-   "readinessBand": "good",
-   "verdict": "Train",
+   "readinessBand": "fair",
+   "verdict": "Easy",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -15469,12 +15642,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 56,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-26",
-    "score": 81,
+    "score": 73,
     "updatedAt": "@T-26@07:10",
     "sleepHrvMs": 65,
     "sleepRhrBpm": 61,
@@ -15483,7 +15656,8 @@
      "skinTemp": 97,
      "restingHr": 77,
      "breathing": 89
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -15514,7 +15688,7 @@
    "paiScore": 73,
    "readiness": 85,
    "readinessBand": "good",
-   "verdict": "Push",
+   "verdict": "Train",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -15558,12 +15732,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 56,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-25",
-    "score": 92,
+    "score": 85,
     "updatedAt": "@T-25@07:10",
     "sleepHrvMs": 65,
     "sleepRhrBpm": 59,
@@ -15572,7 +15746,8 @@
      "skinTemp": 95,
      "restingHr": 81,
      "breathing": 90
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -15602,8 +15777,8 @@
    "trainingLoad": 4.8,
    "paiScore": 41,
    "readiness": 70,
-   "readinessBand": "good",
-   "verdict": "Train",
+   "readinessBand": "fair",
+   "verdict": "Easy",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -15647,12 +15822,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 57,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-24",
-    "score": 77,
+    "score": 70,
     "updatedAt": "@T-24@07:10",
     "sleepHrvMs": 64,
     "sleepRhrBpm": 60,
@@ -15661,7 +15836,8 @@
      "skinTemp": 95,
      "restingHr": 95,
      "breathing": 100
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -15691,8 +15867,8 @@
    "trainingLoad": 8.6,
    "paiScore": 65,
    "readiness": 74,
-   "readinessBand": "good",
-   "verdict": "Train",
+   "readinessBand": "fair",
+   "verdict": "Easy",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -15736,12 +15912,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 57,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-23",
-    "score": 86,
+    "score": 74,
     "updatedAt": "@T-23@07:10",
     "sleepHrvMs": 69,
     "sleepRhrBpm": 59,
@@ -15750,7 +15926,8 @@
      "skinTemp": 90,
      "restingHr": 94,
      "breathing": 94
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -15780,8 +15957,8 @@
    "trainingLoad": 5.9,
    "paiScore": 69,
    "readiness": 71,
-   "readinessBand": "good",
-   "verdict": "Train",
+   "readinessBand": "fair",
+   "verdict": "Easy",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -15825,12 +16002,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 58,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-22",
-    "score": 83,
+    "score": 71,
     "updatedAt": "@T-22@07:10",
     "sleepHrvMs": 70,
     "sleepRhrBpm": 58,
@@ -15839,7 +16016,8 @@
      "skinTemp": 93,
      "restingHr": 89,
      "breathing": 97
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -15914,12 +16092,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 58,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-21",
-    "score": 86,
+    "score": 78,
     "updatedAt": "@T-21@07:10",
     "sleepHrvMs": 70,
     "sleepRhrBpm": 61,
@@ -15928,7 +16106,8 @@
      "skinTemp": 87,
      "restingHr": 73,
      "breathing": 93
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -16003,12 +16182,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 59,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-20",
-    "score": 89,
+    "score": 78,
     "updatedAt": "@T-20@07:10",
     "sleepHrvMs": 65,
     "sleepRhrBpm": 61,
@@ -16017,7 +16196,8 @@
      "skinTemp": 98,
      "restingHr": 86,
      "breathing": 94
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -16092,12 +16272,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 59,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-19",
-    "score": 99,
+    "score": 88,
     "updatedAt": "@T-19@07:10",
     "sleepHrvMs": 64,
     "sleepRhrBpm": 60,
@@ -16106,7 +16286,8 @@
      "skinTemp": 85,
      "restingHr": 87,
      "breathing": 96
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -16137,7 +16318,7 @@
    "paiScore": 64,
    "readiness": 87,
    "readinessBand": "good",
-   "verdict": "Push",
+   "verdict": "Train",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -16181,12 +16362,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 60,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-18",
-    "score": 84,
+    "score": 87,
     "updatedAt": "@T-18@07:10",
     "sleepHrvMs": 75,
     "sleepRhrBpm": 58,
@@ -16195,7 +16376,8 @@
      "skinTemp": 94,
      "restingHr": 73,
      "breathing": 99
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -16270,12 +16452,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 62,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-17",
-    "score": 72,
+    "score": 79,
     "updatedAt": "@T-17@07:10",
     "sleepHrvMs": 65,
     "sleepRhrBpm": 58,
@@ -16284,7 +16466,8 @@
      "skinTemp": 87,
      "restingHr": 96,
      "breathing": 89
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -16359,12 +16542,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 63,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-16",
-    "score": 96,
+    "score": 95,
     "updatedAt": "@T-16@07:10",
     "sleepHrvMs": 70,
     "sleepRhrBpm": 61,
@@ -16373,7 +16556,8 @@
      "skinTemp": 95,
      "restingHr": 75,
      "breathing": 86
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -16404,7 +16588,7 @@
    "paiScore": 100,
    "readiness": 83,
    "readinessBand": "good",
-   "verdict": "Push",
+   "verdict": "Train",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -16448,12 +16632,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 64,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-15",
-    "score": 79,
+    "score": 83,
     "updatedAt": "@T-15@07:10",
     "sleepHrvMs": 63,
     "sleepRhrBpm": 60,
@@ -16462,7 +16646,8 @@
      "skinTemp": 87,
      "restingHr": 77,
      "breathing": 90
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -16492,8 +16677,8 @@
    "trainingLoad": 12.1,
    "paiScore": 88,
    "readiness": 73,
-   "readinessBand": "good",
-   "verdict": "Train",
+   "readinessBand": "fair",
+   "verdict": "Easy",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -16537,12 +16722,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 66,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-14",
-    "score": 69,
+    "score": 73,
     "updatedAt": "@T-14@07:10",
     "sleepHrvMs": 68,
     "sleepRhrBpm": 57,
@@ -16551,7 +16736,8 @@
      "skinTemp": 86,
      "restingHr": 85,
      "breathing": 99
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -16626,12 +16812,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 67,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-13",
-    "score": 86,
+    "score": 75,
     "updatedAt": "@T-13@07:10",
     "sleepHrvMs": 66,
     "sleepRhrBpm": 57,
@@ -16640,7 +16826,8 @@
      "skinTemp": 96,
      "restingHr": 94,
      "breathing": 92
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -16671,7 +16858,7 @@
    "paiScore": 102,
    "readiness": 82,
    "readinessBand": "good",
-   "verdict": "Push",
+   "verdict": "Train",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -16715,12 +16902,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 68,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-12",
-    "score": 75,
+    "score": 82,
     "updatedAt": "@T-12@07:10",
     "sleepHrvMs": 69,
     "sleepRhrBpm": 62,
@@ -16729,7 +16916,8 @@
      "skinTemp": 97,
      "restingHr": 91,
      "breathing": 100
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -16759,8 +16947,8 @@
    "trainingLoad": 10.9,
    "paiScore": 74,
    "readiness": 72,
-   "readinessBand": "good",
-   "verdict": "Train",
+   "readinessBand": "fair",
+   "verdict": "Easy",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -16804,12 +16992,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 69,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-11",
-    "score": 66,
+    "score": 72,
     "updatedAt": "@T-11@07:10",
     "sleepHrvMs": 67,
     "sleepRhrBpm": 59,
@@ -16818,7 +17006,8 @@
      "skinTemp": 94,
      "restingHr": 72,
      "breathing": 91
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -16849,7 +17038,7 @@
    "paiScore": 63,
    "readiness": 85,
    "readinessBand": "good",
-   "verdict": "Push",
+   "verdict": "Train",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -16893,12 +17082,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 69,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-10",
-    "score": 93,
+    "score": 85,
     "updatedAt": "@T-10@07:10",
     "sleepHrvMs": 67,
     "sleepRhrBpm": 59,
@@ -16907,7 +17096,8 @@
      "skinTemp": 90,
      "restingHr": 87,
      "breathing": 99
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -16982,12 +17172,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 70,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-9",
-    "score": 100,
+    "score": 95,
     "updatedAt": "@T-9@07:10",
     "sleepHrvMs": 63,
     "sleepRhrBpm": 55,
@@ -16996,7 +17186,8 @@
      "skinTemp": 89,
      "restingHr": 98,
      "breathing": 94
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -17076,7 +17267,7 @@
    },
    "strapReadiness": {
     "dayKey": "@D-8",
-    "score": 100,
+    "score": 96,
     "updatedAt": "@T-8@07:10",
     "sleepHrvMs": 67,
     "sleepRhrBpm": 60,
@@ -17085,7 +17276,8 @@
      "skinTemp": 91,
      "restingHr": 93,
      "breathing": 87
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -17160,12 +17352,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 73,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-7",
-    "score": 89,
+    "score": 77,
     "updatedAt": "@T-7@07:10",
     "sleepHrvMs": 59,
     "sleepRhrBpm": 61,
@@ -17174,7 +17366,8 @@
      "skinTemp": 86,
      "restingHr": 79,
      "breathing": 86
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -17204,8 +17397,8 @@
    "trainingLoad": 18.0,
    "paiScore": 50,
    "readiness": 74,
-   "readinessBand": "good",
-   "verdict": "Train",
+   "readinessBand": "fair",
+   "verdict": "Easy",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -17249,12 +17442,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 74,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-6",
-    "score": 79,
+    "score": 74,
     "updatedAt": "@T-6@07:10",
     "sleepHrvMs": 70,
     "sleepRhrBpm": 59,
@@ -17263,7 +17456,8 @@
      "skinTemp": 89,
      "restingHr": 94,
      "breathing": 89
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -17293,8 +17487,8 @@
    "trainingLoad": 12.7,
    "paiScore": 43,
    "readiness": 71,
-   "readinessBand": "good",
-   "verdict": "Train",
+   "readinessBand": "fair",
+   "verdict": "Easy",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -17338,12 +17532,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 75,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-5",
-    "score": 68,
+    "score": 71,
     "updatedAt": "@T-5@07:10",
     "sleepHrvMs": 65,
     "sleepRhrBpm": 59,
@@ -17352,7 +17546,8 @@
      "skinTemp": 99,
      "restingHr": 89,
      "breathing": 89
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -17427,12 +17622,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 75,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-4",
-    "score": 58,
+    "score": 60,
     "updatedAt": "@T-4@07:10",
     "sleepHrvMs": 67,
     "sleepRhrBpm": 61,
@@ -17441,7 +17636,8 @@
      "skinTemp": 93,
      "restingHr": 87,
      "breathing": 100
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -17471,8 +17667,8 @@
    "trainingLoad": 13.4,
    "paiScore": 77,
    "readiness": 57,
-   "readinessBand": "fair",
-   "verdict": "Easy",
+   "readinessBand": "low",
+   "verdict": "Rest",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -17516,21 +17712,22 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 75,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-3",
-    "score": 69,
+    "score": 57,
     "updatedAt": "@T-3@07:10",
     "sleepHrvMs": 54,
     "sleepRhrBpm": 60,
     "components": {
-     "hrv": 82,
+     "hrv": 52,
      "skinTemp": 92,
      "restingHr": 82,
      "breathing": 88
-    }
+    },
+    "holdingBack": ["hrv"]
    }
   },
   {
@@ -17605,12 +17802,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 75,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-2",
-    "score": 90,
+    "score": 78,
     "updatedAt": "@T-2@07:10",
     "sleepHrvMs": 59,
     "sleepRhrBpm": 61,
@@ -17619,7 +17816,8 @@
      "skinTemp": 97,
      "restingHr": 98,
      "breathing": 85
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -17650,7 +17848,7 @@
    "paiScore": 56,
    "readiness": 85,
    "readinessBand": "good",
-   "verdict": "Push",
+   "verdict": "Train",
    "readinessComponents": {
     "status": "scored",
     "baselineNights": 30,
@@ -17694,12 +17892,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 76,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-1",
-    "score": 81,
+    "score": 85,
     "updatedAt": "@T-1@07:10",
     "sleepHrvMs": 58,
     "sleepRhrBpm": 62,
@@ -17708,7 +17906,8 @@
      "skinTemp": 91,
      "restingHr": 97,
      "breathing": 89
-    }
+    },
+    "holdingBack": []
    }
   },
   {
@@ -17850,12 +18049,12 @@
     ]
    },
    "recoveryBaseline": {
-    "average": 71,
+    "average": 76,
     "nightsScored": 30
    },
    "strapReadiness": {
     "dayKey": "@D-0",
-    "score": 69,
+    "score": 64,
     "updatedAt": "@T-0@07:10",
     "sleepHrvMs": 66,
     "sleepRhrBpm": 61,
@@ -17864,7 +18063,8 @@
      "skinTemp": 99,
      "restingHr": 93,
      "breathing": 93
-    }
+    },
+    "holdingBack": []
    },
    "hrvSdnn": {
     "todayMs": 41,

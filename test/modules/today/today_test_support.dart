@@ -11,6 +11,7 @@ import 'package:heliolytics/data/models/day_metric.dart';
 import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/deleted_sleep.dart';
 import 'package:heliolytics/data/models/readiness_components.dart';
+import 'package:heliolytics/data/models/strap_readiness.dart';
 import 'package:heliolytics/data/models/sleep_day.dart';
 import 'package:heliolytics/data/models/sleep_plan.dart';
 import 'package:heliolytics/data/models/today_layout.dart';
@@ -114,6 +115,7 @@ DayMetric dayMetric(
   int? sleepDebtMin,
   int? sleepEfficiencyPct,
   int? sleepMins,
+  StrapReadiness? strap,
 }) {
   return DayMetric(
     dayKey: dayKey,
@@ -137,6 +139,20 @@ DayMetric dayMetric(
     trainingLoad: trainingLoad,
     readiness: readiness,
     readinessBand: band ?? bandFor(dayKey),
+    strapReadiness:
+        strap ??
+        (readiness == null
+            ? null
+            : StrapReadiness(
+                dayKey: dayKey,
+                score: readiness,
+                components: StrapReadinessComponents(
+                  hrv: hrv == null ? null : 79,
+                  skinTemp: 99,
+                  restingHr: 93,
+                  breathing: 93,
+                ),
+              )),
     readinessComponents: ReadinessComponents(
       status: status,
       baselineNights: baselineNights,
@@ -1236,56 +1252,6 @@ TodayFixture openPencilNoData() => TodayFixture()
   ..activities = []
   ..notes = const DayNotes(dayKey: todayKey, notes: {})
   ..stressFail = true;
-
-/// 07: the baseline is still learning.
-TodayFixture openPencilBaselineLearning() => _openPencilFixture(
-  readiness: null,
-  verdict: null,
-  status: ReadinessStatus.calibrating,
-  baselineNights: 3,
-  hrv: 52,
-  rhr: 54,
-  temp: 0.1,
-  breath: 14.2,
-  spo2: 97,
-  loadHeights: const [7, 11, 4, 15, 10, 20, 13],
-  stress: 32,
-  stressHours: _openPencilStressModerate,
-  kcal: 2480,
-  battery: 84,
-  steps: 11240,
-  todayLoad: 12.4,
-  note: 'steady',
-  sleep: _openPencilSleep(
-    startDay: 29,
-    startHour: 22,
-    startMinute: 58,
-    endHour: 6,
-    endMinute: 44,
-    score: 86,
-    total: 466,
-    light: 231,
-    rem: 112,
-    deep: 97,
-    wake: 26,
-  ),
-  activities: [
-    _openPencilActivity(
-      name: 'Running',
-      hour: 7,
-      minute: 10,
-      minutes: 42,
-      metres: 6100,
-    ),
-    _openPencilActivity(
-      name: 'Walking',
-      hour: 18,
-      minute: 5,
-      minutes: 35,
-      metres: 1200,
-    ),
-  ],
-);
 
 /// 08: the day has no score, its bands still draw.
 TodayFixture openPencilNoReadiness() => _openPencilFixture(

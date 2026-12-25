@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
 import 'package:heliolytics/core/controllers/load_status.dart';
-import 'package:heliolytics/data/models/strap_readiness.dart';
+import 'package:heliolytics/data/models/readiness_components.dart';
 import 'package:heliolytics/data/models/all_metrics_day.dart';
 import 'package:heliolytics/data/models/breathing_day.dart';
 import 'package:heliolytics/data/models/day_metric.dart';
@@ -161,7 +161,6 @@ void main() {
     };
     expect(groups[AllMetricGroup.recovery], [
       AllMetricId.recovery,
-      AllMetricId.strapReadiness,
     ]);
     expect(groups[AllMetricGroup.activity], [
       AllMetricId.steps,
@@ -213,14 +212,14 @@ void main() {
     expect(controller.visibleGroups.single.rows, [AllMetricId.floors]);
   });
 
-  test('strap readiness shows its own score without an app band', () async {
+  test('recovery takes its dot from the served band', () async {
     final fixture = AllMetricsFixture();
     fixture.day = const AllMetricsDay(
       dayKey: allMetricsDayKey,
       day: DayMetric(
         dayKey: allMetricsDayKey,
-        readiness: 57,
-        strapReadiness: StrapReadiness(dayKey: allMetricsDayKey, score: 87),
+        readiness: 72,
+        readinessBand: ReadinessBand.fair,
       ),
       regularity: RegularityDay(dayKey: allMetricsDayKey),
       breathing: BreathingDay(dayKey: allMetricsDayKey),
@@ -228,9 +227,8 @@ void main() {
     final controller = fixture.put();
     await controller.load();
 
-    expect(controller.valueFor(AllMetricId.recovery), '57');
-    expect(controller.valueFor(AllMetricId.strapReadiness), '87');
-    expect(controller.bandFor(AllMetricId.strapReadiness), isNull);
+    expect(controller.valueFor(AllMetricId.recovery), '72');
+    expect(controller.bandFor(AllMetricId.recovery), AllMetricBand.fair);
   });
 
   test('the row values and bands match the OpenPencil frame', () async {
