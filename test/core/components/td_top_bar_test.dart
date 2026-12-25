@@ -17,7 +17,7 @@ Widget _host(Widget child) => MaterialApp(
 
 void main() {
   group('TdTopBar', () {
-    testWidgets('the Today pill and Edit report taps', (tester) async {
+    testWidgets('Back to today and Edit report taps', (tester) async {
       final calls = <String>[];
       await tester.pumpWidget(
         _host(
@@ -35,13 +35,13 @@ void main() {
         ),
       );
 
-      await tester.tap(find.text('Today'));
+      await tester.tap(find.text('Back to today'));
       await tester.tap(find.text('Edit'));
 
       expect(calls, ['today', 'edit']);
     });
 
-    testWidgets('Start sits before the status and reports its tap', (
+    testWidgets('Start workout sits before the status and reports its tap', (
       tester,
     ) async {
       var started = 0;
@@ -50,7 +50,7 @@ void main() {
           SizedBox(
             width: 328,
             child: TdTopBar(
-              kind: TopBarKind.tab,
+              kind: TopBarKind.dayStart,
               title: 'Mon 30 Nov',
               status: '84%',
               onStart: () => started++,
@@ -60,10 +60,10 @@ void main() {
       );
 
       expect(
-        tester.getCenter(find.text('Start')).dx,
+        tester.getCenter(find.text('Start workout')).dx,
         lessThan(tester.getCenter(find.text('84%')).dx),
       );
-      await tester.tap(find.text('Start'));
+      await tester.tap(find.text('Start workout'));
       expect(started, 1);
     });
 
@@ -82,7 +82,7 @@ void main() {
                 title: 'Wed 30 Sep',
                 status: 'Bluetooth off',
                 onPreviousDay: () {},
-                onStart: () {},
+                onToday: () {},
                 onEdit: () {},
               ),
             ),
@@ -91,7 +91,7 @@ void main() {
       );
 
       expect(tester.takeException(), isNull);
-      for (final label in ['Wed 30 Sep', 'Start', 'Edit']) {
+      for (final label in ['Wed 30 Sep', 'Back to today', 'Edit']) {
         final paragraph = tester.renderObject<RenderParagraph>(
           find.text(label),
         );

@@ -49,7 +49,8 @@ void main() {
       expect(find.text(YourNormalCopy.ofSignals(4)), findsOneWidget);
       expect(find.text(YourNormalCopy.chipAllNormal), findsOneWidget);
       expect(find.text(YourNormalCopy.rangesCaption), findsOneWidget);
-      expect(find.text(YourNormalCopy.legendToday), findsOneWidget);
+      // The legend and the tab bar.
+      expect(find.text(YourNormalCopy.legendToday), findsNWidgets(2));
       for (final name in const ['HRV', 'Resting HR', 'Breath', 'Temp']) {
         expect(find.text(name), findsOneWidget);
       }

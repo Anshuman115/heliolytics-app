@@ -10,6 +10,7 @@ import 'package:heliolytics/core/widgets/strap_parts_card.dart';
 import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/strap_readiness.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/td_top_bar.dart';
 import 'package:heliolytics/core/widgets/components/td_verdict.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/readiness_components.dart';
@@ -33,7 +34,7 @@ void main() {
   ) async {
     await _pump(tester, TrendPeriod.day);
 
-    expect(find.text('Trends'), findsOneWidget);
+    expect(find.widgetWithText(TdTopBar, 'Trends'), findsOneWidget);
     expect(find.text('30 days'), findsOneWidget);
     expect(find.text('Recovery'), findsOneWidget);
     expect(find.text('Sleep'), findsOneWidget);

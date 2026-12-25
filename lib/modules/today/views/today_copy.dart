@@ -29,6 +29,7 @@ abstract final class TodayCopy {
   static const String onlyRecoveryShows = 'Only Recovery shows.';
   static const String showCards = 'Show cards';
   static const String add = 'Add';
+  static const String startWorkout = 'Start workout';
   static const String retryAction = 'Retry';
   static const String sync = 'Sync';
   static const String done = 'Done';

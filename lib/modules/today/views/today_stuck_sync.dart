@@ -25,13 +25,11 @@ class TodayStuckTopBar extends StatelessWidget {
     required this.controller,
     required this.state,
     this.onOpenStrap,
-    this.onStart,
   });
 
   final TodayController controller;
   final TodayPageState state;
   final VoidCallback? onOpenStrap;
-  final VoidCallback? onStart;
 
   @override
   Widget build(BuildContext context) =>
@@ -47,7 +45,6 @@ class TodayStuckTopBar extends StatelessWidget {
       statusIcon: visual.icon,
       statusIconColor: visual.color,
       onStatus: onOpenStrap,
-      onStart: onStart,
     );
   }
 }

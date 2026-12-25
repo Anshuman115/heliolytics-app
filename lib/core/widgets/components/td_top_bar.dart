@@ -75,11 +75,10 @@ class TdTopBar extends StatelessWidget {
   /// Overrides the status icon's colour alone; null follows the text.
   final Color? statusIconColor;
 
-  /// Draws the Today pill before the status; set only on another day.
+  /// Draws the Back to today pill before the status; set only on another day.
   final VoidCallback? onToday;
 
-  /// Draws the Start pill before the status. [TopBarKind.dayStart] always
-  /// draws it; the other kinds only with this set.
+  /// The tap of the [TopBarKind.dayStart] Start workout pill.
   final VoidCallback? onStart;
   final VoidCallback? onPlan;
   final VoidCallback? onEdit;
@@ -95,7 +94,7 @@ class TdTopBar extends StatelessWidget {
   static const double _iconSize = 16;
   static const double _dotSize = 8;
 
-  /// The most the text grows on a bar with a Start pill, so the title and the
+  /// The most the text grows on a bar with a long pill, so the title and the
   /// pills still share a 360 dp row.
   static const double _maxTextScale = 1.2;
 
@@ -113,7 +112,7 @@ class TdTopBar extends StatelessWidget {
         ],
       ),
     );
-    if (onStart == null) return bar;
+    if (onStart == null && onToday == null) return bar;
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: _maxTextScale,
       child: bar,
@@ -158,7 +157,6 @@ class TdTopBar extends StatelessWidget {
     return switch (kind) {
       TopBarKind.tab => _row([
         if (onToday != null) _todayPill(colors),
-        if (onStart != null) _startPill(colors),
         status,
       ], TdSize.sp10),
       TopBarKind.trends => _row([
@@ -199,11 +197,16 @@ class TdTopBar extends StatelessWidget {
           ),
       ], TdSize.sp6),
       TopBarKind.dayStart => _row([
-        _startPill(colors),
+        _pill(
+          colors,
+          label: 'Start workout',
+          fill: colors.ac,
+          color: colors.onac,
+          onTap: onStart,
+        ),
         status,
       ], TdSize.sp6),
       TopBarKind.eveningPlan => _row([
-        if (onStart != null) _startPill(colors),
         status,
         _pill(
           colors,
@@ -215,7 +218,6 @@ class TdTopBar extends StatelessWidget {
       ], TdSize.sp6),
       TopBarKind.todayEdit => _row([
         if (onToday != null) _todayPill(colors),
-        if (onStart != null) _startPill(colors),
         status,
         _pill(
           colors,
@@ -239,17 +241,9 @@ class TdTopBar extends StatelessWidget {
     };
   }
 
-  Widget _startPill(TdColors colors) => _pill(
-    colors,
-    label: 'Start',
-    fill: colors.ac,
-    color: colors.onac,
-    onTap: onStart,
-  );
-
   Widget _todayPill(TdColors colors) => _pill(
     colors,
-    label: 'Today',
+    label: 'Back to today',
     fill: colors.well,
     color: colors.ink,
     onTap: onToday,
