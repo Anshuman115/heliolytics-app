@@ -1,16 +1,10 @@
 import 'package:heliolytics/data/models/activity_route.dart';
-import 'package:heliolytics/data/models/backup_folder.dart';
-import 'package:heliolytics/data/models/backup_save_status.dart';
-import 'package:heliolytics/data/models/backup_schedule_status.dart';
-import 'package:heliolytics/data/models/backup_zip.dart';
 import 'package:heliolytics/data/models/battery_history.dart';
 import 'package:heliolytics/data/models/wear_segments.dart';
 import 'package:heliolytics/data/models/strap_battery_reminder.dart';
-import 'package:heliolytics/data/models/export_job.dart';
 import 'package:heliolytics/data/models/goals.dart';
 import 'package:heliolytics/data/models/habit_age_week.dart';
 import 'package:heliolytics/data/models/vo2_max_day.dart';
-import 'package:heliolytics/data/models/import_result.dart';
 import 'package:heliolytics/data/models/personal_best.dart';
 import 'package:heliolytics/data/models/steps.dart';
 import 'package:heliolytics/data/models/strap_firmware.dart';
@@ -48,22 +42,6 @@ final Map<String, FixtureModel> fixtureModels = {
     fromJson: StrapFirmware.fromJson,
     toJson: (model) => (model as StrapFirmware).toJson(),
   ),
-  'capabilities/backup-folder': (
-    fromJson: BackupFolder.fromJson,
-    toJson: (model) => (model as BackupFolder).toJson(),
-  ),
-  'capabilities/backup-schedule': (
-    fromJson: BackupScheduleStatus.fromJson,
-    toJson: (model) => (model as BackupScheduleStatus).toJson(),
-  ),
-  'capabilities/backup-zip': (
-    fromJson: BackupZip.fromJson,
-    toJson: (model) => (model as BackupZip).toJson(),
-  ),
-  'capabilities/backup-save': (
-    fromJson: BackupSaveStatus.fromJson,
-    toJson: (model) => (model as BackupSaveStatus).toJson(),
-  ),
   'live/steps': (
     fromJson: StepsDay.fromJson,
     toJson: (model) => (model as StepsDay).toJson(),
@@ -99,17 +77,5 @@ final Map<String, FixtureModel> fixtureModels = {
   'live/goals': (
     fromJson: Goals.fromJson,
     toJson: (model) => (model as Goals).toJson(),
-  ),
-  'routes/export-job': (
-    fromJson: ExportJob.fromJson,
-    toJson: (model) => (model as ExportJob).toJson(),
-  ),
-  'routes/export-job-cancelled': (
-    fromJson: ExportJob.fromJson,
-    toJson: (model) => (model as ExportJob).toJson(),
-  ),
-  'routes/import-result': (
-    fromJson: ImportResult.fromJson,
-    toJson: (model) => (model as ImportResult).toJson(),
   ),
 };

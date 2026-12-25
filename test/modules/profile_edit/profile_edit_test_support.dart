@@ -23,8 +23,7 @@ class MockProfileService extends Mock
 
 class MockUserProfileStorage extends Mock implements UserProfileStorage {}
 
-/// The values OpenPencil draws in this row, kept in the test fixture so the shared
-/// route fixture stays as the other screens read it.
+/// The values OpenPencil draws in this row.
 UserProfileDetails filledProfileDetails() => UserProfileDetails(
   name: 'Anshu Tripathy',
   birthDate: DateTime.utc(1991, 6, 14),

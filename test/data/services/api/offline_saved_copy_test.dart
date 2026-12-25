@@ -24,7 +24,6 @@ const _path = '/api/daily-metrics';
 const _route = '$_baseUrl$_path';
 const _day = '2026-06-01';
 const _dayRoute = '$_route?from=$_day&to=$_day';
-const _fixtureAsset = 'assets/fixtures/routes/daily-metrics.json';
 const _demoAsset = 'assets/fixtures/demo/daily-metrics.json';
 
 void main() {
@@ -144,41 +143,30 @@ void main() {
       expect(connectivity.savedCopyAt.value, isNull);
     });
 
-    test(
-      'a 404 still returns the fixture and keeps the last good copy',
-      () async {
-        _replyDay(adapter);
-        final service = _service(dio)
-          ..fixtures = FixtureStore(
-            bundle: MemoryAssetBundle({
-              _fixtureAsset: '{"days": [{"dayKey": "2026-06-02", "steps": 7}]}',
-            }),
-          );
-        await service.fetchDay(_day);
+    test('a 404 still throws and keeps the last good copy', () async {
+      _replyDay(adapter);
+      final service = _service(dio);
+      await service.fetchDay(_day);
 
-        adapter.onGet(_dayRoute, (server) {
-          server.reply(404, null);
-        });
-        final data = await service.getJsonObjectOrFixture(
+      adapter.onGet(_dayRoute, (server) {
+        server.reply(404, null);
+      });
+      final error = await _thrown(
+        () => service.getJsonObject(
           DailyMetricsService.path,
           query: {'from': _day, 'to': _day},
-          fixture: 'daily-metrics',
-        );
+        ),
+      );
 
-        expect(data, {
-          'days': [
-            {'dayKey': '2026-06-02', 'steps': 7},
-          ],
-        });
-        expect(connectivity.offline.value, isFalse);
+      expect((error as ApiException).type, ApiFailureType.notFound);
+      expect(connectivity.offline.value, isFalse);
 
-        _goOffline(dio);
-        final saved = await service.fetchDay(_day);
+      _goOffline(dio);
+      final saved = await service.fetchDay(_day);
 
-        expect(saved!.steps, 4321);
-        expect(connectivity.offline.value, isTrue);
-      },
-    );
+      expect(saved!.steps, 4321);
+      expect(connectivity.offline.value, isTrue);
+    });
 
     test('the same account still reads its saved copy offline', () async {
       _replyDay(adapter);

@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'fixture_models.dart';
 
-const _areas = ['routes', 'capabilities', 'live'];
+const _areas = ['capabilities', 'live'];
 
 const _emptySuffix = '.empty.json';
 
@@ -125,8 +125,7 @@ List<File> _contractFixtures() => [
     ..._jsonFiles(Directory('assets/fixtures/$area')).values,
 ];
 
-/// `routes/daily-metrics` for both `daily-metrics.json` and
-/// `daily-metrics.empty.json`.
+/// `live/steps` for both `steps.json` and `steps.empty.json`.
 String _modelKey(File file) {
   final name = file.uri.pathSegments.last;
   final base = name.endsWith(_emptySuffix)

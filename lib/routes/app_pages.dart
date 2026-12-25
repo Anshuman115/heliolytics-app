@@ -49,10 +49,6 @@ import 'package:heliolytics/modules/appearance/bindings/appearance_binding.dart'
 import 'package:heliolytics/modules/appearance/views/appearance_view.dart';
 import 'package:heliolytics/modules/hrv_detail/bindings/hrv_detail_binding.dart';
 import 'package:heliolytics/modules/hrv_detail/views/hrv_detail_view.dart';
-import 'package:heliolytics/modules/backup/bindings/backup_binding.dart';
-import 'package:heliolytics/modules/backup/views/backup_view.dart';
-import 'package:heliolytics/modules/data_export/bindings/data_export_binding.dart';
-import 'package:heliolytics/modules/data_export/views/data_export_view.dart';
 import 'package:heliolytics/modules/help/bindings/help_binding.dart';
 import 'package:heliolytics/modules/help/views/help_view.dart';
 import 'package:heliolytics/modules/updates/bindings/updates_binding.dart';
@@ -165,22 +161,11 @@ import 'package:heliolytics/modules/server/views/server_view.dart';
 import 'package:heliolytics/routes/middlewares/route_params_middleware.dart';
 import 'package:heliolytics/routes/middlewares/setup_gate_middleware.dart';
 import 'package:heliolytics/routes/app_routes.dart';
-import 'package:heliolytics/routes/release_hidden.dart';
 
 abstract final class AppPages {
   static const initial = Routes.home;
 
-  /// The routes the app registers: every page, less the ones [releaseHidden]
-  /// drops from a release build.
-  static final List<GetPage<void>> pages = visiblePages();
-
-  /// [_all] without the pages [releaseHidden] hides right now.
-  static List<GetPage<void>> visiblePages() => [
-    for (final page in _all)
-      if (!releaseHidden(page.name)) page,
-  ];
-
-  static final List<GetPage<void>> _all = [
+  static final List<GetPage<void>> pages = [
     _page(Routes.auth, () => const AuthKeyView(), binding: AuthKeyBinding()),
     _page(Routes.intro, () => const WelcomeView(), binding: SetupBinding()),
     _page(
@@ -545,12 +530,6 @@ abstract final class AppPages {
       Routes.appearance,
       () => const AppearanceView(),
       binding: AppearanceBinding(),
-    ),
-    _page(Routes.backup, () => const BackupView(), binding: BackupBinding()),
-    _page(
-      Routes.dataExport,
-      () => const DataExportView(),
-      binding: DataExportBinding(),
     ),
     _page(Routes.help, () => const HelpView(), binding: HelpBinding()),
     _page(Routes.updates, () => const UpdatesView(), binding: UpdatesBinding()),

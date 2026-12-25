@@ -13,7 +13,6 @@ import '../../../support/memory_asset_bundle.dart';
 import '../../../support/test_server.dart';
 
 const _demoAsset = 'assets/fixtures/demo/daily-metrics.json';
-const _routeAsset = 'assets/fixtures/routes/daily-metrics.json';
 
 void main() {
   group('resolveDemoTokens', () {
@@ -111,17 +110,6 @@ void main() {
         expect((result['activities'] as List).length, 1);
       },
     );
-
-    test('a route without demo data uses its route fixture', () async {
-      final service = _demoService({_routeAsset: '{"days": []}'});
-
-      final result = await service.getJsonObjectOrFixture(
-        '/api/daily-metrics',
-        fixture: 'daily-metrics',
-      );
-
-      expect(result, {'days': <dynamic>[]});
-    });
 
     test('a write answers 200 without reaching the server', () async {
       final service = _demoService({});
