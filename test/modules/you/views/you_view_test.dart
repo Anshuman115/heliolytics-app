@@ -72,7 +72,7 @@ void main() {
     final controller = await _pump(tester, YouFixture.loaded());
 
     expect(controller.pageState, YouPageState.bandForwarding);
-    expect(find.text('You'), findsOneWidget);
+    expect(find.widgetWithText(TdTopBar, 'You'), findsOneWidget);
     expect(find.text('Anshu'), findsOneWidget);
     expect(find.text('34 \u00b7 178 cm \u00b7 72 kg'), findsOneWidget);
     expect(find.text('78'), findsOneWidget);
