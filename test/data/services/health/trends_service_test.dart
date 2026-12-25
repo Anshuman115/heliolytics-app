@@ -638,7 +638,7 @@ void main() {
       expect(summary.sleep, isNotNull);
     });
 
-    test('buckets samples into half hours of the local day', () async {
+    test('buckets samples into half hours of the IST day', () async {
       final mocked = _mockDio();
       mocked.adapter.onGet(
         '$_baseUrl/api/daily-metrics?from=$_dayKey&to=$_dayKey',
@@ -649,9 +649,9 @@ void main() {
       _mockSleepDay(mocked, truncated: false);
       _mockSeries(mocked, _previousKey, const []);
       _mockSeries(mocked, _dayKey, [
-        _sample(_localIso(0, 10), 20),
-        _sample(_localIso(0, 40), 40),
-        _sample(_localIso(22, 40), 60),
+        _sample(_istIso(0, 10), 20),
+        _sample(_istIso(0, 40), 40),
+        _sample(_istIso(22, 40), 60),
       ]);
 
       final summary = await _service(mocked.dio).stressDay(_dayKey);
@@ -1406,9 +1406,14 @@ Map<String, dynamic> _sample(String at, num value) => {
   'value': value,
 };
 
-/// A UTC instant whose local wall-clock time is [hour]:[minute].
-String _localIso(int hour, int minute) =>
-    DateTime(2026, 11, 30, hour, minute).toUtc().toIso8601String();
+/// A UTC instant whose IST wall-clock time is [hour]:[minute].
+String _istIso(int hour, int minute) => DateTime.utc(
+  2026,
+  11,
+  30,
+  hour,
+  minute,
+).subtract(const Duration(hours: 5, minutes: 30)).toIso8601String();
 
 HealthSample _healthSample(String at, double value) => HealthSample(
   metric: HealthSeries.stress,
