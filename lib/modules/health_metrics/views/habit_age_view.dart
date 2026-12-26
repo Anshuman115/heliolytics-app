@@ -4,10 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/td_modal_layer.dart';
 import 'package:heliolytics/core/widgets/components/td_sheet_scope.dart';
 import 'package:heliolytics/core/widgets/td_screen.dart';
 import 'package:heliolytics/data/models/habit_age_week.dart';
 import 'package:heliolytics/modules/health_metrics/controllers/habit_age_controller.dart';
+import 'package:heliolytics/modules/health_metrics/views/habit_age_copy.dart';
 import 'package:heliolytics/modules/health_metrics/views/habit_age_info_sheet.dart';
 import 'package:heliolytics/modules/health_metrics/views/habit_age_parts.dart';
 import 'package:heliolytics/routes/app_routes.dart';
@@ -21,31 +23,32 @@ class HabitAgeView extends GetView<HabitAgeController> {
   Widget build(BuildContext context) {
     return Obx(() {
       final state = controller.pageState;
-      // The sheets sit outside TdScreen's Scaffold: the Material gives their text the theme's style instead of the debug underline.
       return TdSheetScope(
         open: controller.infoOpen.value,
         onClose: controller.closeInfo,
-        child: Material(
-          type: MaterialType.transparency,
-          child: Stack(
-            children: [
-              TdScreen(
-                top: Padding(
-                  padding: const EdgeInsets.only(top: TdSize.sp18),
-                  child: HabitAgeBackBar(onInfo: controller.openInfo),
-                ),
-                padding: const EdgeInsets.fromLTRB(
-                  TdSize.sp16,
-                  TdSize.sp10,
-                  TdSize.sp16,
-                  TdSize.sp16,
-                ),
-                child: _page(state),
+        child: Stack(
+          children: [
+            TdScreen(
+              top: Padding(
+                padding: const EdgeInsets.only(top: TdSize.sp18),
+                child: HabitAgeBackBar(onInfo: controller.openInfo),
               ),
-              if (controller.infoOpen.value)
-                HabitAgeInfoSheet(onClose: controller.closeInfo),
-            ],
-          ),
+              padding: const EdgeInsets.fromLTRB(
+                TdSize.sp16,
+                TdSize.sp10,
+                TdSize.sp16,
+                TdSize.sp16,
+              ),
+              child: _page(state),
+            ),
+            TdModalLayer(
+              label: HabitAgeCopy.title,
+              onDismiss: controller.closeInfo,
+              child: controller.infoOpen.value
+                  ? HabitAgeInfoSheet(onClose: controller.closeInfo)
+                  : null,
+            ),
+          ],
         ),
       );
     });

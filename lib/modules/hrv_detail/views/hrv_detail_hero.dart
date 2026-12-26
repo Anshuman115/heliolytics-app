@@ -6,6 +6,8 @@ import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/utils/formatters.dart';
 import 'package:heliolytics/core/widgets/components/td_card.dart';
+import 'package:heliolytics/core/widgets/components/td_large_text.dart';
+import 'package:heliolytics/core/widgets/components/td_tabular_figures.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/hrv_detail/controllers/hrv_detail_controller.dart';
 import 'package:heliolytics/modules/hrv_detail/views/hrv_detail_chart.dart';
@@ -21,10 +23,8 @@ class HrvHeroCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = controller.pageState;
-    final offline = state == HrvDetailPageState.offline;
-    final failed = state == HrvDetailPageState.failed;
     return Opacity(
-      opacity: offline ? 0.7 : (failed ? 0.8 : 1),
+      opacity: state == HrvDetailPageState.failed ? 0.8 : 1,
       child: TdCard(
         padding: const EdgeInsets.symmetric(
           horizontal: TdSize.sp20,
@@ -60,9 +60,11 @@ class HrvHeroCard extends StatelessWidget {
   Widget _row(BuildContext context, HrvDetailPageState state) {
     final colors = context.td;
     final loading = state == HrvDetailPageState.loading;
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.start,
+      spacing: TdSize.sp8,
+      runSpacing: TdSize.sp6,
       children: [
         Column(
           mainAxisSize: MainAxisSize.min,
@@ -71,8 +73,6 @@ class HrvHeroCard extends StatelessWidget {
           children: [
             Text(
               _caption(),
-              maxLines: 1,
-              softWrap: false,
               style: TextStyle(
                 fontFamily: TdFont.fontSans,
                 fontSize: TdSize.fsCaption,
@@ -80,6 +80,7 @@ class HrvHeroCard extends StatelessWidget {
                 color: colors.mut,
                 letterSpacing: TdSize.lsCaps,
                 height: 14 / TdSize.fsCaption,
+                fontFeatures: controller.scrubbing ? tdTabularFigures : null,
               ),
             ),
             if (loading)
@@ -94,6 +95,7 @@ class HrvHeroCard extends StatelessWidget {
               )
             else if (_value() case final value?)
               Row(
+                mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.end,
                 spacing: TdSize.sp6,
                 children: [
@@ -106,6 +108,9 @@ class HrvHeroCard extends StatelessWidget {
                       color: colors.ink,
                       letterSpacing: -2.4,
                       height: 0.95,
+                      fontFeatures: controller.scrubbing
+                          ? tdTabularFigures
+                          : null,
                     ),
                   ),
                   Padding(
@@ -156,7 +161,7 @@ class HrvHeroCard extends StatelessWidget {
       HrvDetailPageState.failed => (HrvDetailCopy.noData, null),
       HrvDetailPageState.noReading => (HrvDetailCopy.noReading, null),
       _ => switch (controller.band) {
-        HrvBand.normal => (HrvDetailCopy.normal, TdIcons.check),
+        HrvBand.normal => (HrvDetailCopy.inRange, TdIcons.check),
         HrvBand.above => (HrvDetailCopy.above, TdIcons.arrowUpRight),
         HrvBand.low => (HrvDetailCopy.low, TdIcons.arrowDownRight),
         null => (HrvDetailCopy.noReading, null),
@@ -190,7 +195,7 @@ class HrvHeroCard extends StatelessWidget {
     // OpenPencil draws the end-of-line chip on the quiet well, not on the accent.
     final filled = accent && !last;
     return Container(
-      height: 35,
+      constraints: const BoxConstraints(minHeight: 35),
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp8,
         horizontal: TdSize.sp13,
@@ -245,20 +250,59 @@ class HrvHeroCard extends StatelessWidget {
     // OpenPencil keeps the axis at every state, even before the night arrives.
     final from = controller.chartFrom;
     final to = controller.chartTo;
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        _axisText(
-          context,
-          from == null ? HrvDetailCopy.emDash : formatChartTime(from),
-          colors.mut,
-        ),
-        _axisText(
-          context,
-          to == null ? HrvDetailCopy.emDash : formatChartTime(to),
-          colors.mut,
-        ),
-      ],
+    final points = controller.chart;
+    final drawn = switch (controller.pageState) {
+      HrvDetailPageState.loaded || HrvDetailPageState.offline => true,
+      _ => false,
+    };
+    final low = controller.normalLow;
+    final high = controller.normalHigh;
+    // The line above reads its times and range out; these stay silent.
+    return ExcludeSemantics(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: TdSize.sp4,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              _axisText(
+                context,
+                from == null ? HrvDetailCopy.emDash : formatChartTime(from),
+                colors.mut,
+              ),
+              _axisText(
+                context,
+                to == null ? HrvDetailCopy.emDash : formatChartTime(to),
+                colors.mut,
+              ),
+            ],
+          ),
+          if (drawn && points.isNotEmpty)
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: TdSize.sp12,
+              runSpacing: TdSize.sp2,
+              children: [
+                if (HrvLineChart.extremesOf(points) case (
+                  final lowest,
+                  final highest,
+                ))
+                  _axisText(
+                    context,
+                    HrvDetailCopy.lowHigh(lowest, highest),
+                    colors.mut,
+                  ),
+                if (low != null && high != null && high > low)
+                  _axisText(
+                    context,
+                    HrvDetailCopy.usualBand(low, high),
+                    colors.mut,
+                  ),
+              ],
+            ),
+        ],
+      ),
     );
   }
 
@@ -284,44 +328,45 @@ class HrvBandTiles extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = controller.pageState;
-    final offline = state == HrvDetailPageState.offline;
-    final failed = state == HrvDetailPageState.failed;
     if (state == HrvDetailPageState.loading) return const _TilesSkeleton();
     final low = controller.normalLow;
     final high = controller.normalHigh;
     final average = controller.sevenNightAvg;
     final vs = controller.vsNormal;
-    return Opacity(
-      opacity: offline ? 0.7 : (failed ? 0.8 : 1),
-      child: Row(
-        spacing: TdSize.sp8,
-        children: [
-          Expanded(
-            child: _Tile(
-              label: HrvDetailCopy.yourNormal,
-              value: low == null || high == null
-                  ? HrvDetailCopy.dash
-                  : HrvDetailCopy.edges(low, high),
-            ),
-          ),
-          Expanded(
-            child: _Tile(
-              label: HrvDetailCopy.sevenNightAvg,
-              value: average == null
-                  ? HrvDetailCopy.dash
-                  : '${average.round()}',
-            ),
-          ),
-          Expanded(
-            child: _Tile(
-              label: HrvDetailCopy.vsNormal,
-              value: vs == null
-                  ? HrvDetailCopy.dash
-                  : HrvDetailCopy.signed(vs.round()),
-            ),
-          ),
-        ],
+    final tiles = [
+      _Tile(
+        label: HrvDetailCopy.usual,
+        value: low == null || high == null
+            ? HrvDetailCopy.dash
+            : HrvDetailCopy.edges(low, high),
       ),
+      _Tile(
+        label: HrvDetailCopy.sevenNightAvg,
+        value: average == null ? HrvDetailCopy.dash : '${average.round()}',
+      ),
+      _Tile(
+        label: HrvDetailCopy.vsUsual,
+        value: vs == null
+            ? HrvDetailCopy.dash
+            : HrvDetailCopy.signed(vs.round()),
+      ),
+    ];
+    return Opacity(
+      opacity: state == HrvDetailPageState.failed ? 0.8 : 1,
+      // A third of the row is too narrow for a word at a large text size.
+      child: tdStackedText(context)
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: TdSize.sp8,
+              children: tiles,
+            )
+          : IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: TdSize.sp8,
+                children: [for (final tile in tiles) Expanded(child: tile)],
+              ),
+            ),
     );
   }
 }
@@ -336,7 +381,7 @@ class _Tile extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     return Container(
-      height: 58,
+      constraints: const BoxConstraints(minHeight: 58),
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp9,
         horizontal: TdSize.sp10,
@@ -345,33 +390,37 @@ class _Tile extends StatelessWidget {
         color: colors.well,
         borderRadius: BorderRadius.circular(TdSize.rTile),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: TdSize.sp2,
-        children: [
-          Text(
-            label,
-            maxLines: 1,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsCaption,
-              fontWeight: TdWeight.fwRegular,
-              color: colors.mut,
-              height: 14 / TdSize.fsCaption,
+      child: MergeSemantics(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: TdSize.sp2,
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                fontFamily: TdFont.fontSans,
+                fontSize: TdSize.fsCaption,
+                fontWeight: TdWeight.fwRegular,
+                color: colors.mut,
+                height: 14 / TdSize.fsCaption,
+              ),
             ),
-          ),
-          Text(
-            value,
-            maxLines: 1,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsValue,
-              fontWeight: TdWeight.fwBold,
-              color: colors.ink,
-              height: 24 / TdSize.fsValue,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                value,
+                maxLines: 1,
+                style: TextStyle(
+                  fontFamily: TdFont.fontSans,
+                  fontSize: TdSize.fsValue,
+                  fontWeight: TdWeight.fwBold,
+                  color: colors.ink,
+                  height: 24 / TdSize.fsValue,
+                ),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

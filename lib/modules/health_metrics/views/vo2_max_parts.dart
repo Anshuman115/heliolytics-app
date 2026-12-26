@@ -465,137 +465,123 @@ class Vo2MaxSourcesSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        GestureDetector(
-          excludeFromSemantics: true,
-          behavior: HitTestBehavior.opaque,
-          onTap: controller.closeSourceSheet,
-          child: ColoredBox(color: context.td.ink.withValues(alpha: 0.45)),
-        ),
-        Align(
-          alignment: Alignment.bottomCenter,
-          child: SizedBox(height: _sheetHeight, child: _sheet(context)),
-        ),
-      ],
-    );
-  }
-
-  Widget _sheet(BuildContext context) {
     final td = context.td;
     return TdCard(
+      height: _sheetHeight + MediaQuery.paddingOf(context).bottom,
       padding: const EdgeInsets.fromLTRB(
         TdSize.sp20,
         TdSize.sp12,
         TdSize.sp20,
         TdSize.sp20,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: TdSize.sp10,
-        children: [
-          Center(
-            child: Container(
-              width: TdSize.sp40,
-              height: TdSize.sp4,
-              decoration: BoxDecoration(
-                color: td.line,
-                borderRadius: BorderRadius.circular(TdSize.rBar),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: TdSize.sp10,
+          children: [
+            Center(
+              child: Container(
+                width: TdSize.sp40,
+                height: TdSize.sp4,
+                decoration: BoxDecoration(
+                  color: td.line,
+                  borderRadius: BorderRadius.circular(TdSize.rBar),
+                ),
               ),
             ),
-          ),
-          Row(
-            spacing: TdSize.sp12,
-            children: [
-              Expanded(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
+            Row(
+              spacing: TdSize.sp12,
+              children: [
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      Vo2MaxCopy.sourcesTitle,
+                      style: TextStyle(
+                        fontFamily: TdFont.fontSans,
+                        fontSize: TdSize.fsNum30,
+                        fontWeight: TdWeight.fwBold,
+                        color: td.ink,
+                      ),
+                    ),
+                  ),
+                ),
+                TdTap(
+                  label: HealthMetricsCopy.close,
+                  onTap: controller.closeSourceSheet,
+                  child: Container(
+                    width: TdSize.sp32,
+                    height: TdSize.sp32,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: td.well,
+                      borderRadius: BorderRadius.circular(TdSize.rXl),
+                    ),
+                    child: Icon(TdIcons.x, size: TdSize.sp16, color: td.ink),
+                  ),
+                ),
+              ],
+            ),
+            Flexible(
+              child: ListView.builder(
+                shrinkWrap: true,
+                padding: EdgeInsets.zero,
+                itemCount: controller.sources.length,
+                itemBuilder: (context, index) => _sourceRow(
+                  context,
+                  controller.sources[index],
+                  first: index == 0,
+                ),
+              ),
+            ),
+            Row(
+              spacing: TdSize.sp6,
+              children: [
+                Icon(TdIcons.watch, size: TdSize.sp16, color: td.acx),
+                Expanded(
                   child: Text(
-                    Vo2MaxCopy.sourcesTitle,
+                    Vo2MaxCopy.workedOutByStrap,
                     style: TextStyle(
                       fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsNum30,
-                      fontWeight: TdWeight.fwBold,
-                      color: td.ink,
+                      fontSize: TdSize.fsLabel,
+                      fontWeight: TdWeight.fwRegular,
+                      color: td.mut,
                     ),
                   ),
                 ),
-              ),
-              TdTap(
-                label: HealthMetricsCopy.close,
-                onTap: controller.closeSourceSheet,
-                child: Container(
-                  width: TdSize.sp32,
-                  height: TdSize.sp32,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: td.well,
-                    borderRadius: BorderRadius.circular(TdSize.rXl),
-                  ),
-                  child: Icon(TdIcons.x, size: TdSize.sp16, color: td.ink),
-                ),
-              ),
-            ],
-          ),
-          Flexible(
-            child: ListView.builder(
-              shrinkWrap: true,
-              padding: EdgeInsets.zero,
-              itemCount: controller.sources.length,
-              itemBuilder: (context, index) => _sourceRow(
-                context,
-                controller.sources[index],
-                first: index == 0,
-              ),
+              ],
             ),
-          ),
-          Row(
-            spacing: TdSize.sp6,
-            children: [
-              Icon(TdIcons.watch, size: TdSize.sp16, color: td.acx),
-              Expanded(
-                child: Text(
-                  Vo2MaxCopy.workedOutByStrap,
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsLabel,
-                    fontWeight: TdWeight.fwRegular,
-                    color: td.mut,
-                  ),
+            TdTap(
+              onTap: controller.closeSourceSheet,
+              child: Container(
+                height: 48,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: td.ac,
+                  borderRadius: BorderRadius.circular(TdSize.rButton),
                 ),
-              ),
-            ],
-          ),
-          TdTap(
-            onTap: controller.closeSourceSheet,
-            child: Container(
-              height: 48,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: td.ac,
-                borderRadius: BorderRadius.circular(TdSize.rButton),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: TdSize.sp8,
-                children: [
-                  Icon(TdIcons.check, size: 18, color: td.onac),
-                  Text(
-                    Vo2MaxCopy.gotIt,
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsTitleSm,
-                      fontWeight: TdWeight.fwBold,
-                      color: td.onac,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: TdSize.sp8,
+                  children: [
+                    Icon(TdIcons.check, size: 18, color: td.onac),
+                    Text(
+                      Vo2MaxCopy.gotIt,
+                      style: TextStyle(
+                        fontFamily: TdFont.fontSans,
+                        fontSize: TdSize.fsTitleSm,
+                        fontWeight: TdWeight.fwBold,
+                        color: td.onac,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

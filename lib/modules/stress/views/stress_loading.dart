@@ -91,12 +91,14 @@ class StressLoading extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   for (final height in _bars)
-                    Container(
-                      width: _barWidth,
-                      height: height,
-                      decoration: BoxDecoration(
-                        color: colors.well,
-                        borderRadius: BorderRadius.circular(TdSize.rBarLg),
+                    Flexible(
+                      child: Container(
+                        width: _barWidth,
+                        height: height,
+                        decoration: BoxDecoration(
+                          color: colors.well,
+                          borderRadius: BorderRadius.circular(TdSize.rBarLg),
+                        ),
                       ),
                     ),
                 ],
@@ -126,12 +128,14 @@ class _DotRow extends StatelessWidget {
       spacing: TdSize.sp12,
       children: [
         for (var index = 0; index < 12; index++)
-          Container(
-            width: 12,
-            height: 12,
-            decoration: BoxDecoration(
-              color: colors.well,
-              shape: BoxShape.circle,
+          Flexible(
+            child: Container(
+              width: 12,
+              height: 12,
+              decoration: BoxDecoration(
+                color: colors.well,
+                shape: BoxShape.circle,
+              ),
             ),
           ),
       ],

@@ -95,7 +95,7 @@ abstract final class AllMetricsCopy {
     AllMetricId.heartRate || AllMetricId.restingHr => 'bpm',
     AllMetricId.hrv => 'ms',
     AllMetricId.spo2 => '%',
-    AllMetricId.skinTemp => '\u00b0',
+    AllMetricId.skinTemp => '\u00b0C',
     AllMetricId.breath => 'rpm',
     _ => '',
   };

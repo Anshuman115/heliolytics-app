@@ -7,7 +7,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/td_card.dart';
 import 'package:heliolytics/core/widgets/strap_parts_card.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/day_metric.dart';
@@ -157,13 +159,14 @@ void main() {
     return controller;
   }
 
-  RecoveryController put(DayMetric? Function() day) {
+  RecoveryController put(DayMetric? Function() day, {String today = _dayKey}) {
     when(() => service.fetchDay(any())).thenAnswer((_) async => day());
     final controller = RecoveryController(
       service,
       notes: notes,
       sync: sync,
       dayKey: _dayKey,
+      now: () => dayKeyToDate(today),
     );
     Get.put<RecoveryController>(controller);
     return controller;
@@ -187,11 +190,93 @@ void main() {
     expect(find.text('Skin temp'), findsOneWidget);
     expect(find.text('Resting HR'), findsOneWidget);
     expect(find.text('Breathing'), findsOneWidget);
-    expect(find.text('Sleep HRV 62 ms · RHR 66'), findsOneWidget);
-    expect(find.text('Baseline 71'), findsOneWidget);
+    expect(find.text('89/100'), findsOneWidget);
+    expect(find.text('Measured · HRV 62 ms · RHR 66 bpm'), findsOneWidget);
+    expect(find.text('Usual 71'), findsOneWidget);
     expect(find.text('Today 78'), findsOneWidget);
-    expect(find.text('26 nights scored.'), findsOneWidget);
-    expect(find.text('HRV low'), findsNothing);
+    expect(find.text('26 nights scored'), findsOneWidget);
+    expect(find.text('Held the score back'), findsNothing);
+  });
+
+  const usualMark = ValueKey('baseline-usual');
+  const scoreMark = ValueKey('baseline-score');
+
+  testWidgets('the score and its verdict are read as one item', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final controller = put(_day);
+    await controller.load();
+    await show(tester);
+
+    final verdict = controller.day.value!.verdict!.label;
+    expect(find.bySemanticsLabel('78\n$verdict'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('an older day names its date, not Today', (tester) async {
+    final controller = put(_day, today: '2026-12-26');
+    await controller.load();
+    await show(tester);
+
+    expect(find.text('Mon 30 Nov · 78'), findsOneWidget);
+    expect(find.textContaining('Today'), findsNothing);
+  });
+
+  testWidgets('an unknown night count is left out, not shown as 0', (
+    tester,
+  ) async {
+    final controller = put(() => _day(baseline: null));
+    await controller.load();
+    await show(tester);
+
+    expect(find.textContaining('nights'), findsNothing);
+    expect(find.text('No baseline yet'), findsOneWidget);
+    expect(find.text('Today 78'), findsOneWidget);
+    expect(find.byKey(const ValueKey('baseline-usual')), findsNothing);
+  });
+
+  for (final score in [0, 71, 100]) {
+    testWidgets('a score of $score stays inside the comparison track', (
+      tester,
+    ) async {
+      final controller = put(() => _day(readiness: score));
+      await controller.load();
+      await show(tester);
+
+      final card = tester.getRect(
+        find.ancestor(
+          of: find.text('30-DAY BASELINE'),
+          matching: find.byType(TdCard),
+        ),
+      );
+      final mark = tester.getRect(find.byKey(scoreMark));
+      final usual = tester.getRect(find.byKey(usualMark));
+      expect(mark.left, greaterThanOrEqualTo(card.left + 20));
+      expect(mark.right, lessThanOrEqualTo(card.right - 20));
+      expect(find.text('Today $score'), findsOneWidget);
+      expect(find.text('Usual 71'), findsOneWidget);
+      if (score == 71) {
+        expect(mark.center.dx, moreOrLessEquals(usual.center.dx));
+      }
+    });
+  }
+
+  testWidgets('a changed score of the same day fades, then settles', (
+    tester,
+  ) async {
+    final controller = put(_day);
+    await controller.load();
+    await show(tester);
+    expect(tester.hasRunningAnimations, isFalse);
+
+    controller.day.value = _day(readiness: 80);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 75));
+    expect(find.text('78'), findsOneWidget);
+    expect(find.text('80'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump();
+    expect(find.text('78'), findsNothing);
+    expect(tester.hasRunningAnimations, isFalse);
   });
 
   testWidgets('one part holding back draws its chip only', (tester) async {
@@ -207,8 +292,9 @@ void main() {
     await show(tester);
 
     expect(find.text('Rest'), findsOneWidget);
-    expect(find.text('HRV low'), findsOneWidget);
-    expect(find.text('RHR high'), findsNothing);
+    expect(find.text('Held the score back'), findsOneWidget);
+    expect(find.text('HRV score low'), findsOneWidget);
+    expect(find.text('Resting HR score low'), findsNothing);
     expect(find.text('somethingNew'), findsNothing);
   });
 
@@ -228,7 +314,9 @@ void main() {
     expect(find.text('48 ms'), findsOneWidget);
     expect(find.text('56 bpm'), findsOneWidget);
     expect(find.text('7h 12m'), findsOneWidget);
-    expect(find.text('Baseline 71'), findsOneWidget);
+    expect(find.text('Usual 71'), findsOneWidget);
+    expect(find.byKey(usualMark), findsOneWidget);
+    expect(find.byKey(scoreMark), findsNothing);
     expect(find.text('Sync again'), findsOneWidget);
     expect(find.byType(StrapPartsCard), findsNothing);
     expect(find.text('Push'), findsNothing);

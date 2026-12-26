@@ -88,7 +88,8 @@ void main() {
     expect(find.text('TODAY'), findsOneWidget);
     expect(find.text('52'), findsOneWidget);
     expect(find.text('47.4'), findsOneWidget);
-    expect(find.text('NOV 24 – NOV 30'), findsOneWidget);
+    expect(find.text('24 Nov'), findsOneWidget);
+    expect(find.text('30 Nov'), findsOneWidget);
     expect(find.text('DAYS'), findsOneWidget);
     expect(find.text('7'), findsOneWidget);
     expect(find.text('37'), findsOneWidget);
@@ -101,7 +102,8 @@ void main() {
 
     expect(find.text('AVERAGE · 30 DAYS'), findsOneWidget);
     expect(find.text('47.0'), findsOneWidget);
-    expect(find.text('NOV 1 – NOV 30'), findsOneWidget);
+    expect(find.text('1 Nov'), findsOneWidget);
+    expect(find.text('30 Nov'), findsOneWidget);
     expect(find.text('30'), findsOneWidget);
     expect(find.text('58'), findsOneWidget);
     expect(find.byType(LineChart), findsOneWidget);
@@ -112,7 +114,8 @@ void main() {
 
     expect(find.text('AVERAGE · 6 MONTHS'), findsOneWidget);
     expect(find.text('46.4'), findsOneWidget);
-    expect(find.text('JUN 4 – NOV 30'), findsOneWidget);
+    expect(find.text('4 Jun'), findsOneWidget);
+    expect(find.text('30 Nov'), findsOneWidget);
     expect(find.text('180'), findsOneWidget);
     expect(find.text('35'), findsOneWidget);
     expect(find.text('61'), findsOneWidget);
@@ -141,7 +144,8 @@ void main() {
 
     expect(find.text('AVERAGE · 7 DAYS'), findsOneWidget);
     expect(find.text('56.4'), findsOneWidget);
-    expect(find.text('NOV 24 – NOV 30'), findsOneWidget);
+    expect(find.text('24 Nov'), findsOneWidget);
+    expect(find.text('30 Nov'), findsOneWidget);
     expect(find.text('DAYS'), findsOneWidget);
     expect(find.text('52'), findsOneWidget);
     expect(find.text('61'), findsOneWidget);
@@ -153,7 +157,8 @@ void main() {
 
     expect(find.text('AVERAGE · 30 DAYS'), findsOneWidget);
     expect(find.text('56.2'), findsOneWidget);
-    expect(find.text('NOV 1 – NOV 30'), findsOneWidget);
+    expect(find.text('1 Nov'), findsOneWidget);
+    expect(find.text('30 Nov'), findsOneWidget);
     expect(find.text('30'), findsOneWidget);
     expect(find.byType(LineChart), findsOneWidget);
   });
@@ -163,7 +168,8 @@ void main() {
 
     expect(find.text('AVERAGE · 6 MONTHS'), findsOneWidget);
     expect(find.text('56.6'), findsOneWidget);
-    expect(find.text('JUN 4 – NOV 30'), findsOneWidget);
+    expect(find.text('4 Jun'), findsOneWidget);
+    expect(find.text('30 Nov'), findsOneWidget);
     expect(find.text('180'), findsOneWidget);
     expect(find.text('50'), findsOneWidget);
     expect(find.text('62'), findsOneWidget);
@@ -222,7 +228,8 @@ void main() {
 
     expect(find.text('AVERAGE · 7 DAYS'), findsOneWidget);
     expect(find.text('96.6'), findsOneWidget);
-    expect(find.text('NOV 24 – NOV 30'), findsOneWidget);
+    expect(find.text('24 Nov'), findsOneWidget);
+    expect(find.text('30 Nov'), findsOneWidget);
     expect(find.text('DAYS'), findsOneWidget);
     expect(find.text('Normal range shaded · 95–100%'), findsNothing);
   });
@@ -232,7 +239,8 @@ void main() {
 
     expect(find.text('AVERAGE · 30 DAYS'), findsOneWidget);
     expect(find.text('96.4'), findsOneWidget);
-    expect(find.text('NOV 1 – NOV 30'), findsOneWidget);
+    expect(find.text('1 Nov'), findsOneWidget);
+    expect(find.text('30 Nov'), findsOneWidget);
     expect(find.text('30'), findsOneWidget);
   });
 
@@ -241,7 +249,8 @@ void main() {
 
     expect(find.text('AVERAGE · 6 MONTHS'), findsOneWidget);
     expect(find.text('96.2'), findsOneWidget);
-    expect(find.text('JUN 4 – NOV 30'), findsOneWidget);
+    expect(find.text('4 Jun'), findsOneWidget);
+    expect(find.text('30 Nov'), findsOneWidget);
     expect(find.text('180'), findsOneWidget);
   });
 
@@ -255,7 +264,7 @@ void main() {
     expect(find.text('12.8'), findsOneWidget);
     expect(find.text('16.4'), findsOneWidget);
     expect(find.text('402'), findsOneWidget);
-    expect(find.text('br/min'), findsOneWidget);
+    expect(find.text('rpm'), findsOneWidget);
     expect(find.text('Normal range shaded · 12–16'), findsOneWidget);
     expect(find.byType(LineChart), findsOneWidget);
   });
@@ -266,7 +275,8 @@ void main() {
     expect(find.text('AVERAGE · 7 DAYS'), findsOneWidget);
     expect(find.text('14.6'), findsOneWidget);
     expect(find.text('14.2'), findsOneWidget);
-    expect(find.text('NOV 24 – NOV 30'), findsOneWidget);
+    expect(find.text('24 Nov'), findsOneWidget);
+    expect(find.text('30 Nov'), findsOneWidget);
     expect(find.text('DAYS'), findsOneWidget);
     expect(find.text('13.9'), findsOneWidget);
     expect(find.text('16.1'), findsOneWidget);
@@ -278,7 +288,8 @@ void main() {
 
     expect(find.text('AVERAGE · 30 DAYS'), findsOneWidget);
     expect(find.text('14.7'), findsOneWidget);
-    expect(find.text('NOV 1 – NOV 30'), findsOneWidget);
+    expect(find.text('1 Nov'), findsOneWidget);
+    expect(find.text('30 Nov'), findsOneWidget);
     expect(find.text('30'), findsOneWidget);
     expect(find.text('13.8'), findsOneWidget);
     expect(find.text('16.1'), findsOneWidget);
@@ -291,7 +302,8 @@ void main() {
 
     expect(find.text('AVERAGE · 6 MONTHS'), findsOneWidget);
     expect(find.text('14.8'), findsOneWidget);
-    expect(find.text('JUN 4 – NOV 30'), findsOneWidget);
+    expect(find.text('4 Jun'), findsOneWidget);
+    expect(find.text('30 Nov'), findsOneWidget);
     expect(find.text('180'), findsOneWidget);
     expect(find.text('12.8'), findsOneWidget);
     expect(find.text('16.4'), findsOneWidget);
@@ -335,7 +347,7 @@ void main() {
     expect(find.text('USUAL HIGH'), findsOneWidget);
     expect(find.text('32'), findsOneWidget);
     expect(find.text('46'), findsOneWidget);
-    expect(find.text('Usual band · 32-46 ms'), findsOneWidget);
+    expect(find.text('Usual band · 32–46 ms'), findsOneWidget);
     expect(find.byType(LineChart), findsOneWidget);
   });
 
@@ -369,7 +381,7 @@ void main() {
     expect(find.text('AVERAGE · 7 DAYS'), findsOneWidget);
     expect(find.text('39.9'), findsOneWidget);
     expect(find.text('7'), findsOneWidget);
-    expect(find.text('Usual band · 32-46 ms'), findsOneWidget);
+    expect(find.text('Usual band · 32–46 ms'), findsOneWidget);
     expect(find.byType(LineChart), findsOneWidget);
   });
 }

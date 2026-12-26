@@ -4,12 +4,17 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
+import 'package:heliolytics/core/theme/td_motion.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/chart_bounds.dart';
+import 'package:heliolytics/core/widgets/chart_summary.dart';
+import 'package:heliolytics/core/widgets/components/td_large_text.dart';
 import 'package:heliolytics/core/widgets/components/td_back_bar.dart';
 import 'package:heliolytics/core/widgets/components/td_card.dart';
 import 'package:heliolytics/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/core/widgets/components/td_pill.dart';
 import 'package:heliolytics/core/widgets/components/td_sheet_scope.dart';
+import 'package:heliolytics/core/widgets/components/td_skeleton.dart';
 import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/components/td_verdict.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
@@ -52,14 +57,20 @@ class RecoveryContributorsView extends GetView<RecoveryContributorsController> {
                 title: detail
                     ? RecoveryContributorsCopy.label(
                         controller.detailRow?.name ?? '',
+                        history: controller.isHistory,
                       )
                     : RecoveryContributorsCopy.title,
                 padding: EdgeInsets.zero,
               ),
               ...switch (state) {
                 RecoveryContributorsPageState.loading => const [
-                  _HeroSkeleton(),
-                  _ContributorsSkeleton(),
+                  TdLoading(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: TdSize.sp10,
+                      children: [_HeroSkeleton(), _ContributorsSkeleton()],
+                    ),
+                  ),
                 ],
                 RecoveryContributorsPageState.failed => [
                   HealthMetricsBanner(
@@ -87,14 +98,8 @@ class RecoveryContributorsView extends GetView<RecoveryContributorsController> {
                     actionLabel: RecoveryContributorsCopy.retry,
                     onRetry: controller.retry,
                   ),
-                  Opacity(
-                    opacity: HealthMetricsCopy.cachedFade,
-                    child: _HeroCard(controller: controller, note: note),
-                  ),
-                  Opacity(
-                    opacity: HealthMetricsCopy.cachedFade,
-                    child: _ContributorsCard(controller: controller),
-                  ),
+                  _HeroCard(controller: controller, note: note),
+                  _ContributorsCard(controller: controller),
                 ],
                 RecoveryContributorsPageState.oneDetail => [
                   _DetailHeroCard(controller: controller, note: note),
@@ -135,31 +140,39 @@ class _HeroCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp4,
         children: [
-          SizedBox(
-            height: 53,
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 53),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               spacing: TdSize.sp12,
               children: [
-                Text(
-                  controller.readiness?.toString() ??
-                      RecoveryContributorsCopy.dash,
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsNum56,
-                    fontWeight: TdWeight.fwBold,
-                    letterSpacing: -2,
-                    height: 0.95,
-                    color: td.ink,
+                Expanded(
+                  child: Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: TdSize.sp12,
+                    runSpacing: TdSize.sp6,
+                    children: [
+                      Text(
+                        controller.readiness?.toString() ??
+                            RecoveryContributorsCopy.dash,
+                        style: TextStyle(
+                          fontFamily: TdFont.fontSans,
+                          fontSize: TdSize.fsNum56,
+                          fontWeight: TdWeight.fwBold,
+                          letterSpacing: -2,
+                          height: 0.95,
+                          color: td.ink,
+                        ),
+                      ),
+                      if (verdict != null)
+                        TdPill(
+                          label: verdict.label,
+                          icon: TdVerdict.arrowFor(verdict),
+                          size: PillSize.action,
+                        ),
+                    ],
                   ),
                 ),
-                if (verdict != null)
-                  TdPill(
-                    label: verdict.label,
-                    icon: TdVerdict.arrowFor(verdict),
-                    size: PillSize.action,
-                  ),
-                const Spacer(),
                 Text(
                   RecoveryContributorsCopy.of(
                     controller.servedCount,
@@ -176,14 +189,7 @@ class _HeroCard extends StatelessWidget {
               ],
             ),
           ),
-          if (note != null)
-            SizedBox(
-              height: 30,
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: TdHandNote(note!),
-              ),
-            ),
+          if (note != null) _NoteRow(note!),
         ],
       ),
     );
@@ -233,10 +239,39 @@ class _ContributorsCard extends StatelessWidget {
         : row.isLearning
         ? RecoveryContributorsCopy.learning(row.n ?? 0, 7)
         : RecoveryContributorsCopy.noReading;
+    final name = Text(
+      RecoveryContributorsCopy.label(row.name, history: controller.isHistory),
+      style: TextStyle(
+        fontFamily: TdFont.fontSans,
+        fontSize: TdSize.fsBodyLg,
+        fontWeight: TdWeight.fwSemibold,
+        color: reading ? td.ink : td.mut,
+      ),
+    );
+    final value = reading
+        ? Text(
+            RecoveryContributorsCopy.value(row.name, row.value!),
+            style: TextStyle(
+              fontFamily: TdFont.fontSans,
+              fontSize: TdSize.fsBodyLg,
+              fontWeight: TdWeight.fwBold,
+              color: td.ink,
+            ),
+          )
+        : Container(
+            width: 44,
+            height: 8,
+            decoration: BoxDecoration(
+              color: td.dl,
+              borderRadius: BorderRadius.circular(TdSize.rXs),
+            ),
+          );
+    // Enlarged, the value drops under a name it no longer fits beside.
+    final large = tdLargeText(context);
     return TdTap(
       onTap: reading ? () => controller.openDetail(row.name) : null,
       child: Container(
-        height: 49,
+        constraints: const BoxConstraints(minHeight: 49),
         padding: const EdgeInsets.symmetric(vertical: TdSize.sp8),
         foregroundDecoration: first
             ? null
@@ -251,22 +286,20 @@ class _ContributorsCard extends StatelessWidget {
             Expanded(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    RecoveryContributorsCopy.label(row.name),
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsBodyLg,
-                      fontWeight: TdWeight.fwSemibold,
-                      color: reading ? td.ink : td.mut,
-                    ),
-                  ),
+                  if (large)
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: TdSize.sp12,
+                      children: [name, value],
+                    )
+                  else
+                    name,
                   if (caption != null)
                     Text(
                       caption,
-                      maxLines: 1,
                       style: TextStyle(
                         fontFamily: TdFont.fontSans,
                         fontSize: TdSize.fsCaption,
@@ -278,25 +311,7 @@ class _ContributorsCard extends StatelessWidget {
                 ],
               ),
             ),
-            if (reading)
-              Text(
-                RecoveryContributorsCopy.value(row.name, row.value!),
-                style: TextStyle(
-                  fontFamily: TdFont.fontSans,
-                  fontSize: TdSize.fsBodyLg,
-                  fontWeight: TdWeight.fwBold,
-                  color: td.ink,
-                ),
-              )
-            else
-              Container(
-                width: 44,
-                height: 8,
-                decoration: BoxDecoration(
-                  color: td.dl,
-                  borderRadius: BorderRadius.circular(TdSize.rXs),
-                ),
-              ),
+            if (!large) value,
             const SizedBox(width: 0),
             SizedBox(width: 12, child: _StateDot(row: row)),
           ],
@@ -364,6 +379,17 @@ class _DetailHeroCard extends StatelessWidget {
     final td = context.td;
     final row = controller.detailRow;
     final effect = RecoveryContributorsCopy.effect(row?.effect);
+    final pill = effect == null
+        ? null
+        : TdPill(
+            label: effect,
+            // An arrow only for the effect it is true of.
+            icon: row?.effect == ContributorEffect.helping
+                ? TdIcons.arrowUpRight
+                : null,
+            size: PillSize.action,
+          );
+    final stacked = tdLargeText(context);
     final reading = row?.value == null
         ? null
         : RecoveryContributorsCopy.reading(row!.name, row.value!);
@@ -378,11 +404,14 @@ class _DetailHeroCard extends StatelessWidget {
         spacing: TdSize.sp6,
         children: [
           _CaptionRow(
-            caption: RecoveryContributorsCopy.detailCaption(row?.name ?? ''),
+            caption: RecoveryContributorsCopy.detailCaption(
+              row?.name ?? '',
+              history: controller.isHistory,
+            ),
             value: RecoveryContributorsCopy.dayLabel(controller.dayKey.value),
           ),
-          SizedBox(
-            height: 91,
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 91),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               crossAxisAlignment: CrossAxisAlignment.end,
@@ -426,26 +455,17 @@ class _DetailHeroCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (effect != null)
+                if (pill != null && !stacked)
                   Padding(
                     padding: const EdgeInsets.only(left: TdSize.sp8),
-                    child: TdPill(
-                      label: effect,
-                      icon: TdIcons.arrowUpRight,
-                      size: PillSize.action,
-                    ),
+                    child: pill,
                   ),
               ],
             ),
           ),
-          if (note != null)
-            SizedBox(
-              height: 30,
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: TdHandNote(note!),
-              ),
-            ),
+          if (pill != null && stacked)
+            Align(alignment: Alignment.centerLeft, child: pill),
+          if (note != null) _NoteRow(note!),
         ],
       ),
     );
@@ -462,6 +482,9 @@ class _WeekCard extends StatelessWidget {
     final td = context.td;
     final low = controller.detailLow;
     final high = controller.detailHigh;
+    final row = controller.detailRow;
+    final name = row?.name ?? '';
+    final values = row?.series7 ?? const <double?>[];
     return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp18,
@@ -475,35 +498,47 @@ class _WeekCard extends StatelessWidget {
           _CaptionRow(
             caption: RecoveryContributorsCopy.weekCaption,
             value: low != null && high != null
-                ? RecoveryContributorsCopy.normalBand(low, high)
+                ? RecoveryContributorsCopy.usualBand(name, low, high)
                 : null,
           ),
-          SizedBox(
-            height: 110,
-            child: _WeekPlot(
-              values: controller.detailRow?.series7 ?? const [],
-              low: low,
-              high: high,
-              aroundZero: controller.detailIsDeviation,
+          ChartSummary(
+            label: RecoveryContributorsCopy.weekSummary(
+              name,
+              values,
+              history: controller.isHistory,
             ),
-          ),
-          SizedBox(
-            height: 14,
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: TdSize.sp8,
               children: [
-                for (final weekday in controller.detailWeekdays)
-                  Expanded(
-                    child: Text(
-                      RecoveryContributorsCopy.weekday(weekday),
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontFamily: TdFont.fontSans,
-                        fontSize: TdSize.fsCaption,
-                        fontWeight: TdWeight.fwRegular,
-                        color: td.mut,
-                      ),
-                    ),
+                SizedBox(
+                  height: _WeekPlot.height,
+                  child: _WeekPlot(
+                    // Another contributor or day starts still.
+                    key: ValueKey((name, controller.dayKey.value)),
+                    values: values,
+                    low: low,
+                    high: high,
+                    aroundZero: controller.detailIsDeviation,
                   ),
+                ),
+                Row(
+                  children: [
+                    for (final weekday in controller.detailWeekdays)
+                      Expanded(
+                        child: Text(
+                          RecoveryContributorsCopy.weekday(weekday),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontFamily: TdFont.fontSans,
+                            fontSize: TdSize.fsCaption,
+                            fontWeight: TdWeight.fwRegular,
+                            color: td.mut,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ],
             ),
           ),
@@ -513,13 +548,25 @@ class _WeekCard extends StatelessWidget {
   }
 }
 
+/// One bar per night over the usual band, each centred in its share of the
+/// width, as its weekday below is.
 class _WeekPlot extends StatelessWidget {
   const _WeekPlot({
+    super.key,
     required this.values,
     this.low,
     this.high,
     this.aroundZero = false,
   });
+
+  static const double height = 110;
+  static const double _barWidth = 24;
+
+  /// A measured zero, and the least height of any other value above it.
+  static const double _zeroBar = 4;
+  static const double _minBar = 6;
+  static const double _minBand = 8;
+  static const Duration _moveTime = Duration(milliseconds: 180);
 
   final List<double?> values;
   final double? low;
@@ -532,130 +579,98 @@ class _WeekPlot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    if (aroundZero) {
-      return _DeviationPlot(values: values, low: low, high: high);
-    }
-    final numbers = [
-      for (final value in values)
-        if (value != null) value,
-      if (low != null) low!,
-      if (high != null) high!,
-    ];
-    final min = numbers.isEmpty ? 0.0 : numbers.reduce((a, b) => a < b ? a : b);
-    final max = numbers.isEmpty ? 1.0 : numbers.reduce((a, b) => a > b ? a : b);
-    final span = max == min ? 1.0 : max - min;
-    double y(double value) {
-      if (low != null && high != null && high! > low!) {
-        final scale = 33 / (high! - low!);
-        return 66 - (value - low!) * scale;
-      }
-      return 110 - (value - min) / span * 110;
-    }
-
-    return Stack(
-      children: [
-        if (low != null && high != null)
-          Positioned(
-            left: 0,
-            right: 0,
-            top: y(high!),
-            height: (y(low!) - y(high!)).clamp(8.0, 110.0),
-            child: Container(
-              decoration: BoxDecoration(
-                color: td.well,
-                borderRadius: BorderRadius.circular(TdSize.rMd),
-              ),
-            ),
-          ),
-        for (var index = 0; index < values.length; index++)
-          if (values[index] != null)
-            Positioned(
-              left: index * 41 + 9,
-              bottom: 0,
-              width: 24,
-              height: (110 - y(values[index]!)).clamp(4.0, 110.0),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: index == values.length - 1 ? td.ac : td.df,
-                  borderRadius: BorderRadius.circular(TdSize.rSm),
+    final (bottom, top) = _domain();
+    double y(double value) => (top - value) / (top - bottom) * height;
+    final base = aroundZero ? y(0) : height;
+    final bandLow = low;
+    final bandHigh = high;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final slot = constraints.maxWidth / values.length;
+        return Stack(
+          children: [
+            if (bandLow != null && bandHigh != null)
+              Positioned(
+                left: 0,
+                right: 0,
+                top: y(bandHigh),
+                height: (y(bandLow) - y(bandHigh)).clamp(_minBand, height),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: td.well,
+                    borderRadius: BorderRadius.circular(TdSize.rMd),
+                  ),
                 ),
               ),
-            ),
-      ],
-    );
-  }
-}
-
-/// The week plot for a deviation: the usual band and the nights around a zero
-/// line, a positive night above it and a negative night below it.
-class _DeviationPlot extends StatelessWidget {
-  const _DeviationPlot({required this.values, this.low, this.high});
-
-  static const double _height = 110;
-  static const double _minBar = 4;
-
-  final List<double?> values;
-  final double? low;
-  final double? high;
-
-  @override
-  Widget build(BuildContext context) {
-    final td = context.td;
-    final numbers = [
-      0.0,
-      for (final value in values)
-        if (value != null) value,
-      if (low != null) low!,
-      if (high != null) high!,
-    ];
-    final min = numbers.reduce((a, b) => a < b ? a : b);
-    final max = numbers.reduce((a, b) => a > b ? a : b);
-    final span = max == min ? 1.0 : max - min;
-    double y(double value) => (max - value) / span * _height;
-    final zero = y(0);
-    return Stack(
-      children: [
-        if (low != null && high != null)
-          Positioned(
-            left: 0,
-            right: 0,
-            top: y(high!),
-            height: (y(low!) - y(high!)).clamp(8.0, _height),
-            child: Container(
-              decoration: BoxDecoration(
-                color: td.well,
-                borderRadius: BorderRadius.circular(TdSize.rMd),
+            if (aroundZero)
+              Positioned(
+                left: 0,
+                right: 0,
+                top: base,
+                height: 1,
+                child: ColoredBox(color: td.line),
               ),
-            ),
-          ),
-        Positioned(
-          left: 0,
-          right: 0,
-          top: zero,
-          height: 1,
-          child: ColoredBox(color: td.line),
-        ),
-        for (var index = 0; index < values.length; index++)
-          if (values[index] != null)
-            _bar(td, index, values[index]!, zero, y(values[index]!)),
-      ],
+            for (final (index, value) in values.indexed)
+              if (value != null)
+                _bar(context, index, value, slot, base, y(value)),
+          ],
+        );
+      },
     );
   }
 
-  Widget _bar(TdColors td, int index, double value, double zero, double top) {
-    final negative = value < 0;
-    final length = (top - zero).abs().clamp(_minBar, _height);
-    return Positioned(
-      left: index * 41 + 9,
-      top: negative ? zero : zero - length,
-      width: 24,
+  Widget _bar(
+    BuildContext context,
+    int index,
+    double value,
+    double slot,
+    double base,
+    double end,
+  ) {
+    final td = context.td;
+    final length = (end - base).abs().clamp(
+      value == 0 ? _zeroBar : _minBar,
+      height,
+    );
+    return AnimatedPositioned(
+      key: ValueKey(index),
+      duration: tdMotion(context, _moveTime),
+      curve: Curves.easeOut,
+      left: slot * index + (slot - _barWidth) / 2,
+      top: aroundZero && value < 0 ? base : base - length,
+      width: _barWidth,
       height: length,
-      child: Container(
+      child: DecoratedBox(
         decoration: BoxDecoration(
           color: index == values.length - 1 ? td.ac : td.df,
           borderRadius: BorderRadius.circular(TdSize.rSm),
         ),
       ),
+    );
+  }
+
+  /// The values from the plot's bottom to its top. A deviation spans zero;
+  /// with a usual band the band keeps the middle third until a night outside
+  /// the frame widens it.
+  (double, double) _domain() {
+    final measured = values.nonNulls;
+    if (aroundZero) {
+      var bottom = 0.0;
+      var top = 0.0;
+      for (final value in [...measured, ?low, ?high]) {
+        if (value < bottom) bottom = value;
+        if (value > top) top = value;
+      }
+      return top == bottom ? (0, 1) : (bottom, top);
+    }
+    final (from, to) = (low, high);
+    final span = from != null && to != null && to > from ? to - from : null;
+    return chartLineBounds(
+      measured,
+      bandLow: from,
+      bandHigh: to,
+      minY: span == null ? null : from! - span * 4 / 3,
+      maxY: span == null ? null : to! + span,
     );
   }
 }
@@ -676,6 +691,7 @@ class _RelatedCard extends StatelessWidget {
     ];
     if (rows.isEmpty) return const SizedBox.shrink();
     final td = context.td;
+    final stacked = tdStackedText(context);
     return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp4,
@@ -690,7 +706,7 @@ class _RelatedCard extends StatelessWidget {
                   ? controller.openSleep
                   : controller.openRestingHr,
               child: Container(
-                height: 44,
+                constraints: const BoxConstraints(minHeight: TdTap.minReach),
                 padding: const EdgeInsets.symmetric(vertical: TdSize.sp12),
                 decoration: index == 0
                     ? null
@@ -701,30 +717,26 @@ class _RelatedCard extends StatelessWidget {
                   spacing: TdSize.sp12,
                   children: [
                     Icon(_icon(rows[index].name), size: 20, color: td.acx),
-                    Text(
-                      RecoveryContributorsCopy.relatedLabel(rows[index].name),
-                      style: TextStyle(
-                        fontFamily: TdFont.fontSans,
-                        fontSize: TdSize.fsBodyLg,
-                        fontWeight: TdWeight.fwMedium,
-                        color: td.ink,
-                      ),
-                    ),
-                    const Spacer(),
-                    Text(
-                      _value(rows[index]) == null
-                          ? RecoveryContributorsCopy.dash
-                          : RecoveryContributorsCopy.relatedValue(
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            RecoveryContributorsCopy.relatedLabel(
                               rows[index].name,
-                              _value(rows[index])!,
                             ),
-                      style: TextStyle(
-                        fontFamily: TdFont.fontSans,
-                        fontSize: TdSize.fsBody,
-                        fontWeight: TdWeight.fwRegular,
-                        color: td.mut,
+                            style: TextStyle(
+                              fontFamily: TdFont.fontSans,
+                              fontSize: TdSize.fsBodyLg,
+                              fontWeight: TdWeight.fwMedium,
+                              color: td.ink,
+                            ),
+                          ),
+                          if (stacked) _reading(td, rows[index]),
+                        ],
                       ),
                     ),
+                    if (!stacked) _reading(td, rows[index]),
                     Icon(
                       TdIcons.chevronRight,
                       size: TdSize.sp16,
@@ -735,6 +747,21 @@ class _RelatedCard extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+
+  Widget _reading(TdColors td, ContributorRow row) {
+    final value = _value(row);
+    return Text(
+      value == null
+          ? RecoveryContributorsCopy.dash
+          : RecoveryContributorsCopy.relatedValue(row.name, value),
+      style: TextStyle(
+        fontFamily: TdFont.fontSans,
+        fontSize: TdSize.fsBody,
+        fontWeight: TdWeight.fwRegular,
+        color: td.mut,
       ),
     );
   }
@@ -758,15 +785,15 @@ class _CaptionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return SizedBox(
-      height: 15,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        crossAxisAlignment: CrossAxisAlignment.center,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 15),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: TdSize.sp8,
         children: [
           Text(
             caption,
-            maxLines: 1,
             style: TextStyle(
               fontFamily: TdFont.fontSans,
               fontSize: TdSize.fsCaption,
@@ -778,7 +805,6 @@ class _CaptionRow extends StatelessWidget {
           if (value != null)
             Text(
               value!,
-              maxLines: 1,
               style: TextStyle(
                 fontFamily: TdFont.fontSans,
                 fontSize: TdSize.fsSm,
@@ -799,9 +825,13 @@ class _NoteRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 30,
-      child: Align(alignment: Alignment.centerRight, child: TdHandNote(note)),
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 30),
+      child: Align(
+        alignment: Alignment.centerRight,
+        heightFactor: 1,
+        child: TdHandNote(note),
+      ),
     );
   }
 }

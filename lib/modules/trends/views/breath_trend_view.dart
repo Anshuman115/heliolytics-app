@@ -1,16 +1,14 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
-import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_hand_note.dart';
-import 'package:heliolytics/data/models/trend_metric_summaries.dart';
 import 'package:heliolytics/data/models/trend_summaries.dart';
 import 'package:heliolytics/modules/trends/controllers/trends_controller.dart';
 import 'package:heliolytics/modules/trends/views/trends_copy.dart';
 import 'package:heliolytics/modules/trends/views/trend_metric_parts.dart';
+import 'package:heliolytics/modules/trends/views/trend_plots.dart';
 
 /// The normal range the Breath frame shades, read from its caption.
 const double _breathBandLow = 12;
@@ -53,7 +51,7 @@ class BreathTrendView extends StatelessWidget {
         TrendHero(
           caption: '${TrendsCopy.dayName(controller)} · AVERAGE',
           value: controller.breathDayValueText,
-          unit: 'br/min',
+          unit: 'rpm',
         ),
         TrendStats(
           tiles: [
@@ -64,14 +62,17 @@ class BreathTrendView extends StatelessWidget {
           ],
         ),
         TrendChartCard(
-          chart: TrendLineChart(
+          chart: TrendDayLine(
+            metric: TrendsCopy.metricLabel(TrendsMetric.breath),
+            unit: 'rpm',
             points: day?.chart ?? const [],
+            height: 150,
+            format: trendOneDecimal,
             bandLow: _breathBandLow,
             bandHigh: _breathBandHigh,
             minY: _breathMinY,
             maxY: _breathMaxY,
           ),
-          chartHeight: 150,
           caption: 'Normal range shaded · 12–16',
         ),
         if (note != null) TdHandNote(note, size: TdHandNoteSize.h3),
@@ -90,25 +91,27 @@ class BreathTrendView extends StatelessWidget {
           caption: _averageCaption(controller.period.value),
           todayValue: controller.isToday ? _decimal(trend?.today) : null,
           value: _decimal(trend?.average),
-          unit: 'br/min',
+          unit: 'rpm',
         ),
         if (note == null)
           const SizedBox(height: _noteSpace)
         else
           TdHandNote(note, size: TdHandNoteSize.h3),
         TrendChartCard(
-          chart: TrendLineChart(
-            points: _rangePoints(trend?.points ?? const []),
+          chart: TrendRangeLine(
+            metric: TrendsCopy.metricLabel(TrendsMetric.breath),
+            unit: 'rpm',
+            points: trend?.points ?? const [],
+            fromDayKey: trend?.fromDayKey,
+            toDayKey: trend?.toDayKey,
+            height: controller.period.value == TrendPeriod.month ? 126 : 130,
+            format: trendOneDecimal,
             bandLow: _breathBandLow,
             bandHigh: _breathBandHigh,
+            bandName: TrendsCopy.normal,
             minY: _breathMinY,
             maxY: _breathMaxY,
           ),
-          chartHeight: controller.period.value == TrendPeriod.month ? 126 : 130,
-          gap: TdSize.sp10,
-          periodLabel: trend == null
-              ? ''
-              : _rangeLabel(trend.fromDayKey, trend.toDayKey),
         ),
         TrendStats(
           tiles: [
@@ -121,11 +124,6 @@ class BreathTrendView extends StatelessWidget {
     );
   }
 
-  List<TrendChartPoint> _rangePoints(List<TrendPoint> points) => [
-    for (var index = 0; index < points.length; index++)
-      TrendChartPoint(x: index.toDouble(), value: points[index].value),
-  ];
-
   String _averageCaption(TrendPeriod period) => switch (period) {
     TrendPeriod.day => '',
     TrendPeriod.week => 'AVERAGE · 7 DAYS',
@@ -133,13 +131,6 @@ class BreathTrendView extends StatelessWidget {
     TrendPeriod.sixMonths => 'AVERAGE · 6 MONTHS',
     TrendPeriod.year => 'AVERAGE · 6 MONTHS',
   };
-
-  String _rangeLabel(String fromDayKey, String toDayKey) {
-    final format = DateFormat('MMM d');
-    final from = format.format(dayKeyToDate(fromDayKey)).toUpperCase();
-    final to = format.format(dayKeyToDate(toDayKey)).toUpperCase();
-    return '$from – $to';
-  }
 
   String _decimal(double? value) =>
       value == null ? '—' : value.toStringAsFixed(1);

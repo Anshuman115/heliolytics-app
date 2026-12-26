@@ -5,7 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/core/ist_time.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/utils/day_clocks.dart';
 import 'package:heliolytics/core/utils/formatters.dart';
+import 'package:heliolytics/core/widgets/chart_bounds.dart';
+import 'package:heliolytics/core/widgets/chart_clocks.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/hr_detail.dart';
@@ -39,7 +42,7 @@ class BodyMinuteCard extends StatelessWidget {
         tail: BodyCopy.noMinuteBeats,
       ),
       BodyPageState.noData => const _MinuteEmpty(
-        lead: BodyCopy.noHeartRateToday,
+        lead: BodyCopy.noHeartRate,
         body: BodyCopy.strapRecordedNothing,
         tail: null,
       ),
@@ -58,16 +61,30 @@ class _Day extends StatelessWidget {
   final BodyController controller;
   final BodyPageState state;
 
+  static const double _minute = 1 / Duration.minutesPerDay;
+
+  /// Minute readings join; a missed minute leaves the line open.
+  static const double _maxStep = 1.5 * _minute;
+
   @override
   Widget build(BuildContext context) {
-    final colors = context.td;
     final samples = controller.minuteSamples;
+    final values = [for (final sample in samples) sample.bpm];
+    // The axis below spans the whole day, so a sample sits at its time.
+    final positions = [
+      for (final sample in samples) dayFraction(sample.sampledAt),
+    ];
+    final clocks = dayClocks(controller.dayKey);
+    String readingAt(int index) => BodyCopy.readingAt(
+      values[index],
+      formatChartTime(samples[index].sampledAt),
+    );
     return _Card(
       children: [
         const _Caption(BodyCopy.minuteHeartRate),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: CrossAxisAlignment.center,
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          spacing: TdSize.sp8,
           children: [
             _Stat(label: BodyCopy.avg, value: controller.minuteAvg),
             _Stat(label: BodyCopy.min, value: controller.minuteMin),
@@ -76,33 +93,44 @@ class _Day extends StatelessWidget {
           ],
         ),
         BodyHrChart(
-          values: [for (final sample in samples) sample.bpm],
-          // The axis below spans the whole day, so a sample sits at its time.
-          positions: [for (final sample in samples) dayFraction(sample.sampledAt)],
+          values: values,
+          positions: positions,
+          maxStep: _maxStep,
           height: BodyMinuteCard.dayChartHeight(state),
+          summary: BodyCopy.chartSummary(
+            from: formatChartTime(clocks.first),
+            to: formatChartTime(clocks.last),
+            low: controller.minuteMin ?? _extreme(values, highest: false),
+            high: controller.minuteMax ?? _extreme(values, highest: true),
+            gaps: _gaps(positions, _maxStep),
+          ),
           onTapIndex: samples.isEmpty
               ? null
               : (index) => controller.openDetailAt(samples[index].sampledAt),
+          readingAt: readingAt,
+          // One step covers the ten minutes a tap opens.
+          stepBy: BodyController.windowLength.inMinutes * _minute,
         ),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            for (final label in BodyCopy.hourAxis)
-              Text(
-                label,
-                style: TextStyle(
-                  fontFamily: TdFont.fontSans,
-                  fontSize: TdSize.fsTiny,
-                  fontWeight: TdWeight.fwRegular,
-                  color: colors.dim,
-                  height: 11 / TdSize.fsTiny,
-                ),
-              ),
-          ],
-        ),
+        ExcludeSemantics(child: ChartClocks(times: clocks)),
       ],
     );
   }
+}
+
+int? _extreme(List<int> values, {required bool highest}) {
+  if (values.isEmpty) return null;
+  return values.reduce((a, b) => (b > a) == highest ? b : a);
+}
+
+/// The breaks between measured runs.
+int _gaps(List<double> positions, double maxStep) {
+  if (positions.isEmpty) return 0;
+  return chartRuns(
+        positions.length,
+        x: (index) => positions[index],
+        maxStep: maxStep,
+      ).length -
+      1;
 }
 
 class _Detail extends StatelessWidget {
@@ -110,20 +138,37 @@ class _Detail extends StatelessWidget {
 
   final BodyController controller;
 
+  /// The longest silence the timed line still joins.
+  static const Duration _maxGap = Duration(seconds: 90);
+
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
     final window = controller.detailWindow;
     if (window == null) return _NoSecondBySecond(controller: controller);
-    final points = window.points;
-    final values = [for (final point in points) point.bpm];
+    final values = [for (final point in window.points) point.bpm];
     final maxBpm = window.maxBpm ?? _extreme(values, highest: true);
     final minBpm = window.minBpm ?? _extreme(values, highest: false);
+    final span = window.to.difference(window.from).inMicroseconds;
+    final positions = span <= 0
+        ? null
+        : [
+            for (final point in window.points)
+              (point.sampledAt.difference(window.from).inMicroseconds / span).clamp(
+                0.0,
+                1.0,
+              ),
+          ];
+    final maxStep = span <= 0
+        ? double.infinity
+        : _maxGap.inMicroseconds / span;
     return _Card(
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: CrossAxisAlignment.center,
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: TdSize.sp8,
+          runSpacing: TdSize.sp4,
           children: [
             const _Caption(BodyCopy.everySecond),
             _BackToDayPill(onTap: controller.closeDetail),
@@ -141,34 +186,22 @@ class _Detail extends StatelessWidget {
         ),
         BodyHrChart(
           values: values,
+          positions: positions,
+          maxStep: maxStep,
           height: 128,
-          labels: true,
+          summary: BodyCopy.chartSummary(
+            from: formatChartTime(window.from),
+            to: formatChartTime(window.to),
+            low: minBpm,
+            high: maxBpm,
+            gaps: positions == null ? 0 : _gaps(positions, maxStep),
+          ),
           maxLabel: maxBpm == null ? null : '$maxBpm ${BodyCopy.bpm}',
           minLabel: minBpm?.toString(),
         ),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            for (final at in _axis(window))
-              Text(
-                formatChartTime(at),
-                style: TextStyle(
-                  fontFamily: TdFont.fontSans,
-                  fontSize: TdSize.fsTiny,
-                  fontWeight: TdWeight.fwRegular,
-                  color: colors.dim,
-                  height: 11 / TdSize.fsTiny,
-                ),
-              ),
-          ],
-        ),
+        ExcludeSemantics(child: ChartClocks(times: _axis(window))),
       ],
     );
-  }
-
-  static int? _extreme(List<int> values, {required bool highest}) {
-    if (values.isEmpty) return null;
-    return values.fold<int>(values.first, (a, b) => highest ? (b > a ? b : a) : (b < a ? b : a));
   }
 
   /// Six labels across the window, first to last.
@@ -194,9 +227,11 @@ class _NoSecondBySecond extends StatelessWidget {
     final window = loading || failed ? null : controller.detailWindow;
     return _Card(
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: CrossAxisAlignment.center,
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: TdSize.sp8,
+          runSpacing: TdSize.sp4,
           children: [
             const _Caption(BodyCopy.everySecond),
             _BackToDayPill(onTap: controller.closeDetail),
@@ -313,13 +348,15 @@ class _MinuteEmpty extends StatelessWidget {
               spacing: TdSize.sp8,
               children: [
                 Icon(TdIcons.activity, size: 16, color: colors.dim),
-                Text(
-                  body,
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsSm,
-                    fontWeight: TdWeight.fwRegular,
-                    color: colors.mut,
+                Flexible(
+                  child: Text(
+                    body,
+                    style: TextStyle(
+                      fontFamily: TdFont.fontSans,
+                      fontSize: TdSize.fsSm,
+                      fontWeight: TdWeight.fwRegular,
+                      color: colors.mut,
+                    ),
                   ),
                 ),
               ],
@@ -398,31 +435,33 @@ class _Stat extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontFamily: TdFont.fontSans,
-            fontSize: TdSize.fsXs,
-            fontWeight: TdWeight.fwRegular,
-            color: colors.mut,
-            height: 13 / TdSize.fsXs,
+    return MergeSemantics(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontFamily: TdFont.fontSans,
+              fontSize: TdSize.fsXs,
+              fontWeight: TdWeight.fwRegular,
+              color: colors.mut,
+              height: 13 / TdSize.fsXs,
+            ),
           ),
-        ),
-        Text(
-          value?.toString() ?? '\u2014',
-          style: TextStyle(
-            fontFamily: TdFont.fontSans,
-            fontSize: TdSize.fsTitle,
-            fontWeight: TdWeight.fwBold,
-            color: colors.ink,
-            height: 17 / TdSize.fsTitle,
+          Text(
+            value?.toString() ?? '\u2014',
+            style: TextStyle(
+              fontFamily: TdFont.fontSans,
+              fontSize: TdSize.fsTitle,
+              fontWeight: TdWeight.fwBold,
+              color: colors.ink,
+              height: 17 / TdSize.fsTitle,
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -436,8 +475,8 @@ class _Dashed extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     return Container(
-      height: 62,
-      alignment: Alignment.center,
+      constraints: const BoxConstraints(minHeight: 62),
+      padding: const EdgeInsets.all(TdSize.sp8),
       decoration: BoxDecoration(
         border: Border.all(
           color: colors.df,
@@ -446,7 +485,7 @@ class _Dashed extends StatelessWidget {
         ),
         borderRadius: BorderRadius.circular(TdSize.rLg),
       ),
-      child: child,
+      child: Center(heightFactor: 1, child: child),
     );
   }
 }

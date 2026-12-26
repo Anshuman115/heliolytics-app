@@ -101,19 +101,19 @@ void main() {
       await tester.tap(find.text('Y'));
       await tester.pumpAndSettle();
 
-      expect(find.text('DEC 8 – NOV 30'), findsOneWidget);
+      expect(find.text('8 Dec – 30 Nov'), findsOneWidget);
       expect(find.text('TODAY'), findsOneWidget);
 
       await tapArrow(tester, TrendPeriodNav.previousKey);
 
       expect(controller.yearTo.value, '2025-12-07');
-      expect(find.text('DEC 9 – DEC 7'), findsOneWidget);
+      expect(find.text('9 Dec – 7 Dec'), findsOneWidget);
       expect(find.text('TODAY'), findsNothing);
 
       await tapArrow(tester, TrendPeriodNav.nextKey);
 
       expect(controller.yearTo.value, isNull);
-      expect(find.text('DEC 8 – NOV 30'), findsOneWidget);
+      expect(find.text('8 Dec – 30 Nov'), findsOneWidget);
       expect(find.text('TODAY'), findsOneWidget);
       verify(
         () => service.metricYear('readiness', now: any(named: 'now')),

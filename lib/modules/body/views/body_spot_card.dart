@@ -6,6 +6,7 @@ import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/utils/formatters.dart';
 import 'package:heliolytics/core/widgets/components/td_card.dart';
+import 'package:heliolytics/core/widgets/components/td_large_text.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/hr_detail.dart';
 import 'package:heliolytics/modules/body/views/body_copy.dart';
@@ -28,7 +29,7 @@ class BodySpotCard extends StatelessWidget {
         child: _Row(
           icon: TdIcons.heart,
           title: BodyCopy.spotReadingsShort,
-          value: BodyCopy.noneToday,
+          value: BodyCopy.noSpotReadings,
         ),
       );
     }
@@ -82,40 +83,46 @@ class _Row extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return SizedBox(
-      height: 33,
-      child: Row(
-        spacing: TdSize.sp10,
-        children: [
-          Icon(icon, size: 17, color: colors.acx),
-          Text(
-            title,
-            maxLines: 1,
-            softWrap: false,
-            overflow: TextOverflow.visible,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsBody,
-              fontWeight: TdWeight.fwMedium,
-              color: colors.ink,
-              height: 18 / TdSize.fsBody,
+    final titleText = Text(
+      title,
+      style: TextStyle(
+        fontFamily: TdFont.fontSans,
+        fontSize: TdSize.fsBody,
+        fontWeight: TdWeight.fwMedium,
+        color: colors.ink,
+        height: 18 / TdSize.fsBody,
+      ),
+    );
+    final valueText = Text(
+      value,
+      style: TextStyle(
+        fontFamily: TdFont.fontSans,
+        fontSize: TdSize.fsCaption,
+        fontWeight: TdWeight.fwRegular,
+        color: colors.mut,
+        height: 14 / TdSize.fsCaption,
+      ),
+    );
+    final stacked = tdStackedText(context);
+    return MergeSemantics(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 33),
+        child: Row(
+          spacing: TdSize.sp10,
+          children: [
+            Icon(icon, size: 17, color: colors.acx),
+            Expanded(
+              child: stacked
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: TdSize.sp2,
+                      children: [titleText, valueText],
+                    )
+                  : titleText,
             ),
-          ),
-          const Spacer(),
-          Text(
-            value,
-            maxLines: 1,
-            softWrap: false,
-            overflow: TextOverflow.visible,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsCaption,
-              fontWeight: TdWeight.fwRegular,
-              color: colors.mut,
-              height: 14 / TdSize.fsCaption,
-            ),
-          ),
-        ],
+            if (!stacked) valueText,
+          ],
+        ),
       ),
     );
   }

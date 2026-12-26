@@ -2,9 +2,7 @@
 
 import 'package:dotted_border/dotted_border.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
-import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
@@ -13,6 +11,7 @@ import 'package:heliolytics/data/models/trend_summaries.dart';
 import 'package:heliolytics/modules/trends/controllers/trends_controller.dart';
 import 'package:heliolytics/modules/trends/views/trends_copy.dart';
 import 'package:heliolytics/modules/trends/views/trend_metric_parts.dart';
+import 'package:heliolytics/modules/trends/views/trend_plots.dart';
 
 /// The height the OpenPencil gives a hand note line, kept when the server has no
 /// line so the chart below stays in place.
@@ -27,12 +26,21 @@ const String _sdnnNoteRow = 'trends-hrv-sdnn';
 const double _frameMinY = 18;
 const double _frameMaxY = 69;
 
-TrendLineChart _hrvChart(
-  List<TrendChartPoint> points, {
+TrendRangeLine _rangeLine({
+  required String metric,
+  required List<TrendPoint> points,
+  required String? fromDayKey,
+  required String? toDayKey,
+  required double height,
   double? bandLow,
   double? bandHigh,
-}) => TrendLineChart(
+}) => TrendRangeLine(
+  metric: metric,
+  unit: 'ms',
   points: points,
+  fromDayKey: fromDayKey,
+  toDayKey: toDayKey,
+  height: height,
   bandLow: bandLow,
   bandHigh: bandHigh,
   minY: _frameMinY,
@@ -74,13 +82,33 @@ class HrvTrendView extends StatelessWidget {
           ],
         ),
         TrendChartCard(
-          chart: _hrvChart(
-            day?.chart ?? const [],
+          chart: TrendDayLine(
+            metric: TrendsCopy.metricLabel(TrendsMetric.hrv),
+            unit: 'ms',
+            points: day?.chart ?? const [],
+            height: 150,
             bandLow: controller.hrvBandLow,
             bandHigh: controller.hrvBandHigh,
+            minY: _frameMinY,
+            maxY: _frameMaxY,
           ),
-          chartHeight: 150,
-          caption: 'Per minute · gaps stay unmeasured',
+          bandLabel: switch ((controller.hrvBandLow, controller.hrvBandHigh)) {
+            (final low?, final high?) => TrendsCopy.usualBand(
+              trendWhole(low),
+              trendWhole(high),
+              'ms',
+            ),
+            _ => null,
+          },
+          footer: Text(
+            'Per minute · gaps stay unmeasured',
+            style: TextStyle(
+              fontFamily: TdFont.fontSans,
+              fontSize: TdSize.fsCaption,
+              fontWeight: TdWeight.fwRegular,
+              color: context.td.mut,
+            ),
+          ),
         ),
         if (note != null) TdHandNote(note, size: TdHandNoteSize.h3),
       ],
@@ -105,16 +133,15 @@ class HrvTrendView extends StatelessWidget {
         else
           TdHandNote(note, size: TdHandNoteSize.h3),
         TrendChartCard(
-          chart: _hrvChart(
-            _rangePoints(trend?.points ?? const []),
+          chart: _rangeLine(
+            metric: TrendsCopy.metricLabel(TrendsMetric.hrv),
+            points: trend?.points ?? const [],
+            fromDayKey: trend?.fromDayKey,
+            toDayKey: trend?.toDayKey,
+            height: controller.period.value == TrendPeriod.month ? 126 : 130,
             bandLow: controller.hrvBandLow,
             bandHigh: controller.hrvBandHigh,
           ),
-          chartHeight: controller.period.value == TrendPeriod.month ? 126 : 130,
-          gap: TdSize.sp10,
-          periodLabel: trend == null
-              ? ''
-              : _rangeLabel(trend.fromDayKey, trend.toDayKey),
         ),
         TrendStats(
           tiles: [
@@ -145,12 +172,14 @@ class HrvTrendView extends StatelessWidget {
     final bandHigh = isSdnn
         ? (week ? data?.summary?.usualHigh7Ms : data?.summary?.usualHigh30Ms)
         : null;
-    final bandLabel = isSdnn
-        ? 'Usual band · '
-              '${week ? controller.sdnnUsualLow7Text : controller.sdnnUsualLow30Text}'
-              '-'
-              '${week ? controller.sdnnUsualHigh7Text : controller.sdnnUsualHigh30Text}'
-              ' ms'
+    final bandLabel = isSdnn && bandLow != null && bandHigh != null
+        ? TrendsCopy.usualBand(
+            week ? controller.sdnnUsualLow7Text : controller.sdnnUsualLow30Text,
+            week
+                ? controller.sdnnUsualHigh7Text
+                : controller.sdnnUsualHigh30Text,
+            'ms',
+          )
         : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -174,16 +203,16 @@ class HrvTrendView extends StatelessWidget {
         else if (week || controller.period.value == TrendPeriod.month)
           const SizedBox(height: _noteSpace),
         TrendChartCard(
-          chart: _hrvChart(
-            _rangePoints(points),
+          chart: _rangeLine(
+            metric: isSdnn ? 'SDNN' : 'RMSSD',
+            points: points,
+            fromDayKey: data?.fromDayKey,
+            toDayKey: data?.toDayKey,
+            height: week ? 130 : 126,
             bandLow: bandLow,
             bandHigh: bandHigh,
           ),
-          chartHeight: week ? 130 : 126,
           gap: TdSize.sp10,
-          periodLabel: data == null
-              ? ''
-              : _rangeLabel(data.fromDayKey, data.toDayKey),
           bandLabel: bandLabel,
         ),
         TrendStats(
@@ -307,8 +336,11 @@ class HrvTrendView extends StatelessWidget {
             dashPattern: const [6, 6],
             padding: EdgeInsets.zero,
           ),
-          child: SizedBox(
-            height: 170,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: 170,
+              minWidth: double.infinity,
+            ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               spacing: TdSize.sp8,
@@ -354,11 +386,6 @@ class HrvTrendView extends StatelessWidget {
     );
   }
 
-  List<TrendChartPoint> _rangePoints(List<TrendPoint> points) => [
-    for (var index = 0; index < points.length; index++)
-      TrendChartPoint(x: index.toDouble(), value: points[index].value),
-  ];
-
   String _averageCaption(TrendPeriod period) => switch (period) {
     TrendPeriod.day => '',
     TrendPeriod.week => 'AVERAGE · 7 DAYS',
@@ -367,12 +394,7 @@ class HrvTrendView extends StatelessWidget {
     TrendPeriod.year => 'AVERAGE · 6 MONTHS',
   };
 
-  String _rangeLabel(String fromDayKey, String toDayKey) {
-    final format = DateFormat('MMM d');
-    final from = format.format(dayKeyToDate(fromDayKey)).toUpperCase();
-    final to = format.format(dayKeyToDate(toDayKey)).toUpperCase();
-    return '$from – $to';
-  }
+  String _rangeLabel(String fromDayKey, String toDayKey) =>
+      '${TrendsCopy.axisDate(fromDayKey)} – '
+      '${TrendsCopy.axisDate(toDayKey)}';
 }
-
-/// The HRV info sheet, drawn over the day frame with a scrim.

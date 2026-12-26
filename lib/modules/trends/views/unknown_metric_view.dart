@@ -77,6 +77,11 @@ class TrendsUnknownMetric extends StatelessWidget {
                                 child: Text(
                                   TrendsCopy.unknownTitle,
                                   textAlign: TextAlign.center,
+                                  // Already a display size; more would break
+                                  // its words on a narrow phone.
+                                  textScaler: MediaQuery.textScalerOf(
+                                    context,
+                                  ).clamp(maxScaleFactor: 1.3),
                                   style: TextStyle(
                                     fontFamily: TdFont.fontSans,
                                     fontSize: TdSize.fsNum44,

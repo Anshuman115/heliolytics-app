@@ -1,6 +1,5 @@
 // ignore_for_file: deprecated_member_use
 
-import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -14,6 +13,7 @@ import 'package:heliolytics/data/models/readiness_components.dart';
 import 'package:heliolytics/data/models/trend_summaries.dart';
 import 'package:heliolytics/modules/trends/controllers/trends_controller.dart';
 import 'package:heliolytics/modules/trends/views/trend_metric_parts.dart';
+import 'package:heliolytics/modules/trends/views/trend_plots.dart';
 import 'package:heliolytics/modules/trends/views/trends_copy.dart';
 
 /// OpenPencil chart geometry. The token set has no chart sizes yet.
@@ -78,13 +78,26 @@ class RecoveryTrendView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp10,
       children: [
-        _rangeHero(context, period),
+        TrendHero(
+          caption: _averageCaption(period),
+          value: controller.recoveryAverageText,
+          unit: '%',
+          todayValue: controller.isToday
+              ? controller.recoveryTodayValueText
+              : null,
+        ),
         if (note == null)
           const SizedBox(height: _noteSpace)
         else
           TdHandNote(note, size: TdHandNoteSize.h3),
         _chartCard(context, trend, period),
-        _stats(context),
+        TrendStats(
+          tiles: [
+            ('GOOD', controller.recoveryGoodText),
+            ('FAIR', controller.recoveryFairText),
+            ('LOW', controller.recoveryLowText),
+          ],
+        ),
       ],
     );
   }
@@ -92,123 +105,51 @@ class RecoveryTrendView extends StatelessWidget {
   Widget _dayHero(BuildContext context, RecoveryDaySummary day) {
     final td = context.td;
     final verdict = day.verdict;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.end,
+      spacing: TdSize.sp8,
+      runSpacing: TdSize.sp8,
       children: [
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _caption(context, _dayHeading()),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              spacing: TdSize.sp3,
-              children: [
-                Text(
-                  controller.recoveryValueText,
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsDisplay,
-                    fontWeight: TdWeight.fwBold,
-                    color: td.ink,
-                    letterSpacing: -4,
-                    height: 0.95,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                spacing: TdSize.sp3,
+                children: [
+                  Text(
+                    controller.recoveryValueText,
+                    style: TextStyle(
+                      fontFamily: TdFont.fontSans,
+                      fontSize: TdSize.fsDisplay,
+                      fontWeight: TdWeight.fwBold,
+                      color: td.ink,
+                      letterSpacing: -4,
+                      height: 0.95,
+                    ),
                   ),
-                ),
-                Text(
-                  '%',
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsBody,
-                    fontWeight: TdWeight.fwSemibold,
-                    color: td.mut,
+                  Text(
+                    '%',
+                    style: TextStyle(
+                      fontFamily: TdFont.fontSans,
+                      fontSize: TdSize.fsBody,
+                      fontWeight: TdWeight.fwSemibold,
+                      color: td.mut,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ],
         ),
         if (verdict != null)
           TdVerdict(icon: TdVerdict.arrowFor(verdict), label: verdict.label),
-      ],
-    );
-  }
-
-  Widget _rangeHero(BuildContext context, TrendPeriod period) {
-    final td = context.td;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: TdSize.sp2,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            _caption(context, _averageCaption(period)),
-            if (controller.isToday)
-              Container(
-                height: TdSize.sp24 + TdSize.sp1,
-                padding: const EdgeInsets.symmetric(
-                  vertical: TdSize.sp5,
-                  horizontal: TdSize.sp9,
-                ),
-                decoration: BoxDecoration(
-                  color: td.ink,
-                  borderRadius: BorderRadius.circular(TdSize.rPill),
-                ),
-                child: Row(
-                  spacing: TdSize.sp4,
-                  children: [
-                    Text(
-                      'TODAY',
-                      style: TextStyle(
-                        fontFamily: TdFont.fontSans,
-                        fontSize: TdSize.fsTiny,
-                        fontWeight: TdWeight.fwRegular,
-                        color: td.mut,
-                        letterSpacing: 1,
-                      ),
-                    ),
-                    Text(
-                      controller.recoveryTodayValueText,
-                      style: TextStyle(
-                        fontFamily: TdFont.fontSans,
-                        fontSize: TdSize.fsSm,
-                        fontWeight: TdWeight.fwBold,
-                        color: td.card,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-          ],
-        ),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          spacing: TdSize.sp5,
-          children: [
-            Text(
-              controller.recoveryAverageText,
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsDisplay,
-                fontWeight: TdWeight.fwBold,
-                color: td.ink,
-                letterSpacing: -4,
-                height: 0.95,
-              ),
-            ),
-            Text(
-              '%',
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsBody,
-                fontWeight: TdWeight.fwSemibold,
-                color: td.mut,
-              ),
-            ),
-          ],
-        ),
       ],
     );
   }
@@ -225,8 +166,9 @@ class RecoveryTrendView extends StatelessWidget {
         spacing: TdSize.sp8,
         children: [
           _caption(context, '30-DAY BASELINE'),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: TdSize.sp8,
             children: [
               Text(
                 _baselineAverageText(),
@@ -290,112 +232,17 @@ class RecoveryTrendView extends StatelessWidget {
         vertical: TdSize.sp18,
         horizontal: TdSize.sp20,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: TdSize.sp14,
-        children: [
-          SizedBox(
-            height: _chartHeight(period),
-            child: _bars(context, trend, period),
-          ),
-          TrendPeriodNav(label: _rangeLabel(trend)),
-        ],
-      ),
-    );
-  }
-
-  Widget _bars(
-    BuildContext context,
-    RecoveryTrendSummary trend,
-    TrendPeriod period,
-  ) {
-    final points = trend.points;
-    final maxIndex = _maxIndex(points);
-    final gap = period == TrendPeriod.month ? TdSize.sp3 : TdSize.sp8;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final count = points.length;
-        final width = count == 0
-            ? 0.0
-            : (constraints.maxWidth - gap * (count - 1)) / count;
-        return BarChart(
-          BarChartData(
-            maxY: _chartHeight(period),
-            minY: 0,
-            alignment: BarChartAlignment.spaceBetween,
-            barGroups: [
-              for (var index = 0; index < count; index++)
-                BarChartGroupData(
-                  x: index,
-                  barRods: [
-                    BarChartRodData(
-                      toY: points[index].value ?? 0,
-                      width: width.clamp(0, double.infinity),
-                      color: _barColor(context, trend, period, index, maxIndex),
-                      borderRadius: BorderRadius.circular(TdSize.rBar),
-                    ),
-                  ],
-                ),
-            ],
-            titlesData: const FlTitlesData(show: false),
-            gridData: const FlGridData(show: false),
-            borderData: FlBorderData(show: false),
-            barTouchData: BarTouchData(enabled: false),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _stats(BuildContext context) {
-    return Row(
-      spacing: TdSize.sp8,
-      children: [
-        _stat(context, 'GOOD', controller.recoveryGoodText),
-        _stat(context, 'FAIR', controller.recoveryFairText),
-        _stat(context, 'LOW', controller.recoveryLowText),
-      ],
-    );
-  }
-
-  Widget _stat(BuildContext context, String label, String value) {
-    final td = context.td;
-    return Expanded(
-      child: Container(
-        height: TdSize.sp40 + TdSize.sp22,
-        padding: const EdgeInsets.symmetric(
-          vertical: TdSize.sp12,
-          horizontal: TdSize.sp10,
-        ),
-        decoration: BoxDecoration(
-          color: td.well,
-          borderRadius: BorderRadius.circular(TdSize.rTile),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: TdSize.sp5,
-          children: [
-            Text(
-              label,
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsXs,
-                fontWeight: TdWeight.fwRegular,
-                color: td.mut,
-                letterSpacing: 0.7,
-              ),
-            ),
-            Text(
-              value,
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsTitleSm,
-                fontWeight: TdWeight.fwBold,
-                color: td.ink,
-              ),
-            ),
-          ],
-        ),
+      child: TrendRangeBars(
+        metric: TrendsCopy.metricLabel(TrendsMetric.recovery),
+        unit: '%',
+        values: [for (final point in trend.points) point.value],
+        colors: _barColors(context.td, trend, period),
+        fromDayKey: trend.fromDayKey,
+        toDayKey: trend.toDayKey,
+        height: _chartHeight(period),
+        gap: period == TrendPeriod.month ? TdSize.sp3 : TdSize.sp8,
+        maxY: 100,
+        months: period == TrendPeriod.sixMonths,
       ),
     );
   }
@@ -425,13 +272,6 @@ class RecoveryTrendView extends StatelessWidget {
     TrendPeriod.sixMonths => 'AVERAGE · 6 MONTHS',
     TrendPeriod.year => TrendsCopy.yearCaption,
   };
-
-  String _rangeLabel(RecoveryTrendSummary trend) {
-    final format = DateFormat('MMM d');
-    final from = format.format(dayKeyToDate(trend.fromDayKey)).toUpperCase();
-    final to = format.format(dayKeyToDate(trend.toDayKey)).toUpperCase();
-    return '$from – $to';
-  }
 
   String? _statusText(RecoveryDaySummary day) => switch (day.status) {
     ReadinessStatus.scored => [
@@ -476,25 +316,25 @@ class RecoveryTrendView extends StatelessWidget {
     return maxIndex;
   }
 
-  Color _barColor(
-    BuildContext context,
+  List<Color> _barColors(
+    TdColors td,
     RecoveryTrendSummary trend,
     TrendPeriod period,
-    int index,
-    int maxIndex,
   ) {
-    final td = context.td;
-    if (index == trend.points.length - 1) return td.ac;
-    if (period == TrendPeriod.sixMonths) {
-      return index == maxIndex ? td.dg : td.df;
-    }
-    final band = index < trend.bands.length ? trend.bands[index] : null;
-    return switch (band) {
-      ReadinessBand.good => td.dg,
-      ReadinessBand.fair => td.df,
-      ReadinessBand.low => td.dl,
-      null => td.df,
-    };
+    final maxIndex = _maxIndex(trend.points);
+    return [
+      for (var index = 0; index < trend.points.length; index++)
+        if (index == trend.points.length - 1)
+          td.ac
+        else if (period == TrendPeriod.sixMonths)
+          index == maxIndex ? td.dg : td.df
+        else
+          switch (index < trend.bands.length ? trend.bands[index] : null) {
+            ReadinessBand.good => td.dg,
+            ReadinessBand.fair || null => td.df,
+            ReadinessBand.low => td.dl,
+          },
+    ];
   }
 }
 

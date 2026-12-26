@@ -1,9 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
-import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_card.dart';
@@ -13,10 +11,23 @@ import 'package:heliolytics/data/models/trend_summaries.dart';
 import 'package:heliolytics/modules/trends/controllers/trends_controller.dart';
 import 'package:heliolytics/modules/trends/views/trends_copy.dart';
 import 'package:heliolytics/modules/trends/views/trend_metric_parts.dart';
+import 'package:heliolytics/modules/trends/views/trend_plots.dart';
 
 /// The resting-heart-rate bar's domain, read from the OpenPencil scale labels.
+/// It grows by whole tens until it holds the reading, the baseline and the
+/// usual range.
 const double _rhrScaleMin = 40;
 const double _rhrScaleMax = 70;
+
+(double low, double high) _rhrScale(List<double?> values) {
+  var low = _rhrScaleMin;
+  var high = _rhrScaleMax;
+  for (final value in values.nonNulls) {
+    if (value < low) low = (value / 10).floorToDouble() * 10;
+    if (value > high) high = (value / 10).ceilToDouble() * 10;
+  }
+  return (low, high);
+}
 
 /// The height the OpenPencil gives a hand note line, kept when the server has no
 /// line so the chart below stays in place.
@@ -70,8 +81,21 @@ class RhrTrendView extends StatelessWidget {
   Widget _baselineCard(BuildContext context, MetricDaySummary? day) {
     final td = context.td;
     final baseline = day?.baseline;
-    final today = day?.value;
+    final reading = day?.value;
     final delta = day?.delta;
+    final moved = delta == null ? 0 : double.parse(delta.toStringAsFixed(1));
+    final scale = _rhrScale([
+      reading,
+      baseline,
+      controller.rhrBandLow,
+      controller.rhrBandHigh,
+    ]);
+    final scaleStyle = TextStyle(
+      fontFamily: TdFont.fontSans,
+      fontSize: TdSize.fsXs,
+      fontWeight: TdWeight.fwRegular,
+      color: td.dim,
+    );
     return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp14,
@@ -81,9 +105,10 @@ class RhrTrendView extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp8,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.center,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: TdSize.sp8,
             children: [
               const TrendCaption('30-DAY BASELINE'),
               Text(
@@ -97,61 +122,49 @@ class RhrTrendView extends StatelessWidget {
               ),
             ],
           ),
-          SizedBox(
-            height: TdSize.sp22,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Text(
-                  today == null
-                      ? 'Today —'
-                      : 'Today ${controller.rhrValueText}',
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsTitle,
-                    fontWeight: TdWeight.fwBold,
-                    color: td.ink,
-                  ),
-                ),
-                Text(
-                  delta == null
-                      ? controller.rhrDeltaText
-                      : '${controller.rhrDeltaText} '
-                            '${delta < 0 ? '↓' : '↑'}',
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsLabel,
-                    fontWeight: TdWeight.fwBold,
-                    color: td.acx,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          _Bar(today: today, baseline: baseline),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: TdSize.sp8,
             children: [
               Text(
-                '40',
+                '${TrendsCopy.dayLabel(controller)} '
+                '${controller.rhrValueText}',
                 style: TextStyle(
                   fontFamily: TdFont.fontSans,
-                  fontSize: TdSize.fsXs,
-                  fontWeight: TdWeight.fwRegular,
-                  color: td.dim,
+                  fontSize: TdSize.fsTitle,
+                  fontWeight: TdWeight.fwBold,
+                  color: td.ink,
                 ),
               ),
               Text(
-                '70',
+                moved == 0
+                    ? controller.rhrDeltaText
+                    : '${controller.rhrDeltaText} ${moved < 0 ? '↓' : '↑'}',
                 style: TextStyle(
                   fontFamily: TdFont.fontSans,
-                  fontSize: TdSize.fsXs,
-                  fontWeight: TdWeight.fwRegular,
-                  color: td.dim,
+                  fontSize: TdSize.fsLabel,
+                  fontWeight: TdWeight.fwBold,
+                  color: td.acx,
                 ),
               ),
             ],
+          ),
+          ExcludeSemantics(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: TdSize.sp8,
+              children: [
+                _Bar(reading: reading, baseline: baseline, scale: scale),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(trendWhole(scale.$1), style: scaleStyle),
+                    Text(trendWhole(scale.$2), style: scaleStyle),
+                  ],
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -176,18 +189,18 @@ class RhrTrendView extends StatelessWidget {
         else
           TdHandNote(note, size: TdHandNoteSize.h3),
         TrendChartCard(
-          chart: TrendLineChart(
-            points: _rangePoints(trend?.points ?? const []),
+          chart: TrendRangeLine(
+            metric: TrendsCopy.metricLabel(TrendsMetric.rhr),
+            unit: 'bpm',
+            points: trend?.points ?? const [],
+            fromDayKey: trend?.fromDayKey,
+            toDayKey: trend?.toDayKey,
+            height: controller.period.value == TrendPeriod.month ? 126 : 130,
             bandLow: controller.rhrBandLow,
             bandHigh: controller.rhrBandHigh,
-            minY: 40,
-            maxY: 70,
+            minY: _rhrScaleMin,
+            maxY: _rhrScaleMax,
           ),
-          chartHeight: controller.period.value == TrendPeriod.month ? 126 : 130,
-          gap: TdSize.sp10,
-          periodLabel: trend == null
-              ? ''
-              : _rangeLabel(trend.fromDayKey, trend.toDayKey),
         ),
         TrendStats(
           tiles: [
@@ -200,11 +213,6 @@ class RhrTrendView extends StatelessWidget {
     );
   }
 
-  List<TrendChartPoint> _rangePoints(List<TrendPoint> points) => [
-    for (var index = 0; index < points.length; index++)
-      TrendChartPoint(x: index.toDouble(), value: points[index].value),
-  ];
-
   String _averageCaption(TrendPeriod period) => switch (period) {
     TrendPeriod.day => '',
     TrendPeriod.week => 'AVERAGE · 7 DAYS',
@@ -212,23 +220,21 @@ class RhrTrendView extends StatelessWidget {
     TrendPeriod.sixMonths => 'AVERAGE · 6 MONTHS',
     TrendPeriod.year => 'AVERAGE · 6 MONTHS',
   };
-
-  String _rangeLabel(String fromDayKey, String toDayKey) {
-    final format = DateFormat('MMM d');
-    final from = format.format(dayKeyToDate(fromDayKey)).toUpperCase();
-    final to = format.format(dayKeyToDate(toDayKey)).toUpperCase();
-    return '$from – $to';
-  }
 }
 
 class _Bar extends StatelessWidget {
-  const _Bar({required this.today, required this.baseline});
+  const _Bar({
+    required this.reading,
+    required this.baseline,
+    required this.scale,
+  });
 
-  final double? today;
+  final double? reading;
   final double? baseline;
+  final (double low, double high) scale;
 
   double _fraction(num value) =>
-      ((value - _rhrScaleMin) / (_rhrScaleMax - _rhrScaleMin)).clamp(0.0, 1.0);
+      ((value - scale.$1) / (scale.$2 - scale.$1)).clamp(0.0, 1.0);
 
   @override
   Widget build(BuildContext context) {
@@ -238,7 +244,7 @@ class _Bar extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final width = constraints.maxWidth;
-          final value = today;
+          final value = reading;
           final fill = value == null
               ? 0.0
               : (width * _fraction(value)).clamp(0.0, width);

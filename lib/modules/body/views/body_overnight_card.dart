@@ -29,9 +29,10 @@ class BodyOvernightCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp6,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.center,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: TdSize.sp8,
             children: [
               Text(
                 BodyCopy.overnightBaseline,
@@ -83,31 +84,33 @@ class _BaseValue extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontFamily: TdFont.fontSans,
-            fontSize: TdSize.fsXs,
-            fontWeight: TdWeight.fwRegular,
-            color: colors.mut,
-            height: 13 / TdSize.fsXs,
+    return MergeSemantics(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontFamily: TdFont.fontSans,
+              fontSize: TdSize.fsXs,
+              fontWeight: TdWeight.fwRegular,
+              color: colors.mut,
+              height: 13 / TdSize.fsXs,
+            ),
           ),
-        ),
-        Text(
-          value,
-          style: TextStyle(
-            fontFamily: TdFont.fontSans,
-            fontSize: TdSize.fsTitle,
-            fontWeight: TdWeight.fwBold,
-            color: colors.ink,
-            height: 22 / TdSize.fsTitle,
+          Text(
+            value,
+            style: TextStyle(
+              fontFamily: TdFont.fontSans,
+              fontSize: TdSize.fsTitle,
+              fontWeight: TdWeight.fwBold,
+              color: colors.ink,
+              height: 22 / TdSize.fsTitle,
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

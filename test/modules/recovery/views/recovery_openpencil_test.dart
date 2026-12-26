@@ -7,6 +7,7 @@ import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/core/controllers/load_status.dart';
+import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/data/models/day_metric.dart';
 import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/readiness_components.dart';
@@ -118,6 +119,7 @@ Widget _page(
     notes: notes,
     sync: SyncRunsMock(),
     dayKey: dayKey,
+    now: () => dayKeyToDate(dayKey),
   );
   Get.put<RecoveryController>(controller);
   controller.status.value = status;

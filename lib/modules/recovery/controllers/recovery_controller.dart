@@ -5,6 +5,7 @@ import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/core/sync/manual_sync_prompt.dart';
+import 'package:heliolytics/core/utils/formatters.dart';
 import 'package:heliolytics/data/models/day_metric.dart';
 import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/services/health/daily_metrics_service.dart';
@@ -37,13 +38,16 @@ class RecoveryController extends GetxController {
     required NotesService notes,
     required SyncOrchestratorService sync,
     String? dayKey,
+    DateTime Function() now = DateTime.now,
   }) : _notes = notes,
        _sync = sync,
-       dayKey = dayKey ?? todayDayKey();
+       _now = now,
+       dayKey = dayKey ?? todayDayKey(now: now());
 
   final DailyMetricsService _metrics;
   final NotesService _notes;
   final SyncOrchestratorService _sync;
+  final DateTime Function() _now;
 
   /// The busy and failure state of "Sync now" and "Sync again".
   late final ManualSync manualSync = ManualSync(_sync);
@@ -118,6 +122,9 @@ class RecoveryController extends GetxController {
 
   /// The selected day as `Mon 30 Nov`.
   String get dayLabel => DateFormat('EEE d MMM').format(dayKeyToDate(dayKey));
+
+  /// The selected day beside its score: `Today`, `Yesterday` or its date.
+  String get scoreDayLabel => formatDayLabel(dayKey, now: _now());
 
   /// The day's score; null while the strap has none.
   int? get score => day.value?.readiness;
