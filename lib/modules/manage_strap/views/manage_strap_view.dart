@@ -61,9 +61,28 @@ class ManageStrapView extends GetView<ManageStrapController> {
       builder: (_) => Obx(() {
         final state = controller.state;
         final note = ManageStrapCopy.note(state);
-        // The sheets sit outside TdScreen's Scaffold: the Material gives their text the theme's style instead of the debug underline.
-        return Material(
-          type: MaterialType.transparency,
+        final sheet = _isRename(state)
+            ? _RenameSheet(controller: controller, state: state)
+            : switch (state) {
+                ManageStrapState.forgetConfirm => _ForgetSheet(
+                  controller: controller,
+                ),
+                ManageStrapState.pairAnother => _PairSheet(
+                  controller: controller,
+                ),
+                _ => null,
+              };
+        // Back and the scrim close the open sheet; a rename that is saving
+        // keeps it up.
+        final VoidCallback? closeSheet = switch (state) {
+          ManageStrapState.renameSaving => null,
+          ManageStrapState.forgetConfirm => controller.cancelForget,
+          ManageStrapState.pairAnother => controller.stopPair,
+          _ => controller.cancelRename,
+        };
+        return TdSheetScope(
+          open: sheet != null,
+          onClose: closeSheet,
           child: DayTone(
             state: _offTone.contains(state) ? TdDayState.off : TdDayState.on,
             child: Stack(
@@ -113,12 +132,16 @@ class ManageStrapView extends GetView<ManageStrapController> {
                     ],
                   ),
                 ),
-                if (_isRename(state))
-                  _RenameSheet(controller: controller, state: state),
-                if (state == ManageStrapState.forgetConfirm)
-                  _ForgetSheet(controller: controller),
-                if (state == ManageStrapState.pairAnother)
-                  _PairSheet(controller: controller),
+                TdModalLayer(
+                  label: switch (state) {
+                    ManageStrapState.forgetConfirm =>
+                      ManageStrapCopy.forgetTitle,
+                    ManageStrapState.pairAnother => ManageStrapCopy.pairTitle,
+                    _ => ManageStrapCopy.renameTitle,
+                  },
+                  onDismiss: closeSheet,
+                  child: sheet,
+                ),
               ],
             ),
           ),
@@ -925,66 +948,31 @@ class _Step extends StatelessWidget {
   }
 }
 
-/// The dim scrim and the bottom sheet frame shared by the three sheets.
+/// The card shared by the three sheets.
 class _SheetFrame extends StatelessWidget {
-  const _SheetFrame({
-    required this.height,
-    required this.onScrim,
-    required this.onBack,
-    required this.child,
-  });
+  const _SheetFrame({required this.constraints, required this.child});
 
-  final double height;
-  final VoidCallback? onScrim;
-  final VoidCallback? onBack;
+  final BoxConstraints constraints;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.td;
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) onBack?.call();
-      },
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Positioned.fill(
-            child: GestureDetector(
-              excludeFromSemantics: true,
-              behavior: HitTestBehavior.opaque,
-              onTap: onScrim,
-              child: ColoredBox(color: colors.ink.withValues(alpha: 0.45)),
-            ),
-          ),
-          Align(
-            alignment: Alignment.bottomCenter,
-            child: Padding(
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.viewInsetsOf(context).bottom,
-              ),
-              child: Container(
-                width: double.infinity,
-                height: height,
-                padding: const EdgeInsets.fromLTRB(
-                  TdSize.sp20,
-                  TdSize.sp12,
-                  TdSize.sp20,
-                  TdSize.sp20,
-                ),
-                decoration: BoxDecoration(
-                  color: colors.card,
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(TdSize.rCard),
-                  ),
-                ),
-                child: child,
-              ),
-            ),
-          ),
-        ],
+    return Container(
+      width: double.infinity,
+      constraints: constraints,
+      padding: const EdgeInsets.fromLTRB(
+        TdSize.sp20,
+        TdSize.sp12,
+        TdSize.sp20,
+        TdSize.sp20,
       ),
+      decoration: BoxDecoration(
+        color: context.td.card,
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(TdSize.rCard),
+        ),
+      ),
+      child: SafeArea(top: false, child: child),
     );
   }
 }
@@ -997,19 +985,20 @@ class _SheetHead extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: onClose == null ? 24 : 30,
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: onClose == null ? 24 : 30),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            title,
-            style: _sans(
-              size: TdSize.fsValue,
-              weight: TdWeight.fwBold,
-              color: context.td.ink,
-              height: 24 / TdSize.fsValue,
-              letterSpacing: -0.3,
+          Expanded(
+            child: Text(
+              title,
+              style: _sans(
+                size: TdSize.fsValue,
+                weight: TdWeight.fwBold,
+                color: context.td.ink,
+                height: 24 / TdSize.fsValue,
+                letterSpacing: -0.3,
+              ),
             ),
           ),
           if (onClose != null)
@@ -1039,79 +1028,87 @@ class _RenameSheet extends StatelessWidget {
     final saving = state == ManageStrapState.renameSaving;
     final failed = state == ManageStrapState.renameFailed;
     return _SheetFrame(
-      height: failed ? 300 : 290,
-      onScrim: saving ? null : controller.cancelRename,
-      onBack: saving ? null : controller.cancelRename,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: TdSize.sp10,
-        children: [
-          const Center(child: TdGrabHandle()),
-          _SheetHead(
-            title: ManageStrapCopy.renameTitle,
-            onClose: saving ? null : controller.cancelRename,
-          ),
-          _RenameField(controller: controller, saving: saving, failed: failed),
-          if (failed)
+      constraints: BoxConstraints(minHeight: failed ? 300 : 290),
+      child: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: TdSize.sp10,
+          children: [
+            const Center(child: TdGrabHandle()),
+            _SheetHead(
+              title: ManageStrapCopy.renameTitle,
+              onClose: saving ? null : controller.cancelRename,
+            ),
+            _RenameField(
+              controller: controller,
+              saving: saving,
+              failed: failed,
+            ),
+            if (failed)
+              Row(
+                spacing: TdSize.sp6,
+                children: [
+                  Icon(TdIcons.triangleAlert, size: 14, color: colors.acx),
+                  Expanded(
+                    child: Text(
+                      ManageStrapCopy.renameFailedLine,
+                      style: _sans(
+                        size: TdSize.fsSm,
+                        weight: TdWeight.fwBold,
+                        color: colors.acx,
+                        height: 15 / TdSize.fsSm,
+                      ),
+                    ),
+                  ),
+                ],
+              )
+            else
+              _Line(
+                saving
+                    ? ManageStrapCopy.renameSavingHint
+                    : ManageStrapCopy.renameHint,
+              ),
             Row(
-              spacing: TdSize.sp6,
+              spacing: TdSize.sp8,
               children: [
-                Icon(TdIcons.triangleAlert, size: 14, color: colors.acx),
-                Text(
-                  ManageStrapCopy.renameFailedLine,
-                  style: _sans(
-                    size: TdSize.fsSm,
-                    weight: TdWeight.fwBold,
-                    color: colors.acx,
-                    height: 15 / TdSize.fsSm,
+                Expanded(
+                  child: TdButton(
+                    label: ManageStrapCopy.cancel,
+                    kind: ButtonKind.secondary,
+                    disabled: saving,
+                    onPressed: controller.cancelRename,
                   ),
                 ),
-              ],
-            )
-          else
-            _Line(
-              saving
-                  ? ManageStrapCopy.renameSavingHint
-                  : ManageStrapCopy.renameHint,
-            ),
-          Row(
-            spacing: TdSize.sp8,
-            children: [
-              Expanded(
-                child: TdButton(
-                  label: ManageStrapCopy.cancel,
-                  kind: ButtonKind.secondary,
-                  disabled: saving,
-                  onPressed: controller.cancelRename,
+                Expanded(
+                  child: saving
+                      ? const Opacity(
+                          opacity: 0.55,
+                          child: TdButton(
+                            label: ManageStrapCopy.saving,
+                            icon: TdIcons.loader,
+                          ),
+                        )
+                      : failed
+                      ? TdButton(
+                          label: ManageStrapCopy.retry,
+                          icon: TdIcons.refreshCw,
+                          onPressed: controller.retryRename,
+                        )
+                      : Obx(
+                          () => TdButton(
+                            label: ManageStrapCopy.save,
+                            icon: TdIcons.check,
+                            disabled: controller.renameDraft.value
+                                .trim()
+                                .isEmpty,
+                            onPressed: controller.saveRename,
+                          ),
+                        ),
                 ),
-              ),
-              Expanded(
-                child: saving
-                    ? const Opacity(
-                        opacity: 0.55,
-                        child: TdButton(
-                          label: ManageStrapCopy.saving,
-                          icon: TdIcons.loader,
-                        ),
-                      )
-                    : failed
-                    ? TdButton(
-                        label: ManageStrapCopy.retry,
-                        icon: TdIcons.refreshCw,
-                        onPressed: controller.retryRename,
-                      )
-                    : Obx(
-                        () => TdButton(
-                          label: ManageStrapCopy.save,
-                          icon: TdIcons.check,
-                          disabled: controller.renameDraft.value.trim().isEmpty,
-                          onPressed: controller.saveRename,
-                        ),
-                      ),
-              ),
-            ],
-          ),
-        ],
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1214,12 +1211,13 @@ class _ForgetSheet extends StatelessWidget {
   final ManageStrapController controller;
 
   @override
-  Widget build(BuildContext context) => Obx(() => _sheet(context));
+  Widget build(BuildContext context) =>
+      TdSheetContent(open: () => controller.forgetOpen.value, builder: _sheet);
 
   Widget _sheet(BuildContext context) {
     final colors = context.td;
     Widget row(IconData icon, String label, {bool ruled = true}) => Container(
-      height: 44,
+      constraints: const BoxConstraints(minHeight: 44),
       decoration: BoxDecoration(
         border: ruled ? Border(top: BorderSide(color: colors.line)) : null,
       ),
@@ -1227,13 +1225,15 @@ class _ForgetSheet extends StatelessWidget {
         spacing: TdSize.sp12,
         children: [
           Icon(icon, size: 20, color: colors.acx),
-          Text(
-            label,
-            style: _sans(
-              size: TdSize.fsBodyLg,
-              weight: TdWeight.fwMedium,
-              color: colors.ink,
-              height: 19 / TdSize.fsBodyLg,
+          Expanded(
+            child: Text(
+              label,
+              style: _sans(
+                size: TdSize.fsBodyLg,
+                weight: TdWeight.fwMedium,
+                color: colors.ink,
+                height: 19 / TdSize.fsBodyLg,
+              ),
             ),
           ),
         ],
@@ -1242,48 +1242,48 @@ class _ForgetSheet extends StatelessWidget {
     final busy = controller.forgetting.value;
     final failed = controller.forgetFailed.value;
     return _SheetFrame(
-      height: failed ? 356 : 330,
-      onScrim: controller.cancelForget,
-      onBack: controller.cancelForget,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: TdSize.sp10,
-        children: [
-          const Center(child: TdGrabHandle()),
-          _SheetHead(
-            title: ManageStrapCopy.forgetTitle,
-            onClose: controller.cancelForget,
-          ),
-          Column(
-            children: [
-              row(TdIcons.keyRound, ManageStrapCopy.keyLeaves, ruled: false),
-              row(TdIcons.heartPulse, ManageStrapCopy.healthStays),
-              row(TdIcons.link, ManageStrapCopy.zeppStays),
-            ],
-          ),
-          if (failed) const _Line(ManageStrapCopy.forgetFailed),
-          Row(
-            spacing: TdSize.sp8,
-            children: [
-              Expanded(
-                child: TdButton(
-                  label: ManageStrapCopy.cancel,
-                  kind: ButtonKind.secondary,
-                  onPressed: controller.cancelForget,
+      constraints: BoxConstraints(minHeight: failed ? 356 : 330),
+      child: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: TdSize.sp10,
+          children: [
+            const Center(child: TdGrabHandle()),
+            _SheetHead(
+              title: ManageStrapCopy.forgetTitle,
+              onClose: controller.cancelForget,
+            ),
+            Column(
+              children: [
+                row(TdIcons.keyRound, ManageStrapCopy.keyLeaves, ruled: false),
+                row(TdIcons.heartPulse, ManageStrapCopy.healthStays),
+                row(TdIcons.link, ManageStrapCopy.zeppStays),
+              ],
+            ),
+            if (failed) const _Line(ManageStrapCopy.forgetFailed),
+            Row(
+              spacing: TdSize.sp8,
+              children: [
+                Expanded(
+                  child: TdButton(
+                    label: ManageStrapCopy.cancel,
+                    kind: ButtonKind.secondary,
+                    onPressed: controller.cancelForget,
+                  ),
                 ),
-              ),
-              Expanded(
-                child: TdButton(
-                  label: busy
-                      ? ManageStrapCopy.forgetting
-                      : ManageStrapCopy.forget,
-                  icon: busy ? TdIcons.loader : TdIcons.trash2,
-                  onPressed: busy ? null : controller.confirmForget,
+                Expanded(
+                  child: TdButton(
+                    label: busy
+                        ? ManageStrapCopy.forgetting
+                        : ManageStrapCopy.forget,
+                    icon: busy ? TdIcons.loader : TdIcons.trash2,
+                    onPressed: busy ? null : controller.confirmForget,
+                  ),
                 ),
-              ),
-            ],
-          ),
-        ],
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1296,96 +1296,101 @@ class _PairSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return TdSheetContent(
+      open: () => controller.pairOpen.value,
+      builder: _sheet,
+    );
+  }
+
+  Widget _sheet(BuildContext context) {
     final colors = context.td;
-    return Obx(() {
-      final found = controller.candidates.toList();
-      final id = controller.heroId;
-      final scanning = controller.scanning.value;
-      final error = controller.scanError.value;
-      final pairing = controller.pairingId.value;
-      final status = controller.pairFailed.value
-          ? ManageStrapCopy.pairFailed
-          : error != null
-          ? ManageStrapCopy.scanFailed(error)
-          : scanning
-          ? ManageStrapCopy.lookingNearby
-          : found.isEmpty
-          ? ManageStrapCopy.noStraps
-          : ManageStrapCopy.scanDone;
-      return _SheetFrame(
-        height: 460,
-        onScrim: controller.stopPair,
-        onBack: controller.stopPair,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: TdSize.sp10,
-          children: [
-            const Center(child: TdGrabHandle()),
-            _SheetHead(
-              title: ManageStrapCopy.pairTitle,
-              onClose: controller.stopPair,
-            ),
-            Row(
-              spacing: TdSize.sp8,
-              children: [
-                Icon(TdIcons.search, size: 16, color: colors.acx),
-                Expanded(
-                  child: Text(
-                    status,
-                    style: _sans(
-                      size: TdSize.fsLabel,
-                      weight: TdWeight.fwRegular,
-                      color: colors.mut,
-                      height: 17 / TdSize.fsLabel,
-                    ),
+    final found = controller.candidates.toList();
+    final id = controller.heroId;
+    final scanning = controller.scanning.value;
+    final error = controller.scanError.value;
+    final pairing = controller.pairingId.value;
+    final status = controller.pairFailed.value
+        ? ManageStrapCopy.pairFailed
+        : error != null
+        ? ManageStrapCopy.scanFailed(error)
+        : scanning
+        ? ManageStrapCopy.lookingNearby
+        : found.isEmpty
+        ? ManageStrapCopy.noStraps
+        : ManageStrapCopy.scanDone;
+    return _SheetFrame(
+      constraints: BoxConstraints.tightFor(
+        height: 460 + MediaQuery.paddingOf(context).bottom,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: TdSize.sp10,
+        children: [
+          const Center(child: TdGrabHandle()),
+          _SheetHead(
+            title: ManageStrapCopy.pairTitle,
+            onClose: controller.stopPair,
+          ),
+          Row(
+            spacing: TdSize.sp8,
+            children: [
+              Icon(TdIcons.search, size: 16, color: colors.acx),
+              Expanded(
+                child: Text(
+                  status,
+                  style: _sans(
+                    size: TdSize.fsLabel,
+                    weight: TdWeight.fwRegular,
+                    color: colors.mut,
+                    height: 17 / TdSize.fsLabel,
                   ),
-                ),
-                if (scanning)
-                  const Row(
-                    spacing: TdSize.sp4,
-                    children: [
-                      TdDot(kind: DotKind.good, size: 8),
-                      TdDot(kind: DotKind.good, size: 8),
-                      TdDot(kind: DotKind.pending, size: 8),
-                    ],
-                  ),
-              ],
-            ),
-            Expanded(
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: TdSize.sp10,
-                  children: [
-                    for (final candidate in found)
-                      _Found(
-                        controller: controller,
-                        candidate: candidate,
-                        pairing: pairing,
-                      ),
-                    if (id.isNotEmpty)
-                      Row(
-                        spacing: TdSize.sp6,
-                        children: [
-                          Icon(TdIcons.info, size: 14, color: colors.acx),
-                          _Line(ManageStrapCopy.replaces(id)),
-                        ],
-                      ),
-                  ],
                 ),
               ),
+              if (scanning)
+                const Row(
+                  spacing: TdSize.sp4,
+                  children: [
+                    TdDot(kind: DotKind.good, size: 8),
+                    TdDot(kind: DotKind.good, size: 8),
+                    TdDot(kind: DotKind.pending, size: 8),
+                  ],
+                ),
+            ],
+          ),
+          Expanded(
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: TdSize.sp10,
+                children: [
+                  for (final candidate in found)
+                    _Found(
+                      controller: controller,
+                      candidate: candidate,
+                      pairing: pairing,
+                    ),
+                  if (id.isNotEmpty)
+                    Row(
+                      spacing: TdSize.sp6,
+                      children: [
+                        Icon(TdIcons.info, size: 14, color: colors.acx),
+                        Expanded(child: _Line(ManageStrapCopy.replaces(id))),
+                      ],
+                    ),
+                ],
+              ),
             ),
-            TdButton(
-              label: scanning
-                  ? ManageStrapCopy.stopScanning
-                  : ManageStrapCopy.scanAgain,
-              kind: ButtonKind.secondary,
-              onPressed: scanning ? controller.stopPair : controller.scanAgain,
-            ),
-          ],
-        ),
-      );
-    });
+          ),
+          TdButton(
+            label: scanning
+                ? ManageStrapCopy.stopScanning
+                : ManageStrapCopy.scanAgain,
+            kind: ButtonKind.secondary,
+            onPressed: scanning ? controller.stopPair : controller.scanAgain,
+          ),
+        ],
+      ),
+    );
   }
 }
 

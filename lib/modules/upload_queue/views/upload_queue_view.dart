@@ -15,6 +15,7 @@ import 'package:heliolytics/modules/upload_queue/views/upload_queue_copy.dart';
 import 'package:heliolytics/modules/upload_queue/views/upload_queue_hero.dart';
 import 'package:heliolytics/modules/upload_queue/views/upload_queue_nights.dart';
 import 'package:heliolytics/modules/upload_queue/views/upload_queue_settings.dart';
+import 'package:heliolytics/routes/app_routes.dart';
 
 /// Strap › Upload queue: the parts waiting on the phone, the send that is
 /// running and what stopped it.
@@ -25,6 +26,7 @@ class UploadQueueView extends GetView<UploadQueueController> {
     UploadQueueState.blocked,
     UploadQueueState.failed,
     UploadQueueState.offline,
+    UploadQueueState.signedOut,
     UploadQueueState.wifiOnly,
   };
 
@@ -34,6 +36,8 @@ class UploadQueueView extends GetView<UploadQueueController> {
       final state = controller.state;
       final rows = controller.rows;
       final note = _note(state);
+      final refusal = controller.hasPending ? controller.refusal.value : null;
+      final hero = UploadQueueHero(controller: controller, state: state);
       return DayTone(
         state: _offTone.contains(state) ? TdDayState.off : TdDayState.on,
         child: TdScreen(
@@ -44,15 +48,35 @@ class UploadQueueView extends GetView<UploadQueueController> {
               const StrapHeader(title: UploadQueueCopy.title),
               ?_banner(state),
               ?_blockedBanner(state),
-              UploadQueueHero(controller: controller, state: state),
               if (state == UploadQueueState.loading)
-                const UploadQueueNightsLoading()
-              else if (rows.isNotEmpty)
+                TdLoading(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: TdSize.sp12,
+                    children: [hero, const UploadQueueNightsLoading()],
+                  ),
+                )
+              else
+                hero,
+              if (rows.isNotEmpty && state != UploadQueueState.loading)
                 UploadQueueNights(
                   rows: rows,
                   inSend: state == UploadQueueState.uploading,
                 ),
               ?_action(state),
+              if (refusal != null)
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    refusal,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontFamily: TdFont.fontSans,
+                      fontSize: TdSize.fsCaption,
+                      color: context.td.mut,
+                    ),
+                  ),
+                ),
               ..._settings(state),
               const Spacer(),
               if (note != null)
@@ -88,21 +112,34 @@ class UploadQueueView extends GetView<UploadQueueController> {
                   controller.pendingParts,
                 )
               : UploadQueueCopy.cloudRejectedPlain),
-      actionLabel: UploadQueueCopy.retry,
+      actionLabel: controller.sending.value ? null : UploadQueueCopy.retry,
       onAction: () => unawaited(controller.uploadNow()),
     ),
+    UploadQueueState.signedOut => const TdBanner(
+      icon: TdIcons.cloudOff,
+      title: UploadQueueCopy.signedOutTitle,
+      subtitle: UploadQueueCopy.signedOutSub,
+    ),
+    UploadQueueState.threeWaiting when !controller.uploadAfterSync =>
+      const TdBanner(
+        icon: TdIcons.upload,
+        title: UploadQueueCopy.manualTitle,
+        subtitle: UploadQueueCopy.manualSub,
+      ),
     UploadQueueState.offline => TdBanner(
       icon: TdIcons.wifiOff,
       title: UploadQueueCopy.offlineTitle,
-      subtitle: UploadQueueCopy.offlineSub,
-      actionLabel: UploadQueueCopy.retry,
+      subtitle: controller.uploadAfterSync
+          ? UploadQueueCopy.offlineSub
+          : UploadQueueCopy.offlineManualSub,
+      actionLabel: controller.sending.value ? null : UploadQueueCopy.retry,
       onAction: () => unawaited(controller.uploadNow()),
     ),
     UploadQueueState.wifiOnly => TdBanner(
       icon: TdIcons.wifi,
       title: UploadQueueCopy.waitingForWifiTitle,
       subtitle: UploadQueueCopy.waitingForWifiSub,
-      actionLabel: UploadQueueCopy.useData,
+      actionLabel: controller.sending.value ? null : UploadQueueCopy.useData,
       onAction: () => unawaited(controller.uploadOnMobileData()),
     ),
     _ => null,
@@ -127,17 +164,25 @@ class UploadQueueView extends GetView<UploadQueueController> {
     UploadQueueState.threeWaiting => TdButton(
       label: UploadQueueCopy.uploadNow,
       icon: TdIcons.upload,
+      disabled: controller.sending.value,
       onPressed: () => unawaited(controller.uploadNow()),
+    ),
+    UploadQueueState.signedOut => TdButton(
+      label: UploadQueueCopy.signIn,
+      icon: TdIcons.logIn,
+      onPressed: () => Get.toNamed<void>(Routes.server),
     ),
     UploadQueueState.failed => TdButton(
       label: UploadQueueCopy.retryUpload,
       icon: TdIcons.refreshCw,
+      disabled: controller.sending.value,
       onPressed: () => unawaited(controller.uploadNow()),
     ),
     UploadQueueState.wifiOnly => TdButton(
       label: UploadQueueCopy.useMobileDataOnce,
       icon: TdIcons.smartphone,
       kind: ButtonKind.secondary,
+      disabled: controller.sending.value,
       onPressed: () => unawaited(controller.uploadOnMobileData()),
     ),
     UploadQueueState.offline => const TdButton(
@@ -161,7 +206,9 @@ class UploadQueueView extends GetView<UploadQueueController> {
         UploadQueueSetting(
           icon: TdIcons.wifi,
           title: UploadQueueCopy.wifiOnlyTitle,
-          sub: UploadQueueCopy.wifiOnlySub,
+          sub: controller.unsaved.value == UploadChoice.wifiOnly
+              ? UploadQueueCopy.choiceNotSaved
+              : UploadQueueCopy.wifiOnlySub,
           value: wifi,
           onChanged: (next) => unawaited(controller.setWifiOnly(next)),
         ),
@@ -169,7 +216,9 @@ class UploadQueueView extends GetView<UploadQueueController> {
         UploadQueueSetting(
           icon: TdIcons.refreshCw,
           title: UploadQueueCopy.afterSyncTitle,
-          sub: UploadQueueCopy.afterSyncSub,
+          sub: controller.unsaved.value == UploadChoice.afterSync
+              ? UploadQueueCopy.choiceNotSaved
+              : UploadQueueCopy.afterSyncSub,
           value: afterSync,
           onChanged: (next) => unawaited(controller.setUploadAfterSync(next)),
         ),
@@ -181,7 +230,12 @@ class UploadQueueView extends GetView<UploadQueueController> {
     UploadQueueState.empty => UploadQueueCopy.noteEmpty,
     UploadQueueState.failed => UploadQueueCopy.noteFailed,
     UploadQueueState.loading => UploadQueueCopy.noteLoading,
+    // Nothing goes by itself while Upload after sync is off.
+    UploadQueueState.offline || UploadQueueState.wifiOnly
+        when !controller.uploadAfterSync =>
+      UploadQueueCopy.noteWaiting,
     UploadQueueState.offline => UploadQueueCopy.noteOffline,
+    UploadQueueState.signedOut ||
     UploadQueueState.threeWaiting => UploadQueueCopy.noteWaiting,
     UploadQueueState.uploading =>
       controller.almostThere ? UploadQueueCopy.noteUploading : null,

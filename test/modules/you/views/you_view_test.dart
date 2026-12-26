@@ -13,6 +13,7 @@ import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/user_profile_details.dart';
+import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/modules/you/controllers/you_controller.dart';
 import 'package:heliolytics/modules/you/views/you_copy.dart';
 import 'package:heliolytics/modules/you/views/you_menu_card.dart';
@@ -57,6 +58,23 @@ void main() {
   setUpAll(loadOpenPencilFonts);
   tearDown(resetGetx);
 
+  testWidgets('a baseline and a record are each one spoken item', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final controller = await _pump(tester, YouFixture.loaded());
+    expect(
+      tester.getSemantics(find.text(YouCopy.hrv)).label,
+      '${YouCopy.hrv}\n'
+      '${YouCopy.band(controller.hrvBaseline?.low, controller.hrvBaseline?.high)}',
+    );
+    expect(
+      tester.getSemantics(find.text(YouCopy.maxLoad)).label,
+      startsWith('${YouCopy.maxLoad}\n${YouCopy.load(controller.maxLoad)}\n'),
+    );
+    semantics.dispose();
+  });
+
   testWidgets('the About row names a newer version', (tester) async {
     final fixture = YouFixture.loaded();
     await _pump(tester, fixture);
@@ -98,10 +116,52 @@ void main() {
     expect(find.text('Forwarding'), findsOneWidget);
     expect(find.text('Saved'), findsOneWidget);
     expect(find.text('84%'), findsNWidgets(2));
-    expect(find.text('battery'), findsOneWidget);
+    expect(find.text('last read'), findsOneWidget);
     expect(find.text('Diagnostics'), findsOneWidget);
     expect(find.text('Logs'), findsOneWidget);
     expect(find.text('About'), findsOneWidget);
+  });
+
+  testWidgets('a linked strap reads battery, not the last read one', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      YouFixture(
+        session: const BandSessionSnapshot(linkState: BandLinkState.connected),
+      ),
+    );
+
+    expect(find.text('battery'), findsOneWidget);
+    expect(find.text('last read'), findsNothing);
+  });
+
+  testWidgets('a refused key is not shown as saved', (tester) async {
+    await _pump(tester, YouFixture(keyRejected: true));
+
+    expect(find.text('Rejected'), findsOneWidget);
+    expect(find.text('Saved'), findsNothing);
+  });
+
+  testWidgets('a key that could not be read is not shown as missing', (
+    tester,
+  ) async {
+    await _pump(tester, YouFixture(deviceFails: true));
+
+    expect(find.text('Not loaded'), findsWidgets);
+    expect(find.text('Required'), findsNothing);
+  });
+
+  testWidgets('every settings row is 48 dp high', (tester) async {
+    await _pump(tester, YouFixture.loaded());
+
+    for (final label in ['Band alerts', 'Server', 'Auth key', 'About']) {
+      final row = find.ancestor(
+        of: find.text(label),
+        matching: find.byType(TdListRow),
+      );
+      expect(tester.getSize(row).height, TdTap.minReach, reason: label);
+    }
   });
 
   testWidgets('a short page fills the screen and pins the tab bar', (

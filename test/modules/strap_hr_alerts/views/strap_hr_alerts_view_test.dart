@@ -285,6 +285,18 @@ void main() {
     });
   }
 
+  testWidgets('Back closes the interval sheet, not the page', (tester) async {
+    final fixture = await _pump(tester, HrAlertsFixture());
+    fixture.controller.openInterval();
+    await tester.pumpAndSettle();
+    expect(find.text('Done'), findsOneWidget);
+
+    expect(await tester.binding.handlePopRoute(), isTrue);
+    await tester.pumpAndSettle();
+    expect(find.text('Done'), findsNothing);
+    expect(find.byType(StrapHrAlertsView), findsOneWidget);
+  });
+
   testWidgets('toggles turn each alert off and on', (tester) async {
     final fixture = await _pump(tester, HrAlertsFixture());
     final toggles = find.byType(TdToggle);

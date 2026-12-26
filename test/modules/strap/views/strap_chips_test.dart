@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/td_theme.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/components/td_toggle.dart';
 import 'package:heliolytics/data/models/strap_alarm.dart';
 import 'package:heliolytics/data/services/strap/health_config/strap_health_config.dart';
@@ -14,6 +15,7 @@ import 'package:heliolytics/modules/strap/views/strap_copy.dart';
 import 'package:heliolytics/modules/strap/views/strap_view.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
+import '../../../core/support/component_harness.dart';
 import '../../../support/getx_test_helpers.dart';
 import '../strap_test_support.dart';
 
@@ -105,6 +107,65 @@ void main() {
       expect(find.text('page $route'), findsOneWidget, reason: label);
       Get.back<void>();
       await tester.pumpAndSettle();
+    }
+  });
+
+  testWidgets('every entry chip takes a finger-high touch of its own', (
+    tester,
+  ) async {
+    await _pump(tester, _connected());
+    final areas = [
+      for (final label in [
+        StrapCopy.batteryEntry,
+        StrapCopy.wearEntry,
+        StrapCopy.queueEntry,
+        StrapCopy.manageEntry,
+        StrapCopy.phoneAlertsEntry,
+        StrapCopy.hrAlertsEntry,
+        StrapCopy.offBodyEntry,
+        StrapCopy.actionsEntry,
+        StrapCopy.syncDetailsEntry,
+        StrapCopy.wakeBuzzEntry,
+      ])
+        tester.getRect(
+          find
+              .ancestor(of: find.text(label), matching: find.byType(TdTap))
+              .last,
+        ),
+    ];
+    for (final area in areas) {
+      expect(area.height, greaterThanOrEqualTo(48));
+      expect(area.width, greaterThanOrEqualTo(48));
+      for (final other in areas) {
+        if (other != area) expect(area.overlaps(other), isFalse);
+      }
+    }
+  });
+
+  testWidgets('the chosen low alert is still a button', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await _pump(tester, _connected());
+    expect(
+      tester.getSemantics(find.text(StrapCopy.thresholdChoice(85))),
+      isSemantics(isButton: true, isSelected: true),
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('quiet text on the dark card can be read', (tester) async {
+    for (final (mode, state) in tdThemes) {
+      final colors = TdColors.of(mode, state);
+      final light = colors.dim.computeLuminance();
+      final dark = colors.ink.computeLuminance();
+      final (high, low) = light > dark ? (light, dark) : (dark, light);
+      expect((high + 0.05) / (low + 0.05), greaterThanOrEqualTo(4.5));
+    }
+    await _pump(tester, _connected());
+    for (final text in [StrapCopy.battery, StrapCopy.percent]) {
+      expect(
+        tester.widget<Text>(find.text(text)).style!.color,
+        TdColors.lightOn.dim,
+      );
     }
   });
 

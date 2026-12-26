@@ -10,6 +10,7 @@ import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/setup/controllers/permission_controller.dart';
+import 'package:heliolytics/modules/setup/views/setup_copy.dart';
 import 'package:heliolytics/modules/setup/views/setup_parts.dart';
 import 'package:heliolytics/modules/setup/views/setup_wizard_layout.dart';
 import 'package:heliolytics/routes/app_routes.dart';
@@ -60,7 +61,10 @@ class _PermissionViewState extends State<PermissionView>
           SetupPermissionState.ask ||
           SetupPermissionState.requesting => const ['Allow', 'nearby scan'],
         },
-        body: _PermissionBody(state: state),
+        body: _PermissionBody(
+          state: state,
+          requestFailed: _controller.requestFailed.value,
+        ),
         action: SetupCta(
           action: _action(state),
           footer: state == SetupPermissionState.denied
@@ -96,9 +100,10 @@ class _PermissionViewState extends State<PermissionView>
 }
 
 class _PermissionBody extends StatelessWidget {
-  const _PermissionBody({required this.state});
+  const _PermissionBody({required this.state, required this.requestFailed});
 
   final SetupPermissionState state;
+  final bool requestFailed;
 
   @override
   Widget build(BuildContext context) {
@@ -116,7 +121,14 @@ class _PermissionBody extends StatelessWidget {
           rings: granted ? const [] : SetupHero.radarRings,
           haloOpacity: granted ? 0.35 : null,
         ),
-        if (!denied) _Subtitle(state: state),
+        if (requestFailed)
+          const SetupBanner(
+            icon: TdIcons.circleAlert,
+            title: SetupCopy.permissionAskFailedTitle,
+            subtitle: SetupCopy.permissionAskFailed,
+          )
+        else if (!denied)
+          _Subtitle(state: state),
         if (denied)
           const SetupBanner(
             icon: TdIcons.ban,
@@ -124,7 +136,7 @@ class _PermissionBody extends StatelessWidget {
             subtitle: 'Scan stays blocked.',
           ),
         SetupStatusCard(
-          label: 'Nearby devices',
+          label: SetupCopy.nearbyDevices,
           value: switch (state) {
             SetupPermissionState.ask => 'Needed',
             SetupPermissionState.requesting => 'Asking…',
@@ -164,7 +176,7 @@ class _Subtitle extends StatelessWidget {
     final colors = context.td;
     return Text(
       switch (state) {
-        SetupPermissionState.ask => 'Android will ask once.',
+        SetupPermissionState.ask => SetupCopy.permissionAsk,
         SetupPermissionState.requesting => 'Tap Allow in the dialog.',
         SetupPermissionState.granted => 'The scan can begin.',
         SetupPermissionState.denied => '',

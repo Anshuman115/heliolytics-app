@@ -37,8 +37,10 @@ import 'package:heliolytics/modules/today/controllers/today_controller.dart';
 
 import '../../../support/fake_band_radio.dart';
 import '../../../support/fake_band_scanner.dart';
+import '../../../support/haptics_support.dart';
 import '../../../support/memory_settings.dart';
 import '../../../support/memory_store.dart';
+import '../../../support/test_server.dart';
 import '../../today/today_test_support.dart' as today;
 import '../strap_test_support.dart';
 
@@ -286,6 +288,7 @@ Future<StrapController> _controller(_Rig rig) async {
     permissions: permissions,
     settings: settings,
     detection: detection,
+    server: testServer(),
     now: () => rig.now,
   );
   controller.onInit();
@@ -295,6 +298,7 @@ Future<StrapController> _controller(_Rig rig) async {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() {
     registerFallbackValue(const DayBundle());
     registerFallbackValue(StrapHealthSetting.interval);
@@ -522,6 +526,60 @@ void main() {
       expect(rig.sync.lastError.value, isNull);
     },
   );
+
+  test('joined manual requests feel one failure', () async {
+    final felt = recordHaptics();
+    final rig = _Rig();
+    await rig.start();
+    final controller = await _controller(rig);
+    final kinds = SyncKindsController(sync: rig.sync);
+    rig.repository
+      ..gate = Completer<void>()
+      ..error = const ApiException(
+        type: ApiFailureType.serverError,
+        path: '/api/ingest',
+        statusCode: 500,
+      );
+
+    final first = controller.syncNow();
+    await rig.repository.started.future;
+    // The same future, a second page, and the Bluetooth retry that wraps it.
+    final joined = [controller.syncNow(), kinds.retry()];
+    final bluetooth = controller.turnBluetoothOn();
+    await pumpEventQueue();
+    rig.repository.gate!.complete();
+    await Future.wait([first, ...joined, bluetooth]);
+
+    expect(
+      rig.traces.where((line) => line.contains('event=run_start')),
+      hasLength(1),
+    );
+    expect(felt, [failureTick]);
+
+    await controller.syncNow();
+    expect(felt, [failureTick, failureTick], reason: 'a new run');
+
+    await controller.retryUpload();
+    expect(controller.lastFailure, isNotNull);
+    expect(felt, hasLength(2), reason: 'an upload-only retry');
+  });
+
+  test('an automatic sync that fails is silent', () async {
+    final felt = recordHaptics();
+    final rig = _Rig();
+    await rig.start();
+    await rig.auth.saveLastFetchAt(
+      rig.now.subtract(const Duration(minutes: 16)),
+    );
+    final controller = await _controller(rig);
+    rig.session.failure = BandFailure.unreachable;
+
+    await rig.sync.scheduleAutoConnect();
+    await pumpEventQueue();
+
+    expect(controller.lastFailure, isNotNull);
+    expect(felt, isEmpty);
+  });
 
   test('concurrent taps share one run', () async {
     final rig = _Rig();

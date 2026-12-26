@@ -16,8 +16,9 @@ class YouEntryPills extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    return Wrap(
       spacing: TdSize.sp8,
+      runSpacing: TdSize.sp8,
       children: [
         TdPill(label: YouCopy.goals, tone: PillTone.well, onTap: onGoals),
         TdPill(label: YouCopy.habitAge, tone: PillTone.well, onTap: onHabitAge),

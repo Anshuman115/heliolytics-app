@@ -10,6 +10,7 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
+import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/services/strap/actions/strap_background_link_service.dart';
 import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/modules/strap_actions/controllers/strap_actions_controller.dart';
@@ -363,8 +364,28 @@ void main() {
       await tester.pump();
       verify(() => fixture.band.disconnect()).called(1);
       gate.complete();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 40));
+      // The leaving dialog keeps its loader.
+      expect(
+        tester.widget<TdButton>(_button('Disconnect')).icon,
+        TdIcons.loader,
+      );
       await tester.pumpAndSettle();
       expect(controller.dialog.value, isNull);
+    });
+
+    testWidgets('Back closes a dialog, not the page', (tester) async {
+      final controller = await _pump(tester, _fixture());
+      controller.openForgetConfirm();
+      await tester.pumpAndSettle();
+      expect(find.text('Forget this strap?'), findsOneWidget);
+
+      expect(await tester.binding.handlePopRoute(), isTrue);
+      await tester.pumpAndSettle();
+      expect(controller.dialog.value, isNull);
+      expect(find.text('Forget this strap?'), findsNothing);
+      expect(find.byType(StrapActionsView), findsOneWidget);
     });
 
     testWidgets('a failed disconnect keeps the dialog open', (tester) async {
@@ -395,6 +416,9 @@ void main() {
       await tester.tap(_button('Restart'));
       await tester.pump();
       expect(controller.dialog.value, isNull);
+      // The dialog leaves before its button is gone.
+      await tester.pump(const Duration(milliseconds: 181));
+      await tester.pump();
       expect(find.text('Restarting'), findsOneWidget);
       expect(_button('Restart'), findsNothing);
       verify(() => fixture.restart.restart()).called(1);

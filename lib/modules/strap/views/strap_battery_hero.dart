@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
+import 'package:heliolytics/core/theme/td_motion.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_card.dart';
 import 'package:heliolytics/core/widgets/components/td_pill.dart';
@@ -18,7 +19,11 @@ import 'package:heliolytics/routes/app_routes.dart';
 /// banner, the dash of a lost link, or the word for a level never read.
 enum _HeroShape { full, compact, dense, unknown }
 
+/// How long the level and the sync bar take to reach a new reading.
+const Duration _progressTime = Duration(milliseconds: 180);
+
 /// The dark battery card: strap name, level, battery glyph and link status.
+/// Its quiet text is `dim`: `mut` is too close to `ink`.
 class StrapBatteryHero extends StatelessWidget {
   const StrapBatteryHero({super.key, required this.controller});
 
@@ -40,6 +45,7 @@ class StrapBatteryHero extends StatelessWidget {
       StrapPageState.preparing ||
       StrapPageState.linkDropped ||
       StrapPageState.uploadWaiting ||
+      StrapPageState.signedOut ||
       StrapPageState.syncInterrupted ||
       StrapPageState.syncFailed ||
       StrapPageState.settingsFailed ||
@@ -78,6 +84,11 @@ class StrapBatteryHero extends StatelessWidget {
     };
     final pct = controller.syncProgressPct;
     final eta = StrapCopy.eta(controller.syncEstimateMinutes);
+    // The note of an interrupted sync already says the level is an old one.
+    final lastRead =
+        !unknown &&
+        !controller.linked &&
+        heroNote != StrapCopy.lastBatteryReading;
     return TdCard(
       padding: EdgeInsets.symmetric(
         vertical: snug ? TdSize.sp16 : TdSize.sp20,
@@ -88,8 +99,10 @@ class StrapBatteryHero extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp12,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: TdSize.sp8,
+            runSpacing: TdSize.sp4,
             children: [
               _Caps(
                 StrapCopy.strapLabel(
@@ -97,94 +110,124 @@ class StrapBatteryHero extends StatelessWidget {
                   controller.strapMac.value,
                 ),
               ),
-              const _Caps(StrapCopy.battery),
+              _Caps(lastRead ? StrapCopy.batteryLastRead : StrapCopy.battery),
             ],
           ),
-          SizedBox(
-            height: numberRow,
+          ConstrainedBox(
+            constraints: BoxConstraints(minHeight: numberRow),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
+              spacing: TdSize.sp8,
               children: [
-                Text(
-                  levelText,
-                  maxLines: 1,
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: numberSize,
-                    fontWeight: TdWeight.fwBold,
-                    color: colors.bg,
-                    height: 1,
-                  ),
-                ),
-                if (!unknown && level != null) ...[
-                  const SizedBox(width: TdSize.sp2),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 1),
-                    child: Text(
-                      StrapCopy.percent,
-                      style: TextStyle(
-                        fontFamily: TdFont.fontSans,
-                        fontSize: TdSize.fsH3,
-                        fontWeight: TdWeight.fwBold,
-                        color: colors.mut,
-                        height: 28 / TdSize.fsH3,
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.bottomLeft,
+                    heightFactor: 1,
+                    // An enlarged number takes the width beside the glyph and
+                    // no more.
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            levelText,
+                            maxLines: 1,
+                            style: TextStyle(
+                              fontFamily: TdFont.fontSans,
+                              fontSize: numberSize,
+                              fontWeight: TdWeight.fwBold,
+                              color: colors.bg,
+                              height: 1,
+                            ),
+                          ),
+                          if (!unknown && level != null) ...[
+                            const SizedBox(width: TdSize.sp2),
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 1),
+                              child: Text(
+                                StrapCopy.percent,
+                                style: TextStyle(
+                                  fontFamily: TdFont.fontSans,
+                                  fontSize: TdSize.fsH3,
+                                  fontWeight: TdWeight.fwBold,
+                                  color: colors.dim,
+                                  height: 28 / TdSize.fsH3,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
                   ),
-                ],
-                const Spacer(),
+                ),
                 _BatteryGlyph(level: unknown ? null : level),
               ],
             ),
           ),
-          SizedBox(
-            height: 18,
-            child: Row(
-              spacing: TdSize.sp6,
-              children: [
-                _StatusDot(state: state),
-                Expanded(
-                  child: Text(
-                    StrapCopy.status(
-                      state,
-                      progress: pct,
-                      kind: controller.syncKind ?? kinds.current,
-                      kinds: kindsHero,
-                      uploading: controller.uploading,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: TdSize.sp6,
+            children: [
+              // Level with the first line of the status, however large.
+              SizedBox(
+                height: MediaQuery.textScalerOf(context).scale(18),
+                child: Center(child: _StatusDot(state: state)),
+              ),
+              Expanded(
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: TdSize.sp6,
+                  runSpacing: TdSize.sp2,
+                  children: [
+                    Text(
+                      StrapCopy.status(
+                        state,
+                        progress: pct,
+                        kind: controller.syncKind ?? kinds.current,
+                        kinds: kindsHero,
+                        uploading: controller.uploading,
+                        keyRejected: controller.keyRejected,
+                        pendingUpload: controller.hasPendingUpload,
+                      ),
+                      style: TextStyle(
+                        fontFamily: TdFont.fontSans,
+                        fontSize: TdSize.fsBody,
+                        fontWeight: TdWeight.fwBold,
+                        color: colors.bg,
+                        height: 18 / TdSize.fsBody,
+                      ),
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsBody,
-                      fontWeight: TdWeight.fwBold,
-                      color: colors.bg,
-                      height: 18 / TdSize.fsBody,
+                    // Its own Obx: the age reads the clock, which moves each
+                    // minute without any other part of the page changing.
+                    Obx(
+                      () => Text(
+                        _rightText(
+                          state,
+                          kindsHero,
+                          kinds,
+                          controller.syncedAgo,
+                        ),
+                        style: TextStyle(
+                          fontFamily: TdFont.fontSans,
+                          fontSize: TdSize.fsCaption,
+                          fontWeight: TdWeight.fwRegular,
+                          color: colors.dim,
+                          height: 14 / TdSize.fsCaption,
+                        ),
+                      ),
                     ),
-                  ),
+                  ],
                 ),
-                // Its own Obx: the age reads the clock, which moves each
-                // minute without any other part of the page changing.
-                Obx(
-                  () => Text(
-                    _rightText(state, kindsHero, kinds, controller.syncedAgo),
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsCaption,
-                      fontWeight: TdWeight.fwRegular,
-                      color: colors.mut,
-                      height: 14 / TdSize.fsCaption,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
           if (kindsHero) ...[
             _KindDots(kinds: kinds),
-            SizedBox(
-              height: 14,
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 14),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -194,7 +237,7 @@ class StrapBatteryHero extends StatelessWidget {
                       fontFamily: TdFont.fontSans,
                       fontSize: TdSize.fsCaption,
                       fontWeight: TdWeight.fwRegular,
-                      color: colors.mut,
+                      color: colors.dim,
                       height: 14 / TdSize.fsCaption,
                     ),
                   ),
@@ -222,8 +265,8 @@ class StrapBatteryHero extends StatelessWidget {
             ),
           ],
           if (heroNote != null)
-            SizedBox(
-              height: 14,
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 14),
               child: Row(
                 spacing: TdSize.sp6,
                 children: [
@@ -231,13 +274,11 @@ class StrapBatteryHero extends StatelessWidget {
                   Expanded(
                     child: Text(
                       heroNote,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontFamily: TdFont.fontSans,
                         fontSize: TdSize.fsCaption,
                         fontWeight: TdWeight.fwRegular,
-                        color: colors.mut,
+                        color: colors.dim,
                         height: 14 / TdSize.fsCaption,
                       ),
                     ),
@@ -252,23 +293,28 @@ class StrapBatteryHero extends StatelessWidget {
                 borderRadius: BorderRadius.circular(TdSize.rXs),
                 child: ColoredBox(
                   color: colors.well,
-                  child: FractionallySizedBox(
-                    alignment: Alignment.centerLeft,
-                    widthFactor: pct.clamp(0, 100) / 100,
+                  // One bar for each run: a new run starts at its own value.
+                  child: TweenAnimationBuilder<double>(
+                    key: ValueKey(controller.runStartedAt),
+                    tween: Tween(end: pct.clamp(0, 100) / 100),
+                    duration: tdMotion(context, _progressTime),
+                    curve: Curves.easeOut,
+                    builder: (context, shown, fill) => FractionallySizedBox(
+                      alignment: Alignment.centerLeft,
+                      widthFactor: shown,
+                      child: fill,
+                    ),
                     child: ColoredBox(color: colors.ac),
                   ),
                 ),
               ),
             ),
-            SizedBox(
-              height: 13,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  _Micro(StrapCopy.pulled(pct)),
-                  if (eta != null) _Micro(eta),
-                ],
-              ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                _Micro(StrapCopy.pulled(pct)),
+                if (eta != null) _Micro(eta),
+              ],
             ),
             Align(
               alignment: Alignment.centerLeft,
@@ -285,8 +331,8 @@ class StrapBatteryHero extends StatelessWidget {
   }
 }
 
-/// The right side of the status row: the time of the last sync, or what the
-/// run left of it.
+/// The right side of the status row: the time of the last sync, or the count
+/// of a run that just ended.
 String _rightText(
   StrapPageState state,
   bool kindsHero,
@@ -294,7 +340,6 @@ String _rightText(
   Duration? syncedAgo,
 ) => switch (state) {
   StrapPageState.uploadComplete when kindsHero => StrapCopy.kindsTotal(kinds),
-  StrapPageState.uploadWaiting => StrapCopy.notUploaded,
   _ => StrapCopy.syncLine(state, syncedAgo),
 };
 
@@ -325,7 +370,7 @@ class _KindDots extends StatelessWidget {
                 border: index < filled
                     ? null
                     : Border.all(
-                        color: index == ringed ? colors.bg : colors.mut,
+                        color: index == ringed ? colors.bg : colors.dim,
                         width: index == ringed ? TdSize.sp2 : TdSize.rHair,
                       ),
               ),
@@ -352,7 +397,7 @@ class _Caps extends StatelessWidget {
         fontSize: TdSize.fsTiny,
         fontWeight: TdWeight.fwBold,
         letterSpacing: 1.4,
-        color: colors.mut,
+        color: colors.dim,
         height: 11 / TdSize.fsTiny,
       ),
     );
@@ -373,7 +418,7 @@ class _Micro extends StatelessWidget {
         fontFamily: TdFont.fontSans,
         fontSize: TdSize.fsXs,
         fontWeight: TdWeight.fwRegular,
-        color: colors.mut,
+        color: colors.dim,
         height: 13 / TdSize.fsXs,
       ),
     );
@@ -393,10 +438,11 @@ class _StatusDot extends StatelessWidget {
       StrapPageState.disconnected ||
       StrapPageState.bluetoothOff ||
       StrapPageState.permissionMissing ||
-      StrapPageState.statusUnavailable => (null, colors.df),
+      StrapPageState.statusUnavailable => (null, colors.dim),
       StrapPageState.readyNeverSynced => (null, colors.bg),
       StrapPageState.syncError ||
       StrapPageState.keyRequired ||
+      StrapPageState.signedOut ||
       StrapPageState.linkDropped ||
       StrapPageState.syncInterrupted ||
       StrapPageState.syncFailed ||
@@ -431,9 +477,6 @@ class _BatteryGlyph extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     final current = level;
-    final filled = current == null
-        ? 0.0
-        : (_innerWidth * current.clamp(0, 100) / 100).roundToDouble();
     return SizedBox(
       width: 79,
       height: 36,
@@ -460,16 +503,22 @@ class _BatteryGlyph extends StatelessWidget {
               ),
             ),
           ),
-          if (filled > 0)
+          if (current != null)
             Positioned(
               left: 4,
               top: 4,
-              child: Container(
-                width: filled,
-                height: _innerHeight,
-                decoration: BoxDecoration(
-                  color: colors.ac,
-                  borderRadius: BorderRadius.circular(TdSize.rBar),
+              // Built once a level is known, so the first one is drawn at rest.
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(end: current.clamp(0, 100).toDouble()),
+                duration: tdMotion(context, _progressTime),
+                curve: Curves.easeOut,
+                builder: (context, shown, _) => Container(
+                  width: (_innerWidth * shown / 100).roundToDouble(),
+                  height: _innerHeight,
+                  decoration: BoxDecoration(
+                    color: colors.ac,
+                    borderRadius: BorderRadius.circular(TdSize.rBar),
+                  ),
                 ),
               ),
             ),

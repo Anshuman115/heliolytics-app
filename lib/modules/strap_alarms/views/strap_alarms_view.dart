@@ -31,107 +31,132 @@ class StrapAlarmsView extends GetView<StrapAlarmsController> {
     return Obx(() {
       final state = controller.state;
       final sheet = controller.alarmSheetOpen.value;
-      // The sheets sit outside TdScreen's Scaffold: the Material gives their text the theme's style instead of the debug underline.
-      return Material(
-        type: MaterialType.transparency,
-        child: DayTone(
-          state: _offTone.contains(state) ? TdDayState.off : TdDayState.on,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              TdScreen(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: TdSize.sp12,
-                  children: [
-                    const StrapHeader(title: StrapAlarmsCopy.title),
-                    if (state == StrapAlarmsPageState.readFailed)
-                      TdBanner(
-                        icon: TdIcons.refreshCw,
-                        title: StrapAlarmsCopy.couldNotRead,
-                        subtitle:
-                            controller.readError ??
-                            StrapAlarmsCopy.didNotAnswer,
-                        actionLabel: StrapAlarmsCopy.tryAgain,
-                        onAction: controller.load,
-                      ),
-                    if (state == StrapAlarmsPageState.saveFailed && !sheet)
-                      TdBanner(
-                        icon: TdIcons.triangleAlert,
-                        title: StrapAlarmsCopy.notSaved,
-                        subtitle:
-                            controller.saveError ??
-                            StrapAlarmsCopy.strapDidNotAnswer,
-                        actionLabel: StrapAlarmsCopy.retry,
-                        onAction: () => unawaited(controller.retrySave()),
-                      ),
-                    if (state == StrapAlarmsPageState.strapOffline ||
-                        state == StrapAlarmsPageState.saveFailed &&
-                            !sheet &&
-                            !controller.strapConnected)
-                      TdBanner(
-                        icon: TdIcons.bluetoothOff,
-                        title: StrapAlarmsCopy.disconnectedTitle,
-                        subtitle: StrapAlarmsCopy.showingLine(
-                          controller.readAgo,
+      final saving = state == StrapAlarmsPageState.saving;
+      final deleteAll = state == StrapAlarmsPageState.deleteAllConfirm;
+      // Back and the scrim close what is open; a save keeps its sheet up.
+      final closeModal = !sheet
+          ? controller.cancelDeleteAll
+          : saving
+          ? null
+          : controller.closeAlarm;
+      // The toast sits outside TdScreen's Scaffold: the Material gives its text the theme's style instead of the debug underline.
+      return TdSheetScope(
+        open: sheet || deleteAll,
+        onClose: closeModal,
+        child: Material(
+          type: MaterialType.transparency,
+          child: DayTone(
+            state: _offTone.contains(state) ? TdDayState.off : TdDayState.on,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                TdScreen(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: TdSize.sp12,
+                    children: [
+                      const StrapHeader(title: StrapAlarmsCopy.title),
+                      if (state == StrapAlarmsPageState.readFailed)
+                        TdBanner(
+                          icon: TdIcons.refreshCw,
+                          title: StrapAlarmsCopy.couldNotRead,
+                          subtitle:
+                              controller.readError ??
+                              StrapAlarmsCopy.didNotAnswer,
+                          actionLabel: StrapAlarmsCopy.tryAgain,
+                          onAction: controller.load,
                         ),
-                        actionLabel: controller.connecting.value
-                            ? StrapAlarmsCopy.connecting
-                            : StrapAlarmsCopy.connect,
-                        onAction: () => unawaited(controller.connect()),
-                      ),
-                    _Hero(controller: controller, state: controller.listState),
-                    _Card(controller: controller, state: state),
-                    const Spacer(),
-                    if (state == StrapAlarmsPageState.reading) ...[
-                      const _LoadingDots(),
-                      const SizedBox(height: TdSize.sp12),
-                      const _FinePrint(StrapAlarmsCopy.readingStrap),
-                      _actions(state),
-                    ] else if (_note(controller.listState) != null) ...[
-                      Center(
-                        child: TdHandNote(
-                          _note(controller.listState)!,
-                          size: TdHandNoteSize.h2,
+                      if (state == StrapAlarmsPageState.saveFailed && !sheet)
+                        TdBanner(
+                          icon: TdIcons.triangleAlert,
+                          title: StrapAlarmsCopy.notSaved,
+                          subtitle:
+                              controller.saveError ??
+                              StrapAlarmsCopy.strapDidNotAnswer,
+                          actionLabel: StrapAlarmsCopy.retry,
+                          onAction: () => unawaited(controller.retrySave()),
                         ),
+                      if (state == StrapAlarmsPageState.strapOffline ||
+                          state == StrapAlarmsPageState.saveFailed &&
+                              !sheet &&
+                              !controller.strapConnected)
+                        TdBanner(
+                          icon: TdIcons.bluetoothOff,
+                          title: StrapAlarmsCopy.disconnectedTitle,
+                          subtitle: StrapAlarmsCopy.showingLine(
+                            controller.readAgo,
+                          ),
+                          actionLabel: controller.connecting.value
+                              ? StrapAlarmsCopy.connecting
+                              : StrapAlarmsCopy.connect,
+                          onAction: () => unawaited(controller.connect()),
+                        ),
+                      _Hero(
+                        controller: controller,
+                        state: controller.listState,
                       ),
-                      _actions(state),
-                      _FinePrint(_finePrint(state)),
-                    ] else ...[
-                      _actions(state),
-                      const _FinePrint(StrapAlarmsCopy.tapToStop),
+                      _Card(controller: controller, state: state),
+                      const Spacer(),
+                      if (state == StrapAlarmsPageState.reading) ...[
+                        const _LoadingDots(),
+                        const SizedBox(height: TdSize.sp12),
+                        const _FinePrint(StrapAlarmsCopy.readingStrap),
+                        _actions(state),
+                      ] else if (_note(controller.listState) != null) ...[
+                        Center(
+                          child: TdHandNote(
+                            _note(controller.listState)!,
+                            size: TdHandNoteSize.h2,
+                          ),
+                        ),
+                        _actions(state),
+                        _FinePrint(_finePrint(state)),
+                      ] else ...[
+                        _actions(state),
+                        const _FinePrint(StrapAlarmsCopy.tapToStop),
+                      ],
                     ],
-                  ],
-                ),
-              ),
-              if (sheet)
-                _EditSheet(
-                  key: ValueKey<String>(
-                    'sheet-${controller.editingIndex.value ?? 'new'}',
                   ),
-                  controller: controller,
-                  state: state,
                 ),
-              if (state == StrapAlarmsPageState.deleteAllConfirm)
-                _DeleteAllDialog(controller: controller),
-              if (state == StrapAlarmsPageState.saved)
-                Positioned(
-                  left: TdSize.sp16 + TdSize.sp20,
-                  right: TdSize.sp16 + TdSize.sp20,
-                  bottom: 98,
-                  child: TdTap(
-                    onTap: controller.dismissSaved,
-                    child: const SizedBox(
-                      height: 46,
-                      child: TdToast(
-                        icon: TdIcons.check,
-                        label: StrapAlarmsCopy.savedToast,
-                        size: TdToastSize.card,
+                TdModalLayer(
+                  label: !sheet
+                      ? StrapAlarmsCopy.deleteAllTitle
+                      : controller.editingIndex.value == null
+                      ? StrapAlarmsCopy.newCaption
+                      : StrapAlarmsCopy.editCaption,
+                  onDismiss: closeModal,
+                  alignment: sheet ? Alignment.bottomCenter : Alignment.center,
+                  child: sheet
+                      ? _EditSheet(
+                          key: ValueKey<String>(
+                            'sheet-${controller.editingIndex.value ?? 'new'}',
+                          ),
+                          controller: controller,
+                          state: state,
+                        )
+                      : deleteAll
+                      ? _DeleteAllDialog(controller: controller)
+                      : null,
+                ),
+                if (state == StrapAlarmsPageState.saved)
+                  Positioned(
+                    left: TdSize.sp16 + TdSize.sp20,
+                    right: TdSize.sp16 + TdSize.sp20,
+                    bottom: 98,
+                    child: TdTap(
+                      onTap: controller.dismissSaved,
+                      child: const SizedBox(
+                        height: 46,
+                        child: TdToast(
+                          icon: TdIcons.check,
+                          label: StrapAlarmsCopy.savedToast,
+                          size: TdToastSize.card,
+                        ),
                       ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       );
@@ -712,7 +737,7 @@ class _LoadingDots extends StatelessWidget {
   }
 }
 
-/// The scrim and sheet the add or edit states draw.
+/// The sheet the add or edit states draw.
 class _EditSheet extends StatefulWidget {
   const _EditSheet({super.key, required this.controller, required this.state});
 
@@ -762,236 +787,218 @@ class _EditSheetState extends State<_EditSheet> {
         : controller.alarms
               .where((row) => row.index == editingIndex)
               .firstOrNull;
-    return TdSheetScope(
-      open: true,
-      onClose: saving ? null : controller.closeAlarm,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Positioned.fill(
-            child: GestureDetector(
-              excludeFromSemantics: true,
-              behavior: HitTestBehavior.opaque,
-              onTap: saving ? null : controller.closeAlarm,
-              child: ColoredBox(color: colors.ink.withValues(alpha: 0.45)),
-            ),
-          ),
-          Align(
-            alignment: Alignment.bottomCenter,
-            child: Container(
-              width: double.infinity,
-              height: 440,
-              padding: const EdgeInsets.fromLTRB(
-                TdSize.sp22,
-                TdSize.sp12,
-                TdSize.sp22,
-                TdSize.sp18,
+    return Container(
+      width: double.infinity,
+      constraints: const BoxConstraints(minHeight: 440),
+      padding: const EdgeInsets.fromLTRB(
+        TdSize.sp22,
+        TdSize.sp12,
+        TdSize.sp22,
+        TdSize.sp18,
+      ),
+      decoration: BoxDecoration(
+        color: colors.card,
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(TdSize.rCard),
+        ),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: TdSize.sp12,
+            children: [
+              const Center(child: TdGrabHandle()),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      controller.editingIndex.value == null
+                          ? StrapAlarmsCopy.newCaption
+                          : StrapAlarmsCopy.editCaption,
+                      style: _sans(
+                        size: TdSize.fsCaption,
+                        weight: TdWeight.fwMedium,
+                        color: colors.mut,
+                        height: 14 / TdSize.fsCaption,
+                      ),
+                    ),
+                  ),
+                  TdTap(
+                    label: StrapAlarmsCopy.close,
+                    onTap: saving ? null : controller.closeAlarm,
+                    child: Icon(TdIcons.x, size: 18, color: colors.mut),
+                  ),
+                ],
               ),
-              decoration: BoxDecoration(
-                color: colors.card,
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(TdSize.rCard),
+              Container(
+                height: 138,
+                padding: const EdgeInsets.symmetric(vertical: TdSize.sp10),
+                decoration: BoxDecoration(
+                  color: colors.well,
+                  borderRadius: BorderRadius.circular(TdSize.r22),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  spacing: TdSize.sp4,
+                  children: [
+                    _TimeWheel(
+                      values: [
+                        for (var step = -1; step <= 1; step++)
+                          (_hour + step + 24) % 24,
+                      ],
+                      onPick: (value) => _edit(() => _hour = value),
+                    ),
+                    Text(
+                      StrapAlarmsCopy.colon,
+                      style: _sans(
+                        size: TdSize.fsDisplayXs,
+                        weight: TdWeight.fwBold,
+                        color: colors.ink,
+                        height: 51 / TdSize.fsDisplayXs,
+                      ),
+                    ),
+                    _TimeWheel(
+                      values: [
+                        for (var step = -1; step <= 1; step++)
+                          (_minute + step * 5 + 60) % 60,
+                      ],
+                      onPick: (value) => _edit(() => _minute = value),
+                    ),
+                  ],
                 ),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: TdSize.sp12,
+              Row(
                 children: [
-                  const Center(child: TdGrabHandle()),
-                  Row(
-                    children: [
-                      Text(
-                        controller.editingIndex.value == null
-                            ? StrapAlarmsCopy.newCaption
-                            : StrapAlarmsCopy.editCaption,
-                        style: _sans(
-                          size: TdSize.fsCaption,
-                          weight: TdWeight.fwMedium,
-                          color: colors.mut,
-                          height: 14 / TdSize.fsCaption,
-                        ),
-                      ),
-                      const Spacer(),
-                      TdTap(
-                        label: StrapAlarmsCopy.close,
-                        onTap: saving ? null : controller.closeAlarm,
-                        child: Icon(TdIcons.x, size: 18, color: colors.mut),
-                      ),
-                    ],
-                  ),
-                  Container(
-                    height: 138,
-                    padding: const EdgeInsets.symmetric(vertical: TdSize.sp10),
-                    decoration: BoxDecoration(
-                      color: colors.well,
-                      borderRadius: BorderRadius.circular(TdSize.r22),
+                  Text(
+                    StrapAlarmsCopy.repeatCaption,
+                    style: _sans(
+                      size: TdSize.fsCaption,
+                      weight: TdWeight.fwMedium,
+                      color: colors.mut,
+                      height: 14 / TdSize.fsCaption,
                     ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      spacing: TdSize.sp4,
-                      children: [
-                        _TimeWheel(
-                          values: [
-                            for (var step = -1; step <= 1; step++)
-                              (_hour + step + 24) % 24,
-                          ],
-                          onPick: (value) => _edit(() => _hour = value),
+                  ),
+                  Expanded(
+                    child: Text(
+                      StrapAlarmsCopy.pickedLabel(_days),
+                      textAlign: TextAlign.end,
+                      style: _sans(
+                        size: TdSize.fsLabel,
+                        weight: TdWeight.fwBold,
+                        color: colors.acx,
+                        height: 17 / TdSize.fsLabel,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  for (var index = 0; index < 7; index++)
+                    TdTap(
+                      selected: _days[index],
+                      onTap: saving
+                          ? null
+                          : () => _edit(() => _days[index] = !_days[index]),
+                      child: Container(
+                        width: 38,
+                        height: 38,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: _days[index] ? colors.ink : colors.well,
+                          borderRadius: BorderRadius.circular(TdSize.rPill),
                         ),
-                        Text(
-                          StrapAlarmsCopy.colon,
+                        child: Text(
+                          StrapAlarmsCopy.dayLetters[index],
                           style: _sans(
-                            size: TdSize.fsDisplayXs,
+                            size: TdSize.fsBody,
                             weight: TdWeight.fwBold,
-                            color: colors.ink,
-                            height: 51 / TdSize.fsDisplayXs,
+                            color: _days[index] ? colors.bg : colors.mut,
+                            height: 18 / TdSize.fsBody,
                           ),
                         ),
-                        _TimeWheel(
-                          values: [
-                            for (var step = -1; step <= 1; step++)
-                              (_minute + step * 5 + 60) % 60,
-                          ],
-                          onPick: (value) => _edit(() => _minute = value),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Row(
-                    children: [
-                      Text(
-                        StrapAlarmsCopy.repeatCaption,
-                        style: _sans(
-                          size: TdSize.fsCaption,
-                          weight: TdWeight.fwMedium,
-                          color: colors.mut,
-                          height: 14 / TdSize.fsCaption,
-                        ),
                       ),
-                      const Spacer(),
-                      Text(
-                        StrapAlarmsCopy.pickedLabel(_days),
+                    ),
+                ],
+              ),
+              if (failed)
+                Row(
+                  spacing: TdSize.sp8,
+                  children: [
+                    Icon(TdIcons.triangleAlert, size: 16, color: colors.acx),
+                    Expanded(
+                      child: Text(
+                        controller.saveError ??
+                            StrapAlarmsCopy.strapDidNotAnswer,
                         style: _sans(
                           size: TdSize.fsLabel,
                           weight: TdWeight.fwBold,
-                          color: colors.acx,
+                          color: colors.ink,
+                          height: 17 / TdSize.fsLabel,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              Row(
+                spacing: TdSize.sp8,
+                children: [
+                  Expanded(
+                    child: TdButton(
+                      label: StrapAlarmsCopy.cancel,
+                      kind: ButtonKind.secondary,
+                      disabled: saving,
+                      onPressed: saving ? null : controller.closeAlarm,
+                    ),
+                  ),
+                  Expanded(
+                    child: saving
+                        ? const TdButton(
+                            label: StrapAlarmsCopy.saving,
+                            icon: TdIcons.loader,
+                            kind: ButtonKind.secondary,
+                            disabled: true,
+                          )
+                        : failed
+                        ? TdButton(
+                            label: StrapAlarmsCopy.retry,
+                            icon: TdIcons.refreshCw,
+                            onPressed: () => unawaited(_retry()),
+                          )
+                        : TdButton(
+                            label: StrapAlarmsCopy.save,
+                            icon: TdIcons.check,
+                            onPressed: () => unawaited(_save()),
+                          ),
+                  ),
+                ],
+              ),
+              if (slot != null)
+                TdTap(
+                  onTap: saving ? null : () => unawaited(_delete(slot)),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    spacing: TdSize.sp6,
+                    children: [
+                      Icon(TdIcons.trash2, size: 15, color: colors.mut),
+                      Text(
+                        StrapAlarmsCopy.deleteAlarm,
+                        style: _sans(
+                          size: TdSize.fsLabel,
+                          weight: TdWeight.fwBold,
+                          color: colors.mut,
                           height: 17 / TdSize.fsLabel,
                         ),
                       ),
                     ],
                   ),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      for (var index = 0; index < 7; index++)
-                        TdTap(
-                          selected: _days[index],
-                          onTap: saving
-                              ? null
-                              : () => _edit(
-                                  () => _days[index] = !_days[index],
-                                ),
-                          child: Container(
-                            width: 38,
-                            height: 38,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: _days[index] ? colors.ink : colors.well,
-                              borderRadius: BorderRadius.circular(TdSize.rPill),
-                            ),
-                            child: Text(
-                              StrapAlarmsCopy.dayLetters[index],
-                              style: _sans(
-                                size: TdSize.fsBody,
-                                weight: TdWeight.fwBold,
-                                color: _days[index] ? colors.bg : colors.mut,
-                                height: 18 / TdSize.fsBody,
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                  if (failed)
-                    Row(
-                      spacing: TdSize.sp8,
-                      children: [
-                        Icon(
-                          TdIcons.triangleAlert,
-                          size: 16,
-                          color: colors.acx,
-                        ),
-                        Expanded(
-                          child: Text(
-                            controller.saveError ??
-                                StrapAlarmsCopy.strapDidNotAnswer,
-                            style: _sans(
-                              size: TdSize.fsLabel,
-                              weight: TdWeight.fwBold,
-                              color: colors.ink,
-                              height: 17 / TdSize.fsLabel,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  Row(
-                    spacing: TdSize.sp8,
-                    children: [
-                      Expanded(
-                        child: TdButton(
-                          label: StrapAlarmsCopy.cancel,
-                          kind: ButtonKind.secondary,
-                          disabled: saving,
-                          onPressed: saving ? null : controller.closeAlarm,
-                        ),
-                      ),
-                      Expanded(
-                        child: saving
-                            ? const TdButton(
-                                label: StrapAlarmsCopy.saving,
-                                icon: TdIcons.loader,
-                                kind: ButtonKind.secondary,
-                                disabled: true,
-                              )
-                            : failed
-                            ? TdButton(
-                                label: StrapAlarmsCopy.retry,
-                                icon: TdIcons.refreshCw,
-                                onPressed: () => unawaited(_retry()),
-                              )
-                            : TdButton(
-                                label: StrapAlarmsCopy.save,
-                                icon: TdIcons.check,
-                                onPressed: () => unawaited(_save()),
-                              ),
-                      ),
-                    ],
-                  ),
-                  if (slot != null)
-                    TdTap(
-                      onTap: saving ? null : () => unawaited(_delete(slot)),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        spacing: TdSize.sp6,
-                        children: [
-                          Icon(TdIcons.trash2, size: 15, color: colors.mut),
-                          Text(
-                            StrapAlarmsCopy.deleteAlarm,
-                            style: _sans(
-                              size: TdSize.fsLabel,
-                              weight: TdWeight.fwBold,
-                              color: colors.mut,
-                              height: 17 / TdSize.fsLabel,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            ),
+                ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -1046,15 +1053,18 @@ class _TimeWheel extends StatelessWidget {
               child: Container(
                 height: index == 1 ? 56 : 31,
                 alignment: Alignment.center,
-                child: Text(
-                  values[index].toString().padLeft(2, '0'),
-                  style: _sans(
-                    size: index == 1 ? TdSize.fsNum44 : TdSize.fsHand,
-                    weight: TdWeight.fwBold,
-                    color: index == 1 ? colors.ink : colors.dim,
-                    height: index == 1
-                        ? 56 / TdSize.fsNum44
-                        : 31 / TdSize.fsHand,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    values[index].toString().padLeft(2, '0'),
+                    style: _sans(
+                      size: index == 1 ? TdSize.fsNum44 : TdSize.fsHand,
+                      weight: TdWeight.fwBold,
+                      color: index == 1 ? colors.ink : colors.dim,
+                      height: index == 1
+                          ? 56 / TdSize.fsNum44
+                          : 31 / TdSize.fsHand,
+                    ),
                   ),
                 ),
               ),
@@ -1065,7 +1075,7 @@ class _TimeWheel extends StatelessWidget {
   }
 }
 
-/// The scrim and dialog the delete all confirmation draws.
+/// The dialog the delete all confirmation draws.
 class _DeleteAllDialog extends StatelessWidget {
   const _DeleteAllDialog({required this.controller});
 
@@ -1074,85 +1084,67 @@ class _DeleteAllDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return TdSheetScope(
-      open: true,
-      onClose: controller.cancelDeleteAll,
-      child: Stack(
-      fit: StackFit.expand,
-      children: [
-        Positioned.fill(
-          child: GestureDetector(
-            excludeFromSemantics: true,
-            behavior: HitTestBehavior.opaque,
-            onTap: controller.cancelDeleteAll,
-            child: ColoredBox(color: colors.ink.withValues(alpha: 0.45)),
-          ),
-        ),
-        Center(
-          child: TdCard(
-            width: 320,
-            padding: const EdgeInsets.all(TdSize.sp22),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: TdSize.sp12,
+    return TdCard(
+      width: 320,
+      padding: const EdgeInsets.all(TdSize.sp22),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: TdSize.sp12,
+          children: [
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Container(
+                width: 44,
+                height: 44,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: colors.ac,
+                  borderRadius: BorderRadius.circular(TdSize.rXl),
+                ),
+                child: Icon(TdIcons.trash2, size: 22, color: colors.onac),
+              ),
+            ),
+            Text(
+              StrapAlarmsCopy.deleteAllTitle,
+              style: _sans(
+                size: TdSize.fsH3,
+                weight: TdWeight.fwBold,
+                color: colors.ink,
+                height: 28 / TdSize.fsH3,
+              ),
+            ),
+            Text(
+              StrapAlarmsCopy.deleteAllSub,
+              style: _sans(
+                size: TdSize.fsLabel,
+                weight: TdWeight.fwRegular,
+                color: colors.mut,
+                height: 17 / TdSize.fsLabel,
+              ),
+            ),
+            Row(
+              spacing: TdSize.sp8,
               children: [
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Container(
-                    width: 44,
-                    height: 44,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: colors.ac,
-                      borderRadius: BorderRadius.circular(TdSize.rXl),
-                    ),
-                    child: Icon(TdIcons.trash2, size: 22, color: colors.onac),
+                Expanded(
+                  child: TdButton(
+                    label: StrapAlarmsCopy.cancel,
+                    kind: ButtonKind.secondary,
+                    onPressed: controller.cancelDeleteAll,
                   ),
                 ),
-                Text(
-                  StrapAlarmsCopy.deleteAllTitle,
-                  style: _sans(
-                    size: TdSize.fsH3,
-                    weight: TdWeight.fwBold,
-                    color: colors.ink,
-                    height: 28 / TdSize.fsH3,
+                Expanded(
+                  child: TdButton(
+                    label: StrapAlarmsCopy.deleteAll,
+                    icon: TdIcons.trash2,
+                    onPressed: () => unawaited(controller.confirmDeleteAll()),
                   ),
-                ),
-                Text(
-                  StrapAlarmsCopy.deleteAllSub,
-                  style: _sans(
-                    size: TdSize.fsLabel,
-                    weight: TdWeight.fwRegular,
-                    color: colors.mut,
-                    height: 17 / TdSize.fsLabel,
-                  ),
-                ),
-                Row(
-                  spacing: TdSize.sp8,
-                  children: [
-                    Expanded(
-                      child: TdButton(
-                        label: StrapAlarmsCopy.cancel,
-                        kind: ButtonKind.secondary,
-                        onPressed: controller.cancelDeleteAll,
-                      ),
-                    ),
-                    Expanded(
-                      child: TdButton(
-                        label: StrapAlarmsCopy.deleteAll,
-                        icon: TdIcons.trash2,
-                        onPressed: () =>
-                            unawaited(controller.confirmDeleteAll()),
-                      ),
-                    ),
-                  ],
                 ),
               ],
             ),
-          ),
+          ],
         ),
-      ],
       ),
     );
   }

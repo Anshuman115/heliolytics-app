@@ -61,11 +61,16 @@ class _ZeppLinkRowState extends State<ZeppLinkRow> {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return Row(
-      spacing: TdSize.sp10,
-      children: [
-        Expanded(
-          child: Text(
+    // The pill moves under the line when both do not fit.
+    return SizedBox(
+      width: double.infinity,
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: TdSize.sp10,
+        runSpacing: TdSize.sp6,
+        children: [
+          Text(
             widget.fetched ? ZeppSignInCopy.fetched : ZeppSignInCopy.pasteOr,
             style: TextStyle(
               fontFamily: TdFont.fontSans,
@@ -75,19 +80,19 @@ class _ZeppLinkRowState extends State<ZeppLinkRow> {
               height: 17 / TdSize.fsLabel,
             ),
           ),
-        ),
-        TdPill(
-          key: ZeppLinkRow.pillKey,
-          label: widget.fetched
-              ? ZeppSignInCopy.entryAgain
-              : ZeppSignInCopy.entry,
-          icon: TdIcons.keyRound,
-          tone: widget.enabled ? PillTone.ink : PillTone.well,
-          size: PillSize.action,
-          labelColor: widget.enabled ? null : colors.dim,
-          onTap: widget.enabled ? () => unawaited(_open()) : null,
-        ),
-      ],
+          TdPill(
+            key: ZeppLinkRow.pillKey,
+            label: widget.fetched
+                ? ZeppSignInCopy.entryAgain
+                : ZeppSignInCopy.entry,
+            icon: TdIcons.keyRound,
+            tone: widget.enabled ? PillTone.ink : PillTone.well,
+            size: PillSize.action,
+            labelColor: widget.enabled ? null : colors.dim,
+            onTap: widget.enabled ? () => unawaited(_open()) : null,
+          ),
+        ],
+      ),
     );
   }
 }

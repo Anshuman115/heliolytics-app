@@ -39,107 +39,124 @@ class StrapActionsView extends GetView<StrapActionsController> {
       final off =
           _offTone.contains(state) ||
           dialog == StrapActionsPageState.forgetConfirm;
-      return DayTone(
-        state: off ? TdDayState.off : TdDayState.on,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            TdScreen(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: TdSize.sp12,
-                children: [
-                  const StrapHeader(title: StrapActionsCopy.title),
-                  if (connectError != null)
-                    TdBanner(
-                      icon: TdIcons.bluetoothOff,
-                      title: StrapActionsCopy.connectFailed,
-                      subtitle: connectError,
-                    )
-                  else if (state == StrapActionsPageState.strapNotConnected)
-                    TdBanner(
-                      icon: TdIcons.bluetoothOff,
-                      title: controller.disconnectedByOwner
-                          ? StrapActionsCopy.paused
-                          : StrapActionsCopy.outOfRange,
-                      subtitle: controller.disconnectedByOwner
-                          ? StrapActionsCopy.connectToResume
-                          : StrapActionsCopy.moveClose,
-                    ),
-                  _Hero(controller: controller, state: state),
-                  if (state == StrapActionsPageState.backgroundConnection)
-                    _LinkCard(controller: controller),
-                  _ActionsCard(controller: controller, state: state),
-                  if (state != StrapActionsPageState.backgroundConnection) ...[
-                    const _FinePrint(StrapActionsCopy.forgetKeeps),
-                    if (controller.backgroundUnsupported ||
-                        controller.backgroundDeclined)
-                      _BatterySettingsLink(controller: controller),
+      return TdSheetScope(
+        open: dialog != null,
+        onClose: controller.closeDialog,
+        child: DayTone(
+          state: off ? TdDayState.off : TdDayState.on,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              TdScreen(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: TdSize.sp12,
+                  children: [
+                    const StrapHeader(title: StrapActionsCopy.title),
+                    if (connectError != null)
+                      TdBanner(
+                        icon: TdIcons.bluetoothOff,
+                        title: StrapActionsCopy.connectFailed,
+                        subtitle: connectError,
+                      )
+                    else if (state == StrapActionsPageState.strapNotConnected)
+                      TdBanner(
+                        icon: TdIcons.bluetoothOff,
+                        title: controller.disconnectedByOwner
+                            ? StrapActionsCopy.paused
+                            : StrapActionsCopy.outOfRange,
+                        subtitle: controller.disconnectedByOwner
+                            ? StrapActionsCopy.connectToResume
+                            : StrapActionsCopy.moveClose,
+                      ),
+                    _Hero(controller: controller, state: state),
+                    if (state == StrapActionsPageState.backgroundConnection)
+                      _LinkCard(controller: controller),
+                    _ActionsCard(controller: controller, state: state),
+                    if (state !=
+                        StrapActionsPageState.backgroundConnection) ...[
+                      const _FinePrint(StrapActionsCopy.forgetKeeps),
+                      if (controller.backgroundUnsupported ||
+                          controller.backgroundDeclined)
+                        _BatterySettingsLink(controller: controller),
+                    ],
+                    const Spacer(),
+                    if (state == StrapActionsPageState.reconnecting)
+                      TdButton(
+                        label: StrapActionsCopy.cancel,
+                        kind: ButtonKind.secondary,
+                        onPressed: () => unawaited(controller.disconnect()),
+                      ),
+                    if (state == StrapActionsPageState.restartFailed &&
+                        controller.restartOutcomeUnknown.value)
+                      TdButton(
+                        label: StrapActionsCopy.refresh,
+                        icon: TdIcons.rotateCw,
+                        onPressed: () =>
+                            unawaited(controller.refreshAfterRestart()),
+                      ),
+                    if (disconnected)
+                      TdButton(
+                        label: StrapActionsCopy.connect,
+                        icon: TdIcons.bluetooth,
+                        onPressed: () => unawaited(controller.connect()),
+                      ),
                   ],
-                  const Spacer(),
-                  if (state == StrapActionsPageState.reconnecting)
-                    TdButton(
-                      label: StrapActionsCopy.cancel,
-                      kind: ButtonKind.secondary,
-                      onPressed: () => unawaited(controller.disconnect()),
-                    ),
-                  if (state == StrapActionsPageState.restartFailed &&
-                      controller.restartOutcomeUnknown.value)
-                    TdButton(
-                      label: StrapActionsCopy.refresh,
-                      icon: TdIcons.rotateCw,
-                      onPressed: () =>
-                          unawaited(controller.refreshAfterRestart()),
-                    ),
-                  if (disconnected)
-                    TdButton(
-                      label: StrapActionsCopy.connect,
-                      icon: TdIcons.bluetooth,
-                      onPressed: () => unawaited(controller.connect()),
-                    ),
-                ],
+                ),
               ),
-            ),
-            if (_toast(state, controller) case final toast?)
-              Positioned(
-                left: TdSize.sp16 + TdSize.sp20,
-                right: TdSize.sp16 + TdSize.sp20,
-                bottom: 22,
-                child: IgnorePointer(
-                  child: SizedBox(
-                    height: 46,
-                    child: TdToast(
-                      icon: toast.$1,
-                      label: toast.$2,
-                      size: TdToastSize.card,
+              if (_toast(state, controller) case final toast?)
+                Positioned(
+                  left: TdSize.sp16 + TdSize.sp20,
+                  right: TdSize.sp16 + TdSize.sp20,
+                  bottom: 22,
+                  child: IgnorePointer(
+                    child: SizedBox(
+                      height: 46,
+                      child: TdToast(
+                        icon: toast.$1,
+                        label: toast.$2,
+                        size: TdToastSize.card,
+                      ),
                     ),
                   ),
                 ),
+              TdModalLayer(
+                label: switch (dialog) {
+                  StrapActionsPageState.restartConfirm =>
+                    StrapActionsCopy.restartTitle,
+                  StrapActionsPageState.forgetConfirm =>
+                    StrapActionsCopy.forgetTitle,
+                  _ => StrapActionsCopy.disconnectTitle,
+                },
+                onDismiss: controller.closeDialog,
+                alignment: Alignment.center,
+                child: dialog == null
+                    ? null
+                    : _Dialog(
+                        key: ValueKey<StrapActionsPageState>(dialog),
+                        controller: controller,
+                        kind: dialog,
+                      ),
               ),
-            if (dialog != null)
-              _Dialog(
-                key: ValueKey<StrapActionsPageState>(dialog),
-                controller: controller,
-                kind: dialog,
-              ),
-            if (_noticeText(notice) case final text?)
-              Positioned(
-                left: TdSize.sp16 + TdSize.sp20,
-                right: TdSize.sp16 + TdSize.sp20,
-                top: 80,
-                child: TdTap(
-                  onTap: controller.clearNotice,
-                  child: SizedBox(
-                    height: 46,
-                    child: TdToast(
-                      icon: TdIcons.triangleAlert,
-                      label: text,
-                      size: TdToastSize.card,
+              if (_noticeText(notice) case final text?)
+                Positioned(
+                  left: TdSize.sp16 + TdSize.sp20,
+                  right: TdSize.sp16 + TdSize.sp20,
+                  top: 80,
+                  child: TdTap(
+                    onTap: controller.clearNotice,
+                    child: SizedBox(
+                      height: 46,
+                      child: TdToast(
+                        icon: TdIcons.triangleAlert,
+                        label: text,
+                        size: TdToastSize.card,
+                      ),
                     ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       );
     });
@@ -604,20 +621,15 @@ class _Row extends StatelessWidget {
   }
 }
 
-/// The scrim and dialog of one confirm.
+/// The dialog of one confirm.
 class _Dialog extends StatelessWidget {
   const _Dialog({super.key, required this.controller, required this.kind});
 
   final StrapActionsController controller;
   final StrapActionsPageState kind;
 
-  // The dialog sits over the screen's Scaffold, so it brings its own Material
-  // for the text styles; without it Flutter draws the debug underline.
   @override
-  Widget build(BuildContext context) =>
-      Material(type: MaterialType.transparency, child: _content(context));
-
-  Widget _content(BuildContext context) {
+  Widget build(BuildContext context) {
     final colors = context.td;
     final (
       IconData icon,
@@ -644,84 +656,74 @@ class _Dialog extends StatelessWidget {
         StrapActionsCopy.disconnect,
       ),
     };
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        Positioned.fill(
-          child: GestureDetector(
-            excludeFromSemantics: true,
-            behavior: HitTestBehavior.opaque,
-            onTap: controller.closeDialog,
-            child: ColoredBox(color: colors.ink.withValues(alpha: 0.45)),
-          ),
-        ),
-        Center(
-          child: TdCard(
-            width: 320,
-            padding: const EdgeInsets.all(TdSize.sp22),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: TdSize.sp12,
+    return TdCard(
+      width: 320,
+      padding: const EdgeInsets.all(TdSize.sp22),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: TdSize.sp12,
+          children: [
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Container(
+                width: 44,
+                height: 44,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: colors.ac,
+                  borderRadius: BorderRadius.circular(TdSize.rXl),
+                ),
+                child: Icon(icon, size: 22, color: colors.onac),
+              ),
+            ),
+            Text(
+              title,
+              style: _sans(
+                size: TdSize.fsH3,
+                weight: TdWeight.fwBold,
+                color: colors.ink,
+                height: 28 / TdSize.fsH3,
+              ),
+            ),
+            Text(
+              body,
+              style: _sans(
+                size: TdSize.fsLabel,
+                weight: TdWeight.fwRegular,
+                color: colors.mut,
+                height: 18 / TdSize.fsLabel,
+              ),
+            ),
+            Row(
+              spacing: TdSize.sp8,
               children: [
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Container(
-                    width: 44,
-                    height: 44,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: colors.ac,
-                      borderRadius: BorderRadius.circular(TdSize.rXl),
-                    ),
-                    child: Icon(icon, size: 22, color: colors.onac),
+                Expanded(
+                  child: TdButton(
+                    label: StrapActionsCopy.cancel,
+                    kind: ButtonKind.secondary,
+                    onPressed: controller.closeDialog,
                   ),
                 ),
-                Text(
-                  title,
-                  style: _sans(
-                    size: TdSize.fsH3,
-                    weight: TdWeight.fwBold,
-                    color: colors.ink,
-                    height: 28 / TdSize.fsH3,
+                Expanded(
+                  child: TdSheetContent(
+                    open: () => controller.dialog.value == kind,
+                    builder: (_) {
+                      final busy = controller.writing.value;
+                      return TdButton(
+                        label: action,
+                        icon: busy ? TdIcons.loader : icon,
+                        onPressed: busy ? null : () => unawaited(_confirm()),
+                      );
+                    },
                   ),
-                ),
-                Text(
-                  body,
-                  style: _sans(
-                    size: TdSize.fsLabel,
-                    weight: TdWeight.fwRegular,
-                    color: colors.mut,
-                    height: 18 / TdSize.fsLabel,
-                  ),
-                ),
-                Row(
-                  spacing: TdSize.sp8,
-                  children: [
-                    Expanded(
-                      child: TdButton(
-                        label: StrapActionsCopy.cancel,
-                        kind: ButtonKind.secondary,
-                        onPressed: controller.closeDialog,
-                      ),
-                    ),
-                    Expanded(
-                      child: Obx(() {
-                        final busy = controller.writing.value;
-                        return TdButton(
-                          label: action,
-                          icon: busy ? TdIcons.loader : icon,
-                          onPressed: busy ? null : () => unawaited(_confirm()),
-                        );
-                      }),
-                    ),
-                  ],
                 ),
               ],
             ),
-          ),
+          ],
         ),
-      ],
+      ),
     );
   }
 

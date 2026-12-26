@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_card.dart';
+import 'package:heliolytics/core/widgets/components/td_large_text.dart';
 import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/you/controllers/you_controller.dart';
@@ -28,7 +29,10 @@ class YouStrapCard extends StatelessWidget {
     final name = controller.strapName.value;
     final syncedAt = controller.syncedAt.value;
     return TdTap(
-      onTap: () => Get.toNamed<void>(Routes.strap),
+      onTap: () async {
+        await Get.toNamed<void>(Routes.strap);
+        await controller.refreshDevice();
+      },
       child: _card(context, colors, name, syncedAt),
     );
   }
@@ -39,6 +43,38 @@ class YouStrapCard extends StatelessWidget {
     String? name,
     DateTime? syncedAt,
   ) {
+    // Beside the largest text sizes the battery leaves the name no room.
+    final stacked = tdStackedText(context);
+    final battery = Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: stacked
+          ? CrossAxisAlignment.start
+          : CrossAxisAlignment.end,
+      children: [
+        Text(
+          YouCopy.batteryPercent(controller.batteryPercent.value),
+          maxLines: 1,
+          style: TextStyle(
+            fontFamily: TdFont.fontSans,
+            fontSize: TdSize.fsBody,
+            fontWeight: TdWeight.fwBold,
+            height: TdSize.sp18 / TdSize.fsBody,
+            color: colors.ink,
+          ),
+        ),
+        Text(
+          controller.batteryIsLastRead
+              ? YouCopy.batteryLastRead
+              : YouCopy.battery,
+          style: TextStyle(
+            fontFamily: TdFont.fontSans,
+            fontSize: TdSize.fsTiny,
+            height: TdSize.sp11 / TdSize.fsTiny,
+            color: colors.mut,
+          ),
+        ),
+      ],
+    );
     return TdCard(
       padding: const EdgeInsets.symmetric(
         horizontal: TdSize.sp14,
@@ -57,66 +93,43 @@ class YouStrapCard extends StatelessWidget {
             ),
             child: Icon(TdIcons.watch, size: _iconSize, color: colors.ink),
           ),
-          Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                name == null
-                    ? YouCopy.empty
-                    : YouCopy.strapName(name, controller.strapSuffix.value),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontFamily: TdFont.fontSans,
-                  fontSize: TdSize.fsLabel,
-                  fontWeight: TdWeight.fwBold,
-                  height: 17 / TdSize.fsLabel,
-                  color: colors.ink,
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name == null
+                      ? YouCopy.strap
+                      : YouCopy.strapName(name, controller.strapSuffix.value),
+                  style: TextStyle(
+                    fontFamily: TdFont.fontSans,
+                    fontSize: TdSize.fsLabel,
+                    fontWeight: TdWeight.fwBold,
+                    height: 17 / TdSize.fsLabel,
+                    color: colors.ink,
+                  ),
                 ),
-              ),
-              Text(
-                syncedAt == null
-                    ? YouCopy.empty
-                    : YouCopy.syncedLabel(syncedAt),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontFamily: TdFont.fontSans,
-                  fontSize: TdSize.fsXs,
-                  height: TdSize.sp13 / TdSize.fsXs,
-                  color: colors.mut,
+                Text(
+                  syncedAt == null
+                      ? YouCopy.empty
+                      : YouCopy.syncedLabel(syncedAt),
+                  style: TextStyle(
+                    fontFamily: TdFont.fontSans,
+                    fontSize: TdSize.fsXs,
+                    height: TdSize.sp13 / TdSize.fsXs,
+                    color: colors.mut,
+                  ),
                 ),
-              ),
-            ],
+                if (stacked)
+                  Padding(
+                    padding: const EdgeInsets.only(top: TdSize.sp8),
+                    child: battery,
+                  ),
+              ],
+            ),
           ),
-          const Spacer(),
-          Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                YouCopy.batteryPercent(controller.batteryPercent.value),
-                maxLines: 1,
-                style: TextStyle(
-                  fontFamily: TdFont.fontSans,
-                  fontSize: TdSize.fsBody,
-                  fontWeight: TdWeight.fwBold,
-                  height: TdSize.sp18 / TdSize.fsBody,
-                  color: colors.ink,
-                ),
-              ),
-              Text(
-                YouCopy.battery,
-                style: TextStyle(
-                  fontFamily: TdFont.fontSans,
-                  fontSize: TdSize.fsTiny,
-                  height: TdSize.sp11 / TdSize.fsTiny,
-                  color: colors.mut,
-                ),
-              ),
-            ],
-          ),
+          if (!stacked) battery,
           Icon(TdIcons.chevronRight, size: TdSize.sp14, color: colors.dim),
         ],
       ),
