@@ -7,8 +7,10 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
+import 'package:heliolytics/data/models/sleep_day.dart';
 import 'package:heliolytics/data/models/trend_summaries.dart';
 import 'package:heliolytics/modules/night/controllers/night_controller.dart';
+import 'package:heliolytics/modules/night/views/night_copy.dart';
 import 'package:heliolytics/modules/night/views/night_hero.dart';
 import 'package:heliolytics/modules/night/views/night_links.dart';
 import 'package:heliolytics/modules/night/views/night_view.dart';
@@ -146,7 +148,9 @@ void main() {
       expect(find.text('22:58'), findsNothing);
     });
 
-    testWidgets('a night without a session does not claim the strap was off', (tester) async {
+    testWidgets('a night without a session does not claim the strap was off', (
+      tester,
+    ) async {
       await _pump(tester, NightFixture.notWorn(), mode: mode);
 
       expect(find.text('Tue 1 Dec'), findsOneWidget);
@@ -255,6 +259,36 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('regularity page'), findsOneWidget);
+  });
+
+  testWidgets('a nap without stages shows its length and no stage strip', (
+    tester,
+  ) async {
+    final start = DateTime(2026, 12, 8, 0, 46);
+    final staged = NightFixture.withNaps().summary!.napSessions.first;
+    Finder strips() => find.byWidgetPredicate(
+      (widget) => widget.runtimeType.toString() == '_NapStrip',
+    );
+    await _pump(
+      tester,
+      NightFixture.withNaps([
+        staged,
+        SleepSession(
+          startedAt: start,
+          endedAt: start.add(const Duration(minutes: 17)),
+          score: null,
+          totalMins: 17,
+          deepMins: 0,
+          remMins: 0,
+          lightMins: 0,
+          wakeMins: 0,
+          stagesTruncated: false,
+        ),
+      ]),
+    );
+
+    expect(find.text(NightCopy.duration(17)), findsOneWidget);
+    expect(strips(), findsOneWidget);
   });
 
   testWidgets('a day with only a nap still lists it', (tester) async {
