@@ -76,6 +76,35 @@ void main() {
     expect(service.settings.value?.configured, isFalse);
   });
 
+  test('a write to a server the phone has left keeps nothing', () async {
+    final (service, server) = _service();
+    Future<void> signIn(String serverId) => service.server.signedIn(
+      origin: Uri.parse('https://example.test'),
+      serverId: serverId,
+      token: 'hlt_new',
+    );
+    var next = 0;
+    for (final write in <Future<Object?> Function()>[
+      () => service.setSwitches(enabled: true),
+      () async {
+        await service.remove();
+        return null;
+      },
+    ]) {
+      final late = Completer<(int, Object?)>();
+      server.replies.add(() => late.future);
+      final writing = expectLater(write(), throwsA(isA<AiServerLeft>()));
+      await pumpEventQueue();
+      await signIn('server-new-${next++}');
+      server.reply(200, aiChatGpt().toJson());
+      await service.refreshSettings();
+      late.complete((200, aiConfigured().toJson()));
+      await writing;
+
+      expect(service.settings.value?.usesChatGpt, isTrue);
+    }
+  });
+
   test('ready needs AI on, a readable key and a working sign-in', () {
     expect(aiConfigured().ready, isTrue);
     expect(aiConfigured(enabled: false).ready, isFalse);

@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart' show Response;
 import 'package:get/get.dart' hide Response;
 
 import 'package:heliolytics/data/models/ai_settings.dart';
@@ -10,6 +11,14 @@ class AiServerTooOld implements Exception {
 
   @override
   String toString() => 'AiServerTooOld';
+}
+
+/// The phone signed in to another server before the answer came.
+class AiServerLeft implements Exception {
+  const AiServerLeft();
+
+  @override
+  String toString() => 'AiServerLeft';
 }
 
 /// The AI service the owner chose, kept on the server: its settings, the
@@ -167,17 +176,36 @@ class AiSettingsService extends ApiService {
     bool secret = false,
     Duration? limit,
   }) async {
-    final request = await buildWrite(path, method: method, body: body);
-    return decodeJsonObject(
+    final response = await _sendHere(
       path,
-      await send(request, secret: secret, receiveLimit: limit),
+      method: method,
+      body: body,
+      secret: secret,
+      limit: limit,
     );
+    return decodeJsonObject(path, response);
   }
 
   Future<void> _delete(String path) async {
-    final response = await send(await buildWrite(path, method: 'DELETE'));
+    final response = await _sendHere(path, method: 'DELETE');
     final status = response.statusCode;
     if (status != null && status >= 200 && status < 300) return;
     throw ApiException.forResponse(path: path, response: response);
+  }
+
+  /// Throws [AiServerLeft] when the answer is about another server than the
+  /// phone uses now, so nothing of it reaches [settings].
+  Future<Response<dynamic>> _sendHere(
+    String path, {
+    required String method,
+    Map<String, dynamic>? body,
+    bool secret = false,
+    Duration? limit,
+  }) async {
+    final account = server.account;
+    final request = await buildWrite(path, method: method, body: body);
+    final response = await send(request, secret: secret, receiveLimit: limit);
+    if (account != server.account) throw const AiServerLeft();
+    return response;
   }
 }
