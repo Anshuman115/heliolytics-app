@@ -70,14 +70,14 @@ class NightNaps extends StatelessWidget {
                   ),
                 ],
               ),
-              _NapStrip(nap: nap),
               if (NightCopy.napStages(
                     light: nap.lightMins,
                     deep: nap.deepMins,
                     rem: nap.remMins,
                     awake: nap.wakeMins,
                   )
-                  case final stages?)
+                  case final stages?) ...[
+                _NapStrip(nap: nap),
                 Text(
                   stages,
                   style: nightSans(
@@ -86,6 +86,7 @@ class NightNaps extends StatelessWidget {
                     height: 15 / TdSize.fsSm,
                   ),
                 ),
+              ],
             ],
           ),
       ],

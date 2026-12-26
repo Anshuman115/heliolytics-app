@@ -281,9 +281,10 @@ class NightFixture {
         ),
       );
 
-  /// The good night plus the two naps.
-  factory NightFixture.withNaps() {
+  /// The good night plus the two naps, or [sessions].
+  factory NightFixture.withNaps([List<SleepSession>? sessions]) {
     final good = NightFixture.good().summary!;
+    final naps = sessions ?? _napSessions();
     return NightFixture._(
       summary: SleepDaySummary(
         dayKey: nightDayKey,
@@ -293,8 +294,8 @@ class NightFixture {
         inBedMins: good.inBedMins,
         awakeMins: good.awakeMins,
         wakeEvents: good.wakeEvents,
-        naps: 2,
-        napSessions: _napSessions(),
+        naps: naps.length,
+        napSessions: naps,
         deepMins: good.deepMins,
         remMins: good.remMins,
         lightMins: good.lightMins,
