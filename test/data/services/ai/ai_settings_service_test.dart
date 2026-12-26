@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart' hide Response;
 import 'package:talker/talker.dart';
 
 import 'package:heliolytics/core/logging/app_logger.dart';
@@ -10,6 +11,7 @@ import 'package:heliolytics/data/services/ai/ai_settings_service.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 
 import '../../../support/ai_settings.dart';
+import '../../../support/getx_test_helpers.dart';
 import '../../../support/test_server.dart';
 
 const _key = 'sk-SENTINEL-KEY-abcd';
@@ -42,6 +44,36 @@ void main() {
     expect(settings.ready, isFalse);
     expect(settings.needsAttention, isFalse);
     expect(settings.services.first.name, 'Bifrost');
+  });
+
+  test('another server never shows the settings of the first', () async {
+    final (service, server) = _service();
+    Get.put(service);
+    addTearDown(resetGetx);
+    Future<void> signIn(String serverId) => service.server.signedIn(
+      origin: Uri.parse('https://example.test'),
+      serverId: serverId,
+      token: 'hlt_new',
+    );
+    server.reply(200, aiConfigured().toJson());
+    await service.refreshSettings();
+
+    await signIn('server-a');
+    expect(service.settings.value, isNotNull);
+    await signIn('server-b');
+    expect(service.settings.value, isNull);
+
+    // The first server answers after the phone moved on.
+    final late = Completer<(int, Object?)>();
+    server.replies.add(() => late.future);
+    server.reply(200, aiUnset.toJson());
+    final read = service.refreshSettings();
+    await pumpEventQueue();
+    await signIn('server-c');
+    late.complete((200, aiConfigured().toJson()));
+
+    expect((await read).configured, isFalse);
+    expect(service.settings.value?.configured, isFalse);
   });
 
   test('ready needs AI on, a readable key and a working sign-in', () {

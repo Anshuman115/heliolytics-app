@@ -19,7 +19,13 @@ class AiServerTooOld implements Exception {
 /// Every call that can carry one is sent as a secret request, which the log
 /// never sees.
 class AiSettingsService extends ApiService {
-  AiSettingsService(super.server, {super.dio, super.policy});
+  AiSettingsService(super.server, {super.dio, super.policy}) {
+    server.status.listen((_) {
+      if (server.account == _account) return;
+      _account = server.account;
+      settings.value = null;
+    });
+  }
 
   static const String path = '/api/ai/settings';
   static const String testPath = '/api/ai/test';
@@ -28,6 +34,9 @@ class AiSettingsService extends ApiService {
 
   /// The server tries a model for up to 45 seconds.
   static const Duration testLimit = Duration(seconds: 60);
+
+  /// The server [settings] belong to.
+  late String _account = server.account;
 
   /// The settings as last read or written; null before the first read.
   final Rxn<AiSettings> settings = Rxn<AiSettings>();
@@ -39,6 +48,7 @@ class AiSettingsService extends ApiService {
   /// Reads the settings into [settings]. Throws [AiServerTooOld] when the
   /// server has no AI.
   Future<AiSettings> refreshSettings() async {
+    final account = server.account;
     final writes = _writes;
     final Map<String, dynamic> data;
     try {
@@ -47,6 +57,7 @@ class AiSettingsService extends ApiService {
       if (error.isUnservedRoute) throw const AiServerTooOld();
       rethrow;
     }
+    if (account != server.account) return refreshSettings();
     final fresh = parseModel(path, () => AiSettings.fromJson(data));
     final current = settings.value;
     if (writes != _writes && current != null) return current;
