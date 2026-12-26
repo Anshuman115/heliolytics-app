@@ -58,18 +58,24 @@ import 'package:heliolytics/modules/trends/controllers/trends_controller.dart';
 import 'package:heliolytics/modules/trends/views/trends_view.dart';
 import 'package:heliolytics/modules/you/controllers/you_controller.dart';
 import 'package:heliolytics/modules/you/views/you_view.dart';
+import 'package:heliolytics/data/models/briefs.dart';
+import 'package:heliolytics/data/services/ai/briefs_service.dart';
+import 'package:heliolytics/data/services/ai/journal_service.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
 import '../../../core/support/component_harness.dart';
 import '../../../support/memory_settings.dart';
 import '../../live_glance/live_glance_test_support.dart' show registerLiveGlanceServices;
 import '../../../support/test_server.dart';
+import '../../journal/journal_test_support.dart';
 import '../../today/today_test_support.dart';
 import '../../you/you_test_support.dart';
 
 class _MockSeries extends Mock implements MetricSeriesService {}
 
 class _MockCheckIns extends Mock implements CheckInsService {}
+
+class _MockBriefs extends Mock implements BriefsService {}
 
 class _MockAlerts extends Mock implements BandAlertsService {}
 
@@ -150,6 +156,15 @@ TodayFixture _putServices({DateTime? now, BandAlertsService? bandAlerts}) {
   Get.put<TodayLayoutStorage>(fixture.layout);
   Get.put<CheckInsService>(checkIns);
   Get.put(CheckInPendingStorage(testSettings));
+  final journal = JournalFixture();
+  Get.put<JournalService>(journal.service);
+  Get.put(journal.drafts);
+  final briefs = _MockBriefs();
+  _stubLifecycle(briefs);
+  when(
+    () => briefs.fetchDay(any()),
+  ).thenAnswer((_) async => const Briefs(dayKey: '2026-11-30'));
+  Get.put<BriefsService>(briefs);
   Get.put<TodayCardsService>(fixture.cards);
   registerLiveGlanceServices();
   if (now != null) {

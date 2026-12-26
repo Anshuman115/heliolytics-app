@@ -7,9 +7,12 @@ import 'package:heliolytics/modules/today/views/today_view.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
 class TodayTabView extends GetView<TodayController> {
-  const TodayTabView({super.key, this.onOpenActivity});
+  const TodayTabView({super.key, this.onOpenActivity, this.onOpenAsk});
 
   final VoidCallback? onOpenActivity;
+
+  /// Opens the Ask tab from a brief; null while the shell has none.
+  final VoidCallback? onOpenAsk;
 
   @override
   String get tag => TodayBinding.tag;
@@ -18,6 +21,7 @@ class TodayTabView extends GetView<TodayController> {
   Widget build(BuildContext context) => TodayView(
     tag: tag,
     onOpenActivity: onOpenActivity,
+    onOpenAsk: onOpenAsk,
     onEdit: () =>
         Get.toNamed<void>(Routes.editTodayFor(controller.displayedDayKey)),
   );
