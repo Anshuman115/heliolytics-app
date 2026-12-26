@@ -1,5 +1,6 @@
 import 'package:get/get.dart';
 
+import 'package:heliolytics/data/services/ai/ai_settings_service.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/api/server_connection.dart';
 import 'package:heliolytics/data/services/app/today_day_key_service.dart';
@@ -30,6 +31,7 @@ class YouBinding extends Bindings {
         sync: Get.find<SyncOrchestratorService>(),
         server: Get.find<ServerConnection>(),
         releases: Get.find<ReleaseService>(),
+        ai: Get.find<AiSettingsService>(),
       ),
     );
   }

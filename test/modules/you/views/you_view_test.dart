@@ -21,6 +21,7 @@ import 'package:heliolytics/modules/you/views/you_view.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
 import '../../../core/support/component_harness.dart';
+import '../../../support/ai_settings.dart';
 import '../../../support/getx_test_helpers.dart';
 import '../you_test_support.dart';
 
@@ -66,6 +67,30 @@ void main() {
     await tester.pump();
 
     expect(find.text('1.0.10 available'), findsOneWidget);
+  });
+
+  testWidgets('the AI row names the model, or what is missing', (tester) async {
+    final fixture = YouFixture.loaded();
+    await _pump(tester, fixture);
+    expect(find.text('Not enabled'), findsOneWidget);
+
+    fixture.ai.value = aiConfigured();
+    await tester.pump();
+    expect(find.text('deepseek-v4.1-flash'), findsOneWidget);
+
+    fixture.ai.value = aiConfigured(enabled: false);
+    await tester.pump();
+    expect(find.text('Not enabled'), findsOneWidget);
+
+    fixture.ai.value = aiConfigured(keyReadable: false);
+    await tester.pump();
+    expect(find.text('Needs attention'), findsOneWidget);
+
+    // A server the page could not ask gets no made-up state.
+    fixture.ai.value = null;
+    await tester.pump();
+    expect(find.text('AI'), findsOneWidget);
+    expect(find.text('Not enabled'), findsNothing);
   });
 
   testWidgets('loaded draws every card and today\'s scores', (tester) async {

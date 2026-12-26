@@ -75,6 +75,9 @@ abstract final class YouCopy {
   static const String server = 'Server';
   static const String signedIn = 'Signed in';
   static const String signedOut = 'Signed out';
+  static const String ai = 'AI';
+  static const String aiOff = 'Not enabled';
+  static const String aiAttention = 'Needs attention';
   static const String diagnostics = 'Diagnostics';
   static const String logs = 'Logs';
   static const String about = 'About';
@@ -169,6 +172,9 @@ abstract final class YouCopy {
     if (diff.inDays < 1) return 'Synced ${diff.inHours}h ago';
     return 'Synced ${diff.inDays}d ago';
   }
+
+  /// A model id without the provider before it, e.g. `deepseek-v4.1-flash`.
+  static String aiModel(String model) => model.split('/').last;
 
   static String strapName(String name, String? suffix) =>
       suffix == null || suffix.isEmpty ? name : '$name$strapPrefix$suffix';
