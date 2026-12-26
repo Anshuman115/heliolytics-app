@@ -40,7 +40,12 @@ void main() {
         reason: 'cut at byte $cut',
       );
     }
-    expect(await _decode([for (final byte in stream) [byte]]), expected);
+    expect(
+      await _decode([
+        for (final byte in stream) [byte],
+      ]),
+      expected,
+    );
   });
 
   test('an event cut before its blank line is dropped', () async {

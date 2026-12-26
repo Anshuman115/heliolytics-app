@@ -41,10 +41,9 @@ void main() {
       final server = _Server([_snapshot, _noNetwork, '$_snapshot$_done']);
       final events = <AnswerEvent>[];
       var ended = false;
-      AnswerFeed(server.open).events.listen(
-        events.add,
-        onDone: () => ended = true,
-      );
+      AnswerFeed(
+        server.open,
+      ).events.listen(events.add, onDone: () => ended = true);
 
       async.flushMicrotasks();
       expect(server.connections, hasLength(1));

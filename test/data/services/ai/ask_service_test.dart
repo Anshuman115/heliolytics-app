@@ -64,9 +64,8 @@ void main() {
   test('a question and its live answer are never logged or saved', () async {
     final logged = <String>[];
     final log = AppLogger.instance.talker.stream.listen(
-      (entry) => logged.add(
-        '${entry.generateTextMessage()} ${jsonEncode('$entry')}',
-      ),
+      (entry) =>
+          logged.add('${entry.generateTextMessage()} ${jsonEncode('$entry')}'),
     );
     String? asked;
     routes['POST /api/ai/chats'] = (request) async {
@@ -149,8 +148,11 @@ void main() {
   });
 
   test('a deleted chat leaves no copy on the phone', () async {
-    AiChat chat(String id) =>
-        AiChat(id: id, title: id, messages: [aiAnswer(text: _secret)]);
+    AiChat chat(String id) => AiChat(
+      id: id,
+      title: id,
+      messages: [aiAnswer(text: _secret)],
+    );
     for (final id in ['c1', 'c10']) {
       reply('GET /api/ai/chats/$id', 200, chat(id).toJson());
       reply('DELETE /api/ai/chats/$id', 204);
