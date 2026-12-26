@@ -96,7 +96,8 @@ void main() {
     await _show(tester, 'own-machine');
     expect(
       find.text(
-        'Your health data stays with your own machine at 192.168.1.20.',
+        'Your health data stays with your own machine at '
+        '192.168.1.20:11434.',
       ),
       findsOneWidget,
     );

@@ -37,6 +37,11 @@ void main() {
     }
   });
 
+  test('the host keeps the port that was typed', () {
+    expect(AiAddress.parse('http://10.0.0.2:8080/v1')?.host, '10.0.0.2:8080');
+    expect(AiAddress.parse('https://openrouter.ai/v1')?.host, 'openrouter.ai');
+  });
+
   test('plain http, no scheme and a login in the address are refused', () {
     for (final raw in [
       '',

@@ -5,6 +5,7 @@ import 'dart:io';
 class AiAddress {
   const AiAddress._(this.host, {required this.isPrivate});
 
+  /// With its port when the address names one, as the server shows it.
   final String host;
 
   /// The address can only lead to this machine or a private network.
@@ -20,7 +21,7 @@ class AiAddress {
     if (!uri.isScheme('https') && !(uri.isScheme('http') && isPrivate)) {
       return null;
     }
-    return AiAddress._(uri.host, isPrivate: isPrivate);
+    return AiAddress._(uri.authority, isPrivate: isPrivate);
   }
 
   /// Whether two typed addresses are the same one, whatever slash they end
