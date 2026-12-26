@@ -60,7 +60,7 @@ void main() {
     expect(entry.saveError.value, noAnswer);
     expect(entry.textField.text, 'Long day.');
     expect(
-      JournalDraftStorage(testSettings).drafts[_day]?.note.text,
+      JournalDraftStorage(testSettings, journal.server).drafts[_day]?.note.text,
       'Long day.',
     );
 
@@ -71,7 +71,7 @@ void main() {
     journal.saveError = null;
     expect(await again.save(), isTrue);
     expect(journal.stored[_day]?.text, 'Long day.');
-    expect(JournalDraftStorage(testSettings).drafts, isEmpty);
+    expect(JournalDraftStorage(testSettings, journal.server).drafts, isEmpty);
   });
 
   test('offline sends nothing and keeps the note', () async {
@@ -108,6 +108,40 @@ void main() {
 
     expect(await entry.save(), isTrue);
     expect(journal.stored[_day]?.tags, ['ill', 'travel']);
+  });
+
+  test('a saved copy proves nothing about the stored note', () async {
+    journal
+      ..store(_day, text: 'Written on the other phone.')
+      ..savedCopy = const JournalDay(dayKey: _day);
+    final entry = journal.entry(_day, known: journal.savedCopy);
+    await pumpEventQueue();
+    entry.textField.text = 'Night bus.';
+
+    journal.savedCopy = null;
+    expect(await entry.save(), isFalse);
+    expect(journal.sent, isEmpty);
+    expect(entry.textField.text, 'Written on the other phone.\nNight bus.');
+  });
+
+  test('a note for one server never shows on another', () async {
+    const note = JournalDay(dayKey: _day, text: 'Long day.');
+    await journal.drafts.keep(
+      const JournalDraft(
+        note: note,
+        base: JournalDay(dayKey: _day),
+      ),
+    );
+    Future<void> signIn(String serverId) => journal.server.signedIn(
+      origin: Uri.parse('https://example.test'),
+      serverId: serverId,
+      token: 'hlt_new',
+    );
+
+    await signIn('server-b');
+    expect(journal.drafts.drafts, isEmpty);
+    await signIn('server-a');
+    expect(journal.drafts.drafts[_day]?.note.text, 'Long day.');
   });
 
   test('a late read does not wipe what was typed before it', () async {

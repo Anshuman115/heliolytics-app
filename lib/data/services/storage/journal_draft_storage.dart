@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:get/get.dart';
 
 import 'package:heliolytics/data/models/journal.dart';
+import 'package:heliolytics/data/services/api/server_connection.dart';
 import 'package:heliolytics/data/services/storage/settings_store.dart';
 
 /// A note the server does not have: what the owner wrote and the stored note
@@ -18,15 +19,17 @@ class JournalDraft {
 /// typed text outlives a failed save or a closed app.
 ///
 /// Unlike a check-in answer, a draft is never sent on its own: the owner sees
-/// `Not saved` and saves it.
+/// `Not saved` and saves it. Each server has its own drafts.
 class JournalDraftStorage extends GetxService {
-  JournalDraftStorage(this._store) {
+  JournalDraftStorage(this._store, this._server) {
     drafts.addAll(_read());
+    _server.status.listen((_) => drafts.assignAll(_read()));
   }
 
   final SettingsStore _store;
+  final ServerConnection _server;
 
-  static const String storageKey = 'journal_drafts';
+  String get _key => 'journal_drafts_${_server.account}';
 
   final RxMap<String, JournalDraft> drafts = <String, JournalDraft>{}.obs;
 
@@ -49,7 +52,7 @@ class JournalDraftStorage extends GetxService {
   }
 
   Map<String, JournalDraft> _read() {
-    final raw = _store.getString(storageKey);
+    final raw = _store.getString(_key);
     if (raw == null) return const {};
     try {
       return {
@@ -65,9 +68,9 @@ class JournalDraftStorage extends GetxService {
   }
 
   Future<void> _write() => drafts.isEmpty
-      ? _store.remove(storageKey)
+      ? _store.remove(_key)
       : _store.set(
-          storageKey,
+          _key,
           jsonEncode([
             for (final draft in drafts.values)
               {'note': draft.note.toJson(), 'base': draft.base.toJson()},

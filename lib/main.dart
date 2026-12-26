@@ -464,7 +464,7 @@ Future<void> main([List<String> args = const <String>[]]) async {
   unawaited(appUpdates.clear());
   unawaited(shown.then((_) => releases.checkIfDue()));
   Get.put(CheckInPendingStorage(settings), permanent: true);
-  Get.put(JournalDraftStorage(settings), permanent: true);
+  Get.put(JournalDraftStorage(settings, server), permanent: true);
   Get.put(RouteLocationStorage(settings), permanent: true);
   Get.put(ThemeService(settings), permanent: true);
   Get.put(NumberStyleStorage(settings), permanent: true);

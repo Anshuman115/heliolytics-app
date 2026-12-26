@@ -10,12 +10,14 @@ import 'package:mocktail/mocktail.dart';
 import 'package:heliolytics/data/models/journal.dart';
 import 'package:heliolytics/data/services/ai/journal_service.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
+import 'package:heliolytics/data/services/api/server_connection.dart';
 import 'package:heliolytics/data/services/storage/journal_draft_storage.dart';
 import 'package:heliolytics/modules/journal/controllers/journal_controller.dart';
 import 'package:heliolytics/modules/journal/controllers/journal_day_controller.dart';
 import 'package:heliolytics/modules/journal/controllers/journal_entry_controller.dart';
 
 import '../../support/memory_settings.dart';
+import '../../support/test_server.dart';
 
 class MockJournal extends Mock implements JournalService {}
 
@@ -34,8 +36,14 @@ class JournalFixture {
     when(() => service.changes).thenAnswer((_) => changes.stream);
     when(() => service.fetchDay(any())).thenAnswer((invocation) async {
       final dayKey = invocation.positionalArguments.single as String;
+      await null;
       if (reads[dayKey] case final waiting?) return waiting.future;
       if (readError case final error?) throw error;
+      if (savedCopy case final copy?) {
+        connectivity.markSavedCopy(DateTime(2026, 11, 29));
+        return Journal(days: [copy]);
+      }
+      connectivity.markNetworkReply();
       return Journal(days: [?stored[dayKey]], ownTags: ownTags);
     });
     when(
@@ -68,7 +76,11 @@ class JournalFixture {
   final MockJournal service = MockJournal();
   final StreamController<JournalDay> changes =
       StreamController<JournalDay>.broadcast();
-  final JournalDraftStorage drafts = JournalDraftStorage(testSettings);
+  final ServerConnection server = testServer();
+  late final JournalDraftStorage drafts = JournalDraftStorage(
+    testSettings,
+    server,
+  );
 
   final Map<String, JournalDay> stored = {};
   List<String> ownTags = [];
@@ -78,6 +90,9 @@ class JournalFixture {
   final Map<String, Completer<Journal>> reads = {};
   Completer<void>? saving;
   Object? readError;
+
+  /// What the phone kept of a day, served while the server cannot be reached.
+  JournalDay? savedCopy;
   Object? effectsError;
   Object? saveError;
   bool offline = false;

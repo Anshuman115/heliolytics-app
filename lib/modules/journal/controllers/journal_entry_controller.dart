@@ -24,7 +24,7 @@ class JournalEntryController extends GetxController {
   }) : _service = service,
        _drafts = drafts,
        _connectivity = connectivity,
-       _hasRead = known != null {
+       _known = known != null {
     _base = (known ?? JournalDay(dayKey: dayKey)).obs;
   }
 
@@ -62,7 +62,11 @@ class JournalEntryController extends GetxController {
 
   /// The stored note this edit started from.
   late final Rx<JournalDay> _base;
-  bool _hasRead;
+  final bool _known;
+
+  /// True once the server answered with the stored note. A copy saved on this
+  /// phone can be older.
+  bool _hasRead = false;
   bool _closed = false;
 
   JournalDraft? get _draft => _drafts.drafts[dayKey];
@@ -110,22 +114,24 @@ class JournalEntryController extends GetxController {
     super.onClose();
   }
 
-  /// Reads the stored note and the own tags. True when it could.
-  Future<bool> read() async {
+  /// Reads the stored note and the own tags.
+  Future<void> read() async {
     readFailed.value = false;
     try {
-      final journal = await _service.fetchDay(dayKey);
-      if (_closed) return false;
-      ownTags.assignAll({...journal.ownTags, ...ownTags});
-      await _receive(journal.day(dayKey));
-      _hasRead = true;
-      return true;
+      await _fetch();
     } catch (error) {
-      if (_closed) return false;
-      readFailed.value = !_hasRead;
+      if (_closed) return;
+      readFailed.value = !_known && !_hasRead;
       _log('Journal day failed', error);
-      return false;
     }
+  }
+
+  Future<void> _fetch() async {
+    final journal = await _service.fetchDay(dayKey);
+    if (_closed) return;
+    _hasRead = !_connectivity.offline.value;
+    ownTags.assignAll({...journal.ownTags, ...ownTags});
+    await _receive(journal.day(dayKey));
   }
 
   Future<void> _receive(JournalDay stored) async {
@@ -215,7 +221,9 @@ class JournalEntryController extends GetxController {
         return false;
       }
       if (!_hasRead) {
-        if (!await read() || joined.value) return false;
+        await _fetch();
+        savedOffline.value = !_hasRead;
+        if (joined.value || savedOffline.value) return false;
       }
       final sent = note;
       await _service.save(sent);
