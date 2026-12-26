@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/td_large_text.dart';
 import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/body/controllers/body_controller.dart';
@@ -22,6 +23,7 @@ class BodyHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     final battery = controller.batteryPercent.value;
+    final wraps = tdLargeText(context);
     final caption = battery == null
         ? controller.title
         : '${controller.title} \u00b7 $battery%';
@@ -72,8 +74,8 @@ class BodyHeader extends StatelessWidget {
                 ),
                 Text(
                   caption,
-                  maxLines: 1,
-                  softWrap: false,
+                  maxLines: wraps ? null : 1,
+                  softWrap: wraps,
                   overflow: TextOverflow.visible,
                   style: TextStyle(
                     fontFamily: TdFont.fontSans,

@@ -136,4 +136,16 @@ void main() {
     expect(find.text('30m short'), findsOneWidget);
     expect(find.text('Wind down 30m earlier'), findsOneWidget);
   });
+
+  testWidgets('a screen reader hears a plan row as one line', (tester) async {
+    final handle = tester.ensureSemantics();
+    MorningSummaryFixture.hit().put();
+    await _pump(tester, const MorningSummaryView());
+
+    expect(
+      find.bySemanticsLabel(RegExp(r'^Slept\n7h 30m\n7h 46m\n')),
+      findsOneWidget,
+    );
+    handle.dispose();
+  });
 }

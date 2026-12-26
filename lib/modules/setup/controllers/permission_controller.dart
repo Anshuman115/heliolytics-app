@@ -17,6 +17,13 @@ class PermissionController extends GetxController {
 
   final state = SetupPermissionState.ask.obs;
 
+  /// True when the last request did not run or its answer could not be read,
+  /// so the person can only try again.
+  final requestFailed = false.obs;
+
+  /// Drops the answer of a read that a newer read or request replaced.
+  int _reads = 0;
+
   @override
   void onInit() {
     super.onInit();
@@ -25,72 +32,64 @@ class PermissionController extends GetxController {
 
   /// Shows what the phone says now: granted when allowed, denied when only
   /// the system settings can change it, ask when the dialog can still show.
-  Future<void> load() async {
-    try {
-      final status = await _permissions.nearbyStatus();
-      if (isClosed) return;
-      state.value = switch (status) {
-        SetupPermissionStatus.granted => SetupPermissionState.granted,
-        SetupPermissionStatus.blocked => SetupPermissionState.denied,
-        SetupPermissionStatus.askable => SetupPermissionState.ask,
-      };
-    } catch (error) {
-      AppLogger.instance.log(
-        'Setup permission read failed',
-        tag: 'setup',
-        error: error,
-      );
-    }
-  }
+  Future<void> load() => _read();
 
-  /// Shows the OS dialog. A refused request leaves the step denied.
+  /// Shows the OS dialog, then what the phone says about it.
   Future<void> allow() async {
     if (state.value == SetupPermissionState.requesting) return;
+    _reads++;
     state.value = SetupPermissionState.requesting;
+    requestFailed.value = false;
+    var failed = false;
     try {
       await _permissions.requestNearby();
-      final status = await _permissions.nearbyStatus();
-      if (isClosed) return;
-      state.value = status == SetupPermissionStatus.granted
-          ? SetupPermissionState.granted
-          : SetupPermissionState.denied;
     } catch (error) {
-      AppLogger.instance.log(
-        'Setup permission request failed',
-        tag: 'setup',
-        error: error,
-      );
-      if (isClosed) return;
-      state.value = SetupPermissionState.denied;
+      failed = true;
+      _log('Setup permission request failed', error);
     }
+    if (isClosed) return;
+    if (!await _read()) {
+      failed = true;
+      if (isClosed) return;
+      state.value = SetupPermissionState.ask;
+    }
+    requestFailed.value = failed && state.value == SetupPermissionState.ask;
   }
 
   Future<void> openSettings() async {
     try {
       await _permissions.openSettings();
     } catch (error) {
-      AppLogger.instance.log(
-        'Setup settings could not open',
-        tag: 'setup',
-        error: error,
-      );
+      _log('Setup settings could not open', error);
     }
   }
 
-  /// Reads the permission again when the app returns from the settings app.
+  /// Reads the permission again when the app comes back to the front. The
+  /// system dialog also sends the app away and back, and its own request
+  /// reads the answer.
   Future<void> refreshPermission() async {
+    if (state.value == SetupPermissionState.requesting) return;
+    if (await _read()) requestFailed.value = false;
+  }
+
+  /// Shows the phone's current answer; false when it could not be read.
+  Future<bool> _read() async {
+    final read = ++_reads;
     try {
       final status = await _permissions.nearbyStatus();
-      if (isClosed) return;
-      if (status == SetupPermissionStatus.granted) {
-        state.value = SetupPermissionState.granted;
-      }
+      if (isClosed || read != _reads) return true;
+      state.value = switch (status) {
+        SetupPermissionStatus.granted => SetupPermissionState.granted,
+        SetupPermissionStatus.blocked => SetupPermissionState.denied,
+        SetupPermissionStatus.askable => SetupPermissionState.ask,
+      };
+      return true;
     } catch (error) {
-      AppLogger.instance.log(
-        'Setup permission read failed',
-        tag: 'setup',
-        error: error,
-      );
+      _log('Setup permission read failed', error);
+      return false;
     }
   }
+
+  void _log(String message, Object error) =>
+      AppLogger.instance.log(message, tag: 'setup', error: error);
 }

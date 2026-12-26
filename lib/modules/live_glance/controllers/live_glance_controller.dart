@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:get/get.dart';
 
+import 'package:heliolytics/core/haptics/workout_haptics.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/data/models/sport.dart';
 import 'package:heliolytics/data/models/workout_session.dart';
@@ -186,17 +187,17 @@ class LiveGlanceController extends GetxController {
 
   /// Pauses the workout on every live screen.
   Future<void> pause() async {
-    await _recorder.pause();
+    await _recorder.pauseWithFeedback();
   }
 
   /// Resumes the paused workout.
   Future<void> resume() async {
-    await _recorder.resume();
+    await _recorder.resumeWithFeedback();
   }
 
   /// Ends the workout at the moment the phone last saw movement.
   Future<void> endAtStill() async {
-    await _recorder.stopAtStill();
+    await _recorder.stopAtStillWithFeedback();
   }
 
   /// True while Retry sends the finished session.
@@ -242,14 +243,16 @@ class LiveGlanceController extends GetxController {
     await _syncGlance();
   }
 
+  /// The notification's buttons reach the recorder without the in-app
+  /// vibration.
   Future<void> _onGlanceAction(WorkoutGlanceAction action) async {
     switch (action) {
       case WorkoutGlanceAction.pause:
-        await pause();
+        await _recorder.pause();
       case WorkoutGlanceAction.resume:
-        await resume();
+        await _recorder.resume();
       case WorkoutGlanceAction.endAtStill:
-        await endAtStill();
+        await _recorder.stopAtStill();
       case WorkoutGlanceAction.keepGoing:
         keepGoing();
     }

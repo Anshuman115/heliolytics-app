@@ -7,8 +7,9 @@ import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_tap.dart';
 
-/// A 33 px settings row: an icon, a label, an optional value and, when [onTap]
-/// is set, a chevron.
+/// A settings row of at least 33 px: an icon, a label, an optional value and,
+/// when [onTap] is set, a chevron. A value that does not fit beside the label
+/// moves below it, and the row grows.
 ///
 /// A 1 px top divider separates it from the row above; pass [first] for the
 /// first row of a group.
@@ -23,6 +24,7 @@ class TdListRow extends StatelessWidget {
     this.valueDotColor,
     this.valueDotOutlined = false,
     this.first = false,
+    this.minHeight = 33,
     this.onTap,
   });
 
@@ -46,6 +48,11 @@ class TdListRow extends StatelessWidget {
   final bool valueDotOutlined;
 
   final bool first;
+
+  /// The least the row takes; a page whose rows are stacked and can be tapped
+  /// needs [TdTap.minReach] here, as rows that touch cannot reach past it.
+  final double minHeight;
+
   final VoidCallback? onTap;
 
   /// The 7 px status dot, filled or as OpenPencil's 2 px ring.
@@ -75,53 +82,70 @@ class TdListRow extends StatelessWidget {
     );
   }
 
+  Widget _value(TdColors colors) => Row(
+    mainAxisSize: MainAxisSize.min,
+    spacing: TdSize.sp5,
+    children: [
+      if (valueDotColor != null) _valueDot(valueDotColor!),
+      Flexible(
+        child: Text(
+          value!,
+          style: TextStyle(
+            fontFamily: TdFont.fontSans,
+            fontSize: TdSize.fsCaption,
+            fontWeight: TdWeight.fwRegular,
+            color: valueColor ?? colors.mut,
+          ),
+        ),
+      ),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
     return TdTap(
       onTap: onTap,
-      child: SizedBox(
-        width: double.infinity,
-        height: 33,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          minWidth: double.infinity,
+          minHeight: minHeight,
+        ),
         child: Stack(
+          fit: StackFit.passthrough,
           clipBehavior: Clip.none,
           children: [
-            Positioned.fill(
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: TdSize.sp6),
               child: Row(
                 children: [
                   Icon(icon, size: 17, color: colors.acx),
                   const SizedBox(width: TdSize.sp10),
-                  Text(
-                    label,
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsBody,
-                      fontWeight: TdWeight.fwMedium,
-                      color: colors.ink,
+                  Expanded(
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: TdSize.sp20,
+                      runSpacing: TdSize.sp2,
+                      children: [
+                        Text(
+                          label,
+                          style: TextStyle(
+                            fontFamily: TdFont.fontSans,
+                            fontSize: TdSize.fsBody,
+                            fontWeight: TdWeight.fwMedium,
+                            color: colors.ink,
+                          ),
+                        ),
+                        if (valueWidget != null)
+                          valueWidget!
+                        else if (value != null)
+                          _value(colors),
+                      ],
                     ),
                   ),
-                  const SizedBox(width: TdSize.sp10),
-                  const Spacer(),
-                  const SizedBox(width: TdSize.sp10),
-                  if (valueWidget != null) ...[
-                    valueWidget!,
+                  if (valueWidget != null || onTap != null)
                     const SizedBox(width: TdSize.sp10),
-                  ] else if (value != null) ...[
-                    if (valueDotColor != null) ...[
-                      _valueDot(valueDotColor!),
-                      const SizedBox(width: TdSize.sp5),
-                    ],
-                    Text(
-                      value!,
-                      style: TextStyle(
-                        fontFamily: TdFont.fontSans,
-                        fontSize: TdSize.fsCaption,
-                        fontWeight: TdWeight.fwRegular,
-                        color: valueColor ?? colors.mut,
-                      ),
-                    ),
-                    if (onTap != null) const SizedBox(width: TdSize.sp10),
-                  ],
                   if (onTap != null)
                     Icon(TdIcons.chevronRight, size: 14, color: colors.dim),
                 ],

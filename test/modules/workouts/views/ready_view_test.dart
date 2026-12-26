@@ -28,16 +28,20 @@ Future<ReadyController> _pump(
   WidgetTester tester,
   ReadyScreenFixture fixture, {
   TdMode mode = TdMode.light,
+  Size size = const Size(360, 760),
+  double textScale = 1,
 }) async {
   final controller = fixture.put();
   tester.view.devicePixelRatio = 1;
-  tester.view.physicalSize = const Size(360, 760);
+  tester.view.physicalSize = size;
+  tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(tester.view.reset);
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   addTearDown(resetGetx);
   await tester.pumpWidget(
     MaterialApp(
       home: SizedBox.fromSize(
-        size: const Size(360, 760),
+        size: size,
         child: themeWithoutMaterial(mode, TdDayState.on, const ReadyView()),
       ),
     ),
@@ -215,6 +219,24 @@ void main() {
     expect(fixture.harness.savedSetup?.buzzAbove, 165);
     semantics.dispose();
   });
+
+  for (final width in [320.0, 360.0]) {
+    for (final (name, fixture) in [
+      ('run', ReadyScreenFixture.run),
+      ('free', ReadyScreenFixture.free),
+      ('no strap', ReadyScreenFixture.strapNotConnected),
+      ('loading', ReadyScreenFixture.loading),
+      ('failed', ReadyScreenFixture.error),
+      ('location off', ReadyScreenFixture.locationOff),
+      ('offline', ReadyScreenFixture.offline),
+    ]) {
+      testWidgets('double-size text fits at $width: $name', (tester) async {
+        await _pump(tester, fixture(), size: Size(width, 760), textScale: 2);
+
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
 
   testWidgets('the row and the sheet fit 360 px at twice the text size', (
     tester,

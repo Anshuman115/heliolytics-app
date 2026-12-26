@@ -50,8 +50,103 @@ Finder _inSheet(String text) => find.descendant(
   matching: find.text(text),
 );
 
+Widget _chart(TdMode mode, TdDayState state, List<CompareDay> days) =>
+    MaterialApp(
+      home: Center(
+        child: SizedBox(
+          width: 320,
+          child: themed(
+            mode,
+            state,
+            CompareChartCard(
+              days: days,
+              axis: _axis,
+              first: 'hrv',
+              second: 'sleepScore',
+            ),
+          ),
+        ),
+      ),
+    );
+
+const _axis = [
+  '2026-11-25',
+  '2026-11-26',
+  '2026-11-27',
+  '2026-11-28',
+  '2026-11-29',
+  '2026-11-30',
+];
+
+CompareChartPainter _painter(WidgetTester tester) => tester
+    .widgetList<CustomPaint>(find.byType(CustomPaint))
+    .map((paint) => paint.painter)
+    .whereType<CompareChartPainter>()
+    .single;
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('a changed day tone repaints the second line', (tester) async {
+    const days = [
+      CompareDay(dayKey: '2026-11-29', a: 50, b: 70),
+      CompareDay(dayKey: '2026-11-30', a: 52, b: 74),
+    ];
+    for (final mode in TdMode.values) {
+      await tester.pumpWidget(_chart(mode, TdDayState.on, days));
+      final before = _painter(tester);
+      await tester.pumpWidget(_chart(mode, TdDayState.off, days));
+      await tester.pumpAndSettle();
+      final after = _painter(tester);
+
+      expect(after.accent, TdColors.of(mode, TdDayState.off).acx);
+      expect(after.shouldRepaint(before), isTrue);
+      await tester.pumpWidget(_chart(mode, TdDayState.off, [...days]));
+      expect(_painter(tester).shouldRepaint(after), isFalse);
+    }
+  });
+
+  testWidgets('each line breaks on its own missing days and keeps its range', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _chart(TdMode.light, TdDayState.on, const [
+        CompareDay(dayKey: '2026-11-25', a: 40, b: 60),
+        CompareDay(dayKey: '2026-11-26', b: 66),
+        CompareDay(dayKey: '2026-11-27', a: 50),
+        CompareDay(dayKey: '2026-11-29', a: 56, b: 80),
+        CompareDay(dayKey: '2026-11-30', a: 58, b: 81),
+      ]),
+    );
+
+    final painter = _painter(tester);
+    expect(painter.first, const [40, null, 50, null, 56, 58]);
+    expect(painter.second, const [60, 66, null, null, 80, 81]);
+    expect(find.text('HRV 40–58 ms'), findsOneWidget);
+    expect(find.text('Sleep score 60–81'), findsOneWidget);
+    // The middle date of six days is the third.
+    expect(find.text('27 NOV'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(RegExp('2 of 6 without a reading')),
+      findsOneWidget,
+    );
+  });
+
+  for (final mode in TdMode.values) {
+    testWidgets('${mode.name}: text at 1.6 fits a 320 dp phone', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await _pump(
+        tester,
+        CompareFixture.overlaid(),
+        mode: mode,
+        size: const Size(320, 760),
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   setUpAll(() async {
     await loadOpenPencilFonts();
@@ -70,11 +165,12 @@ void main() {
       expect(find.text('23'), findsOneWidget);
       expect(find.text('/30'), findsOneWidget);
       expect(find.text(CompareCopy.chartCaption), findsOneWidget);
-      expect(find.text('HRV ms'), findsOneWidget);
-      expect(find.text('Sleep score'), findsOneWidget);
-      expect(find.text('NOV 1'), findsOneWidget);
-      expect(find.text('NOV 15'), findsOneWidget);
-      expect(find.text('NOV 30'), findsOneWidget);
+      // Each line names its own lowest and highest value.
+      expect(find.text('HRV 32–56 ms'), findsOneWidget);
+      expect(find.text('Sleep score 52–72'), findsOneWidget);
+      expect(find.text('1 NOV'), findsOneWidget);
+      expect(find.text('15 NOV'), findsOneWidget);
+      expect(find.text('30 NOV'), findsOneWidget);
       expect(find.text('often move together'), findsOneWidget);
       expect(find.text(CompareCopy.legendTogether), findsOneWidget);
       // The dots card draws thirty day dots and its three legend keys.
@@ -368,8 +464,8 @@ void main() {
       expect(controller.metricB.value, 'recoveryTime');
       expect(find.text('9'), findsOneWidget);
       expect(find.text('/30'), findsOneWidget);
-      expect(find.text(CompareCopy.legendName('recoveryTime')), findsOneWidget);
-      expect(find.text('HRV ms'), findsOneWidget);
+      expect(find.textContaining(RegExp(r'^Recovery \d.* h$')), findsOneWidget);
+      expect(find.textContaining(RegExp(r'^HRV \d.* ms$')), findsOneWidget);
       expect(find.text('sometimes together'), findsOneWidget);
       // 17 no-workout dots plus the legend key ring as Mixed.
       final dots = tester.widgetList<TdDot>(find.byType(TdDot));

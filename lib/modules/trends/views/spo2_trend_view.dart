@@ -1,16 +1,14 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
-import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_hand_note.dart';
-import 'package:heliolytics/data/models/trend_metric_summaries.dart';
 import 'package:heliolytics/data/models/trend_summaries.dart';
 import 'package:heliolytics/modules/trends/controllers/trends_controller.dart';
 import 'package:heliolytics/modules/trends/views/trends_copy.dart';
 import 'package:heliolytics/modules/trends/views/trend_metric_parts.dart';
+import 'package:heliolytics/modules/trends/views/trend_plots.dart';
 
 /// The normal range the SpO2 frame shades, read from its caption.
 const double _spo2BandLow = 95;
@@ -56,14 +54,16 @@ class Spo2TrendView extends StatelessWidget {
           ],
         ),
         TrendChartCard(
-          chart: TrendLineChart(
+          chart: TrendDayLine(
+            metric: TrendsCopy.metricLabel(TrendsMetric.spo2),
+            unit: '%',
             points: day?.chart ?? const [],
+            height: 150,
             bandLow: _spo2BandLow,
             bandHigh: _spo2BandHigh,
             minY: 91.5,
             maxY: 100.5,
           ),
-          chartHeight: 150,
           caption: 'Normal range shaded · 95–100%',
         ),
         if (note != null) TdHandNote(note, size: TdHandNoteSize.h3),
@@ -89,18 +89,19 @@ class Spo2TrendView extends StatelessWidget {
         else
           TdHandNote(note, size: TdHandNoteSize.h3),
         TrendChartCard(
-          chart: TrendLineChart(
-            points: _rangePoints(trend?.points ?? const []),
+          chart: TrendRangeLine(
+            metric: TrendsCopy.metricLabel(TrendsMetric.spo2),
+            unit: '%',
+            points: trend?.points ?? const [],
+            fromDayKey: trend?.fromDayKey,
+            toDayKey: trend?.toDayKey,
+            height: controller.period.value == TrendPeriod.month ? 126 : 130,
             bandLow: _spo2BandLow,
             bandHigh: _spo2BandHigh,
+            bandName: TrendsCopy.normal,
             minY: 91.5,
             maxY: 100.5,
           ),
-          chartHeight: controller.period.value == TrendPeriod.month ? 126 : 130,
-          gap: TdSize.sp10,
-          periodLabel: trend == null
-              ? ''
-              : _rangeLabel(trend.fromDayKey, trend.toDayKey),
         ),
         TrendStats(
           tiles: [
@@ -113,11 +114,6 @@ class Spo2TrendView extends StatelessWidget {
     );
   }
 
-  List<TrendChartPoint> _rangePoints(List<TrendPoint> points) => [
-    for (var index = 0; index < points.length; index++)
-      TrendChartPoint(x: index.toDouble(), value: points[index].value),
-  ];
-
   String _averageCaption(TrendPeriod period) => switch (period) {
     TrendPeriod.day => '',
     TrendPeriod.week => 'AVERAGE · 7 DAYS',
@@ -125,11 +121,4 @@ class Spo2TrendView extends StatelessWidget {
     TrendPeriod.sixMonths => 'AVERAGE · 6 MONTHS',
     TrendPeriod.year => 'AVERAGE · 6 MONTHS',
   };
-
-  String _rangeLabel(String fromDayKey, String toDayKey) {
-    final format = DateFormat('MMM d');
-    final from = format.format(dayKeyToDate(fromDayKey)).toUpperCase();
-    final to = format.format(dayKeyToDate(toDayKey)).toUpperCase();
-    return '$from – $to';
-  }
 }

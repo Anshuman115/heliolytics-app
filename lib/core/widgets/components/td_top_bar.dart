@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/td_large_text.dart';
 import 'package:heliolytics/core/widgets/components/td_tap.dart';
 
 /// The Top bar layouts.
@@ -51,7 +52,7 @@ class TdTopBar extends StatelessWidget {
   final VoidCallback? onPreviousDay;
 
   /// Draws a › after the title that moves one day forward; null with
-  /// [onPreviousDay] set draws it dimmed (today has no next day).
+  /// [onPreviousDay] set draws it dimmed and disabled (today has no next day).
   final VoidCallback? onNextDay;
 
   final TopBarKind kind;
@@ -103,14 +104,28 @@ class TdTopBar extends StatelessWidget {
     final colors = context.td;
     final bar = Padding(
       padding: const EdgeInsets.fromLTRB(TdSize.sp6, TdSize.sp4, TdSize.sp6, 0),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          _titleGroup(colors),
-          Flexible(child: _rightGroup(colors)),
-        ],
-      ),
+      // Large text, or the Back to today pill on a narrow phone, moves the
+      // right group under the title once they no longer share a line, so the
+      // status never shrinks to nothing.
+      child: tdLargeText(context) || onToday != null
+          ? SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: TdSize.sp6,
+                runSpacing: TdSize.sp4,
+                children: [_titleGroup(colors), _rightGroup(colors)],
+              ),
+            )
+          : Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                _titleGroup(colors),
+                Flexible(child: _rightGroup(colors)),
+              ],
+            ),
     );
     if (onStart == null && onToday == null) return bar;
     return MediaQuery.withClampedTextScaling(
@@ -148,6 +163,7 @@ class TdTopBar extends StatelessWidget {
           color: onNextDay == null ? colors.dim : colors.mut,
         ),
         label: 'Next day',
+        control: true,
       ),
     ], TdSize.sp6);
   }
@@ -354,6 +370,10 @@ class TdTopBar extends StatelessWidget {
     ),
   );
 
-  Widget _tap(VoidCallback? onTap, Widget child, {String? label}) =>
-      TdTap(label: label, onTap: onTap, child: child);
+  Widget _tap(
+    VoidCallback? onTap,
+    Widget child, {
+    String? label,
+    bool control = false,
+  }) => TdTap(label: label, control: control, onTap: onTap, child: child);
 }

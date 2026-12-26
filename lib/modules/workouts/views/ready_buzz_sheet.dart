@@ -3,7 +3,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
@@ -22,37 +21,30 @@ class ReadyBuzzSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: GestureDetector(
-            excludeFromSemantics: true,
-            behavior: HitTestBehavior.opaque,
-            onTap: controller.closeBuzzSheet,
-            child: ColoredBox(color: colors.ink.withValues(alpha: 0.45)),
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(
+        TdSize.sp22,
+        TdSize.sp16,
+        TdSize.sp22,
+        TdSize.sp18,
+      ),
+      decoration: BoxDecoration(
+        color: colors.card,
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(TdSize.rCard),
+          bottom: Radius.circular(TdSize.rScreen),
+        ),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          child: TdSheetContent(
+            open: () => controller.buzzSheetOpen.value,
+            builder: (_) => _content(colors),
           ),
         ),
-        Align(
-          alignment: Alignment.bottomCenter,
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(
-              TdSize.sp22,
-              TdSize.sp16,
-              TdSize.sp22,
-              TdSize.sp18,
-            ),
-            decoration: BoxDecoration(
-              color: colors.card,
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(TdSize.rCard),
-                bottom: Radius.circular(TdSize.rScreen),
-              ),
-            ),
-            child: SingleChildScrollView(child: Obx(() => _content(colors))),
-          ),
-        ),
-      ],
+      ),
     );
   }
 
@@ -98,7 +90,7 @@ class ReadyBuzzSheet extends StatelessWidget {
           ),
         ),
         ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: TdTap.minSize),
+          constraints: const BoxConstraints(minHeight: TdTap.minReach),
           child: Row(
             spacing: TdSize.sp12,
             children: [
@@ -183,6 +175,7 @@ class ReadyBuzzSheet extends StatelessWidget {
           '$bpm',
           style: TextStyle(
             fontFamily: TdFont.fontSans,
+            fontFeatures: tdTabularFigures,
             fontSize: TdSize.fsDisplaySm,
             fontWeight: TdWeight.fwBold,
             color: on ? colors.ink : colors.dim,

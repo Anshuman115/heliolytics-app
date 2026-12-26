@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/chart_summary.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/year_trend.dart';
@@ -21,18 +22,6 @@ const double _noteSpace = 28;
 /// draws.
 const double _yearChartHeight = 130;
 const double _yearOfflineChartHeight = 100;
-
-/// The saved copy frame dims its whole body.
-const double _yearOfflineOpacity = 0.5;
-
-/// The year chart's readiness domain, read from the OpenPencil bars: week 29's 35 px
-/// bar is the 54 low and the 126 px bar is the 79 high.
-
-/// A week with no value keeps a short pale bar, as the sparse frame draws it.
-const double _yearEmptyBar = 8;
-
-/// The closing sentence's line box, as the OpenPencil draws it.
-const double _yearFooterHeight = 17;
 
 /// The loading frame's skeleton sizes, read from the OpenPencil geometry.
 const double _yearSkeletonCaptionWidth = 130;
@@ -118,7 +107,7 @@ class YearTrendView extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = controller.screenState;
     if (state == TrendsScreenState.yearLoading) {
-      return _yearLoading(context);
+      return TdLoading(child: _yearLoading(context));
     }
     if (state == TrendsScreenState.yearFailed) {
       return _yearFailed(context);
@@ -195,12 +184,25 @@ class YearTrendView extends StatelessWidget {
   ) {
     final td = context.td;
     final sentence = _yearRangeSentence();
+    final values = [for (final point in trend.points) point.avg];
     return TrendChartCard(
-      chart: TrendBarChart(
-        values: _yearBars(trend, chartHeight),
-        colors: _yearBarColors(context, trend),
-        gap: TdSize.sp2,
-        maxY: chartHeight,
+      chart: ChartSummary(
+        label: ChartCopy.summary(
+          metric: TrendsCopy.yearCaptionFor(controller.metric.value),
+          from: TrendsCopy.axisDate(trend.fromDayKey),
+          to: TrendsCopy.axisDate(trend.toDayKey),
+          range: _yearSpokenRange(),
+          gaps: ChartCopy.missing(
+            values.where((value) => value == null).length,
+            values.length,
+          ),
+        ),
+        child: TrendBarChart(
+          values: values,
+          colors: _yearBarColors(context, trend),
+          gap: TdSize.sp2,
+          maxY: controller.yearDomain.max,
+        ),
       ),
       chartHeight: chartHeight,
       gap: TdSize.sp10,
@@ -213,33 +215,16 @@ class YearTrendView extends StatelessWidget {
       onNextPeriod: controller.yearCanNext ? controller.showNextYear : null,
       footer: sentence == null
           ? null
-          : SizedBox(
-              height: _yearFooterHeight,
-              child: Text(
-                sentence,
-                style: TextStyle(
-                  fontFamily: TdFont.fontSans,
-                  fontSize: TdSize.fsLabel,
-                  fontWeight: TdWeight.fwRegular,
-                  color: td.mut,
-                ),
+          : Text(
+              sentence,
+              style: TextStyle(
+                fontFamily: TdFont.fontSans,
+                fontSize: TdSize.fsLabel,
+                fontWeight: TdWeight.fwRegular,
+                color: td.mut,
               ),
             ),
     );
-  }
-
-  List<double?> _yearBars(YearTrend trend, double chartHeight) {
-    final domain = controller.yearDomain;
-    return [
-      for (final point in trend.points)
-        point.avg == null
-            ? _yearEmptyBar
-            : ((point.avg! - domain.min) / (domain.max - domain.min)).clamp(
-                    0.0,
-                    1.0,
-                  ) *
-                  chartHeight,
-    ];
   }
 
   List<Color> _yearBarColors(BuildContext context, YearTrend trend) {
@@ -249,8 +234,6 @@ class YearTrendView extends StatelessWidget {
       for (var index = 0; index < trend.points.length; index++)
         if (index == trend.points.length - 1)
           td.ac
-        else if (trend.points[index].avg == null)
-          td.dl
         else if (trend.points[index].avg == top)
           td.ink
         else
@@ -260,11 +243,9 @@ class YearTrendView extends StatelessWidget {
 
   Widget _yearTicks(BuildContext context, YearTrend trend) {
     final td = context.td;
-    return SizedBox(
-      height: TdSize.sp13,
+    return ExcludeSemantics(
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           for (final label in _yearTickLabels(trend))
             Text(
@@ -294,18 +275,26 @@ class YearTrendView extends StatelessWidget {
     ];
   }
 
-  String _yearRangeLabel(YearTrend trend) {
-    final format = DateFormat('MMM d');
-    final from = format.format(dayKeyToDate(trend.fromDayKey)).toUpperCase();
-    final to = format.format(dayKeyToDate(trend.toDayKey)).toUpperCase();
-    return '$from – $to';
-  }
+  String _yearRangeLabel(YearTrend trend) =>
+      '${TrendsCopy.axisDate(trend.fromDayKey)} – '
+      '${TrendsCopy.axisDate(trend.toDayKey)}';
 
   String? _yearRangeSentence() {
     final low = controller.yearMinText;
     final high = controller.yearMaxText;
     if (low == '—' || high == '—') return null;
     return TrendsCopy.yearRange(low, high);
+  }
+
+  String? _yearSpokenRange() {
+    final low = controller.yearMinText;
+    final high = controller.yearMaxText;
+    if (low == '—' || high == '—') return null;
+    return ChartCopy.range(
+      low,
+      high,
+      TrendsCopy.yearUnit(controller.metric.value),
+    );
   }
 
   Widget _yearLoading(BuildContext context) {
@@ -500,14 +489,11 @@ class YearTrendView extends StatelessWidget {
           onAction: controller.retry,
           size: TdBannerSize.problem,
         ),
-        Opacity(
-          opacity: _yearOfflineOpacity,
-          child: _yearContent(
-            context,
-            sparse: controller.yearSparse,
-            note: TrendsCopy.savedCopy,
-            chartHeight: _yearOfflineChartHeight,
-          ),
+        _yearContent(
+          context,
+          sparse: controller.yearSparse,
+          note: TrendsCopy.savedCopy,
+          chartHeight: _yearOfflineChartHeight,
         ),
       ],
     );

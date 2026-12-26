@@ -23,108 +23,101 @@ class SleepPlanWakeSheet extends StatelessWidget {
   final SleepPlanController controller;
 
   @override
-  Widget build(BuildContext context) => Obx(() => _sheet(context));
+  Widget build(BuildContext context) => TdSheetContent(
+    open: () => controller.editWakeOpen.value,
+    builder: _sheet,
+  );
 
-  /// The sheet's content. Every read of the draft sits in this Obx, so the
-  /// wheels, the tiles, the lights out result and Save redraw as it changes.
+  /// The sheet's content. Every read of the draft sits here, so the wheels,
+  /// the tiles, the lights out result and Save redraw as it changes.
   Widget _sheet(BuildContext context) {
     final td = context.td;
     final draft = _draftTime(controller);
     final saving = controller.saving.value;
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: GestureDetector(
-            excludeFromSemantics: true,
-            behavior: HitTestBehavior.opaque,
-            onTap: controller.closeEditWake,
-            child: ColoredBox(color: td.ink.withValues(alpha: 0.45)),
-          ),
+    return Container(
+      width: double.infinity,
+      constraints: const BoxConstraints(minHeight: 432),
+      padding: const EdgeInsets.fromLTRB(
+        TdSize.sp20,
+        TdSize.sp12,
+        TdSize.sp20,
+        TdSize.sp20,
+      ),
+      decoration: BoxDecoration(
+        color: td.card,
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(TdSize.rCard),
         ),
-        Align(
-          alignment: Alignment.bottomCenter,
-          child: Container(
-            width: double.infinity,
-            height: 432,
-            padding: const EdgeInsets.fromLTRB(
-              TdSize.sp20,
-              TdSize.sp12,
-              TdSize.sp20,
-              36,
-            ),
-            decoration: BoxDecoration(
-              color: td.card,
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(TdSize.rCard),
+      ),
+      child: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.only(bottom: TdSize.sp16),
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: TdSize.sp10,
+            children: [
+              const SizedBox(height: 4, child: Center(child: TdGrabHandle())),
+              const _SheetCaption(SleepPlanCopy.wakeTime),
+              _Targets(controller: controller),
+              _Wheels(
+                time: draft,
+                onHour: (hour) => _setHour(controller, draft, hour),
+                onMinute: (minute) => _setMinute(controller, draft, minute),
               ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: TdSize.sp10,
-              children: [
-                const SizedBox(height: 4, child: Center(child: TdGrabHandle())),
-                const _SheetCaption(SleepPlanCopy.wakeTime),
-                _Targets(controller: controller),
-                _Wheels(
-                  time: draft,
-                  onHour: (hour) => _setHour(controller, draft, hour),
-                  onMinute: (minute) => _setMinute(controller, draft, minute),
-                ),
-                Row(
-                  spacing: TdSize.sp8,
-                  children: [
-                    Icon(TdIcons.moon, size: 16, color: td.acx),
-                    Text(
-                      '${SleepPlanCopy.lightsOut} '
-                      '${controller.draftBedtime ?? SleepPlanCopy.missing}',
-                      style: _sans(
-                        weight: TdWeight.fwBold,
-                        height: 18 / TdSize.fsBody,
-                      ),
+              Wrap(
+                spacing: TdSize.sp8,
+                runSpacing: TdSize.sp4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Icon(TdIcons.moon, size: 16, color: td.acx),
+                  Text(
+                    '${SleepPlanCopy.lightsOut} '
+                    '${controller.draftBedtime ?? SleepPlanCopy.missing}',
+                    style: _sans(
+                      weight: TdWeight.fwBold,
+                      height: 18 / TdSize.fsBody,
                     ),
-                    if (controller.targetMin != null)
-                      TdPill(
-                        label: SleepPlanCopy.targetChip(
-                          SleepPlanCopy.hoursMinutes(controller.targetMin!),
-                          goal:
-                              controller.targetSource == SleepTargetSource.goal,
-                        ),
-                        tone: PillTone.well,
-                        size: PillSize.compact,
+                  ),
+                  if (controller.targetMin != null)
+                    TdPill(
+                      label: SleepPlanCopy.targetChip(
+                        SleepPlanCopy.hoursMinutes(controller.targetMin!),
+                        goal: controller.targetSource == SleepTargetSource.goal,
                       ),
-                  ],
-                ),
-                Row(
-                  spacing: TdSize.sp8,
-                  children: [
-                    Expanded(
-                      child: _SheetButton(
-                        label: SleepPlanCopy.cancel,
-                        fill: td.well,
-                        color: td.ink,
-                        onTap: controller.closeEditWake,
-                      ),
+                      tone: PillTone.well,
+                      size: PillSize.compact,
                     ),
-                    Expanded(
-                      child: _SheetButton(
-                        label: saving
-                            ? SleepPlanCopy.saving
-                            : SleepPlanCopy.save,
-                        icon: saving ? TdIcons.loader : TdIcons.check,
-                        fill: td.ac,
-                        color: td.onac,
-                        onTap: controller.canSave
-                            ? () => controller.saveWake()
-                            : null,
-                      ),
+                ],
+              ),
+              Row(
+                spacing: TdSize.sp8,
+                children: [
+                  Expanded(
+                    child: _SheetButton(
+                      label: SleepPlanCopy.cancel,
+                      fill: td.well,
+                      color: td.ink,
+                      onTap: controller.closeEditWake,
                     ),
-                  ],
-                ),
-              ],
-            ),
+                  ),
+                  Expanded(
+                    child: _SheetButton(
+                      label: saving ? SleepPlanCopy.saving : SleepPlanCopy.save,
+                      icon: saving ? TdIcons.loader : TdIcons.check,
+                      fill: td.ac,
+                      color: td.onac,
+                      onTap: controller.canSave
+                          ? () => controller.saveWake()
+                          : null,
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
-      ],
+      ),
     );
   }
 }
@@ -167,14 +160,17 @@ class _Targets extends StatelessWidget {
                         : null,
                     borderRadius: BorderRadius.circular(TdSize.rMd),
                   ),
-                  child: Text(
-                    _labels[target]!,
-                    style: _sans(
-                      size: TdSize.fsLabel,
-                      weight: TdWeight.fwBold,
-                      color: controller.wakeTarget.value == target
-                          ? td.card
-                          : td.mut,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      _labels[target]!,
+                      style: _sans(
+                        size: TdSize.fsLabel,
+                        weight: TdWeight.fwBold,
+                        color: controller.wakeTarget.value == target
+                            ? td.card
+                            : td.mut,
+                      ),
                     ),
                   ),
                 ),
@@ -275,27 +271,30 @@ class _Wheel extends StatelessWidget {
                 color: index == 2 ? td.well : null,
                 borderRadius: BorderRadius.circular(TdSize.rTile),
               ),
-              child: Text(
-                label(values[index]),
-                style: switch ((index - 2).abs()) {
-                  0 => _sans(
-                    size: TdSize.fsNum28,
-                    weight: TdWeight.fwBold,
-                    height: 36 / TdSize.fsNum28,
-                  ),
-                  1 => _sans(
-                    size: TdSize.fsValueLg,
-                    weight: TdWeight.fwMedium,
-                    height: 27 / TdSize.fsValueLg,
-                    color: td.mut,
-                  ),
-                  _ => _sans(
-                    size: TdSize.fsTitle,
-                    weight: TdWeight.fwMedium,
-                    height: 22 / TdSize.fsTitle,
-                    color: td.dim,
-                  ),
-                },
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label(values[index]),
+                  style: switch ((index - 2).abs()) {
+                    0 => _sans(
+                      size: TdSize.fsNum28,
+                      weight: TdWeight.fwBold,
+                      height: 36 / TdSize.fsNum28,
+                    ),
+                    1 => _sans(
+                      size: TdSize.fsValueLg,
+                      weight: TdWeight.fwMedium,
+                      height: 27 / TdSize.fsValueLg,
+                      color: td.mut,
+                    ),
+                    _ => _sans(
+                      size: TdSize.fsTitle,
+                      weight: TdWeight.fwMedium,
+                      height: 22 / TdSize.fsTitle,
+                      color: td.dim,
+                    ),
+                  },
+                ),
               ),
             ),
           ),
@@ -312,10 +311,13 @@ class SleepPlanNeedSheet extends StatelessWidget {
   final SleepPlanController controller;
 
   @override
-  Widget build(BuildContext context) => Obx(() => _sheet(context));
+  Widget build(BuildContext context) => TdSheetContent(
+    open: () => controller.editNeedOpen.value,
+    builder: _sheet,
+  );
 
-  /// The sheet's content. Every read of the draft sits in this Obx, so the
-  /// value, the scale and Save redraw as the need changes.
+  /// The sheet's content. Every read of the draft sits here, so the value,
+  /// the scale and Save redraw as the need changes.
   Widget _sheet(BuildContext context) {
     final td = context.td;
     final draft = controller.draftNeedMin.value;
@@ -328,170 +330,158 @@ class SleepPlanNeedSheet extends StatelessWidget {
         shown ?? controller.needMin ?? SleepPlanController.fallbackNeedMin;
     final step = _stepIndex(need);
     final saving = controller.saving.value;
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: GestureDetector(
-            excludeFromSemantics: true,
-            behavior: HitTestBehavior.opaque,
-            onTap: controller.closeEditNeed,
-            child: ColoredBox(color: td.ink.withValues(alpha: 0.45)),
-          ),
+    return Container(
+      width: double.infinity,
+      constraints: const BoxConstraints(minHeight: 372),
+      padding: const EdgeInsets.fromLTRB(
+        TdSize.sp20,
+        TdSize.sp12,
+        TdSize.sp20,
+        TdSize.sp20,
+      ),
+      decoration: BoxDecoration(
+        color: td.card,
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(TdSize.rCard),
         ),
-        Align(
-          alignment: Alignment.bottomCenter,
-          child: Container(
-            width: double.infinity,
-            height: 372,
-            padding: const EdgeInsets.fromLTRB(
-              TdSize.sp20,
-              TdSize.sp12,
-              TdSize.sp20,
-              101,
-            ),
-            decoration: BoxDecoration(
-              color: td.card,
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(TdSize.rCard),
+      ),
+      child: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.only(bottom: 81),
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: TdSize.sp10,
+            children: [
+              const SizedBox(height: 4, child: Center(child: TdGrabHandle())),
+              const _SheetCaption(SleepPlanCopy.sleepNeed),
+              SizedBox(
+                height: 48,
+                child: Row(
+                  children: [
+                    TdStepper(
+                      icon: TdIcons.minus,
+                      onTap: step == 0
+                          ? null
+                          : () =>
+                                controller.selectNeed(_needStepsMin[step - 1]),
+                      size: 44,
+                      iconSize: 20,
+                    ),
+                    Expanded(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          shown == null
+                              ? SleepPlanCopy.fromYourAgeChip
+                              : SleepPlanCopy.hoursMinutes(shown),
+                          style: _sans(
+                            size: shown == null
+                                ? TdSize.fsValue
+                                : TdSize.fsNum48,
+                            weight: TdWeight.fwBold,
+                            height: shown == null ? null : 48 / TdSize.fsNum48,
+                          ),
+                        ),
+                      ),
+                    ),
+                    TdStepper(
+                      icon: TdIcons.plus,
+                      onTap: step == _needStepsMin.length - 1
+                          ? null
+                          : () =>
+                                controller.selectNeed(_needStepsMin[step + 1]),
+                      size: 44,
+                      iconSize: 20,
+                    ),
+                  ],
+                ),
               ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: TdSize.sp10,
-              children: [
-                const SizedBox(height: 4, child: Center(child: TdGrabHandle())),
-                const _SheetCaption(SleepPlanCopy.sleepNeed),
-                SizedBox(
-                  height: 48,
-                  child: Row(
-                    children: [
-                      TdStepper(
-                        icon: TdIcons.minus,
-                        onTap: step == 0
-                            ? null
-                            : () => controller.selectNeed(
-                                _needStepsMin[step - 1],
-                              ),
-                        size: 44,
-                        iconSize: 20,
-                      ),
-                      Expanded(
-                        child: Center(
-                          child: Text(
-                            shown == null
-                                ? SleepPlanCopy.fromYourAgeChip
-                                : SleepPlanCopy.hoursMinutes(shown),
-                            style: _sans(
-                              size: shown == null
-                                  ? TdSize.fsValue
-                                  : TdSize.fsNum48,
-                              weight: TdWeight.fwBold,
-                              height: shown == null ? null : 48 / TdSize.fsNum48,
-                            ),
+              SizedBox(
+                height: 44,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    for (var index = 0; index < _needStepsMin.length; index++)
+                      TdTap(
+                        label: SleepPlanCopy.hoursMinutes(_needStepsMin[index]),
+                        onTap: () =>
+                            controller.selectNeed(_needStepsMin[index]),
+                        child: Container(
+                          width: index == step && shown != null ? 10 : 8,
+                          height: _tickHeight(index),
+                          decoration: BoxDecoration(
+                            color: index == step && shown != null
+                                ? td.ac
+                                : td.well,
+                            borderRadius: BorderRadius.circular(TdSize.rXs),
                           ),
                         ),
                       ),
-                      TdStepper(
-                        icon: TdIcons.plus,
-                        onTap: step == _needStepsMin.length - 1
-                            ? null
-                            : () => controller.selectNeed(
-                                _needStepsMin[step + 1],
-                              ),
-                        size: 44,
-                        iconSize: 20,
-                      ),
-                    ],
-                  ),
-                ),
-                SizedBox(
-                  height: 44,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      for (var index = 0; index < _needStepsMin.length; index++)
-                        TdTap(
-                          label: SleepPlanCopy.hoursMinutes(
-                            _needStepsMin[index],
-                          ),
-                          onTap: () =>
-                              controller.selectNeed(_needStepsMin[index]),
-                          child: Container(
-                            width: index == step && shown != null ? 10 : 8,
-                            height: _tickHeight(index),
-                            decoration: BoxDecoration(
-                              color: index == step && shown != null
-                                  ? td.ac
-                                  : td.well,
-                              borderRadius: BorderRadius.circular(TdSize.rXs),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                SizedBox(
-                  height: 14,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      _ScaleLabel(SleepPlanCopy.hours(7)),
-                      _ScaleLabel(SleepPlanCopy.hours(8)),
-                      _ScaleLabel(SleepPlanCopy.hours(9)),
-                    ],
-                  ),
-                ),
-                Row(
-                  spacing: TdSize.sp8,
-                  children: [
-                    // A note on where the shown need comes from, not a button.
-                    if (isAge && shown != null) ...[
-                      Icon(TdIcons.cake, size: 16, color: td.mut),
-                      Text(
-                        SleepPlanCopy.fromYourAgeChip,
-                        style: _sans(color: td.mut),
-                      ),
-                    ],
-                    TdPill(
-                      label: SleepPlanCopy.useAgeDefault,
-                      icon: TdIcons.rotateCcw,
-                      tone: PillTone.well,
-                      onTap: controller.useAgeDefault,
-                    ),
                   ],
                 ),
-                Row(
-                  spacing: TdSize.sp8,
+              ),
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 14),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Expanded(
-                      child: _SheetButton(
-                        label: SleepPlanCopy.cancel,
-                        fill: td.well,
-                        color: td.ink,
-                        onTap: controller.closeEditNeed,
-                      ),
-                    ),
-                    Expanded(
-                      child: _SheetButton(
-                        label: saving
-                            ? SleepPlanCopy.saving
-                            : SleepPlanCopy.save,
-                        icon: saving ? TdIcons.loader : TdIcons.check,
-                        fill: td.ac,
-                        color: td.onac,
-                        onTap: controller.canSave
-                            ? () => controller.saveNeed()
-                            : null,
-                      ),
-                    ),
+                    _ScaleLabel(SleepPlanCopy.hours(7)),
+                    _ScaleLabel(SleepPlanCopy.hours(8)),
+                    _ScaleLabel(SleepPlanCopy.hours(9)),
                   ],
                 ),
-              ],
-            ),
+              ),
+              Wrap(
+                spacing: TdSize.sp8,
+                runSpacing: TdSize.sp4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  // A note on where the shown need comes from, not a button.
+                  if (isAge && shown != null) ...[
+                    Icon(TdIcons.cake, size: 16, color: td.mut),
+                    Text(
+                      SleepPlanCopy.fromYourAgeChip,
+                      style: _sans(color: td.mut),
+                    ),
+                  ],
+                  TdPill(
+                    label: SleepPlanCopy.useAgeDefault,
+                    icon: TdIcons.rotateCcw,
+                    tone: PillTone.well,
+                    onTap: controller.useAgeDefault,
+                  ),
+                ],
+              ),
+              Row(
+                spacing: TdSize.sp8,
+                children: [
+                  Expanded(
+                    child: _SheetButton(
+                      label: SleepPlanCopy.cancel,
+                      fill: td.well,
+                      color: td.ink,
+                      onTap: controller.closeEditNeed,
+                    ),
+                  ),
+                  Expanded(
+                    child: _SheetButton(
+                      label: saving ? SleepPlanCopy.saving : SleepPlanCopy.save,
+                      icon: saving ? TdIcons.loader : TdIcons.check,
+                      fill: td.ac,
+                      color: td.onac,
+                      onTap: controller.canSave
+                          ? () => controller.saveNeed()
+                          : null,
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
-      ],
+      ),
     );
   }
 }
@@ -561,12 +551,17 @@ class _SheetButton extends StatelessWidget {
           spacing: TdSize.sp8,
           children: [
             if (icon != null) Icon(icon, size: 18, color: color),
-            Text(
-              label,
-              style: _sans(
-                size: TdSize.fsTitleSm,
-                weight: TdWeight.fwBold,
-                color: color,
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  style: _sans(
+                    size: TdSize.fsTitleSm,
+                    weight: TdWeight.fwBold,
+                    color: color,
+                  ),
+                ),
               ),
             ),
           ],

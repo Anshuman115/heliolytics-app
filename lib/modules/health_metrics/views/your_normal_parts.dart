@@ -71,9 +71,9 @@ class YourNormalRangesCard extends StatelessWidget {
                 ),
               ),
               const Spacer(),
-              _Key(color: td.df, label: YourNormalCopy.legendYourNormal),
+              _Key(color: td.df, label: YourNormalCopy.legendUsual),
               const SizedBox(width: TdSize.sp10),
-              _Key(color: td.ink, label: YourNormalCopy.legendToday),
+              _Key(color: td.ink, label: YourNormalCopy.legendReading),
             ],
           ),
           for (final signal in controller.signals)

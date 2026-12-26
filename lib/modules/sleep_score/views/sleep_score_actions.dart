@@ -17,38 +17,47 @@ class SleepScoreActions extends StatelessWidget {
 
   final SleepScoreController controller;
 
+  static const double _minButton = 130;
+
   @override
   Widget build(BuildContext context) {
     return Obx(() {
       final id = controller.sessionId;
+      final buttons = [
+        TdButton(
+          label: SleepScoreCopy.adjustTimes,
+          icon: TdIcons.pencil,
+          kind: ButtonKind.secondary,
+          onPressed: id == null
+              ? null
+              : () => Get.toNamed<void>(
+                  Routes.adjustSleep(id, controller.dayKey),
+                ),
+        ),
+        TdButton(
+          label: SleepScoreCopy.delete,
+          icon: TdIcons.trash2,
+          kind: ButtonKind.secondary,
+          onPressed: id == null
+              ? null
+              : () => Get.toNamed<void>(
+                  Routes.deleteSleep(id, controller.dayKey),
+                ),
+        ),
+      ];
+      final page = MediaQuery.sizeOf(context).width - TdSize.sp16 * 2;
+      final scale = MediaQuery.textScalerOf(context).scale(1);
+      // Half the page no longer holds `Adjust times` once the text is large.
+      if ((page - TdSize.sp8) / 2 < _minButton * scale) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: TdSize.sp8,
+          children: buttons,
+        );
+      }
       return Row(
         spacing: TdSize.sp8,
-        children: [
-          Expanded(
-            child: TdButton(
-              label: SleepScoreCopy.adjustTimes,
-              icon: TdIcons.pencil,
-              kind: ButtonKind.secondary,
-              onPressed: id == null
-                  ? null
-                  : () => Get.toNamed<void>(
-                      Routes.adjustSleep(id, controller.dayKey),
-                    ),
-            ),
-          ),
-          Expanded(
-            child: TdButton(
-              label: SleepScoreCopy.delete,
-              icon: TdIcons.trash2,
-              kind: ButtonKind.secondary,
-              onPressed: id == null
-                  ? null
-                  : () => Get.toNamed<void>(
-                      Routes.deleteSleep(id, controller.dayKey),
-                    ),
-            ),
-          ),
-        ],
+        children: [for (final button in buttons) Expanded(child: button)],
       );
     });
   }

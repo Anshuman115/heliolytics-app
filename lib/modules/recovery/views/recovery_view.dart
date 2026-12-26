@@ -8,9 +8,11 @@ import 'package:heliolytics/core/sync/manual_sync_prompt.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
+import 'package:heliolytics/core/widgets/dot_grid.dart';
 import 'package:heliolytics/core/widgets/strap_parts_card.dart';
 import 'package:heliolytics/core/widgets/strap_parts_copy.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
+import 'package:heliolytics/core/widgets/value_fade.dart';
 import 'package:heliolytics/data/models/verdict.dart';
 import 'package:heliolytics/modules/recovery/controllers/recovery_controller.dart';
 import 'package:heliolytics/modules/recovery/views/recovery_copy.dart';
@@ -69,10 +71,18 @@ class RecoveryView extends GetView<RecoveryController> {
     switch (c.state) {
       case RecoveryState.loading:
         return const [
-          _HeroSkeleton(),
-          _DotsSkeleton(),
-          _RowsSkeleton(),
-          _TilesSkeleton(),
+          TdLoading(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: TdSize.sp10,
+              children: [
+                _HeroSkeleton(),
+                _DotsSkeleton(),
+                _RowsSkeleton(),
+                _TilesSkeleton(),
+              ],
+            ),
+          ),
         ];
       case RecoveryState.error:
         return [
@@ -98,9 +108,8 @@ class RecoveryView extends GetView<RecoveryController> {
           if (c.baselineAverage != null)
             _BaselineCard(
               average: c.baselineAverage,
-              head: c.baselineNightsScored == null
-                  ? null
-                  : '${c.baselineNightsScored} nights',
+              nights: c.baselineNightsScored,
+              day: c.scoreDayLabel,
             ),
           ManualSyncButton(
             sync: c.manualSync,
@@ -110,6 +119,11 @@ class RecoveryView extends GetView<RecoveryController> {
           ),
         ];
       case RecoveryState.scored:
+        final heldBack = [
+          for (final part
+              in c.day.value?.strapReadiness?.holdingBack ?? const <String>[])
+            ?StrapPartsCopy.holdingBack(part),
+        ];
         return [
           _HeroCard(
             date: date,
@@ -121,18 +135,12 @@ class RecoveryView extends GetView<RecoveryController> {
             StrapPartsCard(readiness: strap),
           _BaselineCard(
             average: c.baselineAverage,
+            nights: c.baselineNightsScored,
+            day: c.scoreDayLabel,
             score: c.score,
-            head: c.baselineAverage == null ? null : '${c.baselineAverage} avg',
           ),
-          _StatusCard(
-            text: RecoveryCopy.nightsScored(c.baselineNightsScored ?? 0),
-            flags: [
-              for (final part
-                  in c.day.value?.strapReadiness?.holdingBack ??
-                      const <String>[])
-                ?StrapPartsCopy.holdingBack(part),
-            ],
-          ),
+          if (heldBack.isNotEmpty)
+            _StatusCard(text: RecoveryCopy.heldBack, flags: heldBack),
         ];
     }
   }
@@ -205,6 +213,8 @@ class _Spread extends StatelessWidget {
   Widget build(BuildContext context) => Wrap(
     alignment: WrapAlignment.spaceBetween,
     crossAxisAlignment: WrapCrossAlignment.center,
+    spacing: TdSize.sp8,
+    runSpacing: TdSize.sp4,
     children: children,
   );
 }
@@ -243,40 +253,43 @@ class _HeroCard extends StatelessWidget {
           ],
         ),
         if (value != null)
-          _Spread(
-            children: [
-              // OpenPencil centres the font's natural line inside the 86 px line
-              // box; Flutter would scale it, so keep natural metrics and
-              // centre them in the box here.
-              SizedBox(
-                height: 86,
-                child: Center(
-                  widthFactor: 1,
-                  child: OverflowBox(
-                    fit: OverflowBoxFit.deferToChild,
-                    maxHeight: double.infinity,
-                    child: Text(
-                      '$value',
-                      textScaler: TextScaler.noScaling,
-                      style: _sans(
-                        size: TdSize.fsHero,
-                        weight: TdWeight.fwBold,
-                        letterSpacing: -5,
-                        color: td.ink,
+          MergeSemantics(
+            child: _Spread(
+              children: [
+                // OpenPencil centres the font's natural line inside the 86 px
+                // line box; Flutter would scale it, so keep natural metrics and
+                // centre them in the box here.
+                SizedBox(
+                  height: 86,
+                  child: Center(
+                    widthFactor: 1,
+                    child: OverflowBox(
+                      fit: OverflowBoxFit.deferToChild,
+                      maxHeight: double.infinity,
+                      child: ValueFade(
+                        entity: date,
+                        value: value,
+                        child: Text(
+                          '$value',
+                          textScaler: TextScaler.noScaling,
+                          style: _sans(
+                            size: TdSize.fsHero,
+                            weight: TdWeight.fwBold,
+                            letterSpacing: -5,
+                            color: td.ink,
+                          ),
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-              if (verdict != null)
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: TdVerdict(
+                if (verdict != null)
+                  TdVerdict(
                     icon: TdVerdict.arrowFor(verdict!),
                     label: verdict!.label,
                   ),
-                ),
-            ],
+              ],
+            ),
           )
         else if (pendingWord != null)
           _Spread(
@@ -499,30 +512,32 @@ class _RawSignalsCard extends StatelessWidget {
               children: [
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: TdSize.sp11),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    spacing: TdSize.sp8,
-                    children: [
-                      Icon(
-                        _icons[rows[i].name] ?? TdIcons.activity,
-                        size: TdSize.sp15,
-                        color: td.mut,
-                      ),
-                      Expanded(
-                        child: Text(
-                          _labels[rows[i].name] ?? rows[i].name,
-                          style: _sans(size: TdSize.fsBody, color: td.mut),
+                  child: MergeSemantics(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      spacing: TdSize.sp8,
+                      children: [
+                        Icon(
+                          _icons[rows[i].name] ?? TdIcons.activity,
+                          size: TdSize.sp15,
+                          color: td.mut,
                         ),
-                      ),
-                      Text(
-                        _value(rows[i]),
-                        style: _sans(
-                          size: TdSize.fsTitle,
-                          weight: TdWeight.fwBold,
-                          color: rows[i].value == '\u2014' ? td.dim : td.ink,
+                        Expanded(
+                          child: Text(
+                            _labels[rows[i].name] ?? rows[i].name,
+                            style: _sans(size: TdSize.fsBody, color: td.mut),
+                          ),
                         ),
-                      ),
-                    ],
+                        Text(
+                          _value(rows[i]),
+                          style: _sans(
+                            size: TdSize.fsTitle,
+                            weight: TdWeight.fwBold,
+                            color: rows[i].value == '\u2014' ? td.dim : td.ink,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
                 if (i < rows.length - 1) _Divider(color: td.line),
@@ -540,106 +555,157 @@ class _RawSignalsCard extends StatelessWidget {
   }
 }
 
-/// The 30-day baseline: where today sits over the average, or the empty track.
+/// The 30-day baseline: where the day sits against the usual score. A day
+/// without a score, or a user without a baseline, has no mark for it.
 class _BaselineCard extends StatelessWidget {
-  const _BaselineCard({required this.average, this.head, this.score});
+  const _BaselineCard({
+    required this.average,
+    required this.nights,
+    required this.day,
+    this.score,
+  });
 
   final int? average;
-  final String? head;
+  final int? nights;
+  final String day;
   final int? score;
+
+  /// The score circle's radius: it stays inside the track at 0 and 100.
+  static const double _radius = TdSize.sp8;
+
+  Widget _circle(TdColors td, double size, double outline) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: td.ac,
+      shape: BoxShape.circle,
+      border: Border.all(color: td.ink, width: outline),
+    ),
+    child: SizedBox.square(dimension: size),
+  );
 
   @override
   Widget build(BuildContext context) {
     final td = context.td;
     final avg = average;
     final today = score;
+    final scored = nights;
     return _Card(
       gap: TdSize.sp12,
       children: [
         _Spread(
           children: [
             const _Caption('30-DAY BASELINE'),
-            Text(
-              head ?? '',
-              style: _sans(size: TdSize.fsSm, color: td.mut),
-            ),
+            if (scored != null)
+              Text(
+                RecoveryCopy.nightsScored(scored),
+                style: _sans(size: TdSize.fsSm, color: td.mut),
+              ),
           ],
         ),
-        if (avg != null)
-          SizedBox(
-            height: TdSize.sp20,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final width = constraints.maxWidth;
-                final fill = today == null ? 0.0 : width * today / 100;
-                return Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      top: TdSize.sp6,
-                      height: TdSize.sp8,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: td.well,
-                          borderRadius: BorderRadius.circular(TdSize.rXs),
-                        ),
-                      ),
-                    ),
-                    if (fill > 0)
-                      Positioned(
-                        left: 0,
-                        top: TdSize.sp6,
-                        width: fill,
-                        height: TdSize.sp8,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: td.ac,
-                            borderRadius: BorderRadius.circular(TdSize.rXs),
+        Semantics(
+          container: true,
+          label: RecoveryCopy.spokenBaseline(day, today, avg),
+          excludeSemantics: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: TdSize.sp12,
+            children: [
+              SizedBox(
+                height: TdSize.sp18,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    // Both marks share one scale, inset by the circle.
+                    final span = constraints.maxWidth - _radius * 2;
+                    double at(int value) =>
+                        _radius + span * value.clamp(0, 100) / 100;
+                    return Stack(
+                      children: [
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          top: TdSize.sp5,
+                          height: TdSize.sp8,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: td.well,
+                              borderRadius: BorderRadius.circular(TdSize.rXs),
+                            ),
                           ),
                         ),
-                      ),
-                    if (today != null)
-                      Positioned(
-                        left: fill - 7,
-                        top: 0,
-                        width: TdSize.sp20,
-                        height: TdSize.sp20,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: td.card,
-                            shape: BoxShape.circle,
+                        if (today != null)
+                          Positioned(
+                            left: 0,
+                            top: TdSize.sp5,
+                            width: at(today),
+                            height: TdSize.sp8,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: td.ink,
+                                borderRadius: BorderRadius.circular(TdSize.rXs),
+                              ),
+                            ),
                           ),
-                        ),
-                      ),
-                    Positioned(
-                      left: width * avg / 100 - 1,
-                      top: TdSize.sp1,
-                      width: 2,
-                      height: TdSize.sp18,
-                      child: ColoredBox(color: td.ink),
-                    ),
-                  ],
-                );
-              },
-            ),
-          ),
-        _Spread(
-          children: [
-            Text(
-              avg != null ? 'Baseline $avg' : '',
-              style: _sans(size: TdSize.fsCaption, color: td.mut),
-            ),
-            Text(
-              'Today ${today ?? '\u2014'}',
-              style: _sans(
-                size: TdSize.fsCaption,
-                weight: TdWeight.fwBold,
-                color: td.ink,
+                        if (avg != null)
+                          Positioned(
+                            key: const ValueKey('baseline-usual'),
+                            left: at(avg) - TdSize.sp1,
+                            top: 0,
+                            width: TdSize.sp2,
+                            height: TdSize.sp18,
+                            child: ColoredBox(color: td.ink),
+                          ),
+                        if (today != null)
+                          Positioned(
+                            key: const ValueKey('baseline-score'),
+                            left: at(today) - _radius,
+                            top: TdSize.sp1,
+                            child: _circle(td, _radius * 2, TdSize.sp2),
+                          ),
+                      ],
+                    );
+                  },
+                ),
               ),
-            ),
-          ],
+              _Spread(
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: TdSize.sp6,
+                    children: [
+                      if (avg != null)
+                        ColoredBox(
+                          color: td.ink,
+                          child: const SizedBox(
+                            width: TdSize.sp2,
+                            height: TdSize.sp12,
+                          ),
+                        ),
+                      Text(
+                        avg == null
+                            ? RecoveryCopy.noBaseline
+                            : RecoveryCopy.usual(avg),
+                        style: _sans(size: TdSize.fsCaption, color: td.mut),
+                      ),
+                    ],
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: TdSize.sp6,
+                    children: [
+                      if (today != null) _circle(td, TdSize.sp10, 1.5),
+                      Text(
+                        RecoveryCopy.dayScore(day, today),
+                        style: _sans(
+                          size: TdSize.fsCaption,
+                          weight: TdWeight.fwBold,
+                          color: td.ink,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ],
     );
@@ -749,9 +815,7 @@ class _EmptyCard extends StatelessWidget {
     return _Card(
       gap: TdSize.sp14,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: CrossAxisAlignment.center,
+        _Spread(
           children: [
             const _Caption('RECOVERY'),
             Text(
@@ -855,20 +919,7 @@ class _DotsSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     return _Card(
       gap: TdSize.sp10,
-      children: [
-        Column(
-          spacing: TdSize.sp8,
-          children: [
-            for (var row = 0; row < 3; row++)
-              Row(
-                spacing: TdSize.sp8,
-                children: [
-                  for (var i = 0; i < 10; i++) const TdDot(kind: DotKind.empty),
-                ],
-              ),
-          ],
-        ),
-      ],
+      children: [DotGrid(dot: (_) => const TdDot(kind: DotKind.empty))],
     );
   }
 }

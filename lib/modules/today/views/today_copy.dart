@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:heliolytics/core/utils/display_format.dart';
 import 'package:heliolytics/core/utils/formatters.dart';
 import 'package:heliolytics/core/utils/stress_zones.dart';
+import 'package:heliolytics/data/models/readiness_components.dart';
 import 'package:heliolytics/data/services/sync/sync_run.dart';
 
 /// The words the Today screen puts around its numbers.
@@ -22,7 +23,20 @@ abstract final class TodayCopy {
   static const String good = 'Good';
   static const String fair = 'Fair';
   static const String low = 'Low';
-  static const String allNormal = 'All normal';
+
+  /// What a screen reader says for a day's dot: its date and its band, or the
+  /// [score] itself for a scored day the server gave no band.
+  static String spokenDot(String day, ReadinessBand? band, {int? score}) {
+    final word = switch (band) {
+      ReadinessBand.good => good,
+      ReadinessBand.fair => fair,
+      ReadinessBand.low => low,
+      null => score == null ? noScore.toLowerCase() : '$score',
+    };
+    return '$day, $word';
+  }
+  static const String inRange = 'In range';
+  static const String noBaseline = 'No baseline yet';
 
   static const String edit = 'Edit';
   static const String allHidden = 'All hidden';
@@ -43,7 +57,6 @@ abstract final class TodayCopy {
   static const String noActivities = 'No activities';
   static String autoDetect(bool on) => 'Auto-detect is ${on ? 'on' : 'off'}';
   static const String stale = 'Stale';
-  static const String staleNote = 'stale';
   static const String couldNotLoadBody = "Couldn't load body";
   static const String futureDaysDisabled = 'Future days disabled';
 
@@ -97,7 +110,6 @@ abstract final class TodayCopy {
 
   // The recovery card's other states.
   static const String noScore = 'No score';
-  static const String noScoreNote = 'no score';
   static const String noDataNote = 'no data';
 
   // The page's own states.
@@ -174,7 +186,7 @@ abstract final class TodayCopy {
   /// the day has no goal or no count.
   static String stepsLine(int? steps, int? goal) {
     if (steps == null || goal == null || goal <= 0) return 'last 7 days';
-    return '${(steps * 100 / goal).round()}$percentSuffix of '
+    return '${displayGoalPercent(steps, goal)}$percentSuffix of '
         '${formatStepCount(goal)}';
   }
 
@@ -209,7 +221,7 @@ abstract final class TodayCopy {
 
   static String zone(StressZone zone) => switch (zone) {
     StressZone.low => low,
-    StressZone.medium => 'Med',
+    StressZone.medium => 'Medium',
     StressZone.high => 'High',
   };
 

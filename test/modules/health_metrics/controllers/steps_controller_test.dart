@@ -162,7 +162,23 @@ void main() {
     expect(controller.fillFraction, 0);
     expect(controller.percentOfGoal, isNull);
     expect(controller.usualFraction, isNull);
-    expect(controller.chip, StepsChip.ahead);
+    expect(controller.chip, StepsChip.none);
+    expect(controller.pageState, StepsPageState.hourlyBars);
+  });
+
+  test('the goal share reads 100 only once the goal is met', () async {
+    for (final (steps, percent, toGo, above) in [
+      (0, 0, null, null),
+      (9970, 99, 30, null),
+      (10000, 100, null, null),
+      (13240, 132, null, 3240),
+    ]) {
+      final controller = await _load(StepsFixture.hourlyBars(steps: steps));
+      expect(controller.percentOfGoal, percent, reason: '$steps');
+      expect(controller.lastStepsToGoal, toGo, reason: '$steps');
+      expect(controller.stepsAboveGoal, above, reason: '$steps');
+      resetGetx();
+    }
   });
 
   test('a failed request draws the notice', () async {

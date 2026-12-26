@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/utils/display_format.dart';
+import 'package:heliolytics/core/utils/formatters.dart';
 import 'package:heliolytics/core/widgets/components/td_dot.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/distance_day.dart';
@@ -45,7 +46,11 @@ class DistanceView extends GetView<DistanceController> {
     DistancePageState.loading => HealthMetricsCopy.statusSyncing,
     DistancePageState.failed => HealthMetricsCopy.statusSyncError,
     DistancePageState.offline => HealthMetricsCopy.statusOffline,
-    _ => HealthMetricsCopy.statusThirtyDays,
+    _ => periodStatus(
+      controller.span.value.index,
+      dayKey: controller.dayKey.value,
+      isToday: controller.isToday,
+    ),
   };
 
   bool _muted(DistancePageState state) =>
@@ -94,17 +99,8 @@ class DistanceView extends GetView<DistanceController> {
               ),
               onRetry: controller.retry,
             ),
-            Opacity(
-              opacity: HealthMetricsCopy.cachedFade,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: TdSize.sp10,
-                children: [
-                  if (_ranged) _span() else _hero(context, state),
-                  _dots(),
-                ],
-              ),
-            ),
+            if (_ranged) _span() else _hero(context, state),
+            _dots(),
           ],
           DistancePageState.dayTotal ||
           DistancePageState.fromRoute ||
@@ -158,6 +154,7 @@ class DistanceView extends GetView<DistanceController> {
         onNext: controller.nextDay,
         atEnd: controller.isToday,
       ),
+      entity: controller.dayKey.value,
       value: total == null
           ? null
           : distanceInChosenUnit(total).toStringAsFixed(1),

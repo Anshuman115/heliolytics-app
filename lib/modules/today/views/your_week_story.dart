@@ -241,17 +241,21 @@ class _NumbersCard extends StatelessWidget {
             spacing: TdSize.sp6,
             children: [
               Expanded(
-                child: _Signal(
-                  label: YourWeekCopy.workouts,
-                  value: '${controller.workoutsTotal}',
+                child: MergeSemantics(
+                  child: _Signal(
+                    label: YourWeekCopy.workouts,
+                    value: '${controller.workoutsTotal}',
+                  ),
                 ),
               ),
               Expanded(
-                child: _Signal(
-                  label: YourWeekCopy.avgAsleep,
-                  value: asleep == null
-                      ? TodayCopy.dash
-                      : formatSleepMins(asleep),
+                child: MergeSemantics(
+                  child: _Signal(
+                    label: YourWeekCopy.avgAsleep,
+                    value: asleep == null
+                        ? TodayCopy.dash
+                        : formatSleepMins(asleep),
+                  ),
                 ),
               ),
             ],

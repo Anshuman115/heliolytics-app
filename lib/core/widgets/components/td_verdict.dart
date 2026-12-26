@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/td_large_text.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/verdict.dart';
 
@@ -42,8 +43,11 @@ class TdVerdict extends StatelessWidget {
   Widget build(BuildContext context) {
     final td = context.td;
     final large = size == VerdictSize.large;
+    final fontSize = large ? TdSize.fsVerdict : TdSize.fsTitle;
     return Container(
-      height: large ? _largeHeight : _smallHeight,
+      constraints: BoxConstraints(
+        minHeight: large ? _largeHeight : _smallHeight,
+      ),
       padding: large
           ? const EdgeInsets.fromLTRB(
               TdSize.sp12,
@@ -61,33 +65,43 @@ class TdVerdict extends StatelessWidget {
         color: td.ac,
         borderRadius: BorderRadius.circular(large ? TdSize.rChip : TdSize.rLg),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: large ? TdSize.sp28 : TdSize.sp15, color: td.onac),
-          SizedBox(width: large ? TdSize.sp6 : TdSize.sp4),
-          // OpenPencil centres the font's natural line inside the line box; Flutter
-          // scales it instead, so keep natural metrics and centre them here.
-          SizedBox(
-            height: large ? _largeLine : _smallLine,
-            child: Center(
-              child: OverflowBox(
-                fit: OverflowBoxFit.deferToChild,
-                maxHeight: double.infinity,
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: large ? TdSize.fsVerdict : TdSize.fsTitle,
-                    fontWeight: TdWeight.fwBold,
-                    color: td.onac,
-                    letterSpacing: large ? -1.2 : null,
+      // A word wider than the card at a large text size shrinks to fit it.
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: large ? TdSize.sp28 : TdSize.sp15, color: td.onac),
+            SizedBox(width: large ? TdSize.sp6 : TdSize.sp4),
+            // OpenPencil centres the font's natural line inside the line box;
+            // Flutter scales it instead, so keep natural metrics and centre
+            // them here.
+            SizedBox(
+              height: tdScaledLine(
+                context,
+                line: large ? _largeLine : _smallLine,
+                fontSize: fontSize,
+              ),
+              child: Center(
+                child: OverflowBox(
+                  fit: OverflowBoxFit.deferToChild,
+                  maxHeight: double.infinity,
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      fontFamily: TdFont.fontSans,
+                      fontSize: fontSize,
+                      fontWeight: TdWeight.fwBold,
+                      color: td.onac,
+                      letterSpacing: large ? -1.2 : null,
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

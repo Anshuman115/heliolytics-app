@@ -124,7 +124,6 @@ abstract final class Vo2MaxCopy {
 
   static final DateFormat _day = DateFormat('EEE d MMM');
   static final DateFormat _shortDay = DateFormat('d MMM');
-  static final DateFormat _axisDay = DateFormat('MMM d');
 
   /// `Mon 30 Nov`.
   static String day(String dayKey) => _format(_day, dayKey);
@@ -132,9 +131,9 @@ abstract final class Vo2MaxCopy {
   /// `30 Nov`.
   static String shortDay(String dayKey) => _format(_shortDay, dayKey);
 
-  /// `NOV 30`, one label of the chart axis.
+  /// `30 NOV`, one label of the chart axis.
   static String axisLabel(String dayKey) =>
-      _format(_axisDay, dayKey).toUpperCase();
+      _format(_shortDay, dayKey).toUpperCase();
 
   static String _format(DateFormat format, String dayKey) {
     try {

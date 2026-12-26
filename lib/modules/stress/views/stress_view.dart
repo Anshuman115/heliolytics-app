@@ -5,7 +5,9 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/utils/stress_zones.dart';
+import 'package:heliolytics/core/widgets/components/td_modal_layer.dart';
 import 'package:heliolytics/core/widgets/components/td_sheet_scope.dart';
+import 'package:heliolytics/core/widgets/components/td_skeleton.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/core/widgets/td_screen.dart';
 import 'package:heliolytics/modules/stress/controllers/stress_controller.dart';
@@ -33,16 +35,17 @@ class StressView extends GetView<StressController> {
   Widget build(BuildContext context) {
     return Obx(() {
       final state = controller.pageState;
-      // The sheets sit outside TdScreen's Scaffold: the Material gives their text the theme's style instead of the debug underline.
-      final page = Material(
-        type: MaterialType.transparency,
-        child: Stack(
-          children: [
-            TdScreen(child: _page(state)),
-            if (controller.infoOpen.value)
-              StressInfoSheet(onClose: controller.closeInfo),
-          ],
-        ),
+      final page = Stack(
+        children: [
+          TdScreen(child: _page(state)),
+          TdModalLayer(
+            label: StressCopy.infoTitle,
+            onDismiss: controller.closeInfo,
+            child: controller.infoOpen.value
+                ? StressInfoSheet(onClose: controller.closeInfo)
+                : null,
+          ),
+        ],
       );
       // Back closes the info sheet before it leaves the page.
       return TdSheetScope(
@@ -74,7 +77,7 @@ class StressView extends GetView<StressController> {
       else
         Expanded(
           child: switch (state) {
-            StressPageState.loading => const StressLoading(),
+            StressPageState.loading => const TdLoading(child: StressLoading()),
             StressPageState.error => Center(
               child: StressError(controller: controller),
             ),

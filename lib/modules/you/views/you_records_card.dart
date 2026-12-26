@@ -8,6 +8,7 @@ import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/you/controllers/you_controller.dart';
+import 'package:heliolytics/modules/you/views/you_compact.dart';
 import 'package:heliolytics/modules/you/views/you_copy.dart';
 
 /// The last 30 days at a glance: the best sleep, the peak recovery and the
@@ -89,40 +90,44 @@ class _Loaded extends StatelessWidget {
     final colors = context.td;
     final peakDay = controller.peakRecoveryDay;
     final loadDay = controller.maxLoadDay;
+    final tiles = [
+      _Tile(
+        label: YouCopy.bestSleep,
+        value: YouCopy.sleepLength(controller.bestSleepMins),
+        caption: YouCopy.sleepScorePercent(controller.bestSleepScore),
+      ),
+      _Tile(
+        label: YouCopy.recovery,
+        value: controller.peakRecovery?.toString() ?? YouCopy.empty,
+        caption: peakDay == null
+            ? YouCopy.empty
+            : YouCopy.peakDay(peakDay.dayKey),
+      ),
+      _Tile(
+        label: YouCopy.maxLoad,
+        value: YouCopy.load(controller.maxLoad),
+        caption: loadDay == null
+            ? YouCopy.empty
+            : YouCopy.dayMonth(loadDay.dayKey),
+      ),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp12,
       children: [
-        Row(
-          spacing: TdSize.sp8,
-          children: [
-            Expanded(
-              child: _Tile(
-                label: YouCopy.bestSleep,
-                value: YouCopy.sleepLength(controller.bestSleepMins),
-                caption: YouCopy.sleepScorePercent(controller.bestSleepScore),
-              ),
-            ),
-            Expanded(
-              child: _Tile(
-                label: YouCopy.recovery,
-                value: controller.peakRecovery?.toString() ?? YouCopy.empty,
-                caption: peakDay == null
-                    ? YouCopy.empty
-                    : YouCopy.peakDay(peakDay.dayKey),
-              ),
-            ),
-            Expanded(
-              child: _Tile(
-                label: YouCopy.maxLoad,
-                value: YouCopy.load(controller.maxLoad),
-                caption: loadDay == null
-                    ? YouCopy.empty
-                    : YouCopy.dayMonth(loadDay.dayKey),
-              ),
-            ),
-          ],
-        ),
+        // Three across cuts the words when the text or the phone is not the
+        // usual size, so the tiles stack.
+        if (youCompact(context))
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: TdSize.sp8,
+            children: tiles,
+          )
+        else
+          Row(
+            spacing: TdSize.sp8,
+            children: [for (final tile in tiles) Expanded(child: tile)],
+          ),
         Row(
           children: [
             Expanded(
@@ -170,59 +175,52 @@ class _Tile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: TdSize.sp10,
-        vertical: TdSize.sp12,
-      ),
-      decoration: BoxDecoration(
-        color: colors.well,
-        borderRadius: BorderRadius.circular(TdSize.rLg),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: TdSize.sp1,
-        children: [
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.clip,
-            softWrap: false,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsMicro,
-              fontWeight: TdWeight.fwBold,
-              height: TdSize.sp10 / TdSize.fsMicro,
-              letterSpacing: 1.1,
-              color: colors.mut,
+    return MergeSemantics(
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: TdSize.sp10,
+          vertical: TdSize.sp12,
+        ),
+        decoration: BoxDecoration(
+          color: colors.well,
+          borderRadius: BorderRadius.circular(TdSize.rLg),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: TdSize.sp1,
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                fontFamily: TdFont.fontSans,
+                fontSize: TdSize.fsMicro,
+                fontWeight: TdWeight.fwBold,
+                height: TdSize.sp10 / TdSize.fsMicro,
+                letterSpacing: 1.1,
+                color: colors.mut,
+              ),
             ),
-          ),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.clip,
-            softWrap: false,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsTitle,
-              fontWeight: TdWeight.fwBold,
-              height: 19 / TdSize.fsTitle,
-              color: colors.ink,
+            Text(
+              value,
+              style: TextStyle(
+                fontFamily: TdFont.fontSans,
+                fontSize: TdSize.fsTitle,
+                fontWeight: TdWeight.fwBold,
+                height: 19 / TdSize.fsTitle,
+                color: colors.ink,
+              ),
             ),
-          ),
-          Text(
-            caption,
-            maxLines: 1,
-            overflow: TextOverflow.clip,
-            softWrap: false,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsTiny,
-              height: TdSize.sp11 / TdSize.fsTiny,
-              color: colors.mut,
+            Text(
+              caption,
+              style: TextStyle(
+                fontFamily: TdFont.fontSans,
+                fontSize: TdSize.fsTiny,
+                height: TdSize.sp11 / TdSize.fsTiny,
+                color: colors.mut,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -260,13 +258,15 @@ class _Loading extends StatelessWidget {
           spacing: TdSize.sp7,
           children: [
             for (var i = 0; i < 3; i++) const TdDot(kind: DotKind.pending),
-            Text(
-              YouCopy.loadingRecords,
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsCaption,
-                height: TdSize.sp14 / TdSize.fsCaption,
-                color: colors.mut,
+            Expanded(
+              child: Text(
+                YouCopy.loadingRecords,
+                style: TextStyle(
+                  fontFamily: TdFont.fontSans,
+                  fontSize: TdSize.fsCaption,
+                  height: TdSize.sp14 / TdSize.fsCaption,
+                  color: colors.mut,
+                ),
               ),
             ),
           ],
@@ -335,6 +335,14 @@ class _Error extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
+    // Beside the largest text sizes the pill leaves no room for a long word.
+    final stacked = tdStackedText(context);
+    final retry = TdPill(
+      label: YouCopy.retry,
+      tone: PillTone.ink,
+      size: PillSize.compact,
+      onTap: onRetry,
+    );
     return Row(
       spacing: TdSize.sp10,
       children: [
@@ -355,8 +363,6 @@ class _Error extends StatelessWidget {
             children: [
               Text(
                 YouCopy.recordsUnavailable,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontFamily: TdFont.fontSans,
                   fontSize: TdSize.fsLabel,
@@ -367,8 +373,6 @@ class _Error extends StatelessWidget {
               ),
               Text(
                 YouCopy.cloudDidNotAnswer,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontFamily: TdFont.fontSans,
                   fontSize: TdSize.fsXs,
@@ -376,15 +380,15 @@ class _Error extends StatelessWidget {
                   color: colors.mut,
                 ),
               ),
+              if (stacked)
+                Padding(
+                  padding: const EdgeInsets.only(top: TdSize.sp8),
+                  child: retry,
+                ),
             ],
           ),
         ),
-        TdPill(
-          label: YouCopy.retry,
-          tone: PillTone.ink,
-          size: PillSize.compact,
-          onTap: onRetry,
-        ),
+        if (!stacked) retry,
       ],
     );
   }

@@ -6,6 +6,7 @@ import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_card.dart';
 import 'package:heliolytics/modules/you/controllers/you_controller.dart';
+import 'package:heliolytics/modules/you/views/you_compact.dart';
 import 'package:heliolytics/modules/you/views/you_copy.dart';
 
 /// The last 30 nights' usual band for each sleep signal.
@@ -41,6 +42,7 @@ class YouBaselinesCard extends StatelessWidget {
         ),
       ),
     ];
+    final columns = youCompact(context) ? 2 : rows.length;
     return TdCard(
       padding: const EdgeInsets.symmetric(
         horizontal: TdSize.sp16,
@@ -66,7 +68,9 @@ class YouBaselinesCard extends StatelessWidget {
                 ),
               ),
               Text(
-                YouCopy.baselineWindow,
+                controller.normalFailed.value
+                    ? YouCopy.notLoaded
+                    : YouCopy.baselineWindow,
                 style: TextStyle(
                   fontFamily: TdFont.fontSans,
                   fontSize: TdSize.fsXs,
@@ -76,41 +80,42 @@ class YouBaselinesCard extends StatelessWidget {
               ),
             ],
           ),
-          Row(
-            spacing: TdSize.sp8,
-            children: [
-              for (final (label, value) in rows)
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        label,
-                        style: TextStyle(
-                          fontFamily: TdFont.fontSans,
-                          fontSize: TdSize.fsXs,
-                          height: TdSize.sp13 / TdSize.fsXs,
-                          color: colors.mut,
-                        ),
+          for (var from = 0; from < rows.length; from += columns)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: TdSize.sp8,
+              children: [
+                for (final (label, value) in rows.skip(from).take(columns))
+                  Expanded(
+                    child: MergeSemantics(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            label,
+                            style: TextStyle(
+                              fontFamily: TdFont.fontSans,
+                              fontSize: TdSize.fsXs,
+                              height: TdSize.sp13 / TdSize.fsXs,
+                              color: colors.mut,
+                            ),
+                          ),
+                          Text(
+                            value,
+                            style: TextStyle(
+                              fontFamily: TdFont.fontSans,
+                              fontSize: TdSize.fsLabel,
+                              fontWeight: TdWeight.fwBold,
+                              height: 17 / TdSize.fsLabel,
+                              color: colors.ink,
+                            ),
+                          ),
+                        ],
                       ),
-                      Text(
-                        value,
-                        maxLines: 1,
-                        overflow: TextOverflow.clip,
-                        softWrap: false,
-                        style: TextStyle(
-                          fontFamily: TdFont.fontSans,
-                          fontSize: TdSize.fsLabel,
-                          fontWeight: TdWeight.fwBold,
-                          height: 17 / TdSize.fsLabel,
-                          color: colors.ink,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
-                ),
-            ],
-          ),
+              ],
+            ),
         ],
       ),
     );

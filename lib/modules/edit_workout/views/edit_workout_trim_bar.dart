@@ -9,7 +9,7 @@ import 'package:get/get.dart';
 import 'package:heliolytics/core/ist_time.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
-import 'package:heliolytics/core/widgets/components/td_tap.dart';
+import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/core/widgets/td_time_picker.dart';
 import 'package:heliolytics/data/models/edit_workout_request.dart';
@@ -21,8 +21,9 @@ import 'package:heliolytics/modules/edit_workout/views/edit_workout_copy.dart';
 /// scrub readout's active handle.
 ///
 /// A handle drags sideways in one minute steps from its own value, clamped by
-/// the controller inside the axis and never across the other handle. The
-/// suggested state draws the bars and no handles.
+/// the controller inside the axis and never across the other handle. A screen
+/// reader moves it by the same step. The suggested state draws the bars and no
+/// handles.
 class EditWorkoutTrimBar extends StatefulWidget {
   const EditWorkoutTrimBar({super.key, required this.controller});
 
@@ -37,10 +38,12 @@ class EditWorkoutTrimBar extends StatefulWidget {
   static const double _handleTop = 20;
   static const double _handleHeight = 80;
   static const double _hitRadius = 24;
+  static const double _labelTop = 3;
   static const double _labelWidth = 40;
   static const double _bubbleWidth = 52;
   static const double _bubbleHeight = 20;
   static const double _sideInset = 14;
+  static const Duration _step = Duration(minutes: 1);
 }
 
 class _EditWorkoutTrimBarState extends State<EditWorkoutTrimBar> {
@@ -253,19 +256,24 @@ class _EditWorkoutTrimBarState extends State<EditWorkoutTrimBar> {
           height: EditWorkoutTrimBar._bubbleHeight,
           child: Container(
             alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: TdSize.sp4),
             decoration: BoxDecoration(
               color: colors.ink,
               borderRadius: BorderRadius.circular(TdSize.rMd),
             ),
-            child: Text(
-              at == null ? EditWorkoutCopy.dash : EditWorkoutCopy.clock(at),
-              maxLines: 1,
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsCaption,
-                fontWeight: TdWeight.fwBold,
-                height: 14 / TdSize.fsCaption,
-                color: colors.bg,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                at == null ? EditWorkoutCopy.dash : EditWorkoutCopy.clock(at),
+                maxLines: 1,
+                style: TextStyle(
+                  fontFamily: TdFont.fontSans,
+                  fontSize: TdSize.fsCaption,
+                  fontWeight: TdWeight.fwBold,
+                  fontFeatures: tdTabularFigures,
+                  height: 14 / TdSize.fsCaption,
+                  color: colors.bg,
+                ),
               ),
             ),
           ),
@@ -278,23 +286,28 @@ class _EditWorkoutTrimBarState extends State<EditWorkoutTrimBar> {
           : (centre - EditWorkoutTrimBar._labelWidth / 2)
                 .clamp(0.0, maxLeft)
                 .toDouble();
-      final text = Text(
-        at == null ? EditWorkoutCopy.dash : EditWorkoutCopy.clock(at),
-        maxLines: 1,
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          fontFamily: TdFont.fontSans,
-          fontSize: TdSize.fsXs,
-          fontWeight: TdWeight.fwRegular,
-          height: 13 / TdSize.fsXs,
-          color: colors.mut,
+      final text = FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.topCenter,
+        child: Text(
+          at == null ? EditWorkoutCopy.dash : EditWorkoutCopy.clock(at),
+          maxLines: 1,
+          style: TextStyle(
+            fontFamily: TdFont.fontSans,
+            fontSize: TdSize.fsXs,
+            fontWeight: TdWeight.fwRegular,
+            fontFeatures: tdTabularFigures,
+            height: 13 / TdSize.fsXs,
+            color: colors.mut,
+          ),
         ),
       );
       widgets.add(
         Positioned(
           left: left,
-          top: 3,
+          top: EditWorkoutTrimBar._labelTop,
           width: EditWorkoutTrimBar._labelWidth,
+          height: EditWorkoutTrimBar._handleTop - EditWorkoutTrimBar._labelTop,
           child: _picksTimes
               ? TdTap(
                   label: handle == EditWorkoutHandle.start
@@ -303,32 +316,62 @@ class _EditWorkoutTrimBarState extends State<EditWorkoutTrimBar> {
                   onTap: () => unawaited(_pickTime(handle)),
                   child: text,
                 )
-              : text,
+              // The handle under it says the same time.
+              : ExcludeSemantics(child: text),
         ),
       );
     }
     widgets.add(
       Positioned(
+        key: ValueKey(handle),
         left: centre - gripWidth / 2,
         top: EditWorkoutTrimBar._handleTop,
         width: gripWidth,
         height: EditWorkoutTrimBar._handleHeight,
-        child: Container(
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: active ? colors.ac : colors.dg,
-            borderRadius: BorderRadius.circular(TdSize.rSm),
-            border: active ? Border.all(color: colors.dg, width: 1) : null,
-          ),
-          child: Icon(
-            TdIcons.gripVertical,
-            size: 10,
-            color: active ? colors.onac : colors.bg,
+        child: _spoken(
+          handle,
+          at,
+          Container(
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: active ? colors.ac : colors.dg,
+              borderRadius: BorderRadius.circular(TdSize.rSm),
+              border: active ? Border.all(color: colors.dg, width: 1) : null,
+            ),
+            child: Icon(
+              TdIcons.gripVertical,
+              size: 10,
+              color: active ? colors.onac : colors.bg,
+            ),
           ),
         ),
       ),
     );
     return widgets;
+  }
+
+  /// The grip as a slider: its time, and a minute later or earlier while the
+  /// handle can still move that way.
+  Widget _spoken(EditWorkoutHandle handle, DateTime? at, Widget grip) {
+    const step = EditWorkoutTrimBar._step;
+    final later = controller.nudged(handle, step);
+    final earlier = controller.nudged(handle, -step);
+    return Semantics(
+      container: true,
+      slider: true,
+      enabled: controller.editable,
+      label: handle == EditWorkoutHandle.start
+          ? EditWorkoutCopy.startHandle
+          : EditWorkoutCopy.endHandle,
+      value: at == null ? EditWorkoutCopy.dash : EditWorkoutCopy.clock(at),
+      increasedValue: later == null ? null : EditWorkoutCopy.clock(later),
+      decreasedValue: earlier == null ? null : EditWorkoutCopy.clock(earlier),
+      onIncrease: later == null ? null : () => controller.nudge(handle, step),
+      onDecrease: earlier == null
+          ? null
+          : () => controller.nudge(handle, -step),
+      child: grip,
+    );
   }
 }
 

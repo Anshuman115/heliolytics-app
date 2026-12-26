@@ -7,6 +7,7 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/td_skeleton.dart';
 import 'package:heliolytics/core/widgets/td_screen.dart';
 import 'package:heliolytics/modules/strap/controllers/strap_controller.dart';
 import 'package:heliolytics/modules/strap/views/strap_battery_hero.dart';
@@ -36,6 +37,7 @@ class _StrapViewState extends State<StrapView> with WidgetsBindingObserver {
     StrapPageState.keyRequired,
     StrapPageState.linkDropped,
     StrapPageState.uploadWaiting,
+    StrapPageState.signedOut,
     StrapPageState.syncInterrupted,
     StrapPageState.syncFailed,
     StrapPageState.settingsFailed,
@@ -79,6 +81,11 @@ class _StrapViewState extends State<StrapView> with WidgetsBindingObserver {
       final notice = StrapNotice.of(controller);
       final toast = StrapUploadToast.of(controller);
       final kindsHero = controller.kindsHero;
+      final spo2 = StrapSpo2Card(
+        controller: controller,
+        locked: controller.settingsLocked,
+        lowAlertChoices: controller.lowAlertChoices,
+      );
       return DayTone(
         state: _offTone.contains(state) ? TdDayState.off : TdDayState.on,
         child: TdScreen(
@@ -100,13 +107,15 @@ class _StrapViewState extends State<StrapView> with WidgetsBindingObserver {
                   StrapBatteryHero(controller: controller),
                   StrapPrimaryControl(controller: controller),
                   StrapActionRow(controller: controller),
-                  StrapSpo2Card(
-                    controller: controller,
-                    locked: controller.settingsLocked,
-                    lowAlertChoices: controller.lowAlertChoices,
-                  ),
+                  if (state == StrapPageState.spo2Loading)
+                    TdLoading(child: spo2)
+                  else
+                    spo2,
                   if (toast != null)
-                    SizedBox(height: 35, child: Center(child: toast)),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 35),
+                      child: Center(heightFactor: 1, child: toast),
+                    ),
                   StrapSecondaryRow(controller: controller),
                   // Always drawn: after a sync the page stays in the kinds
                   // view, and hiding the entries left every strap setting

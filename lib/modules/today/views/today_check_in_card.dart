@@ -43,28 +43,26 @@ class TodayCheckInCard extends StatelessWidget {
       ),
       gap: TdSize.sp6,
       children: [
-        SizedBox(
-          height: (TdSize.sp18 + TdSize.sp1),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const TodayCaption(TodayCheckInCopy.checkInCaption),
-              TodayInkChip(
-                label: TodayCheckInCopy.retry,
-                onTap: onRetry,
-              ),
-            ],
-          ),
+        TodayHead(
+          minHeight: TdSize.sp18 + TdSize.sp1,
+          children: [
+            const TodayCaption(TodayCheckInCopy.checkInCaption),
+            TodayInkChip(label: TodayCheckInCopy.retry, onTap: onRetry),
+          ],
         ),
-        SizedBox(
-          height: (TdSize.sp28 + TdSize.sp6),
+        ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: TdSize.sp28 + TdSize.sp6,
+          ),
           child: Row(
             spacing: TdSize.sp8,
             children: [
               Icon(TdIcons.cloudOff, size: TdSize.sp16, color: td.mut),
-              Text(
-                TodayCheckInCopy.loadFailed,
-                style: todaySans(size: TdSize.fsSm, color: td.mut),
+              Expanded(
+                child: Text(
+                  TodayCheckInCopy.loadFailed,
+                  style: todaySans(size: TdSize.fsSm, color: td.mut),
+                ),
               ),
             ],
           ),
@@ -82,20 +80,19 @@ class TodayCheckInCard extends StatelessWidget {
       ),
       gap: TdSize.sp6,
       children: [
-        SizedBox(
-          height: phase == CheckInPhase.saveFailed
-              ? (TdSize.sp16 + TdSize.sp1)
+        TodayHead(
+          minHeight: phase == CheckInPhase.saveFailed
+              ? TdSize.sp16 + TdSize.sp1
               : TdSize.sp13,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const TodayCaption(TodayCheckInCopy.checkInCaption),
-              _HeadAction(phase: phase, controller: controller),
-            ],
-          ),
+          children: [
+            const TodayCaption(TodayCheckInCopy.checkInCaption),
+            _HeadAction(phase: phase, controller: controller),
+          ],
         ),
-        SizedBox(
-          height: (TdSize.sp40 + TdSize.sp3),
+        ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: TdSize.sp40 + TdSize.sp3,
+          ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -137,6 +134,7 @@ class _HeadAction extends StatelessWidget {
         style: todaySans(size: TdSize.fsXs, color: td.mut),
       ),
       CheckInPhase.saveFailed => Row(
+        mainAxisSize: MainAxisSize.min,
         spacing: TdSize.sp8,
         children: [
           Icon(TdIcons.cloudOff, size: TdSize.sp12, color: td.ink),
@@ -161,6 +159,7 @@ class _HeadAction extends StatelessWidget {
         style: todaySans(size: TdSize.fsXs, color: td.mut),
       ),
       CheckInPhase.offlineQueued => Row(
+        mainAxisSize: MainAxisSize.min,
         spacing: TdSize.sp8,
         children: [
           Icon(TdIcons.wifiOff, size: TdSize.sp12, color: td.mut),
@@ -267,7 +266,7 @@ class _CheckInChip extends StatelessWidget {
     return TdTap(
       onTap: onTap,
       child: Container(
-        height: height,
+        constraints: BoxConstraints(minHeight: height),
         padding: const EdgeInsets.symmetric(horizontal: TdSize.sp8),
         decoration: BoxDecoration(
           color: td.ac,

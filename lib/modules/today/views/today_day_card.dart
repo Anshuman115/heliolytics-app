@@ -57,31 +57,27 @@ class TodayDayCard extends StatelessWidget {
       ),
       gap: TodayCard.supportingGap,
       children: [
-        SizedBox(
-          height: compact ? TdSize.sp13 : TdSize.sp26 + TdSize.sp1,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              TodayCaption(
-                pastDay ? TodayCopy.activitiesCaption : TodayCopy.day,
-              ),
-              Text(
-                stale
-                    ? controller.displayedShortDay
-                    : TodayCopy.kcal(controller.dayCaloriesKcal),
-                style: todaySans(size: TdSize.fsXs, color: td.mut),
-              ),
-              if (showEdit)
-                TdTap(
-                  onTap: onEdit,
-                  child: const TdPill(
-                    label: TodayCopy.edit,
-                    tone: PillTone.well,
-                  ),
+        TodayHead(
+          minHeight: compact ? TdSize.sp13 : TdSize.sp26 + TdSize.sp1,
+          children: [
+            TodayCaption(
+              pastDay ? TodayCopy.activitiesCaption : TodayCopy.day,
+            ),
+            Text(
+              stale
+                  ? controller.displayedShortDay
+                  : TodayCopy.kcal(controller.dayCaloriesKcal),
+              style: todaySans(size: TdSize.fsXs, color: td.mut),
+            ),
+            if (showEdit)
+              TdTap(
+                onTap: onEdit,
+                child: const TdPill(
+                  label: TodayCopy.edit,
+                  tone: PillTone.well,
                 ),
-            ],
-          ),
+              ),
+          ],
         ),
         if (controller.activities.isEmpty)
           TodayEmptyActivities(

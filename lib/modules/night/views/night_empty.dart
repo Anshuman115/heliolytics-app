@@ -22,22 +22,19 @@ class NightEmpty extends StatelessWidget {
     return NightCard(
       gap: TdSize.sp14,
       children: [
-        SizedBox(
-          height: 15,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(NightCopy.caption, style: nightCaption(context)),
-              Text(
-                controller.title,
-                style: nightSans(
-                  size: TdSize.fsSm,
-                  color: colors.mut,
-                  height: 15 / TdSize.fsSm,
-                ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(NightCopy.caption, style: nightCaption(context)),
+            Text(
+              controller.title,
+              style: nightSans(
+                size: TdSize.fsSm,
+                color: colors.mut,
+                height: 15 / TdSize.fsSm,
               ),
-            ],
-          ),
+            ),
+          ],
         ),
         FittedBox(
           fit: BoxFit.scaleDown,
@@ -65,8 +62,6 @@ class NightEmpty extends StatelessWidget {
             controller.nightAhead
                 ? NightCopy.showsAfterWake
                 : NightCopy.noRecord,
-            maxLines: 1,
-            softWrap: false,
             style: nightSans(
               size: TdSize.fsLabel,
               color: colors.mut,

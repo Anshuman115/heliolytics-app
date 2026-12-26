@@ -42,20 +42,22 @@ class BodyFooter extends StatelessWidget {
               spacing: TdSize.sp6,
               children: [
                 Icon(TdIcons.radio, size: 13, color: colors.mut),
-                Flexible(
-                  child: Text(
-                    left,
-                    maxLines: 1,
-                    softWrap: false,
-                    overflow: TextOverflow.visible,
-                    style: style,
-                  ),
-                ),
+                Flexible(child: Text(left, style: style)),
               ],
             ),
           ),
           const SizedBox(width: TdSize.sp6),
-          Text(_right(controller, state), maxLines: 1, style: style),
+          Flexible(
+            // The blocks above already say that the page is loading.
+            child: ExcludeSemantics(
+              excluding: state == BodyPageState.loading,
+              child: Text(
+                _right(controller, state),
+                textAlign: TextAlign.end,
+                style: style,
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -70,7 +72,7 @@ class BodyFooter extends StatelessWidget {
       BodyPageState.connecting => BodyCopy.linking,
       BodyPageState.live => BodyCopy.streamingNow,
       BodyPageState.emptyDay || BodyPageState.noData => BodyCopy.notSynced,
-      BodyPageState.spo2Missing => BodyCopy.noSpo2Tonight,
+      BodyPageState.spo2Missing => BodyCopy.noSpo2,
       _ => _syncedCaption(controller.syncAge),
     };
   }

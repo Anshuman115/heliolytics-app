@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
+import 'package:heliolytics/core/theme/td_motion.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
@@ -51,6 +52,9 @@ const List<(TrendsMetric?, String)> _metricOrder = [
   (TrendsMetric.sleepHrs, 'Sleep hrs'),
   (TrendsMetric.inBed, 'In bed'),
 ];
+
+/// How long a chosen chip or tile takes to fill.
+const Duration _fillTime = Duration(milliseconds: 150);
 
 /// The Trends page frame: top bar, metric switcher, period control, the
 /// selected metric body and the bottom nav.
@@ -135,8 +139,13 @@ class TrendsView extends GetView<TrendsController> {
               ),
             ),
           ),
-          if (state == TrendsScreenState.hrvInfoSheet)
-            TrendsMetricInfoSheet(controller: controller),
+          TdModalLayer(
+            label: TrendsCopy.metricLabel(controller.metric.value),
+            onDismiss: controller.hideInfoSheet,
+            child: state == TrendsScreenState.hrvInfoSheet
+                ? TrendsMetricInfoSheet(controller: controller)
+                : null,
+          ),
         ],
       );
     });
@@ -157,7 +166,11 @@ class TrendsView extends GetView<TrendsController> {
     TrendsScreenState.loading => TrendsCopy.loadingStatus,
     TrendsScreenState.failed ||
     TrendsScreenState.trendError => TrendsCopy.offlineStatus,
-    _ => TrendsCopy.thirtyDaysStatus,
+    TrendsScreenState.noDayData ||
+    TrendsScreenState.dayNoReading ||
+    TrendsScreenState.trendEmpty => TrendsCopy.pageSpan(controller),
+    _ when controller.connectivityOffline => TrendsCopy.savedStatus,
+    _ => TrendsCopy.pageSpan(controller),
   };
 
   bool _statusMuted(TrendsScreenState state) => switch (state) {
@@ -224,10 +237,9 @@ class _MetricSwitcher extends StatelessWidget {
       for (var offset = 0; offset < 3; offset++)
         _metricOrder[(start + offset) % _metricOrder.length],
     ];
-    return SizedBox(
-      height: 31,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 31),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           _Arrow(
@@ -235,7 +247,31 @@ class _MetricSwitcher extends StatelessWidget {
             label: TrendsCopy.previousMetric,
             onTap: () => _step(-1),
           ),
-          for (final (metric, label) in chips) _chip(context, metric, label),
+          Expanded(
+            // Three long names in large text give way together rather than
+            // pushing an arrow off the row.
+            child: LayoutBuilder(
+              builder: (context, constraints) => FittedBox(
+                fit: BoxFit.scaleDown,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minWidth: constraints.maxWidth),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: [
+                      for (final (metric, label) in chips)
+                        Padding(
+                          key: ValueKey(label),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: TdSize.sp2,
+                          ),
+                          child: _chip(context, metric, label),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
           _Arrow(
             icon: TdIcons.chevronRight,
             label: TrendsCopy.nextMetric,
@@ -277,13 +313,14 @@ class _MetricSwitcher extends StatelessWidget {
               }
               controller.selectMetric(metric);
             },
-      child: Container(
-        height: 31,
+      child: AnimatedContainer(
+        duration: tdMotion(context, _fillTime),
+        curve: Curves.easeOut,
+        constraints: const BoxConstraints(minHeight: 31),
         padding: const EdgeInsets.symmetric(
           vertical: TdSize.sp7,
           horizontal: TdSize.sp12,
         ),
-        alignment: Alignment.center,
         decoration: BoxDecoration(
           color: selected ? td.navon : td.well,
           borderRadius: BorderRadius.circular(TdSize.rPill),
@@ -312,23 +349,31 @@ class _Arrow extends StatelessWidget {
 
   final IconData icon;
   final String label;
-  final VoidCallback onTap;
+
+  /// Null draws the arrow dim and without its tile, the look the year pager
+  /// gives a button that cannot act now.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final td = context.td;
     return TdTap(
       label: label,
+      control: true,
       onTap: onTap,
       child: Container(
         width: TdSize.sp28,
         height: TdSize.sp28,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: td.well,
+          color: onTap == null ? null : td.well,
           borderRadius: BorderRadius.circular(TdSize.rTile),
         ),
-        child: Icon(icon, size: TdSize.sp14, color: td.mut),
+        child: Icon(
+          icon,
+          size: TdSize.sp14,
+          color: onTap == null ? td.dim : td.mut,
+        ),
       ),
     );
   }
@@ -353,23 +398,23 @@ class _DayNav extends StatelessWidget {
           label: TrendsCopy.previousDay,
           onTap: controller.previousDay,
         ),
-        Text(
-          today ? 'TODAY' : stamp,
-          style: TextStyle(
-            fontFamily: TdFont.fontSans,
-            fontSize: TdSize.fsLabel,
-            fontWeight: TdWeight.fwBold,
-            color: td.ink,
-            letterSpacing: 1,
+        Flexible(
+          child: Text(
+            today ? TrendsCopy.today : stamp,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontFamily: TdFont.fontSans,
+              fontSize: TdSize.fsLabel,
+              fontWeight: TdWeight.fwBold,
+              color: td.ink,
+              letterSpacing: 1,
+            ),
           ),
         ),
-        Opacity(
-          opacity: today ? 0.35 : 1,
-          child: _Arrow(
-            icon: TdIcons.chevronRight,
-            label: TrendsCopy.nextDay,
-            onTap: controller.nextDay,
-          ),
+        _Arrow(
+          icon: TdIcons.chevronRight,
+          label: TrendsCopy.nextDay,
+          onTap: today ? null : controller.nextDay,
         ),
       ],
     );
@@ -407,7 +452,7 @@ class _PeriodControl extends StatelessWidget {
   Widget build(BuildContext context) {
     final td = context.td;
     return Container(
-      height: TdSize.sp40,
+      constraints: const BoxConstraints(minHeight: TdSize.sp40),
       padding: const EdgeInsets.all(TdSize.sp4),
       decoration: BoxDecoration(
         color: td.well,
@@ -442,29 +487,35 @@ class _PeriodControl extends StatelessWidget {
       onTap: locked || current == period
           ? null
           : () => controller.selectPeriod(period),
-      child: Container(
-        height: TdSize.sp32,
+      control: !selected,
+      child: AnimatedContainer(
+        duration: tdMotion(context, _fillTime),
+        curve: Curves.easeOut,
+        constraints: const BoxConstraints(minHeight: TdSize.sp32),
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: selected ? td.ink : null,
           borderRadius: BorderRadius.circular(TdSize.rMd),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: TdSize.sp2,
-          children: [
-            if (locked) Icon(TdIcons.lock, size: TdSize.sp12, color: td.dim),
-            Text(
-              label,
-              maxLines: 1,
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsBody,
-                fontWeight: TdWeight.fwBold,
-                color: selected ? td.card : (_offRanges ? td.dim : td.mut),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: TdSize.sp2,
+            children: [
+              if (locked) Icon(TdIcons.lock, size: TdSize.sp12, color: td.dim),
+              Text(
+                label,
+                maxLines: 1,
+                style: TextStyle(
+                  fontFamily: TdFont.fontSans,
+                  fontSize: TdSize.fsBody,
+                  fontWeight: TdWeight.fwBold,
+                  color: selected ? td.card : (_offRanges ? td.dim : td.mut),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -483,8 +534,11 @@ class _PeriodControl extends StatelessWidget {
       onTap: available && !selected
           ? () => controller.selectPeriod(TrendPeriod.year)
           : null,
-      child: Container(
-        height: TdSize.sp32,
+      control: !selected,
+      child: AnimatedContainer(
+        duration: tdMotion(context, _fillTime),
+        curve: Curves.easeOut,
+        constraints: const BoxConstraints(minHeight: TdSize.sp32),
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: selected ? td.ink : (off ? td.bg : td.well),

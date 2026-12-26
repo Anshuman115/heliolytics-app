@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/core/controllers/load_status.dart';
@@ -9,6 +10,7 @@ import 'package:heliolytics/data/models/workout_session.dart';
 import 'package:heliolytics/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/modules/workouts/controllers/live_modes_controller.dart';
 
+import '../../../support/haptics_support.dart';
 import '../live_distance_test_support.dart';
 import '../live_modes_test_support.dart';
 
@@ -33,6 +35,7 @@ Future<LiveModesFixture> _loaded({
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() => registerFallbackValue(liveFallbackSession()));
 
   test('an end from the notification opens the summary once', () async {
@@ -95,12 +98,15 @@ void main() {
       harness.clock.advance(const Duration(seconds: 60));
       await harness.controller.pause();
       final started = harness.recorder.current!;
+      final connectivity = MockConnectivityState();
+      when(() => connectivity.offline).thenReturn(false.obs);
 
       final reopened = LiveModesController(
         sport: sportById('badminton')!,
         recorder: harness.recorder,
         liveHr: harness.liveHr,
         band: harness.band,
+        connectivity: connectivity,
         now: () => harness.clock.now,
       );
       await reopened.load();
@@ -131,6 +137,7 @@ void main() {
       final harness = await _loaded(phase: LiveHrPhase.stale);
 
       expect(harness.controller.state, LiveModesState.strapAway);
+      expect(harness.controller.readingsStopped, isTrue);
       expect(harness.controller.liveBpm, isNull);
       expect(harness.controller.zone, isNull);
     });
@@ -201,6 +208,82 @@ void main() {
 
       expect(harness.controller.sessionState, WorkoutSessionState.finished);
       expect(harness.controller.session!.pauses.single.endedAt, isNotNull);
+    });
+  });
+
+  group('feedback', () {
+    test('pause, resume and end are felt once each', () async {
+      final felt = recordHaptics();
+      final harness = await _loaded(openSummary: (_) {});
+      final controller = harness.controller;
+      expect(felt, isEmpty, reason: 'opening the page is silent');
+
+      await controller.pause();
+      await controller.pause();
+      expect(felt, [actionTick]);
+
+      await controller.resume();
+      await controller.resume();
+      expect(felt, [actionTick, lightTick]);
+
+      controller.askEnd();
+      expect(felt, hasLength(2));
+      await Future.wait([controller.stop(), controller.stop()]);
+      expect(felt, [actionTick, lightTick, successTick]);
+    });
+
+    test('changes made elsewhere are silent', () async {
+      final felt = recordHaptics();
+      final harness = await _loaded(openSummary: (_) {});
+      harness.controller.onInit();
+      addTearDown(harness.controller.onClose);
+      await pumpEventQueue();
+
+      await harness.recorder.pause();
+      await harness.recorder.resume();
+      await harness.recorder.stop();
+      await pumpEventQueue();
+
+      expect(felt, isEmpty);
+    });
+
+    test('a phone that refuses changes no action', () async {
+      final felt = recordHaptics(fails: true);
+      final opened = <String>[];
+      final harness = await _loaded(openSummary: opened.add);
+
+      await harness.controller.pause();
+      expect(harness.controller.sessionState, WorkoutSessionState.paused);
+      await harness.controller.stop();
+      await pumpEventQueue();
+
+      expect(felt, [actionTick, successTick]);
+      expect(opened, hasLength(1));
+    });
+
+    test('a zone that settles is felt once', () async {
+      final felt = recordHaptics();
+      final harness = await _loaded();
+      harness.controller.onInit();
+      addTearDown(harness.controller.onClose);
+      await pumpEventQueue();
+
+      void beat(int bpm, int seconds) {
+        for (var i = 0; i < seconds; i++) {
+          harness.clock.advance(const Duration(seconds: 1));
+          harness.live.value = LiveHrState(
+            phase: LiveHrPhase.fresh,
+            bpm: bpm,
+            sampledAt: harness.clock.now,
+          );
+        }
+      }
+
+      beat(152, 3);
+      beat(140, 10);
+      expect(felt, isEmpty);
+      beat(140, 20);
+      expect(felt, [lightTick]);
     });
   });
 

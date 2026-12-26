@@ -446,6 +446,9 @@ class StepsFixture {
     this.notesFail = false,
   });
 
+  /// The page's clock: the afternoon of [healthDayKey].
+  DateTime Function() now = () => healthIst(15, 10);
+
   /// 7,480 by 15:10, ahead of the 6,100 usual and under the 10,000 goal.
   factory StepsFixture.hourlyBars({
     String? note = "ahead of usual",
@@ -595,6 +598,7 @@ class StepsFixture {
       steps: stepsService,
       notes: notes,
       connectivity: connectivity,
+      now: now,
     );
     Get.put(controller);
     return controller;
@@ -1900,7 +1904,7 @@ class RecoveryContributorsFixture {
   final MockYourNormalService normal = MockYourNormalService();
   final ConnectivityState connectivity = ConnectivityState();
 
-  RecoveryContributorsController put() {
+  RecoveryContributorsController put({DateTime Function()? now}) {
     if (pending) {
       when(
         () => metrics.fetchRange(
@@ -1944,6 +1948,7 @@ class RecoveryContributorsFixture {
       metrics: metrics,
       normal: normal,
       connectivity: connectivity,
+      now: now ?? () => DateTime.utc(2026, 11, 30, 12),
     );
     Get.put(controller);
     return controller;
@@ -1985,6 +1990,10 @@ class NightVitalsFixture {
         ),
         note: note,
       );
+
+  /// A night the test spells out itself.
+  factory NightVitalsFixture.of(NightVitals night) =>
+      NightVitalsFixture._(night: night);
 
   /// The night with no heart rate line.
   factory NightVitalsFixture.noNightHr({String? note = 'strap was off'}) =>

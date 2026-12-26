@@ -12,6 +12,7 @@ import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/data/models/strap_firmware.dart';
 import 'package:heliolytics/data/services/strap/link/band_scanner.dart';
 import 'package:heliolytics/modules/manage_strap/controllers/manage_strap_controller.dart';
+import 'package:heliolytics/modules/manage_strap/views/manage_strap_copy.dart';
 import 'package:heliolytics/modules/manage_strap/views/manage_strap_view.dart';
 import 'package:heliolytics/routes/release_hidden.dart';
 
@@ -450,6 +451,26 @@ void main() {
       await tester.pump();
     });
 
+    testWidgets('neither Back nor the scrim leaves a rename that is saving', (
+      tester,
+    ) async {
+      final harness = ManageStrapHarness()..saveGate = Completer<void>();
+      final controller = await _pump(tester, harness);
+      await _tap(tester, 'Helio strap ..A3F2');
+      await tester.enterText(find.byType(EditableText), 'Wrist strap');
+      await tester.pump();
+      await _tap(tester, 'Save');
+
+      expect(await tester.binding.handlePopRoute(), isTrue);
+      await tester.tapAt(const Offset(180, 40));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(controller.renameOpen.value, isTrue);
+      expect(find.text('Saving'), findsOneWidget);
+
+      harness.saveGate!.complete();
+      await tester.pump();
+    });
+
     testWidgets('a saved name closes the sheet and shows Renamed', (
       tester,
     ) async {
@@ -521,6 +542,7 @@ void main() {
       final harness = ManageStrapHarness()..forgetGate = Completer<void>();
       await _pump(tester, harness);
       await _tap(tester, 'Forget');
+      await tester.pump(const Duration(milliseconds: 200));
 
       await tester.tap(find.text('Forget').last);
       await tester.tap(find.text('Forget').last);
@@ -531,6 +553,8 @@ void main() {
       await tester.pump();
 
       expect(harness.events, ['forget']);
+      await tester.pump(const Duration(milliseconds: 40));
+      expect(find.text(ManageStrapCopy.forgetting), findsOneWidget);
     });
 
     testWidgets('a failed forget keeps the sheet', (tester) async {
@@ -594,6 +618,32 @@ void main() {
 
       expect(find.text('Looking nearby'), findsNothing);
       expect(harness.scanStops, 1);
+    });
+
+    testWidgets('the leaving pair sheet keeps its last words', (tester) async {
+      final harness = ManageStrapHarness()..scanGate = Completer<void>();
+      await _pump(tester, harness);
+      await _tap(tester, 'Pair another');
+      await tester.pump(const Duration(milliseconds: 200));
+
+      await tester.tap(find.text('Stop scanning'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 40));
+
+      expect(find.text('Stop scanning'), findsOneWidget);
+      expect(find.text(ManageStrapCopy.lookingNearby), findsOneWidget);
+      expect(find.text('Scan again'), findsNothing);
+      expect(find.text(ManageStrapCopy.noStraps), findsNothing);
+
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump();
+      expect(find.text('Stop scanning'), findsNothing);
+
+      // Opened again, the sheet follows the scan as before.
+      harness.scanGate = null;
+      await _tap(tester, 'Pair another');
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.text('Scan again'), findsOneWidget);
     });
   });
 

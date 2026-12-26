@@ -47,19 +47,33 @@ class HrvDetailView extends GetView<HrvDetailController> {
       if (state == HrvDetailPageState.offline) _offlineBanner(),
       HrvWeekStrip(controller: controller),
       HrvPeriodBar(dayKey: controller.selectedDayKey.value),
+      if (state == HrvDetailPageState.loading)
+        TdLoading(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: TdSize.sp10,
+            children: _cards(),
+          ),
+        )
+      else
+        ..._cards(),
+    ],
+  );
+
+  List<Widget> _cards() => [
       HrvHeroCard(controller: controller),
       HrvBandTiles(controller: controller),
       if (_note() case final note?)
-        SizedBox(
-          height: 30,
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 30),
           child: Align(
             alignment: Alignment.centerLeft,
+            heightFactor: 1,
             child: TdHandNote(note, size: TdHandNoteSize.compact),
           ),
         ),
       HrvRelatedRows(controller: controller),
-    ],
-  );
+  ];
 
   Widget _failedBanner() => TdBanner(
     icon: TdIcons.cloudOff,

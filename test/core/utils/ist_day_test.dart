@@ -80,7 +80,7 @@ void main() {
     });
 
     test('older days keep their date', () {
-      expect(formatDayLabel('2026-10-18', now: afterMidnight), 'Sun, Oct 18');
+      expect(formatDayLabel('2026-10-18', now: afterMidnight), 'Sun 18 Oct');
     });
   });
 }

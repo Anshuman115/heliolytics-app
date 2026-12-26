@@ -125,7 +125,8 @@ abstract final class HealthMetricsCopy {
 
   // Floors body.
   static const String flatDay = 'flat day';
-  static const String noFloorsRecorded = 'No floors counted yet';
+  static const String noFloorsYet = 'No floors counted yet';
+  static const String noFloors = 'No floors counted';
   static const String floorsUnavailable = 'Floors unavailable';
 
   static String floorsCount(int floors) => _thousands(floors);
@@ -138,6 +139,7 @@ abstract final class HealthMetricsCopy {
   static const String noStepsRecorded = 'No steps recorded';
   static const String wearStrap = 'Wear the strap to count them.';
   static const String byTheHour = 'BY THE HOUR';
+  static const String usualPrefix = 'Usual ';
   static const String usualByNowPrefix = 'Usual by now ';
   static const String metAtPrefix = 'Met at ';
   static const String ofGoalSuffix = '% of goal';
@@ -146,6 +148,15 @@ abstract final class HealthMetricsCopy {
 
   static String usualByNowLabel(int steps) =>
       '$usualByNowPrefix${_thousands(steps)}';
+
+  /// The comparison of a day that is over, which has no "now".
+  static String usualLabel(int steps) => '$usualPrefix${_thousands(steps)}';
+
+  static String stepsToGo(int steps) =>
+      '${_thousands(steps)} ${steps == 1 ? 'step' : 'steps'} to go';
+
+  static String stepsAboveGoal(int steps) =>
+      '${_thousands(steps)} ${steps == 1 ? 'step' : 'steps'} above goal';
 
   static String metAtLabel(String clock) => '$metAtPrefix$clock';
 
@@ -164,9 +175,6 @@ abstract final class HealthMetricsCopy {
   static const String lastSevenDays = 'LAST 7 DAYS';
   static const String byDay = 'BY DAY';
 
-  /// The saved copy is drawn lighter than a live read.
-  static const double cachedFade = 0.5;
-
   static String get dash => '\u2014';
 
   static final NumberFormat _grouped = NumberFormat.decimalPattern('en_US');
@@ -181,7 +189,7 @@ abstract final class OnYourFeetCopy {
   /// The metric switcher: this row and the two neighbours OpenPencil draws.
   static const List<String> switcher = ['Floors', 'On your feet', 'VO2 max'];
 
-  static const String caption = 'TODAY';
+  static const String caption = 'DAY TOTAL';
   static const String unit = 'on your feet';
   static const String chipLongSit = 'Long sit';
 
@@ -198,7 +206,7 @@ abstract final class OnYourFeetCopy {
   static const String legendSit = 'Sit';
 
   static const String unavailable = 'On your feet unavailable';
-  static const String empty = 'No posture data yet';
+  static const String empty = 'No posture data';
 
   static const String longestSitPrefix = 'Longest sit ';
   static const String offWristPrefix = 'Off wrist ';

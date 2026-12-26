@@ -11,3 +11,14 @@ Color zoneColor(TdColors colors, int? zone) => switch (zone) {
   null => colors.ink,
   _ => colors.dl,
 };
+
+/// The colour of stress zone [index], from 0 for low to 2 for high.
+Color stressZoneColor(TdColors colors, int index) {
+  assert(index >= 0 && index < 3, 'No stress zone $index');
+  return switch (index) {
+    0 => colors.dl,
+    1 => colors.df,
+    2 => colors.ink,
+    _ => throw RangeError.range(index, 0, 2, 'index'),
+  };
+}

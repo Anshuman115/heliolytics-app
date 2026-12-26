@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/day_key.dart';
+import 'package:heliolytics/core/haptics/app_haptics.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/core/utils/unit_formatters.dart';
 import 'package:heliolytics/data/models/day_metric.dart';
@@ -368,8 +369,7 @@ class PreferencesController extends GetxController {
     final changed = units.value != known;
     units.value = known;
     section.value = PreferencesSection.units;
-    _clearSaveStatus();
-    if (changed) unawaited(save());
+    _afterChoice(changed);
   }
 
   void selectTimeFormat(String value) {
@@ -378,8 +378,7 @@ class PreferencesController extends GetxController {
     final changed = timeFormat.value != known;
     timeFormat.value = known;
     section.value = PreferencesSection.timeFormat;
-    _clearSaveStatus();
-    if (changed) unawaited(save());
+    _afterChoice(changed);
   }
 
   void selectWeekStart(String value) {
@@ -388,8 +387,14 @@ class PreferencesController extends GetxController {
     final changed = weekStart.value != known;
     weekStart.value = known;
     section.value = PreferencesSection.weekStart;
+    _afterChoice(changed);
+  }
+
+  void _afterChoice(bool changed) {
     _clearSaveStatus();
-    if (changed) unawaited(save());
+    if (!changed) return;
+    AppHaptics.selection();
+    unawaited(save());
   }
 
   /// Sends the draft to the profile. A failure keeps the draft as it is and

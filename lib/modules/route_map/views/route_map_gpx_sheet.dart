@@ -27,113 +27,99 @@ class RouteMapGpxSheet extends StatelessWidget {
       fontWeight: weight ?? TdWeight.fwRegular,
       color: color,
     );
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: GestureDetector(
-            excludeFromSemantics: true,
-            behavior: HitTestBehavior.opaque,
-            onTap: controller.closeExport,
-            child: ColoredBox(color: colors.ink.withValues(alpha: 0.45)),
+    return SafeArea(
+      top: false,
+      child: Container(
+        width: double.infinity,
+        decoration: BoxDecoration(
+          color: colors.card,
+          borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(TdSize.rCard),
           ),
         ),
-        SafeArea(
-          child: Align(
-            alignment: Alignment.bottomCenter,
-            child: Container(
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: colors.card,
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(TdSize.rCard),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(
+            TdSize.sp22,
+            TdSize.sp16,
+            TdSize.sp22,
+            TdSize.sp18,
+          ),
+          child: Obx(() {
+            final file = controller.gpxFile.value;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: TdSize.sp12,
+              children: [
+                const Center(child: TdGrabHandle()),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        RouteMapCopy.sheetCaption,
+                        style: text(
+                          TdSize.fsCaption,
+                          colors.mut,
+                          TdWeight.fwMedium,
+                        ).copyWith(letterSpacing: TdSize.lsCaps),
+                      ),
+                    ),
+                    TdIconButton(
+                      icon: TdIcons.x,
+                      label: RouteMapCopy.close,
+                      onPressed: controller.closeExport,
+                    ),
+                  ],
                 ),
-              ),
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(
-                  TdSize.sp22,
-                  TdSize.sp16,
-                  TdSize.sp22,
-                  TdSize.sp18,
+                Text(
+                  RouteMapCopy.sheetTitle,
+                  style: text(TdSize.fsH2, colors.ink, TdWeight.fwBold),
                 ),
-                child: Obx(() {
-                  final file = controller.gpxFile.value;
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: TdSize.sp12,
+                Container(
+                  padding: const EdgeInsets.all(TdSize.sp12),
+                  decoration: BoxDecoration(
+                    color: colors.well,
+                    borderRadius: BorderRadius.circular(TdSize.rXl),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: TdSize.sp2,
                     children: [
-                      const Center(child: TdGrabHandle()),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              RouteMapCopy.sheetCaption,
-                              style: text(
-                                TdSize.fsCaption,
-                                colors.mut,
-                                TdWeight.fwMedium,
-                              ).copyWith(letterSpacing: TdSize.lsCaps),
-                            ),
-                          ),
-                          TdIconButton(
-                            icon: TdIcons.x,
-                            label: RouteMapCopy.close,
-                            onPressed: controller.closeExport,
-                          ),
-                        ],
+                      Text(
+                        controller.fileName,
+                        style: text(
+                          TdSize.fsBodyLg,
+                          colors.ink,
+                          TdWeight.fwBold,
+                        ),
                       ),
                       Text(
-                        RouteMapCopy.sheetTitle,
-                        style: text(TdSize.fsH2, colors.ink, TdWeight.fwBold),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.all(TdSize.sp12),
-                        decoration: BoxDecoration(
-                          color: colors.well,
-                          borderRadius: BorderRadius.circular(TdSize.rXl),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: TdSize.sp2,
-                          children: [
-                            Text(
-                              controller.fileName,
-                              style: text(
-                                TdSize.fsBodyLg,
-                                colors.ink,
-                                TdWeight.fwBold,
+                        file == null
+                            ? RouteMapCopy.preparing
+                            : RouteMapCopy.fileSize(
+                                file.bytes,
+                                controller.distanceText,
                               ),
-                            ),
-                            Text(
-                              file == null
-                                  ? RouteMapCopy.preparing
-                                  : RouteMapCopy.fileSize(
-                                      file.bytes,
-                                      controller.distanceText,
-                                    ),
-                              style: text(TdSize.fsCaption, colors.mut),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Text(
-                        RouteMapCopy.sheetNote,
                         style: text(TdSize.fsCaption, colors.mut),
                       ),
-                      TdButton(
-                        label: RouteMapCopy.share,
-                        icon: TdIcons.share2,
-                        onPressed: file == null
-                            ? null
-                            : () => unawaited(controller.share()),
-                      ),
                     ],
-                  );
-                }),
-              ),
-            ),
-          ),
+                  ),
+                ),
+                Text(
+                  RouteMapCopy.sheetNote,
+                  style: text(TdSize.fsCaption, colors.mut),
+                ),
+                TdButton(
+                  label: RouteMapCopy.share,
+                  icon: TdIcons.share2,
+                  onPressed: file == null
+                      ? null
+                      : () => unawaited(controller.share()),
+                ),
+              ],
+            );
+          }),
         ),
-      ],
+      ),
     );
   }
 }

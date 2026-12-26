@@ -638,7 +638,26 @@ void main() {
 
       expect(controller.sending.value, isFalse);
       expect(controller.sentNights.value, isNull);
+      expect(controller.refusal.value, isNotNull);
       expect(controller.state, UploadQueueState.threeWaiting);
+    });
+
+    test('a refusal goes once the run it waited for ends', () async {
+      final fixture = UploadQueueFixture(summary: waiting);
+      fixture.runRx.value = const SyncRunSnapshot(phase: SyncPhase.fetching);
+      fixture.retryOutcome = () => const SyncFailed('Wait for the sync.');
+      final controller = await fixture.putLoaded();
+
+      await controller.uploadNow();
+      expect(controller.refusal.value, 'Wait for the sync.');
+
+      fixture.runRx.value = uploadingRun;
+      await pumpEventQueue();
+      expect(controller.refusal.value, 'Wait for the sync.');
+
+      fixture.runRx.value = const SyncRunSnapshot(outcome: SyncAccepted());
+      await pumpEventQueue();
+      expect(controller.refusal.value, isNull);
     });
 
     test('nothing waiting sends nothing', () async {

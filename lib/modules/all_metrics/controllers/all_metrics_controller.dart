@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/utils/display_format.dart';
+import 'package:heliolytics/core/utils/formatters.dart';
 import 'package:heliolytics/data/models/all_metrics_day.dart';
 import 'package:heliolytics/data/models/hr_detail.dart';
 import 'package:heliolytics/data/models/readiness_components.dart';
@@ -329,7 +330,10 @@ class AllMetricsController extends GetxController {
       AllMetricId.restingHr => _int(day.day?.restingHr?.round()),
       AllMetricId.hrv => _int(day.day?.hrvRmssd?.round()),
       AllMetricId.spo2 => _decimal(day.day?.spo2Avg),
-      AllMetricId.skinTemp => _signed(day.day?.skinTempDeviationC),
+      AllMetricId.skinTemp => switch (day.day?.skinTempDeviationC) {
+        null => null,
+        final value => formatSigned(value, 1),
+      },
       AllMetricId.breath => _decimal(day.day?.respRate),
       AllMetricId.stress => _int(day.day?.stressAvg?.round()),
     };
@@ -451,12 +455,6 @@ class AllMetricsController extends GetxController {
     if (value == null) return null;
     if (value == value.roundToDouble()) return value.toStringAsFixed(0);
     return value.toStringAsFixed(1);
-  }
-
-  static String? _signed(double? value) {
-    if (value == null) return null;
-    final text = _decimal(value.abs())!;
-    return value < 0 ? '-$text' : '+$text';
   }
 
   static AllMetricBand _bandFor(AllMetricId id, double value) => switch (id) {

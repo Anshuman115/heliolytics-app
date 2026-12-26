@@ -7,6 +7,7 @@ import 'package:get/get.dart';
 import 'package:heliolytics/core/theme/td_theme.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
+import 'package:heliolytics/data/services/api/server_connection.dart';
 import 'package:heliolytics/data/services/storage/upload_preferences_storage.dart';
 import 'package:heliolytics/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/data/services/sync/upload_network_gate.dart';
@@ -31,6 +32,7 @@ void main() {
     Get.put<ConnectivityState>(fixture.connectivity, permanent: true);
     Get.put<UploadPreferencesStorage>(fixture.preferences, permanent: true);
     Get.put<UploadNetworkGate>(fixture.network, permanent: true);
+    Get.put<ServerConnection>(fixture.server, permanent: true);
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(800, 1600);
     addTearDown(tester.view.reset);

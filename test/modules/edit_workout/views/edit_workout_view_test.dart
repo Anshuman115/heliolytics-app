@@ -3,6 +3,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
@@ -42,18 +43,22 @@ Future<EditWorkoutController> _pump(
   EditWorkoutFixture? fixture,
   FutureOr<void> Function(EditWorkoutController controller)? prepare,
   bool settle = true,
+  Size size = const Size(360, 760),
+  double textScale = 1,
 }) async {
   final f = fixture ?? (EditWorkoutFixture()..setUp());
   final controller = Get.put(f.controller(request));
   await prepare?.call(controller);
   tester.view.devicePixelRatio = 1;
-  tester.view.physicalSize = const Size(360, 760);
+  tester.view.physicalSize = size;
+  tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(tester.view.reset);
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   await tester.pumpWidget(
     MaterialApp(
       debugShowCheckedModeBanner: false,
       home: SizedBox.fromSize(
-        size: const Size(360, 760),
+        size: size,
         child: themed(mode, TdDayState.on, const EditWorkoutView()),
       ),
     ),
@@ -724,6 +729,87 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(EditWorkoutView), findsNothing);
     expect(find.text('workout page'), findsOneWidget);
+  });
+
+  testWidgets('the trim times stay whole at 320 px and twice the text size', (
+    tester,
+  ) async {
+    final controller = await _pump(
+      tester,
+      trimRequest(),
+      size: const Size(320, 760),
+      textScale: 2,
+    );
+    bool whole(Finder text) {
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.descendant(of: text, matching: find.byType(RichText)),
+      );
+      return !paragraph.didExceedMaxLines &&
+          paragraph.size.width >=
+              paragraph.getMaxIntrinsicWidth(double.infinity);
+    }
+
+    final bar = find.byType(EditWorkoutTrimBar);
+    Finder onBar(String time) =>
+        find.descendant(of: bar, matching: find.text(time));
+
+    expect(whole(find.text('42:18')), isTrue);
+    expect(whole(find.text('38:04')), isTrue);
+    for (final time in ['7:12', '7:50']) {
+      expect(whole(onBar(time)), isTrue);
+      expect(tester.getRect(onBar(time)).width, lessThanOrEqualTo(40));
+      expect(
+        tester.getRect(onBar(time)).bottom,
+        lessThanOrEqualTo(tester.getRect(bar).top + 20),
+      );
+    }
+
+    controller.beginDrag(EditWorkoutHandle.end);
+    await tester.pump();
+    expect(whole(onBar('7:50')), isTrue);
+    expect(tester.getRect(onBar('7:50')).width, lessThanOrEqualTo(52));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a screen reader hears each trim handle and moves it by a minute', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final controller = await _pump(tester, trimRequest());
+    final start = find.semantics.byLabel(EditWorkoutCopy.startHandle);
+    final end = find.semantics.byLabel(EditWorkoutCopy.endHandle);
+    String value(FinderBase<SemanticsNode> handle) =>
+        handle.evaluate().single.value;
+
+    expect(value(start), '7:12');
+    expect(value(end), '7:50');
+
+    tester.semantics.increase(start);
+    await tester.pumpAndSettle();
+    expect(value(start), '7:13');
+    tester.semantics.decrease(start);
+    await tester.pumpAndSettle();
+    expect(value(start), '7:12');
+
+    // The recording ends within 7:52, so the end stops there.
+    for (var minute = 0; minute < 3; minute++) {
+      tester.semantics.increase(end);
+      await tester.pumpAndSettle();
+    }
+    expect(value(end), '7:52');
+    expect(controller.end.value, controller.axisEnd.value);
+    expect(
+      controller.nudged(EditWorkoutHandle.end, const Duration(minutes: 1)),
+      isNull,
+    );
+
+    controller.saving.value = true;
+    await tester.pump();
+    final data = start.evaluate().single.getSemanticsData();
+    expect(data.hasAction(SemanticsAction.increase), isFalse);
+    expect(data.hasAction(SemanticsAction.decrease), isFalse);
+    controller.saving.value = false;
+    semantics.dispose();
   });
 
   testWidgets('an add time label opens the time picker', (tester) async {

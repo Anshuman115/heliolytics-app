@@ -18,135 +18,112 @@ class HabitAgeInfoSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        GestureDetector(
-          excludeFromSemantics: true,
-          behavior: HitTestBehavior.opaque,
-          onTap: onClose,
-          child: ColoredBox(color: td.ink.withValues(alpha: 0.45)),
+    return Container(
+      width: double.infinity,
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.9,
+      ),
+      padding: const EdgeInsets.fromLTRB(
+        TdSize.sp20,
+        TdSize.sp10,
+        TdSize.sp20,
+        TdSize.sp20,
+      ),
+      decoration: BoxDecoration(
+        color: td.card,
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(TdSize.rCard),
         ),
-        Align(
-          alignment: Alignment.bottomCenter,
-          child: Container(
-            width: double.infinity,
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.sizeOf(context).height * 0.9,
-            ),
-            padding: const EdgeInsets.fromLTRB(
-              TdSize.sp20,
-              TdSize.sp10,
-              TdSize.sp20,
-              TdSize.sp20,
-            ),
-            decoration: BoxDecoration(
-              color: td.card,
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(TdSize.rCard),
-              ),
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+      ),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SizedBox(height: 4, child: Center(child: TdGrabHandle())),
+              const SizedBox(height: TdSize.sp12),
+              Row(
                 children: [
-                  const SizedBox(
-                    height: 4,
-                    child: Center(child: TdGrabHandle()),
-                  ),
-                  const SizedBox(height: TdSize.sp12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          HabitAgeCopy.title,
-                          style: TextStyle(
-                            fontFamily: TdFont.fontSans,
-                            fontSize: TdSize.fsTitle,
-                            fontWeight: TdWeight.fwBold,
-                            color: td.ink,
-                            letterSpacing: -0.2,
-                            height: 22 / TdSize.fsTitle,
-                          ),
-                        ),
+                  Expanded(
+                    child: Text(
+                      HabitAgeCopy.title,
+                      style: TextStyle(
+                        fontFamily: TdFont.fontSans,
+                        fontSize: TdSize.fsTitle,
+                        fontWeight: TdWeight.fwBold,
+                        color: td.ink,
+                        letterSpacing: -0.2,
+                        height: 22 / TdSize.fsTitle,
                       ),
-                      TdTap(
-                        label: HealthMetricsCopy.close,
-                        onTap: onClose,
-                        child: Icon(TdIcons.x, size: 18, color: td.mut),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: TdSize.sp12),
-                  SizedBox(
-                    height: 10,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: 3,
-                      children: [
-                        Expanded(
-                          flex: 90,
-                          child: _segment(td.ac, TdSize.rPill),
-                        ),
-                        Expanded(
-                          flex: 100,
-                          child: _segment(td.dl, TdSize.rPill),
-                        ),
-                        Expanded(
-                          flex: 92,
-                          child: _segment(td.dl, TdSize.rPill),
-                        ),
-                      ],
                     ),
                   ),
-                  const SizedBox(height: TdSize.sp6),
-                  Row(
-                    children: [
-                      for (final word in const [
-                        HabitAgeCopy.younger,
-                        HabitAgeCopy.yourAge,
-                        HabitAgeCopy.older,
-                      ])
-                        Expanded(
-                          flex: word == HabitAgeCopy.older
-                              ? 92
-                              : word == HabitAgeCopy.yourAge
-                              ? 100
-                              : 90,
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              word,
-                              style: TextStyle(
-                                fontFamily: TdFont.fontSans,
-                                fontSize: TdSize.fsCaption,
-                                fontWeight: TdWeight.fwRegular,
-                                color: td.mut,
-                                height: 14 / TdSize.fsCaption,
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
+                  TdTap(
+                    label: HealthMetricsCopy.close,
+                    onTap: onClose,
+                    child: Icon(TdIcons.x, size: 18, color: td.mut),
                   ),
-                  const SizedBox(height: TdSize.sp12),
-                  const _Section(
-                    caption: HabitAgeCopy.whatItIs,
-                    body: HabitAgeCopy.whatItIsBody,
-                  ),
-                  const SizedBox(height: TdSize.sp12),
-                  const _Section(
-                    caption: HabitAgeCopy.howItWorks,
-                    body: HabitAgeCopy.howItWorksBody,
-                  ),
-                  const SizedBox(height: TdSize.sp12),
-                  TdButton(label: HabitAgeCopy.gotIt, onPressed: onClose),
                 ],
               ),
-            ),
+              const SizedBox(height: TdSize.sp12),
+              SizedBox(
+                height: 10,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 3,
+                  children: [
+                    Expanded(flex: 90, child: _segment(td.ac, TdSize.rPill)),
+                    Expanded(flex: 100, child: _segment(td.dl, TdSize.rPill)),
+                    Expanded(flex: 92, child: _segment(td.dl, TdSize.rPill)),
+                  ],
+                ),
+              ),
+              const SizedBox(height: TdSize.sp6),
+              Row(
+                children: [
+                  for (final word in const [
+                    HabitAgeCopy.younger,
+                    HabitAgeCopy.yourAge,
+                    HabitAgeCopy.older,
+                  ])
+                    Expanded(
+                      flex: word == HabitAgeCopy.older
+                          ? 92
+                          : word == HabitAgeCopy.yourAge
+                          ? 100
+                          : 90,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          word,
+                          style: TextStyle(
+                            fontFamily: TdFont.fontSans,
+                            fontSize: TdSize.fsCaption,
+                            fontWeight: TdWeight.fwRegular,
+                            color: td.mut,
+                            height: 14 / TdSize.fsCaption,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: TdSize.sp12),
+              const _Section(
+                caption: HabitAgeCopy.whatItIs,
+                body: HabitAgeCopy.whatItIsBody,
+              ),
+              const SizedBox(height: TdSize.sp12),
+              const _Section(
+                caption: HabitAgeCopy.howItWorks,
+                body: HabitAgeCopy.howItWorksBody,
+              ),
+              const SizedBox(height: TdSize.sp12),
+              TdButton(label: HabitAgeCopy.gotIt, onPressed: onClose),
+            ],
           ),
         ),
-      ],
+      ),
     );
   }
 

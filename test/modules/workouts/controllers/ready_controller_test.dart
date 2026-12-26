@@ -17,6 +17,7 @@ import 'package:heliolytics/modules/workouts/controllers/ready_controller.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 import 'package:heliolytics/modules/workouts/views/ready_copy.dart';
 
+import '../../../support/haptics_support.dart';
 import '../support/ready_fixture.dart';
 
 Future<ReadyController> _loaded(
@@ -32,6 +33,7 @@ ConnectivityState _offline() =>
     ConnectivityState()..markSavedCopy(DateTime.utc(2026, 12, 11, 5));
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(registerReadyFallbacks);
 
   group('page state', () {
@@ -429,6 +431,59 @@ void main() {
       controller.openBuzzSheet();
 
       expect(controller.buzzSheetOpen.value, isFalse);
+    });
+  });
+
+  group('start feedback', () {
+    Future<void> openApp(WidgetTester tester) => tester.pumpWidget(
+      GetMaterialApp(
+        home: const SizedBox(),
+        getPages: [
+          GetPage<void>(
+            name: Routes.liveFor(SportFamily.distance),
+            page: () => const SizedBox(),
+          ),
+        ],
+      ),
+    );
+
+    testWidgets('a new workout is felt once and joining it is not', (
+      tester,
+    ) async {
+      final felt = recordHaptics();
+      await openApp(tester);
+      final harness = ReadyHarness();
+      final controller = await _loaded(harness);
+
+      await controller.beginWorkout();
+      await tester.pumpAndSettle();
+      expect(harness.recorder.isRunning, isTrue);
+      expect(felt, [actionTick]);
+
+      await controller.beginWorkout();
+      await tester.pumpAndSettle();
+      expect(felt, [actionTick]);
+
+      await harness.recorder.stop();
+      Get.reset();
+    });
+
+    testWidgets('replacing a workout is felt for the start only', (
+      tester,
+    ) async {
+      final felt = recordHaptics();
+      await openApp(tester);
+      final harness = ReadyHarness();
+      final controller = await _loaded(harness);
+      await harness.recorder.start('walk');
+
+      await controller.endRunningAndBegin();
+      await tester.pumpAndSettle();
+
+      expect(harness.recorder.session?.sportId, 'run');
+      expect(felt, [actionTick]);
+      await harness.recorder.stop();
+      Get.reset();
     });
   });
 

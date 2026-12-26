@@ -267,8 +267,12 @@ class Fixture {
       auth: auth,
       connectivity: connectivity,
       now: fixedNow,
+      elapsed: () => elapsed,
     );
   }
+
+  /// The running time the scrub ticks read.
+  Duration elapsed = Duration.zero;
 
   List<DayMetric> _stripDays() {
     const bands = [

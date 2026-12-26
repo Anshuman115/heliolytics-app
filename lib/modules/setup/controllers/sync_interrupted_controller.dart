@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:get/get.dart';
 
+import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/data/services/sync/sync_run.dart';
-import 'package:heliolytics/data/services/sync/sync_window.dart';
 import 'package:heliolytics/modules/setup/controllers/first_sync_controller.dart';
 
 /// Setup step 5 after the strap link dropped during the first sync.
@@ -24,8 +24,8 @@ class SyncInterruptedController extends GetxController {
   /// True while a reconnect is running.
   final RxBool reconnecting = false.obs;
 
-  /// The days the first sync reaches back.
-  int get days => initialSyncBackfillDays;
+  /// True when the last reconnect dropped or failed too.
+  final RxBool failedAgain = false.obs;
 
   /// Runs the first sync again. A drop again keeps this page; any other end
   /// leaves setup the way the first start did.
@@ -34,6 +34,7 @@ class SyncInterruptedController extends GetxController {
     if (open != null) return open;
     final generation = ++_generation;
     reconnecting.value = true;
+    failedAgain.value = false;
     final call = _run(generation).whenComplete(() {
       if (generation != _generation) return;
       _inFlight = null;
@@ -44,11 +45,24 @@ class SyncInterruptedController extends GetxController {
   }
 
   Future<void> _run(int generation) async {
-    final outcome = await _sync.startSetupSync();
+    final SyncRunOutcome outcome;
+    try {
+      outcome = await _sync.startSetupSync();
+    } catch (error) {
+      AppLogger.instance.log(
+        'Setup reconnect failed',
+        tag: 'setup',
+        error: error,
+      );
+      if (generation == _generation) failedAgain.value = true;
+      return;
+    }
     if (generation != _generation) return;
-    final dropped =
-        outcome is SyncFailed && outcome.cause == SyncFailureCause.linkDropped;
-    if (dropped) return;
+    if (outcome is SyncFailed &&
+        outcome.cause == SyncFailureCause.linkDropped) {
+      failedAgain.value = true;
+      return;
+    }
     FirstSyncController.leaveSetup();
     Get.snackbar('First sync', outcome.message);
   }

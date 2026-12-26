@@ -42,6 +42,8 @@ class TdIconButton extends StatelessWidget {
     final well = kind == IconButtonKind.well;
     return TdTap(
       label: label,
+      // With no name and no tap it is a picture, not a button.
+      control: label != null,
       onTap: onPressed,
       child: Container(
         width: size,

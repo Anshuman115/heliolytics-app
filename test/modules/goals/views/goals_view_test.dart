@@ -300,4 +300,15 @@ void main() {
     write.completeError(StateError('down'));
     await tester.pumpAndSettle();
   });
+
+  testWidgets('a screen reader hears each value with its goal', (tester) async {
+    final handle = tester.ensureSemantics();
+    final screen = await _pump(tester, GoalsScreen());
+    expect(find.bySemanticsLabel('Steps 11,000'), findsOneWidget);
+
+    screen.controller.openEditor(GoalKind.steps);
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Steps a day 11,000'), findsOneWidget);
+    handle.dispose();
+  });
 }

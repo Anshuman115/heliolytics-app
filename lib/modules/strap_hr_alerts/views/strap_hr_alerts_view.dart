@@ -55,124 +55,133 @@ class StrapHrAlertsView extends GetView<StrapHrAlertsController> {
         _ when controller.afFailed.value => StrapHrAlertsCopy.saveFailedToast,
         _ => null,
       };
-      // The sheets sit outside TdScreen's Scaffold: the Material gives their text the theme's style instead of the debug underline.
-      return Material(
-        type: MaterialType.transparency,
-        child: DayTone(
-          state: _offTone.contains(state) ? TdDayState.off : TdDayState.on,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              TdScreen(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: TdSize.sp12,
-                  children: [
-                    const StrapHeader(title: StrapHrAlertsCopy.title),
-                    if (state == StrapHrAlertsPageState.readFailed)
-                      TdBanner(
-                        icon: TdIcons.refreshCw,
-                        title: StrapHrAlertsCopy.couldNotRead,
-                        subtitle:
-                            controller.readError.value ??
-                            StrapHrAlertsCopy.didNotAnswer,
-                        actionLabel: StrapHrAlertsCopy.tryAgain,
-                        onAction: controller.load,
-                      ),
-                    if (state == StrapHrAlertsPageState.intervalTooSparse)
-                      TdBanner(
-                        icon: TdIcons.pause,
-                        title: StrapHrAlertsCopy.alertsPaused,
-                        subtitle: StrapHrAlertsCopy.needsContinuous,
-                        actionLabel: StrapHrAlertsCopy.change,
-                        onAction: controller.openInterval,
-                      ),
-                    if (state == StrapHrAlertsPageState.strapOffline)
-                      TdBanner(
-                        icon: TdIcons.bluetoothOff,
-                        title: StrapHrAlertsCopy.disconnectedTitle,
-                        subtitle: StrapHrAlertsCopy.showingLine(
-                          controller.lastReadAt.value == null
-                              ? null
-                              : StrapHrAlertsCopy.shortAge(
-                                  controller.lastReadAt.value!,
-                                  controller.now,
-                                ),
+      // The toasts sit outside TdScreen's Scaffold: the Material gives their text the theme's style instead of the debug underline.
+      return TdSheetScope(
+        open: sheet,
+        onClose: controller.closeInterval,
+        child: Material(
+          type: MaterialType.transparency,
+          child: DayTone(
+            state: _offTone.contains(state) ? TdDayState.off : TdDayState.on,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                TdScreen(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: TdSize.sp12,
+                    children: [
+                      const StrapHeader(title: StrapHrAlertsCopy.title),
+                      if (state == StrapHrAlertsPageState.readFailed)
+                        TdBanner(
+                          icon: TdIcons.refreshCw,
+                          title: StrapHrAlertsCopy.couldNotRead,
+                          subtitle:
+                              controller.readError.value ??
+                              StrapHrAlertsCopy.didNotAnswer,
+                          actionLabel: StrapHrAlertsCopy.tryAgain,
+                          onAction: controller.load,
                         ),
-                        actionLabel: controller.connecting.value
-                            ? StrapHrAlertsCopy.connecting
-                            : StrapHrAlertsCopy.connect,
-                        onAction: () => unawaited(controller.connect()),
-                      ),
-                    if (unread || read.hasAlerts) ...[
-                      _Hero(controller: controller, state: state),
-                      if (unread || controller.band != null)
-                        _BandCard(controller: controller, state: state),
-                      _ThresholdsCard(controller: controller, state: state),
-                    ],
-                    if (!unread) ...[
-                      if (read.interval != null)
-                        _MeasuringCard(controller: controller, state: state),
-                      _IrregularRhythmCard(controller: controller),
-                      if (read.stressBuzz != null)
-                        _HighStressCard(controller: controller, state: state),
-                    ],
-                    const Spacer(),
-                    if (state == StrapHrAlertsPageState.reading) ...[
-                      const _LoadingDots(),
-                      const SizedBox(height: TdSize.sp12),
-                      const _FinePrint(StrapHrAlertsCopy.readingStrap),
-                      _actions(state),
-                    ] else if (state == StrapHrAlertsPageState.readFailed) ...[
-                      if (controller.strapConnected)
-                        const Center(
-                          child: TdHandNote(
-                            StrapHrAlertsCopy.noAnswer,
-                            size: TdHandNoteSize.h2,
+                      if (state == StrapHrAlertsPageState.intervalTooSparse)
+                        TdBanner(
+                          icon: TdIcons.pause,
+                          title: StrapHrAlertsCopy.alertsPaused,
+                          subtitle: StrapHrAlertsCopy.needsContinuous,
+                          actionLabel: StrapHrAlertsCopy.change,
+                          onAction: controller.openInterval,
+                        ),
+                      if (state == StrapHrAlertsPageState.strapOffline)
+                        TdBanner(
+                          icon: TdIcons.bluetoothOff,
+                          title: StrapHrAlertsCopy.disconnectedTitle,
+                          subtitle: StrapHrAlertsCopy.showingLine(
+                            controller.lastReadAt.value == null
+                                ? null
+                                : StrapHrAlertsCopy.shortAge(
+                                    controller.lastReadAt.value!,
+                                    controller.now,
+                                  ),
                           ),
+                          actionLabel: controller.connecting.value
+                              ? StrapHrAlertsCopy.connecting
+                              : StrapHrAlertsCopy.connect,
+                          onAction: () => unawaited(controller.connect()),
                         ),
-                      _actions(state),
-                    ] else ...[
-                      if (read.hasAlerts) _finePrint(state),
-                      if (read.hasAlerts || read.interval != null)
+                      if (unread || read.hasAlerts) ...[
+                        _Hero(controller: controller, state: state),
+                        if (unread || controller.band != null)
+                          _BandCard(controller: controller, state: state),
+                        _ThresholdsCard(controller: controller, state: state),
+                      ],
+                      if (!unread) ...[
+                        if (read.interval != null)
+                          _MeasuringCard(controller: controller, state: state),
+                        _IrregularRhythmCard(controller: controller),
+                        if (read.stressBuzz != null)
+                          _HighStressCard(controller: controller, state: state),
+                      ],
+                      const Spacer(),
+                      if (state == StrapHrAlertsPageState.reading) ...[
+                        const _LoadingDots(),
+                        const SizedBox(height: TdSize.sp12),
+                        const _FinePrint(StrapHrAlertsCopy.readingStrap),
                         _actions(state),
+                      ] else if (state ==
+                          StrapHrAlertsPageState.readFailed) ...[
+                        if (controller.strapConnected)
+                          const Center(
+                            child: TdHandNote(
+                              StrapHrAlertsCopy.noAnswer,
+                              size: TdHandNoteSize.h2,
+                            ),
+                          ),
+                        _actions(state),
+                      ] else ...[
+                        if (read.hasAlerts) _finePrint(state),
+                        if (read.hasAlerts || read.interval != null)
+                          _actions(state),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
-              ),
-              if (sheet) _IntervalSheet(controller: controller),
-              if (state == StrapHrAlertsPageState.saved)
-                Positioned(
-                  left: TdSize.sp16 + TdSize.sp20,
-                  right: TdSize.sp16 + TdSize.sp20,
-                  bottom: 78,
-                  child: TdTap(
-                    onTap: controller.dismissSaved,
-                    child: const SizedBox(
-                      height: 46,
+                TdModalLayer(
+                  label: StrapHrAlertsCopy.measuringCaption,
+                  onDismiss: controller.closeInterval,
+                  child: sheet ? _IntervalSheet(controller: controller) : null,
+                ),
+                if (state == StrapHrAlertsPageState.saved)
+                  Positioned(
+                    left: TdSize.sp16 + TdSize.sp20,
+                    right: TdSize.sp16 + TdSize.sp20,
+                    bottom: 78,
+                    child: TdTap(
+                      onTap: controller.dismissSaved,
+                      child: const SizedBox(
+                        height: 46,
+                        child: TdToast(
+                          icon: TdIcons.check,
+                          label: StrapHrAlertsCopy.savedToast,
+                          size: TdToastSize.card,
+                        ),
+                      ),
+                    ),
+                  ),
+                if (failure != null)
+                  Positioned(
+                    left: TdSize.sp16 + TdSize.sp20,
+                    right: TdSize.sp16 + TdSize.sp20,
+                    bottom: 78,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 46),
                       child: TdToast(
-                        icon: TdIcons.check,
-                        label: StrapHrAlertsCopy.savedToast,
+                        icon: TdIcons.triangleAlert,
+                        label: failure,
                         size: TdToastSize.card,
                       ),
                     ),
                   ),
-                ),
-              if (failure != null)
-                Positioned(
-                  left: TdSize.sp16 + TdSize.sp20,
-                  right: TdSize.sp16 + TdSize.sp20,
-                  bottom: 78,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 46),
-                    child: TdToast(
-                      icon: TdIcons.triangleAlert,
-                      label: failure,
-                      size: TdToastSize.card,
-                    ),
-                  ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       );
@@ -1140,7 +1149,7 @@ class _LoadingDots extends StatelessWidget {
   }
 }
 
-/// The scrim and sheet the measuring interval state draws.
+/// The sheet the measuring interval state draws.
 class _IntervalSheet extends StatelessWidget {
   const _IntervalSheet({required this.controller});
 
@@ -1159,108 +1168,92 @@ class _IntervalSheet extends StatelessWidget {
             ? 1
             : a.compareTo(b),
       );
-    return PopScope(
-      canPop: false,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Positioned.fill(
-            child: GestureDetector(
-              excludeFromSemantics: true,
-              behavior: HitTestBehavior.opaque,
-              onTap: controller.closeInterval,
-              child: ColoredBox(color: colors.ink.withValues(alpha: 0.45)),
+    return Container(
+      width: double.infinity,
+      constraints: BoxConstraints(
+        minHeight: 440,
+        maxHeight: max(440, MediaQuery.sizeOf(context).height * 0.9),
+      ),
+      padding: const EdgeInsets.fromLTRB(
+        TdSize.sp22,
+        TdSize.sp12,
+        TdSize.sp22,
+        TdSize.sp18,
+      ),
+      decoration: BoxDecoration(
+        color: colors.card,
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(TdSize.rCard),
+        ),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: TdSize.sp12,
+          children: [
+            const Center(child: TdGrabHandle()),
+            Row(
+              children: [
+                Text(
+                  StrapHrAlertsCopy.measuringCaption,
+                  style: TextStyle(
+                    fontFamily: TdFont.fontSans,
+                    fontSize: TdSize.fsCaption,
+                    fontWeight: TdWeight.fwMedium,
+                    letterSpacing: TdSize.lsCaps,
+                    color: colors.mut,
+                    height: 14 / TdSize.fsCaption,
+                  ),
+                ),
+                const Spacer(),
+                TdTap(
+                  label: StrapHrAlertsCopy.close,
+                  onTap: controller.closeInterval,
+                  child: Icon(TdIcons.x, size: 18, color: colors.mut),
+                ),
+              ],
             ),
-          ),
-          Align(
-            alignment: Alignment.bottomCenter,
-            child: Container(
-              width: double.infinity,
-              constraints: BoxConstraints(
-                minHeight: 440,
-                maxHeight: max(440, MediaQuery.sizeOf(context).height * 0.9),
-              ),
-              padding: const EdgeInsets.fromLTRB(
-                TdSize.sp22,
-                TdSize.sp12,
-                TdSize.sp22,
-                TdSize.sp18,
-              ),
-              decoration: BoxDecoration(
-                color: colors.card,
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(TdSize.rCard),
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final option in choices)
+                      _IntervalOption(
+                        interval: option,
+                        selected: option == selected,
+                        onTap: () => controller.pickInterval(option),
+                      ),
+                  ],
                 ),
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: TdSize.sp12,
-                children: [
-                  const Center(child: TdGrabHandle()),
-                  Row(
-                    children: [
-                      Text(
-                        StrapHrAlertsCopy.measuringCaption,
-                        style: TextStyle(
-                          fontFamily: TdFont.fontSans,
-                          fontSize: TdSize.fsCaption,
-                          fontWeight: TdWeight.fwMedium,
-                          letterSpacing: TdSize.lsCaps,
-                          color: colors.mut,
-                          height: 14 / TdSize.fsCaption,
-                        ),
-                      ),
-                      const Spacer(),
-                      TdTap(
-                        label: StrapHrAlertsCopy.close,
-                        onTap: controller.closeInterval,
-                        child: Icon(TdIcons.x, size: 18, color: colors.mut),
-                      ),
-                    ],
-                  ),
-                  Flexible(
-                    child: SingleChildScrollView(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          for (final option in choices)
-                            _IntervalOption(
-                              interval: option,
-                              selected: option == selected,
-                              onTap: () => controller.pickInterval(option),
-                            ),
-                        ],
-                      ),
+            ),
+            Row(
+              spacing: TdSize.sp8,
+              children: [
+                Icon(TdIcons.batteryLow, size: 16, color: colors.mut),
+                Expanded(
+                  child: Text(
+                    StrapHrAlertsCopy.slowerSavesBattery,
+                    style: TextStyle(
+                      fontFamily: TdFont.fontSans,
+                      fontSize: TdSize.fsSm,
+                      fontWeight: TdWeight.fwRegular,
+                      color: colors.mut,
+                      height: 15 / TdSize.fsSm,
                     ),
                   ),
-                  Row(
-                    spacing: TdSize.sp8,
-                    children: [
-                      Icon(TdIcons.batteryLow, size: 16, color: colors.mut),
-                      Expanded(
-                        child: Text(
-                          StrapHrAlertsCopy.slowerSavesBattery,
-                          style: TextStyle(
-                            fontFamily: TdFont.fontSans,
-                            fontSize: TdSize.fsSm,
-                            fontWeight: TdWeight.fwRegular,
-                            color: colors.mut,
-                            height: 15 / TdSize.fsSm,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  TdButton(
-                    label: StrapHrAlertsCopy.done,
-                    onPressed: controller.closeInterval,
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ),
-        ],
+            TdButton(
+              label: StrapHrAlertsCopy.done,
+              onPressed: controller.closeInterval,
+            ),
+          ],
+        ),
       ),
     );
   }

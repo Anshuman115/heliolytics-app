@@ -79,13 +79,15 @@ class EfficiencyTrendView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Icon(TdIcons.lock, size: 13, color: td.dim),
-        Text(
-          _offNote,
-          style: TextStyle(
-            fontFamily: TdFont.fontSans,
-            fontSize: TdSize.fsSm,
-            fontWeight: TdWeight.fwRegular,
-            color: td.mut,
+        Flexible(
+          child: Text(
+            _offNote,
+            style: TextStyle(
+              fontFamily: TdFont.fontSans,
+              fontSize: TdSize.fsSm,
+              fontWeight: TdWeight.fwRegular,
+              color: td.mut,
+            ),
           ),
         ),
       ],

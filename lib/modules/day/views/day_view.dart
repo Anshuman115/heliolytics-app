@@ -26,57 +26,44 @@ class DayView extends GetView<DayController> {
     return Obx(() {
       final colors = context.td;
       final open = controller.strainSheetOpen.value;
-      // The sheets sit outside TdScreen's Scaffold: the Material gives their text the theme's style instead of the debug underline.
-      final page = Material(
-        type: MaterialType.transparency,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            TdScreen(
-              child: Column(
-                spacing: TdSize.sp10,
-                children: [
-                  TdTopBar(
-                    kind: TopBarKind.dayStart,
-                    title: controller.title,
-                    status: _statusText(controller),
-                    onStart: _openStart,
-                    statusMuted: controller.statusKind == DayStatusKind.syncing,
-                    statusIcon: controller.statusKind == DayStatusKind.battery
-                        ? TdIcons.batteryFor(controller.batteryPercent.value)
-                        : null,
-                    statusDotColor: switch (controller.pageState) {
-                      DayPageState.loading => colors.dim,
-                      DayPageState.error => colors.ac,
-                      _ => null,
-                    },
-                  ),
-                  Expanded(child: _content(controller)),
-                  TdNav(
-                    active: NavTab.today,
-                    onTap: (tab) => Get.find<ShellNavController>().open(tab),
-                  ),
-                ],
-              ),
-            ),
-            if (open) ...[
-              Positioned.fill(
-                child: GestureDetector(
-                  excludeFromSemantics: true,
-                  behavior: HitTestBehavior.opaque,
-                  onTap: controller.closeStrainSheet,
-                  child: ColoredBox(color: colors.ink.withValues(alpha: 0.45)),
+      final page = Stack(
+        fit: StackFit.expand,
+        children: [
+          TdScreen(
+            child: Column(
+              spacing: TdSize.sp10,
+              children: [
+                TdTopBar(
+                  kind: TopBarKind.dayStart,
+                  title: controller.title,
+                  status: _statusText(controller),
+                  onStart: _openStart,
+                  statusMuted: controller.statusKind == DayStatusKind.syncing,
+                  statusIcon: controller.statusKind == DayStatusKind.battery
+                      ? TdIcons.batteryFor(controller.batteryPercent.value)
+                      : null,
+                  statusDotColor: switch (controller.pageState) {
+                    DayPageState.loading => colors.dim,
+                    DayPageState.error => colors.ac,
+                    _ => null,
+                  },
                 ),
-              ),
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: DayStrainSheet(onClose: controller.closeStrainSheet),
-              ),
-            ],
-          ],
-        ),
+                Expanded(child: _content(controller)),
+                TdNav(
+                  active: NavTab.today,
+                  onTap: (tab) => Get.find<ShellNavController>().open(tab),
+                ),
+              ],
+            ),
+          ),
+          TdModalLayer(
+            label: DayCopy.strainSheetTitle,
+            onDismiss: controller.closeStrainSheet,
+            child: open
+                ? DayStrainSheet(onClose: controller.closeStrainSheet)
+                : null,
+          ),
+        ],
       );
       // Back closes the strain sheet before it leaves the page.
       return TdSheetScope(

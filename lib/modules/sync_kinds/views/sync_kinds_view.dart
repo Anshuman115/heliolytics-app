@@ -39,7 +39,9 @@ class SyncKindsView extends GetView<SyncKindsController> {
                   icon: TdIcons.refreshCw,
                   title: SyncKindsCopy.failedTitle(kinds.failedCount),
                   subtitle: SyncKindsCopy.failedLine(kinds),
-                  actionLabel: SyncKindsCopy.retry,
+                  actionLabel: controller.retrying.value
+                      ? null
+                      : SyncKindsCopy.retry,
                   onAction: controller.retry,
                 ),
               _HeroRow(controller: controller),
@@ -91,13 +93,13 @@ class _HeroRow extends StatelessWidget {
       ),
       _ => null,
     };
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.end,
       spacing: TdSize.sp10,
+      runSpacing: TdSize.sp4,
       children: [
         Text(
           uploading ? SyncKindsCopy.uploading : SyncKindsCopy.heroCount(kinds),
-          maxLines: 1,
           style: TextStyle(
             fontFamily: TdFont.fontSans,
             fontSize: size,
@@ -153,8 +155,6 @@ class _KindRow extends StatelessWidget {
         status == SyncKindStatus.pulling || status == SyncKindStatus.failed;
     final label = Text(
       entry.kind.label,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
       style: TextStyle(
         fontFamily: TdFont.fontSans,
         fontSize: TdSize.fsLabel,
@@ -163,18 +163,40 @@ class _KindRow extends StatelessWidget {
         height: 17 / TdSize.fsLabel,
       ),
     );
-    return SizedBox(
-      height: 28,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 28),
       child: Row(
         spacing: TdSize.sp10,
         children: [
-          _leading(colors),
-          Expanded(child: label),
-          ..._trailing(colors),
+          Semantics(label: _statusWord, child: _leading(colors)),
+          Expanded(
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: TdSize.sp10,
+              runSpacing: TdSize.sp2,
+              children: [
+                label,
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: TdSize.sp10,
+                  children: _trailing(colors),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );
   }
+
+  /// The dot in words; a failed row says it in its own text.
+  String? get _statusWord => switch (entry.status) {
+    SyncKindStatus.done => SyncKindsCopy.synced,
+    SyncKindStatus.pulling => SyncKindsCopy.reading,
+    SyncKindStatus.waiting => SyncKindsCopy.waiting,
+    SyncKindStatus.failed => null,
+  };
 
   Widget _leading(TdColors colors) => switch (entry.status) {
     SyncKindStatus.done => const TdDot(kind: DotKind.good, size: 14),

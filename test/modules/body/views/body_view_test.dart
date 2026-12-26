@@ -13,6 +13,8 @@ import 'package:heliolytics/modules/body/views/body_view.dart';
 
 import '../../../core/support/component_harness.dart';
 import '../../../support/getx_test_helpers.dart';
+import '../../../support/large_text.dart';
+import '../../../support/readable_text.dart';
 import '../body_test_support.dart';
 
 Future<void> _pump(
@@ -39,6 +41,39 @@ void main() {
   setUpAll(loadOpenPencilFonts);
   tearDown(resetGetx);
 
+  for (final mode in TdMode.values) {
+    testWidgets('${mode.name}: text at 1.6 fits a 320 dp phone', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 760);
+      addTearDown(tester.view.reset);
+      for (final fixture in [
+        BodyFixture()..latest(spots: true),
+        BodyFixture()..hrDetail(),
+        BodyFixture()..outOfRange(),
+        BodyFixture()..resting(),
+      ]) {
+        fixture.put();
+        await tester.pumpWidget(
+          MaterialApp(
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: const TextScaler.linear(1.6)),
+              child: child!,
+            ),
+            home: themed(mode, TdDayState.on, const BodyView()),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+        resetGetx();
+      }
+    });
+  }
+
   testWidgets('latest shows the number, state and today totals', (
     tester,
   ) async {
@@ -49,7 +84,9 @@ void main() {
     expect(find.text('68'), findsNWidgets(2));
     expect(find.text('LATEST · 14:32'), findsOneWidget);
     expect(find.text('steady'), findsOneWidget);
-    expect(find.text('All normal'), findsOneWidget);
+    expect(find.text('In range'), findsOneWidget);
+    expect(find.text('in range'), findsNWidgets(4));
+    expect(find.text('measured'), findsOneWidget);
     expect(find.text('MINUTE HEART RATE'), findsOneWidget);
     expect(find.text('964'), findsOneWidget);
     expect(find.text('Helio strap ..A3F2'), findsOneWidget);
@@ -123,7 +160,7 @@ void main() {
 
     expect(find.text('RESTING'), findsOneWidget);
     expect(find.text('resting'), findsOneWidget);
-    expect(find.text('Nothing measured today.'), findsOneWidget);
+    expect(find.text('Nothing measured.'), findsOneWidget);
     expect(find.text('No minute beats.'), findsOneWidget);
     expect(find.text('OVERNIGHT BASELINE'), findsOneWidget);
     expect(find.text('30 nights'), findsOneWidget);
@@ -136,8 +173,8 @@ void main() {
 
     expect(find.text('NO DATA'), findsOneWidget);
     expect(find.text('no beats'), findsOneWidget);
-    expect(find.text('3 of 6'), findsOneWidget);
-    expect(find.text('No heart rate today.'), findsOneWidget);
+    expect(find.text('3 missing'), findsOneWidget);
+    expect(find.text('No heart rate.'), findsOneWidget);
     expect(find.text('Strap recorded nothing.'), findsOneWidget);
     expect(find.text('Not synced'), findsOneWidget);
   });
@@ -194,7 +231,8 @@ void main() {
   testWidgets('a building baseline shows its progress', (tester) async {
     await _pump(tester, BodyFixture()..baseline());
 
-    expect(find.text('Building'), findsOneWidget);
+    expect(find.text('No baseline yet'), findsOneWidget);
+    expect(find.text('In range'), findsNothing);
     expect(find.text('learning you'), findsOneWidget);
     expect(find.text('Night 3 of 14'), findsOneWidget);
     expect(find.text('Tiers settle at 14 nights.'), findsOneWidget);
@@ -203,9 +241,9 @@ void main() {
   testWidgets('a missing SpO2 reading names the gap', (tester) async {
     await _pump(tester, BodyFixture()..spo2Missing());
 
-    expect(find.text('5 of 6'), findsOneWidget);
+    expect(find.text('1 missing'), findsOneWidget);
     expect(find.text('no SpO2'), findsOneWidget);
-    expect(find.text('No SpO2 tonight'), findsOneWidget);
+    expect(find.text('No SpO2 recorded'), findsOneWidget);
   });
 
   testWidgets('spot readings list each reading', (tester) async {
@@ -217,11 +255,11 @@ void main() {
     expect(find.text('64 bpm'), findsOneWidget);
   });
 
-  testWidgets('an empty spot list says none today', (tester) async {
+  testWidgets('an empty spot list says so', (tester) async {
     await _pump(tester, BodyFixture()..noSpotReadings());
 
     expect(find.text('Spot readings'), findsOneWidget);
-    expect(find.text('None today'), findsOneWidget);
+    expect(find.text('None recorded'), findsOneWidget);
   });
 
   testWidgets('the detail window shows its range and extremes', (
@@ -246,5 +284,34 @@ void main() {
     await _pump(tester, BodyFixture()..loading());
 
     expect(find.text('Loading'), findsOneWidget);
+    // The blocks say it; the footer does not repeat it.
+    expect(find.bySemanticsLabel('Loading'), findsOneWidget);
+  });
+
+  testWidgets('loading fits a 320 dp phone', (tester) async {
+    (BodyFixture()..loading()).put();
+    await pumpAtTextScale(tester, const BodyView(), width: 320, scale: 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a vital is read as one item', (tester) async {
+    await _pump(tester, BodyFixture()..latest());
+    expect(find.bySemanticsLabel('RHR\n54\nin range'), findsOneWidget);
+    expect(find.bySemanticsLabel('Avg\n68'), findsOneWidget);
+  });
+
+  testWidgets('no word breaks at 2.0 text', (tester) async {
+    for (final fixture in [
+      BodyFixture()..latest(emptySpots: true),
+      BodyFixture()..baseline(),
+      BodyFixture()..resting(),
+    ]) {
+      fixture.put();
+      await pumpAtTextScale(tester, const BodyView(), width: 320, scale: 2);
+      expect(tester.takeException(), isNull);
+      expect(brokenWords(), isEmpty);
+      await tester.pumpWidget(const SizedBox());
+      resetGetx();
+    }
   });
 }

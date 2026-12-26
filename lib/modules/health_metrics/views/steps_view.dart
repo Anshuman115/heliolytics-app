@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/utils/formatters.dart';
 import 'package:heliolytics/core/widgets/components/td_dot.dart';
+import 'package:heliolytics/core/widgets/components/td_skeleton.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/steps.dart';
 import 'package:heliolytics/modules/health_metrics/controllers/steps_controller.dart';
@@ -40,7 +42,11 @@ class StepsView extends GetView<StepsController> {
     StepsPageState.loading => HealthMetricsCopy.statusSyncing,
     StepsPageState.failed => HealthMetricsCopy.statusSyncError,
     StepsPageState.offline => HealthMetricsCopy.statusOffline,
-    _ => HealthMetricsCopy.statusThirtyDays,
+    _ => periodStatus(
+      controller.period.value.index,
+      dayKey: controller.dayKey.value,
+      isToday: !controller.canGoNext,
+    ),
   };
 
   bool _muted(StepsPageState state) =>
@@ -64,9 +70,17 @@ class StepsView extends GetView<StepsController> {
       children: [
         ...switch (state) {
           StepsPageState.loading => [
-            const HealthMetricsHeroSkeleton(),
-            const HealthMetricsChartSkeleton(),
-            if (showDots) const HealthMetricsDotsSkeleton(),
+            TdLoading(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: TdSize.sp10,
+                children: [
+                  const HealthMetricsHeroSkeleton(),
+                  const HealthMetricsChartSkeleton(),
+                  if (showDots) const HealthMetricsDotsSkeleton(),
+                ],
+              ),
+            ),
           ],
           StepsPageState.failed => [
             HealthMetricsBanner(
@@ -90,10 +104,8 @@ class StepsView extends GetView<StepsController> {
               ),
               onRetry: controller.retry,
             ),
-            // The cached drawer is drawn lighter, as OpenPencil shows a saved copy.
-            Opacity(opacity: HealthMetricsCopy.cachedFade, child: _hero(state)),
-            if (showDots)
-              Opacity(opacity: HealthMetricsCopy.cachedFade, child: _dots()),
+            _hero(state),
+            if (showDots) _dots(),
           ],
           StepsPageState.noSteps => [
             _hero(state),
@@ -149,6 +161,7 @@ class StepsView extends GetView<StepsController> {
         _ => HealthMetricsCopy.lastSevenDays,
       }),
       dayHeader: HealthMetricsCopy.dateSpan(from, to),
+      entity: (controller.dayKey.value, selected),
       value: average == null ? null : HealthMetricsCopy.stepsCount(average),
       unit: HealthMetricsCopy.avgPerDay,
       chip: MetricChipSpec(
@@ -180,7 +193,10 @@ class StepsView extends GetView<StepsController> {
   Widget _dayHero(StepsPageState state) {
     final total = controller.total;
     final caption = switch (state) {
-      StepsPageState.noSteps => HealthMetricsCopy.stepsTodayCaption(),
+      StepsPageState.noSteps =>
+        controller.canGoNext
+            ? HealthMetricsCopy.stepsLabel
+            : HealthMetricsCopy.stepsTodayCaption(),
       StepsPageState.offline => HealthMetricsCopy.stepsSavedCaption(
         controller.savedCopyClock,
       ),
@@ -202,6 +218,7 @@ class StepsView extends GetView<StepsController> {
         icon: TdIcons.trendingDown,
         tone: MetricChipTone.well,
       ),
+      StepsChip.none => null,
     };
     return HealthMetricsHero(
       caption: caption,
@@ -212,6 +229,7 @@ class StepsView extends GetView<StepsController> {
         onNext: controller.nextDay,
         atEnd: !controller.canGoNext,
       ),
+      entity: controller.dayKey.value,
       value: total == null ? null : HealthMetricsCopy.stepsCount(total),
       chip: state == StepsPageState.noSteps
           ? const MetricChipSpec(

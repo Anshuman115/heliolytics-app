@@ -13,10 +13,13 @@ import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/route_painter.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/core/widgets/zone_color.dart';
+import 'package:heliolytics/data/models/activity_detail.dart';
 import 'package:heliolytics/data/models/hr_detail.dart';
 import 'package:heliolytics/data/models/sport.dart';
 import 'package:heliolytics/data/services/workouts/workout_track_math.dart';
 import 'package:heliolytics/modules/workouts/controllers/workout_summary_controller.dart';
+import 'package:heliolytics/modules/workouts/views/workout_ends_row.dart';
+import 'package:heliolytics/modules/workouts/views/workout_hr_line.dart';
 import 'package:heliolytics/modules/workouts/views/workout_summary_bar.dart';
 import 'package:heliolytics/modules/workouts/views/workout_summary_charts.dart';
 import 'package:heliolytics/modules/workouts/views/workout_summary_copy.dart';
@@ -332,8 +335,9 @@ class WorkoutDropCard extends StatelessWidget {
               end: end,
               reach: WorkoutSummaryController.dropReach,
             ),
-            const Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            const Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: TdSize.sp8,
               children: [
                 WorkoutTinyCaps(WorkoutSummaryCopy.minuteBefore),
                 WorkoutTinyCaps(WorkoutSummaryCopy.end),
@@ -358,16 +362,38 @@ class WorkoutSplitsCard extends StatelessWidget {
     final splits = [...?controller.splits];
     if (splits.isEmpty) return const SizedBox.shrink();
     splits.sort((a, b) => a.km.compareTo(b.km));
+    final fastest = _fastest(splits);
     return WorkoutCard(
       gap: TdSize.sp6,
       children: [
-        const WorkoutCardHead(caption: WorkoutSummaryCopy.splits),
-        WorkoutSplitBars(
-          splits: [for (final split in splits) split.sec],
-          zones: [for (final split in splits) split.zone],
+        WorkoutCardHead(
+          caption: WorkoutSummaryCopy.splits,
+          trailing: fastest == null
+              ? null
+              : WorkoutHeadValue(
+                  WorkoutSummaryCopy.fastestSplit([
+                    for (final split in splits)
+                      if (split.sec == fastest) split.km,
+                  ], fastest),
+                  strong: true,
+                ),
         ),
+        WorkoutSplitBars(splits: splits, fastestSec: fastest),
+        if (fastest != null)
+          const WorkoutTinyCaps(WorkoutSummaryCopy.tallerIsFaster),
       ],
     );
+  }
+
+  /// The best pace of [splits]; null when there is none to compare it with.
+  static int? _fastest(List<ActivitySplit> splits) {
+    var fastest = splits.first.sec;
+    var slowest = fastest;
+    for (final split in splits) {
+      if (split.sec < fastest) fastest = split.sec;
+      if (split.sec > slowest) slowest = split.sec;
+    }
+    return fastest == slowest ? null : fastest;
   }
 }
 
@@ -407,45 +433,43 @@ class WorkoutLoadCard extends StatelessWidget {
           caption: WorkoutSummaryCopy.load,
           trailing: WorkoutInfoButton(onTap: controller.openLoadInfo),
         ),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Text(
-              WorkoutSummaryCopy.loadText(load),
-              maxLines: 1,
-              softWrap: false,
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsNum44,
-                fontWeight: TdWeight.fwBold,
-                color: context.td.ink,
-                letterSpacing: -1.5,
-                height: 56 / TdSize.fsNum44,
-                leadingDistribution: TextLeadingDistribution.even,
-              ),
+        WorkoutEndsRow(
+          start: Text(
+            WorkoutSummaryCopy.loadText(load),
+            maxLines: 1,
+            softWrap: false,
+            style: TextStyle(
+              fontFamily: TdFont.fontSans,
+              fontSize: TdSize.fsNum44,
+              fontWeight: TdWeight.fwBold,
+              color: context.td.ink,
+              letterSpacing: -1.5,
+              height: 56 / TdSize.fsNum44,
+              leadingDistribution: TextLeadingDistribution.even,
             ),
-            const Spacer(),
-            if (usual != null)
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                spacing: TdSize.sp1,
-                children: [
-                  const WorkoutCaption(WorkoutSummaryCopy.usual),
-                  Text(
-                    WorkoutSummaryCopy.loadText(usual),
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsH3,
-                      fontWeight: TdWeight.fwBold,
-                      color: context.td.mut,
-                      height: 28 / TdSize.fsH3,
-                      leadingDistribution: TextLeadingDistribution.even,
+          ),
+          end: usual == null
+              ? null
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  spacing: TdSize.sp1,
+                  children: [
+                    const WorkoutCaption(WorkoutSummaryCopy.usual),
+                    Text(
+                      WorkoutSummaryCopy.loadText(usual),
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontFamily: TdFont.fontSans,
+                        fontSize: TdSize.fsH3,
+                        fontWeight: TdWeight.fwBold,
+                        color: context.td.mut,
+                        height: 28 / TdSize.fsH3,
+                        leadingDistribution: TextLeadingDistribution.even,
+                      ),
                     ),
-                  ),
-                ],
-              ),
-          ],
+                  ],
+                ),
         ),
         WorkoutLoadTrack(load: load, usual: usual),
         if (effect != null)
@@ -515,24 +539,37 @@ class WorkoutZonesCard extends StatelessWidget {
           ),
         ),
         for (var zone = 5; zone >= 0; zone--)
-          if (zone > 0 || (byZone[zone] ?? 0) > 0) ...[
-            _ZoneRow(zone: zone, seconds: byZone[zone] ?? 0, highest: highest),
-            Padding(
-              padding: EdgeInsets.only(
-                left:
-                    MediaQuery.textScalerOf(context).scale(TdSize.sp20) +
-                    TdSize.sp8,
-              ),
-              child: Obx(
-                () => WorkoutTinyCaps(
-                  WorkoutSummaryCopy.zoneDetail(
-                    controller.zoneRange(zone),
-                    total == 0 ? 0 : (100 * (byZone[zone] ?? 0) / total).round(),
+          if (zone > 0 || (byZone[zone] ?? 0) > 0)
+            MergeSemantics(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: TdSize.sp5,
+                children: [
+                  _ZoneRow(
+                    zone: zone,
+                    seconds: byZone[zone] ?? 0,
+                    highest: highest,
                   ),
-                ),
+                  Padding(
+                    padding: EdgeInsets.only(
+                      left:
+                          MediaQuery.textScalerOf(context).scale(TdSize.sp20) +
+                          TdSize.sp8,
+                    ),
+                    child: Obx(
+                      () => WorkoutTinyCaps(
+                        WorkoutSummaryCopy.zoneDetail(
+                          controller.zoneRange(zone),
+                          total == 0
+                              ? 0
+                              : (100 * (byZone[zone] ?? 0) / total).round(),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
       ],
     );
   }
@@ -627,10 +664,28 @@ class WorkoutVsCard extends StatelessWidget {
     final compare = controller.compareToLast;
     if (compare == null) return const SizedBox.shrink();
     final pace = _averagePace(controller.durationSec, controller.distanceM);
-    final move = compare.paceDeltaSec;
-    final paceDelta = move == null || move == 0 ? null : move;
+    final paceDelta = switch (compare.paceDeltaSec) {
+      final int sec => paceInChosenUnit(sec.abs()) * sec.sign,
+      null => null,
+    };
     final avgDelta = controller.compareAvgHrDelta;
     final dayKey = compare.dayKey;
+    final avgHr = _VsTile(
+      label: WorkoutSummaryCopy.avgHr,
+      value: controller.avgHr == null
+          ? WorkoutSummaryCopy.dash
+          : '${controller.avgHr}',
+      delta: avgDelta,
+      deltaText: WorkoutSummaryCopy.heartRateDelta,
+    );
+    final paceTile = pace == null
+        ? null
+        : _VsTile(
+            label: WorkoutSummaryCopy.pace,
+            value: WorkoutSummaryCopy.paceText(paceInChosenUnit(pace)),
+            delta: paceDelta,
+            deltaText: WorkoutSummaryCopy.paceDelta,
+          );
     return WorkoutCard(
       gap: TdSize.sp6,
       children: [
@@ -640,36 +695,17 @@ class WorkoutVsCard extends StatelessWidget {
               : '${WorkoutSummaryCopy.vs} '
                     '${WorkoutSummaryCopy.compareDate(dayKey)}',
         ),
-        Row(
-          spacing: TdSize.sp8,
-          children: [
-            Expanded(
-              child: _VsTile(
-                label: WorkoutSummaryCopy.avgHr,
-                value: controller.avgHr == null
-                    ? WorkoutSummaryCopy.dash
-                    : '${controller.avgHr}',
-                delta: avgDelta == null || avgDelta == 0
-                    ? null
-                    : '${avgDelta.abs()}',
-                faster: (avgDelta ?? 0) < 0,
-              ),
-            ),
-            if (pace != null)
-              Expanded(
-                child: _VsTile(
-                  label: WorkoutSummaryCopy.pace,
-                  value: WorkoutSummaryCopy.paceText(paceInChosenUnit(pace)),
-                  delta: paceDelta == null
-                      ? null
-                      : WorkoutSummaryCopy.paceDelta(
-                          paceInChosenUnit(paceDelta.abs()),
-                        ),
-                  faster: (paceDelta ?? 0) < 0,
-                ),
-              ),
-          ],
-        ),
+        if (tdLargeText(context)) ...[
+          avgHr,
+          ?paceTile,
+        ] else
+          Row(
+            spacing: TdSize.sp8,
+            children: [
+              Expanded(child: avgHr),
+              if (paceTile != null) Expanded(child: paceTile),
+            ],
+          ),
       ],
     );
   }
@@ -686,80 +722,74 @@ class _VsTile extends StatelessWidget {
   const _VsTile({
     required this.label,
     required this.value,
-    this.delta,
-    this.faster = false,
+    required this.delta,
+    required this.deltaText,
   });
 
   final String label;
   final String value;
-  final String? delta;
-  final bool faster;
+
+  /// This workout's value less the compared one's; null when unknown.
+  final int? delta;
+  final String Function(int delta) deltaText;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: TdSize.sp10,
-        vertical: TdSize.sp9,
-      ),
-      decoration: BoxDecoration(
-        color: colors.well,
-        borderRadius: BorderRadius.circular(TdSize.rXl),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: TdSize.sp1,
-        children: [
-          WorkoutTinyCaps(label),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            spacing: TdSize.sp6,
-            children: [
-              Expanded(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    value,
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsValue,
-                      fontWeight: TdWeight.fwBold,
-                      color: colors.ink,
-                      height: 24 / TdSize.fsValue,
-                      leadingDistribution: TextLeadingDistribution.even,
-                    ),
-                  ),
-                ),
+    final delta = this.delta;
+    return MergeSemantics(
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: TdSize.sp10,
+          vertical: TdSize.sp9,
+        ),
+        decoration: BoxDecoration(
+          color: colors.well,
+          borderRadius: BorderRadius.circular(TdSize.rXl),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: TdSize.sp1,
+          children: [
+            WorkoutTinyCaps(label),
+            Text(
+              value,
+              style: TextStyle(
+                fontFamily: TdFont.fontSans,
+                fontSize: TdSize.fsValue,
+                fontWeight: TdWeight.fwBold,
+                color: colors.ink,
+                height: 24 / TdSize.fsValue,
+                leadingDistribution: TextLeadingDistribution.even,
               ),
-              if (delta != null)
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: TdSize.sp2,
-                  children: [
+            ),
+            if (delta != null)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: TdSize.sp2,
+                children: [
+                  if (delta != 0)
                     Icon(
-                      faster ? TdIcons.arrowDown : TdIcons.arrowUp,
+                      delta < 0 ? TdIcons.arrowDown : TdIcons.arrowUp,
                       size: TdSize.sp12,
                       color: colors.acx,
                     ),
-                    Text(
-                      delta!,
-                      maxLines: 1,
+                  Flexible(
+                    child: Text(
+                      deltaText(delta),
                       style: TextStyle(
                         fontFamily: TdFont.fontSans,
                         fontSize: TdSize.fsCaption,
                         fontWeight: TdWeight.fwMedium,
-                        color: colors.acx,
+                        color: delta == 0 ? colors.mut : colors.acx,
                         height: 14 / TdSize.fsCaption,
                       ),
                     ),
-                  ],
-                ),
-            ],
-          ),
-        ],
+                  ),
+                ],
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -777,38 +807,55 @@ class WorkoutKeyStats extends StatelessWidget {
   }
 }
 
-/// The mind session: the settled heart rate and its line.
+/// The mind session: how the heart rate changed, and its line.
 class _MindCards extends StatelessWidget {
   const _MindCards({required this.controller});
 
   final WorkoutSummaryController controller;
 
+  /// The readings and the recovery hours arrive after the workout.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Obx(_cards);
+
+  /// Why there is no change to show; null while the readings load.
+  String? get _missing => controller.samplesLoading.value
+      ? null
+      : controller.mindSeriesFailed
+      ? WorkoutSummaryCopy.heartRateFailed
+      : WorkoutSummaryCopy.notEnoughHeartRate;
+
+  Widget _cards() {
+    final fall = controller.hrFall;
     final start = controller.hrStart;
     final end = controller.hrEnd;
-    final settled = start != null && end != null ? start - end : null;
+    final line = workoutHrLine(controller);
+    final missing = fall == null ? _missing : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp8,
       children: [
         WorkoutHero(
-          caption: WorkoutSummaryCopy.heartSettled,
-          value: settled == null
-              ? WorkoutSummaryCopy.dash
-              : settled == 0
-              ? '0'
-              : '${WorkoutSummaryCopy.minus}${settled.abs()}',
-          unit: WorkoutSummaryCopy.bpm,
+          caption: WorkoutSummaryCopy.heartRateChange,
+          value: fall == null
+              ? WorkoutSummaryCopy.noValue
+              : WorkoutSummaryCopy.dropValue(fall),
+          unit: fall == null ? null : WorkoutSummaryCopy.bpm,
           sideCaption: WorkoutSummaryCopy.duration,
           sideValue: controller.durationSec == null
               ? WorkoutSummaryCopy.dash
               : WorkoutSummaryCopy.durationText(controller.durationSec!),
           pills: [
-            if (start != null && end != null)
+            if (fall != null)
               TdPill(
-                label: WorkoutSummaryCopy.heartRange(start, end),
+                label: WorkoutSummaryCopy.heartRange(start!, end!),
                 icon: TdIcons.heartPulse,
+                tone: PillTone.well,
+              )
+            else if (missing != null)
+              TdPill(
+                label: missing,
+                icon: TdIcons.heartOff,
+                tone: PillTone.well,
               ),
           ],
         ),
@@ -826,24 +873,19 @@ class _MindCards extends StatelessWidget {
                       ),
                     ),
             ),
-            Obx(
-              () => WorkoutCalmChart(
-                values: [
-                  for (final sample in controller.samples) sample.bpm,
-                ],
+            line ?? const SizedBox(height: WorkoutHrLine.height),
+            if (fall != null)
+              WorkoutEndsRow(
+                start: WorkoutTinyCaps(
+                  WorkoutSummaryCopy.chartLabel(
+                    WorkoutSummaryCopy.start,
+                    start!,
+                  ),
+                ),
+                end: WorkoutTinyCaps(
+                  WorkoutSummaryCopy.chartLabel(WorkoutSummaryCopy.end, end!),
+                ),
               ),
-            ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                WorkoutTinyCaps(
-                  '${WorkoutSummaryCopy.start} ${start ?? WorkoutSummaryCopy.dash}',
-                ),
-                WorkoutTinyCaps(
-                  '${WorkoutSummaryCopy.end} ${end ?? WorkoutSummaryCopy.dash}',
-                ),
-              ],
-            ),
           ],
         ),
         if (controller.showsHrDrop) _dropCard(controller),

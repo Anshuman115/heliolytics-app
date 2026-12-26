@@ -1,19 +1,19 @@
 // ignore_for_file: deprecated_member_use
 
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import 'package:heliolytics/core/ist_time.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
-import 'package:heliolytics/core/utils/display_format.dart';
+import 'package:heliolytics/core/utils/formatters.dart';
+import 'package:heliolytics/core/widgets/chart_bounds.dart';
+import 'package:heliolytics/core/widgets/chart_clocks.dart';
 import 'package:heliolytics/core/widgets/components/td_back_bar.dart';
 import 'package:heliolytics/core/widgets/components/td_card.dart';
 import 'package:heliolytics/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/core/widgets/components/td_legend.dart';
 import 'package:heliolytics/core/widgets/components/td_pill.dart';
+import 'package:heliolytics/core/widgets/components/td_skeleton.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/core/widgets/td_screen.dart';
 import 'package:heliolytics/data/models/night_vitals.dart';
@@ -21,7 +21,6 @@ import 'package:heliolytics/modules/health_metrics/controllers/night_vitals_cont
 import 'package:heliolytics/modules/health_metrics/views/health_metrics_copy.dart';
 import 'package:heliolytics/modules/health_metrics/views/health_metrics_parts.dart';
 import 'package:heliolytics/modules/health_metrics/views/night_vitals_copy.dart';
-import 'package:heliolytics/routes/app_routes.dart';
 
 /// Health metrics › Night vitals: the lowest and average asleep heart rate,
 /// the heart rate and breathing lines over the night, and the night's HRV.
@@ -43,9 +42,17 @@ class NightVitalsView extends GetView<NightVitalsController> {
             ),
             ...switch (state) {
               NightVitalsPageState.loading => const [
-                _HeroSkeleton(),
-                _ChartSkeleton(),
-                _TilesSkeleton(),
+                TdLoading(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: TdSize.sp10,
+                    children: [
+                      _HeroSkeleton(),
+                      _ChartSkeleton(),
+                      _TilesSkeleton(),
+                    ],
+                  ),
+                ),
               ],
               NightVitalsPageState.failed => [
                 HealthMetricsBanner(
@@ -65,20 +72,6 @@ class NightVitalsView extends GetView<NightVitalsController> {
                       : HealthMetricsCopy.cloudIsQuiet,
                 ),
               ],
-              NightVitalsPageState.noNightHr => [
-                HealthMetricsBanner(
-                  failed: false,
-                  prominent: true,
-                  title: NightVitalsCopy.noNightHrTitle,
-                  subtitle: NightVitalsCopy.noNightHrSubtitle,
-                  icon: TdIcons.watch,
-                  actionLabel: NightVitalsCopy.strap,
-                  onRetry: () => Get.toNamed<void>(Routes.strap),
-                ),
-                _NoNightHero(controller: controller),
-                _NoNightCard(controller: controller),
-                _Signals(controller: controller, hasNightHr: false),
-              ],
               NightVitalsPageState.offline => [
                 HealthMetricsBanner(
                   failed: false,
@@ -91,26 +84,17 @@ class NightVitalsView extends GetView<NightVitalsController> {
                   actionLabel: NightVitalsCopy.retry,
                   onRetry: controller.retry,
                 ),
-                Opacity(
-                  opacity: HealthMetricsCopy.cachedFade,
-                  child: _HeroCard(
-                    controller: controller,
-                    note: NightVitalsCopy.savedCopy,
-                  ),
+                _HeroCard(
+                  controller: controller,
+                  note: NightVitalsCopy.savedCopy,
                 ),
-                Opacity(
-                  opacity: HealthMetricsCopy.cachedFade,
-                  child: _NightCard(controller: controller),
-                ),
-                Opacity(
-                  opacity: HealthMetricsCopy.cachedFade,
-                  child: _Signals(controller: controller, hasNightHr: true),
-                ),
+                _NightCard(controller: controller),
+                _Signals(controller: controller),
               ],
-              NightVitalsPageState.lines => [
+              NightVitalsPageState.lines || NightVitalsPageState.noNightHr => [
                 _HeroCard(controller: controller, note: controller.note),
                 _NightCard(controller: controller),
-                _Signals(controller: controller, hasNightHr: true),
+                _Signals(controller: controller),
               ],
             },
           ],
@@ -120,6 +104,8 @@ class NightVitalsView extends GetView<NightVitalsController> {
   }
 }
 
+/// The night's lowest and average heart rate. A night with neither figure nor
+/// line draws the smaller no reading card, with no guess at the cause.
 class _HeroCard extends StatelessWidget {
   const _HeroCard({required this.controller, this.note});
 
@@ -131,6 +117,10 @@ class _HeroCard extends StatelessWidget {
     final td = context.td;
     final min = controller.hrMin;
     final avg = controller.hrAvgAsleep;
+    final lowClock = controller.hrMinClock;
+    if (min == null && avg == null && !controller.hasNightHr) {
+      return _NoReadingHero(day: controller.dayKey.value);
+    }
     return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp18,
@@ -146,39 +136,50 @@ class _HeroCard extends StatelessWidget {
             value: NightVitalsCopy.dayLabel(controller.dayKey.value),
           ),
           SizedBox(
-            height: 91,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: CrossAxisAlignment.end,
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.end,
+              spacing: TdSize.sp8,
+              runSpacing: TdSize.sp6,
               children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  spacing: TdSize.sp6,
-                  children: [
-                    Text(
-                      min?.toString() ?? NightVitalsCopy.dash,
-                      style: TextStyle(
-                        fontFamily: TdFont.fontSans,
-                        fontSize: TdSize.fsHero,
-                        fontWeight: TdWeight.fwBold,
-                        letterSpacing: -5,
-                        height: 0.95,
-                        color: td.ink,
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: TdSize.sp6),
-                      child: Text(
-                        NightVitalsCopy.unitBpm,
-                        style: TextStyle(
-                          fontFamily: TdFont.fontSans,
-                          fontSize: TdSize.fsTitleSm,
-                          fontWeight: TdWeight.fwSemibold,
-                          color: td.mut,
+                MergeSemantics(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      spacing: TdSize.sp6,
+                      children: [
+                        Text(
+                          min?.toString() ?? NightVitalsCopy.dash,
+                          semanticsLabel: min == null
+                              ? NightVitalsCopy.notRecorded
+                              : null,
+                          style: TextStyle(
+                            fontFamily: TdFont.fontSans,
+                            fontSize: TdSize.fsHero,
+                            fontWeight: TdWeight.fwBold,
+                            letterSpacing: -5,
+                            height: 0.95,
+                            color: td.ink,
+                          ),
                         ),
-                      ),
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: TdSize.sp6),
+                          child: Text(
+                            NightVitalsCopy.unitBpm,
+                            style: TextStyle(
+                              fontFamily: TdFont.fontSans,
+                              fontSize: TdSize.fsTitleSm,
+                              fontWeight: TdWeight.fwSemibold,
+                              color: td.mut,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
                 if (avg != null)
                   TdPill(
@@ -189,25 +190,29 @@ class _HeroCard extends StatelessWidget {
               ],
             ),
           ),
-          SizedBox(
-            height: 30,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Text(
-                  controller.hrMinClock == null
-                      ? NightVitalsCopy.nothingAsleep
-                      : NightVitalsCopy.lowestAt(controller.hrMinClock!),
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsLabel,
-                    fontWeight: TdWeight.fwRegular,
-                    color: td.mut,
-                  ),
-                ),
-                if (note != null) TdHandNote(note!),
-              ],
+          Container(
+            constraints: const BoxConstraints(minHeight: 30),
+            alignment: Alignment.centerLeft,
+            child: SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: TdSize.sp8,
+                children: [
+                  if (lowClock != null)
+                    Text(
+                      NightVitalsCopy.lowestAt(lowClock),
+                      style: TextStyle(
+                        fontFamily: TdFont.fontSans,
+                        fontSize: TdSize.fsLabel,
+                        fontWeight: TdWeight.fwRegular,
+                        color: td.mut,
+                      ),
+                    ),
+                  if (note != null) TdHandNote(note!),
+                ],
+              ),
             ),
           ),
         ],
@@ -216,10 +221,10 @@ class _HeroCard extends StatelessWidget {
   }
 }
 
-class _NoNightHero extends StatelessWidget {
-  const _NoNightHero({required this.controller});
+class _NoReadingHero extends StatelessWidget {
+  const _NoReadingHero({required this.day});
 
-  final NightVitalsController controller;
+  final String day;
 
   @override
   Widget build(BuildContext context) {
@@ -236,43 +241,42 @@ class _NoNightHero extends StatelessWidget {
         children: [
           _CaptionRow(
             caption: NightVitalsCopy.lowestCaption,
-            value: NightVitalsCopy.dayLabel(controller.dayKey.value),
+            value: NightVitalsCopy.dayLabel(day),
           ),
-          SizedBox(
-            height: 88,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                const _PendingNumber(width: 80),
-                TdPill(
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.end,
+            spacing: TdSize.sp8,
+            runSpacing: TdSize.sp6,
+            children: [
+              // The pill says it.
+              ExcludeSemantics(
+                child: Text(
+                  NightVitalsCopy.dash,
+                  style: TextStyle(
+                    fontFamily: TdFont.fontSans,
+                    fontSize: TdSize.fsNum44,
+                    fontWeight: TdWeight.fwBold,
+                    height: 1,
+                    color: td.dim,
+                  ),
+                ),
+              ),
+              DecoratedBox(
+                position: DecorationPosition.foreground,
+                decoration: BoxDecoration(
+                  border: Border.all(color: td.df, width: 1.5),
+                  borderRadius: BorderRadius.circular(TdSize.rPill),
+                ),
+                child: TdPill(
                   label: NightVitalsCopy.noReading,
                   icon: TdIcons.heart,
                   size: PillSize.action,
                   fillColor: Colors.transparent,
                   labelColor: td.mut,
                 ),
-              ],
-            ),
-          ),
-          SizedBox(
-            height: 30,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Text(
-                  NightVitalsCopy.nothingAsleep,
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsLabel,
-                    fontWeight: TdWeight.fwRegular,
-                    color: td.mut,
-                  ),
-                ),
-                const TdHandNote(NightVitalsCopy.strapOff),
-              ],
-            ),
+              ),
+            ],
           ),
         ],
       ),
@@ -289,15 +293,15 @@ class _CaptionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return SizedBox(
-      height: 15,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        crossAxisAlignment: CrossAxisAlignment.center,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 15),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: TdSize.sp8,
         children: [
           Text(
             caption,
-            maxLines: 1,
             style: TextStyle(
               fontFamily: TdFont.fontSans,
               fontSize: TdSize.fsCaption,
@@ -308,7 +312,6 @@ class _CaptionRow extends StatelessWidget {
           ),
           Text(
             value,
-            maxLines: 1,
             style: TextStyle(
               fontFamily: TdFont.fontSans,
               fontSize: TdSize.fsSm,
@@ -332,6 +335,9 @@ class _NightCard extends StatelessWidget {
     final td = context.td;
     final start = controller.sleepStartClock;
     final end = controller.sleepEndClock;
+    final axis = controller.axis;
+    final heart = controller.hrSeries;
+    final breath = controller.breathSeries;
     return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp18,
@@ -348,100 +354,155 @@ class _NightCard extends StatelessWidget {
                 ? NightVitalsCopy.dash
                 : NightVitalsCopy.window(start, end),
           ),
-          SizedBox(
-            height: 15,
-            child: TdLegend(
-              dotColor: td.dg,
-              dotSize: 8,
-              gap: TdSize.sp6,
-              label: NightVitalsCopy.heartRateLegend,
+          _Legend(
+            color: heart.isEmpty ? null : td.dg,
+            label: NightVitalsCopy.heartRateLegend,
+          ),
+          if (heart.isEmpty || axis == null)
+            _EmptyChart(
+              height: 56,
+              label: NightVitalsCopy.noHeartRate,
+              color: td.well,
+            )
+          else
+            _Chart(
+              height: 96,
+              name: NightVitalsCopy.heartRateName,
+              unit: NightVitalsCopy.unitBpm,
+              points: heart,
+              axis: axis,
+              color: td.dg,
+              low: controller.hrLowPoint,
             ),
+          _Legend(
+            color: breath.isEmpty ? null : td.df,
+            label: NightVitalsCopy.breathingLegend,
           ),
-          _Chart(
-            height: 96,
-            points: controller.hrSeries,
-            color: td.dg,
-            lowAt: controller.hrMinAt,
-          ),
-          SizedBox(
-            height: 15,
-            child: TdLegend(
-              dotColor: td.df,
-              dotSize: 8,
-              gap: TdSize.sp6,
-              label: NightVitalsCopy.breathingLegend,
+          if (breath.isEmpty || axis == null)
+            _EmptyChart(
+              height: 56,
+              label: NightVitalsCopy.noBreathingLine,
+              color: td.well,
+            )
+          else
+            _Chart(
+              height: 56,
+              name: NightVitalsCopy.breathingName,
+              unit: NightVitalsCopy.unitRpm,
+              points: breath,
+              axis: axis,
+              color: td.df,
             ),
-          ),
-          _Chart(height: 56, points: controller.breathSeries, color: td.df),
-          SizedBox(
-            height: 13,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                for (final clock in _axisClocks())
-                  Text(
-                    clock ?? NightVitalsCopy.dash,
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsXs,
-                      fontWeight: TdWeight.fwRegular,
-                      color: td.dim,
-                    ),
-                  ),
-              ],
-            ),
-          ),
+          if (axis != null)
+            ExcludeSemantics(child: ChartClocks(times: controller.clockTimes)),
         ],
       ),
     );
   }
-
-  List<String?> _axisClocks() {
-    final start = controller.sleepStart;
-    final end = controller.sleepEnd;
-    if (start == null || end == null) {
-      return const [null, null, null, null];
-    }
-    final span = end.difference(start);
-    return [
-      for (var index = 0; index < 4; index++)
-        _clock(
-          start.add(Duration(minutes: (span.inMinutes * index / 3).round())),
-        ),
-    ];
-  }
-
-
-  static String _clock(DateTime instant) =>
-      formatWallClock(istWallClock(instant));
 }
 
+class _Legend extends StatelessWidget {
+  const _Legend({required this.color, required this.label});
+
+  /// The line's colour; null outlines an empty dot for a line not recorded.
+  final Color? color;
+  final String label;
+
+  static const double _dot = 8;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(minHeight: 15),
+    child: Align(
+      alignment: Alignment.centerLeft,
+      heightFactor: 1,
+      child: TdLegend(
+        dotColor: color,
+        dotSize: _dot,
+        marker: color == null
+            ? Container(
+                width: _dot,
+                height: _dot,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: context.td.dl,
+                  border: Border.all(color: context.td.df),
+                ),
+              )
+            : null,
+        gap: TdSize.sp6,
+        label: label,
+      ),
+    ),
+  );
+}
+
+/// One line of the night on the shared time axis.
 class _Chart extends StatelessWidget {
   const _Chart({
     required this.height,
+    required this.name,
+    required this.unit,
     required this.points,
+    required this.axis,
     required this.color,
-    this.lowAt,
+    this.low,
   });
 
   final double height;
+  final String name;
+  final String unit;
   final List<NightVitalsPoint> points;
+  final (DateTime, DateTime) axis;
   final Color color;
-  final DateTime? lowAt;
+
+  /// The point the low ring sits on; null draws none.
+  final NightVitalsPoint? low;
+
+  /// A line may skip half a reading more than one; a longer hole stays blank.
+  static final double _maxStep =
+      NightVitalsController.pointSpacing.inSeconds / 60 * 1.5;
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(TdSize.rLg),
+    final (from, to) = axis;
+    var lowest = points.first.value;
+    var highest = lowest;
+    for (final point in points) {
+      if (point.value < lowest) lowest = point.value;
+      if (point.value > highest) highest = point.value;
+    }
+    final runs = chartRuns(
+      points.length,
+      x: (index) => points[index].ts.difference(from).inSeconds / 60,
+      maxStep: _maxStep,
+    ).toList();
+    return Semantics(
+      container: true,
+      label: NightVitalsCopy.chartSpoken(
+        name: name,
+        unit: unit,
+        low: lowest,
+        high: highest,
+        gaps: runs.length - 1,
+        from: from == to ? null : formatChartTime(from),
+        to: from == to ? null : formatChartTime(to),
+      ),
       child: Container(
         height: height,
-        color: context.td.well,
+        decoration: BoxDecoration(
+          color: context.td.well,
+          borderRadius: BorderRadius.circular(TdSize.rLg),
+        ),
         child: CustomPaint(
           painter: _ChartPainter(
             points: points,
+            runs: runs,
+            from: from,
+            to: to,
             color: color,
             accent: context.td.ac,
-            lowAt: lowAt,
+            low: low,
           ),
         ),
       ),
@@ -450,75 +511,70 @@ class _Chart extends StatelessWidget {
 }
 
 class _ChartPainter extends CustomPainter {
-  const _ChartPainter({
+  _ChartPainter({
     required this.points,
+    required this.runs,
+    required this.from,
+    required this.to,
     required this.color,
     required this.accent,
-    this.lowAt,
+    this.low,
   });
 
   final List<NightVitalsPoint> points;
+  final List<(int, int)> runs;
+  final DateTime from;
+  final DateTime to;
   final Color color;
   final Color accent;
-  final DateTime? lowAt;
+  final NightVitalsPoint? low;
+
+  static const double _ring = 12;
+  static const double _dot = 2.5;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (points.isEmpty) return;
-    final values = [for (final point in points) point.value];
-    var min = values.reduce(math.min);
-    var max = values.reduce(math.max);
-    final padding = (max - min) * 0.14;
-    min -= padding;
-    max += padding;
-    if (max == min) {
-      max += 1;
-      min -= 1;
-    }
-    final first = points.first.ts;
-    final last = points.last.ts;
-    final span = last.difference(first).inSeconds.toDouble();
-    Offset at(NightVitalsPoint point) {
-      final x = span == 0
+    final (bottom, top) = chartLineBounds(points.map((point) => point.value));
+    final span = to.difference(from).inSeconds;
+    // The ring keeps its whole circle on the well, above and below.
+    final inset = low == null ? TdSize.sp4 : _ring + 1;
+    final plot = size.height - inset * 2;
+    Offset at(NightVitalsPoint point) => Offset(
+      span == 0
           ? size.width / 2
-          : point.ts.difference(first).inSeconds / span * size.width;
-      final y = size.height - (point.value - min) / (max - min) * size.height;
-      return Offset(x, y);
-    }
-
-    final path = Path();
-    final offsets = [for (final point in points) at(point)];
-    path.moveTo(offsets.first.dx, offsets.first.dy);
-    for (var index = 1; index < offsets.length; index++) {
-      final previous = offsets[index - 1];
-      final current = offsets[index];
-      final middle = Offset(
-        (previous.dx + current.dx) / 2,
-        (previous.dy + current.dy) / 2,
-      );
-      path.quadraticBezierTo(previous.dx, previous.dy, middle.dx, middle.dy);
-    }
-    path.lineTo(offsets.last.dx, offsets.last.dy);
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = color
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round,
+          : (point.ts.difference(from).inSeconds / span).clamp(0.0, 1.0) *
+                size.width,
+      inset + (top - point.value) / (top - bottom) * plot,
     );
 
-    final time = lowAt;
-    if (time == null) return;
-    final nearest = points.reduce(
-      (a, b) =>
-          a.ts.difference(time).abs() < b.ts.difference(time).abs() ? a : b,
-    );
-    final center = at(nearest);
+    final line = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final dot = Paint()..color = color;
+    for (final (first, last) in runs) {
+      if (first == last) {
+        canvas.drawCircle(at(points[first]), _dot, dot);
+        continue;
+      }
+      final start = at(points[first]);
+      final path = Path()..moveTo(start.dx, start.dy);
+      for (var index = first + 1; index <= last; index++) {
+        final next = at(points[index]);
+        path.lineTo(next.dx, next.dy);
+      }
+      canvas.drawPath(path, line);
+    }
+
+    final lowest = low;
+    if (lowest == null) return;
+    final center = at(lowest);
     canvas.drawCircle(
       center,
-      12,
+      _ring,
       Paint()
         ..color = accent
         ..style = PaintingStyle.stroke
@@ -530,161 +586,116 @@ class _ChartPainter extends CustomPainter {
   @override
   bool shouldRepaint(_ChartPainter old) =>
       old.points != points ||
+      old.from != from ||
+      old.to != to ||
       old.color != color ||
       old.accent != accent ||
-      old.lowAt != lowAt;
+      old.low != low;
 }
 
+/// The night's three figures, each drawn from its own reading.
 class _Signals extends StatelessWidget {
-  const _Signals({required this.controller, required this.hasNightHr});
+  const _Signals({required this.controller});
 
   final NightVitalsController controller;
-  final bool hasNightHr;
 
   @override
   Widget build(BuildContext context) {
+    final breath = controller.breathMean;
+    final hrv = controller.hrv;
+    final tiles = <(String, String?)>[
+      (NightVitalsCopy.signalAvgHr, controller.hrAvgAsleep?.toString()),
+      (
+        NightVitalsCopy.signalBreath,
+        breath == null ? null : NightVitalsCopy.figure(breath),
+      ),
+      (
+        NightVitalsCopy.signalHrv,
+        hrv == null ? null : NightVitalsCopy.figure(hrv),
+      ),
+    ];
+    final page = MediaQuery.sizeOf(context).width - TdSize.sp16 * 2;
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    // Three tiles no longer hold `14.2` and its name once the text is large.
+    if ((page - TdSize.sp8 * 2) / 3 < 64 * scale) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: TdSize.sp8,
+        children: [
+          for (final (label, value) in tiles)
+            _SignalTile(label: label, value: value),
+        ],
+      );
+    }
     return Row(
       spacing: TdSize.sp8,
       children: [
-        Expanded(
-          child: _SignalTile(
-            label: NightVitalsCopy.signalAvgHr,
-            value: hasNightHr && controller.hrAvgAsleep != null
-                ? controller.hrAvgAsleep!.toString()
-                : NightVitalsCopy.dash,
-            faded: !hasNightHr,
+        for (final (label, value) in tiles)
+          Expanded(
+            child: _SignalTile(label: label, value: value),
           ),
-        ),
-        Expanded(
-          child: _SignalTile(
-            label: NightVitalsCopy.signalBreath,
-            value: hasNightHr && controller.breathMean != null
-                ? NightVitalsCopy.figure(controller.breathMean!)
-                : NightVitalsCopy.dash,
-            faded: !hasNightHr,
-          ),
-        ),
-        Expanded(
-          child: _SignalTile(
-            label: NightVitalsCopy.signalHrv,
-            value: controller.hrv != null
-                ? NightVitalsCopy.figure(controller.hrv!)
-                : NightVitalsCopy.dash,
-            faded: controller.hrv == null,
-          ),
-        ),
       ],
     );
   }
 }
 
 class _SignalTile extends StatelessWidget {
-  const _SignalTile({
-    required this.label,
-    required this.value,
-    required this.faded,
-  });
+  const _SignalTile({required this.label, required this.value});
 
   final String label;
-  final String value;
-  final bool faded;
+
+  /// Null outlines the tile and draws a dash.
+  final String? value;
 
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return Container(
-      height: 57,
-      padding: const EdgeInsets.fromLTRB(
-        TdSize.sp10,
-        TdSize.sp9,
-        TdSize.sp10,
-        TdSize.sp8,
-      ),
-      decoration: BoxDecoration(
-        color: faded ? null : td.well,
-        borderRadius: BorderRadius.circular(TdSize.rTile),
-      ),
-      foregroundDecoration: faded
-          ? BoxDecoration(
-              border: Border.all(color: td.df),
-              borderRadius: BorderRadius.circular(TdSize.rTile),
-            )
-          : null,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: TdSize.sp2,
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsCaption,
-              fontWeight: TdWeight.fwRegular,
-              color: td.mut,
+    final faded = value == null;
+    return MergeSemantics(
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 57),
+        padding: const EdgeInsets.fromLTRB(
+          TdSize.sp10,
+          TdSize.sp9,
+          TdSize.sp10,
+          TdSize.sp8,
+        ),
+        decoration: BoxDecoration(
+          color: faded ? null : td.well,
+          borderRadius: BorderRadius.circular(TdSize.rTile),
+        ),
+        foregroundDecoration: faded
+            ? BoxDecoration(
+                border: Border.all(color: td.df, width: 1.5),
+                borderRadius: BorderRadius.circular(TdSize.rTile),
+              )
+            : null,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: TdSize.sp2,
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                fontFamily: TdFont.fontSans,
+                fontSize: TdSize.fsCaption,
+                fontWeight: TdWeight.fwRegular,
+                color: td.mut,
+              ),
             ),
-          ),
-          Text(
-            value,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsValue,
-              fontWeight: TdWeight.fwBold,
-              height: 24 / TdSize.fsValue,
-              color: faded ? td.dim : td.ink,
+            Text(
+              value ?? NightVitalsCopy.dash,
+              semanticsLabel: faded ? NightVitalsCopy.notRecorded : null,
+              style: TextStyle(
+                fontFamily: TdFont.fontSans,
+                fontSize: TdSize.fsValue,
+                fontWeight: TdWeight.fwBold,
+                height: 24 / TdSize.fsValue,
+                color: faded ? td.dim : td.ink,
+              ),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _NoNightCard extends StatelessWidget {
-  const _NoNightCard({required this.controller});
-
-  final NightVitalsController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    final td = context.td;
-    final start = controller.sleepStartClock;
-    final end = controller.sleepEndClock;
-    return TdCard(
-      padding: const EdgeInsets.symmetric(
-        vertical: TdSize.sp18,
-        horizontal: TdSize.sp20,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: TdSize.sp8,
-        children: [
-          _CaptionRow(
-            caption: NightVitalsCopy.overTheNight,
-            value: start == null || end == null
-                ? NightVitalsCopy.dash
-                : NightVitalsCopy.window(start, end),
-          ),
-          SizedBox(
-            height: 15,
-            child: TdLegend(
-              dotColor: td.df,
-              dotSize: 8,
-              gap: TdSize.sp6,
-              label: NightVitalsCopy.heartRateLegend,
-            ),
-          ),
-          _EmptyChart(
-            height: 96,
-            label: NightVitalsCopy.noHeartData,
-            color: td.well,
-          ),
-          _EmptyChart(
-            height: 56,
-            label: NightVitalsCopy.noBreathingLine,
-            color: td.well,
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -917,7 +928,7 @@ class _TilesSkeleton extends StatelessWidget {
         for (var index = 0; index < 3; index++)
           Expanded(
             child: Container(
-              height: 50,
+              height: 57,
               decoration: BoxDecoration(
                 color: td.well,
                 borderRadius: BorderRadius.circular(TdSize.rTile),

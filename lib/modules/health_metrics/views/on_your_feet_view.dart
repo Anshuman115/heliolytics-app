@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/utils/formatters.dart';
 import 'package:heliolytics/core/widgets/components/td_card.dart';
 import 'package:heliolytics/core/widgets/components/td_list_row.dart';
 import 'package:heliolytics/core/widgets/components/td_nav.dart';
@@ -36,7 +37,11 @@ class OnYourFeetView extends GetView<OnYourFeetController> {
               title: HealthMetricsCopy.pageTitle,
               status: state == OnYourFeetPageState.failed
                   ? HealthMetricsCopy.statusSyncError
-                  : HealthMetricsCopy.statusThirtyDays,
+                  : periodStatus(
+                      HealthMetricsCopy.periodDay,
+                      dayKey: controller.dayKey.value,
+                      isToday: !controller.canGoNext,
+                    ),
               statusMuted: state == OnYourFeetPageState.failed,
             ),
             MetricSwitcher(
@@ -101,6 +106,7 @@ class OnYourFeetView extends GetView<OnYourFeetController> {
       caption: OnYourFeetCopy.caption,
       dayHeader: '',
       trailing: _dateNav(),
+      entity: controller.dayKey.value,
       value: onFeet == null ? null : OnYourFeetCopy.duration(onFeet),
       unit: OnYourFeetCopy.unit,
     );

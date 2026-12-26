@@ -7,6 +7,7 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/core/theme/td_theme.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/utils/hr_zones.dart';
 import 'package:heliolytics/data/models/hr_zones.dart';
 import 'package:heliolytics/modules/settings_hub/views/settings_hub_copy.dart';
@@ -42,7 +43,7 @@ void main() {
     await _pump(tester, SettingsHubFixture.list());
 
     expect(find.text(SettingsHubCopy.allSet), findsOneWidget);
-    expect(find.text('Five areas, all in sync'), findsOneWidget);
+    expect(find.text(SettingsHubCopy.subAllSet), findsOneWidget);
     expect(find.text(SettingsHubCopy.heartRateZones), findsOneWidget);
     expect(find.text('Max 185 \u00b7 manual'), findsOneWidget);
     expect(find.text(SettingsHubCopy.dataDump), findsOneWidget);
@@ -105,6 +106,27 @@ void main() {
     expect(find.text(SettingsHubCopy.preferences), findsOneWidget);
     expect(find.text(SettingsHubCopy.about), findsOneWidget);
     expect(find.text(SettingsHubCopy.noteLoading), findsOneWidget);
+    for (final row in tester.widgetList<TdAreaRow>(find.byType(TdAreaRow))) {
+      expect(row.onTap, isNotNull, reason: row.label);
+      expect(
+        row.loading,
+        row.label == SettingsHubCopy.preferences ||
+            row.label == SettingsHubCopy.heartRateZones,
+        reason: row.label,
+      );
+    }
+  });
+
+  testWidgets('zones that did not load are not shown as absent', (
+    tester,
+  ) async {
+    final fixture = SettingsHubFixture.list();
+    when(
+      () => fixture.hrZones.resolve(),
+    ).thenAnswer((_) async => throw Exception('down'));
+    await _pump(tester, fixture);
+
+    expect(find.text(SettingsHubCopy.notLoaded), findsOneWidget);
   });
 
   testWidgets('a pending fix draws the warning word and note', (tester) async {

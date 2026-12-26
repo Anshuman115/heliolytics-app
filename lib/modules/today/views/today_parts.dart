@@ -1,5 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -9,7 +11,11 @@ import 'package:heliolytics/core/utils/formatters.dart';
 import 'package:heliolytics/core/utils/sport_display.dart';
 import 'package:heliolytics/core/utils/stress_zones.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
+import 'package:heliolytics/core/widgets/dot_grid.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
+import 'package:heliolytics/core/widgets/text_width.dart';
+import 'package:heliolytics/core/widgets/stress_zone_parts.dart';
+import 'package:heliolytics/core/widgets/zone_color.dart';
 import 'package:heliolytics/data/models/activity_metric.dart';
 import 'package:heliolytics/data/models/sleep_day.dart';
 import 'package:heliolytics/data/models/sport.dart';
@@ -168,6 +174,115 @@ class TodayCaption extends StatelessWidget {
   );
 }
 
+/// One line of a card with its parts at the two ends, at least [minHeight]
+/// tall. A part that no longer fits, as at a larger text size, moves under the
+/// one before it.
+class TodayHead extends StatelessWidget {
+  const TodayHead({super.key, required this.minHeight, required this.children});
+
+  final double minHeight;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: BoxConstraints(minHeight: minHeight),
+    child: Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      runAlignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: TdSize.sp8,
+      runSpacing: TdSize.sp2,
+      children: children,
+    ),
+  );
+}
+
+/// What one tile of [TodaySignalTiles] draws.
+typedef TodaySignalTile = ({String label, String? value, SignalTone tone});
+
+/// A row of equal metric tiles, over more rows when a label or a value does
+/// not fit its tile.
+class TodaySignalTiles extends StatelessWidget {
+  const TodaySignalTiles({
+    super.key,
+    required this.tiles,
+    this.roomy = false,
+    this.faded = false,
+  });
+
+  final List<TodaySignalTile> tiles;
+  final bool roomy;
+  final bool faded;
+
+  static const double _gap = TdSize.sp6;
+
+  @override
+  Widget build(BuildContext context) {
+    // The compact tile keeps one 16 px line for its value, so enlarged text
+    // takes the regular one, which grows.
+    final large = tdLargeText(context);
+    final size = large ? SignalSize.regular : SignalSize.compact;
+    final label = todaySans(
+      size: large ? TdSize.fsCaption : TdSize.fsTiny,
+      color: context.td.mut,
+    );
+    final value = todaySans(
+      size: large ? TdSize.fsValue : TdSize.fsBodyLg,
+      weight: TdWeight.fwBold,
+      color: context.td.ink,
+    );
+    final padding = large ? TdSize.sp10 + TdSize.sp1 : TdSize.sp8 + TdSize.sp7;
+    var widest = 0.0;
+    for (final tile in tiles) {
+      widest = [
+        widest,
+        textWidth(context, tile.label, label),
+        textWidth(context, tile.value ?? TodayCopy.dash, value),
+      ].reduce(math.max);
+    }
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        bool fits(int columns) =>
+            widest + padding <=
+            (constraints.maxWidth - _gap * (columns - 1)) / columns;
+        final columns = [
+          tiles.length,
+          if (tiles.length > 3) 3,
+          if (tiles.length > 2) 2,
+        ].firstWhere(fits, orElse: () => 1);
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: _gap,
+          children: [
+            for (var start = 0; start < tiles.length; start += columns)
+              Row(
+                spacing: _gap,
+                children: [
+                  for (var index = start; index < start + columns; index++)
+                    Expanded(
+                      child: index >= tiles.length
+                          ? const SizedBox.shrink()
+                          : MergeSemantics(
+                              child: TdSignal(
+                                size: size,
+                                roomy: roomy,
+                                label: tiles[index].label,
+                                value: tiles[index].value,
+                                tone: tiles[index].tone,
+                                faded: faded,
+                                outlineColor: context.td.dl,
+                              ),
+                            ),
+                    ),
+                ],
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
 /// A small dark action chip: `ink` fill, `bg` label, `fs-xs` bold.
 class TodayInkChip extends StatelessWidget {
   const TodayInkChip({
@@ -220,22 +335,12 @@ class TodayEmptyDots extends StatelessWidget {
   const TodayEmptyDots({super.key});
 
   @override
-  Widget build(BuildContext context) => Column(
-    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-    children: [
-      for (var row = 0; row < 3; row++)
-        Row(
-          spacing: TdSize.sp8,
-          children: [
-            for (var column = 0; column < 10; column++)
-              const TdDot(kind: DotKind.empty),
-          ],
-        ),
-    ],
-  );
+  Widget build(BuildContext context) =>
+      DotGrid(dot: (_) => const TdDot(kind: DotKind.empty));
 }
 
 /// The stage blocks of a night, in OpenPencil's light, rem, deep, awake order.
+/// A stage the night did not have draws nothing.
 class TodayStageStrip extends StatelessWidget {
   const TodayStageStrip({super.key, required this.session, this.small = false});
 
@@ -260,16 +365,17 @@ class TodayStageStrip extends StatelessWidget {
         spacing: TdSize.sp2,
         children: [
           for (final (mins, color, height) in stages)
-            Expanded(
-              flex: mins <= 0 ? 1 : mins,
-              child: Container(
-                height: height,
-                decoration: BoxDecoration(
-                  color: color,
-                  borderRadius: BorderRadius.circular(TdSize.rHair),
+            if (mins > 0)
+              Expanded(
+                flex: mins,
+                child: Container(
+                  height: height,
+                  decoration: BoxDecoration(
+                    color: color,
+                    borderRadius: BorderRadius.circular(TdSize.rHair),
+                  ),
                 ),
               ),
-            ),
         ],
       ),
     );
@@ -295,8 +401,11 @@ class TodayActivityRow extends StatelessWidget {
     final distance = family == SportFamily.distance
         ? activity.distanceM
         : null;
+    final lines = tdLargeText(context) ? 2 : 1;
     final row = ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: TdSize.sp24 + TdSize.sp1),
+      constraints: BoxConstraints(
+        minHeight: onTap == null ? TdSize.sp24 + TdSize.sp1 : TdTap.minSize,
+      ),
       child: Row(
         spacing: TdSize.sp8,
         children: [
@@ -316,7 +425,7 @@ class TodayActivityRow extends StatelessWidget {
               children: [
                 Text(
                   activity.title,
-                  maxLines: 1,
+                  maxLines: lines,
                   overflow: TextOverflow.ellipsis,
                   style: todaySans(
                     size: TdSize.fsSm,
@@ -328,7 +437,7 @@ class TodayActivityRow extends StatelessWidget {
                 Text(
                   '${formatChartTime(activity.startedAt)}'
                   '${distance == null ? '' : '${TodayCopy.separator}${TodayCopy.distance(distance)}'}',
-                  maxLines: 1,
+                  maxLines: lines,
                   overflow: TextOverflow.ellipsis,
                   style: todaySans(
                     size: TdSize.fsTiny,
@@ -369,8 +478,8 @@ class TodayEmptyActivities extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return SizedBox(
-      height: TdSize.sp40 + TdSize.sp10,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: TdSize.sp40 + TdSize.sp10),
       child: Row(
         spacing: TdSize.sp8,
         children: [
@@ -405,13 +514,54 @@ class TodayEmptyActivities extends StatelessWidget {
   }
 }
 
-/// The bar colour for an hourly stress value, shared by both stress cards.
-Color todayZoneBarColor(TdColors td, StressZone? zone) => switch (zone) {
-  StressZone.high => td.ac,
-  StressZone.medium => td.df,
-  StressZone.low => td.dl,
-  null => td.dl,
-};
+/// One bar of a stress strip in its zone's colour and outline. The latest
+/// reading's bar carries a dot, so its zone stays readable.
+class TodayStressBarMark extends StatelessWidget {
+  const TodayStressBarMark({
+    super.key,
+    required this.height,
+    required this.zone,
+    this.latest = false,
+  });
+
+  final double height;
+  final StressZone? zone;
+  final bool latest;
+
+  static const double _dot = TdSize.sp4;
+
+  /// The room a strip keeps over its tallest bar for the dot.
+  static const double dotRoom = _dot + TdSize.sp2;
+
+  @override
+  Widget build(BuildContext context) {
+    final td = context.td;
+    final outline = zone == null || height <= 0
+        ? null
+        : stressZoneOutline(td, zone!);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      spacing: TdSize.sp2,
+      children: [
+        if (latest)
+          Container(
+            width: _dot,
+            height: _dot,
+            decoration: BoxDecoration(color: td.acx, shape: BoxShape.circle),
+          ),
+        Container(
+          width: double.infinity,
+          height: height,
+          decoration: BoxDecoration(
+            color: zone == null ? td.dl : stressZoneColor(td, zone!.index),
+            borderRadius: BorderRadius.circular(TdSize.rHair),
+            border: outline == null ? null : Border.all(color: outline),
+          ),
+        ),
+      ],
+    );
+  }
+}
 
 /// The page with every card but Recovery hidden: the empty card and the way
 /// to show the cards again.

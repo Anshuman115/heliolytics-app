@@ -144,22 +144,25 @@ class _AuthKeyKeyBlockState extends State<AuthKeyKeyBlock> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp8,
         children: [
-          SizedBox(
-            height: empty || zepp ? TdSize.sp14 : _headHeight,
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: empty || zepp ? TdSize.sp14 : _headHeight,
+            ),
             child: Row(
               children: [
-                Text(
-                  AuthKeyCopy.caption,
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsCaption,
-                    fontWeight: TdWeight.fwMedium,
-                    letterSpacing: TdSize.lsCaps,
-                    color: context.td.mut,
-                    height: 14 / TdSize.fsCaption,
+                Expanded(
+                  child: Text(
+                    AuthKeyCopy.caption,
+                    style: TextStyle(
+                      fontFamily: TdFont.fontSans,
+                      fontSize: TdSize.fsCaption,
+                      fontWeight: TdWeight.fwMedium,
+                      letterSpacing: TdSize.lsCaps,
+                      color: context.td.mut,
+                      height: 14 / TdSize.fsCaption,
+                    ),
                   ),
                 ),
-                const Spacer(),
                 if (!empty && !zepp && editing) ...[
                   TdIconButton(
                     key: AuthKeyKeyBlock.clearKey,
@@ -327,15 +330,19 @@ class _AuthKeyKeyBlockState extends State<AuthKeyKeyBlock> {
           spacing: TdSize.sp2,
           children: [
             for (final line in controller.keyLines)
-              Text(
-                line,
-                style: TextStyle(
-                  fontFamily: TdFont.fontSans,
-                  fontSize: TdSize.fsH2,
-                  fontWeight: TdWeight.fwBold,
-                  letterSpacing: 1.6,
-                  height: _lineHeight / TdSize.fsH2,
-                  color: plain ? colors.ink : colors.mut,
+              // A group of eight stays on one line at any text size.
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  line,
+                  style: TextStyle(
+                    fontFamily: TdFont.fontSans,
+                    fontSize: TdSize.fsH2,
+                    fontWeight: TdWeight.fwBold,
+                    letterSpacing: 1.6,
+                    height: _lineHeight / TdSize.fsH2,
+                    color: plain ? colors.ink : colors.mut,
+                  ),
                 ),
               ),
           ],
@@ -359,8 +366,6 @@ class _AuthKeyKeyBlockState extends State<AuthKeyKeyBlock> {
               Expanded(
                 child: Text(
                   message,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontFamily: TdFont.fontSans,
                     fontSize: TdSize.fsSm,

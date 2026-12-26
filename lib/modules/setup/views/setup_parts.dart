@@ -246,39 +246,44 @@ class SetupStatusCard extends StatelessWidget {
         spacing: TdSize.sp8,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            spacing: TdSize.sp8,
             children: [
-              Row(
-                spacing: TdSize.sp8,
-                children: [
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: active ? colors.ac : colors.dim,
-                    ),
-                  ),
-                  Text(
-                    label,
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsBodyLg,
-                      fontWeight: TdWeight.fwMedium,
-                      height: 19 / TdSize.fsBodyLg,
-                      color: colors.ink,
-                    ),
-                  ),
-                ],
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: active ? colors.ac : colors.dim,
+                ),
               ),
-              Text(
-                value,
-                style: TextStyle(
-                  fontFamily: TdFont.fontSans,
-                  fontSize: TdSize.fsBody,
-                  fontWeight: TdWeight.fwBold,
-                  height: 18 / TdSize.fsBody,
-                  color: colors.ink,
+              // The value moves under the label when both do not fit.
+              Expanded(
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: TdSize.sp8,
+                  children: [
+                    Text(
+                      label,
+                      style: TextStyle(
+                        fontFamily: TdFont.fontSans,
+                        fontSize: TdSize.fsBodyLg,
+                        fontWeight: TdWeight.fwMedium,
+                        height: 19 / TdSize.fsBodyLg,
+                        color: colors.ink,
+                      ),
+                    ),
+                    Text(
+                      value,
+                      style: TextStyle(
+                        fontFamily: TdFont.fontSans,
+                        fontSize: TdSize.fsBody,
+                        fontWeight: TdWeight.fwBold,
+                        height: 18 / TdSize.fsBody,
+                        color: colors.ink,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -488,47 +493,55 @@ class SetupTiles extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return Row(
-      spacing: TdSize.sp8,
-      children: [
-        for (final tile in tiles)
-          Expanded(
-            child: Container(
-              height: 62,
-              decoration: BoxDecoration(
-                color: colors.well,
-                borderRadius: BorderRadius.circular(TdSize.rXl),
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                spacing: TdSize.sp1,
-                children: [
-                  Text(
-                    tile.value,
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsH3,
-                      fontWeight: TdWeight.fwBold,
-                      letterSpacing: -0.6,
-                      height: 28 / TdSize.fsH3,
-                      color: colors.ink,
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: TdSize.sp8,
+        children: [
+          for (final tile in tiles)
+            Expanded(
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 62),
+                padding: const EdgeInsets.all(TdSize.sp4),
+                decoration: BoxDecoration(
+                  color: colors.well,
+                  borderRadius: BorderRadius.circular(TdSize.rXl),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  spacing: TdSize.sp1,
+                  children: [
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        tile.value,
+                        style: TextStyle(
+                          fontFamily: TdFont.fontSans,
+                          fontSize: TdSize.fsH3,
+                          fontWeight: TdWeight.fwBold,
+                          letterSpacing: -0.6,
+                          height: 28 / TdSize.fsH3,
+                          color: colors.ink,
+                        ),
+                      ),
                     ),
-                  ),
-                  Text(
-                    tile.label,
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsXs,
-                      fontWeight: TdWeight.fwRegular,
-                      height: 13 / TdSize.fsXs,
-                      color: colors.mut,
+                    Text(
+                      tile.label,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontFamily: TdFont.fontSans,
+                        fontSize: TdSize.fsXs,
+                        fontWeight: TdWeight.fwRegular,
+                        height: 13 / TdSize.fsXs,
+                        color: colors.mut,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -580,14 +593,16 @@ class SetupAreasCard extends StatelessWidget {
               spacing: TdSize.sp6,
               children: [
                 Icon(row.icon, size: TdSize.sp16, color: colors.acx),
-                Text(
-                  row.label,
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsSm,
-                    fontWeight: TdWeight.fwRegular,
-                    height: 15 / TdSize.fsSm,
-                    color: colors.mut,
+                Expanded(
+                  child: Text(
+                    row.label,
+                    style: TextStyle(
+                      fontFamily: TdFont.fontSans,
+                      fontSize: TdSize.fsSm,
+                      fontWeight: TdWeight.fwRegular,
+                      height: 15 / TdSize.fsSm,
+                      color: colors.mut,
+                    ),
                   ),
                 ),
               ],

@@ -25,7 +25,7 @@ class DeletedSleepView extends GetView<DeleteSleepController> {
       final ready =
           state != DeleteSleepState.loading && state != DeleteSleepState.error;
       final last = controller.lastRestored.value;
-      // The sheets sit outside TdScreen's Scaffold: the Material gives their text the theme's style instead of the debug underline.
+      // The toast sits outside TdScreen's Scaffold: the Material gives its text the theme's style instead of the debug underline.
       final page = Material(
         type: MaterialType.transparency,
         child: Stack(
@@ -50,17 +50,14 @@ class DeletedSleepView extends GetView<DeleteSleepController> {
                 ],
               ),
             ),
-            if (state == DeleteSleepState.restoreConfirm) ...[
-              Positioned.fill(
-                child: ColoredBox(
-                  color: colors.ink.withValues(alpha: SleepSheet.scrimAlpha),
-                ),
-              ),
-              Align(
-                alignment: Alignment.bottomCenter,
-                child: RestoreSleepSheet(controller: controller),
-              ),
-            ],
+            TdModalLayer(
+              label: SleepEditCopy.restoreTitle,
+              onDismiss: null,
+              scrim: colors.ink.withValues(alpha: SleepSheet.scrimAlpha),
+              child: state == DeleteSleepState.restoreConfirm
+                  ? RestoreSleepSheet(controller: controller)
+                  : null,
+            ),
             if (state == DeleteSleepState.restored)
               Positioned(
                 left: TdSize.sp16,
@@ -97,48 +94,55 @@ class _Hero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(TdSize.sp4, TdSize.sp6, TdSize.sp4, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: TdSize.sp6,
-        children: [
-          Text(
-            '${controller.count}',
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsHero,
-              fontWeight: TdWeight.fwBold,
-              letterSpacing: -3,
-              height: 1,
-              color: colors.ink,
+    return MergeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          TdSize.sp4,
+          TdSize.sp6,
+          TdSize.sp4,
+          0,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: TdSize.sp6,
+          children: [
+            Text(
+              '${controller.count}',
+              style: TextStyle(
+                fontFamily: TdFont.fontSans,
+                fontSize: TdSize.fsHero,
+                fontWeight: TdWeight.fwBold,
+                letterSpacing: -3,
+                height: 1,
+                color: colors.ink,
+              ),
             ),
-          ),
-          SizedBox(
-            height: 27,
-            child: Row(
-              spacing: TdSize.sp8,
-              children: [
-                Text(
-                  empty
-                      ? SleepEditCopy.keptThenGone
-                      : SleepEditCopy.backWithinDays,
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsBody,
-                    fontWeight: TdWeight.fwMedium,
-                    height: 18 / TdSize.fsBody,
-                    color: colors.mut,
+            SizedBox(
+              height: 27,
+              child: Row(
+                spacing: TdSize.sp8,
+                children: [
+                  Text(
+                    empty
+                        ? SleepEditCopy.keptThenGone
+                        : SleepEditCopy.backWithinDays,
+                    style: TextStyle(
+                      fontFamily: TdFont.fontSans,
+                      fontSize: TdSize.fsBody,
+                      fontWeight: TdWeight.fwMedium,
+                      height: 18 / TdSize.fsBody,
+                      color: colors.mut,
+                    ),
                   ),
-                ),
-                TdPill(
-                  label: empty ? SleepEditCopy.none : SleepEditCopy.toRestore,
-                  tone: PillTone.well,
-                ),
-              ],
+                  TdPill(
+                    label: empty ? SleepEditCopy.none : SleepEditCopy.toRestore,
+                    tone: PillTone.well,
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -189,57 +193,59 @@ class _DeletedRow extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: TdSize.sp4,
-              children: [
-                Text(
-                  SleepEditCopy.rowDay(item.dayKey, item.nap),
-                  maxLines: 1,
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsBodyLg,
-                    fontWeight: TdWeight.fwSemibold,
-                    height: 19 / TdSize.fsBodyLg,
-                    color: colors.ink,
+            child: MergeSemantics(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: TdSize.sp4,
+                children: [
+                  Text(
+                    SleepEditCopy.rowDay(item.dayKey, item.nap),
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontFamily: TdFont.fontSans,
+                      fontSize: TdSize.fsBodyLg,
+                      fontWeight: TdWeight.fwSemibold,
+                      height: 19 / TdSize.fsBodyLg,
+                      color: colors.ink,
+                    ),
                   ),
-                ),
-                Text(
-                  SleepEditCopy.rowTimes(
-                    item.start,
-                    item.end,
-                    SleepEditCopy.duration(item.durationMin),
+                  Text(
+                    SleepEditCopy.rowTimes(
+                      item.start,
+                      item.end,
+                      SleepEditCopy.duration(item.durationMin),
+                    ),
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontFamily: TdFont.fontSans,
+                      fontSize: TdSize.fsSm,
+                      height: 15 / TdSize.fsSm,
+                      color: colors.mut,
+                    ),
                   ),
-                  maxLines: 1,
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsSm,
-                    height: 15 / TdSize.fsSm,
-                    color: colors.mut,
-                  ),
-                ),
-                SizedBox(
-                  height: 14,
-                  child: Row(
-                    spacing: TdSize.sp5,
-                    children: [
-                      for (final left in controller.restoreDots(item))
-                        _DayDot(left: left),
-                      Text(
-                        days == null
-                            ? SleepEditCopy.dash
-                            : SleepEditCopy.daysLeft(days),
-                        style: TextStyle(
-                          fontFamily: TdFont.fontSans,
-                          fontSize: TdSize.fsCaption,
-                          height: 14 / TdSize.fsCaption,
-                          color: colors.mut,
+                  SizedBox(
+                    height: 14,
+                    child: Row(
+                      spacing: TdSize.sp5,
+                      children: [
+                        for (final left in controller.restoreDots(item))
+                          _DayDot(left: left),
+                        Text(
+                          days == null
+                              ? SleepEditCopy.dash
+                              : SleepEditCopy.daysLeft(days),
+                          style: TextStyle(
+                            fontFamily: TdFont.fontSans,
+                            fontSize: TdSize.fsCaption,
+                            height: 14 / TdSize.fsCaption,
+                            color: colors.mut,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
           TdPill(

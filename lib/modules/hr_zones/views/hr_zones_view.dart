@@ -21,7 +21,6 @@ class HrZonesView extends GetView<HrZonesController> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.td;
     return Obx(() {
       final state = controller.pageState;
       final edgeZone = controller.editingZone.value;
@@ -58,38 +57,24 @@ class HrZonesView extends GetView<HrZonesController> {
                 ],
               ),
             ),
-            if (overlay)
-              Positioned.fill(
-                child: ExcludeSemantics(
-                  child: TdTap(
-                    onTap: closeOverlay,
-                    child: ColoredBox(
-                      color: colors.ink.withValues(alpha: hrZonesScrimAlpha),
-                    ),
-                  ),
-                ),
-              ),
-            if (edgeZone != null)
-              Align(
-                alignment: Alignment.bottomCenter,
-                child: SafeArea(
-                  top: false,
-                  child: HrZonesEdgeSheet(
-                    controller: controller,
-                    zone: edgeZone,
-                  ),
-                ),
-              ),
-            if (maxOpen)
-              Align(
-                alignment: Alignment.bottomCenter,
-                child: SafeArea(
-                  top: false,
-                  child: HrZonesMaxSheet(controller: controller),
-                ),
-              ),
-            if (resetOpen)
-              Center(child: HrZonesResetDialog(controller: controller)),
+            TdModalLayer(
+              label: edgeZone != null
+                  ? HrZonesCopy.moveItsEdges
+                  : maxOpen
+                  ? HrZonesCopy.maxSheetTitle
+                  : HrZonesCopy.resetTitle,
+              onDismiss: closeOverlay,
+              alignment: edgeZone != null || maxOpen
+                  ? Alignment.bottomCenter
+                  : Alignment.center,
+              child: edgeZone != null
+                  ? HrZonesEdgeSheet(controller: controller, zone: edgeZone)
+                  : maxOpen
+                  ? HrZonesMaxSheet(controller: controller)
+                  : resetOpen
+                  ? HrZonesResetDialog(controller: controller)
+                  : null,
+            ),
             if (controller.saved.value)
               Positioned(
                 left: TdSize.sp16,

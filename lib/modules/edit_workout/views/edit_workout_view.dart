@@ -7,8 +7,10 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/td_modal_layer.dart';
 import 'package:heliolytics/core/widgets/components/td_sheet_scope.dart';
 import 'package:heliolytics/data/models/edit_workout_request.dart';
+import 'package:heliolytics/modules/edit_workout/views/edit_workout_copy.dart';
 import 'package:heliolytics/modules/edit_workout/views/edit_workout_sheets.dart';
 import 'package:heliolytics/modules/edit_workout/controllers/edit_workout_controller.dart';
 
@@ -33,10 +35,6 @@ class EditWorkoutView extends GetView<EditWorkoutController> {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            if (!saved)
-              ColoredBox(
-                color: colors.ink.withValues(alpha: editWorkoutScrimAlpha),
-              ),
             if (saved)
               Positioned(
                 left: TdSize.sp16,
@@ -47,11 +45,22 @@ class EditWorkoutView extends GetView<EditWorkoutController> {
                     ? _toast()
                     : _ClosesAfter(onClose: controller.close, child: _toast()),
               )
-            else if (controller.mode == EditWorkoutMode.delete)
-              Center(child: EditWorkoutDeleteDialog(controller: controller))
             else
-              Align(
-                alignment: Alignment.bottomCenter,
+              TdRouteModal(
+                label: switch (controller.mode) {
+                  EditWorkoutMode.trim => EditWorkoutCopy.trimTitle,
+                  EditWorkoutMode.add => EditWorkoutCopy.addTitle,
+                  EditWorkoutMode.suggested => EditWorkoutCopy.suggestedTitle,
+                  EditWorkoutMode.delete =>
+                    controller.isLocalDiscard
+                        ? EditWorkoutCopy.discardTitle
+                        : EditWorkoutCopy.deleteTitle,
+                },
+                onDismiss: null,
+                alignment: controller.mode == EditWorkoutMode.delete
+                    ? Alignment.center
+                    : Alignment.bottomCenter,
+                scrim: colors.ink.withValues(alpha: editWorkoutScrimAlpha),
                 child: switch (controller.mode) {
                   EditWorkoutMode.trim => EditWorkoutTrimSheet(
                     controller: controller,
@@ -62,7 +71,9 @@ class EditWorkoutView extends GetView<EditWorkoutController> {
                   EditWorkoutMode.suggested => EditWorkoutSuggestedSheet(
                     controller: controller,
                   ),
-                  EditWorkoutMode.delete => const SizedBox.shrink(),
+                  EditWorkoutMode.delete => EditWorkoutDeleteDialog(
+                    controller: controller,
+                  ),
                 },
               ),
           ],

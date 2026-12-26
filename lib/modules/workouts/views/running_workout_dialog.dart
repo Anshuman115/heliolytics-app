@@ -24,6 +24,20 @@ class RunningWorkoutDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
+    final end = TdButton(
+      label: ReadyCopy.endIt,
+      kind: ButtonKind.secondary,
+      height: _buttonHeight,
+      radius: TdSize.rXl,
+      onPressed: () => Navigator.of(context).pop(RunningWorkoutChoice.end),
+    );
+    final open = TdButton(
+      label: ReadyCopy.goToWorkout,
+      icon: TdIcons.play,
+      height: _buttonHeight,
+      radius: TdSize.rXl,
+      onPressed: () => Navigator.of(context).pop(RunningWorkoutChoice.open),
+    );
     return Center(
       child: Material(
         type: MaterialType.transparency,
@@ -62,36 +76,14 @@ class RunningWorkoutDialog extends StatelessWidget {
                   color: td.mut,
                 ),
               ),
-              SizedBox(
-                height: _buttonHeight,
-                child: Row(
+              if (tdLargeText(context)) ...[
+                end,
+                open,
+              ] else
+                Row(
                   spacing: TdSize.sp8,
-                  children: [
-                    Expanded(
-                      child: TdButton(
-                        label: ReadyCopy.endIt,
-                        kind: ButtonKind.secondary,
-                        height: _buttonHeight,
-                        radius: TdSize.rXl,
-                        onPressed: () => Navigator.of(
-                          context,
-                        ).pop(RunningWorkoutChoice.end),
-                      ),
-                    ),
-                    Expanded(
-                      child: TdButton(
-                        label: ReadyCopy.goToWorkout,
-                        icon: TdIcons.play,
-                        height: _buttonHeight,
-                        radius: TdSize.rXl,
-                        onPressed: () => Navigator.of(
-                          context,
-                        ).pop(RunningWorkoutChoice.open),
-                      ),
-                    ),
-                  ],
+                  children: [Expanded(child: end), Expanded(child: open)],
                 ),
-              ),
             ],
           ),
         ),

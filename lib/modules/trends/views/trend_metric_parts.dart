@@ -9,8 +9,10 @@ import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/chart_bounds.dart';
 import 'package:heliolytics/core/widgets/td_big_number.dart';
+import 'package:heliolytics/core/widgets/text_width.dart';
 import 'package:heliolytics/core/widgets/components/td_card.dart';
 import 'package:heliolytics/core/widgets/components/td_dot.dart';
+import 'package:heliolytics/core/widgets/components/td_large_text.dart';
 import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/trend_bands.dart';
@@ -19,6 +21,95 @@ import 'package:heliolytics/data/models/trend_metric_summaries.dart';
 
 /// The x of 23:59 on a chart of the day's minutes.
 const double trendDayLastMinute = 1439;
+
+/// The ink chip that sets the latest value beside a period's average: a small
+/// caps [label] and the value.
+class TrendLatestChip extends StatelessWidget {
+  const TrendLatestChip({
+    super.key,
+    required this.value,
+    this.label = TrendsCopy.today,
+  });
+
+  final String value;
+
+  /// The day the value belongs to: TODAY, or the date on an older day.
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final td = context.td;
+    return Container(
+      constraints: const BoxConstraints(minHeight: TdSize.sp24 + TdSize.sp1),
+      padding: const EdgeInsets.symmetric(
+        vertical: TdSize.sp4,
+        horizontal: TdSize.sp9,
+      ),
+      decoration: BoxDecoration(
+        color: td.ink,
+        borderRadius: BorderRadius.circular(TdSize.rPill),
+      ),
+      child: MergeSemantics(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: TdSize.sp4,
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                fontFamily: TdFont.fontSans,
+                fontSize: TdSize.fsTiny,
+                fontWeight: TdWeight.fwRegular,
+                color: td.bg,
+                letterSpacing: 1,
+              ),
+            ),
+            Text(
+              value,
+              style: TextStyle(
+                fontFamily: TdFont.fontSans,
+                fontSize: TdSize.fsSm,
+                fontWeight: TdWeight.fwBold,
+                color: td.card,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The accent pill that carries a day's one-word verdict.
+class TrendStatusPill extends StatelessWidget {
+  const TrendStatusPill(this.word, {super.key});
+
+  final String word;
+
+  @override
+  Widget build(BuildContext context) {
+    final td = context.td;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        vertical: TdSize.sp6,
+        horizontal: TdSize.sp12,
+      ),
+      decoration: BoxDecoration(
+        color: td.ac,
+        borderRadius: BorderRadius.circular(TdSize.rPill),
+      ),
+      child: Text(
+        word,
+        style: TextStyle(
+          fontFamily: TdFont.fontSans,
+          fontSize: TdSize.fsSm,
+          fontWeight: TdWeight.fwBold,
+          color: td.onac,
+        ),
+      ),
+    );
+  }
+}
 
 /// The hero at the top of a metric frame: a caption, an optional Today chip,
 /// the display number and its fixed unit.
@@ -46,51 +137,15 @@ class TrendHero extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp2,
       children: [
-        SizedBox(
-          height: today == null ? TdSize.sp14 : TdSize.sp24 + TdSize.sp1,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              TrendCaption(caption),
-              if (today != null)
-                Container(
-                  height: TdSize.sp24 + TdSize.sp1,
-                  padding: const EdgeInsets.symmetric(
-                    vertical: TdSize.sp5,
-                    horizontal: TdSize.sp9,
-                  ),
-                  decoration: BoxDecoration(
-                    color: td.ink,
-                    borderRadius: BorderRadius.circular(TdSize.rPill),
-                  ),
-                  child: Row(
-                    spacing: TdSize.sp4,
-                    children: [
-                      Text(
-                        'TODAY',
-                        style: TextStyle(
-                          fontFamily: TdFont.fontSans,
-                          fontSize: TdSize.fsTiny,
-                          fontWeight: TdWeight.fwRegular,
-                          color: td.mut,
-                          letterSpacing: 1,
-                        ),
-                      ),
-                      Text(
-                        today,
-                        style: TextStyle(
-                          fontFamily: TdFont.fontSans,
-                          fontSize: TdSize.fsSm,
-                          fontWeight: TdWeight.fwBold,
-                          color: td.card,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-            ],
-          ),
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: TdSize.sp8,
+          runSpacing: TdSize.sp4,
+          children: [
+            TrendCaption(caption),
+            if (today != null) TrendLatestChip(value: today),
+          ],
         ),
         Row(
           crossAxisAlignment: CrossAxisAlignment.end,
@@ -133,8 +188,8 @@ class TrendHero extends StatelessWidget {
 /// unit, and a trailing widget at the top right.
 ///
 /// The Day frame trails a date and a band pill, the W, M and 6M frames trail
-/// the TODAY chip. The caption may take two lines, as the six-month Load frame
-/// draws it.
+/// the latest chip. The caption wraps beside it, and large text moves it under
+/// the number.
 class TrendCardHero extends StatelessWidget {
   const TrendCardHero({
     super.key,
@@ -142,20 +197,19 @@ class TrendCardHero extends StatelessWidget {
     required this.value,
     this.unit,
     this.trailing,
-    this.captionLines = 1,
   });
 
   final String caption;
   final String value;
   final String? unit;
   final Widget? trailing;
-  final int captionLines;
 
   @override
   Widget build(BuildContext context) {
     final td = context.td;
     final unitText = unit;
     final trailingWidget = trailing;
+    final below = tdLargeText(context);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: TdSize.sp8,
@@ -165,7 +219,7 @@ class TrendCardHero extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: TdSize.sp2,
             children: [
-              TrendCaption(caption, maxLines: captionLines),
+              TrendCaption(caption),
               SizedBox(
                 height: TdSize.sp64,
                 child: Row(
@@ -202,75 +256,122 @@ class TrendCardHero extends StatelessWidget {
                   ],
                 ),
               ),
+              if (below && trailingWidget != null) trailingWidget,
             ],
           ),
         ),
-        if (trailingWidget != null) trailingWidget,
+        if (!below && trailingWidget != null) trailingWidget,
       ],
     );
   }
 }
 
-/// One stat tile of a metric frame: a caption and a bold value.
+/// A row of stat tiles: a caption and a bold value each. The tiles take more
+/// rows when a value has no room in its share of the width.
 class TrendStats extends StatelessWidget {
-  const TrendStats({super.key, required this.tiles, this.large = false});
+  const TrendStats({
+    super.key,
+    required this.tiles,
+    this.large = false,
+    this.markers,
+  });
 
   final List<(String, String)> tiles;
+
+  /// A key dot before each label, in tile order.
+  final List<Widget>? markers;
+
+  static const double _markerRoom = TdSize.sp8 + TdSize.sp4;
 
   /// The taller tile the Day and M frames draw: 58 high with a value-size
   /// number instead of 50 high with a title-size number.
   final bool large;
 
+  static const double _gap = TdSize.sp8;
+  static const double _inset = TdSize.sp10;
+
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return Row(
-      spacing: TdSize.sp8,
-      children: [
-        for (final (label, value) in tiles)
-          Expanded(
-            child: Container(
-              height: large
-                  ? TdSize.sp40 + TdSize.sp18
-                  : TdSize.sp40 + TdSize.sp22,
-              padding: EdgeInsets.symmetric(
-                vertical: large ? TdSize.sp9 : TdSize.sp12,
-                horizontal: TdSize.sp10,
-              ),
-              decoration: BoxDecoration(
-                color: td.well,
-                borderRadius: BorderRadius.circular(TdSize.rTile),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: large ? TdSize.sp2 : TdSize.sp5,
+    final labelStyle = TextStyle(
+      fontFamily: TdFont.fontSans,
+      fontSize: large ? TdSize.fsCaption : TdSize.fsXs,
+      fontWeight: TdWeight.fwRegular,
+      color: td.mut,
+      letterSpacing: large ? 0 : 0.7,
+    );
+    final valueStyle = TextStyle(
+      fontFamily: TdFont.fontSans,
+      fontSize: large ? TdSize.fsValue : TdSize.fsTitleSm,
+      fontWeight: TdWeight.fwBold,
+      color: td.ink,
+    );
+    var widest = 0.0;
+    for (final (label, value) in tiles) {
+      widest = math.max(
+        widest,
+        math.max(
+          textWidth(context, label, labelStyle) +
+              (markers == null ? 0 : _markerRoom),
+          textWidth(context, value, valueStyle),
+        ),
+      );
+    }
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        var perRow = tiles.length;
+        while (perRow > 1 &&
+            (constraints.maxWidth - _gap * (perRow - 1)) / perRow <
+                widest + 2 * _inset) {
+          perRow = (perRow + 1) ~/ 2;
+        }
+        return Column(
+          spacing: _gap,
+          children: [
+            for (var start = 0; start < tiles.length; start += perRow)
+              Row(
+                spacing: _gap,
                 children: [
-                  Text(
-                    label,
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: large ? TdSize.fsCaption : TdSize.fsXs,
-                      fontWeight: TdWeight.fwRegular,
-                      color: td.mut,
-                      letterSpacing: large ? 0 : 0.7,
+                  for (final (index, (label, value))
+                      in tiles.indexed.skip(start).take(perRow))
+                    Expanded(
+                      child: Container(
+                        constraints: BoxConstraints(
+                          minHeight: large
+                              ? TdSize.sp40 + TdSize.sp18
+                              : TdSize.sp40 + TdSize.sp22,
+                        ),
+                        padding: EdgeInsets.symmetric(
+                          vertical: large ? TdSize.sp9 : TdSize.sp12,
+                          horizontal: _inset,
+                        ),
+                        decoration: BoxDecoration(
+                          color: td.well,
+                          borderRadius: BorderRadius.circular(TdSize.rTile),
+                        ),
+                        child: MergeSemantics(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: large ? TdSize.sp2 : TdSize.sp5,
+                            children: [
+                              Row(
+                                spacing: TdSize.sp4,
+                                children: [
+                                  ?markers?[index],
+                                  Text(label, maxLines: 1, style: labelStyle),
+                                ],
+                              ),
+                              Text(value, maxLines: 1, style: valueStyle),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                  Text(
-                    value,
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: large ? TdSize.fsValue : TdSize.fsTitleSm,
-                      fontWeight: TdWeight.fwBold,
-                      color: td.ink,
-                    ),
-                  ),
                 ],
               ),
-            ),
-          ),
-      ],
+          ],
+        );
+      },
     );
   }
 }
@@ -313,7 +414,7 @@ class TrendChartCard extends StatelessWidget {
   const TrendChartCard({
     super.key,
     required this.chart,
-    required this.chartHeight,
+    this.chartHeight,
     this.gap = TdSize.sp8,
     this.caption,
     this.ticks,
@@ -332,7 +433,9 @@ class TrendChartCard extends StatelessWidget {
   final VoidCallback? onNextPeriod;
 
   final Widget chart;
-  final double chartHeight;
+
+  /// The height of a bare chart. A plot that brings its own axis passes null.
+  final double? chartHeight;
   final double gap;
   final String? caption;
 
@@ -361,7 +464,10 @@ class TrendChartCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: gap,
         children: [
-          SizedBox(height: chartHeight, child: chart),
+          if (chartHeight == null)
+            chart
+          else
+            SizedBox(height: chartHeight, child: chart),
           if (ticks != null) ticks!,
           if (captionText != null)
             Text(
@@ -431,6 +537,7 @@ class TrendPeriodNav extends StatelessWidget {
         else
           TdTap(
             key: previousKey,
+            control: true,
             label: TrendsCopy.previousPeriod,
             onTap: onPrevious,
             child: Container(
@@ -451,7 +558,7 @@ class TrendPeriodNav extends StatelessWidget {
         Flexible(
           child: Text(
             label,
-            maxLines: 1,
+            textAlign: TextAlign.center,
             style: TextStyle(
               fontFamily: TdFont.fontSans,
               fontSize: TdSize.fsXs,
@@ -466,6 +573,7 @@ class TrendPeriodNav extends StatelessWidget {
         else
           TdTap(
             key: nextKey,
+            control: true,
             label: TrendsCopy.nextPeriod,
             onTap: onNext,
             child: Container(
@@ -490,10 +598,11 @@ class TrendPeriodNav extends StatelessWidget {
 
 /// A metric line with an optional usual band and the latest point marked.
 ///
-/// Points are in x order. A jump larger than one x step starts a new segment,
-/// so missing days and unmeasured minutes stay unconnected. The x domain spans
-/// every point, measured or not, so a range with empty buckets keeps each
-/// value at its own place on the axis.
+/// Points are in x order. A jump larger than one x step starts a new run, so
+/// missing days and unmeasured minutes stay unconnected, and a run of one is a
+/// dot. The x domain spans every point, measured or not, so a range with empty
+/// buckets keeps each value at its own place on the axis. The accent marks the
+/// last point only when it is measured, never an older reading.
 class TrendLineChart extends StatelessWidget {
   const TrendLineChart({
     super.key,
@@ -518,58 +627,53 @@ class TrendLineChart extends StatelessWidget {
   final double? minX;
   final double? maxX;
 
+  /// One day, bucket or minute, with room for the seconds of a minute sample.
+  static const double _maxStep = 1.5;
+
+  /// The runs of [points] a line may join.
+  static Iterable<(int, int)> runsOf(List<TrendChartPoint> points) => chartRuns(
+    points.length,
+    x: (index) => points[index].value == null ? null : points[index].x,
+    maxStep: _maxStep,
+  );
+
+  /// The y domain the chart draws, for labels set beside it. Null without a
+  /// measured point.
+  (double bottom, double top)? get yDomain {
+    final values = [for (final point in points) ?point.value];
+    if (values.isEmpty) return null;
+    if (minY != null && maxY != null) {
+      return chartLineBounds(
+        values,
+        bandLow: bandLow,
+        bandHigh: bandHigh,
+        minY: minY,
+        maxY: maxY,
+      );
+    }
+    var lowY = values.reduce(math.min);
+    var highY = values.reduce(math.max);
+    if (bandLow case final low?) lowY = math.min(lowY, low);
+    if (bandHigh case final high?) highY = math.max(highY, high);
+    final span = highY - lowY;
+    final pad = span == 0 ? (highY.abs() * 0.1 + 1) : span * 0.14;
+    return (lowY - pad, highY + pad);
+  }
+
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    final measured = [
-      for (final point in points)
-        if (point.value != null) point,
-    ];
-    if (measured.isEmpty) return const SizedBox.shrink();
+    final domain = yDomain;
+    if (domain == null) return const SizedBox.shrink();
 
-    final values = [for (final point in measured) point.value!];
+    final (bottom, top) = domain;
     final low = bandLow;
     final high = bandHigh;
-    var lowY = values.reduce((a, b) => a < b ? a : b);
-    var highY = values.reduce((a, b) => a > b ? a : b);
-    if (low != null && low < lowY) lowY = low;
-    if (high != null && high > highY) highY = high;
-    final span = highY - lowY;
-    final pad = span == 0 ? (highY.abs() * 0.1 + 1) : span * 0.14;
-    final (bottom, top) = minY == null || maxY == null
-        ? (lowY - pad, highY + pad)
-        : chartLineBounds(
-            values,
-            bandLow: low,
-            bandHigh: high,
-            minY: minY,
-            maxY: maxY,
-          );
     final left = minX ?? points.first.x;
     final right = maxX ?? points.last.x;
 
-    final segments = <List<TrendChartPoint>>[];
-    var current = <TrendChartPoint>[];
-    TrendChartPoint? previous;
-    for (final point in points) {
-      if (point.value == null) {
-        if (current.isNotEmpty) {
-          segments.add(current);
-          current = [];
-        }
-        previous = null;
-        continue;
-      }
-      if (previous != null && point.x - previous.x > 1.5) {
-        segments.add(current);
-        current = [];
-      }
-      current.add(point);
-      previous = point;
-    }
-    if (current.isNotEmpty) segments.add(current);
-
-    final last = measured.last;
+    final latest = points.last;
+    final runs = runsOf(points);
     return LineChart(
       LineChartData(
         minX: left,
@@ -587,16 +691,17 @@ class TrendLineChart extends StatelessWidget {
           ],
         ),
         lineBarsData: [
-          for (final segment in segments)
+          for (final (first, last) in runs)
             LineChartBarData(
               spots: [
-                for (final point in segment) FlSpot(point.x, point.value!),
+                for (var index = first; index <= last; index++)
+                  FlSpot(points[index].x, points[index].value!),
               ],
               isCurved: false,
               color: td.ink,
               barWidth: 2,
               dotData: FlDotData(
-                show: segment.length == 1,
+                show: first == last,
                 getDotPainter: (spot, percent, barData, index) =>
                     FlDotCirclePainter(
                       radius: 1.5,
@@ -606,22 +711,26 @@ class TrendLineChart extends StatelessWidget {
               ),
               belowBarData: BarAreaData(show: false),
             ),
-          LineChartBarData(
-            spots: [FlSpot(last.x, last.value!)],
-            color: Colors.transparent,
-            barWidth: 0,
-            dotData: FlDotData(
-              show: true,
-              getDotPainter: (spot, percent, barData, index) =>
-                  FlDotCirclePainter(radius: 4, color: td.ac, strokeWidth: 0),
+          if (latest.value case final value?)
+            LineChartBarData(
+              spots: [FlSpot(latest.x, value)],
+              color: Colors.transparent,
+              barWidth: 0,
+              dotData: FlDotData(
+                show: true,
+                getDotPainter: (spot, percent, barData, index) =>
+                    FlDotCirclePainter(radius: 4, color: td.ac, strokeWidth: 0),
+              ),
             ),
-          ),
         ],
       ),
     );
   }
 }
 
+/// One bar per day or bucket. A missing value leaves its place empty, and a
+/// measured zero is a short stub, so the two never look alike. Any other value
+/// stands taller than the stub, however small it is.
 class TrendBarChart extends StatelessWidget {
   const TrendBarChart({
     super.key,
@@ -629,9 +738,22 @@ class TrendBarChart extends StatelessWidget {
     required this.colors,
     required this.gap,
     this.maxY,
+    this.outlines,
+    this.latest,
   });
 
   final List<double?> values;
+
+  /// A thin outline per value for the colours too pale to stand alone.
+  final List<Color?>? outlines;
+
+  /// The bar that carries the latest reading, marked by a dot above it.
+  final int? latest;
+
+  static const double _latestDot = 9;
+
+  static const double _zeroStub = TdSize.sp4;
+  static const double _minBar = TdSize.sp6;
 
   /// One colour per value, in the same order.
   final List<Color> colors;
@@ -650,8 +772,10 @@ class TrendBarChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (values.isEmpty) return const SizedBox.shrink();
-    final drawn = [for (final value in values) value ?? 0.0];
-    final tallest = drawn.fold(0.0, (a, b) => b > a ? b : a);
+    var tallest = 0.0;
+    for (final value in values) {
+      if (value != null && value > tallest) tallest = value;
+    }
     final fixed = maxY;
     final domain = fixed != null
         ? math.max(fixed, tallest)
@@ -660,7 +784,13 @@ class TrendBarChart extends StatelessWidget {
       builder: (context, constraints) {
         final width =
             (constraints.maxWidth - gap * (values.length - 1)) / values.length;
-        return BarChart(
+        final pixel = domain / constraints.maxHeight;
+        double drawn(double value) => value == 0
+            ? _zeroStub * pixel
+            : math.max(value, _minBar * pixel);
+        final marked = latest;
+        final markedValue = marked == null ? null : values[marked];
+        final chart = BarChart(
           BarChartData(
             minY: 0,
             maxY: domain,
@@ -671,9 +801,18 @@ class TrendBarChart extends StatelessWidget {
                   x: index,
                   barRods: [
                     BarChartRodData(
-                      toY: drawn[index],
+                      toY: switch (values[index]) {
+                        null => 0,
+                        final value => drawn(value),
+                      },
                       width: width.clamp(0, double.infinity),
                       color: colors[index],
+                      borderSide: switch (outlines?[index]) {
+                        final outline? when values[index] != null => BorderSide(
+                          color: outline,
+                        ),
+                        _ => BorderSide.none,
+                      },
                       borderRadius: BorderRadius.circular(TdSize.rBarLg),
                     ),
                   ],
@@ -684,6 +823,26 @@ class TrendBarChart extends StatelessWidget {
             borderData: FlBorderData(show: false),
             barTouchData: BarTouchData(enabled: false),
           ),
+        );
+        if (marked == null || markedValue == null) return chart;
+        final top = constraints.maxHeight * (1 - drawn(markedValue) / domain);
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned.fill(child: chart),
+            Positioned(
+              left: marked * (width + gap) + (width - _latestDot) / 2,
+              top: math.max(0, top - _latestDot - TdSize.sp3),
+              child: Container(
+                width: _latestDot,
+                height: _latestDot,
+                decoration: BoxDecoration(
+                  color: context.td.acx,
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ),
+          ],
         );
       },
     );
@@ -706,9 +865,10 @@ List<Color> trendSixMonthBarColors(TdColors td, List<TrendBand?> dots) => [
     },
 ];
 
-/// The dot one band draws in a dots card; the last dot is always today.
+/// The dot one band draws in a dots card; the last day takes the accent once
+/// it has a value.
 DotKind trendDotKind(TrendBand? band, {required bool today}) {
-  if (today) return DotKind.today;
+  if (today && band != null) return DotKind.today;
   return switch (band) {
     TrendBand.good => DotKind.good,
     TrendBand.fair => DotKind.fair,
@@ -760,16 +920,14 @@ class TrendSkeletonBars extends StatelessWidget {
 
 /// A small caps label, as the frames draw above values and rows.
 class TrendCaption extends StatelessWidget {
-  const TrendCaption(this.text, {super.key, this.maxLines = 1});
+  const TrendCaption(this.text, {super.key});
 
   final String text;
-  final int maxLines;
 
   @override
   Widget build(BuildContext context) {
     return Text(
       text,
-      maxLines: maxLines,
       style: TextStyle(
         fontFamily: TdFont.fontSans,
         fontSize: TdSize.fsCaption,
@@ -780,8 +938,6 @@ class TrendCaption extends StatelessWidget {
     );
   }
 }
-
-/// The bar heights the no-minutes card draws.
 
 /// The bar heights the unavailable card draws.
 const List<double> trendUnavailableBars = [
@@ -812,8 +968,8 @@ const List<double> trendUnavailableBars = [
 /// The card that holds a metric's band dots.
 ///
 /// W and M draw one dot per day and 6M draws one dot per fifteen-day bucket.
-/// A null band is an empty ring, and the last dot is always today. The head
-/// pill counts the dots in [chipBand].
+/// A null band is an empty ring, and the last dot takes the accent when it has
+/// a band. The head pill counts the dots in [chipBand].
 class TrendDotsCard extends StatelessWidget {
   const TrendDotsCard({
     super.key,
@@ -840,8 +996,10 @@ class TrendDotsCard extends StatelessWidget {
   final int? perRow;
 
   /// The gap between dots. Defaults to four for twelve dots and eight
-  /// otherwise.
+  /// otherwise; a narrow card closes it.
   final double? rowGap;
+
+  static const double _dotSize = TdSize.sp20;
 
   @override
   Widget build(BuildContext context) {
@@ -858,9 +1016,11 @@ class TrendDotsCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp12,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.center,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: TdSize.sp8,
+            runSpacing: TdSize.sp6,
             children: [
               TrendCaption(title),
               Container(
@@ -884,28 +1044,36 @@ class TrendDotsCard extends StatelessWidget {
               ),
             ],
           ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: TdSize.sp8,
-            children: [
-              for (var start = 0; start < dots.length; start += perRowCount)
-                Row(
-                  spacing: gap,
-                  children: [
-                    for (
-                      var index = start;
-                      index < dots.length && index < start + perRowCount;
-                      index++
-                    )
-                      TdDot(
-                        kind: trendDotKind(
-                          dots[index],
-                          today: index == dots.length - 1,
-                        ),
-                      ),
-                  ],
-                ),
-            ],
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final room =
+                  (constraints.maxWidth - perRowCount * _dotSize) /
+                  math.max(1, perRowCount - 1);
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: TdSize.sp8,
+                children: [
+                  for (var start = 0; start < dots.length; start += perRowCount)
+                    Row(
+                      spacing: math.max(0, math.min(gap, room)),
+                      children: [
+                        for (
+                          var index = start;
+                          index < dots.length && index < start + perRowCount;
+                          index++
+                        )
+                          TdDot(
+                            size: _dotSize,
+                            kind: trendDotKind(
+                              dots[index],
+                              today: index == dots.length - 1,
+                            ),
+                          ),
+                      ],
+                    ),
+                ],
+              );
+            },
           ),
         ],
       ),
@@ -943,33 +1111,32 @@ class TrendRowsCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (captionText != null)
-            SizedBox(
-              height: TdSize.sp24,
-              child: Padding(
-                padding: const EdgeInsets.only(
-                  top: TdSize.sp8,
-                  bottom: TdSize.sp2,
-                ),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: TrendCaption(captionText),
-                ),
+            Padding(
+              padding: const EdgeInsets.only(
+                top: TdSize.sp8,
+                bottom: TdSize.sp2,
               ),
+              child: TrendCaption(captionText),
             ),
           for (final (index, (label, value)) in rows.indexed)
-            SizedBox(
-              height: TdSize.sp40 + TdSize.sp1,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  border: divided && index > 0
-                      ? Border(top: BorderSide(color: td.line))
-                      : null,
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: TdSize.sp11),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: CrossAxisAlignment.center,
+            Container(
+              constraints: const BoxConstraints(
+                minHeight: TdSize.sp40 + TdSize.sp1,
+              ),
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(vertical: TdSize.sp8),
+              decoration: BoxDecoration(
+                border: divided && index > 0
+                    ? Border(top: BorderSide(color: td.line))
+                    : null,
+              ),
+              child: MergeSemantics(
+                child: SizedBox(
+                  width: double.infinity,
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: TdSize.sp8,
                     children: [
                       Text(
                         label,
@@ -1001,108 +1168,104 @@ class TrendRowsCard extends StatelessWidget {
 }
 
 /// The hero card of the Day frames that draw the value and a status pill: Avg
-/// HR, Efficiency and the sleep rows.
+/// HR, Efficiency, Temp and Load.
 class TrendDayValueCard extends StatelessWidget {
   const TrendDayValueCard({
     super.key,
     required this.caption,
     required this.value,
-    required this.unit,
+    this.unit,
     this.statusWord,
   });
 
   final String caption;
   final String value;
-  final String unit;
+  final String? unit;
 
   /// The pill word, e.g. normal or good. No pill is drawn when null.
   final String? statusWord;
 
   @override
   Widget build(BuildContext context) {
-    final td = context.td;
     final word = statusWord;
     return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp16,
         horizontal: TdSize.sp20,
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: TdSize.sp8,
+      child: TrendCardHero(
+        caption: caption,
+        value: value,
+        unit: unit,
+        trailing: word == null ? null : TrendStatusPill(word),
+      ),
+    );
+  }
+}
+
+/// The card that sets a day's value against the 30-day average: the signed
+/// difference and what it means.
+class TrendMonthCompareCard extends StatelessWidget {
+  const TrendMonthCompareCard({
+    super.key,
+    required this.delta,
+    required this.unit,
+    required this.note,
+  });
+
+  final String delta;
+  final String unit;
+  final String? note;
+
+  @override
+  Widget build(BuildContext context) {
+    final td = context.td;
+    final noteText = note;
+    return TdCard(
+      padding: const EdgeInsets.symmetric(
+        vertical: TdSize.sp14,
+        horizontal: TdSize.sp20,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: TdSize.sp6,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: TdSize.sp2,
-              children: [
-                TrendCaption(caption),
-                SizedBox(
-                  height: TdSize.sp64,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    spacing: TdSize.sp6,
-                    children: [
-                      Flexible(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.bottomLeft,
-                          child: Text(
-                            value,
-                            maxLines: 1,
-                            style: TextStyle(
-                              fontFamily: TdFont.fontSans,
-                              fontSize: TdSize.fsDisplaySm,
-                              fontWeight: TdWeight.fwBold,
-                              color: td.ink,
-                              letterSpacing: -2.5,
-                              height: 1,
-                            ),
-                          ),
-                        ),
-                      ),
-                      Text(
-                        unit,
-                        style: TextStyle(
-                          fontFamily: TdFont.fontSans,
-                          fontSize: TdSize.fsValue,
-                          fontWeight: TdWeight.fwSemibold,
-                          color: td.mut,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Column(
+          const TrendCaption(TrendsCopy.vsMonth),
+          Row(
             crossAxisAlignment: CrossAxisAlignment.end,
-            spacing: TdSize.sp4,
+            spacing: TdSize.sp6,
             children: [
-              if (word != null)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    vertical: TdSize.sp6,
-                    horizontal: TdSize.sp12,
-                  ),
-                  decoration: BoxDecoration(
-                    color: td.ac,
-                    borderRadius: BorderRadius.circular(TdSize.rPill),
-                  ),
-                  child: Text(
-                    word,
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsSm,
-                      fontWeight: TdWeight.fwBold,
-                      color: td.onac,
-                    ),
-                  ),
+              Text(
+                delta,
+                style: TextStyle(
+                  fontFamily: TdFont.fontSans,
+                  fontSize: TdSize.fsNum30,
+                  fontWeight: TdWeight.fwBold,
+                  color: td.ink,
+                  height: 1,
                 ),
+              ),
+              Text(
+                unit,
+                style: TextStyle(
+                  fontFamily: TdFont.fontSans,
+                  fontSize: TdSize.fsLabel,
+                  fontWeight: TdWeight.fwRegular,
+                  color: td.mut,
+                ),
+              ),
             ],
           ),
+          if (noteText != null)
+            Text(
+              noteText,
+              style: TextStyle(
+                fontFamily: TdFont.fontSans,
+                fontSize: TdSize.fsSm,
+                fontWeight: TdWeight.fwRegular,
+                color: td.mut,
+              ),
+            ),
         ],
       ),
     );
@@ -1138,7 +1301,8 @@ class TrendNoRangeCard extends StatelessWidget {
         children: [
           TrendCaption(caption),
           Container(
-            height: 132,
+            constraints: const BoxConstraints(minHeight: 132),
+            padding: const EdgeInsets.all(TdSize.sp12),
             decoration: BoxDecoration(
               border: Border.all(color: td.dl, width: 2),
               borderRadius: BorderRadius.circular(TdSize.r22),

@@ -140,7 +140,7 @@ void main() {
         expect(
           StrapCopy.uploadWaitingLine(
             controller.kinds,
-            held: controller.uploadHeld,
+            offline: controller.uploadOffline,
           ),
           isNot(contains('No internet')),
         );

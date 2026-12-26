@@ -24,7 +24,7 @@ abstract final class NightCopy {
   static const String stress = 'SLEEP STRESS';
   static const String duringSleep = 'During sleep';
   static const String low = 'Low';
-  static const String med = 'Med';
+  static const String medium = 'Medium';
   static const String high = 'High';
 
   static const String vitals = 'Vitals';
@@ -40,7 +40,6 @@ abstract final class NightCopy {
   static const String showsAfterWake = 'Shows after you wake.';
   static const String noNightSleep = 'No night sleep recorded';
   static const String noRecord = 'No sleep recorded this night.';
-  static const String noTimeline = 'No stage timeline';
   static const String unavailable = 'Night unavailable';
   static const String couldNotLoad = "Couldn't load this night";
   static const String retry = 'Retry';
@@ -71,17 +70,37 @@ abstract final class NightCopy {
   static String efficiency(int? value) =>
       value == null ? dash : '$value$percent efficient';
 
-  static String timelineEnds(String time) => 'Timeline ends $time';
+  /// What a screen reader says for a figure the night does not have.
+  static const String notRecorded = 'Not recorded';
+
+  /// `In bed, 7h 46m`, a name and its figure read together.
+  static String spoken(String name, String value) => '$name, $value';
+
+  /// `Sleep score 86`, the big number read aloud.
+  static String scoreSpoken(int? score) =>
+      'Sleep score ${score ?? 'not available'}';
+
+  /// `Sleep cycle, 22:58 to 06:44`, the timeline read aloud.
+  static String cycleSpoken(String from, String to) =>
+      'Sleep cycle, $from to $to';
+
+  static const String stagesIncomplete = 'Stages incomplete';
+  static const String noStages = 'No stages recorded';
+
+  /// `Stages recorded until 04:50`, where a cut timeline stops.
+  static String stagesUntil(String time) => 'Stages recorded until $time';
 
   /// `16:59 – 20:11`, both in the clock the user chose.
   static String napTimes(String from, String to) => '$from \u2013 $to';
 
-  /// `Light 1h 20m · Deep 40m`, the stages the nap has; null when none.
-  static String? napStages({
+  /// `Light 1h 20m · Deep 40m`, the stages the nap has, with a word when they
+  /// were cut short or never came.
+  static String napStages({
     required int light,
     required int deep,
     required int rem,
     required int awake,
+    required bool cut,
   }) {
     final parts = [
       if (light > 0) 'Light ${duration(light)}',
@@ -89,7 +108,9 @@ abstract final class NightCopy {
       if (rem > 0) 'REM ${duration(rem)}',
       if (awake > 0) 'Awake ${duration(awake)}',
     ];
-    return parts.isEmpty ? null : parts.join(' \u00b7 ');
+    if (parts.isEmpty) return noStages;
+    if (cut) parts.add(stagesIncomplete);
+    return parts.join(' \u00b7 ');
   }
 
   static String count(int value) => value.toString();

@@ -8,6 +8,7 @@ import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/ist_time.dart';
 import 'package:heliolytics/core/utils/display_format.dart';
+import 'package:heliolytics/core/utils/formatters.dart';
 import 'package:heliolytics/data/models/floors_day.dart';
 import 'package:heliolytics/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/modules/health_metrics/controllers/metric_span.dart';
@@ -138,7 +139,7 @@ class FloorsController extends GetxController {
     final goal = this.goal;
     final total = this.total;
     if (goal == null || goal <= 0 || total == null) return null;
-    return (total * 100 / goal).round();
+    return displayGoalPercent(total, goal);
   }
 
   /// The IST hour the day's records run to, or null without one.

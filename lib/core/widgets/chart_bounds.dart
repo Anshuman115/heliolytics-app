@@ -59,3 +59,31 @@ const _padFraction = 0.08;
   return (bottom, top);
 }
 
+
+/// The inclusive first and last index of each run a chart line may join.
+///
+/// [x] gives the position of a sample, or null when it has no reading; it is
+/// called once per index on each iteration. A null ends a run and belongs to
+/// none. A step back, or one wider than [maxStep], starts a new run, so a gap
+/// stays blank. A run of one has equal indices and is drawn as a dot.
+Iterable<(int, int)> chartRuns(
+  int count, {
+  required double? Function(int index) x,
+  required double maxStep,
+}) sync* {
+  var first = 0;
+  double? previous;
+  for (var index = 0; index < count; index++) {
+    final current = x(index);
+    if (previous != null &&
+        (current == null ||
+            current < previous ||
+            current - previous > maxStep)) {
+      yield (first, index - 1);
+      previous = null;
+    }
+    if (previous == null) first = index;
+    previous = current;
+  }
+  if (previous != null) yield (first, count - 1);
+}

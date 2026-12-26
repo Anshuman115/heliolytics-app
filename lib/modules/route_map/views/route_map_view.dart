@@ -84,8 +84,13 @@ class RouteMapView extends GetView<RouteMapController> {
                 ],
               ),
             ),
-            if (state == RouteMapState.gpxSheet)
-              RouteMapGpxSheet(controller: controller),
+            TdModalLayer(
+              label: RouteMapCopy.sheetTitle,
+              onDismiss: controller.closeExport,
+              child: state == RouteMapState.gpxSheet
+                  ? RouteMapGpxSheet(controller: controller)
+                  : null,
+            ),
             if (state == RouteMapState.exportFailed)
               Positioned(
                 left: TdSize.sp16,

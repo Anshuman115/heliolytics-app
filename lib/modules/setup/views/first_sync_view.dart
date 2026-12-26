@@ -54,17 +54,21 @@ class FirstSyncView extends GetView<FirstSyncController> {
                   icon: TdIcons.download,
                   onPressed: () => unawaited(controller.start()),
                 ),
-          footer: starting
-              ? TdPill(
-                  label: 'Sync details',
-                  tone: PillTone.well,
-                  onTap: () => unawaited(Get.toNamed<void>(Routes.syncKinds)),
-                )
-              : TdPill(
-                  label: 'Save a data dump first',
-                  tone: PillTone.well,
-                  onTap: controller.openDataDump,
-                ),
+          footer: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: starting
+                ? TdPill(
+                    label: 'Sync details',
+                    tone: PillTone.well,
+                    onTap: () =>
+                        unawaited(Get.toNamed<void>(Routes.syncKinds)),
+                  )
+                : TdPill(
+                    label: 'Save a data dump first',
+                    tone: PillTone.well,
+                    onTap: controller.openDataDump,
+                  ),
+          ),
         ),
       );
     });

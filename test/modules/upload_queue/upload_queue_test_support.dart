@@ -6,6 +6,8 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
+import 'package:heliolytics/data/services/api/server_connection.dart';
+import 'package:heliolytics/data/services/storage/settings_store.dart';
 import 'package:heliolytics/data/services/storage/upload_preferences_storage.dart';
 import 'package:heliolytics/data/services/sync/pending_upload.dart';
 import 'package:heliolytics/data/services/sync/sync_kinds.dart';
@@ -15,6 +17,7 @@ import 'package:heliolytics/data/services/sync/upload_network_gate.dart';
 import 'package:heliolytics/modules/upload_queue/controllers/upload_queue_controller.dart';
 
 import '../../support/memory_settings.dart';
+import '../../support/test_server.dart';
 
 mixin _ServiceLifecycle {
   final onStart = InternalFinalCallback<void>(callback: () {});
@@ -119,7 +122,9 @@ class UploadQueueFixture {
     bool wifiOnly = true,
     bool uploadAfterSync = true,
     ConnectivityResult connection = ConnectivityResult.wifi,
+    SettingsStore? store,
   }) : connectionNow = connection,
+       preferences = UploadPreferencesStorage(store ?? testSettings),
        summaryRx = Rx<PendingUploadSummary>(summary),
        runRx = Rx<SyncRunSnapshot>(run) {
     when(() => sync.pendingSummary).thenReturn(summaryRx);
@@ -146,9 +151,10 @@ class UploadQueueFixture {
 
   final MockSyncOrchestrator sync = MockSyncOrchestrator();
   final ConnectivityState connectivity = ConnectivityState();
-  final UploadPreferencesStorage preferences = UploadPreferencesStorage(
-    testSettings,
-  );
+  final UploadPreferencesStorage preferences;
+
+  /// The server the phone is signed in to; expire its token to sign out.
+  final ServerConnection server = testServer();
   final StreamController<List<ConnectivityResult>> connectionChanges =
       StreamController<List<ConnectivityResult>>.broadcast();
   late final UploadNetworkGate network = UploadNetworkGate(
@@ -187,6 +193,7 @@ class UploadQueueFixture {
       connectivity: connectivity,
       preferences: preferences,
       network: network,
+      server: server,
     );
     Get.put(controller);
     return controller;

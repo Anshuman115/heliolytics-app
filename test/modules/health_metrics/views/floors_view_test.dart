@@ -59,7 +59,7 @@ void main() {
       expect(find.text('Close'), findsOneWidget);
       expect(find.text('Low'), findsOneWidget);
       expect(find.text('LAST 30 DAYS'), findsOneWidget);
-      expect(find.text('30 days'), findsOneWidget);
+      expect(find.text('30 Nov'), findsOneWidget);
     });
 
     testWidgets('${mode.name}: a recorded day with no floors is a flat day', (
@@ -81,11 +81,11 @@ void main() {
       await _pump(tester, FloorsFixture.neverCounted(), mode: mode);
 
       expect(find.text('FLOORS'), findsOneWidget);
-      expect(find.text('No floors counted yet'), findsOneWidget);
+      expect(find.text('No floors counted'), findsOneWidget);
       expect(find.text('12'), findsNothing);
       expect(find.text('Ahead'), findsNothing);
       expect(find.text('BY THE HOUR'), findsNothing);
-      expect(find.text('30 days'), findsOneWidget);
+      expect(find.text('30 Nov'), findsOneWidget);
     });
 
     testWidgets('${mode.name}: a pending request draws the skeletons', (
@@ -115,6 +115,34 @@ void main() {
       expect(find.text('cloud is quiet'), findsOneWidget);
     });
   }
+
+  testWidgets('the hourly bars are read as one sentence', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await _pump(tester, FloorsFixture.loaded());
+
+    expect(
+      find.bySemanticsLabel(
+        RegExp(r'^floors by the hour, 00:00 to \d\d:\d\d\. Low 0, high \d+ floors$'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.bySemanticsLabel('06'), findsNothing);
+    semantics.dispose();
+  });
+
+  testWidgets('the head names the tile on screen, in the words Trends uses', (
+    tester,
+  ) async {
+    await _pump(tester, FloorsFixture.loaded());
+
+    await tester.tap(find.text('W'));
+    await tester.pumpAndSettle();
+    expect(find.text('7 days'), findsOneWidget);
+
+    await tester.tap(find.text('M'));
+    await tester.pumpAndSettle();
+    expect(find.text('30 days'), findsOneWidget);
+  });
 
   test('the strip maps a band and the selected day to its dot shape', () {
     final dots = floorsDayDots(const [

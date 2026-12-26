@@ -1,10 +1,14 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
+import 'package:heliolytics/core/theme/td_motion.dart';
+
 /// The app's tap: it dims [child] while pressed, and with a [TdTapScope]
 /// above it a small target also takes taps that just miss it.
 ///
-/// A null [onTap] draws [child] alone, with no press and no button role.
+/// A null [onTap] draws [child] alone, with no press and no button role,
+/// unless [selected] says the child is a choice, or [control] says it is a
+/// button that cannot act now.
 /// Use a plain [GestureDetector] for a scrim: a whole-screen dim is no press.
 class TdTap extends StatefulWidget {
   const TdTap({
@@ -13,11 +17,15 @@ class TdTap extends StatefulWidget {
     required this.child,
     this.label,
     this.selected,
+    this.control = false,
     this.behavior = HitTestBehavior.opaque,
   });
 
-  /// The smallest side a finger can hit reliably.
+  /// The smallest side a target is drawn at where its page has the room.
   static const double minSize = 44;
+
+  /// The smallest side a finger can hit, however small the target is drawn.
+  static const double minReach = 48;
 
   final VoidCallback? onTap;
 
@@ -26,6 +34,10 @@ class TdTap extends StatefulWidget {
 
   /// Whether this choice is the chosen one; null for a target that is no choice.
   final bool? selected;
+
+  /// Whether [child] is a button even with no [onTap]: a screen reader then
+  /// calls it disabled instead of reading plain content.
+  final bool control;
 
   final HitTestBehavior behavior;
   final Widget child;
@@ -36,6 +48,9 @@ class TdTap extends StatefulWidget {
 
 class _TdTapState extends State<TdTap> with SingleTickerProviderStateMixin {
   static const double _pressedOpacity = 0.55;
+
+  Duration _dimTime = Duration.zero;
+  Duration _restTime = Duration.zero;
 
   AnimationController? _press;
   Animation<double> _opacity = kAlwaysCompleteAnimation;
@@ -51,8 +66,8 @@ class _TdTapState extends State<TdTap> with SingleTickerProviderStateMixin {
     final created =
         AnimationController(
           vsync: this,
-          duration: const Duration(milliseconds: 60),
-          reverseDuration: const Duration(milliseconds: 180),
+          duration: _dimTime,
+          reverseDuration: _restTime,
         )..addStatusListener((status) {
           if (status == AnimationStatus.completed && !_held) _press?.reverse();
         });
@@ -77,6 +92,16 @@ class _TdTapState extends State<TdTap> with SingleTickerProviderStateMixin {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _dimTime = tdMotion(context, const Duration(milliseconds: 60));
+    _restTime = tdMotion(context, const Duration(milliseconds: 180));
+    _press
+      ?..duration = _dimTime
+      ..reverseDuration = _restTime;
+  }
+
+  @override
   void dispose() {
     _press?.dispose();
     super.dispose();
@@ -93,10 +118,13 @@ class _TdTapState extends State<TdTap> with SingleTickerProviderStateMixin {
     return _TapArea(
       enabled: onTap != null,
       child: Semantics(
-        // A choice with no tap still needs its own node to carry its state.
-        container: widget.selected != null,
+        // A choice or a disabled button has no tap to give it its own node.
+        container: widget.selected != null || (widget.control && onTap == null),
         selected: widget.selected,
-        button: onTap != null ? true : null,
+        button: onTap != null || widget.control || widget.selected != null
+            ? true
+            : null,
+        enabled: widget.control ? onTap != null : null,
         label: widget.label,
         child: Listener(
           onPointerDown: onTap == null
@@ -129,7 +157,7 @@ class _InnerPress extends InheritedWidget {
 
 /// Gives every small [TdTap] below it a finger-sized target without changing
 /// the layout: a touch that lands on no target goes to the nearest visible one
-/// whose centred [TdTap.minSize] square holds it. Sits once, at the app root.
+/// whose centred [TdTap.minReach] square holds it. Sits once, at the app root.
 class TdTapScope extends SingleChildRenderObjectWidget {
   const TdTapScope({super.key, required super.child});
 
@@ -148,8 +176,8 @@ class _RenderTapScope extends RenderProxyBox {
     for (final area in _RenderTapArea._attached) {
       if (!area.enabled || area.owner != owner || !area.hasSize) continue;
       if (area.size.isEmpty) continue;
-      if (area.size.width >= TdTap.minSize &&
-          area.size.height >= TdTap.minSize) {
+      if (area.size.width >= TdTap.minReach &&
+          area.size.height >= TdTap.minReach) {
         continue;
       }
       final box = MatrixUtils.transformRect(
@@ -158,8 +186,8 @@ class _RenderTapScope extends RenderProxyBox {
       );
       final reach = Rect.fromCenter(
         center: box.center,
-        width: box.width < TdTap.minSize ? TdTap.minSize : box.width,
-        height: box.height < TdTap.minSize ? TdTap.minSize : box.height,
+        width: box.width < TdTap.minReach ? TdTap.minReach : box.width,
+        height: box.height < TdTap.minReach ? TdTap.minReach : box.height,
       );
       if (!reach.contains(position)) continue;
       final miss = Offset(

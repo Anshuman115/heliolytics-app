@@ -94,6 +94,31 @@ void main() {
     expect(tester.hasRunningAnimations, isFalse);
   });
 
+  testWidgets('only a strap can be picked, and the others say so', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final controller = start().stagedFindStrap();
+    controller.devices.assignAll(_devices);
+    controller.state.value = FindStrapState.results;
+    await _pump(tester, controller);
+
+    expect(
+      tester.getSemantics(find.text('Helio Strap ..A3F2')),
+      isSemantics(isButton: true, isEnabled: true, hasTapAction: true),
+    );
+    expect(
+      tester.getSemantics(find.text('Mi Band 7')),
+      isSemantics(
+        isButton: true,
+        hasEnabledState: true,
+        isEnabled: false,
+        hasTapAction: false,
+      ),
+    );
+    semantics.dispose();
+  });
+
   testWidgets('none found: the rings stay still', (tester) async {
     final services = start();
     final controller = services.stagedFindStrap();

@@ -184,6 +184,24 @@ void main() {
     expect(controller.vitalReadingCount, 5);
   });
 
+  test('the vitals add up by the Today rule', () async {
+    for (final (fixture, summary) in [
+      (BodyFixture()..latest(), BodyVitalsSummary.inRange),
+      (BodyFixture()..outOfRange(), BodyVitalsSummary.off),
+      (BodyFixture()..spo2Missing(), BodyVitalsSummary.missing),
+      (BodyFixture()..baseline(), BodyVitalsSummary.baseline),
+    ]) {
+      final controller = fixture.put();
+      await pumpEventQueue();
+      expect(controller.vitalsSummary, summary);
+      final oxygen = controller.vitals.firstWhere(
+        (vital) => vital.vital == BodyVital.spo2,
+      );
+      expect(oxygen.status, isNot(BodyVitalStatus.within));
+      resetGetx();
+    }
+  });
+
   test('spot readings are their own state', () async {
     final controller = (BodyFixture()..spotReadings()).put();
     await pumpEventQueue();

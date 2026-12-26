@@ -418,6 +418,23 @@ class EditWorkoutController extends GetxController {
   /// start handle.
   void setEnd(DateTime next) => _placeEnd(next.toUtc());
 
+  /// Where [handle] lands when it moves by [step]; null when it cannot move
+  /// that way.
+  DateTime? nudged(EditWorkoutHandle handle, Duration step) {
+    final isStart = handle == EditWorkoutHandle.start;
+    final at = isStart ? start.value : end.value;
+    if (at == null) return null;
+    final next = isStart ? _startFor(at.add(step)) : _endFor(at.add(step));
+    return next == at ? null : next;
+  }
+
+  /// Moves [handle] by [step], under the same limits as a drag.
+  void nudge(EditWorkoutHandle handle, Duration step) {
+    final next = nudged(handle, step);
+    if (next == null) return;
+    (handle == EditWorkoutHandle.start ? start : end).value = next;
+  }
+
   /// Saves a trim with PATCH, or an added workout with POST.
   Future<bool> save() async {
     if (mode != EditWorkoutMode.trim && mode != EditWorkoutMode.add) {
@@ -656,31 +673,39 @@ class EditWorkoutController extends GetxController {
   }
 
   void _placeStart(DateTime next) {
-    if (!editable) return;
-    final endAt = end.value;
-    final from = axisStart.value;
-    if (endAt == null || from == null) return;
-    final latest = endAt.subtract(_minimumSpan);
-    if (latest.isBefore(from)) return;
-    final value = next.isBefore(from)
-        ? from
-        : (next.isAfter(latest) ? latest : next);
-    start.value = value;
+    final value = _startFor(next);
+    if (value != null) start.value = value;
   }
 
   void _placeEnd(DateTime next) {
-    if (!editable) return;
+    final value = _endFor(next);
+    if (value != null) end.value = value;
+  }
+
+  /// Where the start may go for [next]; null when it may not move at all.
+  DateTime? _startFor(DateTime next) {
+    if (!editable) return null;
+    final endAt = end.value;
+    final from = axisStart.value;
+    if (endAt == null || from == null) return null;
+    final latest = endAt.subtract(_minimumSpan);
+    if (latest.isBefore(from)) return null;
+    return next.isBefore(from) ? from : (next.isAfter(latest) ? latest : next);
+  }
+
+  /// Where the end may go for [next]; null when it may not move at all.
+  DateTime? _endFor(DateTime next) {
+    if (!editable) return null;
     final startAt = start.value;
     var to = axisEnd.value;
-    if (startAt == null || to == null) return;
+    if (startAt == null || to == null) return null;
     // An added workout cannot end later than now.
     if (mode == EditWorkoutMode.add) to = _earlierOf(to, _latest);
     final earliest = startAt.add(_minimumSpan);
-    if (earliest.isAfter(to)) return;
-    final value = next.isBefore(earliest)
+    if (earliest.isAfter(to)) return null;
+    return next.isBefore(earliest)
         ? earliest
         : (next.isAfter(to) ? to : next);
-    end.value = value;
   }
 
   /// Now, to the whole minute: the latest an added workout may reach.

@@ -9,8 +9,10 @@ import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/theme/td_theme.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_nav.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/day_metric.dart';
+import 'package:heliolytics/data/models/steps.dart';
 import 'package:heliolytics/modules/health_metrics/controllers/steps_controller.dart';
 import 'package:heliolytics/modules/health_metrics/views/health_metrics_parts.dart';
 import 'package:heliolytics/modules/health_metrics/views/steps_view.dart';
@@ -54,7 +56,39 @@ Future<StepsController> _pump(
   return controller;
 }
 
+DateTime _laterDay() => healthIstOn('2026-12-05', 9, 0);
+
 void main() {
+  testWidgets('a past day has a usual count, not one by now', (tester) async {
+    await _pump(tester, StepsFixture.hourlyBars()..now = _laterDay);
+
+    expect(find.text('Usual 6,100'), findsOneWidget);
+    expect(find.textContaining('by now'), findsNothing);
+  });
+
+  testWidgets('an empty past day is not called today', (tester) async {
+    await _pump(tester, StepsFixture.noSteps()..now = _laterDay);
+
+    expect(find.text('STEPS'), findsOneWidget);
+    expect(find.textContaining('TODAY'), findsNothing);
+  });
+
+  testWidgets('just short of the goal counts the steps to go', (tester) async {
+    await _pump(tester, StepsFixture.hourlyBars(steps: 9970));
+
+    expect(find.text('30 steps to go'), findsOneWidget);
+    expect(find.textContaining('% of goal'), findsNothing);
+  });
+
+  testWidgets('past the goal keeps the share and says by how much', (
+    tester,
+  ) async {
+    await _pump(tester, StepsFixture.hourlyBars(steps: 13240));
+
+    expect(find.text('132% of goal'), findsOneWidget);
+    expect(find.text('3,240 steps above goal'), findsOneWidget);
+  });
+
   setUpAll(() async {
     await loadOpenPencilFonts();
     registerFallbackValue(NavTab.today);
@@ -79,7 +113,29 @@ void main() {
       expect(find.text('ahead of usual'), findsOneWidget);
       expect(find.text('Met'), findsOneWidget);
       expect(find.text('Close'), findsOneWidget);
-      expect(find.text('30 days'), findsOneWidget);
+      expect(find.text('Today'), findsWidgets);
+      expect(find.text('30 days'), findsNothing);
+    });
+
+    testWidgets('${mode.name}: without a usual count no chip judges the day', (
+      tester,
+    ) async {
+      final controller = await _pump(
+        tester,
+        StepsFixture.hourlyBars(),
+        mode: mode,
+      );
+      controller.steps.value = const StepsDay(
+        dayKey: healthDayKey,
+        hourly: [0, 0, 0, 0, 0, 0, 120],
+        goal: 10000,
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('BY THE HOUR'), findsOneWidget);
+      expect(find.text('Ahead'), findsNothing);
+      expect(find.text('Behind usual'), findsNothing);
+      expect(find.textContaining('Usual'), findsNothing);
     });
 
     testWidgets('${mode.name}: a met goal names the time', (tester) async {
@@ -168,6 +224,27 @@ void main() {
     expect(_barHeight(tester, 4), MetricRangeBarsCard.gapHeight);
     expect(find.text('BY THE HOUR'), findsNothing);
     expect(find.textContaining('\u2039'), findsNothing);
+  });
+
+  testWidgets('a new count of the same day fades; another period does not', (
+    tester,
+  ) async {
+    final controller = await _pump(tester, StepsFixture.hourlyBars());
+
+    controller.metric.value = const DayMetric(
+      dayKey: healthDayKey,
+      steps: 7600,
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 75));
+    expect(find.text('7,480'), findsOneWidget);
+    expect(find.text('7,600'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('7,480'), findsNothing);
+
+    await tester.tap(find.text('W'));
+    await tester.pump();
+    expect(find.text('7,600'), findsNothing);
   });
 
   testWidgets('M draws thirty days from the same totals', (tester) async {
@@ -295,6 +372,51 @@ void main() {
     await tester.pumpAndSettle();
     expect(controller.dayKey.value, todayDayKey());
     verifyNever(() => fixture.stepsService.fetchDay(any()));
+  });
+
+  testWidgets('the day arrows take a 44 dp finger under the period tiles', (
+    tester,
+  ) async {
+    final controller = StepsFixture.hourlyBars().put();
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 760);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TdTapScope(
+          child: themed(TdMode.light, TdDayState.on, const StepsView()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final nav = tester.getRect(find.byType(HealthMetricsDateNav));
+    final hits = <double>[];
+    for (var dy = -30.0; dy <= 30; dy++) {
+      final before = controller.dayKey.value;
+      await tester.tapAt(Offset(nav.left + 20, nav.center.dy + dy));
+      await tester.pumpAndSettle();
+      if (controller.dayKey.value != before) hits.add(dy);
+    }
+    expect(hits.last - hits.first, greaterThanOrEqualTo(44));
+  });
+
+  testWidgets('the day and its hours are read without glyphs or bare digits', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await _pump(tester, StepsFixture.hourlyBars());
+
+    expect(find.bySemanticsLabel('MON 30 NOV'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('[\u2039\u203A]')), findsNothing);
+    expect(
+      find.bySemanticsLabel(
+        'steps by the hour, 00:00 to 15:10. Low 0, high 6,000 steps',
+      ),
+      findsOneWidget,
+    );
+    expect(find.bySemanticsLabel('06'), findsNothing);
+    semantics.dispose();
   });
 
   testWidgets('the neighbour chips and arrows open Calories and Distance for '

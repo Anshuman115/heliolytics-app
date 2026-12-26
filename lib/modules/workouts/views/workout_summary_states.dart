@@ -16,31 +16,33 @@ class WorkoutSummaryLoading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: TdSize.sp8,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          spacing: TdSize.sp12,
-          children: [
-            TdSkeleton(width: 46, height: 46),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: TdSize.sp6,
-              children: [
-                TdSkeleton(width: 150, height: 14),
-                TdSkeleton(width: 110, height: 10),
-              ],
-            ),
-          ],
-        ),
-        _SkeletonCard(captionWidth: 64, barWidth: 140, barHeight: 52),
-        _SkeletonCard(captionWidth: 90, barWidth: 292, barHeight: 56),
-        _SkeletonCard(captionWidth: 76, barWidth: 292, barHeight: 70),
-        _SkeletonCard(captionWidth: 70, barWidth: 292, barHeight: 60),
-        _SkeletonCard(captionWidth: 80, barWidth: 292, barHeight: 90),
-      ],
+    return const TdLoading(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: TdSize.sp8,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            spacing: TdSize.sp12,
+            children: [
+              TdSkeleton(width: 46, height: 46),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: TdSize.sp6,
+                children: [
+                  TdSkeleton(width: 150, height: 14),
+                  TdSkeleton(width: 110, height: 10),
+                ],
+              ),
+            ],
+          ),
+          _SkeletonCard(captionWidth: 64, barWidth: 140, barHeight: 52),
+          _SkeletonCard(captionWidth: 90, barWidth: 292, barHeight: 56),
+          _SkeletonCard(captionWidth: 76, barWidth: 292, barHeight: 70),
+          _SkeletonCard(captionWidth: 70, barWidth: 292, barHeight: 60),
+          _SkeletonCard(captionWidth: 80, barWidth: 292, barHeight: 90),
+        ],
+      ),
     );
   }
 }

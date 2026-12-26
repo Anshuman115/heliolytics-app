@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/day_key.dart';
+import 'package:heliolytics/core/haptics/app_haptics.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/core/utils/formatters.dart';
 import 'package:heliolytics/core/utils/stress_zones.dart';
@@ -398,7 +399,7 @@ class TrendsController extends GetxController {
       infoSheet.value = false;
       if (requestedPeriod != period.value &&
           (requestedPeriod != TrendPeriod.year || resolved.hasYear)) {
-        await selectPeriod(requestedPeriod);
+        await _showPeriod(requestedPeriod);
         return;
       }
     }
@@ -754,6 +755,7 @@ class TrendsController extends GetxController {
 
   Future<void> selectMetric(TrendsMetric value) async {
     if (metric.value == value) return;
+    AppHaptics.selection();
     metric.value = value;
     yearTo.value = null;
     infoSheet.value = false;
@@ -766,6 +768,12 @@ class TrendsController extends GetxController {
   Future<void> selectPeriod(TrendPeriod value) async {
     if (period.value == value) return;
     if (value == TrendPeriod.year && !metric.value.hasYear) return;
+    AppHaptics.selection();
+    await _showPeriod(value);
+  }
+
+  /// The period change itself, which a link makes without a tap.
+  Future<void> _showPeriod(TrendPeriod value) async {
     period.value = value;
     yearTo.value = null;
     if (metric.value == TrendsMetric.hrv && measuresVisible.value) {
@@ -801,6 +809,7 @@ class TrendsController extends GetxController {
 
   Future<void> selectHrvMeasure(HrvMeasure value) async {
     if (hrvMeasure.value == value) return;
+    AppHaptics.selection();
     measuresVisible.value = true;
     if (value == HrvMeasure.sdnn) {
       if (period.value != TrendPeriod.week &&
@@ -1160,16 +1169,20 @@ class TrendsController extends GetxController {
 
   // Year frame.
 
-  static const double _readinessYearMax = 100;
+  static const double _scoreYearMax = 100;
 
   /// Whether the year frame draws the good, fair and low week counts. The
   /// server bands only readiness.
   bool get yearHasCounts => metric.value == TrendsMetric.recovery;
 
-  /// The values the year bars span: the whole readiness scale, or zero to the
-  /// highest weekly average for a metric without one.
+  /// The values the year bars span: the whole scale of a score, or zero to
+  /// the highest weekly average for a metric without one.
   ({double min, double max}) get yearDomain {
-    if (yearHasCounts) return (min: 0, max: _readinessYearMax);
+    switch (metric.value) {
+      case TrendsMetric.recovery || TrendsMetric.sleep || TrendsMetric.stress:
+        return (min: 0, max: _scoreYearMax);
+      default:
+    }
     final top = yearTrend?.maxAverage ?? 0;
     return (min: 0, max: top > 0 ? top : 1);
   }
@@ -1600,10 +1613,7 @@ class TrendsController extends GetxController {
   }
 
   String _signedDecimal(double? value, int decimals) {
-    if (value == null) return '—';
-    final rounded = double.parse(value.toStringAsFixed(decimals));
-    final text = rounded.abs().toStringAsFixed(decimals);
-    return '${rounded < 0 ? '-' : '+'}$text';
+    return value == null ? '—' : formatSigned(value, decimals);
   }
 
   String _kcalText(double? value) {

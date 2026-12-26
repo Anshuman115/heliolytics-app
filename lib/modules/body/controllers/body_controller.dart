@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
+import 'package:heliolytics/core/utils/formatters.dart';
 import 'package:heliolytics/core/utils/stress_zones.dart';
 import 'package:heliolytics/data/models/day_metric.dart';
 import 'package:heliolytics/data/models/day_notes.dart';
@@ -47,7 +48,11 @@ enum BodyPageState {
 enum BodyVital { breath, spo2, rhr, hrv, temp, stress }
 
 /// What the vital tile's caption says. The copy belongs to the view.
-enum BodyVitalStatus { missing, baseline, within, high, low }
+/// [measured] is a reading no personal band judges.
+enum BodyVitalStatus { missing, baseline, measured, within, high, low }
+
+/// What the vitals add up to, by the rule the Today Body card uses.
+enum BodyVitalsSummary { off, missing, baseline, inRange }
 
 /// One vital tile's numbers and status.
 class BodyVitalValue {
@@ -378,6 +383,19 @@ class BodyController extends GetxController {
   /// The six tiles OpenPencil draws.
   int get vitalCount => BodyVital.values.length;
 
+  /// Only a reading with a band counts as in range.
+  BodyVitalsSummary get vitalsSummary {
+    if (offCount > 0) return BodyVitalsSummary.off;
+    final statuses = {for (final vital in vitals) vital.status};
+    if (statuses.contains(BodyVitalStatus.missing)) {
+      return BodyVitalsSummary.missing;
+    }
+    if (statuses.contains(BodyVitalStatus.baseline)) {
+      return BodyVitalsSummary.baseline;
+    }
+    return BodyVitalsSummary.inRange;
+  }
+
   /// Signals outside the user's own band; the four overnight signals only.
   int get offCount => vitals
       .where(
@@ -468,7 +486,7 @@ class BodyController extends GetxController {
       return BodyVitalValue(
         vital: vital,
         value: text,
-        status: BodyVitalStatus.within,
+        status: BodyVitalStatus.measured,
       );
     }
     final signal = normal.value?.signal(signalId);
@@ -491,10 +509,9 @@ class BodyController extends GetxController {
     double value, {
     required int decimals,
     bool signed = false,
-  }) {
-    final text = value.toStringAsFixed(decimals);
-    return signed && value >= 0 ? '+$text' : text;
-  }
+  }) => signed
+      ? formatSigned(value, decimals)
+      : value.toStringAsFixed(decimals);
 
   /// The day's note lines; a failed fetch logs and leaves the notes empty.
   /// It never fails the screen.

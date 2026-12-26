@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/day_key.dart';
+import 'package:heliolytics/core/haptics/app_haptics.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/data/models/activity_metric.dart';
 import 'package:heliolytics/data/models/sport.dart';
@@ -439,9 +440,20 @@ class ReadyController extends GetxController {
     ),
   );
 
+  /// Vibrates once for a new workout, not for one that was already running.
+  /// The recorder holds the new one before it first waits, so a permission
+  /// prompt does not delay it.
   Future<void> _startRecording() async {
+    final running = _recorder.isRunning ? _recorder.clientId : null;
     try {
-      await _recorder.startOrAttach(sport.id, outdoor: setup.value.outdoor);
+      final started = _recorder.startOrAttach(
+        sport.id,
+        outdoor: setup.value.outdoor,
+      );
+      if (_recorder.isRunning && _recorder.clientId != running) {
+        AppHaptics.action();
+      }
+      await started;
     } catch (error) {
       AppLogger.instance.log(
         'Ready workout start failed',

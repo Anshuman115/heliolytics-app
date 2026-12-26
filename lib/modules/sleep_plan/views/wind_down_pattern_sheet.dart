@@ -28,88 +28,78 @@ class WindDownPatternSheet extends StatelessWidget {
     final td = context.td;
     final testing = controller.testing.value;
     final failed = controller.testFailed.value;
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: GestureDetector(
-            excludeFromSemantics: true,
-            behavior: HitTestBehavior.opaque,
-            onTap: controller.closePatternSheet,
-            child: ColoredBox(color: td.ink.withValues(alpha: 0.45)),
-          ),
+    return Container(
+      width: double.infinity,
+      constraints: const BoxConstraints(minHeight: 396),
+      padding: const EdgeInsets.fromLTRB(
+        TdSize.sp20,
+        TdSize.sp12,
+        TdSize.sp20,
+        TdSize.sp20,
+      ),
+      decoration: BoxDecoration(
+        color: td.card,
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(TdSize.rCard),
         ),
-        Align(
-          alignment: Alignment.bottomCenter,
-          child: Container(
-            width: double.infinity,
-            height: 396,
-            padding: const EdgeInsets.fromLTRB(
-              TdSize.sp20,
-              TdSize.sp12,
-              TdSize.sp20,
-              TdSize.sp20,
-            ),
-            decoration: BoxDecoration(
-              color: td.card,
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(TdSize.rCard),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: TdSize.sp10,
+            children: [
+              const SizedBox(height: 4, child: Center(child: TdGrabHandle())),
+              Text(
+                WindDownCopy.sheetCaption,
+                style: _sans(
+                  size: TdSize.fsCaption,
+                  weight: TdWeight.fwMedium,
+                  color: td.mut,
+                  letterSpacing: TdSize.lsCaps,
+                  height: 14 / TdSize.fsCaption,
+                ),
               ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: TdSize.sp10,
-              children: [
-                const SizedBox(height: 4, child: Center(child: TdGrabHandle())),
-                Text(
-                  WindDownCopy.sheetCaption,
-                  style: _sans(
-                    size: TdSize.fsCaption,
-                    weight: TdWeight.fwMedium,
-                    color: td.mut,
-                    letterSpacing: TdSize.lsCaps,
-                    height: 14 / TdSize.fsCaption,
-                  ),
+              for (final pattern in WindDownPattern.values)
+                _PatternRow(
+                  pattern: pattern,
+                  selected: controller.draftPattern.value == pattern,
+                  onTap: () => controller.selectPattern(pattern),
                 ),
-                for (final pattern in WindDownPattern.values)
-                  _PatternRow(
-                    pattern: pattern,
-                    selected: controller.draftPattern.value == pattern,
-                    onTap: () => controller.selectPattern(pattern),
+              Row(
+                spacing: TdSize.sp8,
+                children: [
+                  Expanded(
+                    child: _SheetButton(
+                      icon: testing ? TdIcons.loader : TdIcons.play,
+                      label: testing
+                          ? WindDownCopy.testing
+                          : failed
+                          ? WindDownCopy.testFailed
+                          : WindDownCopy.test,
+                      fill: td.well,
+                      color: controller.canTestBuzz ? td.ink : td.dim,
+                      onTap: controller.canTestBuzz && !testing
+                          ? controller.testBuzz
+                          : null,
+                    ),
                   ),
-                Row(
-                  spacing: TdSize.sp8,
-                  children: [
-                    Expanded(
-                      child: _SheetButton(
-                        icon: testing ? TdIcons.loader : TdIcons.play,
-                        label: testing
-                            ? WindDownCopy.testing
-                            : failed
-                            ? WindDownCopy.testFailed
-                            : WindDownCopy.test,
-                        fill: td.well,
-                        color: controller.canTestBuzz ? td.ink : td.dim,
-                        onTap: controller.canTestBuzz && !testing
-                            ? controller.testBuzz
-                            : null,
-                      ),
+                  Expanded(
+                    child: _SheetButton(
+                      icon: TdIcons.check,
+                      label: WindDownCopy.save,
+                      fill: td.ac,
+                      color: td.onac,
+                      onTap: controller.savePattern,
                     ),
-                    Expanded(
-                      child: _SheetButton(
-                        icon: TdIcons.check,
-                        label: WindDownCopy.save,
-                        fill: td.ac,
-                        color: td.onac,
-                        onTap: controller.savePattern,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
-      ],
+      ),
     );
   }
 }
@@ -132,7 +122,7 @@ class _PatternRow extends StatelessWidget {
       selected: selected,
       onTap: onTap,
       child: Container(
-        height: 39,
+        constraints: const BoxConstraints(minHeight: 39),
         padding: const EdgeInsets.symmetric(horizontal: TdSize.sp12),
         decoration: BoxDecoration(
           color: selected ? td.well : null,
@@ -151,14 +141,15 @@ class _PatternRow extends StatelessWidget {
                 border: selected ? null : Border.all(color: td.dl),
               ),
             ),
-            Text(
-              pattern.label,
-              style: _sans(
-                size: TdSize.fsBodyLg,
-                weight: selected ? TdWeight.fwBold : TdWeight.fwMedium,
+            Expanded(
+              child: Text(
+                pattern.label,
+                style: _sans(
+                  size: TdSize.fsBodyLg,
+                  weight: selected ? TdWeight.fwBold : TdWeight.fwMedium,
+                ),
               ),
             ),
-            const Spacer(),
             WindDownBuzzBars(steps: pattern.barMs),
           ],
         ),
@@ -198,12 +189,17 @@ class _SheetButton extends StatelessWidget {
           spacing: TdSize.sp8,
           children: [
             Icon(icon, size: 18, color: color),
-            Text(
-              label,
-              style: _sans(
-                size: TdSize.fsTitleSm,
-                weight: TdWeight.fwBold,
-                color: color,
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  style: _sans(
+                    size: TdSize.fsTitleSm,
+                    weight: TdWeight.fwBold,
+                    color: color,
+                  ),
+                ),
               ),
             ),
           ],

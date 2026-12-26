@@ -14,7 +14,10 @@ abstract final class StressCopy {
   static const String today = 'TODAY';
   static const String noSleepSplit = 'no sleep split';
   static const List<String> zoneAxis = ['0', '40', '80', '100'];
-  static const List<String> hourAxis = ['00', '06', '12', '18', '23'];
+  static const String chartLabel = 'Stress, half-hour averages';
+  static const String halfHourAverages = 'Half-hour averages';
+  static const String halfHourAveragesSleep =
+      '$halfHourAverages${separator}sleep shaded';
   static const String chartNeedsTwo = 'Chart needs 2 readings';
 
   static const String duringSleep = 'During sleep';
@@ -39,6 +42,8 @@ abstract final class StressCopy {
 
   static const String noStressData = 'No stress data';
   static const String syncNow = 'Sync now';
+
+  static String latestAt(String time) => 'Latest $time';
 
   static String nothingRecordedOn(String date) => 'Nothing recorded on $date.';
 

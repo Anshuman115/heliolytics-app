@@ -46,11 +46,11 @@ void main() {
   });
 
   for (final (minutes, shown, line) in const <(double?, String, String?)>[
-    (-24.0, '-0.4', 'below your month'),
+    (-24.0, '\u22120.4', 'below your month'),
     (24.0, '+0.4', 'above your month'),
-    (0.0, '+0.0', 'steady this month'),
-    (2.0, '+0.0', 'steady this month'),
-    (-2.0, '+0.0', 'steady this month'),
+    (0.0, '0.0', 'steady this month'),
+    (2.0, '0.0', 'steady this month'),
+    (-2.0, '0.0', 'steady this month'),
     (null, '—', null),
   ]) {
     testWidgets('Sleep hrs Day compare line reads a $minutes min delta', (

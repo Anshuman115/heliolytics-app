@@ -5,6 +5,7 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/data/models/strap_alarm.dart';
 import 'package:heliolytics/data/models/strap_battery_status.dart';
+import 'package:heliolytics/data/services/api/server_connection.dart';
 import 'package:heliolytics/data/services/setup/setup_permissions.dart';
 import 'package:heliolytics/data/services/strap/alarms/strap_alarm_service.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
@@ -21,6 +22,8 @@ import 'package:heliolytics/data/services/sync/sync_kinds.dart';
 import 'package:heliolytics/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/data/services/sync/sync_run.dart';
 import 'package:heliolytics/modules/strap/controllers/strap_controller.dart';
+
+import '../../support/test_server.dart';
 
 class MockBand extends Mock implements BandSessionService {}
 
@@ -178,7 +181,7 @@ class StrapFixture {
     });
     when(
       () => band.automaticConnectBlocked,
-    ).thenReturn(automaticConnectBlocked);
+    ).thenAnswer((_) => automaticConnectBlocked);
     when(() => sync.run).thenReturn(runRx);
     when(() => sync.kinds).thenReturn(kindsRx);
     when(() => sync.lastSyncDone).thenReturn(lastSyncDoneRx);
@@ -226,6 +229,9 @@ class StrapFixture {
       ),
     );
   }
+
+  /// The server the phone is signed in to; expire its token to sign out.
+  final ServerConnection server = testServer();
 
   final MockBand band = MockBand();
   final MockSync sync = MockSync();
@@ -302,6 +308,7 @@ class StrapFixture {
       permissions: permissions,
       settings: settings,
       detection: detection,
+      server: server,
       now: now ?? () => strapNow,
     );
     Get.put(controller);

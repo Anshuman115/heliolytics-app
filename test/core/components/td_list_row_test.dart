@@ -205,4 +205,50 @@ void main() {
 
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('a row takes a finger 48 px tall and never its neighbour\'s', (
+    tester,
+  ) async {
+    final taps = <String>[];
+    Widget row(String label) => TdListRow(
+      icon: TdIcons.stethoscope,
+      label: label,
+      onTap: () => taps.add(label),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: tdTheme(TdMode.light, TdDayState.on),
+        home: TdTapScope(
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                row('First'),
+                row('Second'),
+                const SizedBox(height: 60),
+                row('Alone'),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    Rect rectOf(String label) => tester.getRect(
+      find.ancestor(of: find.text(label), matching: find.byType(TdListRow)),
+    );
+
+    final alone = rectOf('Alone');
+    expect(alone.height, 33);
+    await tester.tapAt(alone.topCenter - const Offset(0, 7));
+    await tester.tapAt(alone.bottomCenter + const Offset(0, 7));
+    expect(taps, ['Alone', 'Alone']);
+    await tester.tapAt(alone.topCenter - const Offset(0, 9));
+    expect(taps, hasLength(2));
+
+    taps.clear();
+    final second = rectOf('Second');
+    await tester.tapAt(second.topCenter - const Offset(0, 1));
+    await tester.tapAt(second.topCenter + const Offset(0, 1));
+    expect(taps, ['First', 'Second']);
+  });
 }

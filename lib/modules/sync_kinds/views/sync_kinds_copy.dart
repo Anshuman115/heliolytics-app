@@ -8,6 +8,11 @@ abstract final class SyncKindsCopy {
   static const String title = 'Sync details';
   static const String retry = 'Retry';
   static const String failed = 'Failed';
+
+  // What a screen reader calls the dot before a kind.
+  static const String synced = 'Synced';
+  static const String reading = 'Reading';
+  static const String waiting = 'Waiting';
   static const String uploading = 'Uploading';
   static const String uploadingNote =
       'Sending the data saved on this phone to your server. '

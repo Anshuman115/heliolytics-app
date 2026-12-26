@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/td_large_text.dart';
 import 'package:heliolytics/core/widgets/components/td_tap.dart';
 
 /// The banner colours: the default card strip and the accent problem strip
@@ -24,7 +25,7 @@ enum TdBannerTone { card, accent }
 enum TdBannerSize { regular, compact, problem, problemCard, notice, offline }
 
 /// The problem strip at the top of a screen: an accent icon tile, a title over
-/// a caption, and an action pill.
+/// a caption, and an action pill. The largest text sizes stack the three.
 class TdBanner extends StatelessWidget {
   const TdBanner({
     super.key,
@@ -75,9 +76,111 @@ class TdBanner extends StatelessWidget {
     final actionTextColor =
         actionColor ??
         (actionAccent ? colors.onac : (accent ? colors.card : colors.bg));
-    final tile = notice
+    final tileSize = notice
         ? 36.0
         : (compact ? 34.0 : (problem || offline ? 44.0 : 42.0));
+    final gap = problemCard
+        ? TdSize.sp10
+        : (notice ? TdSize.sp9 : (compact ? TdSize.sp10 : TdSize.sp12));
+    final tile = Container(
+      width: tileSize,
+      height: tileSize,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: tileColor,
+        borderRadius: BorderRadius.circular(
+          notice || compact
+              ? TdSize.rLg
+              : (problem || problemCard ? TdSize.rTile : TdSize.r15),
+        ),
+      ),
+      child: Icon(
+        icon,
+        size: notice ? 19 : (compact ? 18 : (problem ? 24 : 22)),
+        color: tileIconColor,
+      ),
+    );
+    // Spoken as one item, title first. A label and no MergeSemantics: that one
+    // would split the text from a tap around the whole banner.
+    final text = Semantics(
+      label: '$title\n$subtitle',
+      excludeSemantics: true,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: TextStyle(
+              fontFamily: TdFont.fontSans,
+              fontSize: compact || notice
+                  ? TdSize.fsLabel
+                  : (problem
+                        ? TdSize.fsTitleSm
+                        : (problemCard ? TdSize.fsBodyLg : TdSize.fsBody)),
+              fontWeight: TdWeight.fwBold,
+              color: titleColor,
+              height: compact || notice
+                  ? 17 / TdSize.fsLabel
+                  : (problem
+                        ? 20 / TdSize.fsTitleSm
+                        : (problemCard
+                              ? 19 / TdSize.fsBodyLg
+                              : (offline ? 18 / TdSize.fsBody : null))),
+            ),
+          ),
+          SizedBox(
+            height: problem || problemCard || notice ? TdSize.sp2 : TdSize.sp1,
+          ),
+          Text(
+            subtitle,
+            style: TextStyle(
+              fontFamily: TdFont.fontSans,
+              fontSize: compact
+                  ? TdSize.fsXs
+                  : (problem || problemCard ? TdSize.fsSm : TdSize.fsCaption),
+              fontWeight: TdWeight.fwRegular,
+              color: subtitleColor,
+              height: notice || offline
+                  ? 14 / TdSize.fsCaption
+                  : (compact
+                        ? 13 / TdSize.fsXs
+                        : (problem || problemCard ? 15 / TdSize.fsSm : null)),
+            ),
+          ),
+        ],
+      ),
+    );
+    final action = actionLabel == null
+        ? null
+        : TdTap(
+            control: true,
+            onTap: onAction,
+            child: Container(
+              padding: EdgeInsets.symmetric(
+                vertical: compact
+                    ? TdSize.sp7
+                    : (problem || notice ? TdSize.sp6 : TdSize.sp8),
+                horizontal: compact ? TdSize.sp11 : TdSize.sp12,
+              ),
+              decoration: BoxDecoration(
+                color: actionFill,
+                borderRadius: BorderRadius.circular(TdSize.rPill),
+              ),
+              child: Text(
+                actionLabel!,
+                style: TextStyle(
+                  fontFamily: TdFont.fontSans,
+                  fontSize: compact ? TdSize.fsXs : TdSize.fsSm,
+                  fontWeight: TdWeight.fwBold,
+                  color: actionTextColor,
+                  height: compact
+                      ? 13 / TdSize.fsXs
+                      : (problem ? 15 / TdSize.fsSm : null),
+                ),
+              ),
+            ),
+          );
     return Container(
       padding: problemCard || offline
           ? const EdgeInsets.all(TdSize.sp12)
@@ -102,118 +205,27 @@ class TdBanner extends StatelessWidget {
                         : TdSize.r24)),
         ),
       ),
-      child: Row(
-        children: [
-          Container(
-            width: tile,
-            height: tile,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: tileColor,
-              borderRadius: BorderRadius.circular(
-                notice || compact
-                    ? TdSize.rLg
-                    : (problem || problemCard ? TdSize.rTile : TdSize.r15),
-              ),
-            ),
-            child: Icon(
-              icon,
-              size: notice ? 19 : (compact ? 18 : (problem ? 24 : 22)),
-              color: tileIconColor,
-            ),
-          ),
-          SizedBox(
-            width: problemCard
-                ? TdSize.sp10
-                : (notice ? TdSize.sp9 : (compact ? TdSize.sp10 : TdSize.sp12)),
-          ),
-          Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+      child: tdStackedText(context)
+          ? Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: TdSize.sp8,
               children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: compact || notice
-                        ? TdSize.fsLabel
-                        : (problem
-                              ? TdSize.fsTitleSm
-                              : (problemCard
-                                    ? TdSize.fsBodyLg
-                                    : TdSize.fsBody)),
-                    fontWeight: TdWeight.fwBold,
-                    color: titleColor,
-                    height: compact || notice
-                        ? 17 / TdSize.fsLabel
-                        : (problem
-                              ? 20 / TdSize.fsTitleSm
-                              : (problemCard
-                                    ? 19 / TdSize.fsBodyLg
-                                    : (offline ? 18 / TdSize.fsBody : null))),
-                  ),
-                ),
-                SizedBox(
-                  height: problem || problemCard || notice
-                      ? TdSize.sp2
-                      : TdSize.sp1,
-                ),
-                Text(
-                  subtitle,
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: compact
-                        ? TdSize.fsXs
-                        : (problem || problemCard
-                              ? TdSize.fsSm
-                              : TdSize.fsCaption),
-                    fontWeight: TdWeight.fwRegular,
-                    color: subtitleColor,
-                    height: notice || offline
-                        ? 14 / TdSize.fsCaption
-                        : (compact
-                              ? 13 / TdSize.fsXs
-                              : (problem || problemCard
-                                    ? 15 / TdSize.fsSm
-                                    : null)),
-                  ),
-                ),
+                tile,
+                SizedBox(width: double.infinity, child: text),
+                ?action,
+              ],
+            )
+          : Row(
+              children: [
+                tile,
+                SizedBox(width: gap),
+                Expanded(child: text),
+                if (action != null) ...[
+                  SizedBox(width: compact ? TdSize.sp10 : TdSize.sp12),
+                  action,
+                ],
               ],
             ),
-          ),
-          if (actionLabel != null) ...[
-            SizedBox(width: compact ? TdSize.sp10 : TdSize.sp12),
-            TdTap(
-              onTap: onAction,
-              child: Container(
-                padding: EdgeInsets.symmetric(
-                  vertical: compact
-                      ? TdSize.sp7
-                      : (problem || notice ? TdSize.sp6 : TdSize.sp8),
-                  horizontal: compact ? TdSize.sp11 : TdSize.sp12,
-                ),
-                decoration: BoxDecoration(
-                  color: actionFill,
-                  borderRadius: BorderRadius.circular(TdSize.rPill),
-                ),
-                child: Text(
-                  actionLabel!,
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: compact ? TdSize.fsXs : TdSize.fsSm,
-                    fontWeight: TdWeight.fwBold,
-                    color: actionTextColor,
-                    height: compact
-                        ? 13 / TdSize.fsXs
-                        : (problem ? 15 / TdSize.fsSm : null),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
     );
   }
 }

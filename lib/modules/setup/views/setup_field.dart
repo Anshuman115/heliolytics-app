@@ -78,8 +78,13 @@ class SetupFieldState extends State<SetupField> {
   Widget build(BuildContext context) {
     final colors = context.td;
     final filled = widget.value.isNotEmpty;
+    // The input grows with the phone's text size; the collapsed field cannot
+    // size itself around its line height.
+    final inputHeight = MediaQuery.textScalerOf(
+      context,
+    ).scale(TdSize.fsTitleSm) * (20 / TdSize.fsTitleSm);
     final field = Container(
-      height: 57,
+      constraints: const BoxConstraints(minHeight: 57),
       decoration: BoxDecoration(
         color: colors.well,
         borderRadius: BorderRadius.circular(TdSize.rTile),
@@ -102,7 +107,7 @@ class SetupFieldState extends State<SetupField> {
                   style: setupFieldLabelStyle(colors, invalid: widget.invalid),
                 ),
                 SizedBox(
-                  height: 20,
+                  height: inputHeight,
                   child: TextField(
                     controller: _text,
                     focusNode: _focus,

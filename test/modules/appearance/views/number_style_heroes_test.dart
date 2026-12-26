@@ -148,7 +148,7 @@ void main() {
 
     expect(_number(tester).digits, '14.7');
     expect(find.text('14.7'), findsNothing);
-    expect(find.text('br/min'), findsOneWidget);
+    expect(find.text('rpm'), findsOneWidget);
     expect(find.text('AVERAGE \u00b7 30 DAYS'), findsOneWidget);
     expect(find.text('13.8'), findsOneWidget);
   });

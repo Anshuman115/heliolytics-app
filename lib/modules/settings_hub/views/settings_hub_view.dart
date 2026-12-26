@@ -20,6 +20,14 @@ class SettingsHubView extends GetView<SettingsHubController> {
     return TdScreen(
       child: Obx(() {
         final state = controller.pageState;
+        final areas = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: TdSize.sp10,
+          children: [
+            SettingsHubHero(state: state),
+            SettingsHubCard(controller: controller, state: state),
+          ],
+        );
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: TdSize.sp10,
@@ -43,8 +51,10 @@ class SettingsHubView extends GetView<SettingsHubController> {
                 onAction: controller.load,
                 size: TdBannerSize.problem,
               ),
-            SettingsHubHero(state: state),
-            SettingsHubCard(controller: controller, state: state),
+            if (state == SettingsHubPageState.loading)
+              TdLoading(child: areas)
+            else
+              areas,
             const Spacer(),
             TdHandNote(_note(state)),
           ],

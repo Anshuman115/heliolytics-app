@@ -42,8 +42,6 @@ class UploadQueueSetting extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontFamily: TdFont.fontSans,
                     fontSize: TdSize.fsBody,
@@ -54,8 +52,6 @@ class UploadQueueSetting extends StatelessWidget {
                 ),
                 Text(
                   sub,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontFamily: TdFont.fontSans,
                     fontSize: TdSize.fsCaption,

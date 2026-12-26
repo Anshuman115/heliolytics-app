@@ -21,10 +21,22 @@ Heliolytics reads your Helio Strap over Bluetooth and sends the data to a [serve
 
 - **Today:** recovery, sleep, steps, body signals, stress and your workouts on one screen.
 - **Night:** sleep stages, naps and your sleep score. You can correct a night the strap got wrong.
-- **Trends:** any metric by day, week, month or year.
-- **Workouts:** record a run with GPS and live heart rate, a gym session with sets, or intervals.
+- **Trends:** 15 measurements by day, most of them also by week, month or six months. Recovery, sleep, stress, heart rate variability and resting heart rate also show a full year.
+- **Workouts:** pick one of 45 sports and record the time with live heart rate from the strap. Runs, walks, hikes, rides and other outdoor sports can also record a GPS route.
 - **Strap:** battery, alarms, phone alerts and find my strap.
 - **Offline:** days you have opened stay on the phone, and new data waits until your server is back.
+
+## New features
+
+![Setting a heart rate limit before a run, a finished run, personal bests and Habit Age, with sample data](.github/images/features.webp)
+
+- **Heart rate limit:** choose a limit before you start. The strap buzzes when your heart rate stays above it for 10 seconds.
+- **Route map:** open a finished outdoor workout to see its route, and tap a kilometre to find it on the map. You can share the route as a GPX file, which other map and running apps can open.
+- **Personal bests:** your longest run, your fastest 1, 5 and 10 km, and your most steps in a day.
+- **Workout detection:** the strap can notice a workout you did not start. You choose how sensitive it is.
+- **Health alerts:** the phone shows a notification when the strap reports a high or low heart rate, high stress, low blood oxygen or an irregular rhythm. These are not a diagnosis.
+- **Habit Age:** an age estimate from six habits, updated weekly. It needs your birth date, your sex and at least 30 days of data. It is not a medical age.
+- **Phone vibration:** the phone vibrates when you start, pause or end a workout, when you change heart rate zone, and when a sync you started fails.
 
 ## Install
 
@@ -49,11 +61,11 @@ Your health data goes to your own server. The server sign-in and strap key are k
 
 ## Development
 
-The app is written in Flutter. `.fvmrc` has the version. Android builds need JDK 21 installed; `android/gradle/gradle-daemon-jvm.properties` makes Gradle use it.
+The app is written in Flutter. `.fvmrc` has the version, and [FVM](https://fvm.app) (a Flutter version manager) installs it. Android builds need JDK 21 installed; `android/gradle/gradle-daemon-jvm.properties` makes Gradle use it.
 
 ```sh
-flutter pub get
-flutter run
+fvm flutter pub get
+fvm flutter run
 ```
 
 To use a server on your computer, run `adb reverse tcp:8080 tcp:8080` and enter `http://127.0.0.1:8080` in a debug build. `tool/integration.sh` tests the app against a local server.

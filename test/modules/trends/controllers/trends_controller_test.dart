@@ -24,6 +24,7 @@ import 'package:heliolytics/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/data/services/sync/sync_run.dart';
 import 'package:heliolytics/modules/trends/controllers/trends_controller.dart';
 import '../../../support/fixed_today.dart';
+import '../../../support/haptics_support.dart';
 
 const _dayKey = '2026-11-30';
 
@@ -43,6 +44,69 @@ NotesService _stubNotes([DayNotes? dayNotes]) {
 
 void main() {
   setUpAll(() => registerFallbackValue(TrendPeriod.day));
+
+  group('selection feedback', () {
+    TrendsController build() => TrendsController(
+      _MockTrendsService(),
+      notes: _stubNotes(),
+      dayKeys: fixedToday(_dayKey),
+    );
+
+    test('a changed metric, period or measure is felt once each', () async {
+      final felt = recordHaptics();
+      final controller = build();
+
+      await controller.selectMetric(TrendsMetric.recovery);
+      await controller.selectPeriod(TrendPeriod.day);
+      await controller.selectHrvMeasure(HrvMeasure.rmssd);
+      expect(felt, isEmpty);
+
+      await controller.selectMetric(TrendsMetric.hrv);
+      await controller.selectMetric(TrendsMetric.hrv);
+      expect(felt, hasLength(1));
+
+      await controller.selectPeriod(TrendPeriod.month);
+      await controller.selectPeriod(TrendPeriod.month);
+      expect(felt, hasLength(2));
+
+      await controller.selectHrvMeasure(HrvMeasure.sdnn);
+      await controller.selectHrvMeasure(HrvMeasure.sdnn);
+      expect(felt, [selectionTick, selectionTick, selectionTick]);
+    });
+
+    test('a metric that also leaves the year view is felt once', () async {
+      final felt = recordHaptics();
+      final controller = build()..period.value = TrendPeriod.year;
+
+      await controller.selectMetric(TrendsMetric.temp);
+
+      expect(controller.period.value, TrendPeriod.day);
+      expect(felt, [selectionTick]);
+    });
+
+    test('a year the metric does not have is silent', () async {
+      final felt = recordHaptics();
+      final controller = build()..metric.value = TrendsMetric.temp;
+
+      await controller.selectPeriod(TrendPeriod.year);
+
+      expect(felt, isEmpty);
+    });
+
+    test('a link that moves the metric and period is silent', () async {
+      final felt = recordHaptics();
+      final controller = build();
+
+      await controller.openLink(
+        metricId: 'hrv',
+        requestedPeriod: TrendPeriod.month,
+      );
+
+      expect(controller.metric.value, TrendsMetric.hrv);
+      expect(controller.period.value, TrendPeriod.month);
+      expect(felt, isEmpty);
+    });
+  });
 
   test('the hr link a nudge sends opens heart rate', () async {
     final controller = TrendsController(
@@ -669,11 +733,11 @@ void main() {
 
       expect(controller.screenState, TrendsScreenState.tempDay);
       expect(controller.tempValueText, '+0.1');
-      expect(controller.tempMinText, '-0.2');
+      expect(controller.tempMinText, '\u22120.2');
       expect(controller.tempMaxText, '+0.4');
       expect(controller.tempPointsText, '412');
       expect(controller.tempLastNightText, '+0.1');
-      expect(controller.tempBaselineText, '+0.0');
+      expect(controller.tempBaselineText, '0.0');
       expect(controller.tempInRangeText, '24');
     });
 

@@ -108,6 +108,36 @@ void main() {
       );
     });
 
+    testWidgets('the battery level stays readable at twice the text size', (
+      tester,
+    ) async {
+      await loadOpenPencilFonts();
+      await tester.pumpWidget(
+        _host(
+          MediaQuery(
+            data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+            child: SizedBox(
+              width: 288,
+              child: TdTopBar(
+                kind: TopBarKind.tab,
+                title: 'Mon 30 Nov',
+                status: '84%',
+                statusIcon: TdIcons.batteryFull,
+                onPreviousDay: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      final level = tester.renderObject<RenderParagraph>(find.text('84%'));
+      expect(
+        level.size.width,
+        greaterThanOrEqualTo(level.getMaxIntrinsicWidth(double.infinity)),
+      );
+    });
+
     testWidgets('the Trends entries are drawn only with their callbacks', (
       tester,
     ) async {

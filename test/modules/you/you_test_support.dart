@@ -223,6 +223,7 @@ class YouFixture {
     YourNormal? normal,
     this.band = youAlertsForwardingState,
     this.session = const BandSessionSnapshot(),
+    this.keyRejected = false,
     this.phase,
     this.authKeySaved = true,
     this.recordsFailure,
@@ -297,6 +298,9 @@ class YouFixture {
   final BandAlertsState band;
   final BandSessionSnapshot session;
   final BandConnectPhase? phase;
+
+  /// True after the strap refused the saved key.
+  bool keyRejected;
   final bool authKeySaved;
   final ApiFailureType? recordsFailure;
   final bool recordsPending;
@@ -411,6 +415,9 @@ class YouFixture {
         : DateTime.now().subtract(ago);
     when(() => mocks.sync.lastSyncDone).thenReturn(lastSyncDone);
     when(() => mocks.band.batteryStatus).thenReturn(batteryStatus);
+    when(
+      () => mocks.band.automaticConnectBlocked,
+    ).thenAnswer((_) => keyRejected);
     when(() => mocks.auth.readBattery()).thenAnswer((_) async {
       _failDevice();
       return 84;

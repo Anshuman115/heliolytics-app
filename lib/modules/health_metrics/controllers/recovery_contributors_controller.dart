@@ -91,7 +91,9 @@ class RecoveryContributorsController extends GetxController {
     required DailyMetricsService metrics,
     required YourNormalService normal,
     required ConnectivityState connectivity,
+    DateTime Function()? now,
   }) : dayKey = dayKey.obs,
+       _now = now,
        _metrics = metrics,
        _normal = normal,
        _connectivity = connectivity;
@@ -137,9 +139,14 @@ class RecoveryContributorsController extends GetxController {
   final DailyMetricsService _metrics;
   final YourNormalService _normal;
   final ConnectivityState _connectivity;
+  final DateTime Function()? _now;
 
   /// The day this page shows; [setDay] moves it.
   final RxString dayKey;
+
+  /// Whether the page shows a day before today, whose night is not last night.
+  bool get isHistory =>
+      dayKey.value.compareTo(todayDayKey(now: _now?.call())) < 0;
 
   final Rx<LoadStatus> status = LoadStatus.loading.obs;
   final Rxn<DayMetric> day = Rxn<DayMetric>();
@@ -295,7 +302,7 @@ class RecoveryContributorsController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    if (dayKey.value.isEmpty) dayKey.value = todayDayKey();
+    if (dayKey.value.isEmpty) dayKey.value = todayDayKey(now: _now?.call());
     unawaited(load());
   }
 

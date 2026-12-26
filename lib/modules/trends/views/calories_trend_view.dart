@@ -2,20 +2,18 @@
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:intl/intl.dart';
 
-import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_card.dart';
 import 'package:heliolytics/core/widgets/components/td_hand_note.dart';
-import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/trend_bands.dart';
 import 'package:heliolytics/data/models/trend_metric_summaries.dart';
 import 'package:heliolytics/data/models/trend_summaries.dart';
 import 'package:heliolytics/modules/trends/controllers/trends_controller.dart';
 import 'package:heliolytics/modules/trends/views/trends_copy.dart';
 import 'package:heliolytics/modules/trends/views/trend_metric_parts.dart';
+import 'package:heliolytics/modules/trends/views/trend_plots.dart';
 
 /// The row id the Trends Calories note slots use.
 const String _noteRow = 'trends-calories';
@@ -47,8 +45,19 @@ class CaloriesTrendView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp10,
       children: [
-        _dayCard(context, day?.metric.value != null),
-        _compareCard(context),
+        TrendDayValueCard(
+          caption: 'WORKOUT KCAL · ${TrendsCopy.dayName(controller)}',
+          value: controller.caloriesValueText,
+          unit: 'kcal',
+          statusWord: day?.metric.value == null
+              ? null
+              : '${controller.caloriesSessionsText} sessions',
+        ),
+        TrendMonthCompareCard(
+          delta: controller.caloriesDeltaText,
+          unit: 'kcal',
+          note: TrendsCopy.monthComparison(day?.metric.delta, decimals: 0),
+        ),
         TrendRowsCard(
           caption: TrendsCopy.dayName(controller),
           divided: true,
@@ -60,103 +69,6 @@ class CaloriesTrendView extends StatelessWidget {
         ),
         if (note != null) TdHandNote(note),
       ],
-    );
-  }
-
-  Widget _dayCard(BuildContext context, bool loaded) {
-    final td = context.td;
-    return TdCard(
-      padding: const EdgeInsets.symmetric(
-        vertical: TdSize.sp16,
-        horizontal: TdSize.sp20,
-      ),
-      child: TrendCardHero(
-        caption: 'WORKOUT KCAL · ${TrendsCopy.dayName(controller)}',
-        value: controller.caloriesValueText,
-        unit: 'kcal',
-        trailing: Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          spacing: TdSize.sp4,
-          children: [
-            if (loaded)
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  vertical: TdSize.sp6,
-                  horizontal: TdSize.sp12,
-                ),
-                decoration: BoxDecoration(
-                  color: td.ac,
-                  borderRadius: BorderRadius.circular(TdSize.rPill),
-                ),
-                child: Text(
-                  '${controller.caloriesSessionsText} sessions',
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsSm,
-                    fontWeight: TdWeight.fwBold,
-                    color: td.onac,
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _compareCard(BuildContext context) {
-    final td = context.td;
-    final note = TrendsCopy.monthComparison(
-      controller.caloriesDay.value?.metric.delta,
-      decimals: 0,
-    );
-    return TdCard(
-      padding: const EdgeInsets.symmetric(
-        vertical: TdSize.sp14,
-        horizontal: TdSize.sp20,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: TdSize.sp6,
-        children: [
-          const TrendCaption('VS 30-DAY AVERAGE'),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            spacing: TdSize.sp6,
-            children: [
-              Text(
-                controller.caloriesDeltaText,
-                style: TextStyle(
-                  fontFamily: TdFont.fontSans,
-                  fontSize: TdSize.fsNum30,
-                  fontWeight: TdWeight.fwBold,
-                  color: td.ink,
-                  height: 1,
-                ),
-              ),
-              Text(
-                'kcal',
-                style: TextStyle(
-                  fontFamily: TdFont.fontSans,
-                  fontSize: TdSize.fsLabel,
-                  fontWeight: TdWeight.fwRegular,
-                  color: td.mut,
-                ),
-              ),
-            ],
-          ),
-          if (note != null)
-            Text(
-              note,
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsSm,
-                fontWeight: TdWeight.fwRegular,
-                color: td.mut,
-              ),
-            ),
-        ],
-      ),
     );
   }
 
@@ -176,24 +88,9 @@ class CaloriesTrendView extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: TdSize.sp6,
             children: [
-              _rangeHero(context, trend, sixMonths),
+              _rangeHero(trend),
               TrendPeriodNav(label: trend == null ? '' : _rangeLabel(trend)),
-              SizedBox(
-                height: 112,
-                child: _barChart(context, trend, sixMonths),
-              ),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  _AxisText(
-                    trend == null ? '' : _axisDate(trend.fromDayKey, sixMonths),
-                  ),
-                  _AxisText(
-                    trend == null ? '' : _axisDate(trend.toDayKey, sixMonths),
-                  ),
-                ],
-              ),
+              _barChart(context, trend, sixMonths),
             ],
           ),
         ),
@@ -220,12 +117,7 @@ class CaloriesTrendView extends StatelessWidget {
     );
   }
 
-  Widget _rangeHero(
-    BuildContext context,
-    MetricTrendSummary? trend,
-    bool sixMonths,
-  ) {
-    final td = context.td;
+  Widget _rangeHero(MetricTrendSummary? trend) {
     return TrendCardHero(
       caption: switch (controller.period.value) {
         TrendPeriod.sixMonths => 'WORKOUT KCAL ·\n6-MONTH AVG',
@@ -233,36 +125,13 @@ class CaloriesTrendView extends StatelessWidget {
         TrendPeriod.month => 'WORKOUT KCAL · 30-DAY AVG',
         _ => 'WORKOUT KCAL · 7-DAY AVG',
       },
-      captionLines: sixMonths ? 2 : 1,
       value: controller.caloriesRangeAverageText,
       unit: 'kcal',
       trailing: trend == null
           ? null
-          : Container(
-              padding: const EdgeInsets.symmetric(
-                vertical: TdSize.sp8,
-                horizontal: TdSize.sp13,
-              ),
-              decoration: BoxDecoration(
-                color: td.ac,
-                borderRadius: BorderRadius.circular(TdSize.rButton),
-              ),
-              child: Row(
-                spacing: TdSize.sp6,
-                children: [
-                  Icon(TdIcons.arrowUpRight, size: TdSize.sp16, color: td.onac),
-                  Text(
-                    controller.caloriesRangeTodayText,
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsHand,
-                      fontWeight: TdWeight.fwBold,
-                      color: td.onac,
-                      height: 1,
-                    ),
-                  ),
-                ],
-              ),
+          : TrendLatestChip(
+              label: TrendsCopy.dayName(controller),
+              value: controller.caloriesRangeTodayText,
             ),
     );
   }
@@ -276,7 +145,13 @@ class CaloriesTrendView extends StatelessWidget {
   ) {
     final td = context.td;
     final values = _barValues(trend, sixMonths);
-    return TrendBarChart(
+    return TrendRangeBars(
+      metric: TrendsCopy.metricLabel(TrendsMetric.calories),
+      unit: 'kcal',
+      fromDayKey: trend?.fromDayKey,
+      toDayKey: trend?.toDayKey,
+      height: 112,
+      months: sixMonths,
       values: values,
       colors: sixMonths
           ? trendSixMonthBarColors(td, controller.dots)
@@ -284,8 +159,9 @@ class CaloriesTrendView extends StatelessWidget {
               for (var index = 0; index < values.length; index++)
                 index == values.length - 1
                     ? td.ac
-                    : trendBand(BandedMetric.calories, values[index]) ==
-                          TrendBand.low
+                    : values[index] != 0 &&
+                          trendBand(BandedMetric.calories, values[index]) ==
+                              TrendBand.low
                     ? td.dl
                     : td.dg,
             ],
@@ -296,7 +172,7 @@ class CaloriesTrendView extends StatelessWidget {
   }
 
   /// The bars of a range frame: one day per bar for W and M, and one fifteen
-  /// day mean per bar for 6M. A missing workout day counts as 0.
+  /// day mean per bar for 6M. A day without a value keeps its place empty.
   List<double?> _barValues(MetricTrendSummary? trend, bool sixMonths) {
     final days = trend?.dailyValues ?? const <double?>[];
     if (!sixMonths) return days;
@@ -319,34 +195,7 @@ class CaloriesTrendView extends StatelessWidget {
     return count == 0 ? null : sum / count;
   }
 
-  String _shortDate(String dayKey) =>
-      DateFormat('d MMM').format(dayKeyToDate(dayKey));
-
   String _rangeLabel(MetricTrendSummary trend) =>
-      '${_shortDate(trend.fromDayKey)} – ${_shortDate(trend.toDayKey)}';
-
-  String _axisDate(String dayKey, bool sixMonths) {
-    final date = dayKeyToDate(dayKey);
-    return sixMonths ? DateFormat('MMM').format(date) : _shortDate(dayKey);
-  }
-}
-
-/// The small caption text at the ends of a range axis.
-class _AxisText extends StatelessWidget {
-  const _AxisText(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: TextStyle(
-        fontFamily: TdFont.fontSans,
-        fontSize: TdSize.fsCaption,
-        fontWeight: TdWeight.fwRegular,
-        color: context.td.mut,
-      ),
-    );
-  }
+      '${TrendsCopy.axisDate(trend.fromDayKey)} – '
+      '${TrendsCopy.axisDate(trend.toDayKey)}';
 }

@@ -7,6 +7,7 @@ import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/ist_time.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
+import 'package:heliolytics/core/utils/clock_thirds.dart';
 import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/deleted_sleep.dart';
 import 'package:heliolytics/data/models/sleep_day.dart';
@@ -19,9 +20,9 @@ import 'package:heliolytics/data/services/sync/sync_run.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
 /// The Night page states OpenPencil draws, picked from the loaded night in this
-/// order: loading, error, not worn (no session), cut timeline (the stage list
-/// is truncated), no timeline (no stages), with naps, broken night (three or
-/// more wakes) and a good night.
+/// order: loading, error, not worn (no session), no timeline (no known stage),
+/// cut timeline (the stage list is truncated), with naps, broken night (three
+/// or more wakes) and a good night.
 enum NightPageState {
   loading,
   error,
@@ -119,6 +120,10 @@ class NightController extends GetxController {
   _NightRead? _read;
   final Rxn<SleepDaySummary> summary = Rxn<SleepDaySummary>();
 
+  /// True while the night is drawn from its session alone: the efficiency, the
+  /// time in bed, the comparison and the sleep stress are still on their way.
+  final RxBool detailsPending = false.obs;
+
   final Rxn<DayNotes> dayNotes = Rxn<DayNotes>();
 
   /// This day's entry in the deleted list while its restore window is open.
@@ -174,10 +179,13 @@ class NightController extends GetxController {
       } else {
         deletedSleep.value = null;
       }
+      detailsPending.value = false;
       summary.value = night;
       status.value = LoadStatus.ready;
     } catch (error) {
       if (generation != _generation) return;
+      // Nothing more is on its way, so what is missing shows as missing.
+      detailsPending.value = false;
       if (quiet) {
         AppLogger.instance.log(
           'Night reload failed',
@@ -200,6 +208,7 @@ class NightController extends GetxController {
       final night = await _trends.sleepSession(dayKey);
       if (night == null || generation != _generation) return;
       if (status.value != LoadStatus.loading) return;
+      detailsPending.value = true;
       summary.value = night;
       status.value = LoadStatus.ready;
     } catch (_) {
@@ -256,8 +265,8 @@ class NightController extends GetxController {
       return NightPageState.deleted;
     }
     if (data == null || data.startedAt == null) return NightPageState.notWorn;
+    if (!data.stages.any(_isRecorded)) return NightPageState.noTimeline;
     if (data.stagesTruncated) return NightPageState.cutTimeline;
-    if (data.stages.isEmpty) return NightPageState.noTimeline;
     if (data.napSessions.isNotEmpty) return NightPageState.withNaps;
     if ((data.wakeEvents ?? 0) >= 3) return NightPageState.brokenNight;
     return NightPageState.goodNight;
@@ -335,42 +344,54 @@ class NightController extends GetxController {
 
   DateTime? get endedAt => summary.value?.endedAt;
 
-  /// Where the drawn timeline ends: the last stage of a cut timeline, the
-  /// session's end otherwise.
-  DateTime? get timelineEnd {
+  /// True for a stage the strap named and that lasted some time.
+  static bool _isRecorded(SleepStagePoint stage) =>
+      stage.kind != SleepStageKind.unknown && stage.end.isAfter(stage.start);
+
+  /// Where the recorded stages stop on a cut timeline. Null when the timeline
+  /// is whole, or when it has no known stage at all.
+  DateTime? get stagesUntil {
     final data = summary.value;
-    if (data == null) return null;
-    if (data.stagesTruncated && data.stages.isNotEmpty) {
-      return data.stages.last.end;
+    if (data == null || !data.stagesTruncated) return null;
+    DateTime? last;
+    for (final stage in data.stages) {
+      if (!_isRecorded(stage)) continue;
+      if (last == null || stage.end.isAfter(last)) last = stage.end;
     }
-    return data.endedAt;
+    return last;
   }
 
-  /// The four clock labels under the timeline: the start, the two thirds and
-  /// the end.
+  /// Where [stagesUntil] falls on the session, from 0 at its start to 1 at its
+  /// end.
+  double? get stagesUntilShare {
+    final start = startedAt;
+    final end = endedAt;
+    final until = stagesUntil;
+    if (start == null || end == null || until == null) return null;
+    final span = end.difference(start).inSeconds;
+    if (span <= 0) return null;
+    return (until.difference(start).inSeconds / span).clamp(0.0, 1.0);
+  }
+
+  /// The four clock labels under the timeline: the session's start, its two
+  /// thirds and its end. Empty when the session has no usable times.
   List<DateTime> get clockTimes {
     final start = startedAt;
-    final end = timelineEnd;
-    if (start == null || end == null) return const [];
-    final span = end.difference(start).inSeconds;
-    if (span <= 0) return const [];
-    return [
-      start,
-      start.add(Duration(seconds: span ~/ 3)),
-      start.add(Duration(seconds: span * 2 ~/ 3)),
-      end,
-    ];
+    final end = endedAt;
+    return start == null || end == null ? const [] : clockThirds(start, end);
   }
 
-  /// The stage bars, positioned by their share of the drawn night.
+  /// The known stages, positioned by their share of the whole session. An
+  /// unknown stage leaves its time blank.
   List<NightBar> get bars {
     final start = startedAt;
-    final end = timelineEnd;
+    final end = endedAt;
     if (start == null || end == null) return const [];
     final span = end.difference(start).inSeconds;
     if (span <= 0) return const [];
     final bars = <NightBar>[];
     for (final stage in stages) {
+      if (!_isRecorded(stage)) continue;
       final left = stage.start.difference(start).inSeconds / span;
       final right = stage.end.difference(start).inSeconds / span;
       final from = left.clamp(0.0, 1.0);

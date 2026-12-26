@@ -248,6 +248,94 @@ void main() {
       expect(controller.maxStageMins, isNull);
     });
 
+    test('a cut night with no known stage has no timeline', () async {
+      for (final stages in [
+        const <SleepStagePoint>[],
+        [
+          SleepStagePoint(
+            start: DateTime.utc(2026, 11, 29, 18),
+            end: DateTime.utc(2026, 11, 29, 23),
+            type: 99,
+          ),
+        ],
+      ]) {
+        final controller = NightFixture.of(
+          SleepDaySummary(
+            dayKey: nightDayKey,
+            startedAt: DateTime.utc(2026, 11, 29, 17),
+            endedAt: DateTime.utc(2026, 11, 30, 1),
+            stagesTruncated: true,
+            stages: stages,
+          ),
+        ).put();
+        await controller.load();
+        expect(controller.pageState, NightPageState.noTimeline);
+        expect(controller.bars, isEmpty);
+        expect(controller.stagesUntil, isNull);
+        await Get.delete<NightController>();
+      }
+    });
+
+    test('the session alone draws first, with its details pending', () async {
+      final fixture = NightFixture.good();
+      final controller = fixture.put();
+      await pumpEventQueue();
+      final full = Completer<SleepDaySummary>();
+      when(
+        () => fixture.trends.sleepDay(nightDayKey),
+      ).thenAnswer((_) => full.future);
+      when(
+        () => fixture.trends.sleepSession(nightDayKey),
+      ).thenAnswer((_) async => NightFixture.good().summary);
+
+      final loading = controller.load();
+      await pumpEventQueue();
+      expect(controller.status.value, LoadStatus.ready);
+      expect(controller.detailsPending.value, isTrue);
+
+      full.complete(NightFixture.good().summary!);
+      await loading;
+      expect(controller.detailsPending.value, isFalse);
+    });
+
+    test('a failed reload ends the wait of the read it replaced', () async {
+      final fixture = NightFixture.good();
+      final controller = fixture.put();
+      await pumpEventQueue();
+      final reads = [
+        Completer<SleepDaySummary>(),
+        Completer<SleepDaySummary>(),
+      ];
+      final (first, second) = (reads[0], reads[1]);
+      when(
+        () => fixture.trends.sleepDay(nightDayKey),
+      ).thenAnswer((_) => reads.removeAt(0).future);
+      final session = NightFixture.good().summary!;
+      when(
+        () => fixture.trends.sleepSession(nightDayKey),
+      ).thenAnswer((_) async => session);
+
+      final opened = controller.load();
+      await pumpEventQueue();
+      expect(controller.detailsPending.value, isTrue);
+
+      final reloaded = controller.load(keepShown: true);
+      await pumpEventQueue();
+      expect(controller.detailsPending.value, isTrue);
+      second.completeError(StateError('down'));
+      await reloaded;
+      expect(controller.detailsPending.value, isFalse);
+      expect(controller.status.value, LoadStatus.ready);
+      expect(controller.summary.value, same(session));
+
+      // The replaced read lands last and changes nothing.
+      first.complete(NightFixture.noTimeline().summary!);
+      await opened;
+      expect(controller.detailsPending.value, isFalse);
+      expect(controller.status.value, LoadStatus.ready);
+      expect(controller.summary.value, same(session));
+    });
+
     test('reads not worn with no start', () async {
       final controller = NightFixture.notWorn().put();
       await controller.load();
@@ -295,11 +383,84 @@ void main() {
       expect(times[1].difference(times[0]), times[3].difference(times[2]));
     });
 
-    test('ends the clocks at the last stage of a cut night', () async {
-      final controller = NightFixture.cutTimeline().put();
+    test(
+      'a cut night keeps the session axis and says where it stops',
+      () async {
+        final controller = NightFixture.cutTimeline().put();
+        await controller.load();
+        expect(controller.clockTimes.last, controller.endedAt);
+        expect(controller.stagesUntil, controller.stages.last.end);
+        final last = controller.bars.last;
+        // 22:58 to 04:50 is 352 of the session's 466 minutes.
+        expect(last.left + last.width, closeTo(352 / 466, 0.001));
+      },
+    );
+
+    test('a whole night has no early stop', () async {
+      final controller = NightFixture.good().put();
       await controller.load();
-      expect(controller.clockTimes.last, controller.stages.last.end);
-      expect(controller.timelineEnd, isNot(controller.endedAt));
+      expect(controller.stagesUntil, isNull);
+    });
+
+    test('an unknown stage leaves its time blank', () async {
+      final start = DateTime.utc(2026, 11, 29, 17);
+      SleepStagePoint stage(int from, int to, int type) => SleepStagePoint(
+        start: start.add(Duration(hours: from)),
+        end: start.add(Duration(hours: to)),
+        type: type,
+      );
+      final controller = NightFixture.of(
+        SleepDaySummary(
+          dayKey: nightDayKey,
+          startedAt: start,
+          endedAt: start.add(const Duration(hours: 8)),
+          stagesTruncated: true,
+          stages: [
+            stage(0, 2, 4),
+            stage(2, 6, 99),
+            stage(6, 7, 5),
+            stage(7, 8, 0),
+          ],
+        ),
+      ).put();
+      await controller.load();
+
+      final bars = controller.bars;
+      expect(bars.map((bar) => bar.kind), [
+        SleepStageKind.light,
+        SleepStageKind.deep,
+      ]);
+      expect(bars.last.left, 0.75);
+      expect(controller.stagesUntil, start.add(const Duration(hours: 7)));
+    });
+
+    test('a night across midnight keeps its real thirds', () async {
+      final controller = NightFixture.of(
+        SleepDaySummary(
+          dayKey: nightDayKey,
+          // 22:00 to 07:00 in IST.
+          startedAt: DateTime.utc(2026, 11, 29, 16, 30),
+          endedAt: DateTime.utc(2026, 11, 30, 1, 30),
+          stages: [
+            SleepStagePoint(
+              start: DateTime.utc(2026, 11, 29, 18),
+              end: DateTime.utc(2026, 11, 29, 19),
+              type: 5,
+            ),
+          ],
+        ),
+      ).put();
+      await controller.load();
+
+      expect(controller.clockTimes, [
+        DateTime.utc(2026, 11, 29, 16, 30),
+        DateTime.utc(2026, 11, 29, 19, 30),
+        DateTime.utc(2026, 11, 29, 22, 30),
+        DateTime.utc(2026, 11, 30, 1, 30),
+      ]);
+      final deep = controller.bars.single;
+      expect(deep.left, closeTo(1.5 / 9, 1e-9));
+      expect(deep.width, closeTo(1 / 9, 1e-9));
     });
 
     test('has no clocks with a zero span', () async {

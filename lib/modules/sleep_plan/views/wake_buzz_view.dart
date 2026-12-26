@@ -142,38 +142,45 @@ class _Hero extends StatelessWidget {
     final word = alarm == null || state == WakeBuzzPageState.noAlarms
         ? WakeBuzzCopy.missing
         : (off ? WakeBuzzCopy.offWord : alarm.time);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(TdSize.sp4, TdSize.sp6, TdSize.sp4, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            height: off ? 96 : 86,
-            child: Text(
-              word,
-              maxLines: 1,
-              softWrap: false,
-              style: _sans(
-                size: off ? TdSize.fsHero : TdSize.fsDisplay,
-                weight: TdWeight.fwBold,
-                color: dim ? td.dim : td.ink,
-                height: 1,
-                letterSpacing: -3.5,
+    return MergeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          TdSize.sp4,
+          TdSize.sp6,
+          TdSize.sp4,
+          0,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              height: off ? 96 : 86,
+              child: Text(
+                word,
+                maxLines: 1,
+                softWrap: false,
+                style: _sans(
+                  size: off ? TdSize.fsHero : TdSize.fsDisplay,
+                  weight: TdWeight.fwBold,
+                  color: dim ? td.dim : td.ink,
+                  height: 1,
+                  letterSpacing: -3.5,
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: TdSize.sp6),
-          SizedBox(
-            height: 27,
-            child: Row(
-              spacing: TdSize.sp10,
-              children: [
-                if (sub.isNotEmpty) Text(sub, style: _sans(color: td.mut)),
-                TdPill(label: pill, tone: tone),
-              ],
+            const SizedBox(height: TdSize.sp6),
+            SizedBox(
+              height: 27,
+              child: Row(
+                spacing: TdSize.sp10,
+                children: [
+                  if (sub.isNotEmpty) Text(sub, style: _sans(color: td.mut)),
+                  TdPill(label: pill, tone: tone),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -219,29 +226,31 @@ class _RepeatCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp10,
         children: [
-          SizedBox(
-            height: 17,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  WakeBuzzCopy.repeatCaption,
-                  style: _sans(
-                    size: TdSize.fsCaption,
-                    weight: TdWeight.fwMedium,
-                    color: td.mut,
-                    letterSpacing: TdSize.lsCaps,
+          MergeSemantics(
+            child: SizedBox(
+              height: 17,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    WakeBuzzCopy.repeatCaption,
+                    style: _sans(
+                      size: TdSize.fsCaption,
+                      weight: TdWeight.fwMedium,
+                      color: td.mut,
+                      letterSpacing: TdSize.lsCaps,
+                    ),
                   ),
-                ),
-                Text(
-                  WakeBuzzCopy.daysLabel(days),
-                  style: _sans(
-                    size: TdSize.fsLabel,
-                    weight: TdWeight.fwBold,
-                    color: td.ink,
+                  Text(
+                    WakeBuzzCopy.daysLabel(days),
+                    style: _sans(
+                      size: TdSize.fsLabel,
+                      weight: TdWeight.fwBold,
+                      color: td.ink,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
           SizedBox(

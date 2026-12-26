@@ -24,14 +24,8 @@ abstract final class NightVitalsCopy {
   static const String avgAsleepPrefix = 'Avg ';
   static const String avgAsleepSuffix = ' asleep';
   static const String noReading = 'No reading';
-  static const String nothingAsleep = 'Nothing asleep';
-  static const String noHeartData = 'No heart data asleep';
+  static const String noHeartRate = 'No heart rate recorded';
   static const String noBreathingLine = 'No breathing line';
-
-  static const String noNightHrTitle = 'No night heart rate';
-  static const String noNightHrSubtitle = 'Strap off or loose';
-  static const String strap = 'Strap';
-  static const String strapOff = 'strap was off';
 
   static const String couldNotLoad = "Couldn't load";
   static const String nothingToShow = 'Nothing to show.';
@@ -58,6 +52,31 @@ abstract final class NightVitalsCopy {
     if (value == value.roundToDouble()) return value.round().toString();
     return value.toStringAsFixed(1);
   }
+
+  static const String heartRateName = 'Heart rate';
+  static const String breathingName = 'Breathing';
+  static const String unitRpm = 'breaths a minute';
+
+  /// What a screen reader says for a figure the night does not have.
+  static const String notRecorded = 'Not recorded';
+
+  /// `Heart rate, 22:58 to 06:44, 47 to 62 bpm, 1 gap`: one line read aloud.
+  static String chartSpoken({
+    required String name,
+    required String unit,
+    required double low,
+    required double high,
+    required int gaps,
+    String? from,
+    String? to,
+  }) => [
+    name,
+    if (from != null && to != null) '$from to $to',
+    low == high
+        ? '${figure(low)} $unit'
+        : '${figure(low)} to ${figure(high)} $unit',
+    if (gaps > 0) gaps == 1 ? '1 gap' : '$gaps gaps',
+  ].join(', ');
 
   static final DateFormat _dayFormat = DateFormat('EEE d MMM');
 

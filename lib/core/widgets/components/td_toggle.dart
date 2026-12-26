@@ -3,12 +3,14 @@
 import 'package:flutter/material.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
+import 'package:heliolytics/core/theme/td_motion.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_tap.dart';
 
 /// A 42 x 26 switch with a 20 px knob.
 ///
-/// A null [onChanged] leaves the switch looking the same but untappable.
+/// A null [onChanged] locks the switch: it keeps its value, dimmed, and takes
+/// no tap.
 class TdToggle extends StatelessWidget {
   const TdToggle({
     super.key,
@@ -28,6 +30,7 @@ class TdToggle extends StatelessWidget {
   final Color? offTrack;
 
   static const Duration _duration = Duration(milliseconds: 150);
+  static const double _lockedOpacity = 0.4;
 
   @override
   Widget build(BuildContext context) {
@@ -39,24 +42,28 @@ class TdToggle extends StatelessWidget {
         child: TdTap(
           label: label,
           onTap: onChanged == null ? null : () => onChanged!(!value),
-          child: Container(
-            width: 42,
-            height: 26,
-            padding: const EdgeInsets.all(TdSize.sp3),
-            decoration: BoxDecoration(
-              color: value ? td.ac : offTrack ?? td.well,
-              borderRadius: BorderRadius.circular(TdSize.rToggle),
-            ),
-            child: AnimatedAlign(
-              duration: _duration,
+          child: Opacity(
+            opacity: onChanged == null ? _lockedOpacity : 1,
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(end: value ? 1 : 0),
+              duration: tdMotion(context, _duration),
               curve: Curves.easeOut,
-              alignment: value ? Alignment.centerRight : Alignment.centerLeft,
-              child: Container(
-                width: TdSize.sp20,
-                height: TdSize.sp20,
+              builder: (context, on, _) => Container(
+                width: 42,
+                height: 26,
+                padding: const EdgeInsets.all(TdSize.sp3),
+                alignment: Alignment(on * 2 - 1, 0),
                 decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: value ? td.onac : td.dim,
+                  color: Color.lerp(offTrack ?? td.well, td.ac, on),
+                  borderRadius: BorderRadius.circular(TdSize.rToggle),
+                ),
+                child: Container(
+                  width: TdSize.sp20,
+                  height: TdSize.sp20,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Color.lerp(td.dim, td.onac, on),
+                  ),
                 ),
               ),
             ),

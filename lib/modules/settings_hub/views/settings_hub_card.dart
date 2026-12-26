@@ -12,7 +12,8 @@ import 'package:heliolytics/modules/settings_hub/views/settings_hub_copy.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
 /// The five area rows, in OpenPencil's order: Preferences, Heart-rate zones, Data
-/// dump, Help, About.
+/// dump, Help, About. Only the first two wait for the read, and every row opens
+/// its page while it runs.
 class SettingsHubCard extends StatelessWidget {
   const SettingsHubCard({
     super.key,
@@ -59,9 +60,7 @@ class SettingsHubCard extends StatelessWidget {
               loading: loading,
               skeletonWidth: 130,
               first: true,
-              onTap: loading
-                  ? null
-                  : () => Get.toNamed<void>(Routes.preferences),
+              onTap: () => Get.toNamed<void>(Routes.preferences),
             );
           }),
           Obx(() {
@@ -75,7 +74,7 @@ class SettingsHubCard extends StatelessWidget {
               valueColor: valueColor,
               loading: loading,
               skeletonWidth: 100,
-              onTap: loading ? null : () => _openHrZones(),
+              onTap: _openHrZones,
             );
           }),
           TdAreaRow(
@@ -83,36 +82,24 @@ class SettingsHubCard extends StatelessWidget {
             label: SettingsHubCopy.dataDump,
             value: SettingsHubCopy.dataDumpValue,
             valueColor: valueColor,
-            loading: loading,
-            skeletonWidth: 150,
-            onTap: loading
-                ? null
-                : () => Get.toNamed<void>(
-                    Routes.dataDump,
-                    arguments: DataDumpOrigin.settings,
-                  ),
+            onTap: () => Get.toNamed<void>(
+              Routes.dataDump,
+              arguments: DataDumpOrigin.settings,
+            ),
           ),
           TdAreaRow(
             icon: TdIcons.lifeBuoy,
             label: SettingsHubCopy.help,
             value: SettingsHubCopy.helpValue,
             valueColor: valueColor,
-            loading: loading,
-            skeletonWidth: 120,
-            onTap: loading ? null : () => Get.toNamed<void>(Routes.help),
+            onTap: () => Get.toNamed<void>(Routes.help),
           ),
           TdAreaRow(
             icon: TdIcons.info,
             label: SettingsHubCopy.about,
-            value: loading
-                ? null
-                : SettingsHubCopy.aboutValue(controller.version),
+            value: SettingsHubCopy.aboutValue(controller.version),
             valueColor: valueColor,
-            loading: loading,
-            skeletonWidth: 90,
-            onTap: loading
-                ? null
-                : () => Get.toNamed<void>(Routes.settingsAbout),
+            onTap: () => Get.toNamed<void>(Routes.settingsAbout),
           ),
         ],
       ),

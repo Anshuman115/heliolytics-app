@@ -7,6 +7,8 @@ import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/utils/formatters.dart';
 import 'package:heliolytics/core/utils/stress_zones.dart';
 import 'package:heliolytics/core/widgets/components/td_card.dart';
+import 'package:heliolytics/core/widgets/components/td_large_text.dart';
+import 'package:heliolytics/core/widgets/stress_zone_parts.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/stress/controllers/stress_controller.dart';
 import 'package:heliolytics/modules/stress/views/stress_copy.dart';
@@ -25,6 +27,7 @@ class StressHero extends StatelessWidget {
     final latestAt = controller.latestAt;
     final latest = controller.latestValue;
     final zone = controller.latestZone;
+    final stacked = tdLargeText(context);
     return TdCard(
       padding: const EdgeInsets.symmetric(
         horizontal: TdSize.sp20,
@@ -34,9 +37,11 @@ class StressHero extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp6,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.center,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: TdSize.sp8,
+            runSpacing: TdSize.sp2,
             children: [
               Text(
                 StressCopy.caption,
@@ -49,26 +54,18 @@ class StressHero extends StatelessWidget {
                   height: 14 / TdSize.fsCaption,
                 ),
               ),
-              Flexible(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerRight,
-                  child: Text(
-                    latestAt == null
-                        ? StressCopy.latest
-                        : '${StressCopy.latest}${StressCopy.separator}'
-                              '${formatChartTime(latestAt)}',
-                    maxLines: 1,
-                    softWrap: false,
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsCaption,
-                      fontWeight: TdWeight.fwBold,
-                      color: colors.mut,
-                      letterSpacing: 1,
-                      height: 14 / TdSize.fsCaption,
-                    ),
-                  ),
+              Text(
+                latestAt == null
+                    ? StressCopy.latest
+                    : '${StressCopy.latest}${StressCopy.separator}'
+                          '${formatChartTime(latestAt)}',
+                style: TextStyle(
+                  fontFamily: TdFont.fontSans,
+                  fontSize: TdSize.fsCaption,
+                  fontWeight: TdWeight.fwBold,
+                  color: colors.mut,
+                  letterSpacing: 1,
+                  height: 14 / TdSize.fsCaption,
                 ),
               ),
             ],
@@ -78,6 +75,7 @@ class StressHero extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               crossAxisAlignment: CrossAxisAlignment.center,
+              spacing: TdSize.sp8,
               children: [
                 // The number gives way first: the pill stays full size and the
                 // number scales down only when the row is too narrow for both.
@@ -101,10 +99,18 @@ class StressHero extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (zone != null) _Verdict(zone: zone),
+                if (zone != null && !stacked) _Verdict(zone: zone),
               ],
             ),
           ),
+          if (zone != null && stacked)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: _Verdict(zone: zone),
+              ),
+            ),
           _ZoneStrip(value: latest),
           _ZoneLabels(),
         ],
@@ -188,25 +194,13 @@ class _ZoneStrip extends StatelessWidget {
                 right: 0,
                 top: (_stripHeight - _barHeight) / 2,
                 height: _barHeight,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(TdSize.rPill),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(
-                        flex: stressMediumMin.round(),
-                        child: ColoredBox(color: colors.dl),
-                      ),
-                      Expanded(
-                        flex: (stressHighMin - stressMediumMin).round(),
-                        child: ColoredBox(color: colors.df),
-                      ),
-                      Expanded(
-                        flex: (100 - stressHighMin).round(),
-                        child: ColoredBox(color: colors.ink),
-                      ),
-                    ],
-                  ),
+                child: StressZoneBar(
+                  height: _barHeight,
+                  weights: [
+                    stressMediumMin.round(),
+                    (stressHighMin - stressMediumMin).round(),
+                    (100 - stressHighMin).round(),
+                  ],
                 ),
               ),
               if (value != null) ...[
@@ -231,7 +225,8 @@ class _ZoneStrip extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: colors.ac,
                       shape: BoxShape.circle,
-                      border: Border.all(color: colors.bg),
+                      // The accent alone is too close to the pale Low zone.
+                      border: Border.all(color: colors.ink, width: 1.5),
                     ),
                   ),
                 ),
@@ -256,7 +251,7 @@ class _ZoneLabels extends StatelessWidget {
       height: 11 / TdSize.fsTiny,
     );
     return SizedBox(
-      height: 12,
+      height: MediaQuery.textScalerOf(context).scale(12),
       child: LayoutBuilder(
         builder: (context, constraints) => Stack(
           children: [

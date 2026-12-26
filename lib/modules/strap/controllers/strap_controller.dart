@@ -4,9 +4,12 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
+import 'package:heliolytics/core/sync/manual_sync_prompt.dart';
+import 'package:heliolytics/core/utils/error_messages.dart';
 import 'package:heliolytics/data/models/strap_alarm.dart';
 import 'package:heliolytics/data/models/strap_battery_status.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
+import 'package:heliolytics/data/services/api/server_connection.dart';
 import 'package:heliolytics/data/services/setup/setup_permissions.dart';
 import 'package:heliolytics/data/services/strap/alarms/strap_alarm_service.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
@@ -51,6 +54,9 @@ enum StrapPageState {
 
   /// The upload waits for a network, or is held by the upload choices.
   uploadWaiting,
+
+  /// The server refused this phone's sign-in, so nothing can be sent.
+  signedOut,
 
   /// The link dropped before any kind was pulled.
   syncInterrupted,
@@ -116,6 +122,7 @@ class StrapController extends GetxController {
     required SetupPermissions permissions,
     required StrapHealthSettingsService settings,
     required StrapDetectionService detection,
+    required ServerConnection server,
     DateTime Function()? now,
   }) : _band = band,
        _sync = sync,
@@ -126,6 +133,7 @@ class StrapController extends GetxController {
        _permissions = permissions,
        _settings = settings,
        _detection = detection,
+       _server = server,
        _now = now ?? DateTime.now {
     _lastConfig = health.state.value.config;
   }
@@ -152,6 +160,7 @@ class StrapController extends GetxController {
   final SetupPermissions _permissions;
   final StrapHealthSettingsService _settings;
   final StrapDetectionService _detection;
+  final ServerConnection _server;
   final DateTime Function() _now;
 
   final RxBool _readingSettings = false.obs;
@@ -163,6 +172,7 @@ class StrapController extends GetxController {
 
   final List<StreamSubscription<Object?>> _subscriptions = [];
   Future<void>? _loading;
+  Future<void>? _resend;
 
   /// True when the stored strap status could not be read at all.
   bool _statusReadFailed = false;
@@ -264,9 +274,9 @@ class StrapController extends GetxController {
   /// 3. the link is opening,
   /// 4. a sync run is in flight (preparing until a kind is reached),
   /// 5. the health settings are being read or written,
-  /// 6. the last run failed (by its typed cause first), could not upload, or
-  ///    completed just now on a connected strap, or bytes are held for a
-  ///    retry,
+  /// 6. the last run failed (by its typed cause first), could not upload
+  ///    (signed out before any other reason), or completed just now on a
+  ///    connected strap, or bytes are held for a retry,
   /// 7. a connected strap's health and battery,
   /// 8. a disconnected strap that never synced, or that has history.
   StrapPageState get state {
@@ -331,6 +341,9 @@ class StrapController extends GetxController {
         case SyncFailureCause.other:
           break;
       }
+      if (_signedOut && (outcome.hasPendingUpload || !outOfRange)) {
+        return StrapPageState.signedOut;
+      }
       // A strap that was not reached is out of range, as Today says; the
       // export did not fail.
       if (outOfRange &&
@@ -360,6 +373,7 @@ class StrapController extends GetxController {
       return StrapPageState.uploadComplete;
     }
     if (hasPendingUpload) {
+      if (_signedOut) return StrapPageState.signedOut;
       return uploadHeld
           ? StrapPageState.uploadWaiting
           : StrapPageState.uploadFailed;
@@ -386,6 +400,15 @@ class StrapController extends GetxController {
     if (lastSyncAt.value == null) return StrapPageState.readyNeverSynced;
     return StrapPageState.disconnected;
   }
+
+  bool get _signedOut => _server.status.value == ServerStatus.signedOut;
+
+  /// True while a link to the strap is open. A held upload says nothing about
+  /// the link.
+  bool get linked => _band.snapshot.value.isConnected;
+
+  /// True when a key is saved and the strap refused it.
+  bool get keyRejected => hasKey.value && _band.automaticConnectBlocked;
 
   /// True when the strap was tried and not reached in this app session: the
   /// only time the page may say it is out of range. Before any attempt, the
@@ -586,6 +609,9 @@ class StrapController extends GetxController {
     return outcome is SyncFailed ? outcome : null;
   }
 
+  /// True when the last upload found the phone with no network at all.
+  bool get uploadOffline => lastFailure?.message == noInternetMessage;
+
   /// Why the server refused the upload, when it answered.
   ApiFailureType? get failureType => lastFailure?.failureType;
 
@@ -600,6 +626,9 @@ class StrapController extends GetxController {
   /// The kind the fetch is reading now, from the same run snapshot Today and
   /// Sync details read; null outside the fetch.
   SyncKind? get syncKind => _sync.run.value.kind;
+
+  /// When the current run began; null when none is open.
+  DateTime? get runStartedAt => _sync.run.value.startedAt;
 
   /// How far the current run has got, 0 to 100.
   int get syncProgressPct => _sync.run.value.progressPct;
@@ -630,11 +659,13 @@ class StrapController extends GetxController {
 
   /// Runs the one manual sync policy: a delta is always checked, a running
   /// operation is joined, and Bluetooth off is explained.
-  Future<void> syncNow() => _run(_sync.manualSync);
+  Future<void> syncNow() =>
+      _run(() => withManualSyncFeedback(_sync.manualSync()));
 
   /// Asks the phone to turn Bluetooth on; the sync runs once the radio
   /// reports ready.
-  Future<void> turnBluetoothOn() => _run(_sync.turnBluetoothOnAndSync);
+  Future<void> turnBluetoothOn() =>
+      _run(() => withManualSyncFeedback(_sync.turnBluetoothOnAndSync()));
 
   /// Asks for the Nearby devices permission and syncs once it is given. After
   /// a final refusal Android shows no dialog, so this opens the phone's
@@ -653,8 +684,12 @@ class StrapController extends GetxController {
     if (nearby.value == SetupPermissionStatus.granted) await syncNow();
   }
 
-  /// Sends the held upload again, without the strap.
-  Future<void> retryUpload() => _run(() async {
+  /// Sends the held upload again, without the strap. A second tap joins the
+  /// send that is open.
+  Future<void> retryUpload() =>
+      _resend ??= _retryUpload().whenComplete(() => _resend = null);
+
+  Future<void> _retryUpload() => _run(() async {
     final outcome = await _sync.retryLastUpload();
     // A refusal is not published on the run, so the page says it here.
     if (outcome is SyncFailed && !identical(outcome, lastOutcome)) {
@@ -714,7 +749,11 @@ class StrapController extends GetxController {
   }
 
   /// Reads the name and pairing again after another strap page changed them.
-  Future<void> refreshIdentity() => _readIdentity();
+  /// A new key also ends a rejection, which no observed value carries.
+  Future<void> refreshIdentity() async {
+    await _readIdentity();
+    if (!isClosed) loadStatus.refresh();
+  }
 
   /// Retries the stored status read.
   Future<void> retryStatus() => load();

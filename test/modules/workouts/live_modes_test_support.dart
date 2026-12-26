@@ -15,6 +15,7 @@ class LiveModesFixture {
   LiveModesFixture._({
     required this.clock,
     required this.live,
+    required this.offline,
     required this.liveHr,
     required this.uploader,
     required this.band,
@@ -24,6 +25,7 @@ class LiveModesFixture {
 
   final TestClock clock;
   final Rx<LiveHrState> live;
+  final RxBool offline;
   final MockLiveHrService liveHr;
   final MockWorkoutSessionService uploader;
   final MockBandSessionService band;
@@ -38,6 +40,7 @@ class LiveModesFixture {
     LiveHrPhase phase = LiveHrPhase.fresh,
     List<LiveHrSample> samples = const [],
     bool uploadFails = false,
+    bool offline = false,
     bool batteryFails = false,
     TestClock? clock,
     void Function(String clientId)? openSummary,
@@ -46,6 +49,9 @@ class LiveModesFixture {
     final uploader = MockWorkoutSessionService();
     final band = MockBandSessionService();
     when(() => band.snapshot).thenReturn(const BandSessionSnapshot().obs);
+    final connectivity = MockConnectivityState();
+    final offlineState = RxBool(offline);
+    when(() => connectivity.offline).thenReturn(offlineState);
     final time = clock ?? TestClock();
     final live = Rx<LiveHrState>(
       LiveHrState(
@@ -81,6 +87,7 @@ class LiveModesFixture {
       recorder: recorder,
       liveHr: liveHr,
       band: band,
+      connectivity: connectivity,
       now: () => time.now,
       openSummary: openSummary,
     );
@@ -88,6 +95,7 @@ class LiveModesFixture {
     return LiveModesFixture._(
       clock: time,
       live: live,
+      offline: offlineState,
       liveHr: liveHr,
       uploader: uploader,
       band: band,

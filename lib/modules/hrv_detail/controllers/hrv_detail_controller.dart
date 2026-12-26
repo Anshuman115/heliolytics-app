@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/day_key.dart';
+import 'package:heliolytics/core/haptics/app_haptics.dart';
 import 'package:heliolytics/core/ist_time.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/data/models/day_metric.dart';
@@ -81,6 +82,7 @@ class HrvDetailController extends GetxController {
     required AuthKeyStorage auth,
     required ConnectivityState connectivity,
     DateTime Function()? now,
+    Duration Function()? elapsed,
   }) : _metrics = metrics,
        _series = series,
        _sleep = sleep,
@@ -89,7 +91,8 @@ class HrvDetailController extends GetxController {
        _trends = trends,
        _auth = auth,
        _connectivity = connectivity,
-       _now = now ?? DateTime.now {
+       _now = now ?? DateTime.now,
+       _elapsed = elapsed ?? _stopwatch() {
     selectedDayKey = (validDayKey(dayKey) ?? todayDayKey(now: _now())).obs;
   }
 
@@ -102,6 +105,9 @@ class HrvDetailController extends GetxController {
   /// Minutes each scrub bucket covers.
   static const int scrubBucketMinutes = 5;
 
+  /// The least time between two scrub ticks of one gesture.
+  static const Duration scrubTickGap = Duration(milliseconds: 50);
+
   static final DateFormat _titleFormat = DateFormat('EEE d MMM');
 
   final DailyMetricsService _metrics;
@@ -113,6 +119,17 @@ class HrvDetailController extends GetxController {
   final AuthKeyStorage _auth;
   final ConnectivityState _connectivity;
   final DateTime Function() _now;
+
+  /// Time that only runs forward, for the scrub ticks.
+  final Duration Function() _elapsed;
+
+  static Duration Function() _stopwatch() {
+    final watch = Stopwatch()..start();
+    return () => watch.elapsed;
+  }
+
+  /// When this gesture last ticked; null before its first tick.
+  Duration? _lastScrubTick;
 
   /// The day the page draws. The strip moves it and reloads.
   late final RxString selectedDayKey;
@@ -289,6 +306,9 @@ class HrvDetailController extends GetxController {
   /// True while the line is being scrubbed.
   bool get scrubbing => scrubIndex.value != null;
 
+  /// The five minute readings a scrub stops at, oldest first.
+  List<HrvScrubBucket> get buckets => _buckets;
+
   /// The bucket under the scrub; null at the end or when not scrubbing.
   HrvScrubBucket? get scrubBucket {
     final index = scrubIndex.value;
@@ -343,9 +363,32 @@ class HrvDetailController extends GetxController {
   Future<void> retry() => load();
 
   /// The scrub moved to [fraction] of the night, 0 to 1.
-  void startScrub(double fraction) => _scrubTo(fraction);
+  void startScrub(double fraction) {
+    _lastScrubTick = null;
+    _scrubTo(fraction);
+  }
 
-  void moveScrub(double fraction) => _scrubTo(fraction);
+  /// Follows the finger, with a tick for each new bucket it reaches.
+  void moveScrub(double fraction) {
+    final before = scrubIndex.value;
+    _scrubTo(fraction);
+    final after = scrubIndex.value;
+    if (before == null || after == null || before == after) return;
+    final now = _elapsed();
+    final last = _lastScrubTick;
+    if (last != null && now - last < scrubTickGap) return;
+    _lastScrubTick = now;
+    AppHaptics.selection();
+  }
+
+  /// Moves the scrub [step] measured buckets, from the last one when nothing
+  /// is being read; for a chart read without a finger on it.
+  void stepScrub(int step) {
+    if (_buckets.isEmpty) return;
+    final last = _buckets.length - 1;
+    scrubAtEnd.value = false;
+    scrubIndex.value = ((scrubIndex.value ?? last) + step).clamp(0, last);
+  }
 
   /// Stops scrubbing; the hero goes back to the day's reading.
   void endScrub() {
@@ -468,12 +511,21 @@ class HrvDetailController extends GetxController {
       return;
     }
     scrubAtEnd.value = false;
+    scrubIndex.value = _nearestBucket(instant);
+  }
+
+  /// The bucket whose reading is closest to [instant], the earlier one on a
+  /// tie, so a touch in a gap reads a value that was measured.
+  int _nearestBucket(DateTime instant) {
     var index = 0;
-    for (var i = 0; i < _buckets.length; i++) {
-      if (_buckets[i].start.isAfter(instant)) break;
+    var nearest = _buckets.first.at.difference(instant).abs();
+    for (var i = 1; i < _buckets.length; i++) {
+      final distance = _buckets[i].at.difference(instant).abs();
+      if (distance >= nearest) break;
       index = i;
+      nearest = distance;
     }
-    scrubIndex.value = index;
+    return index;
   }
 
   Future<void> _readNotes(String dayKey, int generation) async {

@@ -78,7 +78,7 @@ class _BluetoothViewState extends State<BluetoothView>
             _BluetoothHero(state: state),
             _RadioNote(state: state),
             _StatusCard(state: state),
-            if (requesting) const _Skeleton(),
+            if (requesting) const SetupSkeleton(bars: 2),
             const Spacer(),
             if (caveat != null) _RadioCaveat(caveat),
           ],
@@ -214,7 +214,6 @@ class _StatusCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.td;
     final status = switch (state) {
       SetupBluetoothState.off => 'Off',
       SetupBluetoothState.requesting => 'Turning on…',
@@ -227,95 +226,13 @@ class _StatusCard extends StatelessWidget {
       SetupBluetoothState.turnedOn => 'Next: allow nearby scan.',
       SetupBluetoothState.refused => 'Try again, or use quick settings.',
     };
-    final dotColor =
-        state == SetupBluetoothState.off || state == SetupBluetoothState.refused
-        ? colors.dim
-        : colors.ac;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(
-        vertical: TdSize.sp14,
-        horizontal: TdSize.sp16,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: TdSize.sp8,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                spacing: TdSize.sp8,
-                children: [
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: dotColor,
-                    ),
-                  ),
-                  Text(
-                    'Bluetooth',
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsBodyLg,
-                      fontWeight: TdWeight.fwMedium,
-                      height: 19 / TdSize.fsBodyLg,
-                      color: colors.ink,
-                    ),
-                  ),
-                ],
-              ),
-              Text(
-                status,
-                style: TextStyle(
-                  fontFamily: TdFont.fontSans,
-                  fontSize: TdSize.fsBody,
-                  fontWeight: TdWeight.fwBold,
-                  height: 18 / TdSize.fsBody,
-                  color: colors.ink,
-                ),
-              ),
-            ],
-          ),
-          Text(
-            subtitle,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsSm,
-              fontWeight: TdWeight.fwRegular,
-              height: 15 / TdSize.fsSm,
-              color: colors.mut,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Skeleton extends StatelessWidget {
-  const _Skeleton();
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.td;
-    BoxDecoration bar() => BoxDecoration(
-      color: colors.well,
-      borderRadius: BorderRadius.circular(TdSize.rPill),
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: TdSize.sp8,
-      children: [
-        Container(width: double.infinity, height: 10, decoration: bar()),
-        Container(width: 200, height: 10, decoration: bar()),
-      ],
+    return SetupStatusCard(
+      label: 'Bluetooth',
+      value: status,
+      caption: subtitle,
+      active:
+          state == SetupBluetoothState.requesting ||
+          state == SetupBluetoothState.turnedOn,
     );
   }
 }

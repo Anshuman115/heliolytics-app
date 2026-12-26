@@ -31,4 +31,52 @@ void main() {
     expect(after.turns.value, isNot(first));
     await tester.pumpWidget(const SizedBox());
   });
+
+  final locked = <String, (String, Widget)>{
+    'a button with no action': ('Save', const TdButton(label: 'Save')),
+    'a dimmed button': (
+      'Save',
+      TdButton(label: 'Save', dimmed: true, onPressed: () {}),
+    ),
+    'a busy button': (
+      'Saving',
+      const TdButton(label: 'Saving', icon: TdIcons.loader),
+    ),
+    'a stepper at its end': (
+      'More',
+      const TdStepper(icon: TdIcons.plus, onTap: null, size: 30, iconSize: 14),
+    ),
+    'a named icon button': (
+      'Edit',
+      const TdIconButton(icon: TdIcons.pencil, label: 'Edit'),
+    ),
+  };
+  for (final MapEntry(key: name, value: (label, child)) in locked.entries) {
+    testWidgets('$name is one disabled button', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: themed(
+            TdMode.light,
+            TdDayState.on,
+            Column(children: [const Text('Beside it'), child]),
+          ),
+        ),
+      );
+
+      expect(find.semantics.byLabel(RegExp(label)), findsOne);
+      expect(
+        tester.getSemantics(find.bySemanticsLabel(label)),
+        isSemantics(
+          label: label,
+          isButton: true,
+          hasEnabledState: true,
+          isEnabled: false,
+          hasTapAction: false,
+        ),
+      );
+      await tester.pumpWidget(const SizedBox());
+      semantics.dispose();
+    });
+  }
 }

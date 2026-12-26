@@ -1,3 +1,5 @@
+import 'package:heliolytics/core/widgets/chart_summary.dart';
+
 /// The words the HRV detail screen puts around its numbers.
 abstract final class HrvDetailCopy {
   static const String back = 'Back';
@@ -15,7 +17,7 @@ abstract final class HrvDetailCopy {
 
   static const List<String> periods = ['Day', 'W', 'M', '6M', 'Y'];
 
-  static const String normal = 'Normal';
+  static const String inRange = 'In range';
   static const String above = 'Above';
   static const String low = 'Low';
   static const String last = 'Last';
@@ -24,9 +26,9 @@ abstract final class HrvDetailCopy {
   static const String noReadingThisNight = 'No reading this night';
   static const String notLoaded = 'Not loaded';
 
-  static const String yourNormal = 'Your normal';
+  static const String usual = 'Usual';
   static const String sevenNightAvg = '7-night avg';
-  static const String vsNormal = 'vs normal';
+  static const String vsUsual = 'vs usual';
 
   static const String related = 'RELATED';
   static const String restingHr = 'Resting HR';
@@ -37,6 +39,36 @@ abstract final class HrvDetailCopy {
   static const String failedSubtitle = 'Check your connection.';
   static const String retry = 'Retry';
   static const String offlineTitle = 'Offline';
+
+  static const String readChart = 'read this time';
+  static const String stopReading = 'stop reading';
+
+  /// `Low 40 · High 60 ms`, the line's own extremes.
+  static String lowHigh(double low, double high) =>
+      'Low ${value(low)}${separator}High ${value(high)} $unit';
+
+  /// `Usual band · 46–60 ms`, the shaded range's label.
+  static String usualBand(double low, double high) =>
+      'Usual band$separator${edges(low, high)} $unit';
+
+  /// What a screen reader says for the night's line.
+  static String chartSummary({
+    required String from,
+    required String to,
+    required double low,
+    required double high,
+    required int gaps,
+  }) => ChartCopy.summary(
+    metric: title,
+    from: from,
+    to: to,
+    range: ChartCopy.range(value(low), value(high), unit),
+    gaps: ChartCopy.gaps(gaps),
+  );
+
+  /// One reading as a screen reader steps to it, e.g. `55 ms at 03:06`.
+  static String readingAt(double reading, String time) =>
+      '${value(reading)} $unit at $time';
 
   static const String dragToRead = 'Drag to read';
   static const String stopsAtLast = 'Stops at last reading';

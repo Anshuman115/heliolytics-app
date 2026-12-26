@@ -56,17 +56,15 @@ class StrapSpo2Card extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp11,
         children: [
-          SizedBox(
-            height: 26,
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 26),
             child: Row(
               children: [
                 Icon(TdIcons.droplet, size: TdSize.sp16, color: colors.acx),
                 const SizedBox(width: TdSize.sp6),
-                Flexible(
+                Expanded(
                   child: Text(
                     StrapCopy.allDaySpo2,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontFamily: TdFont.fontSans,
                       fontSize: TdSize.fsBody,
@@ -76,7 +74,7 @@ class StrapSpo2Card extends StatelessWidget {
                     ),
                   ),
                 ),
-                const Spacer(),
+                const SizedBox(width: TdSize.sp8),
                 if (loading)
                   const TdSkeleton(
                     width: 42,
@@ -104,19 +102,21 @@ class StrapSpo2Card extends StatelessWidget {
               ],
             ),
           ),
-          SizedBox(
-            height: 14,
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 14),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              spacing: TdSize.sp8,
               children: [
-                Text(
-                  StrapCopy.lowSpo2Alert,
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsCaption,
-                    fontWeight: TdWeight.fwRegular,
-                    color: colors.mut,
-                    height: 14 / TdSize.fsCaption,
+                Expanded(
+                  child: Text(
+                    StrapCopy.lowSpo2Alert,
+                    style: TextStyle(
+                      fontFamily: TdFont.fontSans,
+                      fontSize: TdSize.fsCaption,
+                      fontWeight: TdWeight.fwRegular,
+                      color: colors.mut,
+                      height: 14 / TdSize.fsCaption,
+                    ),
                   ),
                 ),
                 Text(
@@ -138,13 +138,20 @@ class StrapSpo2Card extends StatelessWidget {
           if (loading)
             const TdSkeleton(height: 36, radius: TdSize.rTile)
           else if (lowAlertChoices.isNotEmpty)
-            _Segment(
-              controller: controller,
-              choices: lowAlertChoices,
-              dimmed: applying,
-              locked: locked,
+            // The write in flight fades its own value; any other lock dims the
+            // choices as it dims the switch.
+            Opacity(
+              opacity: locked && !applying ? 0.4 : 1,
+              child: _Segment(
+                controller: controller,
+                choices: lowAlertChoices,
+                dimmed: applying,
+                locked: locked,
+              ),
             ),
-          if (!controller.kindsHero) ...[
+          // A save that failed is said in every state of the page.
+          if (!controller.kindsHero ||
+              captionKind == StrapHealthCaption.failed) ...[
             if (loading)
               const SizedBox(
                 height: 9,
@@ -163,8 +170,6 @@ class StrapSpo2Card extends StatelessWidget {
                           Expanded(
                             child: Text(
                               caption,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontFamily: TdFont.fontSans,
                                 fontSize: TdSize.fsCaption,
@@ -219,7 +224,7 @@ class _Segment extends StatelessWidget {
   final bool dimmed;
 
   /// The narrowest a choice gets before the segment wraps.
-  static const double _minChoiceWidth = 36;
+  static const double _minChoiceWidth = 28;
 
   /// Page, card and segment padding on both sides.
   static const double _sideInsets =
@@ -271,6 +276,7 @@ class _Segment extends StatelessWidget {
     label: StrapCopy.thresholdChoice(value),
     selected: value == controller.lowAlertSelected,
     dimmed: dimmed,
+    locked: locked,
     onTap: locked || value == controller.lowAlertSelected
         ? null
         : () => controller.setLowAlert(value),
@@ -282,12 +288,14 @@ class _SegmentChoice extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.dimmed,
+    required this.locked,
     required this.onTap,
   });
 
   final String label;
   final bool selected;
   final bool dimmed;
+  final bool locked;
   final VoidCallback? onTap;
 
   @override
@@ -295,6 +303,7 @@ class _SegmentChoice extends StatelessWidget {
     final colors = context.td;
     return TdTap(
       selected: selected,
+      control: locked,
       onTap: onTap,
       child: Container(
         alignment: Alignment.center,

@@ -31,7 +31,7 @@ class SleepSheet extends StatelessWidget {
     final colors = context.td;
     return Container(
       width: double.infinity,
-      height: minHeight,
+      constraints: BoxConstraints(minHeight: minHeight ?? 0),
       padding: const EdgeInsets.fromLTRB(
         TdSize.sp20,
         TdSize.sp12,
@@ -46,14 +46,16 @@ class SleepSheet extends StatelessWidget {
       ),
       child: SafeArea(
         top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: TdSize.sp10,
-          children: [
-            const Center(child: TdGrabHandle()),
-            ...children,
-          ],
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: TdSize.sp10,
+            children: [
+              const Center(child: TdGrabHandle()),
+              ...children,
+            ],
+          ),
         ),
       ),
     );
@@ -113,8 +115,8 @@ class SleepSheetLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return SizedBox(
-      height: 18,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 18),
       child: Row(
         spacing: TdSize.sp8,
         children: [
@@ -122,7 +124,7 @@ class SleepSheetLine extends StatelessWidget {
           Expanded(
             child: Text(
               label,
-              maxLines: 1,
+              maxLines: tdLargeText(context) ? 3 : 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontFamily: TdFont.fontSans,
@@ -148,19 +150,21 @@ class SleepSheetEffect extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return SizedBox(
-      height: 17,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 17),
       child: Row(
         spacing: TdSize.sp6,
         children: [
           Icon(icon, size: 16, color: colors.acx),
-          Text(
-            label,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsLabel,
-              height: 17 / TdSize.fsLabel,
-              color: colors.mut,
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontFamily: TdFont.fontSans,
+                fontSize: TdSize.fsLabel,
+                height: 17 / TdSize.fsLabel,
+                color: colors.mut,
+              ),
             ),
           ),
         ],
@@ -340,14 +344,16 @@ class RestoreSleepSheet extends StatelessWidget {
   final DeleteSleepController controller;
 
   @override
-  Widget build(BuildContext context) => Obx(() => _sheet(context));
+  Widget build(BuildContext context) => TdSheetContent(
+    open: () => controller.selected.value != null,
+    builder: _sheet,
+  );
 
   /// The sheet's content. The reads here rebuild it while a restore runs and
   /// when one fails.
   Widget _sheet(BuildContext context) {
     final colors = context.td;
-    final item = controller.selected.value;
-    if (item == null) return const SizedBox.shrink();
+    final item = controller.selected.value!;
     final day = SleepEditCopy.rowDay(item.dayKey, item.nap);
     final score = item.score;
     final failed = controller.restoreFailed.value;

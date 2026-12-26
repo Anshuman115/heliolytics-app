@@ -56,7 +56,7 @@ class NightView extends GetView<NightController> {
         NightPageState.error => NightError(controller: controller),
         NightPageState.notWorn => _empty(),
         NightPageState.deleted => NightDeleted(controller: controller),
-        _ => _night(state),
+        _ => _night(),
       },
     ],
   );
@@ -78,17 +78,23 @@ class NightView extends GetView<NightController> {
     ],
   );
 
-  Widget _night(NightPageState state) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: TdSize.sp10,
-    children: [
-      NightHero(controller: controller),
-      NightTimeline(controller: controller),
-      NightStages(controller: controller),
-      NightSignals(controller: controller),
-      NightStress(controller: controller),
-      NightLinks(controller: controller),
-      if (state == NightPageState.withNaps) NightNaps(controller: controller),
-    ],
+  /// One tree while the details are out and once they land, so the page keeps
+  /// its place and the figures fade in.
+  Widget _night() => TdLoading(
+    loading: controller.detailsPending.value,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: TdSize.sp10,
+      children: [
+        NightHero(controller: controller),
+        NightTimeline(controller: controller),
+        NightStages(controller: controller),
+        NightSignals(controller: controller),
+        NightStress(controller: controller),
+        NightLinks(controller: controller),
+        if (controller.napSessions.isNotEmpty)
+          NightNaps(controller: controller),
+      ],
+    ),
   );
 }

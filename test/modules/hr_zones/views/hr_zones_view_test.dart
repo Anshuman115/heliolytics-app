@@ -354,6 +354,42 @@ void main() {
     expect(find.text('Move its edges'), findsNothing);
   });
 
+  for (final (name, open) in [
+    ('max', (HrZonesController controller) => controller.openMaxSheet()),
+    ('edge', (HrZonesController controller) => controller.openEdgeSheet(3)),
+  ]) {
+    testWidgets('the leaving $name sheet keeps Saving', (tester) async {
+      final screen = HrZonesScreen()..saveGate = Completer<void>();
+      final controller = screen.put();
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(360, 760);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: themed(TdMode.light, TdDayState.on, screen.view()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      open(controller);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.tap(find.text('Save'));
+      await tester.pump();
+
+      screen.saveGate!.complete();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 40));
+      expect(find.text('Saving\u2026'), findsOneWidget);
+      expect(find.text('Save'), findsNothing);
+
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump();
+      expect(find.text('Saving\u2026'), findsNothing);
+      controller.dismissSaved();
+      await tester.pumpAndSettle();
+    });
+  }
+
   testWidgets('a failed Learn it again says so and can be retried', (
     tester,
   ) async {

@@ -72,20 +72,19 @@ class ReadyView extends GetView<ReadyController> {
         ),
       );
       final buzzSheet = controller.buzzSheetOpen.value;
-      // The sheet sits outside TdScreen's Scaffold: the Material gives its
-      // text the theme's style instead of the debug underline.
       final body = TdSheetScope(
         open: buzzSheet,
         onClose: controller.closeBuzzSheet,
-        child: Material(
-          type: MaterialType.transparency,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              screen,
-              if (buzzSheet) ReadyBuzzSheet(controller: controller),
-            ],
-          ),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            screen,
+            TdModalLayer(
+              label: ReadyCopy.buzzAbove,
+              onDismiss: controller.closeBuzzSheet,
+              child: buzzSheet ? ReadyBuzzSheet(controller: controller) : null,
+            ),
+          ],
         ),
       );
       final page = _problemStates.contains(state)

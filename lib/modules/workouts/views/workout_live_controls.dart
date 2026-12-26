@@ -28,8 +28,8 @@ class WorkoutLiveControls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 96,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 96),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: TdSize.sp6),
         child: Row(

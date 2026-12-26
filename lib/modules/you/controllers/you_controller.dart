@@ -143,6 +143,18 @@ class YouController extends GetxController {
   final RxBool offline = false.obs;
   final Rxn<YourNormal> normal = Rxn<YourNormal>();
   final RxnBool authKeySaved = RxnBool();
+
+  /// True when the strap refused the saved key. Read with the phone's strap
+  /// settings.
+  final RxBool authKeyRejected = false.obs;
+
+  /// True once the phone's strap settings were read; a value still null then
+  /// could not be read.
+  final RxBool deviceRead = false.obs;
+
+  /// True when the usual bands could not be read, so a missing band is not one
+  /// still building.
+  final RxBool normalFailed = false.obs;
   final RxnString strapName = RxnString();
   final RxnString strapSuffix = RxnString();
   final RxnInt batteryPercent = RxnInt();
@@ -152,6 +164,10 @@ class YouController extends GetxController {
 
   /// The AI service as last read; null while the server has not said.
   AiSettings? get ai => _ai.settings.value;
+
+  /// True when [batteryPercent] is a saved level: the strap is not connected.
+  bool get batteryIsLastRead =>
+      batteryPercent.value != null && !_band.snapshot.value.isConnected;
 
   /// When the last full sync finished, the same time Today and Strap show.
   Rxn<DateTime> get syncedAt => _sync.lastSyncDone;
@@ -218,6 +234,8 @@ class YouController extends GetxController {
     profileStatus.value = LoadStatus.loading;
     offline.value = false;
     normal.value = null;
+    normalFailed.value = false;
+    deviceRead.value = false;
     authKeySaved.value = null;
     strapName.value = null;
     strapSuffix.value = null;
@@ -255,6 +273,10 @@ class YouController extends GetxController {
     await _readProfile(generation);
     _syncOffline(generation);
   }
+
+  /// Reads the name, battery and key again after a page that may have changed
+  /// them.
+  Future<void> refreshDevice() => _readDevice(_generation);
 
   /// The page state OpenPencil names, from the loaded data. First match wins:
   ///
@@ -502,7 +524,9 @@ class YouController extends GetxController {
       final loaded = await _normalService.fetchDay(todayKey);
       if (generation != _generation) return;
       normal.value = loaded;
+      normalFailed.value = false;
     } catch (error) {
+      if (generation == _generation) normalFailed.value = true;
       _log('You baselines failed', error);
     }
   }
@@ -531,6 +555,9 @@ class YouController extends GetxController {
     batteryPercent.value =
         _band.batteryStatus.value?.level ?? readings[2] as int?;
     authKeySaved.value = readings[3] as bool?;
+    authKeyRejected.value =
+        authKeySaved.value == true && _band.automaticConnectBlocked;
+    deviceRead.value = true;
   }
 
   /// A phone setting read; a failing store leaves the value null.

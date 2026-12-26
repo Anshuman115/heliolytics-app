@@ -396,7 +396,7 @@ void main() {
       expect(find.text('Retry'), findsOneWidget);
       expect(find.text('Sync error'), findsOneWidget);
       expect(find.text('Retry sync'), findsOneWidget);
-      expect(find.text('Cloud rejected the sync.'), findsOneWidget);
+      expect(find.text('Cloud rejected the sync.'), findsNothing);
       expect(find.text('Synced 2d ago'), findsOneWidget);
       expect(find.text('cloud said no'), findsOneWidget);
       expect(find.text('Sync details'), findsOneWidget);

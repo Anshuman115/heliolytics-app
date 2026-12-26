@@ -31,12 +31,14 @@ void main() {
     expect(find.text('HRV'), findsOneWidget);
     expect(find.text('Recovery'), findsNothing);
 
-    expect(find.text('TODAY · MON 30 NOV'), findsOneWidget);
+    // 32 is the day's average; the time belongs to the latest reading's dot.
+    expect(find.text('TODAY · AVERAGE'), findsOneWidget);
     expect(find.text('32'), findsOneWidget);
     expect(find.text('LOW'), findsNWidgets(2));
-    expect(find.text('MED'), findsOneWidget);
+    expect(find.text('MEDIUM'), findsOneWidget);
     expect(find.text('HIGH'), findsOneWidget);
-    expect(find.text('latest 14:32'), findsOneWidget);
+    expect(find.text('Latest'), findsOneWidget);
+    expect(find.text('14:32'), findsOneWidget);
     expect(find.text('calm day'), findsOneWidget);
 
     expect(find.text('00:00 · sleep shaded'), findsOneWidget);
@@ -44,10 +46,10 @@ void main() {
     expect(find.byType(BarChart), findsOneWidget);
 
     expect(find.text('DURING SLEEP'), findsOneWidget);
-    expect(find.text('12 · low'), findsOneWidget);
-    expect(find.text('Low 70 · Med 25 · High 5'), findsOneWidget);
+    expect(find.text('Average 12 · Low'), findsOneWidget);
+    expect(find.text('Low 70% · Medium 25% · High 5%'), findsOneWidget);
     expect(find.text('WHOLE DAY'), findsOneWidget);
-    expect(find.text('minutes per zone'), findsOneWidget);
+    expect(find.text('24h recorded'), findsOneWidget);
     expect(find.text('15h 40m'), findsOneWidget);
     expect(find.text('6h 30m'), findsOneWidget);
     expect(find.text('1h 50m'), findsOneWidget);
@@ -64,10 +66,11 @@ void main() {
     expect(find.text('TODAY'), findsOneWidget);
     expect(find.text('32'), findsOneWidget);
     expect(find.text('33.6'), findsOneWidget);
-    expect(find.text('NOV 24 – NOV 30'), findsOneWidget);
+    expect(find.text('24 Nov'), findsOneWidget);
+    expect(find.text('30 Nov'), findsOneWidget);
     expect(find.text('LOW'), findsOneWidget);
     expect(find.text('6'), findsOneWidget);
-    expect(find.text('MED'), findsOneWidget);
+    expect(find.text('MEDIUM'), findsOneWidget);
     expect(find.text('1'), findsOneWidget);
     expect(find.text('HIGH'), findsOneWidget);
     expect(find.text('0'), findsOneWidget);
@@ -81,7 +84,8 @@ void main() {
     expect(find.text('AVERAGE · 30 DAYS'), findsOneWidget);
     expect(find.text('32'), findsOneWidget);
     expect(find.text('33.5'), findsOneWidget);
-    expect(find.text('NOV 1 – NOV 30'), findsOneWidget);
+    expect(find.text('1 Nov'), findsOneWidget);
+    expect(find.text('30 Nov'), findsOneWidget);
     expect(find.text('24'), findsOneWidget);
     expect(find.text('6'), findsOneWidget);
     expect(find.text('0'), findsOneWidget);
@@ -97,7 +101,8 @@ void main() {
     expect(find.text('AVERAGE · 6 MONTHS'), findsOneWidget);
     expect(find.text('32'), findsOneWidget);
     expect(find.text('35.2'), findsOneWidget);
-    expect(find.text('JUN 4 – NOV 30'), findsOneWidget);
+    expect(find.text('Jun'), findsOneWidget);
+    expect(find.text('Nov'), findsOneWidget);
     expect(find.text('150'), findsOneWidget);
     expect(find.text('28'), findsOneWidget);
     expect(find.text('2'), findsOneWidget);
@@ -163,11 +168,11 @@ void main() {
     final chart = tester.widget<BarChart>(find.byType(BarChart));
     final td = TdColors.of(TdMode.light, TdDayState.on);
     expect(chart.data.barGroups.map((group) => group.barRods.single.color), [
-      td.dg,
+      td.dl,
       td.df,
-      td.ac,
+      td.ink,
       td.df,
-      td.ac,
+      td.dl,
     ]);
   });
 

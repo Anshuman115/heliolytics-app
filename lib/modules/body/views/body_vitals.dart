@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/utils/stress_zones.dart';
+import 'package:heliolytics/core/widgets/components/td_large_text.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/body/controllers/body_controller.dart';
 import 'package:heliolytics/modules/body/views/body_copy.dart';
@@ -19,15 +20,18 @@ class BodyVitals extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final vitals = controller.vitals;
+    // A third of the row is too narrow for a word at a large text size.
+    final columns = tdStackedText(context) ? 2 : 3;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp8,
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: TdSize.sp4),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.center,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: TdSize.sp8,
             children: [
               Text(
                 BodyCopy.vitals,
@@ -43,18 +47,21 @@ class BodyVitals extends StatelessWidget {
             ],
           ),
         ),
-        for (var row = 0; row < 2; row++)
-          Row(
-            spacing: TdSize.sp8,
-            children: [
-              for (var column = 0; column < 3; column++)
-                Expanded(
-                  child: _VitalTile(
-                    value: vitals[row * 3 + column],
-                    stressZone: controller.stressZone,
+        for (var row = 0; row < vitals.length ~/ columns; row++)
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: TdSize.sp8,
+              children: [
+                for (var column = 0; column < columns; column++)
+                  Expanded(
+                    child: _VitalTile(
+                      value: vitals[row * columns + column],
+                      stressZone: controller.stressZone,
+                    ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
       ],
     );
@@ -69,21 +76,20 @@ class _Headline extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    final missing = controller.vitalReadingCount < controller.vitalCount;
-    final off = controller.offCount;
-    final building = controller.pageState == BodyPageState.baseline;
-    final (icon, label) = building
-        ? (TdIcons.hourglass, BodyCopy.building)
-        : missing
-        ? (
-            TdIcons.circleAlert,
-            '${controller.vitalReadingCount}${BodyCopy.of}'
-                '${controller.vitalCount}',
-          )
-        : off > 0
-        ? (TdIcons.triangleAlert, '$off${BodyCopy.offSuffix}')
-        : (TdIcons.check, BodyCopy.allNormal);
+    final (icon, label) = switch (controller.vitalsSummary) {
+      BodyVitalsSummary.off => (
+        TdIcons.triangleAlert,
+        BodyCopy.off(controller.offCount),
+      ),
+      BodyVitalsSummary.missing => (
+        TdIcons.circleAlert,
+        BodyCopy.missing(controller.vitalCount - controller.vitalReadingCount),
+      ),
+      BodyVitalsSummary.baseline => (TdIcons.hourglass, BodyCopy.noBaseline),
+      BodyVitalsSummary.inRange => (TdIcons.check, BodyCopy.inRange),
+    };
     return Row(
+      mainAxisSize: MainAxisSize.min,
       spacing: TdSize.sp4,
       children: [
         Icon(icon, size: 13, color: colors.acx),
@@ -116,9 +122,7 @@ class _VitalTile extends StatelessWidget {
         value.status == BodyVitalStatus.low;
     final stress = value.vital == BodyVital.stress;
     final accent = off || (stress && value.hasReading);
-    final missing =
-        value.status == BodyVitalStatus.missing ||
-        value.status == BodyVitalStatus.baseline;
+    final missing = value.status == BodyVitalStatus.missing;
     final background = accent
         ? colors.ac
         : missing
@@ -137,7 +141,7 @@ class _VitalTile extends StatelessWidget {
               : BodyCopy.stressCaption(stressZone!)
         : BodyCopy.status(value.status);
     return Container(
-      height: 74,
+      constraints: const BoxConstraints(minHeight: 74),
       padding: const EdgeInsets.symmetric(
         horizontal: TdSize.sp10,
         vertical: TdSize.sp8,
@@ -153,70 +157,71 @@ class _VitalTile extends StatelessWidget {
               )
             : null,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: TdSize.sp2,
-        children: [
-          Text(
-            BodyCopy.label(value.vital),
-            maxLines: 1,
-            softWrap: false,
-            overflow: TextOverflow.visible,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsXs,
-              fontWeight: TdWeight.fwRegular,
-              color: labelColor,
-              height: 13 / TdSize.fsXs,
-            ),
-          ),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            spacing: TdSize.sp2,
-            children: [
-              Flexible(
-                child: Text(
-                  value.value ?? '\u2014',
-                  maxLines: 1,
-                  softWrap: false,
-                  overflow: TextOverflow.visible,
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsValue,
-                    fontWeight: TdWeight.fwBold,
-                    color: valueColor,
-                    height: 1,
-                    leadingDistribution: TextLeadingDistribution.even,
-                  ),
-                ),
+      child: MergeSemantics(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: TdSize.sp2,
+          children: [
+            Text(
+              BodyCopy.label(value.vital),
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.visible,
+              style: TextStyle(
+                fontFamily: TdFont.fontSans,
+                fontSize: TdSize.fsXs,
+                fontWeight: TdWeight.fwRegular,
+                color: labelColor,
+                height: 13 / TdSize.fsXs,
               ),
-              if (unit != null && (value.vital == BodyVital.spo2 || accent))
-                Text(
-                  unit,
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsTiny,
-                    fontWeight: TdWeight.fwRegular,
-                    color: accent ? colors.onac : colors.mut,
-                    height: 11 / TdSize.fsTiny,
+            ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              spacing: TdSize.sp2,
+              children: [
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      value.value ?? '\u2014',
+                      maxLines: 1,
+                      softWrap: false,
+                      style: TextStyle(
+                        fontFamily: TdFont.fontSans,
+                        fontSize: TdSize.fsValue,
+                        fontWeight: TdWeight.fwBold,
+                        color: valueColor,
+                        height: 1,
+                        leadingDistribution: TextLeadingDistribution.even,
+                      ),
+                    ),
                   ),
                 ),
-            ],
-          ),
-          Text(
-            caption,
-            maxLines: 1,
-            softWrap: false,
-            overflow: TextOverflow.visible,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsTiny,
-              fontWeight: TdWeight.fwRegular,
-              color: missing ? colors.dim : labelColor,
-              height: 11 / TdSize.fsTiny,
+                if (unit != null && (value.vital == BodyVital.spo2 || accent))
+                  Text(
+                    unit,
+                    style: TextStyle(
+                      fontFamily: TdFont.fontSans,
+                      fontSize: TdSize.fsTiny,
+                      fontWeight: TdWeight.fwRegular,
+                      color: accent ? colors.onac : colors.mut,
+                      height: 11 / TdSize.fsTiny,
+                    ),
+                  ),
+              ],
             ),
-          ),
-        ],
+            Text(
+              caption,
+              style: TextStyle(
+                fontFamily: TdFont.fontSans,
+                fontSize: TdSize.fsTiny,
+                fontWeight: TdWeight.fwRegular,
+                color: missing ? colors.dim : labelColor,
+                height: 11 / TdSize.fsTiny,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

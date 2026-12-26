@@ -10,6 +10,7 @@ import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/setup/controllers/find_strap_controller.dart';
+import 'package:heliolytics/modules/setup/views/setup_copy.dart';
 import 'package:heliolytics/modules/setup/views/setup_parts.dart';
 import 'package:heliolytics/modules/setup/views/setup_wizard_layout.dart';
 import 'package:heliolytics/routes/app_routes.dart';
@@ -194,8 +195,12 @@ class _FindStrapBody extends StatelessWidget {
         if (scanning || scanningAgain) const SetupSkeleton(bars: 3),
         if (noneFound || scanFailed)
           SetupStatusCard(
-            label: 'Nearby devices',
-            value: noneFound ? 'None' : 'Unavailable',
+            label: SetupCopy.nearbyDevices,
+            value: !noneFound
+                ? 'Unavailable'
+                : devices.isEmpty
+                ? SetupCopy.noDevices
+                : SetupCopy.noStrap,
             caption: noneFound
                 ? 'Strap may be asleep.'
                 : 'Radio is off or busy.',
@@ -206,11 +211,8 @@ class _FindStrapBody extends StatelessWidget {
           switch (state) {
             FindStrapState.scanning => 'keep it close',
             FindStrapState.scanningAgain => 'keep it close',
-            FindStrapState.results => switch (_straps) {
-              0 => 'no strap yet',
-              1 => "that's the one",
-              _ => 'pick yours',
-            },
+            FindStrapState.results =>
+              _straps == 1 ? "that's the one" : 'pick yours',
             FindStrapState.noneFound => 'wake it with a tap',
             FindStrapState.scanFailed => 'radio first, scan second',
           },
@@ -243,6 +245,7 @@ class _DeviceList extends StatelessWidget {
         for (final device in devices)
           TdTap(
             selected: device.id == selectedId,
+            control: true,
             onTap: device.isStrap ? () => onChoose(device) : null,
             child: _DeviceRow(
               device: device,
@@ -264,8 +267,10 @@ class _DeviceRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     return Container(
-      width: double.infinity,
-      height: 60,
+      constraints: const BoxConstraints(
+        minWidth: double.infinity,
+        minHeight: 60,
+      ),
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp11,
         horizontal: TdSize.sp12,
@@ -298,21 +303,20 @@ class _DeviceRow extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               spacing: TdSize.sp2,
               children: [
-                Row(
+                // The mark moves under a name that needs the whole line.
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   spacing: TdSize.sp6,
+                  runSpacing: TdSize.sp2,
                   children: [
-                    Flexible(
-                      child: Text(
-                        device.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontFamily: TdFont.fontSans,
-                          fontSize: TdSize.fsBodyLg,
-                          fontWeight: TdWeight.fwBold,
-                          height: 19 / TdSize.fsBodyLg,
-                          color: colors.ink,
-                        ),
+                    Text(
+                      device.name,
+                      style: TextStyle(
+                        fontFamily: TdFont.fontSans,
+                        fontSize: TdSize.fsBodyLg,
+                        fontWeight: TdWeight.fwBold,
+                        height: 19 / TdSize.fsBodyLg,
+                        color: colors.ink,
                       ),
                     ),
                     if (device.isStrap)
@@ -352,15 +356,23 @@ class _DeviceRow extends StatelessWidget {
               ],
             ),
           ),
-          Text(
-            device.near ? 'Near' : 'Far',
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsLabel,
-              fontWeight: device.near ? TdWeight.fwBold : TdWeight.fwMedium,
-              height: 17 / TdSize.fsLabel,
-              color: device.near ? colors.ink : colors.mut,
-            ),
+          // Close together, so the mark leaves the name its line.
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: TdSize.sp4,
+            children: [
+              Text(
+                device.near ? 'Near' : 'Far',
+                style: TextStyle(
+                  fontFamily: TdFont.fontSans,
+                  fontSize: TdSize.fsLabel,
+                  fontWeight: device.near ? TdWeight.fwBold : TdWeight.fwMedium,
+                  height: 17 / TdSize.fsLabel,
+                  color: device.near ? colors.ink : colors.mut,
+                ),
+              ),
+              if (selected) Icon(TdIcons.check, size: 16, color: colors.acx),
+            ],
           ),
         ],
       ),

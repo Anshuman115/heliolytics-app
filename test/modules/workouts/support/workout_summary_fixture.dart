@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/core/utils/workout_hr_stats.dart';
+import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/activity_detail.dart';
 import 'package:heliolytics/data/models/activity_route.dart';
 import 'package:heliolytics/data/models/activity_metric.dart';
@@ -24,6 +26,21 @@ import 'package:heliolytics/data/services/workouts/workout_session_service.dart'
 import 'package:heliolytics/modules/workouts/controllers/workout_summary_controller.dart';
 
 import '../../../support/hr_zones_support.dart';
+
+/// Opens the summary's More menu, which holds one entry named [action].
+Future<void> openMoreMenu(WidgetTester tester, String action) async {
+  expect(find.text(action), findsNothing);
+  await tester.tap(find.byIcon(TdIcons.ellipsis));
+  await tester.pumpAndSettle();
+  expect(find.text(action), findsOneWidget);
+}
+
+/// Picks [action] from the summary's More menu.
+Future<void> pickFromMoreMenu(WidgetTester tester, String action) async {
+  await openMoreMenu(tester, action);
+  await tester.tap(find.text(action));
+  await tester.pumpAndSettle();
+}
 
 mixin WorkoutSummaryServiceLifecycle {
   final onStart = InternalFinalCallback<void>(callback: () {});

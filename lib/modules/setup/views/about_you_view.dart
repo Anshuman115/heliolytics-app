@@ -239,7 +239,7 @@ class _SexField extends StatelessWidget {
       children: [
         Text('Sex for load', style: setupFieldLabelStyle(colors)),
         Container(
-          height: 56,
+          constraints: const BoxConstraints(minHeight: 56),
           padding: const EdgeInsets.all(TdSize.sp4),
           decoration: BoxDecoration(
             color: colors.well,
@@ -282,20 +282,24 @@ class _Segment extends StatelessWidget {
       selected: selected,
       onTap: onTap,
       child: Container(
-        height: 48,
+        constraints: const BoxConstraints(minHeight: TdTap.minReach),
+        padding: const EdgeInsets.symmetric(vertical: TdSize.sp4),
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: selected ? colors.ink : null,
           borderRadius: BorderRadius.circular(TdSize.rMd),
         ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontFamily: TdFont.fontSans,
-            fontSize: TdSize.fsLabel,
-            fontWeight: TdWeight.fwBold,
-            height: 17 / TdSize.fsLabel,
-            color: selected ? colors.card : colors.mut,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            label,
+            style: TextStyle(
+              fontFamily: TdFont.fontSans,
+              fontSize: TdSize.fsLabel,
+              fontWeight: TdWeight.fwBold,
+              height: 17 / TdSize.fsLabel,
+              color: selected ? colors.card : colors.mut,
+            ),
           ),
         ),
       ),

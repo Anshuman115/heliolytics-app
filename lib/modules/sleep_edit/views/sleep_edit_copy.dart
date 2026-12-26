@@ -94,6 +94,10 @@ abstract final class SleepEditCopy {
   static String range(int startClock, int endClock) =>
       '${clock(startClock)}$arrow${clock(endClock)}';
 
+  /// One end as a screen reader says it: `BED 22:58`.
+  static String clockSpoken(String end, int minutes) =>
+      '$end ${clock(minutes)}';
+
   /// `22:58 → 06:44 in bed`: the span the heading's duration measures.
   static String inBedLine(int startClock, int endClock) =>
       '${range(startClock, endClock)}$inBed';

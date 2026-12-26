@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/td_skeleton.dart';
 import 'package:heliolytics/core/widgets/td_screen.dart';
 import 'package:heliolytics/modules/body/controllers/body_controller.dart';
 import 'package:heliolytics/modules/body/views/body_baseline_card.dart';
@@ -82,7 +83,7 @@ class BodyView extends GetView<BodyController> {
     spacing: TdSize.sp10,
     children: [
       if (state == BodyPageState.loading)
-        const BodySkeletons()
+        const TdLoading(child: BodySkeletons())
       else ...[
         BodyHrHero(controller: controller),
         BodyVitals(controller: controller),

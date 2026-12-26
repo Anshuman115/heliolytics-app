@@ -1,7 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:intl/intl.dart';
 
 import 'package:heliolytics/core/utils/formatters.dart';
+import 'package:heliolytics/core/widgets/chart_summary.dart';
 import 'package:heliolytics/data/models/readiness_components.dart';
+import 'package:heliolytics/modules/health_metrics/controllers/recovery_contributors_controller.dart';
 
 /// Every word and number format on the Recovery contributors row. OpenPencil's
 /// frames for `health-metrics/recovery-contributors` carry the text; the
@@ -12,6 +16,9 @@ abstract final class RecoveryContributorsCopy {
   static const String recoveryCaption = 'RECOVERY';
   static const String weekCaption = 'LAST 7 NIGHTS';
   static const String lastNight = 'LAST NIGHT';
+  static const String thatNight = 'THAT NIGHT';
+  static const String weekAverage = '7-NIGHT AVERAGE';
+  static const String weekSpoken = 'last 7 nights';
   static const String separator = ' \u00b7 ';
 
   static const String noReading = 'No reading';
@@ -28,7 +35,7 @@ abstract final class RecoveryContributorsCopy {
   static const String unitBpm = 'bpm';
   static const String unitRpm = 'rpm';
   static const String unitPercent = '%';
-  static const String degree = '\u00b0';
+  static const String degree = '\u00b0C';
   static const String dash = '\u2014';
 
   static const Map<String, String> _labels = {
@@ -43,7 +50,14 @@ abstract final class RecoveryContributorsCopy {
     'heart_settled': 'Heart settled',
   };
 
-  static String label(String name) => _labels[name] ?? name;
+  /// The two rows named after the night before, on a day that has passed.
+  static const Map<String, String> _historyLabels = {
+    'sleep': "That night's sleep",
+    'load': 'Load the day before',
+  };
+
+  static String label(String name, {bool history = false}) =>
+      (history ? _historyLabels[name] : null) ?? _labels[name] ?? name;
 
   /// The shorter name the related card uses, e.g. `Sleep`.
   static String relatedLabel(String name) =>
@@ -52,9 +66,9 @@ abstract final class RecoveryContributorsCopy {
   /// The effect word OpenPencil prints under the label; null draws no caption.
   static String? effect(ContributorEffect? effect) => switch (effect) {
     ContributorEffect.helping => 'Better than usual',
-    ContributorEffect.normal => 'Your normal',
+    ContributorEffect.normal => 'In range',
     ContributorEffect.holdingBackALittle => 'A little off',
-    ContributorEffect.holdingBack => 'Off your normal',
+    ContributorEffect.holdingBack => 'Off your usual',
     null => null,
   };
 
@@ -65,13 +79,43 @@ abstract final class RecoveryContributorsCopy {
   /// `Learning · 3 of 7`, the nights a missing reading has counted.
   static String learning(int n, int total) => 'Learning$separator$n of $total';
 
-  /// `HRV · LAST NIGHT`, the detail card's caption.
-  static String detailCaption(String name) =>
-      '${label(name)}$separator$lastNight';
+  /// `HRV · LAST NIGHT`, the detail card's caption: which night, or the mean
+  /// of the seven, the number stands for.
+  static String detailCaption(String name, {bool history = false}) {
+    final span = switch (name) {
+      RecoveryContributorsController.recentSleepRow => weekAverage,
+      RecoveryContributorsController.lastNightRow || 'load' => null,
+      _ => history ? thatNight : lastNight,
+    };
+    return [label(name, history: history), ?span].join(separator);
+  }
 
-  /// `Normal 46–58`, the usual band above the week plot.
-  static String normalBand(double low, double high) =>
-      'Normal ${number(low)}\u2013${number(high)}';
+  /// `Usual 46–58 ms`, the usual band above the week plot.
+  static String usualBand(String name, double low, double high) {
+    final unit = reading(name, high).unit;
+    final span = '${number(low)}\u2013${number(high)}';
+    return 'Usual ${ContributorReading(span, unit).text}';
+  }
+
+  /// What a screen reader says for the week plot.
+  static String weekSummary(
+    String name,
+    List<double?> values, {
+    bool history = false,
+  }) {
+    final measured = values.nonNulls;
+    return ChartCopy.summary(
+      metric: '${label(name, history: history)}, $weekSpoken',
+      range: measured.isEmpty
+          ? null
+          : ChartCopy.range(
+              value(name, measured.reduce(math.min)),
+              value(name, measured.reduce(math.max)),
+              '',
+            ),
+      gaps: ChartCopy.missing(values.length - measured.length, values.length),
+    );
+  }
 
   /// One contributor's reading, formatted once for the list row and the
   /// detail hero. [ContributorReading.text] is the row's text; the hero draws
@@ -83,7 +127,7 @@ abstract final class RecoveryContributorsCopy {
         'sleep' || 'hrv_balance' => ContributorReading(
           formatHoursMinutes(value.round()),
         ),
-        'skin_temp' => ContributorReading(_signedNumber(value), degree),
+        'skin_temp' => ContributorReading(formatSigned(value, 1), degree),
         'resp_rate' => ContributorReading(number(value), unitRpm),
         'blood_oxygen' => ContributorReading(number(value), unitPercent),
         'heart_settled' => ContributorReading(clock(value.round())),
@@ -106,13 +150,6 @@ abstract final class RecoveryContributorsCopy {
   static String number(double value) {
     if (value == value.roundToDouble()) return value.round().toString();
     return value.toStringAsFixed(1);
-  }
-
-  /// `+0.1`, `−0.2`: the sign OpenPencil keeps on a temperature.
-  static String _signedNumber(double value) {
-    final magnitude = number(value.abs());
-    final sign = value < 0 ? '\u2212' : '+';
-    return '$sign$magnitude';
   }
 
   /// `23:34`, a minute of the day.
@@ -158,11 +195,11 @@ class ContributorReading {
   final String number;
   final String unit;
 
-  /// The row's text: a percent or degree sign follows the number, every
-  /// other unit takes a space.
+  /// The row's text: a percent sign follows the number, every other unit
+  /// takes a space.
   String get text => switch (unit) {
     '' => number,
-    '%' || '\u00b0' => '$number$unit',
+    '%' => '$number$unit',
     _ => '$number $unit',
   };
 }

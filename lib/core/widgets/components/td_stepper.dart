@@ -44,6 +44,7 @@ class TdStepper extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     final button = TdTap(
+      control: true,
       label: icon == TdIcons.minus ? 'Less' : 'More',
       onTap: onTap,
       child: Container(

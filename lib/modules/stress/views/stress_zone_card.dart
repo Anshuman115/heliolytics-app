@@ -7,6 +7,7 @@ import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/utils/stress_zones.dart';
 import 'package:heliolytics/core/widgets/components/td_card.dart';
 import 'package:heliolytics/core/widgets/components/td_tap.dart';
+import 'package:heliolytics/core/widgets/stress_zone_parts.dart';
 import 'package:heliolytics/modules/stress/views/stress_copy.dart';
 
 /// One zone split card, used for During sleep and Whole day: a title row, a
@@ -67,25 +68,27 @@ class StressZoneCard extends StatelessWidget {
           ),
           if (empty != null)
             Container(
-              height: 34,
-              alignment: Alignment.center,
+              constraints: const BoxConstraints(minHeight: 34),
               decoration: BoxDecoration(
                 border: Border.all(color: colors.df, width: 1),
                 borderRadius: BorderRadius.circular(TdSize.rMd),
               ),
-              child: Text(
-                empty,
-                style: TextStyle(
-                  fontFamily: TdFont.fontSans,
-                  fontSize: TdSize.fsSm,
-                  fontWeight: TdWeight.fwRegular,
-                  color: colors.mut,
-                  height: 15 / TdSize.fsSm,
+              child: Center(
+                heightFactor: 1,
+                child: Text(
+                  empty,
+                  style: TextStyle(
+                    fontFamily: TdFont.fontSans,
+                    fontSize: TdSize.fsSm,
+                    fontWeight: TdWeight.fwRegular,
+                    color: colors.mut,
+                    height: 15 / TdSize.fsSm,
+                  ),
                 ),
               ),
             )
           else ...[
-            _ZoneBar(weights: weights),
+            StressZoneBar(weights: weights, height: 10),
             _Legend(values: legendValues),
             if (caption != null)
               Text(
@@ -126,9 +129,11 @@ class _Head extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     final action = actionLabel;
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      crossAxisAlignment: CrossAxisAlignment.center,
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: TdSize.sp8,
+      runSpacing: TdSize.sp2,
       children: [
         Row(
           mainAxisSize: MainAxisSize.min,
@@ -185,35 +190,6 @@ class _Head extends StatelessWidget {
   }
 }
 
-class _ZoneBar extends StatelessWidget {
-  const _ZoneBar({required this.weights});
-
-  final List<int> weights;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.td;
-    final palette = [colors.dl, colors.df, colors.ink];
-    return SizedBox(
-      height: 10,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(TdSize.rPill),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (var index = 0; index < weights.length; index++)
-              if (weights[index] > 0)
-                Expanded(
-                  flex: weights[index],
-                  child: ColoredBox(color: palette[index]),
-                ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _Legend extends StatelessWidget {
   const _Legend({required this.values});
 
@@ -222,25 +198,20 @@ class _Legend extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    final dots = [colors.dl, colors.df, colors.ink];
-    return Row(
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
       spacing: TdSize.sp14,
+      runSpacing: TdSize.sp4,
       children: [
-        for (var index = 0; index < StressZone.values.length; index++)
-          Expanded(
+        for (final zone in StressZone.values)
+          MergeSemantics(
             child: Row(
+              mainAxisSize: MainAxisSize.min,
               spacing: TdSize.sp4,
               children: [
-                Container(
-                  width: 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                    color: dots[index],
-                    shape: BoxShape.circle,
-                  ),
-                ),
+                StressZoneDot(zone: zone),
                 Text(
-                  StressCopy.zone(StressZone.values[index]),
+                  StressCopy.zone(zone),
                   style: TextStyle(
                     fontFamily: TdFont.fontSans,
                     fontSize: TdSize.fsXs,
@@ -250,7 +221,7 @@ class _Legend extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  values[index],
+                  values[zone.index],
                   style: TextStyle(
                     fontFamily: TdFont.fontSans,
                     fontSize: TdSize.fsCaption,

@@ -52,25 +52,24 @@ class YourWeekCard extends StatelessWidget {
     final state = YourWeekController.stateOf(summary, asOf: dayKey);
     final todayIndex = days.indexWhere((day) => day.dayKey == dayKey);
     final card = TodayCard(
-      height: height,
+      minHeight: height,
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp10,
         horizontal: TdSize.sp14,
       ),
       gap: TdSize.sp8,
       children: [
-        SizedBox(
-          height: TdSize.sp13,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const TodayCaption(YourWeekCopy.caption),
-              _compare(context, state, pct, recorded),
-            ],
-          ),
+        TodayHead(
+          minHeight: TdSize.sp13,
+          children: [
+            const TodayCaption(YourWeekCopy.caption),
+            _compare(context, state, pct, recorded),
+          ],
         ),
-        SizedBox(
-          height: TdSize.sp40 + TdSize.sp1,
+        ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: TdSize.sp40 + TdSize.sp1,
+          ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [

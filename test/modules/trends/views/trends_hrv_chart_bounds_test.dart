@@ -59,6 +59,50 @@ void main() {
     expect(data.lineBarsData[1].dotData.show, isFalse);
   });
 
+  testWidgets('the accent marks the last slot only when it is measured', (
+    tester,
+  ) async {
+    Future<List<LineChartBarData>> bars(List<double?> values) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: themed(
+            TdMode.light,
+            TdDayState.on,
+            SizedBox(
+              width: 300,
+              height: 120,
+              child: TrendLineChart(
+                points: [
+                  for (final (index, value) in values.indexed)
+                    TrendChartPoint(x: index.toDouble(), value: value),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      final data = tester.widget<LineChart>(find.byType(LineChart)).data;
+      expect((data.minX, data.maxX), (0, values.length - 1));
+      return data.lineBarsData;
+    }
+
+    final measured = await bars(const [50, 52, 51]);
+    expect(measured, hasLength(2));
+    expect(measured.first.spots, const [
+      FlSpot(0, 50),
+      FlSpot(1, 52),
+      FlSpot(2, 51),
+    ]);
+    expect(measured.last.spots, const [FlSpot(2, 51)]);
+
+    final missing = await bars(const [50, 52, null, 51, null]);
+    expect(missing, hasLength(2));
+    expect(missing.first.spots, const [FlSpot(0, 50), FlSpot(1, 52)]);
+    expect(missing.last.spots, const [FlSpot(3, 51)]);
+    expect(missing.last.dotData.show, isTrue);
+    expect(missing.last.color, TdColors.lightOn.ink);
+  });
+
   testWidgets('the Day line holds every minute and the band', (tester) async {
     final controller = await metricController(
       metric: TrendsMetric.hrv,

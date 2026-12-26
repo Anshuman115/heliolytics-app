@@ -84,9 +84,10 @@ class _Baseline extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: TdSize.sp8,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.end,
             spacing: TdSize.sp12,
+            runSpacing: TdSize.sp8,
             children: [
               Text(
                 '30',

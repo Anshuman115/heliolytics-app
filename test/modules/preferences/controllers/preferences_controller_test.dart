@@ -25,6 +25,7 @@ import 'package:heliolytics/data/services/profile/profile_service.dart';
 import 'package:heliolytics/data/services/storage/number_style_storage.dart';
 import 'package:heliolytics/data/services/storage/theme_service.dart';
 import 'package:heliolytics/modules/preferences/controllers/preferences_controller.dart';
+import '../../../support/haptics_support.dart';
 import '../../../support/memory_settings.dart';
 
 class _MockProfile extends Mock implements ProfileService {}
@@ -103,6 +104,39 @@ void main() {
     now: now ?? () => DateTime(2026, 12, 11, 22, 58),
     today: today ?? () => _day,
   );
+
+  test('only a changed choice is felt, once each', () async {
+    final felt = recordHaptics();
+    final controller = newController();
+    await controller.load();
+    expect(felt, isEmpty, reason: 'loaded choices are not taps');
+
+    controller
+      ..selectUnits('metric')
+      ..selectTimeFormat('24h')
+      ..selectWeekStart('monday')
+      ..selectUnits('furlongs');
+    expect(felt, isEmpty);
+
+    controller
+      ..selectUnits('imperial')
+      ..selectUnits('imperial')
+      ..selectTimeFormat('12h')
+      ..selectWeekStart('sunday');
+    await pumpEventQueue();
+    expect(felt, [selectionTick, selectionTick, selectionTick]);
+  });
+
+  test('a choice refused on the saved copy is silent', () async {
+    final felt = recordHaptics();
+    final controller = newController();
+    await controller.load();
+    controller.offline.value = true;
+
+    controller.selectUnits('imperial');
+
+    expect(felt, isEmpty);
+  });
 
   test('starts in loading while the profile is read', () async {
     final pending = Completer<UserProfileDetails>();

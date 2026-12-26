@@ -13,6 +13,7 @@ import 'package:heliolytics/data/models/user_profile.dart';
 import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/modules/setup/controllers/connect_controller.dart';
 import 'package:heliolytics/modules/setup/views/connect_view.dart';
+import 'package:heliolytics/modules/setup/views/setup_copy.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
 import '../../../support/getx_test_helpers.dart';
@@ -87,6 +88,7 @@ void main() {
     final services = start();
     final controller = _staged(services);
     controller.state.value = ConnectState.failed;
+    controller.failure.value = BandFailure.unreachable;
     controller.failureMessage.value =
         'Could not connect. Close the Zepp app if it is open, then retry.';
     await _pump(tester, controller);
@@ -97,9 +99,65 @@ void main() {
     expect(find.text(controller.failureMessage.value!), findsOneWidget);
     expect(find.text('keep it close'), findsOneWidget);
     expect(find.text('Retry'), findsOneWidget);
+    expect(find.byIcon(TdIcons.x), findsNothing);
+    expect(find.text(SetupCopy.enterKeyAgain), findsNothing);
     expect(find.byIcon(TdIcons.circleAlert), findsOneWidget);
     expect(find.byIcon(TdIcons.refreshCw), findsOneWidget);
     expect(tester.widget<TdButton>(find.byType(TdButton)).disabled, isFalse);
+  });
+
+  testWidgets('a rejected key is marked and opens the key page, not a retry', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final services = start();
+    when(() => services.band.automaticConnectBlocked).thenReturn(true);
+    final controller = _staged(services);
+    controller.state.value = ConnectState.failed;
+    controller.failure.value = BandFailure.keyRejected;
+    await _pump(tester, controller);
+
+    expect(find.text(SetupCopy.keyRejectedTitle), findsOneWidget);
+    expect(find.text(SetupCopy.keyRejected), findsOneWidget);
+    expect(find.byIcon(TdIcons.check), findsOneWidget);
+    expect(find.byIcon(TdIcons.x), findsOneWidget);
+    expect(find.bySemanticsLabel('Connecting, done'), findsOneWidget);
+    expect(find.bySemanticsLabel('Authenticating, failed'), findsOneWidget);
+    expect(find.bySemanticsLabel('Connected, not started'), findsOneWidget);
+    expect(find.text('Retry'), findsNothing);
+    expect(find.text('keep it close'), findsNothing);
+
+    await tester.tap(find.text(SetupCopy.enterKeyAgain));
+    await tester.pumpAndSettle();
+    expect(find.text('key page'), findsOneWidget);
+    verifyNever(() => services.band.open(any()));
+
+    Get.back<void>();
+    await tester.pumpAndSettle();
+    expect(find.text(SetupCopy.enterKeyAgain), findsOneWidget);
+    verifyNever(() => services.band.open(any()));
+    semantics.dispose();
+  });
+
+  testWidgets('each step speaks how far it is', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final controller = _staged(start());
+    controller.state.value = ConnectState.authenticating;
+    await _pump(tester, controller);
+    expect(find.bySemanticsLabel('Connecting, done'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel('Authenticating, in progress'),
+      findsOneWidget,
+    );
+    expect(find.bySemanticsLabel('Connected, not started'), findsOneWidget);
+
+    controller.state.value = ConnectState.failed;
+    controller.failure.value = BandFailure.unreachable;
+    await tester.pumpAndSettle();
+    for (final step in ['Connecting', 'Authenticating', 'Connected']) {
+      expect(find.bySemanticsLabel('$step, not finished'), findsOneWidget);
+    }
+    semantics.dispose();
   });
 
   testWidgets('connected: ticks every step and offers Continue', (
@@ -164,6 +222,7 @@ Future<void> _pump(WidgetTester tester, ConnectController controller) async {
       ),
       home: const ConnectView(),
       getPages: [
+        GetPage(name: Routes.authKey, page: () => const Text('key page')),
         GetPage(
           name: Routes.setupFirstSync,
           page: () => const Text('first sync step'),

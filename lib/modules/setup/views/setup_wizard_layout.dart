@@ -175,7 +175,7 @@ class _WizardHeader extends StatelessWidget {
         children: [
           if (onBack case final back?)
             Row(
-              spacing: 0,
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 // The 30 px button sits in a 48 px tap area, Android's minimum.
@@ -207,15 +207,19 @@ class _WizardHeader extends StatelessWidget {
             )
           else
             helio,
-          Text(
-            stepLabel,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsCaption,
-              fontWeight: TdWeight.fwMedium,
-              letterSpacing: 1.2,
-              height: 14 / TdSize.fsCaption,
-              color: colors.mut,
+          const SizedBox(width: TdSize.sp8),
+          Expanded(
+            child: Text(
+              stepLabel,
+              textAlign: TextAlign.end,
+              style: TextStyle(
+                fontFamily: TdFont.fontSans,
+                fontSize: TdSize.fsCaption,
+                fontWeight: TdWeight.fwMedium,
+                letterSpacing: 1.2,
+                height: 14 / TdSize.fsCaption,
+                color: colors.mut,
+              ),
             ),
           ),
         ],
@@ -258,9 +262,15 @@ class _Title extends StatelessWidget {
 
   final List<String> lines;
 
+  /// The most the title grows, so its longest word stays on one line.
+  static const double _maxTextScale = 1.3;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
+    final scaler = MediaQuery.textScalerOf(
+      context,
+    ).clamp(maxScaleFactor: _maxTextScale);
     final style = TextStyle(
       fontFamily: TdFont.fontSans,
       fontSize: TdSize.fsDisplayXs,
@@ -278,7 +288,10 @@ class _Title extends StatelessWidget {
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: [for (final line in lines) Text(line, style: style)],
+        children: [
+          for (final line in lines)
+            Text(line, style: style, textScaler: scaler),
+        ],
       ),
     );
   }

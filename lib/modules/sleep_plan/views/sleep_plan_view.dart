@@ -27,12 +27,17 @@ class SleepPlanView extends GetView<SleepPlanController> {
           state == SleepPlanPageState.offline ||
           state == SleepPlanPageState.failed ||
           controller.saveFailed.value;
-      // The sheets sit outside TdScreen's Scaffold: the Material gives their
-      // text the theme's style instead of the debug underline.
-      final sheet =
-          state == SleepPlanPageState.editWake ||
-          state == SleepPlanPageState.editNeed;
+      final wake = state == SleepPlanPageState.editWake;
+      final sheet = wake || state == SleepPlanPageState.editNeed;
       final saving = controller.saving.value;
+      // Back and the scrim close the open sheet, and wait while it saves.
+      final closeSheet = saving
+          ? null
+          : wake
+          ? controller.closeEditWake
+          : controller.closeEditNeed;
+      // The toast sits outside TdScreen's Scaffold: the Material gives its
+      // text the theme's style instead of the debug underline.
       final page = Material(
         type: MaterialType.transparency,
         child: DayTone(
@@ -40,10 +45,15 @@ class SleepPlanView extends GetView<SleepPlanController> {
           child: Stack(
             children: [
               TdScreen(child: _page(context, state)),
-              if (state == SleepPlanPageState.editWake)
-                SleepPlanWakeSheet(controller: controller),
-              if (state == SleepPlanPageState.editNeed)
-                SleepPlanNeedSheet(controller: controller),
+              TdModalLayer(
+                label: wake ? SleepPlanCopy.wakeTime : SleepPlanCopy.sleepNeed,
+                onDismiss: closeSheet,
+                child: wake
+                    ? SleepPlanWakeSheet(controller: controller)
+                    : sheet
+                    ? SleepPlanNeedSheet(controller: controller)
+                    : null,
+              ),
               // A sheet shows its own busy Save; a day chip and Retry have none.
               if (saving && !sheet)
                 const Positioned(
@@ -59,16 +69,7 @@ class SleepPlanView extends GetView<SleepPlanController> {
           ),
         ),
       );
-      // Back closes the open sheet first, and waits while it saves.
-      return TdSheetScope(
-        open: sheet,
-        onClose: saving
-            ? null
-            : state == SleepPlanPageState.editWake
-            ? controller.closeEditWake
-            : controller.closeEditNeed,
-        child: page,
-      );
+      return TdSheetScope(open: sheet, onClose: closeSheet, child: page);
     });
   }
 
@@ -129,38 +130,40 @@ class _Hero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return Padding(
-      padding: const EdgeInsets.only(left: TdSize.sp5),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            height: line,
-            child: TdBigNumber(
-              value: word,
-              fit: true,
-              style: _sans(
-                size: line,
-                weight: TdWeight.fwBold,
-                height: 1,
-                letterSpacing: -3.5,
+    return MergeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.only(left: TdSize.sp5),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              height: line,
+              child: TdBigNumber(
+                value: word,
+                fit: true,
+                style: _sans(
+                  size: line,
+                  weight: TdWeight.fwBold,
+                  height: 1,
+                  letterSpacing: -3.5,
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: TdSize.sp6),
-          SizedBox(
-            height: 27,
-            child: Row(
-              children: [
-                Text(sub, style: _sans(color: td.mut)),
-                if (pill != null) ...[
-                  const SizedBox(width: TdSize.sp10),
-                  TdPill(label: pill!, tone: pillTone),
+            const SizedBox(height: TdSize.sp6),
+            SizedBox(
+              height: 27,
+              child: Row(
+                children: [
+                  Text(sub, style: _sans(color: td.mut)),
+                  if (pill != null) ...[
+                    const SizedBox(width: TdSize.sp10),
+                    TdPill(label: pill!, tone: pillTone),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -449,39 +452,41 @@ class _PlanRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return TdTap(
-      onTap: onTap,
-      child: Container(
-        height: pill == null ? 44 : 51,
-        margin: const EdgeInsets.symmetric(horizontal: TdSize.sp20),
-        decoration: BoxDecoration(
-          border: last
-              ? null
-              : Border(bottom: BorderSide(color: td.line, width: 1)),
-        ),
-        child: Row(
-          children: [
-            Icon(icon, size: 20, color: td.acx),
-            const SizedBox(width: TdSize.sp12),
-            Text(
-              label,
-              style: _sans(size: TdSize.fsBodyLg, weight: TdWeight.fwMedium),
-            ),
-            const Spacer(),
-            if (pill != null) ...[
-              TdPill(label: pill!, tone: PillTone.well),
+    return MergeSemantics(
+      child: TdTap(
+        onTap: onTap,
+        child: Container(
+          height: pill == null ? 44 : 51,
+          margin: const EdgeInsets.symmetric(horizontal: TdSize.sp20),
+          decoration: BoxDecoration(
+            border: last
+                ? null
+                : Border(bottom: BorderSide(color: td.line, width: 1)),
+          ),
+          child: Row(
+            children: [
+              Icon(icon, size: 20, color: td.acx),
+              const SizedBox(width: TdSize.sp12),
+              Text(
+                label,
+                style: _sans(size: TdSize.fsBodyLg, weight: TdWeight.fwMedium),
+              ),
+              const Spacer(),
+              if (pill != null) ...[
+                TdPill(label: pill!, tone: PillTone.well),
+                const SizedBox(width: TdSize.sp10),
+              ],
+              Text(
+                value,
+                style: _sans(size: TdSize.fsBodyLg, weight: TdWeight.fwBold),
+              ),
               const SizedBox(width: TdSize.sp10),
+              if (onTap == null)
+                const SizedBox(width: 16)
+              else
+                Icon(TdIcons.chevronRight, size: 16, color: td.dim),
             ],
-            Text(
-              value,
-              style: _sans(size: TdSize.fsBodyLg, weight: TdWeight.fwBold),
-            ),
-            const SizedBox(width: TdSize.sp10),
-            if (onTap == null)
-              const SizedBox(width: 16)
-            else
-              Icon(TdIcons.chevronRight, size: 16, color: td.dim),
-          ],
+          ),
         ),
       ),
     );
@@ -564,37 +569,39 @@ class _WakeTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return Container(
-      height: 68,
-      padding: const EdgeInsets.symmetric(
-        horizontal: TdSize.sp14,
-        vertical: TdSize.sp10,
-      ),
-      decoration: BoxDecoration(
-        color: td.well,
-        borderRadius: BorderRadius.circular(TdSize.rButton),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: _sans(
-              size: TdSize.fsSm,
-              color: td.mut,
-              height: 15 / TdSize.fsSm,
+    return MergeSemantics(
+      child: Container(
+        height: 68,
+        padding: const EdgeInsets.symmetric(
+          horizontal: TdSize.sp14,
+          vertical: TdSize.sp10,
+        ),
+        decoration: BoxDecoration(
+          color: td.well,
+          borderRadius: BorderRadius.circular(TdSize.rButton),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: _sans(
+                size: TdSize.fsSm,
+                color: td.mut,
+                height: 15 / TdSize.fsSm,
+              ),
             ),
-          ),
-          const SizedBox(height: TdSize.sp3),
-          Text(
-            value,
-            style: _sans(
-              size: TdSize.fsHand,
-              weight: TdWeight.fwBold,
-              height: 27 / TdSize.fsHand,
+            const SizedBox(height: TdSize.sp3),
+            Text(
+              value,
+              style: _sans(
+                size: TdSize.fsHand,
+                weight: TdWeight.fwBold,
+                height: 27 / TdSize.fsHand,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -659,15 +666,17 @@ class _WeekCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp8,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const _Caption(SleepPlanCopy.lastSevenNights),
-              Text(
-                SleepPlanCopy.nightsOnPlan(controller.weekOnPlan, total),
-                style: _sans(size: TdSize.fsLabel, weight: TdWeight.fwBold),
-              ),
-            ],
+          MergeSemantics(
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const _Caption(SleepPlanCopy.lastSevenNights),
+                Text(
+                  SleepPlanCopy.nightsOnPlan(controller.weekOnPlan, total),
+                  style: _sans(size: TdSize.fsLabel, weight: TdWeight.fwBold),
+                ),
+              ],
+            ),
           ),
           Row(
             spacing: TdSize.sp8,
@@ -756,15 +765,17 @@ class _PreviewCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp12,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const _Caption(SleepPlanCopy.fromYourAge),
-              Text(
-                SleepPlanCopy.age(controller.ageYears),
-                style: _sans(size: TdSize.fsLabel, color: td.mut),
-              ),
-            ],
+          MergeSemantics(
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const _Caption(SleepPlanCopy.fromYourAge),
+                Text(
+                  SleepPlanCopy.age(controller.ageYears),
+                  style: _sans(size: TdSize.fsLabel, color: td.mut),
+                ),
+              ],
+            ),
           ),
           Row(
             spacing: TdSize.sp8,
@@ -843,34 +854,36 @@ class _SignalTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return Container(
-      height: 57,
-      padding: const EdgeInsets.symmetric(
-        horizontal: TdSize.sp10,
-        vertical: TdSize.sp6,
-      ),
-      decoration: BoxDecoration(
-        color: filled ? td.well : null,
-        border: filled ? null : Border.all(color: td.df),
-        borderRadius: BorderRadius.circular(TdSize.rTile),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: _sans(size: TdSize.fsCaption, color: td.mut),
-          ),
-          const SizedBox(height: TdSize.sp2),
-          Text(
-            value,
-            style: _sans(
-              size: TdSize.fsValue,
-              weight: TdWeight.fwBold,
-              color: filled ? td.ink : td.dim,
+    return MergeSemantics(
+      child: Container(
+        height: 57,
+        padding: const EdgeInsets.symmetric(
+          horizontal: TdSize.sp10,
+          vertical: TdSize.sp6,
+        ),
+        decoration: BoxDecoration(
+          color: filled ? td.well : null,
+          border: filled ? null : Border.all(color: td.df),
+          borderRadius: BorderRadius.circular(TdSize.rTile),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: _sans(size: TdSize.fsCaption, color: td.mut),
             ),
-          ),
-        ],
+            const SizedBox(height: TdSize.sp2),
+            Text(
+              value,
+              style: _sans(
+                size: TdSize.fsValue,
+                weight: TdWeight.fwBold,
+                color: filled ? td.ink : td.dim,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -900,22 +913,24 @@ class _LearningCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp12,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const _Caption(SleepPlanCopy.nightsWorn),
-              Text(
-                SleepPlanCopy.nightsWornValue(
-                  controller.wornNights ?? 0,
-                  controller.learningNights ?? 0,
+          MergeSemantics(
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const _Caption(SleepPlanCopy.nightsWorn),
+                Text(
+                  SleepPlanCopy.nightsWornValue(
+                    controller.wornNights ?? 0,
+                    controller.learningNights ?? 0,
+                  ),
+                  style: _sans(
+                    size: TdSize.fsLabel,
+                    weight: TdWeight.fwBold,
+                    height: 17 / TdSize.fsLabel,
+                  ),
                 ),
-                style: _sans(
-                  size: TdSize.fsLabel,
-                  weight: TdWeight.fwBold,
-                  height: 17 / TdSize.fsLabel,
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,

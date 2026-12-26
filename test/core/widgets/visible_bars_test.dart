@@ -26,7 +26,7 @@ void main() {
       height: 12,
       radius: 4,
     ),
-    'the load info scale': WorkoutLoadInfoSheet(onClose: () {}),
+    'the load info scale': WorkoutLoadInfoSheet(effect: 3.4, onClose: () {}),
   };
 
   for (final MapEntry(key: name, value: widget) in bars.entries) {

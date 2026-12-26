@@ -1,10 +1,14 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/utils/formatters.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/data/models/sleep_day.dart';
 import 'package:heliolytics/data/models/sleep_score.dart';
@@ -75,40 +79,34 @@ class _Hero extends StatelessWidget {
     final td = context.td;
     final value = factor.value;
     final rating = factor.rating;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(TdSize.sp4, TdSize.sp6, TdSize.sp4, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: TdSize.sp6,
-        children: [
-          SizedBox(
-            height: TdSize.fsHero,
-            child: Text(
+    return MergeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          TdSize.sp4,
+          TdSize.sp6,
+          TdSize.sp4,
+          0,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: TdSize.sp6,
+          children: [
+            ScoreHeroWord(
               value == null
                   ? SleepScoreCopy.dash
                   : SleepScoreCopy.duration(value),
-              style: scoreSans(
-                size: TdSize.fsHero,
-                weight: TdWeight.fwBold,
-                color: td.ink,
-                height: 1,
-                letterSpacing: -3.5,
-              ),
+              color: td.ink,
+              semanticsLabel: value == null ? SleepScoreCopy.noReading : null,
             ),
-          ),
-          SizedBox(
-            height: 27,
-            child: Row(
-              children: [
-                if (rating != null)
-                  TdPill(
-                    label: SleepScoreCopy.rating(rating),
-                    tone: PillTone.accent,
-                  ),
-              ],
-            ),
-          ),
-        ],
+            if (rating != null)
+              TdPill(
+                label: SleepScoreCopy.rating(rating),
+                tone: PillTone.accent,
+              )
+            else
+              const SizedBox(height: 27),
+          ],
+        ),
       ),
     );
   }
@@ -127,8 +125,9 @@ class _NightCard extends StatelessWidget {
       final td = context.td;
       final main = controller.day.value?.main;
       final wakes = controller.wakeCount;
-      final stages = main?.stages ?? const <SleepStagePoint>[];
-      final times = controller.wakeTimes.take(4).toList();
+      final clocks = [
+        for (final time in controller.wakeTimes.take(4)) formatChartTime(time),
+      ];
       return TdCard(
         padding: const EdgeInsets.symmetric(
           vertical: TdSize.sp18,
@@ -138,35 +137,43 @@ class _NightCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: TdSize.sp10,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  SleepScoreCopy.dayCaption(controller.dayKey),
-                  style: scoreCaption(context),
-                ),
-                if (wakes != null)
+            MergeSemantics(
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                spacing: TdSize.sp8,
+                children: [
                   Text(
-                    SleepScoreCopy.woke(wakes),
-                    style: scoreSans(
-                      size: TdSize.fsLabel,
-                      weight: TdWeight.fwBold,
-                      color: td.ink,
-                      height: 17 / TdSize.fsLabel,
-                    ),
+                    SleepScoreCopy.dayCaption(controller.dayKey),
+                    style: scoreCaption(context),
                   ),
-              ],
+                  if (wakes != null)
+                    Text(
+                      SleepScoreCopy.wakeUps(wakes),
+                      style: scoreSans(
+                        size: TdSize.fsLabel,
+                        weight: TdWeight.fwBold,
+                        color: td.ink,
+                        height: 17 / TdSize.fsLabel,
+                      ),
+                    ),
+                ],
+              ),
             ),
-            _Strip(stages: stages),
-            if (times.isNotEmpty)
-              SizedBox(
-                height: 14,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            if (controller.dayStatus.value == LoadStatus.loading)
+              const TdLoading(child: TdSkeleton(height: _Strip.height))
+            else
+              _Strip(session: main),
+            if (clocks.isNotEmpty)
+              Semantics(
+                label: SleepScoreCopy.wokeAt(clocks),
+                excludeSemantics: true,
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  spacing: TdSize.sp8,
                   children: [
-                    for (final time in times)
+                    for (final clock in clocks)
                       Text(
-                        SleepScoreCopy.clock(time),
+                        clock,
                         style: scoreSans(
                           size: TdSize.fsCaption,
                           color: td.mut,
@@ -183,50 +190,70 @@ class _NightCard extends StatelessWidget {
   }
 }
 
+/// The night's known stages, each at its own time from the start of the
+/// session to its end. An unknown stage leaves its time blank.
 class _Strip extends StatelessWidget {
-  const _Strip({required this.stages});
+  const _Strip({required this.session});
 
-  final List<SleepStagePoint> stages;
+  final SleepSession? session;
+
+  static const double height = 34;
 
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    final bars = [
-      for (final stage in stages)
-        if (stage.end.difference(stage.start).inMinutes > 0) stage,
-    ];
+    final night = session;
+    final span = night == null
+        ? 0
+        : night.endedAt.difference(night.startedAt).inSeconds;
     return SizedBox(
-      height: 34,
-      child: Row(
-        spacing: TdSize.sp2,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          for (final stage in bars)
-            Expanded(
-              flex: stage.end.difference(stage.start).inMinutes,
-              child: Container(
-                height: _height(stage.kind),
-                decoration: BoxDecoration(
-                  color: _colour(td, stage.kind),
-                  borderRadius: BorderRadius.circular(TdSize.rHair),
-                ),
-              ),
+      height: height,
+      child: night == null || span <= 0
+          ? null
+          : LayoutBuilder(
+              builder: (context, constraints) {
+                double x(DateTime at) =>
+                    (at.difference(night.startedAt).inSeconds / span).clamp(
+                      0.0,
+                      1.0,
+                    ) *
+                    constraints.maxWidth;
+                return Stack(
+                  children: [
+                    for (final stage in night.stages)
+                      if (stage.kind != SleepStageKind.unknown &&
+                          x(stage.end) > x(stage.start))
+                        Positioned(
+                          left: x(stage.start),
+                          bottom: 0,
+                          width: math.max(1, x(stage.end) - x(stage.start) - 1),
+                          height: _height(stage.kind),
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: _colour(td, stage.kind),
+                              border: stage.kind == SleepStageKind.light
+                                  ? Border.all(color: td.df)
+                                  : null,
+                              borderRadius: BorderRadius.circular(TdSize.rHair),
+                            ),
+                          ),
+                        ),
+                  ],
+                );
+              },
             ),
-        ],
-      ),
     );
   }
 
   static double _height(SleepStageKind kind) => switch (kind) {
-    SleepStageKind.light => 12,
+    SleepStageKind.light || SleepStageKind.unknown => 12,
     SleepStageKind.rem => 21,
-    SleepStageKind.deep || SleepStageKind.awake => 34,
-    SleepStageKind.unknown => 21,
+    SleepStageKind.deep || SleepStageKind.awake => height,
   };
 
   static Color _colour(TdColors td, SleepStageKind kind) => switch (kind) {
-    SleepStageKind.light => td.dl,
-    SleepStageKind.rem || SleepStageKind.unknown => td.df,
+    SleepStageKind.light || SleepStageKind.unknown => td.dl,
+    SleepStageKind.rem => td.df,
     SleepStageKind.deep => td.dg,
     SleepStageKind.awake => td.ac,
   };
@@ -279,43 +306,49 @@ class _Rung extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return Container(
-      height: 34,
-      padding: const EdgeInsets.symmetric(
-        vertical: TdSize.sp8,
-        horizontal: TdSize.sp10,
-      ),
-      decoration: BoxDecoration(
-        color: selected ? td.well : null,
-        borderRadius: BorderRadius.circular(TdSize.rTile),
-      ),
-      child: Row(
-        spacing: TdSize.sp10,
-        children: [
-          ScoreRatingDots(filled: SleepScoreCopy.ratingDots(rating)),
-          Flexible(
-            child: Text(
-              SleepScoreCopy.rating(rating),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: scoreSans(
-                size: TdSize.fsBody,
-                weight: selected ? TdWeight.fwBold : TdWeight.fwMedium,
-                color: selected ? td.ink : td.mut,
-                height: 18 / TdSize.fsBody,
+    return MergeSemantics(
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 34),
+        padding: const EdgeInsets.symmetric(
+          vertical: TdSize.sp8,
+          horizontal: TdSize.sp10,
+        ),
+        decoration: BoxDecoration(
+          color: selected ? td.well : null,
+          borderRadius: BorderRadius.circular(TdSize.rTile),
+        ),
+        child: Row(
+          spacing: TdSize.sp10,
+          children: [
+            ScoreRatingDots(filled: SleepScoreCopy.ratingDots(rating)),
+            Expanded(
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: TdSize.sp8,
+                children: [
+                  Text(
+                    SleepScoreCopy.rating(rating),
+                    style: scoreSans(
+                      size: TdSize.fsBody,
+                      weight: selected ? TdWeight.fwBold : TdWeight.fwMedium,
+                      color: selected ? td.ink : td.mut,
+                      height: 18 / TdSize.fsBody,
+                    ),
+                  ),
+                  Text(
+                    range,
+                    style: scoreSans(
+                      size: TdSize.fsSm,
+                      color: td.mut,
+                      height: 15 / TdSize.fsSm,
+                    ),
+                  ),
+                ],
               ),
             ),
-          ),
-          const Spacer(),
-          Text(
-            range,
-            style: scoreSans(
-              size: TdSize.fsSm,
-              color: td.mut,
-              height: 15 / TdSize.fsSm,
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

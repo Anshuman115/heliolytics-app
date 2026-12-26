@@ -3,7 +3,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
@@ -12,9 +11,6 @@ import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/hr_zones/controllers/hr_zones_controller.dart';
 import 'package:heliolytics/modules/hr_zones/views/hr_zones_copy.dart';
-
-/// The scrim alpha the sheets and the confirm dialog draw over the page.
-const double hrZonesScrimAlpha = 0.45;
 
 /// The edge sheet: edits the selected zone's start and end edges.
 class HrZonesEdgeSheet extends StatelessWidget {
@@ -29,100 +25,102 @@ class HrZonesEdgeSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Obx(() {
-      final start = controller.draftStartBpm;
-      final end = controller.draftEndBpm;
-      final saving = controller.saving.value;
-      final failed = controller.saveFailed.value;
-      if (start == null) return const SizedBox.shrink();
-      return _SheetFrame(
-      children: [
-        _SheetHead(
-          caption: HrZonesCopy.zoneSheetCaption(zone),
-          onClose: saving ? null : controller.closeEdgeSheet,
-        ),
-        Text(
-          HrZonesCopy.moveItsEdges,
-          style: TextStyle(
-            fontFamily: TdFont.fontSans,
-            fontSize: TdSize.fsH2,
-            fontWeight: TdWeight.fwBold,
-            color: context.td.ink,
-            height: 33 / TdSize.fsH2,
-          ),
-        ),
-        if (failed)
-          HrZonesSaveFailedBanner(
-            message: controller.saveErrorMessage,
-            onRetry: () => unawaited(controller.retrySave()),
-          ),
-        _StepRow(
-          label: HrZonesCopy.startsAt,
-          subtitle: zone > 1
-              ? HrZonesCopy.zoneBelowEndsAt(zone, start)
-              : null,
-          value: start,
-          onMinus: controller.canStepStartsAt(-1)
-              ? () => controller.stepStartsAt(-1)
-              : null,
-          onPlus: controller.canStepStartsAt(1)
-              ? () => controller.stepStartsAt(1)
-              : null,
-        ),
-        if (end != null)
-          _StepRow(
-            label: HrZonesCopy.endsAt,
-            subtitle: HrZonesCopy.zoneAboveStartsAt(zone, end),
-            value: end,
-            onMinus: controller.canStepEndsAt(-1)
-                ? () => controller.stepEndsAt(-1)
-                : null,
-            onPlus: controller.canStepEndsAt(1)
-                ? () => controller.stepEndsAt(1)
-                : null,
-          ),
-        Row(
+    return TdSheetContent(
+      open: () => controller.draftStartBpm != null,
+      builder: (context) {
+        final start = controller.draftStartBpm!;
+        final end = controller.draftEndBpm;
+        final saving = controller.saving.value;
+        final failed = controller.saveFailed.value;
+        return _SheetFrame(
           children: [
-            TdPill(
-              label: HrZonesCopy.backToUsualZones,
-              icon: TdIcons.rotateCcw,
-              tone: PillTone.well,
-              onTap: saving ? null : controller.resetDraftToUsual,
+            _SheetHead(
+              caption: HrZonesCopy.zoneSheetCaption(zone),
+              onClose: saving ? null : controller.closeEdgeSheet,
             ),
-          ],
-        ),
-        Row(
-          spacing: TdSize.sp10,
-          children: [
-            Expanded(
-              child: TdButton(
-                label: HrZonesCopy.cancel,
-                kind: ButtonKind.secondary,
-                height: 44,
-                radius: TdSize.rXl,
-                onPressed: saving ? null : controller.closeEdgeSheet,
+            Text(
+              HrZonesCopy.moveItsEdges,
+              style: TextStyle(
+                fontFamily: TdFont.fontSans,
+                fontSize: TdSize.fsH2,
+                fontWeight: TdWeight.fwBold,
+                color: context.td.ink,
+                height: 33 / TdSize.fsH2,
               ),
             ),
-            Expanded(
-              child: TdButton(
-                label: saving
-                    ? HrZonesCopy.saving
-                    : (failed ? HrZonesCopy.saveAgain : HrZonesCopy.save),
-                icon: saving
-                    ? TdIcons.loader
-                    : (failed ? TdIcons.refreshCw : null),
-                height: 44,
-                radius: TdSize.rXl,
-                onPressed: saving
-                    ? null
-                    : () => unawaited(controller.saveEdgeDraft()),
+            if (failed)
+              HrZonesSaveFailedBanner(
+                message: controller.saveErrorMessage,
+                onRetry: () => unawaited(controller.retrySave()),
               ),
+            _StepRow(
+              label: HrZonesCopy.startsAt,
+              subtitle: zone > 1
+                  ? HrZonesCopy.zoneBelowEndsAt(zone, start)
+                  : null,
+              value: start,
+              onMinus: controller.canStepStartsAt(-1)
+                  ? () => controller.stepStartsAt(-1)
+                  : null,
+              onPlus: controller.canStepStartsAt(1)
+                  ? () => controller.stepStartsAt(1)
+                  : null,
+            ),
+            if (end != null)
+              _StepRow(
+                label: HrZonesCopy.endsAt,
+                subtitle: HrZonesCopy.zoneAboveStartsAt(zone, end),
+                value: end,
+                onMinus: controller.canStepEndsAt(-1)
+                    ? () => controller.stepEndsAt(-1)
+                    : null,
+                onPlus: controller.canStepEndsAt(1)
+                    ? () => controller.stepEndsAt(1)
+                    : null,
+              ),
+            Row(
+              children: [
+                TdPill(
+                  label: HrZonesCopy.backToUsualZones,
+                  icon: TdIcons.rotateCcw,
+                  tone: PillTone.well,
+                  onTap: saving ? null : controller.resetDraftToUsual,
+                ),
+              ],
+            ),
+            Row(
+              spacing: TdSize.sp10,
+              children: [
+                Expanded(
+                  child: TdButton(
+                    label: HrZonesCopy.cancel,
+                    kind: ButtonKind.secondary,
+                    height: 44,
+                    radius: TdSize.rXl,
+                    onPressed: saving ? null : controller.closeEdgeSheet,
+                  ),
+                ),
+                Expanded(
+                  child: TdButton(
+                    label: saving
+                        ? HrZonesCopy.saving
+                        : (failed ? HrZonesCopy.saveAgain : HrZonesCopy.save),
+                    icon: saving
+                        ? TdIcons.loader
+                        : (failed ? TdIcons.refreshCw : null),
+                    height: 44,
+                    radius: TdSize.rXl,
+                    onPressed: saving
+                        ? null
+                        : () => unawaited(controller.saveEdgeDraft()),
+                  ),
+                ),
+              ],
             ),
           ],
-        ),
-      ],
-      );
-    });
+        );
+      },
+    );
   }
 }
 
@@ -134,136 +132,144 @@ class HrZonesMaxSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Obx(() {
-      final colors = context.td;
-      final max = controller.maxDraft.value;
-      final saving = controller.saving.value;
-      final failed = controller.saveFailed.value;
-      return _SheetFrame(
-      children: [
-        _SheetHead(
-          caption: HrZonesCopy.maxHrCaption,
-          onClose: saving ? null : controller.closeMaxSheet,
-        ),
-        Text(
-          HrZonesCopy.maxSheetTitle,
-          style: TextStyle(
-            fontFamily: TdFont.fontSans,
-            fontSize: TdSize.fsH2,
-            fontWeight: TdWeight.fwBold,
-            color: colors.ink,
-            height: 33 / TdSize.fsH2,
-          ),
-        ),
-        Text(
-          HrZonesCopy.maxSheetSubtitle,
-          style: TextStyle(
-            fontFamily: TdFont.fontSans,
-            fontSize: TdSize.fsLabel,
-            fontWeight: TdWeight.fwRegular,
-            color: colors.mut,
-            height: 17 / TdSize.fsLabel,
-          ),
-        ),
-        SizedBox(
-          height: 64,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            spacing: TdSize.sp16,
-            children: [
-              TdStepper(
-                icon: TdIcons.minus,
-                onTap: controller.canStepMaxDown
-                    ? () => controller.stepMax(-1)
-                    : null,
-                size: 48,
-                iconSize: 22,
+    return TdSheetContent(
+      open: () => controller.maxSheetOpen.value,
+      builder: (context) {
+        final colors = context.td;
+        final max = controller.maxDraft.value;
+        final saving = controller.saving.value;
+        final failed = controller.saveFailed.value;
+        return _SheetFrame(
+          children: [
+            _SheetHead(
+              caption: HrZonesCopy.maxHrCaption,
+              onClose: saving ? null : controller.closeMaxSheet,
+            ),
+            Text(
+              HrZonesCopy.maxSheetTitle,
+              style: TextStyle(
+                fontFamily: TdFont.fontSans,
+                fontSize: TdSize.fsH2,
+                fontWeight: TdWeight.fwBold,
+                color: colors.ink,
+                height: 33 / TdSize.fsH2,
               ),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                spacing: TdSize.sp4,
+            ),
+            Text(
+              HrZonesCopy.maxSheetSubtitle,
+              style: TextStyle(
+                fontFamily: TdFont.fontSans,
+                fontSize: TdSize.fsLabel,
+                fontWeight: TdWeight.fwRegular,
+                color: colors.mut,
+                height: 17 / TdSize.fsLabel,
+              ),
+            ),
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 64),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                spacing: TdSize.sp16,
                 children: [
-                  Text(
-                    '$max',
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsDisplaySm,
-                      fontWeight: TdWeight.fwBold,
-                      letterSpacing: -2,
-                      color: colors.ink,
-                      height: 1,
-                    ),
+                  TdStepper(
+                    icon: TdIcons.minus,
+                    onTap: controller.canStepMaxDown
+                        ? () => controller.stepMax(-1)
+                        : null,
+                    size: 48,
+                    iconSize: 22,
                   ),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: TdSize.sp8),
-                    child: Text(
-                      HrZonesCopy.bpm,
-                      style: TextStyle(
-                        fontFamily: TdFont.fontSans,
-                        fontSize: TdSize.fsSm,
-                        fontWeight: TdWeight.fwRegular,
-                        color: colors.mut,
-                        height: 15 / TdSize.fsSm,
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        spacing: TdSize.sp4,
+                        children: [
+                          Text(
+                            '$max',
+                            style: TextStyle(
+                              fontFamily: TdFont.fontSans,
+                              fontSize: TdSize.fsDisplaySm,
+                              fontWeight: TdWeight.fwBold,
+                              letterSpacing: -2,
+                              color: colors.ink,
+                              height: 1,
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: TdSize.sp8),
+                            child: Text(
+                              HrZonesCopy.bpm,
+                              style: TextStyle(
+                                fontFamily: TdFont.fontSans,
+                                fontSize: TdSize.fsSm,
+                                fontWeight: TdWeight.fwRegular,
+                                color: colors.mut,
+                                height: 15 / TdSize.fsSm,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
+                  TdStepper(
+                    icon: TdIcons.plus,
+                    onTap: controller.canStepMaxUp
+                        ? () => controller.stepMax(1)
+                        : null,
+                    size: 48,
+                    iconSize: 22,
+                  ),
                 ],
               ),
-              TdStepper(
-                icon: TdIcons.plus,
-                onTap: controller.canStepMaxUp
-                    ? () => controller.stepMax(1)
-                    : null,
-                size: 48,
-                iconSize: 22,
-              ),
-            ],
-          ),
-        ),
-        const Center(
-          child: TdPill(
-            label: MaxHrSourceCopy.setByYou,
-            icon: TdIcons.user,
-            tone: PillTone.accent,
-          ),
-        ),
-        if (failed)
-          HrZonesSaveFailedBanner(
-            message: controller.saveErrorMessage,
-            onRetry: () => unawaited(controller.retrySave()),
-          ),
-        Row(
-          spacing: TdSize.sp10,
-          children: [
-            Expanded(
-              child: TdButton(
-                label: HrZonesCopy.cancel,
-                kind: ButtonKind.secondary,
-                height: 44,
-                radius: TdSize.rXl,
-                onPressed: saving ? null : controller.closeMaxSheet,
+            ),
+            const Center(
+              child: TdPill(
+                label: MaxHrSourceCopy.setByYou,
+                icon: TdIcons.user,
+                tone: PillTone.accent,
               ),
             ),
-            Expanded(
-              child: TdButton(
-                label: saving
-                    ? HrZonesCopy.saving
-                    : (failed ? HrZonesCopy.saveAgain : HrZonesCopy.save),
-                icon: saving
-                    ? TdIcons.loader
-                    : (failed ? TdIcons.refreshCw : null),
-                height: 44,
-                radius: TdSize.rXl,
-                onPressed: saving
-                    ? null
-                    : () => unawaited(controller.saveMaxDraft()),
+            if (failed)
+              HrZonesSaveFailedBanner(
+                message: controller.saveErrorMessage,
+                onRetry: () => unawaited(controller.retrySave()),
               ),
+            Row(
+              spacing: TdSize.sp10,
+              children: [
+                Expanded(
+                  child: TdButton(
+                    label: HrZonesCopy.cancel,
+                    kind: ButtonKind.secondary,
+                    height: 44,
+                    radius: TdSize.rXl,
+                    onPressed: saving ? null : controller.closeMaxSheet,
+                  ),
+                ),
+                Expanded(
+                  child: TdButton(
+                    label: saving
+                        ? HrZonesCopy.saving
+                        : (failed ? HrZonesCopy.saveAgain : HrZonesCopy.save),
+                    icon: saving
+                        ? TdIcons.loader
+                        : (failed ? TdIcons.refreshCw : null),
+                    height: 44,
+                    radius: TdSize.rXl,
+                    onPressed: saving
+                        ? null
+                        : () => unawaited(controller.saveMaxDraft()),
+                  ),
+                ),
+              ],
             ),
           ],
-        ),
-      ],
-      );
-    });
+        );
+      },
+    );
   }
 }
 
@@ -275,74 +281,83 @@ class HrZonesResetDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Obx(() {
-      final colors = context.td;
-      final saving = controller.saving.value;
-      final failed = controller.saveFailed.value;
-      return Container(
-      width: 296,
-      padding: const EdgeInsets.all(TdSize.sp20),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: TdSize.sp12,
-        children: [
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Container(
-              width: 44,
-              height: 44,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: colors.ac,
-                borderRadius: BorderRadius.circular(TdSize.rTile),
-              ),
-              child: Icon(TdIcons.rotateCcw, size: 22, color: colors.onac),
+    return TdSheetContent(
+      open: () => controller.resetConfirmOpen.value,
+      builder: (context) {
+        final colors = context.td;
+        final saving = controller.saving.value;
+        final failed = controller.saveFailed.value;
+        return Container(
+          width: 296,
+          padding: const EdgeInsets.all(TdSize.sp20),
+          decoration: BoxDecoration(
+            color: colors.card,
+            borderRadius: BorderRadius.circular(TdSize.rCard),
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: TdSize.sp12,
+              children: [
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Container(
+                    width: 44,
+                    height: 44,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: colors.ac,
+                      borderRadius: BorderRadius.circular(TdSize.rTile),
+                    ),
+                    child: Icon(
+                      TdIcons.rotateCcw,
+                      size: 22,
+                      color: colors.onac,
+                    ),
+                  ),
+                ),
+                Text(
+                  HrZonesCopy.resetTitle,
+                  style: TextStyle(
+                    fontFamily: TdFont.fontSans,
+                    fontSize: TdSize.fsH3,
+                    fontWeight: TdWeight.fwBold,
+                    color: colors.ink,
+                    height: 28 / TdSize.fsH3,
+                  ),
+                ),
+                Text(
+                  failed ? controller.saveErrorMessage : HrZonesCopy.resetBody,
+                  style: TextStyle(
+                    fontFamily: TdFont.fontSans,
+                    fontSize: TdSize.fsLabel,
+                    fontWeight: TdWeight.fwRegular,
+                    color: failed ? colors.acx : colors.mut,
+                    height: 17 / TdSize.fsLabel,
+                  ),
+                ),
+                _InkButton(
+                  label: HrZonesCopy.reset,
+                  icon: TdIcons.rotateCcw,
+                  height: 46,
+                  onTap: saving
+                      ? null
+                      : () => unawaited(controller.confirmReset()),
+                ),
+                TdButton(
+                  label: HrZonesCopy.keepMine,
+                  kind: ButtonKind.secondary,
+                  height: 46,
+                  radius: TdSize.rXl,
+                  onPressed: saving ? null : controller.cancelResetConfirm,
+                ),
+              ],
             ),
           ),
-          Text(
-            HrZonesCopy.resetTitle,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsH3,
-              fontWeight: TdWeight.fwBold,
-              color: colors.ink,
-              height: 28 / TdSize.fsH3,
-            ),
-          ),
-          Text(
-            failed ? controller.saveErrorMessage : HrZonesCopy.resetBody,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsLabel,
-              fontWeight: TdWeight.fwRegular,
-              color: failed ? colors.acx : colors.mut,
-              height: 17 / TdSize.fsLabel,
-            ),
-          ),
-          _InkButton(
-            label: HrZonesCopy.reset,
-            icon: TdIcons.rotateCcw,
-            height: 46,
-            onTap: saving
-                ? null
-                : () => unawaited(controller.confirmReset()),
-          ),
-          TdButton(
-            label: HrZonesCopy.keepMine,
-            kind: ButtonKind.secondary,
-            height: 46,
-            radius: TdSize.rXl,
-            onPressed: saving ? null : controller.cancelResetConfirm,
-          ),
-        ],
-      ),
-      );
-    });
+        );
+      },
+    );
   }
 }
 
@@ -449,25 +464,30 @@ class _SheetFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(
-        TdSize.sp22,
-        TdSize.sp16,
-        TdSize.sp22,
-        TdSize.sp18,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(TdSize.rCard),
+    return SafeArea(
+      top: false,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(
+          TdSize.sp22,
+          TdSize.sp16,
+          TdSize.sp22,
+          TdSize.sp18,
         ),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: TdSize.sp12,
-        children: children,
+        decoration: BoxDecoration(
+          color: colors.card,
+          borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(TdSize.rCard),
+          ),
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: TdSize.sp12,
+            children: children,
+          ),
+        ),
       ),
     );
   }
@@ -482,23 +502,24 @@ class _SheetHead extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return SizedBox(
-      height: 16,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 16),
       child: Row(
         spacing: TdSize.sp8,
         children: [
-          Text(
-            caption,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsCaption,
-              fontWeight: TdWeight.fwMedium,
-              letterSpacing: TdSize.lsCaps,
-              color: colors.mut,
-              height: 14 / TdSize.fsCaption,
+          Expanded(
+            child: Text(
+              caption,
+              style: TextStyle(
+                fontFamily: TdFont.fontSans,
+                fontSize: TdSize.fsCaption,
+                fontWeight: TdWeight.fwMedium,
+                letterSpacing: TdSize.lsCaps,
+                color: colors.mut,
+                height: 14 / TdSize.fsCaption,
+              ),
             ),
           ),
-          const Spacer(),
           TdTap(
             label: HrZonesCopy.close,
             onTap: onClose,
@@ -528,8 +549,8 @@ class _StepRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return SizedBox(
-      height: 48,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: TdSize.sp6),
         child: Row(
@@ -577,7 +598,8 @@ class _StepRow extends StatelessWidget {
                   ),
                   SizedBox(
                     width: 56,
-                    child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
                       child: Text(
                         '$value',
                         style: TextStyle(

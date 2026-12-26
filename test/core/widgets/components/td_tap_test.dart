@@ -206,4 +206,66 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('home'), findsOneWidget);
   });
+
+  testWidgets('with reduced motion the dim shows and clears at once', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: Center(child: target(_icon)),
+        ),
+      ),
+    );
+
+    final finger = await tester.startGesture(
+      tester.getCenter(find.byKey(_icon)),
+    );
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(_opacityOf(tester, _icon), 0.55);
+    expect(tester.binding.transientCallbackCount, 0);
+
+    await finger.up();
+    await tester.pump();
+    expect(_opacityOf(tester, _icon), 1);
+    expect(tester.binding.transientCallbackCount, 0);
+    expect(taps, ['$_icon']);
+  });
+
+  testWidgets('with no tap only a control reads as a button, disabled', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    Future<void> pumpTap({required bool control}) => tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: TdTap(
+          onTap: null,
+          control: control,
+          child: const Text('Steps'),
+        ),
+      ),
+    );
+
+    await pumpTap(control: false);
+    expect(
+      tester.getSemantics(find.text('Steps')),
+      isSemantics(label: 'Steps', isButton: false, hasEnabledState: false),
+    );
+
+    await pumpTap(control: true);
+    expect(
+      tester.getSemantics(find.text('Steps')),
+      isSemantics(
+        label: 'Steps',
+        isButton: true,
+        hasEnabledState: true,
+        isEnabled: false,
+        hasTapAction: false,
+      ),
+    );
+    semantics.dispose();
+  });
 }

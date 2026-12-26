@@ -36,7 +36,9 @@ class StressController extends GetxController {
     required NotesService notes,
     required AuthKeyStorage auth,
     required SyncOrchestratorService sync,
-  }) : _trends = trends,
+    DateTime Function()? now,
+  }) : _now = now,
+       _trends = trends,
        _notes = notes,
        _auth = auth,
        _sync = sync;
@@ -53,6 +55,10 @@ class StressController extends GetxController {
   final NotesService _notes;
   final AuthKeyStorage _auth;
   final SyncOrchestratorService _sync;
+  final DateTime Function()? _now;
+
+  /// True when the shown day is local today.
+  bool get isToday => dayKey == todayDayKey(now: _now?.call());
 
   final Rx<LoadStatus> status = LoadStatus.loading.obs;
   final Rxn<StressDaySummary> summary = Rxn<StressDaySummary>();

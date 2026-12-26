@@ -3,7 +3,9 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/utils/formatters.dart';
 import 'package:heliolytics/core/widgets/components/td_dot.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/health_metrics/controllers/regularity_controller.dart';
@@ -42,7 +44,11 @@ class RegularityView extends GetView<RegularityController> {
     RegularityPageState.failed => HealthMetricsCopy.statusSyncError,
     RegularityPageState.offline => HealthMetricsCopy.statusOffline,
     RegularityPageState.notEnoughNights => HealthMetricsCopy.statusLearning,
-    _ => HealthMetricsCopy.statusThirtyDays,
+    _ => periodStatus(
+      controller.period.value.index,
+      dayKey: controller.dayKey.value,
+      isToday: controller.dayKey.value == todayDayKey(),
+    ),
   };
 
   /// The 30-night strip belongs to the W and M pages; 6M and Y span longer
@@ -95,13 +101,8 @@ class RegularityView extends GetView<RegularityController> {
               ),
               onRetry: controller.retry,
             ),
-            // The saved copy is drawn lighter, as OpenPencil shows a cached day.
-            Opacity(opacity: HealthMetricsCopy.cachedFade, child: _hero(state)),
-            if (_showsDots)
-              Opacity(
-                opacity: HealthMetricsCopy.cachedFade,
-                child: _dots(state),
-              ),
+            _hero(state),
+            if (_showsDots) _dots(state),
           ],
           RegularityPageState.notEnoughNights => [
             _hero(state),
@@ -172,6 +173,7 @@ class RegularityView extends GetView<RegularityController> {
       dayHeader: controller.rangeStart == null
           ? ''
           : HealthMetricsCopy.dateSpan(from, to),
+      entity: (controller.dayKey.value, selected),
       value: average?.toString(),
       unit: RegularityCopy.unit,
       chip: MetricChipSpec(
@@ -202,6 +204,7 @@ class RegularityView extends GetView<RegularityController> {
     return HealthMetricsHero(
       caption: caption,
       dayHeader: '',
+      entity: controller.dayKey.value,
       value: index?.toString() ?? (dashed ? null : HealthMetricsCopy.dash),
       unit: RegularityCopy.unit,
       chip: _chip(state),

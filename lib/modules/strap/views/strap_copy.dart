@@ -16,6 +16,9 @@ abstract final class StrapCopy {
   static const String percent = '%';
 
   static const String battery = 'BATTERY';
+
+  /// The battery label while the level is one saved from an earlier link.
+  static const String batteryLastRead = 'BATTERY \u00b7 LAST READ';
   static const String batteryEntry = 'Battery';
   static const String wearEntry = 'Wear';
   static const String queueEntry = 'Queue';
@@ -69,8 +72,15 @@ abstract final class StrapCopy {
   static const String bluetoothOff = 'Bluetooth off';
   static const String syncStopped = 'Sync stopped';
   static const String cloudRejected = 'Cloud rejected';
-  static const String cloudRejectedLine = 'Cloud rejected the sync.';
+  static const String signedOut = 'Signed out';
+  static const String signInToSend = 'Sign in to send your data.';
+  static const String signIn = 'Sign in';
+  static const String savedOnPhone = 'Saved on phone';
   static const String authKeyRequired = 'Auth key required';
+  static const String authKeyRejected = 'Auth key rejected';
+  static const String strapRefusedKey = 'The strap did not accept the saved key';
+  static const String enterKeyAgain = 'Enter key again';
+  static const String addKey = 'Add key';
   static const String keyUnlocksSync = '32-hex key unlocks sync';
   static const String add = 'Add';
   static const String statusUnavailable = 'Status unavailable';
@@ -79,6 +89,7 @@ abstract final class StrapCopy {
   static const String uploadComplete = 'Upload complete';
   static const String uploadFailed = 'Upload failed';
   static const String serverBusy = 'server busy';
+  static const String noInternet = 'no internet';
   static const String noStatus = 'No status';
 
   static const String unknownLevel = 'Unknown';
@@ -129,7 +140,6 @@ abstract final class StrapCopy {
   static const String retrySync = 'Retry sync';
   static const String preparing = 'Preparing';
   static const String syncing = 'Syncing';
-  static const String notUploaded = 'Not uploaded';
   static const String syncStoppedTitle = 'Sync stopped';
   static const String uploadWaitingTitle = 'Upload waiting';
   static const String waitingForWifiTitle = 'Waiting for Wi-Fi';
@@ -159,15 +169,15 @@ abstract final class StrapCopy {
   static String linkDroppedAt(SyncKindsSnapshot kinds) =>
       'Link dropped$separator${kindsCount(kinds)}';
 
-  /// `No internet \u00b7 16 kinds ready`, the upload waiting banner line. An
-  /// upload [held] by the upload choices waits for no network, so it says only
-  /// what is ready.
+  /// `No internet \u00b7 16 kinds ready`, the upload waiting banner line. The
+  /// network is named only when the phone was found [offline], and the kinds
+  /// only when a run read them.
   static String uploadWaitingLine(
     SyncKindsSnapshot kinds, {
-    bool held = false,
+    bool offline = false,
   }) {
-    final ready = '${kinds.total} kinds ready';
-    return held ? ready : 'No internet$separator$ready';
+    final ready = kinds.hasRun ? '${kinds.total} kinds ready' : savedOnPhone;
+    return offline ? 'No internet$separator$ready' : ready;
   }
 
   /// `Syncing sleep`, or the bare word before a kind is reached.
@@ -181,12 +191,16 @@ abstract final class StrapCopy {
     SyncKind? kind,
     bool kinds = false,
     bool uploading = false,
+    bool keyRejected = false,
+    bool pendingUpload = false,
   }) => switch (state) {
     StrapPageState.syncing when uploading => 'Uploading',
     StrapPageState.syncing when kinds => syncingKind(kind),
     StrapPageState.preparing => preparing,
     StrapPageState.linkDropped || StrapPageState.syncFailed => syncErrorStatus,
-    StrapPageState.uploadWaiting => syncedJustNow,
+    StrapPageState.uploadWaiting ||
+    StrapPageState.uploadFailed => savedOnPhone,
+    StrapPageState.signedOut => pendingUpload ? savedOnPhone : signedOut,
     StrapPageState.uploadComplete when kinds => syncedJustNow,
     StrapPageState.syncInterrupted => 'Disconnected',
     StrapPageState.settingsFailed => settingsUnavailable,
@@ -199,7 +213,7 @@ abstract final class StrapCopy {
     StrapPageState.syncing => 'Syncing $progress$percent',
     StrapPageState.syncError => 'Sync error',
     StrapPageState.statusUnavailable => 'Sync unknown',
-    StrapPageState.keyRequired => 'Key needed',
+    StrapPageState.keyRequired => keyRejected ? 'Key rejected' : 'Key needed',
     StrapPageState.connected ||
     StrapPageState.batteryUnknown ||
     StrapPageState.uploadComplete ||
@@ -207,7 +221,6 @@ abstract final class StrapCopy {
     StrapPageState.applying ||
     StrapPageState.strapUnknown ||
     StrapPageState.mismatch ||
-    StrapPageState.uploadFailed ||
     StrapPageState.spo2Error => 'Connected',
   };
 
@@ -221,6 +234,8 @@ abstract final class StrapCopy {
     SyncKindsSnapshot? snapshot,
     bool outOfRange = false,
     bool uploading = false,
+    bool pendingUpload = false,
+    ApiFailureType? failure,
   }) => switch (state) {
     StrapPageState.syncing when uploading => 'sending to your server',
     StrapPageState.connected => 'in range',
@@ -233,7 +248,9 @@ abstract final class StrapCopy {
     StrapPageState.applying => 'applying\u2026',
     StrapPageState.strapUnknown => 'strap says nothing',
     StrapPageState.mismatch => 'two truths',
-    StrapPageState.uploadFailed => 'server busy',
+    StrapPageState.uploadFailed =>
+      failure == ApiFailureType.serverBusy ? serverBusy : 'safe on phone',
+    StrapPageState.signedOut => pendingUpload ? 'safe on phone' : null,
     StrapPageState.statusUnavailable => 'no status',
     StrapPageState.spo2Error => 'read failed',
     StrapPageState.disconnected => outOfRange ? 'out of range' : null,
@@ -255,9 +272,8 @@ abstract final class StrapCopy {
   };
 
   /// The warning line under the hero's status row, when OpenPencil draws one.
-  /// A busy strap says why in its notice, so the hero repeats nothing.
+  /// A reason the notice above already gives is not repeated here.
   static String? heroNote(StrapPageState state) => switch (state) {
-    StrapPageState.syncError => syncFailedNote,
     StrapPageState.linkDropped => triesAgain,
     StrapPageState.syncInterrupted => lastBatteryReading,
     StrapPageState.syncFailed => noNewExport,
@@ -271,9 +287,6 @@ abstract final class StrapCopy {
   static String busyLine(BandSessionOp? heldBy) => heldBy == null
       ? bandFailureMessage(BandFailure.workoutRunning)
       : blockedReason(BandSessionOp.sync, heldBy)!;
-
-  /// The one-line error under the hero's status row.
-  static const String syncFailedNote = cloudRejectedLine;
 
   /// `61% pulled`, the left side of the sync progress row.
   static String pulled(int pct) => '$pct$percent pulled';
@@ -299,7 +312,8 @@ abstract final class StrapCopy {
     StrapPageState.connecting => 'Connecting',
     StrapPageState.syncing => 'Syncing',
     StrapPageState.syncError || StrapPageState.linkDropped => retrySync,
-    StrapPageState.keyRequired => 'Add key',
+    StrapPageState.keyRequired => addKey,
+    StrapPageState.signedOut => signIn,
     StrapPageState.preparing => syncing,
     StrapPageState.syncInterrupted => reconnect,
     StrapPageState.syncFailed => retry,
@@ -395,11 +409,14 @@ abstract final class StrapCopy {
     return suffix.isEmpty ? shown : '$shown ..$suffix';
   }
 
-  /// The toast under the settings card after an upload.
-  static String uploadToast(ApiFailureType? failure) => switch (failure) {
-    ApiFailureType.serverBusy => '$uploadFailed$separator$serverBusy',
-    _ => uploadFailed,
-  };
+  /// The toast under the settings card after an upload, with the reason when
+  /// it is known.
+  static String uploadToast(ApiFailureType? failure, {bool offline = false}) =>
+      failure == ApiFailureType.serverBusy
+      ? '$uploadFailed$separator$serverBusy'
+      : offline
+      ? '$uploadFailed$separator$noInternet'
+      : uploadFailed;
 
   /// `12m ago`, `3h ago` or `2d ago`; null under a minute.
   static String? agoShort(Duration ago) {

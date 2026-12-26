@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/td_large_text.dart';
 import 'package:heliolytics/core/widgets/components/td_tap.dart';
+import 'package:heliolytics/core/widgets/td_icons.dart';
 
 /// The three pill colour treatments.
 enum PillTone { accent, well, ink }
@@ -56,6 +58,7 @@ class TdPill extends StatelessWidget {
   final VoidCallback? onTap;
 
   /// Whether this pill is the chosen filter; null for a pill that is no choice.
+  /// The chosen one draws a check, so its fill is not the only sign.
   final bool? selected;
 
   /// Centres the label when the pill is stretched to a full-width segment.
@@ -79,7 +82,11 @@ class TdPill extends StatelessWidget {
       PillTone.well => (td.well, td.ink),
       PillTone.ink => (td.ink, td.card),
     };
+    final large = tdLargeText(context);
     final foreground = labelColor ?? toneForeground;
+    final icon =
+        this.icon ??
+        (selected == true && dotColor == null ? TdIcons.check : null);
     final vertical = switch (size) {
       PillSize.regular => TdSize.sp6,
       PillSize.action => TdSize.sp8,
@@ -149,14 +156,18 @@ class TdPill extends StatelessWidget {
               Icon(icon, size: iconSize, color: foreground),
               SizedBox(width: gap),
             ],
-            Text(
-              label,
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: fontSize,
-                fontWeight: TdWeight.fwBold,
-                height: lineHeight,
-                color: foreground,
+            Flexible(
+              child: Text(
+                label,
+                maxLines: large ? null : 1,
+                overflow: large ? null : TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: TdFont.fontSans,
+                  fontSize: fontSize,
+                  fontWeight: TdWeight.fwBold,
+                  height: lineHeight,
+                  color: foreground,
+                ),
               ),
             ),
           ],

@@ -33,39 +33,29 @@ class GoalsView extends GetView<GoalsController> {
         open: saving,
         onClose: null,
         child: Material(
-        type: MaterialType.transparency,
-        child: DayTone(
-          state: off ? TdDayState.off : TdDayState.on,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              if (state == GoalsPageState.saved)
-                _toast()
-              else ...[
-                Positioned.fill(
-                  child: GestureDetector(
-                    excludeFromSemantics: true,
-                    behavior: HitTestBehavior.opaque,
-                    onTap: saving ? null : _cancel,
-                    child: ColoredBox(
-                      color: context.td.ink.withValues(alpha: 0.45),
+          type: MaterialType.transparency,
+          child: DayTone(
+            state: off ? TdDayState.off : TdDayState.on,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (state == GoalsPageState.saved)
+                  _toast()
+                else
+                  TdRouteModal(
+                    label: GoalsCopy.title,
+                    onDismiss: saving ? null : _cancel,
+                    child: SafeArea(
+                      top: false,
+                      child: GoalsSheet(
+                        controller: controller,
+                        onCancel: saving ? null : _cancel,
+                      ),
                     ),
                   ),
-                ),
-                Align(
-                  alignment: Alignment.bottomCenter,
-                  child: SafeArea(
-                    top: false,
-                    child: GoalsSheet(
-                      controller: controller,
-                      onCancel: saving ? null : _cancel,
-                    ),
-                  ),
-                ),
               ],
-            ],
+            ),
           ),
-        ),
         ),
       );
     });

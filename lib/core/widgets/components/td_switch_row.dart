@@ -4,12 +4,14 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/td_large_text.dart';
 import 'package:heliolytics/core/widgets/components/td_toggle.dart';
 
 /// A page's master switch: a bold title over a one-line subtitle, with a
 /// [TdToggle] on the right. Not the icon-led row of a switch card.
 ///
-/// A null [onChanged] leaves the switch untappable.
+/// A null [onChanged] locks the switch. Enlarged text wraps and the row grows
+/// with it.
 class TdSwitchRow extends StatelessWidget {
   const TdSwitchRow({
     super.key,
@@ -25,27 +27,31 @@ class TdSwitchRow extends StatelessWidget {
   final bool value;
   final ValueChanged<bool>? onChanged;
 
-  /// The 35 px row with the smaller title, drawn under a hero; the default
-  /// is the 39 px row.
+  /// The row of at least 35 px with the smaller title, drawn under a hero; the
+  /// default is at least 39 px.
   final bool dense;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
+    final large = tdLargeText(context);
+    final oneLine = dense && !large;
     final titleSize = dense ? TdSize.fsBodyLg : TdSize.fsTitleSm;
     final titleLine = dense ? 19.0 : 20.0;
     final subtitleSize = dense ? TdSize.fsCaption : TdSize.fsSm;
     final subtitleLine = dense ? 14.0 : 15.0;
     final row = Row(
+      spacing: large ? TdSize.sp12 : 0,
       children: [
         Expanded(
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: dense ? TdSize.sp2 : 0,
             children: [
               Text(
                 title,
-                maxLines: dense ? 1 : null,
+                maxLines: oneLine ? 1 : null,
                 style: TextStyle(
                   fontFamily: TdFont.fontSans,
                   fontSize: titleSize,
@@ -56,8 +62,8 @@ class TdSwitchRow extends StatelessWidget {
               ),
               Text(
                 subtitle,
-                maxLines: dense ? 1 : null,
-                overflow: dense ? TextOverflow.ellipsis : null,
+                maxLines: oneLine ? 1 : null,
+                overflow: oneLine ? TextOverflow.ellipsis : null,
                 style: TextStyle(
                   fontFamily: TdFont.fontSans,
                   fontSize: subtitleSize,
@@ -80,10 +86,13 @@ class TdSwitchRow extends StatelessWidget {
               TdSize.sp4,
               0,
             ),
-            child: SizedBox(height: 35, child: row),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 35),
+              child: row,
+            ),
           )
-        : SizedBox(
-            height: 39,
+        : ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 39),
             child: Padding(
               padding: const EdgeInsets.symmetric(
                 vertical: TdSize.sp2,

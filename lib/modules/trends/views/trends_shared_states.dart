@@ -11,6 +11,7 @@ import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/trend_metric_summaries.dart';
 import 'package:heliolytics/modules/trends/controllers/trends_controller.dart';
 import 'package:heliolytics/modules/trends/views/trend_metric_parts.dart';
+import 'package:heliolytics/modules/trends/views/trend_plots.dart';
 
 import 'trends_copy.dart';
 
@@ -51,7 +52,9 @@ class TrendsSharedStateBody extends StatelessWidget {
   Widget build(BuildContext context) {
     return switch (controller.screenState) {
       TrendsScreenState.loading ||
-      TrendsScreenState.trendLoading => const _SkeletonBody(),
+      TrendsScreenState.trendLoading => const TdLoading(
+        child: _SkeletonBody(),
+      ),
       TrendsScreenState.failed => _pageError(context),
       TrendsScreenState.trendError => _trendError(context),
       TrendsScreenState.trendEmpty => _trendEmpty(context),
@@ -152,11 +155,22 @@ class TrendsMetricSwitcherSkeleton extends StatelessWidget {
       height: 30,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        spacing: TdSize.sp4,
         children: [
           TdSkeleton(width: 28, height: 28, radius: TdSize.r8),
-          TdSkeleton(width: 80, height: 30, radius: TdSize.r8),
-          TdSkeleton(width: 96, height: 30, radius: TdSize.r8),
-          TdSkeleton(width: 70, height: 30, radius: TdSize.r8),
+          // Each gives way in proportion on a narrow phone.
+          Flexible(
+            flex: 80,
+            child: TdSkeleton(width: 80, height: 30, radius: TdSize.r8),
+          ),
+          Flexible(
+            flex: 96,
+            child: TdSkeleton(width: 96, height: 30, radius: TdSize.r8),
+          ),
+          Flexible(
+            flex: 70,
+            child: TdSkeleton(width: 70, height: 30, radius: TdSize.r8),
+          ),
           TdSkeleton(width: 28, height: 28, radius: TdSize.r8),
         ],
       ),
@@ -385,7 +399,7 @@ class _DayCard extends StatelessWidget {
     _ => (
       switch (controller.metricPill) {
         MetricPill.good => TrendsCopy.pillGood,
-        MetricPill.normal => TrendsCopy.pillNormal,
+        MetricPill.normal => TrendsCopy.pillInRange,
         MetricPill.low => TrendsCopy.pillLow,
         MetricPill.high => TrendsCopy.pillHigh,
         null => null,
@@ -413,6 +427,11 @@ class _MinuteCard extends StatelessWidget {
     final filled = kind == TrendsSharedDayKind.withMinutes;
     final failed = kind == TrendsSharedDayKind.seriesError;
     final points = summary?.points ?? 0;
+    final retry = TdPill(
+      label: TrendsCopy.retry,
+      tone: PillTone.ink,
+      onTap: controller.retry,
+    );
     final tiles = [
       (TrendsCopy.avg, _statText(metric, summary?.average)),
       (TrendsCopy.min, filled ? _statText(metric, summary?.min) : '—'),
@@ -429,19 +448,17 @@ class _MinuteCard extends StatelessWidget {
         children: [
           const TrendCaption(TrendsCopy.minuteSeries),
           if (!failed) TrendStats(tiles: tiles, large: true),
-          if (filled) ...[
-            SizedBox(
+          if (filled)
+            TrendDayLine(
+              metric: TrendsCopy.metricLabel(metric),
+              unit: TrendsCopy.metricUnit(metric),
+              points: summary?.chart ?? const [],
               height: 112,
-              child: TrendLineChart(
-                points: summary?.chart ?? const [],
-                bandLow: controller.hrvBandLow,
-                bandHigh: controller.hrvBandHigh,
-                minX: 0,
-                maxX: trendDayLastMinute,
-              ),
-            ),
-            _AxisRow(left: '00:00', middle: '$points pts', right: '23:59'),
-          ] else if (failed) ...[
+              bandLow: controller.hrvBandLow,
+              bandHigh: controller.hrvBandHigh,
+              count: TrendsCopy.pointCount('$points'),
+            )
+          else if (failed) ...[
             Row(
               spacing: TdSize.sp10,
               children: [
@@ -482,13 +499,11 @@ class _MinuteCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                TdPill(
-                  label: TrendsCopy.retry,
-                  tone: PillTone.ink,
-                  onTap: controller.retry,
-                ),
+                if (!tdStackedText(context)) retry,
               ],
             ),
+            if (tdStackedText(context))
+              Align(alignment: Alignment.centerLeft, child: retry),
             const _DashedCard(
               height: 96,
               title: TrendsCopy.noMinuteTitle,
@@ -500,36 +515,13 @@ class _MinuteCard extends StatelessWidget {
               title: TrendsCopy.summaryOnlyTitle,
               subtitle: TrendsCopy.summaryOnlySubtitle,
             ),
-            const _AxisRow(left: '0 pts', right: TrendsCopy.nightlySummary),
+            TrendAxis(
+              start: TrendsCopy.pointCount('0'),
+              end: TrendsCopy.nightlySummary,
+            ),
           ],
         ],
       ),
-    );
-  }
-}
-
-class _AxisRow extends StatelessWidget {
-  const _AxisRow({required this.left, this.middle, required this.right});
-
-  final String left;
-  final String? middle;
-  final String right;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = TextStyle(
-      fontFamily: TdFont.fontSans,
-      fontSize: TdSize.fsCaption,
-      fontWeight: TdWeight.fwRegular,
-      color: context.td.mut,
-    );
-    return Row(
-      children: [
-        Text(left, style: style),
-        if (middle != null) ...[const Spacer(), Text(middle!, style: style)],
-        const Spacer(),
-        Text(right, style: style),
-      ],
     );
   }
 }
@@ -544,6 +536,13 @@ class _TrendCard extends StatelessWidget {
     final td = context.td;
     final label = TrendsCopy.metricLabel(controller.metric.value);
     final period = controller.period.value;
+    final pill = TdPill(
+      label: TrendsCopy.noTrendPill,
+      tone: PillTone.well,
+      labelColor: td.mut,
+    );
+    // The caption needs the whole row at a large text size.
+    final below = tdLargeText(context);
     return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp16,
@@ -564,30 +563,23 @@ class _TrendCard extends StatelessWidget {
                   children: [
                     TrendCaption(
                       TrendsCopy.trendCaption(label, period, controller),
-                      maxLines: 2,
                     ),
-                    SizedBox(
-                      height: TdSize.fsDisplaySm,
-                      child: Text(
-                        '—',
-                        style: TextStyle(
-                          fontFamily: TdFont.fontSans,
-                          fontSize: TdSize.fsDisplaySm,
-                          fontWeight: TdWeight.fwBold,
-                          height: 1,
-                          letterSpacing: -2.5,
-                          color: td.dim,
-                        ),
+                    Text(
+                      '—',
+                      style: TextStyle(
+                        fontFamily: TdFont.fontSans,
+                        fontSize: TdSize.fsDisplaySm,
+                        fontWeight: TdWeight.fwBold,
+                        height: 1,
+                        letterSpacing: -2.5,
+                        color: td.dim,
                       ),
                     ),
+                    if (below) pill,
                   ],
                 ),
               ),
-              TdPill(
-                label: TrendsCopy.noTrendPill,
-                tone: PillTone.well,
-                labelColor: td.mut,
-              ),
+              if (!below) pill,
             ],
           ),
           TrendPeriodNav(label: _rangeLabel(controller)),
@@ -612,8 +604,11 @@ class _DashedCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final td = context.td;
     return Container(
-      height: height,
-      padding: const EdgeInsets.symmetric(horizontal: TdSize.sp16),
+      constraints: BoxConstraints(minHeight: height),
+      padding: const EdgeInsets.symmetric(
+        horizontal: TdSize.sp16,
+        vertical: TdSize.sp8,
+      ),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(TdSize.r22),
         border: Border.all(color: td.dl),
@@ -657,8 +652,7 @@ class _DashedCard extends StatelessWidget {
   }
 }
 
-/// The metric info sheet of the shared Trends frames: the scrim and the card
-/// above the bottom nav.
+/// The metric info sheet of the shared Trends frames.
 class TrendsMetricInfoSheet extends StatelessWidget {
   const TrendsMetricInfoSheet({super.key, required this.controller});
 
@@ -668,25 +662,18 @@ class TrendsMetricInfoSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final td = context.td;
     final label = TrendsCopy.metricLabel(controller.metric.value);
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        GestureDetector(
-          excludeFromSemantics: true,
-          behavior: HitTestBehavior.opaque,
-          onTap: controller.hideInfoSheet,
-          child: ColoredBox(color: td.ink.withValues(alpha: 0.45)),
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 308),
+      child: TdCard(
+        padding: const EdgeInsets.fromLTRB(
+          TdSize.sp20,
+          TdSize.sp12,
+          TdSize.sp20,
+          TdSize.sp20,
         ),
-        Align(
-          alignment: Alignment.bottomCenter,
-          child: TdCard(
-            height: 308,
-            padding: const EdgeInsets.fromLTRB(
-              TdSize.sp20,
-              TdSize.sp12,
-              TdSize.sp20,
-              TdSize.sp20,
-            ),
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: TdSize.sp10,
@@ -704,17 +691,18 @@ class TrendsMetricInfoSheet extends StatelessWidget {
                 const TrendCaption(TrendsCopy.metricInfoCaption),
                 Row(
                   children: [
-                    Text(
-                      label,
-                      style: TextStyle(
-                        fontFamily: TdFont.fontSans,
-                        fontSize: TdSize.fsNum30,
-                        fontWeight: TdWeight.fwBold,
-                        height: 38 / TdSize.fsNum30,
-                        color: td.ink,
+                    Expanded(
+                      child: Text(
+                        label,
+                        style: TextStyle(
+                          fontFamily: TdFont.fontSans,
+                          fontSize: TdSize.fsNum30,
+                          fontWeight: TdWeight.fwBold,
+                          height: 38 / TdSize.fsNum30,
+                          color: td.ink,
+                        ),
                       ),
                     ),
-                    const Spacer(),
                     TdTap(
                       label: TrendsCopy.close,
                       onTap: controller.hideInfoSheet,
@@ -741,8 +729,9 @@ class TrendsMetricInfoSheet extends StatelessWidget {
                     color: td.mut,
                   ),
                 ),
-                Row(
+                Wrap(
                   spacing: TdSize.sp8,
+                  runSpacing: TdSize.sp8,
                   children: [
                     TdPill(label: controller.hrvRangeText, tone: PillTone.well),
                     const TdPill(
@@ -760,7 +749,7 @@ class TrendsMetricInfoSheet extends StatelessWidget {
             ),
           ),
         ),
-      ],
+      ),
     );
   }
 }

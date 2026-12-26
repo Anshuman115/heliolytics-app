@@ -47,10 +47,10 @@ void main() {
       expect(find.text('4'), findsOneWidget);
       expect(find.text('/100'), findsNothing);
       expect(find.text(YourNormalCopy.ofSignals(4)), findsOneWidget);
-      expect(find.text(YourNormalCopy.chipAllNormal), findsOneWidget);
+      expect(find.text(YourNormalCopy.chipInRange), findsOneWidget);
       expect(find.text(YourNormalCopy.rangesCaption), findsOneWidget);
-      // The legend and the tab bar.
-      expect(find.text(YourNormalCopy.legendToday), findsNWidgets(2));
+      expect(find.text(YourNormalCopy.legendUsual), findsOneWidget);
+      expect(find.text(YourNormalCopy.legendReading), findsOneWidget);
       for (final name in const ['HRV', 'Resting HR', 'Breath', 'Temp']) {
         expect(find.text(name), findsOneWidget);
       }
@@ -94,13 +94,15 @@ void main() {
       expect(find.text(YourNormalCopy.rangesCaption), findsNothing);
     });
 
-    testWidgets('${mode.name}: the saved copy dims the bands', (tester) async {
+    testWidgets('${mode.name}: the saved copy keeps the bands readable', (
+      tester,
+    ) async {
       await _pump(tester, YourNormalFixture.offline(), mode: mode);
 
       expect(find.text(HealthMetricsCopy.offlineTitle), findsOneWidget);
       expect(find.text(YourNormalCopy.savedCaption('09:40')), findsOneWidget);
       expect(find.text('4'), findsOneWidget);
-      expect(find.byType(Opacity), findsWidgets);
+      expect(find.byType(Opacity), findsNothing);
     });
 
     testWidgets('${mode.name}: a failed chart read shows its retry', (

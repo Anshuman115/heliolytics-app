@@ -79,38 +79,45 @@ class _Hero extends StatelessWidget {
         : (shortfall != null && shortfall > 0
               ? MorningSummaryCopy.short(shortfall)
               : null);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(TdSize.sp4, TdSize.sp6, TdSize.sp4, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            height: 72,
-            child: Text(
-              MorningSummaryCopy.duration(controller.asleepMin),
-              maxLines: 1,
-              softWrap: false,
-              style: _sans(
-                size: TdSize.fsNum72,
-                weight: TdWeight.fwBold,
-                color: td.ink,
-                height: 1,
-                letterSpacing: -3.5,
+    return MergeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          TdSize.sp4,
+          TdSize.sp6,
+          TdSize.sp4,
+          0,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              height: 72,
+              child: Text(
+                MorningSummaryCopy.duration(controller.asleepMin),
+                maxLines: 1,
+                softWrap: false,
+                style: _sans(
+                  size: TdSize.fsNum72,
+                  weight: TdWeight.fwBold,
+                  color: td.ink,
+                  height: 1,
+                  letterSpacing: -3.5,
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: TdSize.sp6),
-          SizedBox(
-            height: 27,
-            child: Row(
-              spacing: TdSize.sp10,
-              children: [
-                Text(sub, style: _sans(color: td.mut)),
-                if (pill != null) TdPill(label: pill),
-              ],
+            const SizedBox(height: TdSize.sp6),
+            SizedBox(
+              height: 27,
+              child: Row(
+                spacing: TdSize.sp10,
+                children: [
+                  Text(sub, style: _sans(color: td.mut)),
+                  if (pill != null) TdPill(label: pill),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -216,40 +223,42 @@ class _CompareRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return Container(
-      height: 49,
-      padding: const EdgeInsets.symmetric(vertical: TdSize.sp11),
-      foregroundDecoration: BoxDecoration(
-        border: Border(top: BorderSide(color: td.line, width: 1)),
-      ),
-      child: Row(
-        spacing: TdSize.sp8,
-        children: [
-          Expanded(
-            child: Text(
-              label,
-              style: _sans(
-                size: TdSize.fsBodyLg,
-                weight: TdWeight.fwMedium,
-                color: td.ink,
+    return MergeSemantics(
+      child: Container(
+        height: 49,
+        padding: const EdgeInsets.symmetric(vertical: TdSize.sp11),
+        foregroundDecoration: BoxDecoration(
+          border: Border(top: BorderSide(color: td.line, width: 1)),
+        ),
+        child: Row(
+          spacing: TdSize.sp8,
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                style: _sans(
+                  size: TdSize.fsBodyLg,
+                  weight: TdWeight.fwMedium,
+                  color: td.ink,
+                ),
               ),
             ),
-          ),
-          _value(plan ?? MorningSummaryCopy.missing, TdSize.fsLabel, td.mut),
-          _value(
-            night ?? MorningSummaryCopy.missing,
-            TdSize.fsTitleSm,
-            td.ink,
-            weight: TdWeight.fwBold,
-          ),
-          if (delta == null)
-            const SizedBox(width: 52)
-          else
-            TdPill(
-              label: MorningSummaryCopy.delta(delta!),
-              tone: hurt ? PillTone.accent : PillTone.well,
+            _value(plan ?? MorningSummaryCopy.missing, TdSize.fsLabel, td.mut),
+            _value(
+              night ?? MorningSummaryCopy.missing,
+              TdSize.fsTitleSm,
+              td.ink,
+              weight: TdWeight.fwBold,
             ),
-        ],
+            if (delta == null)
+              const SizedBox(width: 52)
+            else
+              TdPill(
+                label: MorningSummaryCopy.delta(delta!),
+                tone: hurt ? PillTone.accent : PillTone.well,
+              ),
+          ],
+        ),
       ),
     );
   }

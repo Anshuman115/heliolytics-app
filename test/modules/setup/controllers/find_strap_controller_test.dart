@@ -74,6 +74,19 @@ void main() {
     expect(controller.devices, isEmpty);
   });
 
+  test('a scan that finds only other watches ends in none found', () async {
+    final controller = services.findStrapController();
+    controller.onInit();
+    services.hits.add([_hit('Mi Band 7', -50)]);
+    await _settle();
+    services.endScan();
+    await _settle();
+
+    expect(controller.state.value, FindStrapState.noneFound);
+    expect(controller.devices.single.name, 'Mi Band 7');
+    expect(await controller.pickStrap(), isFalse);
+  });
+
   test('a scanner failure shows scan failed', () async {
     final controller = services.findStrapController();
     controller.onInit();

@@ -46,6 +46,7 @@ import '../../../core/support/component_harness.dart';
 import '../../live_glance/live_glance_test_support.dart';
 import '../../../support/display_prefs.dart';
 import '../../../support/getx_test_helpers.dart';
+import '../../../support/haptics_support.dart';
 import '../today_test_support.dart';
 
 Future<void> _pump(
@@ -188,7 +189,7 @@ void main() {
     expect(find.text('11,240'), findsOneWidget);
     expect(find.textContaining('TRIMP'), findsNothing);
     expect(find.text('BODY'), findsOneWidget);
-    expect(find.text('All normal'), findsOneWidget);
+    expect(find.text('In range'), findsOneWidget);
     expect(find.text('52'), findsOneWidget);
     expect(find.text('97%'), findsOneWidget);
     expect(find.text('STRESS'), findsOneWidget);
@@ -207,8 +208,12 @@ void main() {
     final semantics = tester.ensureSemantics();
     await _pump(tester, openPencilGoodMorning());
 
-    expect(find.bySemanticsLabel('Mon, Nov 30'), findsOneWidget);
-    expect(find.bySemanticsLabel('Sun, Nov 29'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(RegExp(r'^\w{3} \d+ Nov, (Good|Fair|Low|no score)$')),
+      findsNWidgets(TodayController.dotCount),
+    );
+    // A scored day the server gave no band says its score.
+    expect(TodayCopy.spokenDot('Mon 30 Nov', null, score: 84), 'Mon 30 Nov, 84');
     semantics.dispose();
   });
 
@@ -229,7 +234,7 @@ void main() {
     expect(find.text('58'), findsOneWidget);
     expect(find.text('00:48 \u2013 06:50'), findsOneWidget);
     expect(find.text('3,410'), findsOneWidget);
-    expect(find.text('Med \u00b7 41'), findsOneWidget);
+    expect(find.text('Medium \u00b7 41'), findsOneWidget);
     expect(find.text('1,910 kcal'), findsOneWidget);
     expect(find.text('Walking'), findsOneWidget);
     expect(find.text('12:40'), findsOneWidget);
@@ -242,7 +247,7 @@ void main() {
     expect(find.text('72'), findsOneWidget);
     expect(find.text('Train'), findsOneWidget);
     expect(find.text('steady'), findsOneWidget);
-    expect(find.text('All normal'), findsOneWidget);
+    expect(find.text('In range'), findsOneWidget);
     expect(find.text('Low \u00b7 37'), findsOneWidget);
     expect(find.text('Ride'), findsOneWidget);
     expect(find.text('17:20 \u00b7 12 km'), findsOneWidget);
@@ -266,7 +271,7 @@ void main() {
     expect(find.text('Loading'), findsOneWidget);
     expect(find.text('STRESS'), findsNothing);
     expect(find.text('DAY'), findsNothing);
-    expect(find.text('All normal'), findsNothing);
+    expect(find.text('In range'), findsNothing);
   });
 
   testWidgets('the loading frame fits a short screen under the sync strip', (
@@ -595,7 +600,9 @@ void main() {
     // The recovery card and the tab bar.
     expect(find.text('Today'), findsNWidgets(2));
     expect(find.text('No score'), findsOneWidget);
-    expect(find.text('no score'), findsOneWidget);
+    // The chip says it; the note is the server's, not a second "no score".
+    expect(find.text('no score'), findsNothing);
+    expect(find.text('steady'), findsOneWidget);
     expect(find.text('Good'), findsOneWidget);
     expect(find.text('SLEEP'), findsOneWidget);
     expect(find.text('STRESS'), findsOneWidget);
@@ -607,7 +614,7 @@ void main() {
 
     expect(find.text('84'), findsOneWidget);
     expect(find.text('Push'), findsOneWidget);
-    expect(find.text('All normal'), findsOneWidget);
+    expect(find.text('In range'), findsOneWidget);
     expect(find.text('Good'), findsOneWidget);
     expect(find.text('Fair'), findsOneWidget);
     expect(find.text('Low'), findsOneWidget);
@@ -773,7 +780,7 @@ void main() {
     expect(find.text('Showing Sat 28'), findsOneWidget);
     expect(find.text('Sync'), findsOneWidget);
     expect(find.text('Stale'), findsOneWidget);
-    expect(find.text('stale'), findsOneWidget);
+    expect(find.text('stale'), findsNothing);
     expect(find.text('STRESS'), findsNothing);
     expect(find.text('Low \u00b7 32'), findsNothing);
     expect(find.text('HRV'), findsOneWidget);
@@ -856,6 +863,19 @@ void main() {
     );
   });
 
+  testWidgets('the month arrow into the future is a disabled button', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await _pump(tester, openPencilCalendarSheet());
+
+    expect(
+      tester.getSemantics(find.bySemanticsLabel(TodayCopy.nextMonth)),
+      isSemantics(isButton: true, hasEnabledState: true, isEnabled: false),
+    );
+    semantics.dispose();
+  });
+
   testWidgets('the calendar sheet closes with Done', (tester) async {
     await _pump(tester, openPencilCalendarSheet());
 
@@ -911,7 +931,7 @@ void main() {
 
     expect(find.text('BODY'), findsOneWidget);
     expect(find.text('Loading'), findsOneWidget);
-    expect(find.text('All normal'), findsNothing);
+    expect(find.text('In range'), findsNothing);
     expect(find.text('HRV'), findsNothing);
     expect(find.text('STRESS'), findsOneWidget);
     expect(find.text('Running'), findsOneWidget);
@@ -923,7 +943,7 @@ void main() {
     expect(find.text('BODY'), findsOneWidget);
     expect(find.text('Retry'), findsOneWidget);
     expect(find.text("Couldn't load body"), findsOneWidget);
-    expect(find.text('All normal'), findsNothing);
+    expect(find.text('In range'), findsNothing);
     expect(find.text('HRV'), findsNothing);
     expect(find.text('STRESS'), findsOneWidget);
   });
@@ -969,6 +989,7 @@ void main() {
   });
 
   testWidgets('a dot long press opens the calendar sheet', (tester) async {
+    final felt = recordHaptics();
     final fixture = openPencilGoodMorning();
     await _pumpRouted(tester, fixture);
 
@@ -977,6 +998,7 @@ void main() {
 
     expect(fixture.controller.state, TodayPageState.calendarSheet);
     expect(find.text(TodayCopy.futureDaysDisabled), findsOneWidget);
+    expect(felt, [longPressTick]);
   });
 
   testWidgets('the body card opens the page for the shown day', (tester) async {
@@ -1156,7 +1178,7 @@ void main() {
       );
     await _pump(tester, fixture);
 
-    expect(find.text('All normal'), findsOneWidget);
+    expect(find.text('In range'), findsOneWidget);
     expect(find.text('STRESS'), findsNothing);
     expect(
       tester.getTopLeft(find.text('BODY')).dy,
@@ -1771,5 +1793,38 @@ void main() {
     addTearDown(fixture.liveGlance!.dispose);
 
     expect(find.text('Run \u00b7 24:36'), findsOneWidget);
+  });
+
+  testWidgets('a screen reader hears a day to come as disabled', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await _pump(tester, openPencilCalendarSheet());
+    Finder day(String number) => find.descendant(
+      of: find.byType(TodayCalendarSheet),
+      matching: find.text(number),
+    );
+
+    expect(
+      tester.getSemantics(day('31')),
+      isSemantics(
+        label: '31',
+        isButton: true,
+        hasEnabledState: true,
+        isEnabled: false,
+        hasTapAction: false,
+      ),
+    );
+    expect(
+      tester.getSemantics(day('1')),
+      isSemantics(
+        label: '1',
+        isButton: true,
+        hasEnabledState: true,
+        isEnabled: true,
+        hasTapAction: true,
+      ),
+    );
+    handle.dispose();
   });
 }

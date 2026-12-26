@@ -1,10 +1,13 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/theme/td_theme.dart';
+import 'package:heliolytics/core/widgets/components/td_pill.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/components/td_toast.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 
@@ -90,5 +93,79 @@ void main() {
         );
       }
     }
+  });
+
+  /// Every node a screen reader announces by itself.
+  List<SemanticsNode> liveNodes(WidgetTester tester) {
+    final live = <SemanticsNode>[];
+    void visit(SemanticsNode node) {
+      if (node.getSemanticsData().flagsCollection.isLiveRegion) live.add(node);
+      node.visitChildren((child) {
+        visit(child);
+        return true;
+      });
+    }
+
+    visit(
+      tester
+          .binding
+          .renderViews
+          .first
+          .owner!
+          .semanticsOwner!
+          .rootSemanticsNode!,
+    );
+    return live;
+  }
+
+  Widget app(Widget toast) => MaterialApp(
+    theme: tdTheme(TdMode.light, TdDayState.on),
+    home: Center(child: SizedBox(width: 328, child: toast)),
+  );
+
+  testWidgets('a toast is announced once and its action stays a button', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    var undone = 0;
+    await tester.pumpWidget(
+      app(
+        TdToast(
+          icon: TdIcons.check,
+          label: 'Workout deleted',
+          action: TdPill(label: 'Undo', onTap: () => undone++),
+        ),
+      ),
+    );
+
+    expect(liveNodes(tester).map((node) => node.label), ['Workout deleted']);
+    final undo = tester.getSemantics(find.text('Undo'));
+    expect(
+      undo,
+      isSemantics(
+        label: 'Undo',
+        isButton: true,
+        hasTapAction: true,
+        isLiveRegion: false,
+      ),
+    );
+    undo.owner!.performAction(undo.id, SemanticsAction.tap);
+    expect(undone, 1);
+    semantics.dispose();
+  });
+
+  testWidgets('a toast that can be tapped is announced under its own name', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      app(TdTap(onTap: () {}, child: const TdToast(label: 'Zones saved'))),
+    );
+
+    expect(
+      liveNodes(tester).single,
+      isSemantics(label: 'Zones saved', isButton: true, hasTapAction: true),
+    );
+    semantics.dispose();
   });
 }

@@ -233,6 +233,10 @@ class NightFixture {
     timeout: timeout,
   );
 
+  /// A night the test spells out itself.
+  factory NightFixture.of(SleepDaySummary summary) =>
+      NightFixture._(dayKey: summary.dayKey, summary: summary);
+
   /// The good night, with the id its sleep routes are opened with.
   factory NightFixture.goodWithSession(String sessionId) =>
       NightFixture._(summary: _goodSummary(mainSession: _session(sessionId)));
@@ -345,6 +349,32 @@ class NightFixture {
       vsPrior30Score: 9,
     ),
   );
+
+  /// The cut night, with one nap on the day.
+  factory NightFixture.cutWithNap() {
+    final cut = NightFixture.cutTimeline().summary!;
+    return NightFixture.of(
+      SleepDaySummary(
+        dayKey: cut.dayKey,
+        score: cut.score,
+        totalMins: cut.totalMins,
+        efficiencyPct: cut.efficiencyPct,
+        inBedMins: cut.inBedMins,
+        wakeEvents: cut.wakeEvents,
+        naps: 1,
+        napSessions: [_napSessions().first],
+        deepMins: cut.deepMins,
+        remMins: cut.remMins,
+        lightMins: cut.lightMins,
+        startedAt: cut.startedAt,
+        endedAt: cut.endedAt,
+        stagesTruncated: true,
+        stages: cut.stages,
+        sleepStress: cut.sleepStress,
+        vsPrior30Score: cut.vsPrior30Score,
+      ),
+    );
+  }
 
   /// Tuesday 1 December, with no session for the night.
   factory NightFixture.notWorn() => NightFixture._(

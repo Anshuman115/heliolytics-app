@@ -29,7 +29,7 @@ class SleepScoreRated extends StatelessWidget {
         spacing: TdSize.sp10,
         children: [
           _Hero(
-            word: (controller.score.value?.score ?? 0).toString(),
+            score: controller.score.value?.score,
             band: controller.band,
             day: SleepScoreCopy.day(controller.dayKey),
           ),
@@ -43,9 +43,9 @@ class SleepScoreRated extends StatelessWidget {
 }
 
 class _Hero extends StatelessWidget {
-  const _Hero({required this.word, required this.band, required this.day});
+  const _Hero({required this.score, required this.band, required this.day});
 
-  final String word;
+  final int? score;
   final ReadinessBand? band;
   final String day;
 
@@ -58,42 +58,29 @@ class _Hero extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: TdSize.sp6,
         children: [
-          SizedBox(
-            height: TdSize.fsHero,
-            child: Row(
-              spacing: TdSize.sp12,
-              children: [
-                Flexible(
-                  child: Text(
-                    word,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: scoreSans(
-                      size: TdSize.fsHero,
-                      weight: TdWeight.fwBold,
-                      color: td.ink,
-                      height: 1,
-                      letterSpacing: -3.5,
-                    ),
-                  ),
-                ),
-                if (band != null)
-                  TdPill(
-                    label: SleepScoreCopy.band(band!),
-                    tone: PillTone.accent,
-                  ),
-              ],
-            ),
-          ),
-          SizedBox(
-            height: 18,
-            child: Text(
-              day,
-              style: scoreSans(
-                size: TdSize.fsBody,
-                color: td.mut,
-                height: 18 / TdSize.fsBody,
+          Wrap(
+            spacing: TdSize.sp12,
+            runSpacing: TdSize.sp4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              ScoreHeroWord(
+                score?.toString() ?? SleepScoreCopy.dash,
+                color: td.ink,
+                semanticsLabel: SleepScoreCopy.scoreSpoken(score),
               ),
+              if (band != null)
+                TdPill(
+                  label: SleepScoreCopy.band(band!),
+                  tone: PillTone.accent,
+                ),
+            ],
+          ),
+          Text(
+            day,
+            style: scoreSans(
+              size: TdSize.fsBody,
+              color: td.mut,
+              height: 18 / TdSize.fsBody,
             ),
           ),
         ],
@@ -120,20 +107,19 @@ class _FactorsCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp14,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: TdSize.sp8,
+            runSpacing: TdSize.sp4,
             children: [
               Text(SleepScoreCopy.whatShapedIt, style: scoreCaption(context)),
-              Flexible(
-                child: Text(
-                  SleepScoreCopy.day(controller.dayKey),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: scoreSans(
-                    size: TdSize.fsLabel,
-                    color: td.mut,
-                    height: 17 / TdSize.fsLabel,
-                  ),
+              Text(
+                SleepScoreCopy.day(controller.dayKey),
+                style: scoreSans(
+                  size: TdSize.fsLabel,
+                  color: td.mut,
+                  height: 17 / TdSize.fsLabel,
                 ),
               ),
             ],
@@ -165,81 +151,55 @@ class _Factor extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp6,
         children: [
-          SizedBox(
-            height: 25,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Flexible(
-                  child: Text(
-                    factor.label ?? '',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: scoreSans(
-                      size: TdSize.fsBodyLg,
-                      weight: TdWeight.fwBold,
-                      color: td.ink,
-                      height: 19 / TdSize.fsBodyLg,
-                    ),
-                  ),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: TdSize.sp8,
+            runSpacing: TdSize.sp4,
+            children: [
+              Text(
+                factor.label ?? '',
+                style: scoreSans(
+                  size: TdSize.fsBodyLg,
+                  weight: TdWeight.fwBold,
+                  color: td.ink,
+                  height: 19 / TdSize.fsBodyLg,
                 ),
-                if (rating != null)
-                  TdPill(
-                    label: SleepScoreCopy.rating(rating),
-                    tone: rating == SleepFactorRating.onTrack
-                        ? PillTone.well
-                        : PillTone.accent,
-                  ),
-              ],
-            ),
+              ),
+              if (rating != null) ScoreRatingPill(rating),
+            ],
           ),
-          SizedBox(
-            height: 17,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Flexible(
-                  child: Text(
-                    SleepScoreCopy.factorValue(factor),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: scoreSans(
-                      size: TdSize.fsLabel,
-                      color: td.mut,
-                      height: 17 / TdSize.fsLabel,
-                    ),
+          Row(
+            spacing: TdSize.sp10,
+            children: [
+              Expanded(
+                child: Text(
+                  SleepScoreCopy.factorValue(factor),
+                  style: scoreSans(
+                    size: TdSize.fsLabel,
+                    color: td.mut,
+                    height: 17 / TdSize.fsLabel,
                   ),
                 ),
-                const SizedBox(width: TdSize.sp10),
-                ScoreRatingDots(filled: SleepScoreCopy.ratingDots(rating)),
-              ],
-            ),
+              ),
+              ScoreRatingDots(filled: SleepScoreCopy.ratingDots(rating)),
+            ],
           ),
           if (meter != null) ...[
             _Meter(spec: meter, value: factor.value),
-            SizedBox(
-              height: 14,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                for (final edge in [meter.start, meter.end])
                   Text(
-                    meter.start,
+                    edge,
                     style: scoreSans(
                       size: TdSize.fsCaption,
                       color: td.mut,
                       height: 14 / TdSize.fsCaption,
                     ),
                   ),
-                  Text(
-                    meter.end,
-                    style: scoreSans(
-                      size: TdSize.fsCaption,
-                      color: td.mut,
-                      height: 14 / TdSize.fsCaption,
-                    ),
-                  ),
-                ],
-              ),
+              ],
             ),
           ],
         ],

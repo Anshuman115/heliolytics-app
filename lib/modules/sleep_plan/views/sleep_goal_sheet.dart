@@ -57,34 +57,36 @@ class SleepGoalSheet extends StatelessWidget {
           top: Radius.circular(TdSize.rCard),
         ),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: TdSize.sp10,
-        children: [
-          const SizedBox(
-            height: TdSize.sp8,
-            child: Center(child: TdGrabHandle()),
-          ),
-          if (state == SleepGoalState.loadFailed)
-            TdLoadFailed(
-              caption: SleepGoalCopy.goalTitle,
-              title: SleepGoalCopy.notLoaded,
-              message: SleepGoalCopy.loadFailed,
-              tryAgainLabel: SleepGoalCopy.tryAgain,
-              onTryAgain: controller.load,
-            )
-          else if (state == SleepGoalState.needFromAge)
-            _NeedView(controller: controller)
-          else
-            _WheelsView(
-              controller: controller,
-              failed: state == SleepGoalState.saveFailed,
-              offline: state == SleepGoalState.offline,
-              onCancel: onCancel,
-              onSaved: onSaved,
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: TdSize.sp10,
+          children: [
+            const SizedBox(
+              height: TdSize.sp8,
+              child: Center(child: TdGrabHandle()),
             ),
-        ],
+            if (state == SleepGoalState.loadFailed)
+              TdLoadFailed(
+                caption: SleepGoalCopy.goalTitle,
+                title: SleepGoalCopy.notLoaded,
+                message: SleepGoalCopy.loadFailed,
+                tryAgainLabel: SleepGoalCopy.tryAgain,
+                onTryAgain: controller.load,
+              )
+            else if (state == SleepGoalState.needFromAge)
+              _NeedView(controller: controller)
+            else
+              _WheelsView(
+                controller: controller,
+                failed: state == SleepGoalState.saveFailed,
+                offline: state == SleepGoalState.offline,
+                onCancel: onCancel,
+                onSaved: onSaved,
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -107,7 +109,11 @@ class _WheelsView extends StatelessWidget {
   final ValueChanged<int> onSaved;
 
   @override
-  Widget build(BuildContext context) => Obx(() => _content(context));
+  Widget build(BuildContext context) => TdSheetContent(
+    // A landed save closes the route: what it last drew leaves with it.
+    open: () => controller.saving.value || !controller.saved.value,
+    builder: _content,
+  );
 
   Widget _content(BuildContext context) {
     final td = context.td;
@@ -129,8 +135,8 @@ class _WheelsView extends StatelessWidget {
             size: TdBannerSize.offline,
           ),
         Text(SleepGoalCopy.goalTitle, style: _caption(td)),
-        SizedBox(
-          height: 36,
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 36),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -163,8 +169,8 @@ class _WheelsView extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: TdSize.sp2),
           child: _Wheels(controller: controller),
         ),
-        SizedBox(
-          height: 27,
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 27),
           child: Row(
             spacing: TdSize.sp8,
             children: [
@@ -560,54 +566,56 @@ class _SourceRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final td = context.td;
     final colour = active ? td.ink : td.dim;
-    return Container(
-      height: 39,
-      padding: const EdgeInsets.symmetric(
-        vertical: TdSize.sp10,
-        horizontal: TdSize.sp12,
-      ),
-      decoration: BoxDecoration(
-        color: active ? td.well : null,
-        border: active ? null : Border.all(color: td.line),
-        borderRadius: BorderRadius.circular(TdSize.rXl),
-      ),
-      child: Row(
-        spacing: TdSize.sp10,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Container(
-            width: TdSize.sp12,
-            height: TdSize.sp12,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: active ? td.dg : null,
-              border: active ? null : Border.all(color: td.line),
-            ),
-          ),
-          Text(
-            label,
-            maxLines: 1,
-            style: _sans(
-              size: TdSize.fsBodyLg,
-              weight: active ? TdWeight.fwBold : TdWeight.fwMedium,
-              color: colour,
-              height: 19 / TdSize.fsBodyLg,
-            ),
-          ),
-          Flexible(
-            child: Text(
-              detail,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.end,
-              style: _sans(
-                size: TdSize.fsSm,
-                color: muted && !active ? td.dim : td.mut,
-                height: 15 / TdSize.fsSm,
+    return MergeSemantics(
+      child: Container(
+        height: 39,
+        padding: const EdgeInsets.symmetric(
+          vertical: TdSize.sp10,
+          horizontal: TdSize.sp12,
+        ),
+        decoration: BoxDecoration(
+          color: active ? td.well : null,
+          border: active ? null : Border.all(color: td.line),
+          borderRadius: BorderRadius.circular(TdSize.rXl),
+        ),
+        child: Row(
+          spacing: TdSize.sp10,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Container(
+              width: TdSize.sp12,
+              height: TdSize.sp12,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: active ? td.dg : null,
+                border: active ? null : Border.all(color: td.line),
               ),
             ),
-          ),
-        ],
+            Text(
+              label,
+              maxLines: 1,
+              style: _sans(
+                size: TdSize.fsBodyLg,
+                weight: active ? TdWeight.fwBold : TdWeight.fwMedium,
+                color: colour,
+                height: 19 / TdSize.fsBodyLg,
+              ),
+            ),
+            Flexible(
+              child: Text(
+                detail,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.end,
+                style: _sans(
+                  size: TdSize.fsSm,
+                  color: muted && !active ? td.dim : td.mut,
+                  height: 15 / TdSize.fsSm,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

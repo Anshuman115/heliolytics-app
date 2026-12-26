@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
+import 'package:heliolytics/core/theme/td_motion.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/strap_parts_copy.dart';
@@ -18,10 +19,10 @@ class StrapPartsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final td = context.td;
     final parts = readiness.components;
-    final foot = [
-      if (readiness.sleepHrvMs case final ms?) StrapPartsCopy.sleepHrv(ms),
-      if (readiness.sleepRhrBpm case final bpm?) StrapPartsCopy.sleepRhr(bpm),
-    ].join(' · ');
+    final foot = StrapPartsCopy.measured(
+      hrvMs: readiness.sleepHrvMs,
+      rhrBpm: readiness.sleepRhrBpm,
+    );
     final note = TextStyle(
       fontFamily: TdFont.fontSans,
       fontSize: TdSize.fsCaption,
@@ -63,7 +64,7 @@ class StrapPartsCard extends StatelessWidget {
             StrapPartsCopy.breathing,
             parts?.breathing,
           ),
-          if (foot.isNotEmpty) Text(foot, style: note),
+          if (foot != null) Text(foot, style: note),
         ],
       ),
     );
@@ -77,33 +78,55 @@ class StrapPartsCard extends StatelessWidget {
       fontWeight: TdWeight.fwMedium,
       color: td.ink,
     );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: TdSize.sp6,
-      children: [
-        Row(
-          spacing: TdSize.sp10,
-          children: [
-            Icon(icon, size: TdSize.sp16, color: td.acx),
-            Expanded(child: Text(label, style: style)),
-            Text(
-              value?.toString() ?? StrapPartsCopy.missing,
-              style: style.copyWith(
-                fontWeight: TdWeight.fwBold,
-                color: value == null ? td.dim : td.ink,
+    final name = Text(label, style: style);
+    final score = Text(
+      StrapPartsCopy.score(value),
+      style: style.copyWith(
+        fontWeight: TdWeight.fwBold,
+        color: value == null ? td.dim : td.ink,
+      ),
+    );
+    final stacked = tdStackedText(context);
+    return Semantics(
+      container: true,
+      label: StrapPartsCopy.spokenScore(label, value),
+      excludeSemantics: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: TdSize.sp6,
+        children: [
+          Row(
+            spacing: TdSize.sp10,
+            children: [
+              Icon(icon, size: TdSize.sp16, color: td.acx),
+              Expanded(
+                child: stacked
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [name, score],
+                      )
+                    : name,
               ),
+              if (!stacked) score,
+            ],
+          ),
+          // The key starts a new bar for another day or a part that was
+          // missing, so only two known scores of one day move the fill.
+          TweenAnimationBuilder<double>(
+            key: ValueKey((readiness.dayKey, value == null)),
+            tween: Tween(end: (value ?? 0) / 100),
+            duration: tdMotion(context, const Duration(milliseconds: 180)),
+            curve: Curves.easeOut,
+            builder: (context, fill, _) => LinearProgressIndicator(
+              value: fill,
+              minHeight: TdSize.sp7,
+              color: td.ac,
+              backgroundColor: td.well,
+              borderRadius: BorderRadius.circular(TdSize.rXs),
             ),
-          ],
-        ),
-        LinearProgressIndicator(
-          value: (value ?? 0) / 100,
-          minHeight: TdSize.sp7,
-          color: td.ac,
-          backgroundColor: td.well,
-          borderRadius: BorderRadius.circular(TdSize.rXs),
-          semanticsLabel: label,
-        ),
-      ],
+          ),
+        ],
+      ),
     );
   }
 }

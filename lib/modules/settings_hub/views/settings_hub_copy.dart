@@ -14,7 +14,7 @@ abstract final class SettingsHubCopy {
   static const String tagCached = 'cached';
 
 
-  static const String subAllSet = 'Five areas, all in sync';
+  static const String subAllSet = 'Your preferences are loaded';
   static const String subReading = 'Reading your settings';
   static const String subPreferences = 'Preferences did not load';
   static const String loadFailedTitle = "Couldn't load";
@@ -28,9 +28,11 @@ abstract final class SettingsHubCopy {
   // Rows.
   static const String preferences = 'Preferences';
   static const String heartRateZones = 'Heart-rate zones';
+  static const String notLoaded = 'Not loaded';
+
   /// The Heart-rate zones row's summary, e.g. `Max 185 · manual`.
-  static String? heartRateZonesValue(HrZoneProfile? profile) => profile == null
-      ? null
+  static String heartRateZonesValue(HrZoneProfile? profile) => profile == null
+      ? notLoaded
       : 'Max ${profile.maxHr}$separator${MaxHrSourceCopy.word(profile.source)}';
 
   static const String dataDump = 'Data dump';

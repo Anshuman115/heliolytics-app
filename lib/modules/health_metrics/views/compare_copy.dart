@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:intl/intl.dart';
 
 import 'package:heliolytics/core/day_key.dart';
+import 'package:heliolytics/core/widgets/chart_summary.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/health_metrics/views/health_metrics_copy.dart';
 
@@ -84,19 +85,55 @@ abstract final class CompareCopy {
     _ => id,
   };
 
-  /// The chart legend's name, with the unit that clarifies the line. OpenPencil draws
-  /// only HRV and Sleep score; the other pairs reuse the picker's words.
+  /// The metric's name in the chart legend.
   static String legendName(String id) => switch (id) {
-    'hrv' => 'HRV ms',
     'sleepScore' => 'Sleep score',
-    'restingHr' => 'Resting HR bpm',
-    'stressAvg' => 'Stress',
-    'steps' => 'Steps',
-    'regularity' => 'Regularity',
-    'recoveryTime' => 'Recovery h',
-    'vo2max' => 'VO2 max',
+    'recoveryTime' => 'Recovery',
     _ => metricName(id),
   };
+
+  static String unit(String id) => switch (id) {
+    'hrv' => 'ms',
+    'restingHr' => 'bpm',
+    'recoveryTime' => 'h',
+    _ => '',
+  };
+
+  static String _value(String id, double value) => id == 'steps'
+      ? HealthMetricsCopy.stepsCount(value.round())
+      : value.round().toString();
+
+  /// `HRV 37–58 ms`: the line's own scale, since each line has one of its own.
+  static String legendRange(String id, (double, double)? range) {
+    if (range == null) return legendName(id);
+    final low = _value(id, range.$1);
+    final high = _value(id, range.$2);
+    final span = low == high ? low : '$low–$high';
+    return '${legendName(id)} ${ChartCopy.withUnit(span, unit(id))}';
+  }
+
+  /// What a screen reader says for one line of the chart.
+  static String lineSummary(
+    String id,
+    (double, double)? range, {
+    required int missing,
+    required int days,
+  }) => ChartCopy.summary(
+    metric: legendName(id),
+    range: range == null
+        ? null
+        : ChartCopy.range(_value(id, range.$1), _value(id, range.$2), unit(id)),
+    gaps: ChartCopy.missing(missing, days),
+  );
+
+  static String chartSummary(
+    String from,
+    String to,
+    String first,
+    String second,
+  ) => '$chartLabel, $from to $to. $first. $second';
+
+  static const String chartLabel = 'Each line on its own scale';
 
   /// The picker row's icon for a metric id.
   static IconData metricIcon(String id) => switch (id) {
@@ -118,9 +155,9 @@ abstract final class CompareCopy {
     _ => value.round().toString(),
   };
 
-  static final DateFormat _axisFormat = DateFormat('MMM d');
+  static final DateFormat _axisFormat = DateFormat('d MMM');
 
-  /// `NOV 1`, the axis label of one day.
+  /// `1 NOV`, the axis label of one day.
   static String axisDay(String dayKey) =>
       _axisFormat.format(dayKeyToDate(dayKey)).toUpperCase();
 }

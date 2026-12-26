@@ -10,6 +10,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:heliolytics/core/theme/td_theme.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
+import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/edit_workout_request.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/modules/edit_workout/controllers/edit_workout_controller.dart';
@@ -89,8 +90,7 @@ Future<WorkoutSummaryController> _pumpSummary(
 }
 
 Future<void> _delete(WidgetTester tester) async {
-  await tester.tap(find.text('Delete workout'));
-  await tester.pumpAndSettle();
+  await pickFromMoreMenu(tester, 'Delete workout');
   expect(find.text('Delete this workout?'), findsOneWidget);
   await tester.tap(find.text('Delete'));
   await tester.pumpAndSettle();
@@ -224,38 +224,101 @@ void main() {
     final harness = WorkoutSummaryHarness();
     await _pumpSummary(tester, harness: harness);
 
-    final button = tester.widget<TdButton>(
-      find.widgetWithText(TdButton, 'Delete workout'),
+    TdIconButton more() => tester.widget<TdIconButton>(
+      find.ancestor(
+        of: find.byIcon(TdIcons.ellipsis, skipOffstage: false),
+        matching: find.byType(TdIconButton, skipOffstage: false),
+      ),
     );
-    button.onPressed!();
-    button.onPressed!();
+    await openMoreMenu(tester, 'Delete workout');
+    final item = find.text('Delete workout');
+    await tester.tap(item);
+    await tester.tap(item, warnIfMissed: false);
     await tester.pumpAndSettle();
 
     expect(find.text('Delete this workout?'), findsOneWidget);
     expect(find.byType(EditWorkoutView), findsOneWidget);
-    expect(
-      tester
-          .widget<TdButton>(
-            find.widgetWithText(
-              TdButton,
-              'Delete workout',
-              skipOffstage: false,
-            ),
-          )
-          .onPressed,
-      isNull,
-    );
+    expect(more().onPressed, isNull);
 
     await tester.tap(find.text('Keep it'));
     await tester.pumpAndSettle();
     expect(find.text('Delete this workout?'), findsNothing);
+    verifyNever(() => harness.readActivities.deleteActivity(any()));
 
-    final again = tester.widget<TdButton>(
-      find.widgetWithText(TdButton, 'Delete workout'),
-    );
-    expect(again.onPressed, isNotNull);
-    again.onPressed!();
-    await tester.pumpAndSettle();
+    expect(more().onPressed, isNotNull);
+    await pickFromMoreMenu(tester, 'Delete workout');
     expect(find.text('Delete this workout?'), findsOneWidget);
+  });
+
+  testWidgets('Back and a tap outside close only the menu', (tester) async {
+    final harness = WorkoutSummaryHarness();
+    await _pumpSummary(tester, harness: harness);
+
+    await openMoreMenu(tester, 'Delete workout');
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Delete workout'), findsNothing);
+    expect(find.text('Workout'), findsOneWidget);
+
+    await openMoreMenu(tester, 'Delete workout');
+    await tester.tapAt(const Offset(20, 500));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete workout'), findsNothing);
+    expect(find.text('Workout'), findsOneWidget);
+    expect(find.byType(EditWorkoutView), findsNothing);
+  });
+
+  testWidgets('a pick after the workout can no longer be deleted does nothing', (
+    tester,
+  ) async {
+    final harness = WorkoutSummaryHarness();
+    final summary = await _pumpSummary(tester, harness: harness);
+    await openMoreMenu(tester, 'Delete workout');
+
+    summary.deletedToast.value = true;
+    await tester.pump();
+    expect(summary.canDelete, isFalse);
+    await tester.tap(find.text('Delete workout'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(EditWorkoutView), findsNothing);
+    expect(find.text('Workout'), findsOneWidget);
+  });
+
+  testWidgets('a phone copy that uploads under the menu is not discarded', (
+    tester,
+  ) async {
+    final harness = WorkoutSummaryHarness.local();
+    await _pumpSummary(
+      tester,
+      harness: harness,
+      localRoute: Routes.workoutSummaryLocal(harness.localClientId!),
+    );
+    await openMoreMenu(tester, 'Discard phone copy');
+
+    await harness.recorder!.retryUpload();
+    await tester.pumpAndSettle();
+    expect(find.text('Outdoor Running'), findsOneWidget);
+    await tester.tap(find.text('Discard phone copy'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(EditWorkoutView), findsNothing);
+    verifyNever(() => harness.readActivities.deleteActivity(any()));
+  });
+
+  testWidgets('no menu while the upload runs its course', (tester) async {
+    final harness = WorkoutSummaryHarness.local(notSaved: false);
+    final summary = await _pumpSummary(
+      tester,
+      harness: harness,
+      localRoute: Routes.workoutSummaryLocal(harness.localClientId!),
+    );
+    expect(summary.state, WorkoutSummaryState.saving);
+
+    await tester.tap(find.byIcon(TdIcons.ellipsis), warnIfMissed: false);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PopupMenuItem<bool>), findsNothing);
+    expect(find.text('Done'), findsOneWidget);
   });
 }

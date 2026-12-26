@@ -66,6 +66,61 @@ void main() {
     verify(() => services.permissions.requestNearby()).called(1);
   });
 
+  test('a first refusal can be asked again', () async {
+    final controller = services.permissionController();
+    await controller.load();
+
+    await controller.allow();
+
+    expect(controller.state.value, SetupPermissionState.ask);
+    expect(controller.requestFailed.value, isFalse);
+    await controller.allow();
+    verify(() => services.permissions.requestNearby()).called(2);
+  });
+
+  test('a return to the app while the dialog is up changes nothing', () async {
+    final gate = Completer<void>();
+    when(
+      () => services.permissions.requestNearby(),
+    ).thenAnswer((_) => gate.future);
+    final controller = services.permissionController();
+    await controller.load();
+    final allowing = controller.allow();
+
+    await controller.refreshPermission();
+    expect(controller.state.value, SetupPermissionState.requesting);
+    await controller.allow();
+    verify(() => services.permissions.requestNearby()).called(1);
+
+    services.permissionStatus = SetupPermissionStatus.granted;
+    gate.complete();
+    await allowing;
+    expect(controller.state.value, SetupPermissionState.granted);
+  });
+
+  test('a read begun before the dialog cannot end its wait', () async {
+    final slow = Completer<SetupPermissionStatus>();
+    final gate = Completer<void>();
+    final controller = services.permissionController();
+    await controller.load();
+    when(
+      () => services.permissions.nearbyStatus(),
+    ).thenAnswer((_) => slow.future);
+    when(
+      () => services.permissions.requestNearby(),
+    ).thenAnswer((_) => gate.future);
+    final reading = controller.refreshPermission();
+    final allowing = controller.allow();
+
+    slow.complete(SetupPermissionStatus.askable);
+    await reading;
+    expect(controller.state.value, SetupPermissionState.requesting);
+
+    gate.complete();
+    await allowing;
+    expect(controller.state.value, SetupPermissionState.ask);
+  });
+
   test('a refused request leaves the step denied', () async {
     final controller = services.permissionController();
     await controller.load();
@@ -76,7 +131,7 @@ void main() {
   });
 
   test(
-    'a failed request shows denied instead of staying in requesting',
+    'a failed request offers a retry instead of a permanent refusal',
     () async {
       when(
         () => services.permissions.requestNearby(),
@@ -85,9 +140,40 @@ void main() {
       await controller.load();
 
       await controller.allow();
-      expect(controller.state.value, SetupPermissionState.denied);
+      expect(controller.state.value, SetupPermissionState.ask);
+      expect(controller.requestFailed.value, isTrue);
+
+      services.permissionStatus = SetupPermissionStatus.granted;
+      await controller.refreshPermission();
+      expect(controller.state.value, SetupPermissionState.granted);
+      expect(controller.requestFailed.value, isFalse);
     },
   );
+
+  test('a failed request shows what the phone says when it can', () async {
+    when(
+      () => services.permissions.requestNearby(),
+    ).thenThrow(StateError('no activity'));
+    services.permissionStatus = SetupPermissionStatus.blocked;
+    final controller = services.permissionController();
+
+    await controller.allow();
+
+    expect(controller.state.value, SetupPermissionState.denied);
+    expect(controller.requestFailed.value, isFalse);
+  });
+
+  test('an answer that cannot be read offers a retry', () async {
+    when(
+      () => services.permissions.nearbyStatus(),
+    ).thenAnswer((_) async => throw StateError('no answer'));
+    final controller = services.permissionController();
+
+    await controller.allow();
+
+    expect(controller.state.value, SetupPermissionState.ask);
+    expect(controller.requestFailed.value, isTrue);
+  });
 
   test('openSettings asks the phone to open its settings', () async {
     final controller = services.permissionController();
@@ -96,7 +182,7 @@ void main() {
   });
 
   test(
-    'refreshPermission moves to granted and leaves other states alone',
+    'refreshPermission follows a change made in the settings',
     () async {
       final controller = services.permissionController();
       await controller.load();
@@ -104,7 +190,7 @@ void main() {
 
       services.permissionStatus = SetupPermissionStatus.blocked;
       await controller.refreshPermission();
-      expect(controller.state.value, SetupPermissionState.ask);
+      expect(controller.state.value, SetupPermissionState.denied);
 
       services.permissionStatus = SetupPermissionStatus.granted;
       await controller.refreshPermission();

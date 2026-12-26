@@ -1,20 +1,18 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
-import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_card.dart';
 import 'package:heliolytics/core/widgets/components/td_hand_note.dart';
-import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/trend_bands.dart';
 import 'package:heliolytics/data/models/trend_metric_summaries.dart';
 import 'package:heliolytics/data/models/trend_summaries.dart';
 import 'package:heliolytics/modules/trends/controllers/trends_controller.dart';
 import 'package:heliolytics/modules/trends/views/trends_copy.dart';
 import 'package:heliolytics/modules/trends/views/trend_metric_parts.dart';
+import 'package:heliolytics/modules/trends/views/trend_plots.dart';
 
 /// The in-range skin temp band the OpenPencil frames shade, in degrees Celsius.
 const double _tempBandLow = -0.5;
@@ -37,6 +35,8 @@ const double _tempRangeMaxY = 1.1308;
 /// When the server has no line for the period, the line's height is kept so
 /// the chart, tiles and dots stay where OpenPencil draws them.
 const double _rangeNoteSpace = 28;
+
+const String _bandCaption = 'In range shaded · -0.5 to +0.5 °C';
 
 /// The row id the Trends Temp notes use in their slots.
 const String _noteRow = 'trends-temp';
@@ -64,7 +64,7 @@ class TempTrendView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp10,
       children: [
-        _dayCard(context, day),
+        _dayCard(day),
         _minuteCard(context, day),
         TrendRowsCard(
           rows: [
@@ -80,92 +80,13 @@ class TempTrendView extends StatelessWidget {
     );
   }
 
-  Widget _dayCard(BuildContext context, TempDaySummary? day) {
-    final td = context.td;
+  Widget _dayCard(TempDaySummary? day) {
     final band = trendBand(BandedMetric.temp, day?.minute.value);
-    return TdCard(
-      padding: const EdgeInsets.symmetric(
-        vertical: TdSize.sp16,
-        horizontal: TdSize.sp20,
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: TdSize.sp8,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: TdSize.sp2,
-              children: [
-                TrendCaption('SKIN TEMP · ${TrendsCopy.dayName(controller)}'),
-                SizedBox(
-                  height: TdSize.sp64,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    spacing: TdSize.sp6,
-                    children: [
-                      Flexible(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.bottomLeft,
-                          child: Text(
-                            controller.tempValueText,
-                            maxLines: 1,
-                            style: TextStyle(
-                              fontFamily: TdFont.fontSans,
-                              fontSize: TdSize.fsDisplaySm,
-                              fontWeight: TdWeight.fwBold,
-                              color: td.ink,
-                              letterSpacing: -2.5,
-                              height: 1,
-                            ),
-                          ),
-                        ),
-                      ),
-                      Text(
-                        '°C',
-                        style: TextStyle(
-                          fontFamily: TdFont.fontSans,
-                          fontSize: TdSize.fsValue,
-                          fontWeight: TdWeight.fwSemibold,
-                          color: td.mut,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            spacing: TdSize.sp4,
-            children: [
-              if (band != null)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    vertical: TdSize.sp6,
-                    horizontal: TdSize.sp12,
-                  ),
-                  decoration: BoxDecoration(
-                    color: td.ac,
-                    borderRadius: BorderRadius.circular(TdSize.rPill),
-                  ),
-                  child: Text(
-                    _bandWord(band),
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsSm,
-                      fontWeight: TdWeight.fwBold,
-                      color: td.onac,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ],
-      ),
+    return TrendDayValueCard(
+      caption: 'SKIN TEMP · ${TrendsCopy.dayName(controller)}',
+      value: controller.tempValueText,
+      unit: '°C',
+      statusWord: band == null ? null : _bandWord(band),
     );
   }
 
@@ -183,31 +104,37 @@ class TempTrendView extends StatelessWidget {
           TrendStats(
             large: true,
             tiles: [
-              ('Avg', _decimal(day?.minute.average)),
+              (
+                'Avg',
+                switch (day?.minute.average) {
+                  null => '—',
+                  final average => trendSigned(average),
+                },
+              ),
               ('Min', controller.tempMinText),
               ('Max', controller.tempMaxText),
             ],
           ),
-          SizedBox(
+          TrendDayLine(
+            metric: TrendsCopy.metricLabel(TrendsMetric.temp),
+            unit: '°C',
+            points: day?.minute.chart ?? const [],
             height: 112,
-            child: TrendLineChart(
-              points: day?.minute.chart ?? const [],
-              bandLow: _tempBandLow,
-              bandHigh: _tempBandHigh,
-              minY: _tempMinY,
-              maxY: _tempMaxY,
-              minX: 0,
-              maxX: trendDayLastMinute,
-            ),
+            format: trendSigned,
+            bandLow: _tempBandLow,
+            bandHigh: _tempBandHigh,
+            minY: _tempMinY,
+            maxY: _tempMaxY,
+            count: controller.tempPointsText,
           ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              const _AxisText('00:00'),
-              _AxisText('${controller.tempPointsText} pts'),
-              const _AxisText('23:59'),
-            ],
+          Text(
+            _bandCaption,
+            style: TextStyle(
+              fontFamily: TdFont.fontSans,
+              fontSize: TdSize.fsCaption,
+              fontWeight: TdWeight.fwRegular,
+              color: context.td.mut,
+            ),
           ),
         ],
       ),
@@ -235,20 +162,12 @@ class TempTrendView extends StatelessWidget {
         else
           TdHandNote(note),
         TrendChartCard(
-          chart: TrendLineChart(
-            points: _rangePoints(trend?.points ?? const []),
-            bandLow: _tempBandLow,
-            bandHigh: _tempBandHigh,
+          chart: _rangeLine(
+            trend,
+            height: 130,
             minY: _tempRangeMinY,
             maxY: _tempRangeMaxY,
           ),
-          chartHeight: 130,
-          gap: TdSize.sp10,
-          periodLabel: trend == null
-              ? ''
-              : sixMonths
-              ? _monthLabel(trend.fromDayKey, trend.toDayKey)
-              : _weekLabel(trend.fromDayKey, trend.toDayKey),
         ),
         TrendBandTiles(
           counts: controller.bandCounts,
@@ -256,7 +175,7 @@ class TempTrendView extends StatelessWidget {
         ),
         TrendDotsCard(
           title: sixMonths ? '6 MONTHS IN DOTS' : 'THE WEEK IN DOTS',
-          chipWord: 'normal',
+          chipWord: TrendsCopy.pillInRange,
           chipBand: TrendBand.good,
           dots: controller.dots,
         ),
@@ -280,29 +199,22 @@ class TempTrendView extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: TdSize.sp6,
             children: [
-              _monthHero(context, trend),
-              TrendPeriodNav(
-                label: trend == null
-                    ? ''
-                    : _monthLabel(trend.fromDayKey, trend.toDayKey),
+              TrendCardHero(
+                caption: 'SKIN TEMP · 30-DAY AVG',
+                value: controller.tempRangeAverageText,
+                unit: '°C',
+                trailing: trend == null
+                    ? null
+                    : TrendLatestChip(
+                        label: TrendsCopy.dayName(controller),
+                        value: controller.tempRangeTodayText,
+                      ),
               ),
-              SizedBox(
+              _rangeLine(
+                trend,
                 height: 112,
-                child: TrendLineChart(
-                  points: _rangePoints(trend?.points ?? const []),
-                  bandLow: _tempBandLow,
-                  bandHigh: _tempBandHigh,
-                  minY: _tempMinY,
-                  maxY: _tempMaxY,
-                ),
-              ),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  _AxisText(trend == null ? '' : _shortDate(trend.fromDayKey)),
-                  _AxisText(trend == null ? '' : _shortDate(trend.toDayKey)),
-                ],
+                minY: _tempMinY,
+                maxY: _tempMaxY,
               ),
             ],
           ),
@@ -314,7 +226,7 @@ class TempTrendView extends StatelessWidget {
         ),
         TrendDotsCard(
           title: 'THE MONTH IN DOTS',
-          chipWord: 'normal',
+          chipWord: TrendsCopy.pillInRange,
           chipBand: TrendBand.good,
           dots: controller.dots,
         ),
@@ -323,85 +235,29 @@ class TempTrendView extends StatelessWidget {
     );
   }
 
-  Widget _monthHero(BuildContext context, MetricTrendSummary? trend) {
-    final td = context.td;
-    return TrendCardHero(
-      caption: 'SKIN TEMP · 30-DAY AVG',
-      value: controller.tempRangeAverageText,
-      unit: '°C',
-      trailing: trend == null
-          ? null
-          : Container(
-              padding: const EdgeInsets.symmetric(
-                vertical: TdSize.sp8,
-                horizontal: TdSize.sp13,
-              ),
-              decoration: BoxDecoration(
-                color: td.ac,
-                borderRadius: BorderRadius.circular(TdSize.rButton),
-              ),
-              child: Row(
-                spacing: TdSize.sp6,
-                children: [
-                  Icon(TdIcons.arrowUpRight, size: TdSize.sp16, color: td.onac),
-                  Text(
-                    controller.tempRangeTodayText,
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsHand,
-                      fontWeight: TdWeight.fwBold,
-                      color: td.onac,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-    );
-  }
-
-  List<TrendChartPoint> _rangePoints(List<TrendPoint> points) => [
-    for (var index = 0; index < points.length; index++)
-      TrendChartPoint(x: index.toDouble(), value: points[index].value),
-  ];
-
-  String _shortDate(String dayKey) =>
-      DateFormat('d MMM').format(dayKeyToDate(dayKey));
-
-  String _weekLabel(String fromDayKey, String toDayKey) {
-    final from = DateFormat('d').format(dayKeyToDate(fromDayKey));
-    final to = _shortDate(toDayKey);
-    return '$from – $to';
-  }
-
-  String _monthLabel(String fromDayKey, String toDayKey) =>
-      '${_shortDate(fromDayKey)} – ${_shortDate(toDayKey)}';
+  TrendRangeLine _rangeLine(
+    MetricTrendSummary? trend, {
+    required double height,
+    required double minY,
+    required double maxY,
+  }) => TrendRangeLine(
+    metric: TrendsCopy.metricLabel(TrendsMetric.temp),
+    unit: '°C',
+    points: trend?.points ?? const [],
+    fromDayKey: trend?.fromDayKey,
+    toDayKey: trend?.toDayKey,
+    height: height,
+    format: trendSigned,
+    bandLow: _tempBandLow,
+    bandHigh: _tempBandHigh,
+    bandName: TrendsCopy.inRange,
+    minY: minY,
+    maxY: maxY,
+  );
 
   String _bandWord(TrendBand band) => switch (band) {
-    TrendBand.good => 'normal',
+    TrendBand.good => TrendsCopy.pillInRange,
     TrendBand.fair => 'high',
     TrendBand.low => 'low',
   };
-
-  String _decimal(double? value) =>
-      value == null ? '—' : value.toStringAsFixed(1);
-}
-
-/// The small caption text at the ends and middle of a series axis.
-class _AxisText extends StatelessWidget {
-  const _AxisText(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: TextStyle(
-        fontFamily: TdFont.fontSans,
-        fontSize: TdSize.fsCaption,
-        fontWeight: TdWeight.fwRegular,
-        color: context.td.mut,
-      ),
-    );
-  }
 }

@@ -250,7 +250,7 @@ void main() {
         expect(find.text(hour), findsOneWidget);
       }
       expect(find.text('steady bedtimes'), findsOneWidget);
-      expect(find.text(HealthMetricsCopy.statusThirtyDays), findsOneWidget);
+      expect(find.text('7 days'), findsOneWidget);
     });
 
     testWidgets('${mode.name}: a low index draws no hero judgement', (
@@ -297,7 +297,7 @@ void main() {
         expect(find.text(RegularityCopy.needsNights(5)), findsNothing);
         expect(find.text(RegularityCopy.asleepBy('23:05')), findsOneWidget);
         expect(find.text(RegularityCopy.upAt('06:50')), findsOneWidget);
-        expect(find.text(HealthMetricsCopy.statusThirtyDays), findsOneWidget);
+        expect(find.text('7 days'), findsOneWidget);
       },
     );
 
@@ -312,7 +312,7 @@ void main() {
       expect(find.text(RegularityCopy.indexCaption), findsNothing);
     });
 
-    testWidgets('${mode.name}: the saved copy keeps the frame and dims it', (
+    testWidgets('${mode.name}: the saved copy keeps the frame at full strength', (
       tester,
     ) async {
       await _pump(tester, RegularityFixture.offline(), mode: mode);
@@ -320,7 +320,7 @@ void main() {
       expect(find.text(HealthMetricsCopy.offlineTitle), findsOneWidget);
       expect(find.text(HealthMetricsCopy.showingSync('09:40')), findsOneWidget);
       expect(find.text('84'), findsOneWidget);
-      expect(find.byType(Opacity), findsWidgets);
+      expect(find.byType(Opacity), findsNothing);
     });
 
     testWidgets('${mode.name}: a pending read draws the skeletons', (

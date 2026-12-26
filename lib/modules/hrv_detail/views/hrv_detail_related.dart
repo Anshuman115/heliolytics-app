@@ -28,12 +28,11 @@ class HrvRelatedRows extends StatelessWidget {
     final colors = context.td;
     final state = controller.pageState;
     final dayKey = controller.selectedDayKey.value;
-    final offline = state == HrvDetailPageState.offline;
-    // OpenPencil dims the rows on a saved day and on a day that did not load.
-    final dim = offline ? 0.7 : (state == HrvDetailPageState.failed ? 0.8 : 1.0);
-    final missing = state == HrvDetailPageState.noReading
-        ? 0.8
-        : (state == HrvDetailPageState.loading ? 1.0 : dim);
+    // OpenPencil dims the rows on a day that has nothing to show.
+    final missing = switch (state) {
+      HrvDetailPageState.noReading || HrvDetailPageState.failed => 0.8,
+      _ => 1.0,
+    };
     // OpenPencil hollows the dots when the day has nothing to show.
     final band = state == HrvDetailPageState.noReading ||
             state == HrvDetailPageState.failed
@@ -47,10 +46,11 @@ class HrvRelatedRows extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SizedBox(
-            height: 26,
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 26),
             child: Align(
               alignment: Alignment.centerLeft,
+              heightFactor: 1,
               child: Text(
                 HrvDetailCopy.related,
                 style: TextStyle(
@@ -124,13 +124,46 @@ class _Row extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    final shown = value ?? HrvDetailCopy.emDash;
+    final nameText = Text(
+      name,
+      style: TextStyle(
+        fontFamily: TdFont.fontSans,
+        fontSize: TdSize.fsBodyLg,
+        fontWeight: TdWeight.fwMedium,
+        color: colors.ink,
+        height: 19 / TdSize.fsBodyLg,
+      ),
+    );
+    final reading = [
+      Text(
+        value ?? HrvDetailCopy.emDash,
+        style: TextStyle(
+          fontFamily: TdFont.fontSans,
+          fontSize: TdSize.fsTitleSm,
+          fontWeight: TdWeight.fwBold,
+          color: colors.ink,
+          height: 20 / TdSize.fsTitleSm,
+        ),
+      ),
+      if (unit != null && value != null)
+        Text(
+          unit!,
+          style: TextStyle(
+            fontFamily: TdFont.fontSans,
+            fontSize: TdSize.fsCaption,
+            fontWeight: TdWeight.fwRegular,
+            color: colors.mut,
+            height: 14 / TdSize.fsCaption,
+          ),
+        ),
+    ];
+    final stacked = tdStackedText(context);
     return TdTap(
       onTap: onTap,
       child: Opacity(
         opacity: opacity,
         child: Container(
-          height: 40,
+          constraints: const BoxConstraints(minHeight: TdTap.minReach),
           decoration: divided
               ? BoxDecoration(
                   border: Border(top: BorderSide(color: colors.line)),
@@ -140,38 +173,18 @@ class _Row extends StatelessWidget {
             spacing: TdSize.sp10,
             children: [
               TdDot(kind: dotKindForBand(band), size: 10),
-              Text(
-                name,
-                style: TextStyle(
-                  fontFamily: TdFont.fontSans,
-                  fontSize: TdSize.fsBodyLg,
-                  fontWeight: TdWeight.fwMedium,
-                  color: colors.ink,
-                  height: 19 / TdSize.fsBodyLg,
-                ),
+              Expanded(
+                child: stacked
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          nameText,
+                          Row(spacing: TdSize.sp10, children: reading),
+                        ],
+                      )
+                    : nameText,
               ),
-              const Spacer(),
-              Text(
-                shown,
-                style: TextStyle(
-                  fontFamily: TdFont.fontSans,
-                  fontSize: TdSize.fsTitleSm,
-                  fontWeight: TdWeight.fwBold,
-                  color: colors.ink,
-                  height: 20 / TdSize.fsTitleSm,
-                ),
-              ),
-              if (unit != null && value != null)
-                Text(
-                  unit!,
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsCaption,
-                    fontWeight: TdWeight.fwRegular,
-                    color: colors.mut,
-                    height: 14 / TdSize.fsCaption,
-                  ),
-                ),
+              if (!stacked) ...reading,
               Icon(TdIcons.chevronRight, size: 14, color: colors.dim),
             ],
           ),
@@ -192,7 +205,7 @@ class _RowsSkeleton extends StatelessWidget {
       children: [
         for (final (index, width) in widths.indexed)
           Container(
-            height: 40,
+            height: TdTap.minReach,
             decoration: index == 0
                 ? null
                 : BoxDecoration(

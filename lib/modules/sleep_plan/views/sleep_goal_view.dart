@@ -5,7 +5,9 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/modules/sleep_plan/controllers/sleep_goal_controller.dart';
+import 'package:heliolytics/modules/sleep_plan/views/sleep_goal_copy.dart';
 import 'package:heliolytics/modules/sleep_plan/views/sleep_goal_sheet.dart';
 
 /// Sleep › Sleep goal: the ink scrim and the goal sheet, drawn over the page
@@ -30,23 +32,18 @@ class SleepGoalView extends GetView<SleepGoalController> {
           type: MaterialType.transparency,
           child: DayTone(
             state: failed ? TdDayState.off : TdDayState.on,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                _Scrim(onTap: saving ? null : _cancel),
-                Align(
-                  alignment: Alignment.bottomCenter,
-                  child: SafeArea(
-                    top: false,
-                    child: SleepGoalSheet(
-                      controller: controller,
-                      state: state,
-                      onCancel: _cancel,
-                      onSaved: _saved,
-                    ),
-                  ),
+            child: TdRouteModal(
+              label: SleepGoalCopy.goalTitle,
+              onDismiss: saving ? null : _cancel,
+              child: SafeArea(
+                top: false,
+                child: SleepGoalSheet(
+                  controller: controller,
+                  state: state,
+                  onCancel: _cancel,
+                  onSaved: _saved,
                 ),
-              ],
+              ),
             ),
           ),
         ),
@@ -59,23 +56,5 @@ class SleepGoalView extends GetView<SleepGoalController> {
   void _cancel() {
     if (controller.saving.value) return;
     Get.back<void>();
-  }
-}
-
-class _Scrim extends StatelessWidget {
-  const _Scrim({required this.onTap});
-
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Positioned.fill(
-      child: GestureDetector(
-        excludeFromSemantics: true,
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: ColoredBox(color: context.td.ink.withValues(alpha: 0.45)),
-      ),
-    );
   }
 }

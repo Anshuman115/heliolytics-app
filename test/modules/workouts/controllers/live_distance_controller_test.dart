@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -12,6 +13,7 @@ import 'package:heliolytics/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/modules/workouts/controllers/live_distance_controller.dart';
 import 'package:heliolytics/modules/workouts/views/live_distance_copy.dart';
 
+import '../../../support/haptics_support.dart';
 import '../live_distance_test_support.dart';
 
 WorkoutSession _fallbackSession() => WorkoutSession(
@@ -31,6 +33,7 @@ Future<LiveDistanceFixture> _loaded({
   bool locationAllowed = true,
   WorkoutSetup? setup,
   Future<bool> Function()? requestLocationPermission,
+  void Function(String clientId)? openSummary,
 }) async {
   final harness = LiveDistanceFixture.create(
     fixture: fixture,
@@ -40,12 +43,28 @@ Future<LiveDistanceFixture> _loaded({
     locationAllowed: locationAllowed,
     setup: setup,
     requestLocationPermission: requestLocationPermission,
+    openSummary: openSummary,
   );
   await harness.controller.load();
   return harness;
 }
 
+/// The open page: the controller follows the strap and the recorder.
+Future<LiveDistanceFixture> _open({int bpm = 152}) async {
+  final harness = LiveDistanceFixture.create(bpm: bpm);
+  harness.controller.onInit();
+  addTearDown(harness.controller.onClose);
+  await pumpEventQueue();
+  return harness;
+}
+
+extension on LiveDistanceFixture {
+  void beat(int bpm, {LiveHrPhase phase = LiveHrPhase.fresh}) => live.value =
+      LiveHrState(phase: phase, bpm: bpm, sampledAt: clock.now);
+}
+
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() => registerFallbackValue(_fallbackSession()));
 
   group('load', () {
@@ -93,7 +112,6 @@ void main() {
         sampledAt: harness.clock.now,
       );
 
-      expect(harness.controller.bpm, 152);
       expect(harness.controller.liveBpm, isNull);
       expect(harness.controller.zone, isNull);
     });
@@ -207,17 +225,55 @@ void main() {
     });
 
     test('reports the heart-rate drop since the pause', () async {
-      final harness = await _loaded(bpm: 152);
+      final harness = await _open(bpm: 152);
       harness.clock.advance(const Duration(seconds: 60));
       await harness.controller.pause();
-      harness.controller.live.value = LiveHrState(
-        phase: LiveHrPhase.fresh,
-        bpm: 118,
-        sampledAt: harness.clock.now,
-      );
+      harness.beat(118);
 
       expect(harness.controller.pauseHrDropBpm, 34);
       expect(LiveDistanceCopy.pausedChipText(126, -3), '126 \u00b7 +3');
+    });
+
+    test('a stale rate before a pause made elsewhere is no drop', () async {
+      final harness = await _open(bpm: 170);
+      harness.beat(170, phase: LiveHrPhase.stale);
+
+      await harness.recorder.pause();
+      harness.beat(120);
+
+      expect(harness.controller.state, LiveDistanceState.paused);
+      expect(harness.controller.liveBpm, 120);
+      expect(harness.controller.pauseHrDropBpm, isNull);
+    });
+
+    test('a pause made elsewhere reports the drop, once per pause', () async {
+      final harness = await _open(bpm: 170);
+
+      await harness.recorder.pause();
+      harness.beat(120);
+      expect(harness.controller.pauseHrDropBpm, 50);
+      harness.beat(120, phase: LiveHrPhase.stale);
+      expect(harness.controller.pauseHrDropBpm, isNull);
+      harness.beat(125);
+      expect(harness.controller.pauseHrDropBpm, 45);
+
+      await harness.recorder.resume();
+      expect(harness.controller.pauseHrDropBpm, isNull);
+      await harness.recorder.pause();
+      harness.beat(118);
+      expect(harness.controller.pauseHrDropBpm, 7);
+    });
+
+    test('a page opened on a paused workout has no drop', () async {
+      final harness = await _loaded(bpm: 170);
+      await harness.recorder.pause();
+      harness.controller.onInit();
+      addTearDown(harness.controller.onClose);
+      await pumpEventQueue();
+      harness.beat(120);
+
+      expect(harness.controller.state, LiveDistanceState.paused);
+      expect(harness.controller.pauseHrDropBpm, isNull);
     });
 
     test('resumes and keeps counting elapsed time', () async {
@@ -462,6 +518,38 @@ void main() {
       expect(harness.controller.state, LiveDistanceState.recording);
     });
 
+    test('the offer stays while the heart rate jitters', () async {
+      final harness = await _open(bpm: 96);
+      final controller = harness.controller;
+      harness.beat(111);
+      expect(controller.zone, 1);
+      expect(controller.state, LiveDistanceState.autoPaused);
+
+      harness.beat(112);
+      expect(controller.zone, 2);
+      expect(controller.state, LiveDistanceState.autoPaused);
+      harness.beat(111);
+      expect(controller.state, LiveDistanceState.autoPaused);
+    });
+
+    test('movement takes the offer back until the next stop', () async {
+      final harness = await _open(bpm: 96);
+      final controller = harness.controller;
+      expect(controller.state, LiveDistanceState.autoPaused);
+      harness.beat(152);
+      expect(controller.state, LiveDistanceState.autoPaused);
+
+      harness.recorder.recording.value = harness.recorder.current!.copyWith(
+        stillSince: harness.clock.now,
+      );
+      expect(controller.state, LiveDistanceState.recording);
+
+      harness.clock.advance(const Duration(minutes: 8));
+      expect(controller.state, LiveDistanceState.recording);
+      harness.beat(96);
+      expect(controller.state, LiveDistanceState.autoPaused);
+    });
+
     test('keep going dismisses the offer', () async {
       final harness = await _loaded(bpm: 96);
       harness.controller.keepGoing();
@@ -496,6 +584,85 @@ void main() {
       expect(harness.controller.state, LiveDistanceState.mapView);
       harness.controller.toggleMap();
       expect(harness.controller.state, LiveDistanceState.recording);
+    });
+  });
+
+  group('feedback', () {
+    test('pause, resume and end are felt once each', () async {
+      final felt = recordHaptics();
+      final harness = LiveDistanceFixture.create(openSummary: (_) {});
+      final controller = harness.controller;
+      await controller.load();
+      expect(felt, isEmpty, reason: 'opening the page is silent');
+
+      await controller.pause();
+      await controller.pause();
+      expect(felt, [actionTick]);
+
+      await controller.resume();
+      await controller.resume();
+      expect(felt, [actionTick, lightTick]);
+
+      await Future.wait([controller.stop(), controller.stop()]);
+      expect(felt, [actionTick, lightTick, successTick]);
+    });
+
+    test('ending at the still moment is felt once', () async {
+      final felt = recordHaptics();
+      final harness = LiveDistanceFixture.create(openSummary: (_) {});
+      await harness.controller.load();
+
+      await harness.controller.endAtStill();
+
+      expect(harness.controller.sessionState, WorkoutSessionState.finished);
+      expect(felt, [successTick]);
+    });
+
+    test('changes made elsewhere are silent', () async {
+      final felt = recordHaptics();
+      final harness = LiveDistanceFixture.create(openSummary: (_) {});
+      harness.controller.onInit();
+      addTearDown(harness.controller.onClose);
+      await pumpEventQueue();
+
+      await harness.recorder.pause();
+      await harness.recorder.resume();
+      await harness.recorder.stopAtStill();
+      await pumpEventQueue();
+
+      expect(felt, isEmpty);
+    });
+
+    test('a pause in the background is silent', () async {
+      final felt = recordHaptics();
+      final harness = await _loaded();
+      moveAppTo(AppLifecycleState.paused);
+
+      await harness.controller.pause();
+      moveAppTo(AppLifecycleState.resumed);
+      await pumpEventQueue();
+
+      expect(harness.controller.sessionState, WorkoutSessionState.paused);
+      expect(felt, isEmpty);
+    });
+
+    test('a zone that settles is felt once', () async {
+      final felt = recordHaptics();
+      final harness = LiveDistanceFixture.create();
+      harness.controller.onInit();
+      addTearDown(harness.controller.onClose);
+      await pumpEventQueue();
+
+      for (var second = 0; second < 30; second++) {
+        harness.clock.advance(const Duration(seconds: 1));
+        harness.live.value = LiveHrState(
+          phase: LiveHrPhase.fresh,
+          bpm: second < 3 ? 152 : 140,
+          sampledAt: harness.clock.now,
+        );
+      }
+
+      expect(felt, [lightTick]);
     });
   });
 

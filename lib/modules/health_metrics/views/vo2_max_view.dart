@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_dot.dart';
+import 'package:heliolytics/core/widgets/components/td_modal_layer.dart';
 import 'package:heliolytics/core/widgets/components/td_sheet_scope.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/vo2_max_day.dart';
@@ -41,7 +42,13 @@ class Vo2MaxView extends GetView<Vo2MaxController> {
               dayKey: controller.dayKey.value,
               content: _content(context, state),
             ),
-            if (sheetOpen) Vo2MaxSourcesSheet(controller: controller),
+            TdModalLayer(
+              label: Vo2MaxCopy.sourcesTitle,
+              onDismiss: controller.closeSourceSheet,
+              child: sheetOpen
+                  ? Vo2MaxSourcesSheet(controller: controller)
+                  : null,
+            ),
           ],
         ),
       );
@@ -107,18 +114,9 @@ class Vo2MaxView extends GetView<Vo2MaxController> {
               ),
               onRetry: controller.retry,
             ),
-            Opacity(
-              opacity: HealthMetricsCopy.cachedFade,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: TdSize.sp10,
-                children: [
-                  _hero(),
-                  ?_sourceLine(context),
-                  if (controller.hasTrend) _dots(),
-                ],
-              ),
-            ),
+            _hero(),
+            ?_sourceLine(context),
+            if (controller.hasTrend) _dots(),
           ],
           Vo2MaxPageState.ready => [
             _hero(),
@@ -155,6 +153,7 @@ class Vo2MaxView extends GetView<Vo2MaxController> {
     return HealthMetricsHero(
       caption: Vo2MaxCopy.caption(source),
       dayHeader: '',
+      entity: controller.dayKey.value,
       value: value,
       unit: Vo2MaxCopy.unit,
       chip: value == null

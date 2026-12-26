@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/td_large_text.dart';
 
 /// The colour treatment of a metric tile.
 enum SignalTone { normal, accent, missing }
@@ -96,10 +97,14 @@ class TdSignal extends StatelessWidget {
       ),
     );
     // OpenPencil centres the font's natural line inside the line box; Flutter scales
-    // it instead, so keep natural metrics and centre them in the 16 px slot.
+    // it instead, so keep natural metrics and centre them in the slot.
     final valueText = compact
         ? SizedBox(
-            height: _compactValueLine,
+            height: tdScaledLine(
+              context,
+              line: _compactValueLine,
+              fontSize: TdSize.fsBodyLg,
+            ),
             width: double.infinity,
             child: Align(
               alignment: Alignment.centerLeft,

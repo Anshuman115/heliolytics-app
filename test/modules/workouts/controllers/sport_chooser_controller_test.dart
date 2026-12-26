@@ -13,6 +13,8 @@ import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/data/services/workouts/sport_history_storage.dart';
 import 'package:heliolytics/modules/workouts/controllers/sport_chooser_controller.dart';
 
+import '../../../support/haptics_support.dart';
+
 class _MockActivities extends Mock implements ActivitiesService {}
 
 class _MockHistory extends Mock implements SportHistoryStorage {}
@@ -93,6 +95,7 @@ ActivityMetric _workout({
 );
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() => registerFallbackValue(<ActivityMetric>[]));
 
   group('SportChooserController strap status', () {
@@ -357,6 +360,24 @@ void main() {
 
       controller.toggleFamily(SportFamily.games);
       expect(controller.expanded.value, SportFamily.games);
+    });
+
+    test('only another sport is felt, not the one loaded first', () async {
+      final felt = recordHaptics();
+      final controller = _Harness(
+        fetched: [
+          _workout(startedAt: DateTime.utc(2026, 12, 1, 5), sportId: 'run'),
+        ],
+      ).controller();
+      await controller.load();
+      expect(controller.selected.value?.id, 'run');
+
+      controller.select(sportById('run')!);
+      expect(felt, isEmpty);
+
+      controller.select(sportById('walk')!);
+      controller.select(sportById('walk')!);
+      expect(felt, [selectionTick]);
     });
 
     test('change mode carries the sport being replaced', () async {

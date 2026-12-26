@@ -7,8 +7,10 @@ import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/ist_time.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
+import 'package:heliolytics/core/utils/error_messages.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
+import 'package:heliolytics/data/services/api/server_connection.dart';
 import 'package:heliolytics/data/services/sync/pending_upload.dart';
 import 'package:heliolytics/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/data/services/sync/sync_run.dart';
@@ -16,8 +18,8 @@ import 'package:heliolytics/data/services/sync/upload_network_gate.dart';
 import 'package:heliolytics/data/services/storage/upload_preferences_storage.dart';
 
 /// The Upload queue states: the ones OpenPencil draws, in manifest order, and
-/// [blocked], which has no frame of its own and reuses the failed page's
-/// parts.
+/// [blocked] and [signedOut], which have no frame of their own and reuse the
+/// failed page's parts.
 enum UploadQueueState {
   blocked,
   empty,
@@ -25,10 +27,14 @@ enum UploadQueueState {
   loading,
   offline,
   sent,
+  signedOut,
   threeWaiting,
   uploading,
   wifiOnly,
 }
+
+/// One of the two switches on the page.
+enum UploadChoice { wifiOnly, afterSync }
 
 /// Where one waiting part is in the send.
 enum UploadNightStatus { waiting, sending }
@@ -70,10 +76,12 @@ class UploadQueueController extends GetxController {
     required ConnectivityState connectivity,
     required UploadPreferencesStorage preferences,
     required UploadNetworkGate network,
+    required ServerConnection server,
   }) : _sync = sync,
        _connectivity = connectivity,
        _preferences = preferences,
-       _network = network;
+       _network = network,
+       _server = server;
 
   static const String _logTag = 'upload-queue';
 
@@ -87,6 +95,7 @@ class UploadQueueController extends GetxController {
   final ConnectivityState _connectivity;
   final UploadPreferencesStorage _preferences;
   final UploadNetworkGate _network;
+  final ServerConnection _server;
 
   /// The first read's state; the rest of the page follows the sync service.
   final Rx<LoadStatus> status = LoadStatus.loading.obs;
@@ -98,12 +107,29 @@ class UploadQueueController extends GetxController {
   /// True while an upload started here runs.
   final RxBool sending = false.obs;
 
+  /// Why the last tap here sent nothing, when the run does not report it;
+  /// null otherwise, and again once any run ends.
+  final RxnString refusal = RxnString();
+
+  /// The choice whose last save failed; null once one is saved.
+  final Rxn<UploadChoice> unsaved = Rxn<UploadChoice>();
+
   Future<void>? _sendInFlight;
+  late final Worker _runEnds;
 
   @override
   void onInit() {
     super.onInit();
+    _runEnds = ever(_sync.run, (run) {
+      if (run.hasEnded) refusal.value = null;
+    });
     unawaited(load());
+  }
+
+  @override
+  void onClose() {
+    _runEnds.dispose();
+    super.onClose();
   }
 
   /// Reads the saved upload and the connection. This only reads; it never
@@ -132,11 +158,12 @@ class UploadQueueController extends GetxController {
   /// 2. a send is running with an upload waiting,
   /// 3. nothing waits but kept uploads are blocked,
   /// 4. a send started here landed and nothing waits,
-  /// 5. an upload waits and the phone is offline,
-  /// 6. an upload waits, Wi-Fi only is on and the phone is on mobile data,
-  /// 7. an upload waits and the last send failed,
-  /// 8. an upload waits,
-  /// 9. nothing waits.
+  /// 5. an upload waits and the server refused this phone's sign-in,
+  /// 6. an upload waits and the phone is offline,
+  /// 7. an upload waits, Wi-Fi only is on and the phone is on mobile data,
+  /// 8. an upload waits and the last send failed,
+  /// 9. an upload waits,
+  /// 10. nothing waits.
   ///
   /// Blocked uploads never count as waiting or as uploaded, so a page with
   /// only blocked uploads is never empty or sent. When some wait besides the
@@ -148,6 +175,9 @@ class UploadQueueController extends GetxController {
     if (!hasPending && hasBlocked) return UploadQueueState.blocked;
     if (!hasPending && sentNights.value != null) return UploadQueueState.sent;
     if (!hasPending) return UploadQueueState.empty;
+    if (_server.status.value == ServerStatus.signedOut) {
+      return UploadQueueState.signedOut;
+    }
     if (_connectivity.offline.value) return UploadQueueState.offline;
     if (waitingForWifi) return UploadQueueState.wifiOnly;
     if (lastSendFailed) return UploadQueueState.failed;
@@ -328,6 +358,7 @@ class UploadQueueController extends GetxController {
     if (open != null) return open;
     if (!hasPending) return Future<void>.value();
     sentNights.value = null;
+    refusal.value = null;
     sending.value = true;
     final call = _send(useMobileDataOnce).whenComplete(() {
       _sendInFlight = null;
@@ -352,7 +383,14 @@ class UploadQueueController extends GetxController {
           (outcome is SyncFailed && outcome.isBlocked);
       final sent = waiting - blockedParts + blockedBefore;
       if (landed && !hasPending && sent > 0) sentNights.value = sent;
+      // A refusal is not published on the run, so the page says it itself.
+      if (outcome is SyncFailed &&
+          !outcome.isWaiting &&
+          !identical(outcome, _sync.run.value.outcome)) {
+        refusal.value = outcome.message;
+      }
     } catch (error) {
+      refusal.value = friendlyError(error).message;
       AppLogger.instance.log('Upload failed', tag: _logTag, error: error);
     }
   }
@@ -362,17 +400,19 @@ class UploadQueueController extends GetxController {
 
   /// Keeps the Wi-Fi only choice; false when it could not be saved.
   Future<bool> setWifiOnly(bool value) =>
-      _save(() => _preferences.setWifiOnly(value));
+      _save(UploadChoice.wifiOnly, () => _preferences.setWifiOnly(value));
 
   /// Keeps the upload after sync choice; false when it could not be saved.
   Future<bool> setUploadAfterSync(bool value) =>
-      _save(() => _preferences.setAfterSync(value));
+      _save(UploadChoice.afterSync, () => _preferences.setAfterSync(value));
 
-  Future<bool> _save(Future<void> Function() write) async {
+  Future<bool> _save(UploadChoice choice, Future<void> Function() write) async {
+    unsaved.value = null;
     try {
       await write();
       return true;
     } catch (error) {
+      unsaved.value = choice;
       AppLogger.instance.log(
         'Upload queue preference failed',
         tag: _logTag,

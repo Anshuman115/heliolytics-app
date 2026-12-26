@@ -11,6 +11,7 @@ import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/utils/sport_display.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
+import 'package:heliolytics/core/widgets/text_width.dart';
 import 'package:heliolytics/data/models/sport.dart';
 import 'package:heliolytics/modules/edit_workout/controllers/edit_workout_controller.dart';
 import 'package:heliolytics/modules/edit_workout/views/edit_workout_copy.dart';
@@ -45,14 +46,16 @@ class EditWorkoutSheet extends StatelessWidget {
       ),
       child: SafeArea(
         top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: TdSize.sp12,
-          children: [
-            const Center(child: TdGrabHandle()),
-            ...children,
-          ],
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: TdSize.sp12,
+            children: [
+              const Center(child: TdGrabHandle()),
+              ...children,
+            ],
+          ),
         ),
       ),
     );
@@ -207,7 +210,8 @@ class EditWorkoutFailureBanner extends StatelessWidget {
   }
 }
 
-/// The two well tiles RECORDED and KEEPS.
+/// The two well tiles RECORDED and KEEPS, one above the other when a duration
+/// does not fit in half the sheet.
 class EditWorkoutTrimFacts extends StatelessWidget {
   const EditWorkoutTrimFacts({super.key, required this.controller});
 
@@ -221,24 +225,37 @@ class EditWorkoutTrimFacts extends StatelessWidget {
     final recordedEnd = controller.recordedEnd.value;
     final start = controller.start.value;
     final end = controller.end.value;
-    return Row(
-      spacing: TdSize.sp8,
-      children: [
-        Expanded(
-          child: _TrimFact(
-            label: EditWorkoutCopy.recorded,
-            duration: EditWorkoutCopy.durationText(recordedStart, recordedEnd),
-            range: EditWorkoutCopy.rangeText(recordedStart, recordedEnd),
-          ),
-        ),
-        Expanded(
-          child: _TrimFact(
-            label: EditWorkoutCopy.keeps,
-            duration: EditWorkoutCopy.durationText(start, end),
-            range: EditWorkoutCopy.rangeText(start, end),
-          ),
-        ),
-      ],
+    final recorded = EditWorkoutCopy.durationText(recordedStart, recordedEnd);
+    final facts = [
+      _TrimFact(
+        label: EditWorkoutCopy.recorded,
+        duration: recorded,
+        range: EditWorkoutCopy.rangeText(recordedStart, recordedEnd),
+      ),
+      _TrimFact(
+        label: EditWorkoutCopy.keeps,
+        duration: EditWorkoutCopy.durationText(start, end),
+        range: EditWorkoutCopy.rangeText(start, end),
+      ),
+    ];
+    return LayoutBuilder(
+      builder: (context, box) {
+        // The recorded time is never the shorter one, so a drag does not
+        // change the layout under the finger.
+        final needed =
+            textWidth(context, recorded, _TrimFact.durationStyle) +
+            _TrimFact.padding.horizontal;
+        return needed > (box.maxWidth - TdSize.sp8) / 2
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: TdSize.sp8,
+                children: facts,
+              )
+            : Row(
+                spacing: TdSize.sp8,
+                children: [for (final fact in facts) Expanded(child: fact)],
+              );
+      },
     );
   }
 }
@@ -254,14 +271,23 @@ class _TrimFact extends StatelessWidget {
   final String duration;
   final String range;
 
+  static const EdgeInsets padding = EdgeInsets.symmetric(
+    vertical: TdSize.sp9,
+    horizontal: TdSize.sp12,
+  );
+  static const TextStyle durationStyle = TextStyle(
+    fontFamily: TdFont.fontSans,
+    fontFeatures: tdTabularFigures,
+    fontSize: TdSize.fsH3,
+    fontWeight: TdWeight.fwBold,
+    height: 28 / TdSize.fsH3,
+  );
+
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
     return Container(
-      padding: const EdgeInsets.symmetric(
-        vertical: TdSize.sp9,
-        horizontal: TdSize.sp12,
-      ),
+      padding: padding,
       decoration: BoxDecoration(
         color: colors.well,
         borderRadius: BorderRadius.circular(TdSize.rXl),
@@ -281,20 +307,12 @@ class _TrimFact extends StatelessWidget {
               color: colors.mut,
             ),
           ),
-          Text(
-            duration,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsH3,
-              fontWeight: TdWeight.fwBold,
-              height: 28 / TdSize.fsH3,
-              color: colors.ink,
-            ),
-          ),
+          Text(duration, style: durationStyle.copyWith(color: colors.ink)),
           Text(
             range,
             style: TextStyle(
               fontFamily: TdFont.fontSans,
+              fontFeatures: tdTabularFigures,
               fontSize: TdSize.fsCaption,
               fontWeight: TdWeight.fwRegular,
               height: 14 / TdSize.fsCaption,
@@ -328,6 +346,7 @@ class EditWorkoutTimeAxis extends StatelessWidget {
       fontFamily: TdFont.fontSans,
       fontSize: TdSize.fsXs,
       fontWeight: TdWeight.fwRegular,
+      fontFeatures: tdTabularFigures,
       height: 13 / TdSize.fsXs,
       color: colors.dim,
     );
@@ -390,20 +409,26 @@ class EditWorkoutTrimHint extends StatelessWidget {
         : controller.end.value;
     final bpm = controller.activeBpm;
     final zone = controller.activeZone;
-    return Row(
+    return Wrap(
       spacing: TdSize.sp8,
+      runSpacing: TdSize.sp4,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         if (at != null)
-          TdPill(
-            label: EditWorkoutCopy.atText(at),
-            icon: TdIcons.scanLine,
-            size: PillSize.regular,
+          DefaultTextStyle.merge(
+            style: const TextStyle(fontFeatures: tdTabularFigures),
+            child: TdPill(
+              label: EditWorkoutCopy.atText(at),
+              icon: TdIcons.scanLine,
+              size: PillSize.regular,
+            ),
           ),
         if (bpm != null && zone != null)
           Text(
             EditWorkoutCopy.bpmZone(bpm, zone),
             style: TextStyle(
               fontFamily: TdFont.fontSans,
+              fontFeatures: tdTabularFigures,
               fontSize: TdSize.fsLabel,
               fontWeight: TdWeight.fwBold,
               height: 17 / TdSize.fsLabel,
@@ -652,7 +677,7 @@ class _AddRow extends StatelessWidget {
     return TdTap(
       onTap: onTap,
       child: Container(
-        height: 44,
+        constraints: const BoxConstraints(minHeight: 44),
         padding: const EdgeInsets.symmetric(vertical: TdSize.sp12),
         decoration: BoxDecoration(
           border: Border(top: BorderSide(color: colors.line)),
@@ -661,27 +686,36 @@ class _AddRow extends StatelessWidget {
           spacing: TdSize.sp12,
           children: [
             Icon(icon, size: 20, color: colors.acx),
-            Text(
-              label,
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsBodyLg,
-                fontWeight: TdWeight.fwMedium,
-                height: 19 / TdSize.fsBodyLg,
-                color: colors.ink,
-              ),
-            ),
-            const Spacer(),
-            Text(
-              value,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsBody,
-                fontWeight: TdWeight.fwBold,
-                height: 18 / TdSize.fsBody,
-                color: colors.ink,
+            Expanded(
+              // The value drops under a label it no longer fits beside.
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: TdSize.sp12,
+                children: [
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontFamily: TdFont.fontSans,
+                      fontSize: TdSize.fsBodyLg,
+                      fontWeight: TdWeight.fwMedium,
+                      height: 19 / TdSize.fsBodyLg,
+                      color: colors.ink,
+                    ),
+                  ),
+                  Text(
+                    value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: TdFont.fontSans,
+                      fontSize: TdSize.fsBody,
+                      fontWeight: TdWeight.fwBold,
+                      height: 18 / TdSize.fsBody,
+                      color: colors.ink,
+                    ),
+                  ),
+                ],
               ),
             ),
             Icon(TdIcons.chevronRight, size: 16, color: colors.mut),
@@ -956,74 +990,76 @@ class EditWorkoutDeleteDialog extends StatelessWidget {
         color: colors.card,
         borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: TdSize.sp12,
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: colors.ac,
-              borderRadius: BorderRadius.circular(TdSize.rTile),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: TdSize.sp12,
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: colors.ac,
+                borderRadius: BorderRadius.circular(TdSize.rTile),
+              ),
+              child: Icon(TdIcons.trash2, size: 22, color: colors.onac),
             ),
-            child: Icon(TdIcons.trash2, size: 22, color: colors.onac),
-          ),
-          Text(
-            controller.isLocalDiscard
-                ? EditWorkoutCopy.discardTitle
-                : EditWorkoutCopy.deleteTitle,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsH3,
-              fontWeight: TdWeight.fwBold,
-              letterSpacing: -0.5,
-              height: 28 / TdSize.fsH3,
-              color: colors.ink,
-            ),
-          ),
-          Text(
-            controller.isLocalDiscard
-                ? EditWorkoutCopy.discardBody
-                : EditWorkoutCopy.deleteBody,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsLabel,
-              fontWeight: TdWeight.fwRegular,
-              height: 17 / TdSize.fsLabel,
-              color: colors.mut,
-            ),
-          ),
-          if (failed)
             Text(
-              controller.failureLine,
+              controller.isLocalDiscard
+                  ? EditWorkoutCopy.discardTitle
+                  : EditWorkoutCopy.deleteTitle,
+              style: TextStyle(
+                fontFamily: TdFont.fontSans,
+                fontSize: TdSize.fsH3,
+                fontWeight: TdWeight.fwBold,
+                letterSpacing: -0.5,
+                height: 28 / TdSize.fsH3,
+                color: colors.ink,
+              ),
+            ),
+            Text(
+              controller.isLocalDiscard
+                  ? EditWorkoutCopy.discardBody
+                  : EditWorkoutCopy.deleteBody,
               style: TextStyle(
                 fontFamily: TdFont.fontSans,
                 fontSize: TdSize.fsLabel,
                 fontWeight: TdWeight.fwRegular,
                 height: 17 / TdSize.fsLabel,
-                color: colors.acx,
+                color: colors.mut,
               ),
             ),
-          _InkActionButton(
-            icon: TdIcons.trash2,
-            label: controller.isLocalDiscard
-                ? EditWorkoutCopy.discard
-                : EditWorkoutCopy.delete,
-            disabled: saving,
-            onTap: () => unawaited(controller.deleteWorkout()),
-          ),
-          TdButton(
-            label: EditWorkoutCopy.keepIt,
-            kind: ButtonKind.secondary,
-            height: 46,
-            radius: TdSize.rXl,
-            dimmed: saving,
-            onPressed: saving ? null : controller.close,
-          ),
-        ],
+            if (failed)
+              Text(
+                controller.failureLine,
+                style: TextStyle(
+                  fontFamily: TdFont.fontSans,
+                  fontSize: TdSize.fsLabel,
+                  fontWeight: TdWeight.fwRegular,
+                  height: 17 / TdSize.fsLabel,
+                  color: colors.acx,
+                ),
+              ),
+            _InkActionButton(
+              icon: TdIcons.trash2,
+              label: controller.isLocalDiscard
+                  ? EditWorkoutCopy.discard
+                  : EditWorkoutCopy.delete,
+              disabled: saving,
+              onTap: () => unawaited(controller.deleteWorkout()),
+            ),
+            TdButton(
+              label: EditWorkoutCopy.keepIt,
+              kind: ButtonKind.secondary,
+              height: 46,
+              radius: TdSize.rXl,
+              dimmed: saving,
+              onPressed: saving ? null : controller.close,
+            ),
+          ],
+        ),
       ),
     );
   }

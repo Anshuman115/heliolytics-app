@@ -68,6 +68,7 @@ abstract final class TdIcons {
   static const IconData download = LucideIcons.download;
   static const IconData droplet = LucideIcons.droplet;
   static const IconData dumbbell = LucideIcons.dumbbell;
+  static const IconData ellipsis = LucideIcons.ellipsis;
   static const IconData externalLink = LucideIcons.externalLink;
   static const IconData eye = LucideIcons.eye;
   static const IconData eyeOff = LucideIcons.eyeOff;

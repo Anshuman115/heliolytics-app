@@ -5,6 +5,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/td_modal_layer.dart';
 import 'package:heliolytics/modules/stress/views/stress_info_sheet.dart';
 
 import '../core/support/component_harness.dart';
@@ -20,7 +21,11 @@ void main() {
         home: themed(
           TdMode.light,
           TdDayState.on,
-          StressInfoSheet(onClose: () => closed++),
+          TdModalLayer(
+            label: 'Stress',
+            onDismiss: () => closed++,
+            child: StressInfoSheet(onClose: () => closed++),
+          ),
         ),
       ),
     );
@@ -37,7 +42,7 @@ void main() {
       });
     }
 
-    visit(tester.getSemantics(find.byType(StressInfoSheet)));
+    visit(tester.getSemantics(find.byType(MaterialApp)));
     expect(unnamed, isEmpty);
 
     // A finger on it still closes the sheet.

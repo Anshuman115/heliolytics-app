@@ -21,10 +21,56 @@ enum SkeletonTone {
   muted,
 }
 
+/// The root of a loading frame: a screen reader says "Loading" once for the
+/// whole frame, and still reaches a title or a button inside it. A root inside
+/// another adds nothing.
+///
+/// A page that is already drawn and only waits for some of its figures keeps
+/// its [TdLoading] and clears [loading] when they land, so the page below is
+/// not built again from nothing.
+class TdLoading extends StatelessWidget {
+  const TdLoading({super.key, this.loading = true, required this.child});
+
+  static const String label = 'Loading';
+
+  /// False says nothing and leaves [child] as it is.
+  final bool loading;
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final inside =
+        context.dependOnInheritedWidgetOfExactType<_LoadingRoot>()?.loading ??
+        false;
+    final speaks = loading && !inside;
+    return _LoadingRoot(
+      loading: loading || inside,
+      child: Semantics(
+        container: speaks,
+        explicitChildNodes: speaks,
+        label: speaks ? label : null,
+        child: child,
+      ),
+    );
+  }
+}
+
+class _LoadingRoot extends InheritedWidget {
+  const _LoadingRoot({required this.loading, required super.child});
+
+  /// Whether this root or one above it is loading.
+  final bool loading;
+
+  @override
+  bool updateShouldNotify(_LoadingRoot oldWidget) =>
+      loading != oldWidget.loading;
+}
+
 /// One bar of a loading frame, drawn as a `skeletonizer` [Bone].
 ///
 /// A [width] of null fills the width the parent gives. The bar is a still
-/// fill: the page decides whether its loading frame animates.
+/// fill that says nothing: wrap the frame it belongs to in [TdLoading].
 class TdSkeleton extends StatelessWidget {
   const TdSkeleton({
     super.key,
@@ -46,12 +92,14 @@ class TdSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    final fill = color ?? switch (tone) {
-      SkeletonTone.well => colors.well,
-      SkeletonTone.dl => colors.dl,
-      SkeletonTone.card => colors.card,
-      SkeletonTone.muted => colors.mut.withValues(alpha: 0.3),
-    };
+    final fill =
+        color ??
+        switch (tone) {
+          SkeletonTone.well => colors.well,
+          SkeletonTone.dl => colors.dl,
+          SkeletonTone.card => colors.card,
+          SkeletonTone.muted => colors.mut.withValues(alpha: 0.3),
+        };
     return Skeletonizer.zone(
       effect: SolidColorEffect(color: fill),
       child: Bone(

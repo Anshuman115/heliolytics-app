@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
+import 'package:heliolytics/core/widgets/value_fade.dart';
 import 'package:heliolytics/modules/today/controllers/today_controller.dart';
 import 'package:heliolytics/modules/today/views/today_copy.dart';
 import 'package:heliolytics/modules/today/views/today_parts.dart';
@@ -15,10 +16,11 @@ class TodayStressCard extends StatelessWidget {
 
   final TodayController controller;
 
-  /// The strip is a sparkline of the day's hours: its tallest bar fills 18
-  /// of the 22 px slot and the other bars keep their share of that peak. The
-  /// head carries the day's absolute average.
-  static const double _barMax = TdSize.sp18;
+  /// The strip is a sparkline of the day's hours: its tallest bar fills the
+  /// slot under the latest dot and the other bars keep their share of that
+  /// peak. The head carries the day's absolute average.
+  static const double _slot = TdSize.sp22;
+  static const double _barMax = _slot - TodayStressBarMark.dotRoom;
 
   @override
   Widget build(BuildContext context) =>
@@ -26,7 +28,10 @@ class TodayStressCard extends StatelessWidget {
 
   Widget _build(BuildContext context) {
     final td = context.td;
-    final average = controller.stressAvg;
+    final reading = TodayCopy.zoneReading(
+      controller.stressZone,
+      controller.stressAvg,
+    );
     final bars = controller.stressBars;
     var peak = 0.0;
     for (final bar in bars) {
@@ -40,48 +45,48 @@ class TodayStressCard extends StatelessWidget {
       ),
       gap: TodayCard.supportingGap,
       children: [
-        SizedBox(
-          height: TdSize.sp15,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Row(
-                spacing: TdSize.sp6,
-                children: [
-                  Icon(TdIcons.activity, size: TdSize.sp14, color: td.acx),
-                  const TodayCaption(TodayCopy.stress),
-                ],
-              ),
-              Text(
-                TodayCopy.zoneReading(controller.stressZone, average),
+        TodayHead(
+          minHeight: TdSize.sp15,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: TdSize.sp6,
+              children: [
+                Icon(TdIcons.activity, size: TdSize.sp14, color: td.acx),
+                const TodayCaption(TodayCopy.stress),
+              ],
+            ),
+            ValueFade(
+              entity: controller.displayedDayKey,
+              value: reading,
+              child: Text(
+                reading,
                 style: todaySans(
                   size: TdSize.fsSm,
                   weight: TdWeight.fwBold,
                   color: td.ink,
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
         SizedBox(
-          height: TdSize.sp22,
+          height: _slot,
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             spacing: TdSize.sp3,
             children: [
-              for (final bar in bars)
+              // The strip ends at the latest reading's hour.
+              for (final (index, bar) in bars.indexed)
                 Expanded(
                   child: bar.isEmpty
                       ? const SizedBox.shrink()
-                      : Container(
+                      : TodayStressBarMark(
                           height: peak <= 0
                               ? 0
                               : bar.value! / peak * _barMax,
-                          decoration: BoxDecoration(
-                            color: todayZoneBarColor(td, bar.zone),
-                            borderRadius: BorderRadius.circular(TdSize.rHair),
-                          ),
+                          zone: bar.zone,
+                          latest: index == bars.length - 1,
                         ),
                 ),
             ],

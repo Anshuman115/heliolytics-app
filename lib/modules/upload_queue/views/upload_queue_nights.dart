@@ -80,51 +80,56 @@ class _NightRow extends StatelessWidget {
               color: colors.well,
               borderRadius: BorderRadius.circular(TdSize.rLg),
             ),
-            child: Icon(TdIcons.moon, size: 16, color: colors.acx),
+            child: Icon(TdIcons.upload, size: 16, color: colors.acx),
           ),
+          // The size moves under the date when both do not fit.
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: TdSize.sp1,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: TdSize.sp12,
+              runSpacing: TdSize.sp1,
               children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: TdSize.sp1,
+                  children: [
+                    Text(
+                      dayKey == null
+                          ? UploadQueueCopy.savedUpload
+                          : UploadQueueCopy.savedOn(dayKey),
+                      style: TextStyle(
+                        fontFamily: TdFont.fontSans,
+                        fontSize: TdSize.fsBody,
+                        fontWeight: TdWeight.fwBold,
+                        color: colors.ink,
+                        height: 18 / TdSize.fsBody,
+                      ),
+                    ),
+                    if (sub != null)
+                      Text(
+                        sub,
+                        style: TextStyle(
+                          fontFamily: TdFont.fontSans,
+                          fontSize: TdSize.fsCaption,
+                          fontWeight: TdWeight.fwRegular,
+                          color: colors.mut,
+                          height: 14 / TdSize.fsCaption,
+                        ),
+                      ),
+                  ],
+                ),
                 Text(
-                  dayKey == null
-                      ? UploadQueueCopy.savedUpload
-                      : UploadQueueCopy.night(dayKey),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  UploadQueueCopy.size(row.bytes),
                   style: TextStyle(
                     fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsBody,
+                    fontSize: TdSize.fsLabel,
                     fontWeight: TdWeight.fwBold,
                     color: colors.ink,
-                    height: 18 / TdSize.fsBody,
+                    height: 17 / TdSize.fsLabel,
                   ),
                 ),
-                if (sub != null)
-                  Text(
-                    sub,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsCaption,
-                      fontWeight: TdWeight.fwRegular,
-                      color: colors.mut,
-                      height: 14 / TdSize.fsCaption,
-                    ),
-                  ),
               ],
-            ),
-          ),
-          Text(
-            UploadQueueCopy.size(row.bytes),
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsLabel,
-              fontWeight: TdWeight.fwBold,
-              color: colors.ink,
-              height: 17 / TdSize.fsLabel,
             ),
           ),
         ],
@@ -133,7 +138,7 @@ class _NightRow extends StatelessWidget {
   }
 }
 
-/// The loading shapes OpenPencil draws in place of the nights.
+/// The loading shapes OpenPencil draws in place of the uploads.
 class UploadQueueNightsLoading extends StatelessWidget {
   const UploadQueueNightsLoading({super.key});
 
@@ -162,8 +167,12 @@ class UploadQueueNightsLoading extends StatelessWidget {
                 spacing: TdSize.sp12,
                 children: [
                   _bar(colors, 36, 36, TdSize.rLg),
-                  _bar(colors, 150, 12, TdSize.rSm),
-                  const Spacer(),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: _bar(colors, 150, 12, TdSize.rSm),
+                    ),
+                  ),
                   _bar(colors, 40, 12, TdSize.rSm),
                 ],
               ),

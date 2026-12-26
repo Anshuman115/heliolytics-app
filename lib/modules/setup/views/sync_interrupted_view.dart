@@ -10,6 +10,8 @@ import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/setup/controllers/sync_interrupted_controller.dart';
+import 'package:heliolytics/modules/setup/views/setup_copy.dart';
+import 'package:heliolytics/modules/setup/views/setup_parts.dart';
 import 'package:heliolytics/modules/setup/views/setup_wizard_layout.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
@@ -47,6 +49,11 @@ class SyncInterruptedView extends GetView<SyncInterruptedController> {
                     Icon(TdIcons.bluetoothOff, size: 28, color: colors.acx),
                     Text(
                       'Strap disconnected',
+                      // Any larger and the second word breaks on a narrow
+                      // phone.
+                      textScaler: MediaQuery.textScalerOf(
+                        context,
+                      ).clamp(maxScaleFactor: 1.6),
                       style: TextStyle(
                         fontFamily: TdFont.fontSans,
                         fontSize: TdSize.fsValue,
@@ -55,7 +62,7 @@ class SyncInterruptedView extends GetView<SyncInterruptedController> {
                       ),
                     ),
                     Text(
-                      'Reconnect to sync ${controller.days} days.',
+                      SetupCopy.interruptedNext,
                       style: TextStyle(
                         fontFamily: TdFont.fontSans,
                         fontSize: TdSize.fsBody,
@@ -63,18 +70,18 @@ class SyncInterruptedView extends GetView<SyncInterruptedController> {
                         color: colors.mut,
                       ),
                     ),
-                    Text(
-                      'Your range is saved.',
-                      style: TextStyle(
-                        fontFamily: TdFont.fontSans,
-                        fontSize: TdSize.fsSm,
-                        fontWeight: TdWeight.fwRegular,
-                        color: colors.mut,
-                      ),
-                    ),
                   ],
                 ),
               ),
+              if (controller.failedAgain.value)
+                Semantics(
+                  liveRegion: true,
+                  child: const SetupBanner(
+                    icon: TdIcons.circleAlert,
+                    title: SetupCopy.interruptedAgainTitle,
+                    subtitle: SetupCopy.interruptedAgain,
+                  ),
+                ),
             ],
           ),
           action: SetupCta(

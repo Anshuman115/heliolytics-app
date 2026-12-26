@@ -72,6 +72,9 @@ abstract final class GoalsCopy {
     GoalKind.activeHours => '$value',
   };
 
+  /// A value as a screen reader says it: `Steps 11,000`.
+  static String valueSpoken(String label, String value) => '$label $value';
+
   /// `suggested 450`.
   static String suggestedValue(GoalKind kind, int value) =>
       '$suggested ${GoalsCopy.value(kind, value)}';
