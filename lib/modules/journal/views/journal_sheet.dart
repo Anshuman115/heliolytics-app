@@ -327,6 +327,7 @@ class _JournalSheetState extends State<JournalSheet> {
       type: MaterialType.transparency,
       child: TextField(
         controller: controller,
+        readOnly: _entry.saving.value,
         minLines: minLines,
         maxLines: maxLines,
         textCapitalization: TextCapitalization.sentences,
