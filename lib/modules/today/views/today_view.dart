@@ -10,6 +10,7 @@ import 'package:heliolytics/data/models/activity_metric.dart';
 import 'package:heliolytics/data/models/edit_workout_request.dart';
 import 'package:heliolytics/modules/live_glance/views/live_glance_capsule.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/bluetooth_off_copy.dart';
 import 'package:heliolytics/core/widgets/bluetooth_off_dialog.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
@@ -254,37 +255,7 @@ class TodayView extends GetView<TodayController> {
                 child: Center(child: _swipeHint()),
               ),
             ],
-            if (state == TodayPageState.calendarSheet) ...[
-              _closingScrim(controller.closeCalendar),
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: TodayCalendarSheet(controller: controller),
-              ),
-            ],
-            if (state == TodayPageState.bluetoothOff) ...[
-              const TodayScrim(),
-              // OpenPencil draws the dialog a little below the screen's centre.
-              Padding(
-                padding: const EdgeInsets.only(top: TdSize.sp26 + TdSize.sp1),
-                child: Center(
-                  child: BluetoothOffDialog(
-                    onLater: controller.dismissBluetoothPrompt,
-                    onTurnOn: controller.turnBluetoothOn,
-                  ),
-                ),
-              ),
-            ],
-            if (controller.partialDaySheetOpen.value) ...[
-              _closingScrim(controller.closePartialDaySheet),
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: TodayPartialDaySheet(controller: controller),
-              ),
-            ],
+            _modal(context, state),
           ],
         ),
       ),
@@ -302,22 +273,67 @@ class TodayView extends GetView<TodayController> {
       if (!controller.workoutRunning.value)
         Padding(
           padding: const EdgeInsets.only(bottom: TdSize.sp6),
-          child: TdButton(
-            label: TodayCopy.startWorkout,
-            icon: TdIcons.play,
-            onPressed: _openSportChooser,
-          ),
+          child: Builder(builder: _startButton),
         ),
     ],
   );
 
-  /// The wash behind a sheet; a tap on it closes the sheet.
-  Widget _closingScrim(VoidCallback onClose) => GestureDetector(
-    excludeFromSemantics: true,
-    behavior: HitTestBehavior.opaque,
-    onTap: onClose,
-    child: const TodayScrim(),
-  );
+  /// The quiet way into a workout, under the day's own answer. Its fill is
+  /// close to the light page, so light draws an edge around it.
+  Widget _startButton(BuildContext context) {
+    final button = TdButton(
+      label: TodayCopy.startWorkout,
+      icon: TdIcons.play,
+      kind: ButtonKind.secondary,
+      onPressed: _openSportChooser,
+    );
+    if (Theme.of(context).brightness == Brightness.dark) return button;
+    return DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: BoxDecoration(
+        border: Border.all(color: context.td.mut),
+        borderRadius: BorderRadius.circular(TdSize.rButton),
+      ),
+      child: button,
+    );
+  }
+
+  /// The sheet or dialog over the day, in the order Back closes them. A tap
+  /// beside the Bluetooth dialog does not answer it.
+  Widget _modal(BuildContext context, TodayPageState state) {
+    final calendar = state == TodayPageState.calendarSheet;
+    final bluetooth = state == TodayPageState.bluetoothOff;
+    return TdModalLayer(
+      label: calendar
+          ? TodayCopy.monthYear(controller.calendarMonth.value)
+          : bluetooth
+          ? BluetoothOffCopy.title
+          : TodayCopy.partialDay,
+      onDismiss: calendar
+          ? controller.closeCalendar
+          : bluetooth
+          ? null
+          : controller.closePartialDaySheet,
+      alignment: bluetooth ? Alignment.center : Alignment.bottomCenter,
+      scrim: todayScrim(context),
+      child: calendar
+          ? TodayCalendarSheet(controller: controller)
+          : bluetooth
+          // OpenPencil draws the dialog a little below the screen's centre.
+          ? Padding(
+              padding: const EdgeInsets.only(top: TdSize.sp26 + TdSize.sp1),
+              child: SingleChildScrollView(
+                child: BluetoothOffDialog(
+                  onLater: controller.dismissBluetoothPrompt,
+                  onTurnOn: controller.turnBluetoothOn,
+                ),
+              ),
+            )
+          : controller.partialDaySheetOpen.value
+          ? TodayPartialDaySheet(controller: controller)
+          : null,
+    );
+  }
 
   /// True when the content under the bar draws the live workout hero.
   bool _drawsHero(TodayPageState state, TodayPageState? edge) {
@@ -444,8 +460,8 @@ class TodayView extends GetView<TodayController> {
   Widget _releaseRow(BuildContext context) {
     final td = context.td;
     final armed = controller.pullArmed;
-    return SizedBox(
-      height: 42,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 42),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         spacing: TdSize.sp10,
@@ -464,14 +480,16 @@ class TodayView extends GetView<TodayController> {
               color: armed ? td.onac : td.mut,
             ),
           ),
-          Text(
-            armed ? TodayCopy.releaseToSync : TodayCopy.keepPulling,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsBodyLg,
-              fontWeight: TdWeight.fwBold,
-              color: td.ink,
-              height: 19 / TdSize.fsBodyLg,
+          Flexible(
+            child: Text(
+              armed ? TodayCopy.releaseToSync : TodayCopy.keepPulling,
+              style: TextStyle(
+                fontFamily: TdFont.fontSans,
+                fontSize: TdSize.fsBodyLg,
+                fontWeight: TdWeight.fwBold,
+                color: td.ink,
+                height: 19 / TdSize.fsBodyLg,
+              ),
             ),
           ),
         ],
@@ -489,9 +507,10 @@ class TodayView extends GetView<TodayController> {
   /// The running sync: where it has got to and the ten dots under it.
   Widget _syncStrip(BuildContext context) {
     final td = context.td;
-    return SizedBox(
-      height: 58,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 58),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         spacing: TdSize.sp8,
         children: [
@@ -509,14 +528,16 @@ class TodayView extends GetView<TodayController> {
                 ),
                 child: Icon(TdIcons.refreshCw, size: 15, color: td.onac),
               ),
-              Text(
-                TodayCopy.syncingRun(controller.syncRun),
-                style: TextStyle(
-                  fontFamily: TdFont.fontSans,
-                  fontSize: TdSize.fsBody,
-                  fontWeight: TdWeight.fwBold,
-                  color: td.ink,
-                  height: 18 / TdSize.fsBody,
+              Flexible(
+                child: Text(
+                  TodayCopy.syncingRun(controller.syncRun),
+                  style: TextStyle(
+                    fontFamily: TdFont.fontSans,
+                    fontSize: TdSize.fsBody,
+                    fontWeight: TdWeight.fwBold,
+                    color: td.ink,
+                    height: 18 / TdSize.fsBody,
+                  ),
                 ),
               ),
             ],

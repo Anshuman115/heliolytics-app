@@ -12,14 +12,9 @@ import 'package:heliolytics/modules/today/controllers/today_controller.dart';
 import 'package:heliolytics/modules/today/views/today_copy.dart';
 import 'package:heliolytics/modules/today/views/today_parts.dart';
 
-/// The wash the calendar sheet and the Bluetooth dialog sit on.
-class TodayScrim extends StatelessWidget {
-  const TodayScrim({super.key});
-
-  @override
-  Widget build(BuildContext context) =>
-      ColoredBox(color: context.td.onac.withValues(alpha: 0.5));
-}
+/// The wash behind a sheet or dialog on Today and Edit Today.
+Color todayScrim(BuildContext context) =>
+    context.td.onac.withValues(alpha: 0.5);
 
 /// The day picker: the shown month, a Monday-first grid and the entry that
 /// closes it. Days after today cannot be picked.
@@ -55,116 +50,126 @@ class TodayCalendarSheet extends StatelessWidget {
           TdSize.sp18,
           TdSize.sp16,
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: TdSize.sp8,
-          children: [
-            Center(
-              child: Container(
-                width: TdSize.sp40,
-                height: TdSize.sp4,
-                decoration: BoxDecoration(
-                  color: td.dl,
-                  borderRadius: BorderRadius.circular(TdSize.rBar),
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: TdSize.sp8,
+              children: [
+                Center(
+                  child: Container(
+                    width: TdSize.sp40,
+                    height: TdSize.sp4,
+                    decoration: BoxDecoration(
+                      color: td.dl,
+                      borderRadius: BorderRadius.circular(TdSize.rBar),
+                    ),
+                  ),
                 ),
-              ),
-            ),
-            SizedBox(
-              height: TdSize.sp26,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  TdTap(
-                    label: TodayCopy.previousMonth,
-                    onTap: controller.showPreviousMonth,
-                    child: Icon(
-                      TdIcons.chevronLeft,
-                      size: TdSize.sp18,
-                      color: td.mut,
-                    ),
-                  ),
-                  Expanded(
-                    child: Text(
-                      TodayCopy.monthYear(month),
-                      textAlign: TextAlign.center,
-                      style: todaySans(
-                        size: TdSize.fsBodyLg,
-                        weight: TdWeight.fwBold,
-                        color: td.ink,
-                      ),
-                    ),
-                  ),
-                  TdTap(
-                    label: TodayCopy.nextMonth,
-                    onTap: controller.canShowNextMonth
-                        ? controller.showNextMonth
-                        : null,
-                    child: Icon(
-                      TdIcons.chevronRight,
-                      size: TdSize.sp18,
-                      color: controller.canShowNextMonth ? td.mut : td.dim,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            SizedBox(
-              height: TdSize.sp14,
-              child: Row(
-                children: [
-                  for (var index = 0; index < 7; index++)
-                    Expanded(
-                      child: Text(
-                        TodayCopy.weekdayInitial(
-                          start.add(Duration(days: index)),
-                        ),
-                        textAlign: TextAlign.center,
-                        style: todaySans(
-                          size: TdSize.fsTiny,
-                          weight: TdWeight.fwSemibold,
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: TdSize.sp26),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      TdTap(
+                        label: TodayCopy.previousMonth,
+                        onTap: controller.showPreviousMonth,
+                        child: Icon(
+                          TdIcons.chevronLeft,
+                          size: TdSize.sp18,
                           color: td.mut,
                         ),
                       ),
-                    ),
-                ],
-              ),
-            ),
-            for (var week = 0; week < weeks; week++)
-              SizedBox(
-                height: _rowHeight,
-                child: Row(
-                  children: [
-                    for (var column = 0; column < 7; column++)
                       Expanded(
-                        child: _DayCell(
-                          date: start.add(Duration(days: week * 7 + column)),
-                          month: month.month,
-                          controller: controller,
+                        child: Text(
+                          TodayCopy.monthYear(month),
+                          textAlign: TextAlign.center,
+                          style: todaySans(
+                            size: TdSize.fsBodyLg,
+                            weight: TdWeight.fwBold,
+                            color: td.ink,
+                          ),
                         ),
                       ),
-                  ],
+                      TdTap(
+                        label: TodayCopy.nextMonth,
+                        control: true,
+                        onTap: controller.canShowNextMonth
+                            ? controller.showNextMonth
+                            : null,
+                        child: Icon(
+                          TdIcons.chevronRight,
+                          size: TdSize.sp18,
+                          color: controller.canShowNextMonth ? td.mut : td.dim,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            SizedBox(
-              height: TdSize.sp28,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Text(
-                    TodayCopy.futureDaysDisabled,
-                    style: todaySans(size: TdSize.fsXs, color: td.mut),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: TdSize.sp14),
+                  child: Row(
+                    children: [
+                      for (var index = 0; index < 7; index++)
+                        Expanded(
+                          child: Text(
+                            TodayCopy.weekdayInitial(
+                              start.add(Duration(days: index)),
+                            ),
+                            textAlign: TextAlign.center,
+                            style: todaySans(
+                              size: TdSize.fsTiny,
+                              weight: TdWeight.fwSemibold,
+                              color: td.mut,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
-                  TodayInkChip(
-                    label: TodayCopy.done,
-                    roomy: true,
-                    onTap: controller.closeCalendar,
+                ),
+                for (var week = 0; week < weeks; week++)
+                  SizedBox(
+                    height: _rowHeight,
+                    child: Row(
+                      children: [
+                        for (var column = 0; column < 7; column++)
+                          Expanded(
+                            child: _DayCell(
+                              date: start.add(
+                                Duration(days: week * 7 + column),
+                              ),
+                              month: month.month,
+                              controller: controller,
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
-                ],
-              ),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: TdSize.sp28),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          TodayCopy.futureDaysDisabled,
+                          style: todaySans(size: TdSize.fsXs, color: td.mut),
+                        ),
+                      ),
+                      TodayInkChip(
+                        label: TodayCopy.done,
+                        roomy: true,
+                        onTap: controller.closeCalendar,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -203,6 +208,7 @@ class _DayCell extends StatelessWidget {
       ),
     );
     return TdTap(
+      control: true,
       selected: selected,
       onTap: future ? null : () => controller.selectDay(dayKey),
       child: Center(

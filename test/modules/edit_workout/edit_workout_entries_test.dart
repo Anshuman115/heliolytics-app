@@ -213,8 +213,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Delete workout'));
-    await tester.pumpAndSettle();
+    await pickFromMoreMenu(tester, 'Delete workout');
 
     expect(Get.currentRoute, Routes.editWorkout);
     expect(captured!.mode, EditWorkoutMode.delete);

@@ -1,5 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -9,8 +11,8 @@ import 'package:heliolytics/modules/night/controllers/night_controller.dart';
 import 'package:heliolytics/modules/night/views/night_copy.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
-/// The pills under the signals: Vitals, Breathing, Regularity and Plan on
-/// the first row; What shaped it and Morning on the second.
+/// The pills under the signals: Vitals, Breathing, Regularity, Plan, What
+/// shaped it and Morning, wrapped to the width.
 class NightLinks extends StatelessWidget {
   const NightLinks({super.key, required this.controller});
 
@@ -18,63 +20,39 @@ class NightLinks extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: TdSize.sp10,
+    final links = <(String, VoidCallback)>[
+      (NightCopy.vitals, controller.openVitals),
+      (
+        NightCopy.breathing,
+        () => Get.toNamed<void>(Routes.breathing(controller.dayKey)),
+      ),
+      (
+        NightCopy.regularity,
+        () => Get.toNamed<void>(Routes.regularity(controller.dayKey)),
+      ),
+      (NightCopy.plan, () => Get.toNamed<void>(Routes.sleepPlan)),
+      (
+        NightCopy.whatShapedIt,
+        () => Get.toNamed<void>(Routes.sleepScoreFor(controller.dayKey)),
+      ),
+      (
+        NightCopy.morning,
+        () => Get.toNamed<void>(
+          '${Routes.sleepMorning}?${Routes.dayKeyParam}='
+          '${Uri.encodeQueryComponent(controller.dayKey)}',
+        ),
+      ),
+    ];
+    final pillHeight =
+        2 * TdSize.sp6 +
+        tdScaledLine(context, line: TdSize.sp15, fontSize: TdSize.fsSm);
+    return Wrap(
+      spacing: TdSize.sp8,
+      // The rows stand a finger apart, so no pill takes its neighbour's taps.
+      runSpacing: math.max(TdSize.sp10, TdTap.minReach - pillHeight),
       children: [
-        SizedBox(
-          height: 27,
-          child: Row(
-            spacing: TdSize.sp8,
-            children: [
-              TdPill(
-                label: NightCopy.vitals,
-                tone: PillTone.well,
-                onTap: controller.openVitals,
-              ),
-              TdPill(
-                label: NightCopy.breathing,
-                tone: PillTone.well,
-                onTap: () =>
-                    Get.toNamed<void>(Routes.breathing(controller.dayKey)),
-              ),
-              TdPill(
-                label: NightCopy.regularity,
-                tone: PillTone.well,
-                onTap: () =>
-                    Get.toNamed<void>(Routes.regularity(controller.dayKey)),
-              ),
-              TdPill(
-                label: NightCopy.plan,
-                tone: PillTone.well,
-                onTap: () => Get.toNamed<void>(Routes.sleepPlan),
-              ),
-            ],
-          ),
-        ),
-        SizedBox(
-          height: 27,
-          child: Row(
-            spacing: TdSize.sp8,
-            children: [
-              TdPill(
-                label: NightCopy.whatShapedIt,
-                tone: PillTone.well,
-                onTap: () => Get.toNamed<void>(
-                  Routes.sleepScoreFor(controller.dayKey),
-                ),
-              ),
-              TdPill(
-                label: NightCopy.morning,
-                tone: PillTone.well,
-                onTap: () => Get.toNamed<void>(
-                  '${Routes.sleepMorning}?${Routes.dayKeyParam}='
-                  '${Uri.encodeQueryComponent(controller.dayKey)}',
-                ),
-              ),
-            ],
-          ),
-        ),
+        for (final (label, onTap) in links)
+          TdPill(label: label, tone: PillTone.well, onTap: onTap),
       ],
     );
   }

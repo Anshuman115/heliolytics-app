@@ -4,9 +4,11 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/chart_summary.dart';
 import 'package:heliolytics/core/widgets/components/td_card.dart';
 import 'package:heliolytics/modules/health_metrics/controllers/floors_controller.dart';
 import 'package:heliolytics/modules/health_metrics/views/health_metrics_copy.dart';
+import 'package:heliolytics/modules/health_metrics/views/health_metrics_parts.dart';
 
 /// The day's floors by hour, the goal bar and the line saying how far the
 /// total got against the goal.
@@ -30,8 +32,10 @@ class FloorsBarsCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp10,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: TdSize.sp8,
             children: [
               Text(
                 HealthMetricsCopy.byTheHour,
@@ -55,46 +59,72 @@ class FloorsBarsCard extends StatelessWidget {
                 ),
             ],
           ),
-          SizedBox(
-            height: _barArea,
-            child: Row(
-              spacing: TdSize.sp3,
+          ChartSummary(
+            label: _spoken(),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: TdSize.sp10,
               children: [
-                for (final bar in controller.bars)
-                  Expanded(
-                    child: Align(
-                      alignment: Alignment.bottomCenter,
-                      child: Container(
-                        height: bar.height,
-                        decoration: BoxDecoration(
-                          color: _barColor(td, bar.tone),
-                          borderRadius: BorderRadius.circular(TdSize.rBar),
+                SizedBox(
+                  height: _barArea,
+                  child: Row(
+                    spacing: TdSize.sp3,
+                    children: [
+                      for (final bar in controller.bars)
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.bottomCenter,
+                            child: Container(
+                              height: bar.height,
+                              decoration: BoxDecoration(
+                                color: _barColor(td, bar.tone),
+                                borderRadius: BorderRadius.circular(
+                                  TdSize.rBar,
+                                ),
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              for (final hour in HealthMetricsCopy.axisHours)
-                Text(
-                  hour,
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsXs,
-                    fontWeight: TdWeight.fwSemibold,
-                    color: td.mut,
+                    ],
                   ),
                 ),
-            ],
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    for (final hour in HealthMetricsCopy.axisHours)
+                      Text(
+                        hour,
+                        style: TextStyle(
+                          fontFamily: TdFont.fontSans,
+                          fontSize: TdSize.fsXs,
+                          fontWeight: TdWeight.fwSemibold,
+                          color: td.mut,
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
           ),
           _progress(context),
           _pace(context),
         ],
       ),
+    );
+  }
+
+  /// The bars as drawn: an hour the server leaves out has no floors.
+  String _spoken() {
+    final floors = {for (final row in controller.hourly) row.hour: row.floors};
+    return hourlyBarsSummary(
+      metric: HealthMetricsCopy.floorsLabel,
+      unit: HealthMetricsCopy.floorsUnit,
+      asOf: controller.asOfClock,
+      hours: [
+        for (var hour = 0; hour <= (controller.currentHour ?? 23); hour++)
+          floors[hour] ?? 0,
+      ],
+      format: HealthMetricsCopy.floorsCount,
     );
   }
 
@@ -144,10 +174,12 @@ class FloorsBarsCard extends StatelessWidget {
     final total = controller.total;
     final goal = controller.goal;
     final percent = controller.percentOfGoal;
-    return SizedBox(
-      height: 15,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: TdSize.sp15),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: TdSize.sp8,
         children: [
           if (total != null && goal != null)
             Text(

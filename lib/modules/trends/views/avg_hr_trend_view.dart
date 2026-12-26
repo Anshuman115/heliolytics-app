@@ -13,6 +13,7 @@ import 'package:heliolytics/data/models/trend_summaries.dart';
 import 'package:heliolytics/modules/trends/controllers/trends_controller.dart';
 import 'package:heliolytics/modules/trends/views/trends_copy.dart';
 import 'package:heliolytics/modules/trends/views/trend_metric_parts.dart';
+import 'package:heliolytics/modules/trends/views/trend_plots.dart';
 
 /// The row id the Trends Avg HR notes use in their slots.
 const String _noteRow = 'trends-avg-hr';
@@ -87,13 +88,15 @@ class AvgHrTrendView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Icon(TdIcons.lock, size: 13, color: td.dim),
-        Text(
-          _offNote,
-          style: TextStyle(
-            fontFamily: TdFont.fontSans,
-            fontSize: TdSize.fsSm,
-            fontWeight: TdWeight.fwRegular,
-            color: td.mut,
+        Flexible(
+          child: Text(
+            _offNote,
+            style: TextStyle(
+              fontFamily: TdFont.fontSans,
+              fontSize: TdSize.fsSm,
+              fontWeight: TdWeight.fwRegular,
+              color: td.mut,
+            ),
           ),
         ),
       ],
@@ -120,27 +123,30 @@ class AvgHrTrendView extends StatelessWidget {
               ('Max', controller.avgHrMaxText),
             ],
           ),
-          SizedBox(
+          TrendDayLine(
+            metric: TrendsCopy.metricLabel(TrendsMetric.avgHr),
+            unit: 'bpm',
+            points: day?.metric.chart ?? const [],
             height: 112,
-            child: TrendLineChart(
-              points: day?.metric.chart ?? const [],
-              bandLow: controller.avgHrBandLow,
-              bandHigh: controller.avgHrBandHigh,
-              minY: domain?.min,
-              maxY: domain?.max,
-              minX: 0,
-              maxX: trendDayLastMinute,
+            bandLow: controller.avgHrBandLow,
+            bandHigh: controller.avgHrBandHigh,
+            minY: domain?.min,
+            maxY: domain?.max,
+            count: controller.avgHrPointsText,
+          ),
+          if ((controller.avgHrBandLow, controller.avgHrBandHigh) case (
+            final low?,
+            final high?,
+          ))
+            Text(
+              TrendsCopy.usualBand(trendWhole(low), trendWhole(high), 'bpm'),
+              style: TextStyle(
+                fontFamily: TdFont.fontSans,
+                fontSize: TdSize.fsCaption,
+                fontWeight: TdWeight.fwRegular,
+                color: context.td.mut,
+              ),
             ),
-          ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              const _AxisText('00:00'),
-              _AxisText('${controller.avgHrPointsText} pts'),
-              const _AxisText('23:59'),
-            ],
-          ),
         ],
       ),
     );
@@ -166,28 +172,8 @@ class AvgHrTrendView extends StatelessWidget {
 
   String? _chipWord(AvgHrChip? chip) => switch (chip) {
     null => null,
-    AvgHrChip.normal => 'normal',
+    AvgHrChip.normal => TrendsCopy.pillInRange,
     AvgHrChip.high => 'high',
     AvgHrChip.low => 'low',
   };
-}
-
-/// The small caption text at the ends and middle of the series axis.
-class _AxisText extends StatelessWidget {
-  const _AxisText(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: TextStyle(
-        fontFamily: TdFont.fontSans,
-        fontSize: TdSize.fsCaption,
-        fontWeight: TdWeight.fwRegular,
-        color: context.td.mut,
-      ),
-    );
-  }
 }

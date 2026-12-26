@@ -26,6 +26,7 @@ import 'package:heliolytics/data/services/health/hr_zones_service.dart';
 import 'package:heliolytics/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/health/recovery_time_summary_service.dart';
+import 'package:heliolytics/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/data/services/workouts/workout_track_math.dart';
 import 'package:heliolytics/routes/app_routes.dart';
@@ -151,7 +152,22 @@ class WorkoutSummaryController extends GetxController {
   /// The strap's readings from a minute before the end to a minute after it;
   /// empty while there is no line to draw.
   final RxList<HrPoint> dropTrace = <HrPoint>[].obs;
-  bool _samplesFailed = false;
+  final RxBool _samplesFailed = false.obs;
+
+  /// True until the heart rate read of this workout answered.
+  final samplesLoading = true.obs;
+
+  /// The pauses the phone kept of this workout; empty for a workout it did
+  /// not record, since the server sends none.
+  List<WorkoutPause> pauses = const [];
+
+  /// The longest step between two of [samples] the heart rate line still
+  /// joins. The server sends one reading a minute. The phone keeps about one a
+  /// second and skips the frames without a heart rate, so its readings count
+  /// as missing after the same [liveHrFreshnessLimit] as on the live screen.
+  Duration maxSampleGap = _servedGap;
+
+  static const Duration _servedGap = Duration(seconds: 120);
   int _generation = 0;
   StreamSubscription<String>? _activityChanges;
   Worker? _landedWorker;
@@ -213,7 +229,8 @@ class WorkoutSummaryController extends GetxController {
     routeFailed.value = false;
     samples.clear();
     dropTrace.clear();
-    _samplesFailed = false;
+    _samplesFailed.value = false;
+    samplesLoading.value = true;
 
     final serverId = _serverId ??= _landedServerId;
     if (serverId == null) {
@@ -600,6 +617,11 @@ class WorkoutSummaryController extends GetxController {
   /// Heart rate at the end of a mind workout, from the series window.
   int? get hrEnd => samples.isEmpty ? null : samples.last.bpm;
 
+  /// How far the heart rate fell from the first reading to the last, negative
+  /// for a rise; null without two readings to compare.
+  int? get hrFall =>
+      samples.length < 2 ? null : samples.first.bpm - samples.last.bpm;
+
   /// Lowest heart rate inside the workout: from the series window, else the
   /// one served with the workout.
   int? get hrMin {
@@ -615,15 +637,6 @@ class WorkoutSummaryController extends GetxController {
 
   /// The min under the heart rate chart: the served one, else the window's.
   int? get minHr => detail.value?.minHr ?? hrMin;
-
-  /// The chart's bpm axis, from the workout's min and max; null scales the
-  /// line to its own samples.
-  (double, double)? get chartBounds {
-    final low = minHr;
-    final high = maxHr;
-    if (low == null || high == null || high <= low) return null;
-    return (low.toDouble(), high.toDouble());
-  }
 
   /// The bpm range of [zone] under the personal profile; 0 is below zone 1.
   String zoneRange(int zone) {
@@ -670,8 +683,8 @@ class WorkoutSummaryController extends GetxController {
             sample,
       ];
       // The strap's minutes arrive with its next sync.
-      samples.assignAll(served.isEmpty ? _phoneSamples() : served);
-      _samplesFailed = false;
+      _showSamples(served);
+      _samplesFailed.value = false;
     } catch (error) {
       if (generation != _generation) return;
       AppLogger.instance.log(
@@ -680,8 +693,17 @@ class WorkoutSummaryController extends GetxController {
         error: error,
       );
       samples.clear();
-      _samplesFailed = true;
+      _samplesFailed.value = true;
     }
+    samplesLoading.value = false;
+  }
+
+  /// Shows the [served] readings, or the phone's own when there are none.
+  void _showSamples(List<HeartRateSample> served) {
+    final session = _phoneRecording?.session;
+    pauses = session?.pauses ?? const [];
+    maxSampleGap = served.isEmpty ? liveHrFreshnessLimit : _servedGap;
+    samples.assignAll(served.isEmpty ? _phoneSamples(session) : served);
   }
 
   Future<void> _loadRecovery(String dayKey, int generation) async {
@@ -709,21 +731,21 @@ class WorkoutSummaryController extends GetxController {
   );
 
   /// True when the mind heart rate read failed.
-  bool get mindSeriesFailed => _samplesFailed;
+  bool get mindSeriesFailed => _samplesFailed.value;
 
   /// The injected clock, for the view's now based values.
   DateTime get now => _now();
 
   // --- Phone copy ---------------------------------------------------------
 
-  /// The readings the phone kept of this workout; empty once it dropped them.
-  List<HeartRateSample> _phoneSamples() {
-    final clientId = localClientId;
-    final recording = clientId == null
-        ? null
-        : _recorder?.localRecording(clientId);
-    if (recording == null) return const [];
-    final session = recording.session;
+  /// The phone's copy of this workout; null once it dropped it.
+  WorkoutRecording? get _phoneRecording => switch (localClientId) {
+    final clientId? => _recorder?.localRecording(clientId),
+    null => null,
+  };
+
+  List<HeartRateSample> _phoneSamples(WorkoutSession? session) {
+    if (session == null) return const [];
     final dayKey = dayKeyFor(istWallClock(session.startedAt));
     return [
       for (final sample in session.hrSamples)
@@ -735,10 +757,7 @@ class WorkoutSummaryController extends GetxController {
   /// the recording already left memory, into the same detail shape the
   /// server serves.
   Future<void> _loadLocal(int generation) async {
-    final clientId = localClientId;
-    final recording = clientId == null
-        ? null
-        : _recorder?.localRecording(clientId);
+    final recording = _phoneRecording;
     if (generation != _generation) return;
     if (recording == null) {
       _localCopy = false;
@@ -748,7 +767,8 @@ class WorkoutSummaryController extends GetxController {
     }
     final local = _localDetail(recording);
     _localCopy = true;
-    samples.assignAll(_phoneSamples());
+    _showSamples(const []);
+    samplesLoading.value = false;
     detail.value = local;
     status.value = LoadStatus.ready;
     await _loadNotes(local.dayKey, generation);

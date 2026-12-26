@@ -56,6 +56,7 @@ void main() {
         permissions: fixture.permissions,
         settings: fixture.settings,
         detection: fixture.detection,
+          server: fixture.server,
         now: () => strapNow,
       ),
     );

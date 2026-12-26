@@ -28,13 +28,14 @@ class WorkoutSummaryView extends GetView<WorkoutSummaryController> {
       // day notes answer after the detail.
       final note = controller.note;
       final showDrop = controller.showsHrDrop || controller.hrDropNeedsSync;
-      // The sheets sit outside TdScreen's Scaffold: the Material gives their text the theme's style instead of the debug underline.
+      final deleteLabel = _deleteLabel(state);
+      // The toasts sit outside TdScreen's Scaffold: the Material gives their text the theme's style instead of the debug underline.
       final page = Material(
         type: MaterialType.transparency,
         child: Stack(
           children: [
             TdScreen(
-              bottom: _bottom(state),
+              bottom: _done(state),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: TdSize.sp10,
@@ -47,6 +48,10 @@ class WorkoutSummaryView extends GetView<WorkoutSummaryController> {
                         state == WorkoutSummaryState.run ||
                         state == WorkoutSummaryState.mind ||
                         state == WorkoutSummaryState.noHrReadings,
+                    deleteLabel: deleteLabel,
+                    onDelete: controller.canDelete
+                        ? () => _delete(deleteLabel)
+                        : null,
                   ),
                   if (state == WorkoutSummaryState.loading)
                     const WorkoutSummaryLoading()
@@ -62,8 +67,16 @@ class WorkoutSummaryView extends GetView<WorkoutSummaryController> {
                 ],
               ),
             ),
-            if (state == WorkoutSummaryState.loadInfo)
-              WorkoutLoadInfoSheet(onClose: controller.closeLoadInfo),
+            TdModalLayer(
+              label: WorkoutSummaryCopy.sheetTitle,
+              onDismiss: controller.closeLoadInfo,
+              child: state == WorkoutSummaryState.loadInfo
+                  ? WorkoutLoadInfoSheet(
+                      effect: controller.trainingEffect,
+                      onClose: controller.closeLoadInfo,
+                    )
+                  : null,
+            ),
             if (controller.deletedToast.value)
               Positioned(
                 left: TdSize.sp16,
@@ -123,43 +136,37 @@ class WorkoutSummaryView extends GetView<WorkoutSummaryController> {
     _ => WorkoutSummaryCopy.title,
   };
 
-  /// The actions OpenPencil pins under the scroll: Done right after finishing, and
-  /// Delete on every frame that carries a workout.
-  Widget? _bottom(WorkoutSummaryState state) {
-    final delete = TdButton(
-      label: state == WorkoutSummaryState.notSaved
-          ? WorkoutSummaryCopy.discardCopy
-          : WorkoutSummaryCopy.deleteWorkout,
-      icon: TdIcons.trash2,
-      kind: ButtonKind.secondary,
-      onPressed: controller.canDelete ? controller.openDelete : null,
-    );
-    return switch (state) {
-      WorkoutSummaryState.run ||
-        WorkoutSummaryState.offline ||
-      WorkoutSummaryState.saving ||
-      WorkoutSummaryState.notSaved when controller.justFinished => Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: TdSize.sp10,
-        children: [
-          TdButton(
-            label: WorkoutSummaryCopy.done,
-            icon: TdIcons.check,
-            onPressed: _back,
-          ),
-          delete,
-        ],
-      ),
-      WorkoutSummaryState.run ||
-      WorkoutSummaryState.offline ||
-      WorkoutSummaryState.saving ||
-      WorkoutSummaryState.notSaved ||
-      WorkoutSummaryState.mind ||
-      WorkoutSummaryState.noHrReadings => delete,
-      WorkoutSummaryState.loading ||
-      WorkoutSummaryState.failed ||
-      WorkoutSummaryState.loadInfo => null,
-    };
+  /// Done, pinned under the scroll right after finishing.
+  Widget? _done(WorkoutSummaryState state) => switch (state) {
+    WorkoutSummaryState.run ||
+    WorkoutSummaryState.offline ||
+    WorkoutSummaryState.saving ||
+    WorkoutSummaryState.notSaved when controller.justFinished => TdButton(
+      label: WorkoutSummaryCopy.done,
+      icon: TdIcons.check,
+      onPressed: _back,
+    ),
+    _ => null,
+  };
+
+  /// The More menu's entry in [state]; null on a frame with no workout to
+  /// delete.
+  static String? _deleteLabel(WorkoutSummaryState state) => switch (state) {
+    WorkoutSummaryState.notSaved => WorkoutSummaryCopy.discardCopy,
+    WorkoutSummaryState.run ||
+    WorkoutSummaryState.offline ||
+    WorkoutSummaryState.saving ||
+    WorkoutSummaryState.mind ||
+    WorkoutSummaryState.noHrReadings => WorkoutSummaryCopy.deleteWorkout,
+    WorkoutSummaryState.loading ||
+    WorkoutSummaryState.failed ||
+    WorkoutSummaryState.loadInfo => null,
+  };
+
+  /// Asks to delete what the menu named. The upload can land while the menu is
+  /// open, and the phone's copy is then no longer what a delete removes.
+  void _delete(String? label) {
+    if (label != _deleteLabel(controller.state)) return;
+    unawaited(controller.openDelete());
   }
 }

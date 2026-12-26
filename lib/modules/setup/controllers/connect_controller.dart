@@ -2,9 +2,11 @@ import 'dart:async';
 
 import 'package:get/get.dart';
 
+import 'package:heliolytics/core/haptics/app_haptics.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
+import 'package:heliolytics/routes/app_routes.dart';
 
 /// The Connect states drawn in OpenPencil.
 enum ConnectState { connecting, authenticating, retrying, failed, connected }
@@ -23,6 +25,9 @@ class ConnectController extends GetxController {
   /// Why the attempt failed; the band service's own message.
   final failureMessage = RxnString();
 
+  /// What failed, when the band service named it; null while an attempt runs.
+  final failure = Rxn<BandFailure>();
+
   final strapName = RxnString();
   final strapMac = RxnString();
 
@@ -33,6 +38,7 @@ class ConnectController extends GetxController {
   late final Worker _snapshotListen;
   bool _inFlight = false;
   bool _left = false;
+  bool _enteringKey = false;
 
   @override
   void onInit() {
@@ -85,13 +91,13 @@ class ConnectController extends GetxController {
   void _applySnapshot(BandSessionSnapshot snapshot) {
     if (_left || state.value != ConnectState.connected) return;
     if (snapshot.linkState != BandLinkState.error) return;
-    failureMessage.value = snapshot.errorMessage;
-    state.value = ConnectState.failed;
+    _fail(snapshot.failure, snapshot.errorMessage);
   }
 
   Future<void> connect() async {
     if (_inFlight) return;
     _inFlight = true;
+    failure.value = null;
     failureMessage.value = null;
     state.value = ConnectState.connecting;
     try {
@@ -99,15 +105,13 @@ class ConnectController extends GetxController {
       lease.release();
       if (isClosed || _left) return;
       state.value = ConnectState.connected;
+      AppHaptics.success();
       final saved = await _band.savedBattery();
       if (saved != null) battery.value = saved;
     } on BandUnavailable catch (error) {
       if (isClosed || _left) return;
-      final failure = error.failure;
-      failureMessage.value = failure == null
-          ? error.message
-          : bandFailureMessage(failure);
-      state.value = ConnectState.failed;
+      final cause = error.failure;
+      _fail(cause, cause == null ? error.message : bandFailureMessage(cause));
     } catch (error) {
       AppLogger.instance.log(
         'Setup connect failed',
@@ -115,12 +119,35 @@ class ConnectController extends GetxController {
         error: error,
       );
       if (isClosed || _left) return;
-      failureMessage.value = bandFailureMessage(BandFailure.unreachable);
-      state.value = ConnectState.failed;
+      _fail(
+        BandFailure.unreachable,
+        bandFailureMessage(BandFailure.unreachable),
+      );
     } finally {
       _inFlight = false;
     }
   }
 
+  void _fail(BandFailure? cause, String? message) {
+    failure.value = cause;
+    failureMessage.value = message;
+    state.value = ConnectState.failed;
+  }
+
   Future<void> retry() => connect();
+
+  /// Opens the key page after a rejected key, then connects with the key saved
+  /// there. Leaving that page without saving keeps the failure on screen: the
+  /// band service clears its block only for a new key.
+  Future<void> enterKeyAgain() async {
+    if (_inFlight || _enteringKey) return;
+    _enteringKey = true;
+    try {
+      await Get.toNamed<void>(Routes.authKey);
+    } finally {
+      _enteringKey = false;
+    }
+    if (isClosed || _left || _band.automaticConnectBlocked) return;
+    await connect();
+  }
 }

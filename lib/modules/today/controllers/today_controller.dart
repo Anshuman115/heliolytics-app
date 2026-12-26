@@ -9,6 +9,7 @@ import 'package:heliolytics/core/ist_time.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/core/sync/manual_sync_prompt.dart';
 import 'package:heliolytics/core/utils/display_format.dart';
+import 'package:heliolytics/core/utils/formatters.dart';
 import 'package:heliolytics/core/utils/stress_zones.dart';
 import 'package:heliolytics/data/models/activity_metric.dart';
 import 'package:heliolytics/data/models/day_bundle.dart';
@@ -105,11 +106,13 @@ enum TodayBodyStatus { loading, ready, failed }
 /// The five overnight vitals in the order OpenPencil draws them.
 enum TodayVital { hrv, rhr, temp, breath, spo2 }
 
-/// One vital's standing against the user's own usual band.
-enum TodayVitalStatus { missing, low, high, within }
+/// One vital's standing against the user's own usual band. [baseline] is a
+/// reading whose band is not known yet.
+enum TodayVitalStatus { missing, baseline, low, high, within }
 
-/// The body card caption: a missing value wins over an off value.
-enum TodayBodySummary { allNormal, off, missing }
+/// The body card caption: a reading outside its band, then a missing one,
+/// then one without a band. [inRange] needs every comparable reading assessed.
+enum TodayBodySummary { inRange, off, missing, baseline }
 
 /// Why a pull to sync stopped: the strap could not be reached, or another
 /// failure. The view picks its copy from it.
@@ -1168,11 +1171,19 @@ class TodayController extends GetxController {
       )
       .length;
 
-  /// The body caption: a missing value wins over an off value.
   TodayBodySummary get bodySummary {
-    if (missingVitalCount > 0) return TodayBodySummary.missing;
-    if (offVitalCount > 0) return TodayBodySummary.off;
-    return TodayBodySummary.allNormal;
+    final statuses = {for (final read in vitals) read.status};
+    if (statuses.contains(TodayVitalStatus.low) ||
+        statuses.contains(TodayVitalStatus.high)) {
+      return TodayBodySummary.off;
+    }
+    if (statuses.contains(TodayVitalStatus.missing)) {
+      return TodayBodySummary.missing;
+    }
+    if (statuses.contains(TodayVitalStatus.baseline)) {
+      return TodayBodySummary.baseline;
+    }
+    return TodayBodySummary.inRange;
   }
 
   /// True when the server served anything the page can draw for the day.
@@ -1341,7 +1352,7 @@ class TodayController extends GetxController {
     try {
       final outcome = fromBanner
           ? await runManualSyncPromptingBluetooth(_sync)
-          : await _sync.manualSync();
+          : await withManualSyncFeedback(_sync.manualSync());
       if (outcome is SyncFailed &&
           outcome.cause == SyncFailureCause.bluetoothOff) {
         bluetoothState.value = BandRadioState.off;
@@ -1518,7 +1529,7 @@ class TodayController extends GetxController {
   /// reports ready.
   Future<void> turnBluetoothOn() async {
     bluetoothPromptOpen.value = false;
-    await _sync.turnBluetoothOnAndSync();
+    await withManualSyncFeedback(_sync.turnBluetoothOnAndSync());
   }
 
   /// Opens the existing Bluetooth dialog on a cold start, or again when the
@@ -1592,8 +1603,12 @@ class TodayController extends GetxController {
       return TodayVitalRead(vital: vital, status: TodayVitalStatus.missing);
     }
     final signal = signalId == null ? null : normal.value?.signal(signalId);
-    final status = signal == null || !signal.hasBand
+    // SpO2 has no personal band to compare with, so it is never off and never
+    // waits for a baseline.
+    final status = signalId == null
         ? TodayVitalStatus.within
+        : signal == null || !signal.hasBand
+        ? TodayVitalStatus.baseline
         : value < signal.low!
         ? TodayVitalStatus.low
         : value > signal.high!
@@ -1610,10 +1625,9 @@ class TodayController extends GetxController {
     double value, {
     required int decimals,
     bool signed = false,
-  }) {
-    final text = value.toStringAsFixed(decimals);
-    return signed && value >= 0 ? '+$text' : text;
-  }
+  }) => signed
+      ? formatSigned(value, decimals)
+      : value.toStringAsFixed(decimals);
 
   /// Marks a parallel read that is awaited after other reads as handled, so
   /// an early failure is not reported as unhandled while the page waits on

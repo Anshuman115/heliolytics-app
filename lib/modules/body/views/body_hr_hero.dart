@@ -41,9 +41,11 @@ class BodyHrHero extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp4,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.center,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: TdSize.sp8,
+            runSpacing: TdSize.sp4,
             children: [
               Text(
                 BodyCopy.heartRate,
@@ -60,35 +62,41 @@ class BodyHrHero extends StatelessWidget {
           ),
           SizedBox(
             height: _numberBoxHeight,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              spacing: TdSize.sp6,
-              children: [
-                Text(
-                  controller.hrBpm?.toString() ?? '\u2014',
-                  maxLines: 1,
-                  softWrap: false,
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsNum92,
-                    fontWeight: TdWeight.fwBold,
-                    color: controller.hrBpm == null ? colors.dim : colors.ink,
-                    letterSpacing: -3,
-                    height: _numberLine / TdSize.fsNum92,
-                    leadingDistribution: TextLeadingDistribution.even,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.bottomLeft,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                spacing: TdSize.sp6,
+                children: [
+                  Text(
+                    controller.hrBpm?.toString() ?? '\u2014',
+                    maxLines: 1,
+                    softWrap: false,
+                    style: TextStyle(
+                      fontFamily: TdFont.fontSans,
+                      fontSize: TdSize.fsNum92,
+                      fontWeight: TdWeight.fwBold,
+                      color: controller.hrBpm == null ? colors.dim : colors.ink,
+                      letterSpacing: -3,
+                      height: _numberLine / TdSize.fsNum92,
+                      leadingDistribution: TextLeadingDistribution.even,
+                      fontFeatures: accentStatus ? tdTabularFigures : null,
+                    ),
                   ),
-                ),
-                Text(
-                  BodyCopy.bpm,
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsLabel,
-                    fontWeight: TdWeight.fwBold,
-                    color: colors.mut,
-                    height: 17 / TdSize.fsLabel,
+                  Text(
+                    BodyCopy.bpm,
+                    style: TextStyle(
+                      fontFamily: TdFont.fontSans,
+                      fontSize: TdSize.fsLabel,
+                      fontWeight: TdWeight.fwBold,
+                      color: colors.mut,
+                      height: 17 / TdSize.fsLabel,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
           Row(
@@ -111,9 +119,6 @@ class BodyHrHero extends StatelessWidget {
                     Flexible(
                       child: Text(
                         _statusLabel(state, controller),
-                        maxLines: 1,
-                        softWrap: false,
-                        overflow: TextOverflow.visible,
                         style: TextStyle(
                           fontFamily: TdFont.fontSans,
                           fontSize: TdSize.fsCaption,
@@ -139,6 +144,8 @@ class BodyHrHero extends StatelessWidget {
               values: [for (final sample in live.recentSamples) sample.bpm],
               height: 52,
               accent: true,
+              // One steady name: the readings beside it are read on request.
+              summary: BodyCopy.liveChart,
             ),
           if (state == BodyPageState.connecting) const _Waiting(),
         ],

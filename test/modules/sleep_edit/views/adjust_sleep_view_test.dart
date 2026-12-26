@@ -200,4 +200,14 @@ void main() {
 
     expect(find.text('Discard changes?'), findsOneWidget);
   });
+
+  testWidgets('a screen reader hears each clock with its end', (tester) async {
+    final handle = tester.ensureSemantics();
+    await _pump(tester, AdjustSleepFixture.trimBar());
+
+    expect(find.bySemanticsLabel('BED 22:58'), findsOneWidget);
+    expect(find.bySemanticsLabel('BED'), findsNothing);
+    expect(find.bySemanticsLabel(SleepEditCopy.later('BED')), findsOneWidget);
+    handle.dispose();
+  });
 }

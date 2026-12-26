@@ -6,8 +6,12 @@ import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/utils/formatters.dart';
 import 'package:heliolytics/core/widgets/chart_bounds.dart';
+import 'package:heliolytics/core/widgets/chart_summary.dart';
 import 'package:heliolytics/core/widgets/components/td_dashed.dart';
+import 'package:heliolytics/core/widgets/components/td_tabular_figures.dart';
+import 'package:heliolytics/core/widgets/text_width.dart';
 import 'package:heliolytics/modules/hrv_detail/controllers/hrv_detail_controller.dart';
+import 'package:heliolytics/modules/hrv_detail/views/hrv_detail_copy.dart';
 
 /// The night's HRV line: the usual band behind it, the line, its latest dot and,
 /// while a finger is on it, the scrub line with its time pill.
@@ -18,56 +22,135 @@ class HrvLineChart extends StatelessWidget {
 
   static const double height = 112;
 
+  /// Readings up to a five-minute step and a half apart join, the rule Night
+  /// vitals draws its overnight lines by; a longer silence stays blank.
+  static const double maxStepMinutes = 7.5;
+
+  /// The runs of [points] the line joins.
+  static Iterable<(int, int)> runsOf(List<HrvChartPoint> points) => chartRuns(
+    points.length,
+    x: (index) =>
+        points[index].at.difference(points.first.at).inMicroseconds /
+        Duration.microsecondsPerMinute,
+    maxStep: maxStepMinutes,
+  );
+
   /// The line keeps its element while the scrub adds and removes its overlay.
   static const ValueKey<String> viewKey = ValueKey('hrv-line-chart');
 
   @override
   Widget build(BuildContext context) {
     final points = controller.chart;
-    return SizedBox(
-      height: height,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final width = constraints.maxWidth;
-          final plot = HrvPlot(
-            points: points,
-            from: controller.chartFrom,
-            to: controller.chartTo,
-            low: controller.normalLow,
-            high: controller.normalHigh,
-            width: width,
-          );
-          return GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onHorizontalDragStart: (details) => controller.startScrub(
-              plot.fractionAt(details.localPosition.dx),
-            ),
-            onHorizontalDragUpdate: (details) =>
-                controller.moveScrub(plot.fractionAt(details.localPosition.dx)),
-            onHorizontalDragEnd: (_) => controller.endScrub(),
-            onHorizontalDragCancel: controller.endScrub,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Positioned.fill(
-                  child: CustomPaint(
-                    painter: _HrvLinePainter(
-                      plot: plot,
-                      points: points,
-                      band: context.td.well,
-                      line: context.td.ink,
-                      last: context.td.ac,
-                      showLast: !controller.scrubbing,
+    return _spoken(
+      points,
+      SizedBox(
+        height: height,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            final plot = HrvPlot(
+              points: points,
+              from: controller.chartFrom,
+              to: controller.chartTo,
+              low: controller.normalLow,
+              high: controller.normalHigh,
+              width: width,
+            );
+            return GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              excludeFromSemantics: true,
+              // A tap reads one time and a second tap lets it go.
+              onTapUp: (details) => controller.scrubbing
+                  ? controller.endScrub()
+                  : controller.startScrub(
+                      plot.fractionAt(details.localPosition.dx),
                     ),
-                  ),
+              onHorizontalDragStart: (details) => controller.startScrub(
+                plot.fractionAt(details.localPosition.dx),
+              ),
+              onHorizontalDragUpdate: (details) => controller.moveScrub(
+                plot.fractionAt(details.localPosition.dx),
+              ),
+              onHorizontalDragEnd: (_) => controller.endScrub(),
+              child: ExcludeSemantics(
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Positioned.fill(
+                      child: CustomPaint(
+                        painter: _HrvLinePainter(
+                          plot: plot,
+                          points: points,
+                          band: context.td.well,
+                          line: context.td.ink,
+                          last: context.td.ac,
+                          showLast: !controller.scrubbing,
+                        ),
+                      ),
+                    ),
+                    if (controller.scrubbing) _scrub(context, plot, width),
+                  ],
                 ),
-                if (controller.scrubbing) _scrub(context, plot, width),
-              ],
-            ),
-          );
-        },
+              ),
+            );
+          },
+        ),
       ),
     );
+  }
+
+  /// The line as one adjustable control: its summary, the reading it stands
+  /// on, and a step to the measured reading on each side.
+  Widget _spoken(List<HrvChartPoint> points, Widget chart) {
+    final buckets = controller.buckets;
+    final from = controller.chartFrom;
+    final to = controller.chartTo;
+    if (points.isEmpty || buckets.isEmpty || from == null || to == null) {
+      return Semantics(
+        container: true,
+        label: ChartCopy.summary(metric: HrvDetailCopy.title, range: null),
+        child: chart,
+      );
+    }
+    final (low, high) = extremesOf(points);
+    final at = controller.scrubIndex.value ?? buckets.length - 1;
+    String read(HrvScrubBucket bucket) =>
+        HrvDetailCopy.readingAt(bucket.average, formatChartTime(bucket.at));
+    final canStepBack = at > 0;
+    final canStepOn = at < buckets.length - 1;
+    return Semantics(
+      container: true,
+      label: HrvDetailCopy.chartSummary(
+        from: formatChartTime(from),
+        to: formatChartTime(to),
+        low: low,
+        high: high,
+        gaps: runsOf(points).length - 1,
+      ),
+      value: read(buckets[at]),
+      increasedValue: canStepOn ? read(buckets[at + 1]) : null,
+      decreasedValue: canStepBack ? read(buckets[at - 1]) : null,
+      onIncrease: canStepOn ? () => controller.stepScrub(1) : null,
+      onDecrease: canStepBack ? () => controller.stepScrub(-1) : null,
+      onTap: controller.scrubbing
+          ? controller.endScrub
+          : () => controller.stepScrub(0),
+      onTapHint: controller.scrubbing
+          ? HrvDetailCopy.stopReading
+          : HrvDetailCopy.readChart,
+      child: chart,
+    );
+  }
+
+  /// The lowest and highest measured reading of a line that has one.
+  static (double, double) extremesOf(List<HrvChartPoint> points) {
+    var low = points.first.value;
+    var high = low;
+    for (final point in points) {
+      if (point.value < low) low = point.value;
+      if (point.value > high) high = point.value;
+    }
+    return (low, high);
   }
 
   Widget _scrub(BuildContext context, HrvPlot plot, double width) {
@@ -80,7 +163,18 @@ class HrvLineChart extends StatelessWidget {
     }
     final x = plot.x(at);
     final label = formatChartTime(at);
-    const pillWidth = 44.0;
+    final style = TextStyle(
+      fontFamily: TdFont.fontSans,
+      fontSize: TdSize.fsXs,
+      fontWeight: TdWeight.fwBold,
+      color: colors.bg,
+      height: 13 / TdSize.fsXs,
+      fontFeatures: tdTabularFigures,
+    );
+    final pillWidth = (textWidth(context, label, style) + TdSize.sp12).clamp(
+      44.0,
+      width,
+    );
     final pillLeft = (x - pillWidth / 2).clamp(0.0, width - pillWidth);
     return Stack(
       clipBehavior: Clip.none,
@@ -116,16 +210,9 @@ class HrvLineChart extends StatelessWidget {
               color: colors.ink,
               borderRadius: BorderRadius.circular(TdSize.rPill),
             ),
-            child: Text(
-              label,
-              maxLines: 1,
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsXs,
-                fontWeight: TdWeight.fwBold,
-                color: colors.bg,
-                height: 13 / TdSize.fsXs,
-              ),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(label, maxLines: 1, style: style),
             ),
           ),
         ),
@@ -300,28 +387,30 @@ class _HrvLinePainter extends CustomPainter {
         Paint()..color = band,
       );
     }
-    if (points.length >= 2) {
-      final path = Path();
-      for (var index = 0; index < points.length; index++) {
-        final point = points[index];
-        final x = plot.x(point.at);
-        final y = plot.y(point.value);
-        if (index == 0) {
-          path.moveTo(x, y);
-        } else {
-          path.lineTo(x, y);
-        }
+    final path = Path();
+    final dot = Paint()..color = line;
+    for (final (first, end) in HrvLineChart.runsOf(points)) {
+      final start = points[first];
+      final at = Offset(plot.x(start.at), plot.y(start.value));
+      if (first == end) {
+        canvas.drawCircle(at, 2, dot);
+        continue;
       }
-      canvas.drawPath(
-        path,
-        Paint()
-          ..color = line
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2
-          ..strokeJoin = StrokeJoin.round
-          ..strokeCap = StrokeCap.round,
-      );
+      path.moveTo(at.dx, at.dy);
+      for (var index = first + 1; index <= end; index++) {
+        final point = points[index];
+        path.lineTo(plot.x(point.at), plot.y(point.value));
+      }
     }
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = line
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..strokeJoin = StrokeJoin.round
+        ..strokeCap = StrokeCap.round,
+    );
     if (showLast && points.isNotEmpty) {
       final latest = points.last;
       canvas.drawCircle(

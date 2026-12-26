@@ -40,6 +40,7 @@ import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/data/services/sync/sync_run.dart';
 import 'package:heliolytics/core/widgets/components/td_nav.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/services/strap/wear/wear_segments_service.dart';
 import 'package:heliolytics/modules/setup/controllers/first_sync_controller.dart';
@@ -452,5 +453,63 @@ void main() {
 
     expect(shell.tab.value, NavTab.trends);
     expect(find.byType(TrendsView), findsOneWidget);
+  });
+
+  testWidgets('a hidden tab holds its motion still and goes on when it shows', (
+    tester,
+  ) async {
+    _putServices();
+    tester.view.physicalSize = const Size(1800, 2700);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_shellApp(tab: NavTab.today));
+    await tester.pumpAndSettle();
+    final nav = Get.find<ShellNavController>()..go(NavTab.trends);
+    await tester.pumpAndSettle();
+    nav.go(NavTab.today);
+    await tester.pumpAndSettle();
+
+    final target = find
+        .descendant(of: find.byType(TodayView), matching: find.byType(TdNav))
+        .first;
+    final tab = find
+        .descendant(of: target, matching: find.byType(TdTap))
+        .first;
+    final state = tester.state(tab);
+    double dim() => tester
+        .widget<FadeTransition>(
+          find
+              .descendant(
+                of: find.byElementPredicate(
+                  (element) =>
+                      element is StatefulElement && element.state == state,
+                  skipOffstage: false,
+                ),
+                matching: find.byType(FadeTransition, skipOffstage: false),
+                skipOffstage: false,
+              )
+              .first,
+        )
+        .opacity
+        .value;
+
+    final finger = await tester.startGesture(tester.getCenter(tab));
+    await tester.pump(const Duration(milliseconds: 110));
+    await tester.pump(const Duration(milliseconds: 20));
+    final midway = dim();
+    expect(midway, inExclusiveRange(0.55, 1));
+
+    nav.go(NavTab.trends);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(dim(), midway);
+
+    nav.go(NavTab.today);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(dim(), closeTo(0.55, 0.001));
+    expect(tester.state(tab), same(state));
+    await finger.cancel();
+    await tester.pumpAndSettle();
   });
 }

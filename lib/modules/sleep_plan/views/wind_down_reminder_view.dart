@@ -29,52 +29,57 @@ class WindDownReminderView extends GetView<WindDownReminderController> {
 
   /// Everything on screen. The Rx reads sit inside the Obx above.
   Widget _screen(BuildContext context) {
-      final state = controller.pageState;
-      final warning =
-          state == WindDownPageState.notificationsBlocked ||
-          state == WindDownPageState.strapDisconnected;
-      // The sheets sit outside TdScreen's Scaffold: the Material gives their text the theme's style instead of the debug underline.
-      final page = Material(
-        type: MaterialType.transparency,
-        child: DayTone(
-          state: warning ? TdDayState.off : TdDayState.on,
-          child: Stack(
-            children: [
-              TdScreen(child: _page(context, state)),
-              if (state == WindDownPageState.patternChosen)
-                WindDownPatternSheet(controller: controller),
-              if (state == WindDownPageState.saved)
-                Positioned(
-                  left: TdSize.sp16,
-                  right: TdSize.sp16,
-                  bottom: TdSize.sp16,
-                  child: TdToast(
-                    icon: TdIcons.check,
-                    label: WindDownCopy.saved(
-                      controller.buzzAt ?? WindDownCopy.missing,
-                    ),
+    final state = controller.pageState;
+    final warning =
+        state == WindDownPageState.notificationsBlocked ||
+        state == WindDownPageState.strapDisconnected;
+    // The toasts sit outside TdScreen's Scaffold: the Material gives their text the theme's style instead of the debug underline.
+    final page = Material(
+      type: MaterialType.transparency,
+      child: DayTone(
+        state: warning ? TdDayState.off : TdDayState.on,
+        child: Stack(
+          children: [
+            TdScreen(child: _page(context, state)),
+            TdModalLayer(
+              label: WindDownCopy.sheetCaption,
+              onDismiss: controller.closePatternSheet,
+              child: state == WindDownPageState.patternChosen
+                  ? WindDownPatternSheet(controller: controller)
+                  : null,
+            ),
+            if (state == WindDownPageState.saved)
+              Positioned(
+                left: TdSize.sp16,
+                right: TdSize.sp16,
+                bottom: TdSize.sp16,
+                child: TdToast(
+                  icon: TdIcons.check,
+                  label: WindDownCopy.saved(
+                    controller.buzzAt ?? WindDownCopy.missing,
                   ),
                 ),
-              if (controller.leadSaving.value)
-                const Positioned(
-                  left: TdSize.sp16,
-                  right: TdSize.sp16,
-                  bottom: TdSize.sp16,
-                  child: TdToast(
-                    icon: TdIcons.loader,
-                    label: WindDownCopy.saving,
-                  ),
+              ),
+            if (controller.leadSaving.value)
+              const Positioned(
+                left: TdSize.sp16,
+                right: TdSize.sp16,
+                bottom: TdSize.sp16,
+                child: TdToast(
+                  icon: TdIcons.loader,
+                  label: WindDownCopy.saving,
                 ),
-            ],
-          ),
+              ),
+          ],
         ),
-      );
-      // Back closes the pattern sheet before it leaves the page.
-      return TdSheetScope(
-        open: state == WindDownPageState.patternChosen,
-        onClose: controller.closePatternSheet,
-        child: page,
-      );
+      ),
+    );
+    // Back closes the pattern sheet before it leaves the page.
+    return TdSheetScope(
+      open: state == WindDownPageState.patternChosen,
+      onClose: controller.closePatternSheet,
+      child: page,
+    );
   }
 
   Widget _page(BuildContext context, WindDownPageState state) {
@@ -121,9 +126,7 @@ class WindDownReminderView extends GetView<WindDownReminderController> {
     if (lead == null && !unread) return null;
     return TdBanner(
       icon: TdIcons.cloudOff,
-      title: unread
-          ? WindDownCopy.planNotLoaded
-          : WindDownCopy.leadNotSaved,
+      title: unread ? WindDownCopy.planNotLoaded : WindDownCopy.leadNotSaved,
       subtitle: WindDownCopy.tryAgain,
       actionLabel: WindDownCopy.retry,
       onAction: unread ? controller.load : () => controller.setLeadMin(lead!),
@@ -226,35 +229,42 @@ class _Hero extends StatelessWidget {
       ),
       _ => (WindDownCopy.onSub(buzz), 'on', PillTone.accent),
     };
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(TdSize.sp4, TdSize.sp6, TdSize.sp4, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            height: 96,
-            child: Text(
-              state == WindDownPageState.off ? WindDownCopy.offWord : lead,
-              style: _sans(
-                size: TdSize.fsHero,
-                weight: TdWeight.fwBold,
-                height: 1,
-                letterSpacing: -3.5,
+    return MergeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          TdSize.sp4,
+          TdSize.sp6,
+          TdSize.sp4,
+          0,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              height: 96,
+              child: Text(
+                state == WindDownPageState.off ? WindDownCopy.offWord : lead,
+                style: _sans(
+                  size: TdSize.fsHero,
+                  weight: TdWeight.fwBold,
+                  height: 1,
+                  letterSpacing: -3.5,
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: TdSize.sp6),
-          SizedBox(
-            height: 27,
-            child: Row(
-              children: [
-                Text(sub, style: _sans(color: td.mut)),
-                const SizedBox(width: TdSize.sp10),
-                TdPill(label: pill, tone: tone),
-              ],
+            const SizedBox(height: TdSize.sp6),
+            SizedBox(
+              height: 27,
+              child: Row(
+                children: [
+                  Text(sub, style: _sans(color: td.mut)),
+                  const SizedBox(width: TdSize.sp10),
+                  TdPill(label: pill, tone: tone),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -424,31 +434,33 @@ class _LeadCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp10,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                WindDownCopy.beforeBed,
-                style: _sans(
-                  size: TdSize.fsCaption,
-                  weight: TdWeight.fwMedium,
-                  color: td.mut,
-                  letterSpacing: TdSize.lsCaps,
+          MergeSemantics(
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  WindDownCopy.beforeBed,
+                  style: _sans(
+                    size: TdSize.fsCaption,
+                    weight: TdWeight.fwMedium,
+                    color: td.mut,
+                    letterSpacing: TdSize.lsCaps,
+                  ),
                 ),
-              ),
-              Text(
-                !controller.canSetLead &&
-                        controller.planStatus.value == LoadStatus.ready
-                    ? WindDownCopy.needWake
-                    : WindDownCopy.lightsOutLine(
-                        controller.lightsOut ??
-                            (controller.tonightOff
-                                ? WindDownCopy.offWord
-                                : WindDownCopy.missing),
-                      ),
-                style: _sans(size: TdSize.fsLabel, color: td.mut),
-              ),
-            ],
+                Text(
+                  !controller.canSetLead &&
+                          controller.planStatus.value == LoadStatus.ready
+                      ? WindDownCopy.needWake
+                      : WindDownCopy.lightsOutLine(
+                          controller.lightsOut ??
+                              (controller.tonightOff
+                                  ? WindDownCopy.offWord
+                                  : WindDownCopy.missing),
+                        ),
+                  style: _sans(size: TdSize.fsLabel, color: td.mut),
+                ),
+              ],
+            ),
           ),
           Container(
             height: 40,
@@ -545,36 +557,38 @@ class _Stop extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      spacing: TdSize.sp3,
-      children: [
-        Container(
-          width: 16,
-          height: 16,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: ring ? null : color,
-            border: ring ? Border.all(color: color, width: 2) : null,
+    return MergeSemantics(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: TdSize.sp3,
+        children: [
+          Container(
+            width: 16,
+            height: 16,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: ring ? null : color,
+              border: ring ? Border.all(color: color, width: 2) : null,
+            ),
           ),
-        ),
-        Text(
-          value,
-          style: _sans(
-            size: TdSize.fsBodyLg,
-            weight: TdWeight.fwBold,
-            height: 19 / TdSize.fsBodyLg,
+          Text(
+            value,
+            style: _sans(
+              size: TdSize.fsBodyLg,
+              weight: TdWeight.fwBold,
+              height: 19 / TdSize.fsBodyLg,
+            ),
           ),
-        ),
-        Text(
-          label,
-          style: _sans(
-            size: TdSize.fsCaption,
-            color: td.mut,
-            height: 14 / TdSize.fsCaption,
+          Text(
+            label,
+            style: _sans(
+              size: TdSize.fsCaption,
+              color: td.mut,
+              height: 14 / TdSize.fsCaption,
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

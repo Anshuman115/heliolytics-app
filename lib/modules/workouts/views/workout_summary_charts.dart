@@ -8,6 +8,10 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/td_screen.dart';
+import 'package:heliolytics/core/widgets/text_width.dart';
+import 'package:heliolytics/core/widgets/zone_color.dart';
+import 'package:heliolytics/data/models/activity_detail.dart';
 import 'package:heliolytics/data/models/hr_detail.dart';
 import 'package:heliolytics/modules/workouts/views/workout_summary_copy.dart';
 
@@ -38,6 +42,7 @@ class WorkoutDropChart extends StatelessWidget {
           line: context.td.acx,
           mark: context.td.line,
           dot: context.td.ac,
+          ring: context.td.ink,
         ),
       ),
     );
@@ -52,6 +57,7 @@ class WorkoutDropPainter extends CustomPainter {
     required this.line,
     required this.mark,
     required this.dot,
+    required this.ring,
   });
 
   final List<HrPoint> trace;
@@ -60,6 +66,9 @@ class WorkoutDropPainter extends CustomPainter {
   final Color line;
   final Color mark;
   final Color dot;
+
+  /// The outline of [dot], which is too light to see on a light card.
+  final Color ring;
 
   /// Where each reading of [trace] sits on a canvas of [size].
   List<Offset> points(Size size) {
@@ -109,7 +118,7 @@ class WorkoutDropPainter extends CustomPainter {
       atEnd,
       TdSize.sp5,
       Paint()
-        ..color = mark
+        ..color = ring
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2,
     );
@@ -121,194 +130,165 @@ class WorkoutDropPainter extends CustomPainter {
       oldDelegate.end != end ||
       oldDelegate.line != line ||
       oldDelegate.mark != mark ||
-      oldDelegate.dot != dot;
+      oldDelegate.dot != dot ||
+      oldDelegate.ring != ring;
 }
 
-/// One split: its pace over a bar, and its number.
+/// The splits as bars, taller for a faster kilometre: the pace above each, its
+/// kilometre and zone dot below. They scroll sideways when they do not fit.
 class WorkoutSplitBars extends StatelessWidget {
   const WorkoutSplitBars({
     super.key,
     required this.splits,
-    this.zones = const [],
+    required this.fastestSec,
   });
 
-  /// Pace in seconds per kilometre, one per full kilometre.
-  final List<int> splits;
+  /// The splits in kilometre order; never empty.
+  final List<ActivitySplit> splits;
 
-  /// The zone of each split, 1 to 5; a missing zone draws no dot.
-  final List<int?> zones;
+  /// The pace drawn in the accent; null when no split stands out.
+  final int? fastestSec;
 
   static const double _minHeight = 18;
   static const double _maxHeight = 54;
+  static const double _barWidth = TdSize.sp32 - TdSize.sp2;
+
+  static const TextStyle _pace = TextStyle(
+    fontFamily: TdFont.fontSans,
+    fontSize: TdSize.fsTiny,
+    fontWeight: TdWeight.fwRegular,
+    height: 11 / TdSize.fsTiny,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    var slowest = splits.first.sec;
+    var fastest = slowest;
+    var column = TdSize.sp40;
+    for (final split in splits) {
+      slowest = math.max(slowest, split.sec);
+      fastest = math.min(fastest, split.sec);
+      // Large text can make a pace wider than its bar.
+      column = math.max(
+        column,
+        textWidth(context, WorkoutSummaryCopy.paceText(split.sec), _pace) +
+            TdSize.sp4,
+      );
+    }
+    final spread = slowest - fastest;
+    final width =
+        MediaQuery.sizeOf(context).width -
+        TdScreen.screenPadding.horizontal -
+        TdSize.sp18 * 2;
+    final scrolls = column * splits.length > width;
+    if (scrolls) {
+      // Widen the columns when the edge would fall between two bars: a cut bar
+      // shows that the row goes on.
+      final cut = width % column - (column - _barWidth) / 2;
+      if (cut < TdSize.sp4 || cut > _barWidth - TdSize.sp4) {
+        column = width / ((width / column).round() - 0.5);
+      }
+    }
+    final row = Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        for (final split in splits)
+          SizedBox(
+            width: column,
+            child: _SplitBar(
+              split: split,
+              height: spread == 0
+                  ? _maxHeight
+                  : _minHeight +
+                        (slowest - split.sec) /
+                            spread *
+                            (_maxHeight - _minHeight),
+              fastest: split.sec == fastestSec,
+            ),
+          ),
+      ],
+    );
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 100),
+      child: scrolls
+          ? SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: row,
+            )
+          : row,
+    );
+  }
+}
+
+class _SplitBar extends StatelessWidget {
+  const _SplitBar({
+    required this.split,
+    required this.height,
+    required this.fastest,
+  });
+
+  final ActivitySplit split;
+  final double height;
+  final bool fastest;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    if (splits.isEmpty) return const SizedBox.shrink();
-    final slowest = splits.reduce((a, b) => a > b ? a : b);
-    final fastest = splits.reduce((a, b) => a < b ? a : b);
-    final spread = slowest - fastest;
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 100),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    final zone = split.zone;
+    return Semantics(
+      container: true,
+      label: WorkoutSummaryCopy.splitSpoken(
+        km: split.km,
+        sec: split.sec,
+        zone: zone,
+      ),
+      excludeSemantics: true,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: TdSize.sp3,
         children: [
-          for (var index = 0; index < splits.length; index++)
-            SizedBox(
-              width: TdSize.sp40,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                spacing: TdSize.sp3,
-                children: [
-                  Text(
-                    WorkoutSummaryCopy.paceText(splits[index]),
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsTiny,
-                      fontWeight: TdWeight.fwRegular,
-                      color: splits[index] == fastest ? colors.ink : colors.mut,
-                      height: 11 / TdSize.fsTiny,
-                    ),
-                  ),
-                  Container(
-                    width: TdSize.sp32 - TdSize.sp2,
-                    height: spread == 0
-                        ? _maxHeight
-                        : _minHeight +
-                              (slowest - splits[index]) /
-                                  spread *
-                                  (_maxHeight - _minHeight),
-                    decoration: BoxDecoration(
-                      color: splits[index] == fastest ? colors.ac : colors.dg,
-                      borderRadius: BorderRadius.circular(TdSize.r8),
-                    ),
-                  ),
-                  Text(
-                    '${index + 1}',
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsXs,
-                      fontWeight: TdWeight.fwRegular,
-                      color: colors.mut,
-                      height: 13 / TdSize.fsXs,
-                    ),
-                  ),
-                  if (index < zones.length && zones[index] != null)
-                    _ZoneDot(zone: zones[index]!)
-                  else
-                    const SizedBox(height: TdSize.sp6),
-                ],
-              ),
+          Text(
+            WorkoutSummaryCopy.paceText(split.sec),
+            maxLines: 1,
+            style: WorkoutSplitBars._pace.copyWith(
+              color: fastest ? colors.ink : colors.mut,
             ),
+          ),
+          Container(
+            width: WorkoutSplitBars._barWidth,
+            height: height,
+            decoration: BoxDecoration(
+              color: fastest ? colors.ac : colors.dg,
+              borderRadius: BorderRadius.circular(TdSize.r8),
+            ),
+          ),
+          Text(
+            '${split.km}',
+            maxLines: 1,
+            style: TextStyle(
+              fontFamily: TdFont.fontSans,
+              fontSize: TdSize.fsXs,
+              fontWeight: TdWeight.fwMedium,
+              color: colors.mut,
+              height: 13 / TdSize.fsXs,
+            ),
+          ),
+          SizedBox.square(
+            dimension: TdSize.sp6,
+            child: zone == null
+                ? null
+                : DecoratedBox(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: zoneColor(colors, zone),
+                    ),
+                  ),
+          ),
         ],
       ),
     );
   }
-}
-
-/// The 6 px dot that names a split's heart-rate zone.
-class _ZoneDot extends StatelessWidget {
-  const _ZoneDot({required this.zone});
-
-  final int zone;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.td;
-    return Container(
-      width: TdSize.sp6,
-      height: TdSize.sp6,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: switch (zone) {
-          5 => colors.ac,
-          4 => colors.dg,
-          3 => colors.mut,
-          2 => colors.dim,
-          _ => colors.dl,
-        },
-      ),
-    );
-  }
-}
-
-/// The mind workout's heart-rate line over its baseline.
-class WorkoutCalmChart extends StatelessWidget {
-  const WorkoutCalmChart({super.key, required this.values});
-
-  /// Heart rate inside the session, in reading order.
-  final List<int> values;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: TdSize.sp40 * 2 + TdSize.sp12,
-      child: CustomPaint(
-        painter: _CalmPainter(
-          values: values,
-          line: context.td.acx,
-          baseline: context.td.line,
-        ),
-      ),
-    );
-  }
-}
-
-class _CalmPainter extends CustomPainter {
-  const _CalmPainter({
-    required this.values,
-    required this.line,
-    required this.baseline,
-  });
-
-  final List<int> values;
-  final Color line;
-  final Color baseline;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.drawLine(
-      Offset(0, size.height * 0.72),
-      Offset(size.width, size.height * 0.72),
-      Paint()
-        ..color = baseline
-        ..strokeWidth = 1,
-    );
-    if (values.length < 2) return;
-    final low = values.reduce((a, b) => a < b ? a : b);
-    final high = values.reduce((a, b) => a > b ? a : b);
-    final spread = high - low;
-    final step = size.width / (values.length - 1);
-    final path = Path();
-    for (var index = 0; index < values.length; index++) {
-      final fraction = spread == 0 ? 0.5 : (values[index] - low) / spread;
-      final point = Offset(index * step, size.height * (0.9 - fraction * 0.75));
-      if (index == 0) {
-        path.moveTo(point.dx, point.dy);
-      } else {
-        path.lineTo(point.dx, point.dy);
-      }
-    }
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = line
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_CalmPainter oldDelegate) =>
-      oldDelegate.values != values ||
-      oldDelegate.line != line ||
-      oldDelegate.baseline != baseline;
 }
 
 /// The load track: the workout's load and the usual mark.
@@ -448,8 +428,6 @@ class WorkoutPlaceholder extends StatelessWidget {
                   Flexible(
                     child: Text(
                       text,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontFamily: TdFont.fontSans,
                         fontSize: TdSize.fsSm,

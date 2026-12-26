@@ -53,6 +53,10 @@ class SleepScoreController extends GetxController {
   /// The night's sessions, for the detail view's wake times. A failed read
   /// leaves the times out without failing the page.
   final Rxn<SleepDay> day = Rxn<SleepDay>();
+
+  /// How the read of [day] went, so a night the server says is not there is
+  /// told from one the app could not look up.
+  final Rx<LoadStatus> dayStatus = LoadStatus.loading.obs;
   final Rxn<DayNotes> dayNotes = Rxn<DayNotes>();
 
   /// True when the night exists and its times were trimmed. The server nulls
@@ -132,9 +136,14 @@ class SleepScoreController extends GetxController {
     return times;
   }
 
-  /// How often the night woke: the served count, else the awake stages.
-  int? get wakeCount =>
-      day.value?.main?.wakes ?? (wakeTimes.isEmpty ? null : wakeTimes.length);
+  /// How often the night woke, as the server counted it; null without a count.
+  int? get wakeCount => day.value?.main?.wakes;
+
+  /// True when the day holds a night, scored or not.
+  bool get nightKnown => day.value?.main != null;
+
+  /// True only when the server answered that the day holds no night.
+  bool get nightAbsent => dayStatus.value == LoadStatus.ready && !nightKnown;
 
   /// The night's session id, as the adjust and delete routes name it.
   String? get sessionId => day.value?.main?.id;
@@ -152,6 +161,7 @@ class SleepScoreController extends GetxController {
     status.value = LoadStatus.loading;
     score.value = null;
     day.value = null;
+    dayStatus.value = LoadStatus.loading;
     edited.value = false;
     detailKey.value = null;
     final notesFuture = _readNotes(generation);
@@ -217,7 +227,9 @@ class SleepScoreController extends GetxController {
       final read = await _sleep.fetchDay(dayKey);
       if (generation != _generation) return;
       day.value = read;
+      dayStatus.value = LoadStatus.ready;
     } catch (error) {
+      if (generation == _generation) dayStatus.value = LoadStatus.failed;
       AppLogger.instance.log(
         'Sleep score day failed',
         tag: 'sleep_score',

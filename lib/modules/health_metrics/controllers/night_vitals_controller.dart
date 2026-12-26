@@ -6,6 +6,7 @@ import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/ist_time.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
+import 'package:heliolytics/core/utils/clock_thirds.dart';
 import 'package:heliolytics/core/utils/display_format.dart';
 import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/night_vitals.dart';
@@ -31,6 +32,9 @@ class NightVitalsController extends GetxController {
 
   /// The hand note slot for this row.
   static const String noteSlot = 'health-metrics.night-vitals';
+
+  /// The server sends one point per five minutes of sleep.
+  static const Duration pointSpacing = Duration(minutes: 5);
 
   final SleepService _sleep;
   final NotesService _notes;
@@ -86,6 +90,44 @@ class NightVitalsController extends GetxController {
 
   /// True when the night has a heart rate line to draw.
   bool get hasNightHr => hrSeries.isNotEmpty;
+
+  /// The one time axis both lines share: the sleep window, or from the first
+  /// reading to the last when the window is missing or empty. Its ends are
+  /// equal for a single reading; null with nothing to place.
+  (DateTime, DateTime)? get axis {
+    final start = sleepStart;
+    final end = sleepEnd;
+    if (start != null && end != null && end.isAfter(start)) return (start, end);
+    DateTime? first;
+    DateTime? last;
+    for (final series in [hrSeries, breathSeries]) {
+      for (final point in series) {
+        if (first == null || point.ts.isBefore(first)) first = point.ts;
+        if (last == null || point.ts.isAfter(last)) last = point.ts;
+      }
+    }
+    return first == null || last == null ? null : (first, last);
+  }
+
+  /// The clock labels under [axis]: its ends and its two thirds, one label for
+  /// a single reading, none without an axis.
+  List<DateTime> get clockTimes => switch (axis) {
+    null => const [],
+    (final start, final end) when start == end => [start],
+    (final start, final end) => clockThirds(start, end),
+  };
+
+  /// The heart rate point whose five minutes hold the served low, or null when
+  /// the line has no reading there.
+  NightVitalsPoint? get hrLowPoint {
+    final at = hrMinAt;
+    if (at == null) return null;
+    for (final point in hrSeries) {
+      final into = at.difference(point.ts);
+      if (!into.isNegative && into < pointSpacing) return point;
+    }
+    return null;
+  }
 
   /// The Breath figure under the chart: the mean of the breathing series, or
   /// null when the night has no points.

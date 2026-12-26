@@ -7,6 +7,7 @@ import 'package:heliolytics/data/services/storage/settings_store.dart';
 import 'package:heliolytics/data/services/storage/number_style_storage.dart';
 import 'package:heliolytics/data/services/storage/theme_service.dart';
 import 'package:heliolytics/modules/appearance/controllers/appearance_controller.dart';
+import '../../../support/haptics_support.dart';
 import '../../../support/memory_settings.dart';
 
 void main() {
@@ -39,6 +40,22 @@ void main() {
     expect(controller.pageState, AppearancePageState.saved);
     expect(controller.numberStyle.value, NumberStyle.dots);
     expect(store.getString(NumberStyleStorage.storageKey), 'dots');
+  });
+
+  test('only a changed style or theme is felt, once each', () async {
+    final felt = recordHaptics();
+    final controller = newController();
+
+    await controller.selectStyle(NumberStyle.plain);
+    await controller.selectTheme(ThemeMode.system);
+    expect(felt, isEmpty);
+
+    await controller.selectStyle(NumberStyle.dots);
+    await controller.selectStyle(NumberStyle.dots);
+    expect(felt, [selectionTick]);
+
+    await controller.selectTheme(ThemeMode.dark);
+    expect(felt, [selectionTick, selectionTick]);
   });
 
   test('clearing the saved report shows the numbers section', () async {

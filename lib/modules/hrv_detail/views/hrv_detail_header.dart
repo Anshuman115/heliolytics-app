@@ -77,8 +77,8 @@ class HrvWeekStrip extends StatelessWidget {
     final loading = controller.pageState == HrvDetailPageState.loading;
     return Opacity(
       opacity: loading ? 0.45 : 1,
-      child: SizedBox(
-        height: 67,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 67),
         child: Row(
           spacing: TdSize.sp4,
           children: [
@@ -209,6 +209,7 @@ class HrvPeriodBar extends StatelessWidget {
           for (final (index, label) in HrvDetailCopy.periods.indexed)
             Expanded(
               child: TdTap(
+                selected: index == 0,
                 onTap: index == 0 ? null : () => _open(_periods[index - 1]),
                 child: Container(
                   height: TdSize.sp32,

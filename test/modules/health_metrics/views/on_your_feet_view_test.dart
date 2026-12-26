@@ -44,7 +44,7 @@ void main() {
     ) async {
       await _pump(tester, OnYourFeetFixture.loaded(), mode: mode);
 
-      expect(find.text('TODAY'), findsOneWidget);
+      expect(find.text('DAY TOTAL'), findsOneWidget);
       expect(find.text('\u2039 MON 30 NOV \u203A'), findsOneWidget);
       expect(find.text('9h 40m'), findsOneWidget);
       expect(find.text('on your feet'), findsOneWidget);
@@ -65,7 +65,7 @@ void main() {
       expect(find.text('6h 05m'), findsOneWidget);
       expect(find.byIcon(TdIcons.footprints), findsOneWidget);
       expect(find.byIcon(TdIcons.armchair), findsOneWidget);
-      expect(find.text('30 days'), findsOneWidget);
+      expect(find.text('30 Nov'), findsOneWidget);
     });
 
     testWidgets('${mode.name}: a long sitting day adds the chip and note', (
@@ -97,8 +97,8 @@ void main() {
     ) async {
       await _pump(tester, OnYourFeetFixture.noData(), mode: mode);
 
-      expect(find.text('TODAY'), findsOneWidget);
-      expect(find.text('No posture data yet'), findsOneWidget);
+      expect(find.text('DAY TOTAL'), findsOneWidget);
+      expect(find.text('No posture data'), findsOneWidget);
       expect(find.text('BY THE HOUR'), findsNothing);
       expect(find.text('Walking'), findsNothing);
     });
@@ -123,11 +123,11 @@ void main() {
   testWidgets('the loading page draws the placeholders', (tester) async {
     await _pump(tester, OnYourFeetFixture.loading());
 
-    expect(find.text('TODAY'), findsOneWidget);
+    expect(find.text('DAY TOTAL'), findsOneWidget);
     expect(find.text('BY THE HOUR'), findsOneWidget);
     expect(find.text('9h 40m'), findsNothing);
     expect(find.text('Walking'), findsNothing);
-    expect(find.text('30 days'), findsOneWidget);
+    expect(find.text('30 Nov'), findsOneWidget);
   });
 
   testWidgets('the posture rows draw no chevron', (tester) async {

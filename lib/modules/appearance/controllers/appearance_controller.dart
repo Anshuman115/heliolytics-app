@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart' show ThemeMode;
 import 'package:get/get.dart';
 
+import 'package:heliolytics/core/haptics/app_haptics.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/data/models/number_style.dart';
 import 'package:heliolytics/data/services/storage/number_style_storage.dart';
@@ -66,6 +67,7 @@ class AppearanceController extends GetxController {
     section.value = AppearanceSection.numbers;
     saved.value = false;
     if (_numberStyle.style.value == value) return;
+    AppHaptics.selection();
     await _store(() => _numberStyle.setStyle(value));
   }
 
@@ -74,6 +76,7 @@ class AppearanceController extends GetxController {
     section.value = AppearanceSection.theme;
     saved.value = false;
     if (_theme.mode.value == value) return;
+    AppHaptics.selection();
     await _store(() => _theme.setMode(value));
   }
 

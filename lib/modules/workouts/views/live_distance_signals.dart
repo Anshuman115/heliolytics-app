@@ -1,14 +1,11 @@
-// ignore_for_file: deprecated_member_use
+import 'package:flutter/widgets.dart';
 
-import 'package:flutter/material.dart';
-
-import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
-import 'package:heliolytics/core/widgets/components/td_signal.dart';
 import 'package:heliolytics/modules/workouts/controllers/live_distance_controller.dart';
 import 'package:heliolytics/modules/workouts/views/live_distance_copy.dart';
+import 'package:heliolytics/modules/workouts/views/workout_tiles.dart';
 
 /// The three metric tiles under the hero: time, average heart rate and
-/// calories, or the two missing pace tiles while the phone finds a fix.
+/// calories. The pace takes the time's place while the hero shows the time.
 class LiveDistanceSignals extends StatelessWidget {
   const LiveDistanceSignals({super.key, required this.controller});
 
@@ -16,42 +13,31 @@ class LiveDistanceSignals extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final finding = controller.state == LiveDistanceState.findingGps;
-    final signals = finding
-        ? [
-            const TdSignal(
-              label: LiveDistanceCopy.paceLabel,
-              tone: SignalTone.missing,
-            ),
-            TdSignal(
-              label: LiveDistanceCopy.kmLabel,
-              tone: SignalTone.missing,
-            ),
-            TdSignal(
-              label: LiveDistanceCopy.avgHr,
-              value: _value(controller.averageBpm),
-            ),
-          ]
-        : [
-            TdSignal(
-              label: LiveDistanceCopy.timeLabel,
-              value: LiveDistanceCopy.clock(controller.elapsedSec),
-            ),
-            TdSignal(
-              label: LiveDistanceCopy.avgHr,
-              value: _value(controller.averageBpm),
-            ),
-            TdSignal(
-              label: LiveDistanceCopy.kcal,
-              value: _value(controller.kcal),
-            ),
-          ];
-    return Row(
-      spacing: TdSize.sp8,
-      children: [for (final signal in signals) Expanded(child: signal)],
+    final averageHr = (
+      label: LiveDistanceCopy.avgHr,
+      value: controller.averageBpm?.toString(),
+    );
+    return WorkoutTiles(
+      ticks: true,
+      controller.state == LiveDistanceState.findingGps
+          ? [
+              (label: LiveDistanceCopy.paceLabel, value: null),
+              (label: LiveDistanceCopy.kmLabel, value: null),
+              averageHr,
+            ]
+          : [
+              controller.noPace
+                  ? (label: LiveDistanceCopy.noPace, value: null)
+                  : (
+                      label: LiveDistanceCopy.timeLabel,
+                      value: LiveDistanceCopy.clock(controller.elapsedSec),
+                    ),
+              averageHr,
+              (
+                label: LiveDistanceCopy.kcal,
+                value: controller.kcal?.toString(),
+              ),
+            ],
     );
   }
-
-  static String _value(int? value) =>
-      value == null ? LiveDistanceCopy.empty : '$value';
 }

@@ -26,7 +26,7 @@ void main() {
 
     expect(find.text('AVG HR · TODAY'), findsOneWidget);
     expect(find.text('TODAY'), findsOneWidget);
-    expect(find.text('normal'), findsOneWidget);
+    expect(find.text('in range'), findsOneWidget);
     expect(find.text('68'), findsNWidgets(2));
     expect(find.text('bpm'), findsOneWidget);
     expect(find.text('MINUTE SERIES'), findsOneWidget);
@@ -36,7 +36,7 @@ void main() {
     expect(find.text('Max'), findsOneWidget);
     expect(find.text('176'), findsOneWidget);
     expect(find.text('00:00'), findsOneWidget);
-    expect(find.text('1,280 pts'), findsOneWidget);
+    expect(find.textContaining('1,280 pts'), findsOneWidget);
     expect(find.text('23:59'), findsOneWidget);
     expect(find.byType(LineChart), findsOneWidget);
     expect(find.text('68 bpm across the day'), findsOneWidget);
@@ -52,7 +52,7 @@ void main() {
     expect(find.text('W / M / 6M are off for this metric'), findsOneWidget);
     expect(find.text('AVG HR · TODAY'), findsOneWidget);
     expect(find.text('TODAY'), findsOneWidget);
-    expect(find.text('normal'), findsOneWidget);
+    expect(find.text('in range'), findsOneWidget);
     expect(find.text('LONG-RANGE TREND'), findsOneWidget);
     expect(find.text('No long-range trend'), findsOneWidget);
     expect(find.text('Day view only for this metric.'), findsOneWidget);

@@ -1,5 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
@@ -10,7 +12,7 @@ import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/workouts/views/live_distance_copy.dart';
 import 'package:heliolytics/modules/workouts/views/workout_summary_copy.dart';
 
-/// The page's top row: back, the workout title and the edit entry.
+/// The page's top row: back, the workout title, the edit entry and More.
 class WorkoutSummaryBar extends StatelessWidget {
   const WorkoutSummaryBar({
     super.key,
@@ -18,6 +20,8 @@ class WorkoutSummaryBar extends StatelessWidget {
     required this.onBack,
     this.showEdit = false,
     this.onEdit,
+    this.deleteLabel,
+    this.onDelete,
   });
 
   final String title;
@@ -28,6 +32,12 @@ class WorkoutSummaryBar extends StatelessWidget {
 
   /// Opens Edit workout for this workout.
   final VoidCallback? onEdit;
+
+  /// The one entry of the More menu; null draws no More button.
+  final String? deleteLabel;
+
+  /// Runs when the menu's entry is picked; null disables the More button.
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -42,8 +52,92 @@ class WorkoutSummaryBar extends StatelessWidget {
             label: WorkoutSummaryCopy.editWorkout,
             onPressed: onEdit,
           ),
+        if (deleteLabel != null)
+          _MoreButton(deleteLabel: deleteLabel!, onDelete: onDelete),
       ],
     );
+  }
+}
+
+/// The More button and the menu under it.
+class _MoreButton extends StatelessWidget {
+  const _MoreButton({required this.deleteLabel, required this.onDelete});
+
+  final String deleteLabel;
+  final VoidCallback? onDelete;
+
+  static const double _menuWidth = 236;
+  static const double _itemHeight = 56;
+
+  @override
+  Widget build(BuildContext context) => TdIconButton(
+    icon: TdIcons.ellipsis,
+    label: WorkoutSummaryCopy.more,
+    onPressed: onDelete == null ? null : () => unawaited(_open(context)),
+  );
+
+  Future<void> _open(BuildContext context) async {
+    final colors = context.td;
+    final button = context.findRenderObject()! as RenderBox;
+    final page =
+        Navigator.of(context).overlay!.context.findRenderObject()! as RenderBox;
+    final anchor = button.localToGlobal(Offset.zero, ancestor: page) &
+        button.size;
+    final picked = await showMenu<bool>(
+      context: context,
+      position: RelativeRect.fromLTRB(
+        anchor.left,
+        anchor.bottom + TdSize.sp8,
+        page.size.width - anchor.right,
+        0,
+      ),
+      semanticLabel: WorkoutSummaryCopy.more,
+      color: colors.card,
+      surfaceTintColor: Colors.transparent,
+      elevation: TdSize.sp12,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(TdSize.r22),
+        side: BorderSide(color: colors.line),
+      ),
+      clipBehavior: Clip.antiAlias,
+      menuPadding: EdgeInsets.zero,
+      constraints: BoxConstraints(
+        minWidth: _menuWidth,
+        maxWidth: page.size.width - TdSize.sp16 * 2,
+      ),
+      popUpAnimationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
+      items: [
+        PopupMenuItem(
+          value: true,
+          height: _itemHeight,
+          padding: const EdgeInsets.symmetric(
+            horizontal: TdSize.sp18,
+            vertical: TdSize.sp12,
+          ),
+          child: Row(
+            spacing: TdSize.sp12,
+            children: [
+              Icon(TdIcons.trash2, size: TdSize.sp18, color: colors.ink),
+              Expanded(
+                child: Text(
+                  deleteLabel,
+                  style: TextStyle(
+                    fontFamily: TdFont.fontSans,
+                    fontSize: TdSize.fsBodyLg,
+                    fontWeight: TdWeight.fwSemibold,
+                    color: colors.ink,
+                    height: 19 / TdSize.fsBodyLg,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+    if (picked ?? false) onDelete?.call();
   }
 }
 
@@ -73,7 +167,8 @@ class WorkoutSummaryHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return Row(
+    final large = tdLargeText(context);
+    final row = Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       spacing: TdSize.sp12,
       children: [
@@ -102,8 +197,8 @@ class WorkoutSummaryHeader extends StatelessWidget {
             children: [
               Text(
                 title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                maxLines: large ? null : 1,
+                overflow: large ? null : TextOverflow.ellipsis,
                 style: TextStyle(
                   fontFamily: TdFont.fontSans,
                   fontSize: TdSize.fsValue,
@@ -114,8 +209,8 @@ class WorkoutSummaryHeader extends StatelessWidget {
               ),
               Text(
                 span,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                maxLines: large ? null : 1,
+                overflow: large ? null : TextOverflow.ellipsis,
                 style: TextStyle(
                   fontFamily: TdFont.fontSans,
                   fontSize: TdSize.fsCaption,
@@ -127,8 +222,14 @@ class WorkoutSummaryHeader extends StatelessWidget {
             ],
           ),
         ),
-        if (chip != null) chip!,
+        if (!large) ?chip,
       ],
+    );
+    if (!large || chip == null) return row;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: TdSize.sp8,
+      children: [row, chip!],
     );
   }
 }

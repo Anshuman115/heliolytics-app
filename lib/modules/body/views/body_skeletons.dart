@@ -103,12 +103,14 @@ class BodySkeletons extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   for (final height in _bars)
-                    Container(
-                      width: TdSize.sp6,
-                      height: height,
-                      decoration: BoxDecoration(
-                        color: colors.well,
-                        borderRadius: BorderRadius.circular(TdSize.rXs),
+                    Flexible(
+                      child: Container(
+                        width: TdSize.sp6,
+                        height: height,
+                        decoration: BoxDecoration(
+                          color: colors.well,
+                          borderRadius: BorderRadius.circular(TdSize.rXs),
+                        ),
                       ),
                     ),
                 ],

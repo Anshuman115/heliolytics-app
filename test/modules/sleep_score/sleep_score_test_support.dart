@@ -75,35 +75,36 @@ class SleepScoreFixture {
   );
 
   /// OpenPencil's detail frame: staying asleep opened, forty awake minutes.
-  factory SleepScoreFixture.detail() => SleepScoreFixture._(
-    dayKey: detailDay,
-    score: const SleepScore(
-      dayKey: detailDay,
-      score: 74,
-      band: ReadinessBand.fair,
-      factors: [
-        SleepScoreFactor(
-          key: 'asleep',
-          label: 'Time asleep',
-          value: 420,
-          unit: 'min',
-          need: 450,
-          rating: SleepFactorRating.holdingBackALittle,
+  factory SleepScoreFixture.detail({SleepDay? night, int asleepMins = 420}) =>
+      SleepScoreFixture._(
+        dayKey: detailDay,
+        score: SleepScore(
+          dayKey: detailDay,
+          score: 74,
+          band: ReadinessBand.fair,
+          factors: [
+            SleepScoreFactor(
+              key: 'asleep',
+              label: 'Time asleep',
+              value: asleepMins,
+              unit: 'min',
+              need: 450,
+              rating: SleepFactorRating.holdingBackALittle,
+            ),
+            const SleepScoreFactor(
+              key: 'awakeAfterOnset',
+              label: 'Staying asleep',
+              value: 40,
+              unit: 'min',
+              rating: SleepFactorRating.holdingBackALittle,
+            ),
+          ],
+          thresholds: _thresholds,
         ),
-        SleepScoreFactor(
-          key: 'awakeAfterOnset',
-          label: 'Staying asleep',
-          value: 40,
-          unit: 'min',
-          rating: SleepFactorRating.holdingBackALittle,
-        ),
-      ],
-      thresholds: _thresholds,
-    ),
-    day: detailNight(),
-    detail: true,
-    note: 'fewer wakes, higher score',
-  );
+        day: night ?? detailNight(),
+        detail: true,
+        note: 'fewer wakes, higher score',
+      );
 
   factory SleepScoreFixture.loading() =>
       SleepScoreFixture._(dayKey: scoreDay, pending: true);
@@ -111,8 +112,11 @@ class SleepScoreFixture {
   factory SleepScoreFixture.failed() =>
       SleepScoreFixture._(dayKey: scoreDay, fail: true);
 
-  factory SleepScoreFixture.noScore() => SleepScoreFixture._(
+  /// A night with no score. [day] is what the sleep read answers; without it
+  /// that read fails.
+  factory SleepScoreFixture.noScore({SleepDay? day}) => SleepScoreFixture._(
     dayKey: scoreDay,
+    day: day,
     score: const SleepScore(
       dayKey: scoreDay,
       score: null,
@@ -254,8 +258,7 @@ class SleepScoreFixture {
 }
 
 /// OpenPencil's detail night: four wakes at 00:48, 02:48, 04:49 and 06:50, and the
-/// stage widths its strip draws. The non-awake starts are filler; only the
-/// awake starts feed the axis.
+/// stages that fill the time between them.
 SleepDay detailNight() {
   SleepStagePoint stage(DateTime start, int minutes, SleepStageKind kind) =>
       SleepStagePoint(
@@ -277,21 +280,18 @@ SleepDay detailNight() {
     cursor = cursor.add(Duration(minutes: minutes));
   }
 
-  DateTime wake(int hour, int minute, int day) =>
-      DateTime.utc(2026, 12, day, hour, minute);
-
-  add(60, SleepStageKind.light);
-  add(48, SleepStageKind.deep);
-  stages.add(stage(wake(19, 18, 2), 7, SleepStageKind.awake));
+  add(30, SleepStageKind.light);
+  add(18, SleepStageKind.deep);
+  add(7, SleepStageKind.awake);
   add(37, SleepStageKind.rem);
-  add(73, SleepStageKind.light);
-  stages.add(stage(wake(21, 18, 2), 10, SleepStageKind.awake));
-  add(25, SleepStageKind.deep);
-  add(48, SleepStageKind.rem);
-  stages.add(stage(wake(23, 19, 2), 15, SleepStageKind.awake));
-  add(60, SleepStageKind.light);
-  stages.add(stage(wake(1, 20, 3), 12, SleepStageKind.awake));
-  add(37, SleepStageKind.rem);
+  add(76, SleepStageKind.light);
+  add(10, SleepStageKind.awake);
+  add(43, SleepStageKind.deep);
+  add(68, SleepStageKind.rem);
+  add(15, SleepStageKind.awake);
+  add(106, SleepStageKind.light);
+  add(12, SleepStageKind.awake);
+  add(18, SleepStageKind.rem);
 
   return SleepDay(
     dayKey: detailDay,

@@ -84,9 +84,8 @@ class YourNormalView extends GetView<YourNormalController> {
             ),
             onRetry: controller.retry,
           ),
-          // The saved copy is drawn lighter, as OpenPencil shows a cached day.
-          Opacity(opacity: HealthMetricsCopy.cachedFade, child: _hero(state)),
-          Opacity(opacity: HealthMetricsCopy.cachedFade, child: _dots(state)),
+          _hero(state),
+          _dots(state),
         ],
         YourNormalPageState.buildingBaseline => [
           _hero(state),
@@ -111,7 +110,7 @@ class YourNormalView extends GetView<YourNormalController> {
       YourNormalPageState.offline => YourNormalCopy.savedCaption(
         controller.savedCopyClock ?? HealthMetricsCopy.dash,
       ),
-      _ => YourNormalCopy.captionToday,
+      _ => YourNormalCopy.captionRange,
     };
     final value = building
         ? controller.baselineNights
@@ -126,7 +125,7 @@ class YourNormalView extends GetView<YourNormalController> {
           )
         : controller.allNormal
         ? const MetricChipSpec(
-            label: YourNormalCopy.chipAllNormal,
+            label: YourNormalCopy.chipInRange,
             icon: TdIcons.check,
             tone: MetricChipTone.accent,
           )

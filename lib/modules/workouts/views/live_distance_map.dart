@@ -6,9 +6,7 @@ import 'package:heliolytics/core/route/route_geometry.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/utils/display_format.dart';
-import 'package:heliolytics/core/widgets/components/td_card.dart';
-import 'package:heliolytics/core/widgets/components/td_pill.dart';
-import 'package:heliolytics/core/widgets/components/td_tap.dart';
+import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/workout_session.dart';
 import 'package:heliolytics/modules/workouts/controllers/live_distance_controller.dart';
@@ -34,7 +32,6 @@ class LiveDistanceMapHint extends StatelessWidget {
     return TdTap(
       onTap: controller.toggleMap,
       child: TdCard(
-        height: 80,
         padding: const EdgeInsets.symmetric(
           horizontal: TdSize.sp14,
           vertical: TdSize.sp12,
@@ -68,9 +65,6 @@ class LiveDistanceMapHint extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    maxLines: 1,
-                    softWrap: false,
-                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontFamily: TdFont.fontSans,
                       fontSize: TdSize.fsBodyLg,
@@ -86,9 +80,6 @@ class LiveDistanceMapHint extends StatelessWidget {
                       Flexible(
                         child: Text(
                           label,
-                          maxLines: 1,
-                          softWrap: false,
-                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontFamily: TdFont.fontSans,
                             fontSize: TdSize.fsLabel,
@@ -149,14 +140,19 @@ class LiveDistanceMapCard extends StatelessWidget {
               left: TdSize.sp12,
               right: TdSize.sp12,
               top: TdSize.sp12,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                spacing: TdSize.sp8,
+                runSpacing: TdSize.sp8,
                 children: [
                   if (zone != null)
-                    TdPill(
-                      label: zone,
-                      icon: TdIcons.heart,
-                      tone: PillTone.accent,
+                    DefaultTextStyle.merge(
+                      style: const TextStyle(fontFeatures: tdTabularFigures),
+                      child: TdPill(
+                        label: zone,
+                        icon: TdIcons.heart,
+                        tone: PillTone.accent,
+                      ),
                     ),
                   TdPill(
                     label: LiveDistanceCopy.routeOnly,
@@ -172,12 +168,10 @@ class LiveDistanceMapCard extends StatelessWidget {
               left: TdSize.sp12,
               right: TdSize.sp12,
               bottom: TdSize.sp11,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  _MapPanel(controller: controller),
-                ],
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.bottomLeft,
+                child: _MapPanel(controller: controller),
               ),
             ),
           ],
@@ -195,7 +189,6 @@ class _MapPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    final approximate = controller.distanceApproximate;
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: TdSize.sp14,
@@ -210,64 +203,80 @@ class _MapPanel extends StatelessWidget {
         children: [
           _PanelValue(
             label: LiveDistanceCopy.kmLabel,
-            value: _km(controller.distanceM),
-            faded: approximate,
+            value: _km(
+              controller.distanceM,
+              approximate: controller.distanceApproximate,
+            ),
           ),
-          _PanelValue(
-            label: LiveDistanceCopy.timeLabel,
-            value: LiveDistanceCopy.clock(controller.elapsedSec),
-            faded: false,
-          ),
+          // Without a pace the hero above already shows the time.
+          if (controller.noPace)
+            const _PanelValue(label: LiveDistanceCopy.noPace, value: null)
+          else
+            _PanelValue(
+              label: LiveDistanceCopy.timeLabel,
+              value: LiveDistanceCopy.clock(controller.elapsedSec),
+              ticks: true,
+            ),
         ],
       ),
     );
   }
 }
 
-String _km(int? metres) {
+String _km(int? metres, {required bool approximate}) {
   if (metres == null) return LiveDistanceCopy.empty;
-  return distanceInChosenUnit(metres / 1000).toStringAsFixed(2);
+  final distance = distanceInChosenUnit(metres / 1000);
+  return approximate
+      ? '${LiveDistanceCopy.approx} ${distance.toStringAsFixed(1)}'
+      : distance.toStringAsFixed(2);
 }
 
 class _PanelValue extends StatelessWidget {
   const _PanelValue({
     required this.label,
     required this.value,
-    required this.faded,
+    this.ticks = false,
   });
 
   final String label;
-  final String value;
-  final bool faded;
+
+  /// Null for a value that is missing.
+  final String? value;
+
+  /// True for a running clock, whose digits keep one width.
+  final bool ticks;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontFamily: TdFont.fontSans,
-            fontSize: TdSize.fsCaption,
-            fontWeight: TdWeight.fwRegular,
-            color: colors.mut,
-            height: 14 / TdSize.fsCaption,
+    return MergeSemantics(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontFamily: TdFont.fontSans,
+              fontSize: TdSize.fsCaption,
+              fontWeight: TdWeight.fwRegular,
+              color: colors.mut,
+              height: 14 / TdSize.fsCaption,
+            ),
           ),
-        ),
-        Text(
-          value,
-          style: TextStyle(
-            fontFamily: TdFont.fontSans,
-            fontSize: TdSize.fsTitle,
-            fontWeight: TdWeight.fwBold,
-            color: faded ? colors.dim : colors.ink,
-            height: 22 / TdSize.fsTitle,
+          Text(
+            value ?? LiveDistanceCopy.empty,
+            style: TextStyle(
+              fontFamily: TdFont.fontSans,
+              fontSize: TdSize.fsTitle,
+              fontWeight: TdWeight.fwBold,
+              fontFeatures: ticks ? tdTabularFigures : null,
+              color: value == null ? colors.mut : colors.ink,
+              height: 22 / TdSize.fsTitle,
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

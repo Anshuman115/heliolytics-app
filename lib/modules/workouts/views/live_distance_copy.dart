@@ -7,7 +7,6 @@ import 'package:heliolytics/modules/workouts/views/workout_summary_copy.dart';
 
 /// The words the Live · distance screen puts around its numbers.
 abstract final class LiveDistanceCopy {
-  static const String back = 'Back';
   static const String separator = ' \u00b7 ';
   static const String percent = '%';
 
@@ -33,7 +32,6 @@ abstract final class LiveDistanceCopy {
 
   static const String breathe = 'breathe';
   static const String weakGpsNote = 'weak GPS';
-  static const String almostThere = 'almost there';
   static const String phoneCantSeeYou = "phone can't see you";
 
   static const String distanceCaption = 'DISTANCE';
@@ -45,9 +43,14 @@ abstract final class LiveDistanceCopy {
   static const String offlineBody = 'Saved on phone, uploads later';
   static const String notSavedTitle = 'Not saved yet';
   static const String notSavedBody = 'Still recording';
+  static const String notSavedPaused = 'Kept on your phone';
   static const String retry = 'Retry';
   static const String saving = 'Saving\u2026';
-  static const String noHeartRateTitle = 'No heart rate';
+
+  // On both live pages.
+  static const String minimise = 'Minimise workout';
+  static const String noHeartRate = 'No heart rate';
+  static const String noBpm = '\u2014 bpm';
 
   /// The not saved line after a retry failed.
   static String retryFailed(Object error) =>
@@ -59,7 +62,6 @@ abstract final class LiveDistanceCopy {
   static const String turnOn = 'Turn on';
 
   static const String findingTitle = 'FINDING GPS';
-  static const String useSteps = 'Use steps';
   static const String phoneNearOpenSky = 'Phone near open sky';
 
   static const String route = 'Route';
@@ -71,6 +73,7 @@ abstract final class LiveDistanceCopy {
 
   static const String timeLabel = 'Time';
   static const String paceLabel = 'Pace';
+  static const String noPace = 'No pace';
   static const String avgHr = 'Avg HR';
   static const String kcal = 'kcal';
   static String get kmLabel => displayImperial() ? 'Mi' : 'Km';
@@ -91,11 +94,6 @@ abstract final class LiveDistanceCopy {
     LiveDistanceState.findingGps => starting,
     _ => rec,
   };
-
-  static bool chipIsAccent(LiveDistanceState state) =>
-      state != LiveDistanceState.paused &&
-      state != LiveDistanceState.autoPaused &&
-      state != LiveDistanceState.findingGps;
 
   /// The strap and fix line under the sport name. Without [showStrap] only the
   /// fix is named: the heart-rate card says what is wrong with the strap.
@@ -133,7 +131,7 @@ abstract final class LiveDistanceCopy {
       ? empty
       : formatClockDuration(paceInChosenUnit(secPerKm));
 
-  static String averagePace(int? seconds) =>
+  static String averagePace(int seconds) =>
       '$avgPrefix ${pace(seconds)} $avgSuffix';
 
   static String zoneChip(int bpm, int? zone) => zone == null
@@ -141,8 +139,7 @@ abstract final class LiveDistanceCopy {
       : '$bpm$separator'
             'Z$zone';
 
-  static String pausedChipText(int? bpm, int? dropBpm) {
-    if (bpm == null) return empty;
+  static String pausedChipText(int bpm, int? dropBpm) {
     if (dropBpm == null) return '$bpm';
     final change = dropBpm < 0
         ? WorkoutSummaryCopy.dropValue(dropBpm)

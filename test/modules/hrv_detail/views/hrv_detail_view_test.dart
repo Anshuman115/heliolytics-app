@@ -24,6 +24,8 @@ import 'package:heliolytics/modules/shell/controllers/shell_nav_controller.dart'
 import 'package:heliolytics/routes/app_routes.dart';
 
 import '../../../support/getx_test_helpers.dart';
+import '../../../support/large_text.dart';
+import '../../../support/readable_text.dart';
 import '../../../core/support/component_harness.dart';
 import '../hrv_detail_test_support.dart';
 
@@ -78,6 +80,15 @@ void main() {
     expect(find.text('44\u201360'), findsOneWidget);
     expect(find.text('51'), findsOneWidget);
     expect(find.text('+2'), findsOneWidget);
+    // Each tile is read as one item.
+    expect(find.bySemanticsLabel('7-night avg\n51'), findsOneWidget);
+  });
+
+  testWidgets('no word breaks at 2.0 text', (tester) async {
+    Get.put<HrvDetailController>(Fixture().put());
+    await pumpAtTextScale(tester, const HrvDetailView(), width: 320, scale: 2);
+    expect(tester.takeException(), isNull);
+    expect(brokenWords(), isEmpty);
   });
 
   testWidgets('a day with no reading draws the empty night', (tester) async {
@@ -107,6 +118,11 @@ void main() {
     await _pump(tester, fixture);
     expect(find.text(HrvDetailCopy.offlineTitle), findsOneWidget);
     expect(find.byType(HrvLineChart), findsOneWidget);
+    // The banner says it is saved; the numbers stay readable.
+    expect(
+      tester.widgetList<Opacity>(find.byType(Opacity)).map((o) => o.opacity),
+      everyElement(1.0),
+    );
   });
 
   testWidgets('a loading day draws the skeleton, not the line', (tester) async {
@@ -220,6 +236,90 @@ void main() {
     expect(controller.scrubbing, isFalse);
     expect(controller.scrubBucket, isNull);
   });
+
+  testWidgets('a tap holds a reading and a second tap lets it go', (
+    tester,
+  ) async {
+    final controller = await _pump(tester, Fixture());
+    final rect = tester.getRect(find.byKey(HrvLineChart.viewKey));
+    final first = Offset(rect.left + rect.width * 0.1, rect.center.dy);
+
+    await tester.tapAt(first);
+    await tester.pump();
+    expect(controller.scrubValue, 40);
+
+    await tester.tapAt(first);
+    await tester.pump();
+    expect(controller.scrubbing, isFalse);
+  });
+
+  testWidgets('the line is one spoken node that steps through readings', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await _pump(tester, Fixture());
+    final line = find.semantics.byPredicate(
+      (node) => node.label.contains('ow 40, high 60 ms'),
+    );
+    expect(line, findsOne);
+    expect(line.evaluate().single.value, contains('23:06'));
+
+    tester.semantics.performAction(line, SemanticsAction.decrease);
+    await tester.pump();
+    expect(line.evaluate().single.value, contains('40'));
+    expect(line.evaluate().single.value, contains('23:01'));
+    handle.dispose();
+  });
+
+  test('a step of seven and a half minutes joins and a longer one splits', () {
+    List<(int, int)> runs(List<int> seconds) => HrvLineChart.runsOf([
+      for (final second in seconds)
+        HrvChartPoint(
+          at: istAt(23, 0, day: 29).add(Duration(seconds: second)),
+          value: 50,
+        ),
+    ]).toList();
+    expect(runs(const [0, 300, 600]), const [(0, 2)]);
+    expect(runs(const [0, 450]), const [(0, 1)]);
+    expect(runs(const [0, 451]), const [(0, 0), (1, 1)]);
+  });
+
+  for (final mode in TdMode.values) {
+    testWidgets('${mode.name}: text at 1.6 fits a 320 dp phone', (
+      tester,
+    ) async {
+      for (final fixture in [
+        Fixture(),
+        Fixture()
+          ..series = const []
+          ..metric = (_) => dayMetric(hrv: null),
+      ]) {
+        await _pump(
+          tester,
+          fixture,
+          app: () => MaterialApp(
+            home: MediaQuery(
+              data: const MediaQueryData(
+                size: Size(320, 700),
+                textScaler: TextScaler.linear(1.6),
+              ),
+              child: Align(
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                  width: 320,
+                  height: 700,
+                  child: themed(mode, TdDayState.on, const HrvDetailView()),
+                ),
+              ),
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+        resetGetx();
+      }
+    });
+  }
 
   testWidgets('W, M, 6M and Y open the Trends HRV frame for the shown day', (
     tester,

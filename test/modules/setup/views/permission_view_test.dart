@@ -16,6 +16,7 @@ import 'package:heliolytics/data/services/setup/setup_permissions.dart';
 import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/modules/setup/controllers/permission_controller.dart';
 import 'package:heliolytics/modules/setup/views/permission_view.dart';
+import 'package:heliolytics/modules/setup/views/setup_copy.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
 import '../../../support/getx_test_helpers.dart';
@@ -47,12 +48,26 @@ void main() {
     expect(find.text('STEP 5 OF 7'), findsOneWidget);
     expect(find.text('Allow'), findsNWidgets(2));
     expect(find.text('nearby scan'), findsOneWidget);
-    expect(find.text('Android will ask once.'), findsOneWidget);
+    expect(find.text(SetupCopy.permissionAsk), findsOneWidget);
+    expect(find.text(SetupCopy.permissionAskFailedTitle), findsNothing);
     expect(find.text('Nearby devices'), findsOneWidget);
     expect(find.text('Needed'), findsOneWidget);
     expect(find.text('Only to find the strap.'), findsOneWidget);
     expect(find.text("one tap, that's it"), findsOneWidget);
     expect(find.byIcon(TdIcons.radar), findsOneWidget);
+    expect(tester.widget<TdButton>(find.byType(TdButton)).disabled, isFalse);
+  });
+
+  testWidgets('a request that did not run says so and keeps Allow', (
+    tester,
+  ) async {
+    final services = start();
+    final controller = services.stagedPermission();
+    controller.requestFailed.value = true;
+    await _pump(tester, controller);
+
+    expect(find.text(SetupCopy.permissionAskFailedTitle), findsOneWidget);
+    expect(find.text(SetupCopy.permissionAskFailed), findsOneWidget);
     expect(tester.widget<TdButton>(find.byType(TdButton)).disabled, isFalse);
   });
 

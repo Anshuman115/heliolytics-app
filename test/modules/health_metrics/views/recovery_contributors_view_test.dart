@@ -27,15 +27,24 @@ Future<void> _pump(
   WidgetTester tester,
   RecoveryContributorsFixture fixture, {
   TdMode mode = TdMode.light,
+  DateTime Function()? now,
+  double width = 360,
+  double scale = 1,
 }) async {
-  fixture.put();
+  fixture.put(now: now);
   tester.view.devicePixelRatio = 1;
-  tester.view.physicalSize = const Size(360, 760);
+  tester.view.physicalSize = Size(width, 760);
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     MaterialApp(
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(
+          context,
+        ).copyWith(textScaler: TextScaler.linear(scale)),
+        child: child!,
+      ),
       home: SizedBox.fromSize(
-        size: const Size(360, 760),
+        size: Size(width, 760),
         child: themed(mode, TdDayState.on, const RecoveryContributorsView()),
       ),
     ),
@@ -50,6 +59,96 @@ void main() {
   });
   tearDown(resetGetx);
 
+  for (final width in const [320.0, 360.0, 412.0]) {
+    testWidgets('each bar stands over its weekday at $width dp', (
+      tester,
+    ) async {
+      await _pump(tester, RecoveryContributorsFixture.nine(), width: width);
+      await tester.tap(find.text('HRV'));
+      await tester.pumpAndSettle();
+
+      final bars = find.byType(AnimatedPositioned);
+      expect(bars, findsNWidgets(7));
+      for (final (index, day) in const [
+        'Tu',
+        'We',
+        'Th',
+        'Fr',
+        'Sa',
+        'Su',
+        'Mo',
+      ].indexed) {
+        final bar = find.descendant(
+          of: bars.at(index),
+          matching: find.byType(DecoratedBox),
+        );
+        expect(
+          tester.getCenter(bar).dx,
+          closeTo(tester.getCenter(find.text(day)).dx, 0.6),
+          reason: day,
+        );
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('a past day speaks of that night, never of last night', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      RecoveryContributorsFixture.nine(),
+      now: () => DateTime.utc(2026, 12, 3, 12),
+    );
+    expect(find.text("Last night's sleep"), findsNothing);
+    expect(find.text("Yesterday's Load"), findsNothing);
+    expect(find.text("That night's sleep"), findsOneWidget);
+    await tester.tap(find.text('HRV'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('HRV · THAT NIGHT'), findsOneWidget);
+    expect(find.text('HRV · LAST NIGHT'), findsNothing);
+  });
+
+  testWidgets('the recent sleep mean is named a 7-night average', (
+    tester,
+  ) async {
+    await _pump(tester, RecoveryContributorsFixture.nine());
+    await tester.tap(find.text('Recent sleep'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('7-NIGHT AVERAGE'), findsOneWidget);
+    expect(find.textContaining('LAST NIGHT'), findsNothing);
+  });
+
+  testWidgets('the arrow belongs to a helping effect only', (tester) async {
+    await _pump(tester, RecoveryContributorsFixture.nine());
+    await tester.tap(find.text('Skin temp'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('In range'), findsOneWidget);
+    expect(find.byIcon(TdIcons.arrowUp), findsNothing);
+    expect(find.byIcon(TdIcons.trendingUp), findsNothing);
+  });
+
+  for (final mode in TdMode.values) {
+    testWidgets('${mode.name}: text at 1.6 fits a 320 dp phone', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        RecoveryContributorsFixture.nine(),
+        mode: mode,
+        width: 320,
+        scale: 1.6,
+      );
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text('HRV'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   for (final mode in TdMode.values) {
     testWidgets('nine draws the score, verdict and every contributor', (
       tester,
@@ -62,13 +161,13 @@ void main() {
       expect(find.text('9 of 9'), findsOneWidget);
       expect(find.text('HRV'), findsOneWidget);
       expect(find.text('Better than usual'), findsNWidgets(4));
-      expect(find.text('Your normal'), findsNWidgets(4));
+      expect(find.text('In range'), findsNWidgets(4));
       expect(find.text('A little off'), findsOneWidget);
       expect(find.text('52 ms'), findsOneWidget);
       expect(find.text('54 bpm'), findsOneWidget);
       expect(find.text('7h 46m'), findsOneWidget);
       expect(find.text('7h 12m'), findsOneWidget);
-      expect(find.text('+0.1\u00b0'), findsOneWidget);
+      expect(find.text('+0.1 \u00b0C'), findsOneWidget);
       expect(find.text('14.2 rpm'), findsOneWidget);
       expect(find.text('17.2'), findsOneWidget);
       expect(find.text('97%'), findsOneWidget);
@@ -105,7 +204,7 @@ void main() {
       );
 
       expect(find.text('Better than usual'), findsNWidgets(3));
-      expect(find.text('Your normal'), findsNWidgets(4));
+      expect(find.text('In range'), findsNWidgets(4));
       expect(tester.takeException(), isNull);
     });
 
@@ -126,7 +225,7 @@ void main() {
       expect(find.text('ms'), findsOneWidget);
       expect(find.text('Better than usual'), findsOneWidget);
       expect(find.text('LAST 7 NIGHTS'), findsOneWidget);
-      expect(find.text('Normal 44\u201368'), findsOneWidget);
+      expect(find.text('Usual 44\u201368 ms'), findsOneWidget);
       expect(find.text('Tu'), findsOneWidget);
       expect(find.text('Mo'), findsOneWidget);
       expect(find.text('Resting HR'), findsOneWidget);
@@ -153,15 +252,15 @@ void main() {
           mode: mode,
         );
 
-        expect(find.text('+0.3\u00b0'), findsOneWidget);
+        expect(find.text('+0.3 \u00b0C'), findsOneWidget);
         expect(find.textContaining('34.'), findsNothing);
 
         await tester.tap(find.text('Skin temp'));
         await tester.pumpAndSettle();
 
         expect(find.text('+0.3'), findsOneWidget);
-        expect(find.text('\u00b0'), findsOneWidget);
-        expect(find.text('Normal -0.3\u20130.4'), findsOneWidget);
+        expect(find.text('\u00b0C'), findsOneWidget);
+        expect(find.text('Usual -0.3\u20130.4 \u00b0C'), findsOneWidget);
         expect(find.textContaining('34.'), findsNothing);
         expect(tester.takeException(), isNull);
       },
@@ -184,7 +283,7 @@ void main() {
         mode: mode,
       );
 
-      expect(find.text('\u22120.4\u00b0'), findsOneWidget);
+      expect(find.text('\u22120.4 \u00b0C'), findsOneWidget);
 
       await tester.tap(find.text('Skin temp'));
       await tester.pumpAndSettle();
@@ -249,8 +348,9 @@ void main() {
           (widget) => widget is ColoredBox && widget.color == td.line,
         ),
       );
-      final bars = find.byWidgetPredicate(
-        (widget) => widget is Positioned && widget.width == 24,
+      final bars = find.descendant(
+        of: find.byType(AnimatedPositioned),
+        matching: find.byType(DecoratedBox),
       );
 
       // Six bars: the third night is a gap. Positive nights end on the line,
@@ -262,9 +362,10 @@ void main() {
       for (final below in [1, 4]) {
         expect(tester.getRect(bars.at(below)).top, closeTo(zero.top, 0.01));
       }
+      // The gap keeps its slot: the third bar stands over Friday.
       expect(
-        tester.getRect(bars.at(2)).left - tester.getRect(bars.at(1)).left,
-        2 * 41,
+        tester.getCenter(bars.at(2)).dx,
+        closeTo(tester.getCenter(find.text('Fr')).dx, 0.6),
       );
       expect(tester.takeException(), isNull);
     });
@@ -320,10 +421,10 @@ void main() {
       for (final (row, number, unit, effect) in [
         ("Last night's sleep", '7h 46m', '', 'Better than usual'),
         ('Heart settled', '23:34', '', 'Better than usual'),
-        ('Blood oxygen', '97', '%', 'Your normal'),
-        ('Skin temp', '+0.1', '\u00b0', 'Your normal'),
+        ('Blood oxygen', '97', '%', 'In range'),
+        ('Skin temp', '+0.1', '\u00b0C', 'In range'),
       ]) {
-        final listText = '$number$unit';
+        final listText = unit == '\u00b0C' ? '$number $unit' : '$number$unit';
         expect(find.text(listText), findsOneWidget, reason: row);
         expect(find.text(effect), findsWidgets, reason: row);
 
@@ -398,6 +499,8 @@ void main() {
       expect(find.text('78'), findsOneWidget);
       expect(find.text('9 of 9'), findsOneWidget);
       expect(find.text('Retry'), findsOneWidget);
+      // The banner says it is a saved copy; the numbers stay readable.
+      expect(find.byType(Opacity), findsNothing);
       expect(tester.takeException(), isNull);
     });
 

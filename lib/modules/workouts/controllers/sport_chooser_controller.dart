@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/day_key.dart';
+import 'package:heliolytics/core/haptics/app_haptics.dart';
 import 'package:heliolytics/data/models/activity_metric.dart';
 import 'package:heliolytics/data/models/sport.dart';
 import 'package:heliolytics/data/services/health/activities_service.dart';
@@ -243,5 +244,8 @@ class SportChooserController extends GetxController {
     expanded.value = expanded.value == family ? null : family;
   }
 
-  void select(Sport sport) => selected.value = sport;
+  void select(Sport sport) {
+    if (selected.value?.id != sport.id) AppHaptics.selection();
+    selected.value = sport;
+  }
 }

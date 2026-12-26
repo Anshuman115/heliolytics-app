@@ -9,7 +9,6 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/data/models/user_profile.dart';
 import 'package:heliolytics/data/services/sync/sync_run.dart';
-import 'package:heliolytics/data/services/sync/sync_window.dart';
 import 'package:heliolytics/modules/setup/controllers/sync_interrupted_controller.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
@@ -27,15 +26,6 @@ void main() {
     ],
     initialRoute: Routes.syncInterrupted,
   );
-
-  test('the days are the window the first sync reaches back', () {
-    final services = SetupTestServices();
-    addTearDown(services.dispose);
-
-    final controller = SyncInterruptedController(sync: services.sync);
-
-    expect(controller.days, initialSyncBackfillDays);
-  });
 
   testWidgets('reconnect runs the first sync once and leaves setup', (
     tester,
@@ -88,8 +78,26 @@ void main() {
 
     expect(Get.currentRoute, Routes.syncInterrupted);
     expect(controller.reconnecting.value, isFalse);
+    expect(controller.failedAgain.value, isTrue);
+
+    final again = controller.reconnect();
+    expect(controller.failedAgain.value, isFalse);
+    await again;
+    expect(controller.failedAgain.value, isTrue);
+    verify(() => services.sync.startSetupSync()).called(2);
+  });
+
+  test('a reconnect that throws keeps the page and can be tried again', () async {
+    final services = SetupTestServices();
+    addTearDown(services.dispose);
+    when(
+      () => services.sync.startSetupSync(),
+    ).thenAnswer((_) async => throw StateError('no link'));
+    final controller = SyncInterruptedController(sync: services.sync);
 
     await controller.reconnect();
-    verify(() => services.sync.startSetupSync()).called(2);
+
+    expect(controller.failedAgain.value, isTrue);
+    expect(controller.reconnecting.value, isFalse);
   });
 }

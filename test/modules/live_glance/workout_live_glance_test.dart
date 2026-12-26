@@ -10,8 +10,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:heliolytics/data/models/workout_session.dart';
 import 'package:heliolytics/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/data/services/workouts/workout_live_glance.dart';
+import 'package:heliolytics/data/services/workouts/workout_recorder_service.dart';
 
 import '../../support/display_prefs.dart';
+import '../../support/haptics_support.dart';
 import 'live_glance_test_support.dart';
 
 class FakeNotificationsPlugin extends Fake implements FlutterLocalNotificationsPlugin {
@@ -96,6 +98,7 @@ const WorkoutGlanceSnapshot _recordingSnapshot = WorkoutGlanceSnapshot(
 );
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   group('LocalWorkoutGlance', () {
     test('shows one ongoing notification with the Pause action', () async {
       final plugin = FakeNotificationsPlugin();
@@ -310,6 +313,45 @@ void main() {
 
       await seconds(30, (second) => 120 + second);
       expect(glance.shown.length - before, inInclusiveRange(5, 7));
+    });
+
+    test('in-app actions are felt and notification ones are not', () async {
+      final felt = recordHaptics();
+      final glance = FakeGlanceService();
+      final fixture = LiveGlanceFixture.create(
+        recording: glanceRecording(),
+        glance: glance,
+      );
+      void moves(
+        Future<WorkoutRecording?> Function() call,
+        WorkoutSessionState state,
+      ) => when(call).thenAnswer((_) async {
+        return fixture.recording.value = glanceRecording(state: state);
+      });
+      moves(fixture.recorder.pause, WorkoutSessionState.paused);
+      moves(fixture.recorder.resume, WorkoutSessionState.recording);
+      moves(fixture.recorder.stopAtStill, WorkoutSessionState.finished);
+      fixture.init();
+      addTearDown(fixture.dispose);
+      await pumpEventQueue();
+
+      await glance.handler!(WorkoutGlanceAction.pause);
+      await glance.handler!(WorkoutGlanceAction.resume);
+      await glance.handler!(WorkoutGlanceAction.endAtStill);
+      expect(
+        fixture.recording.value!.session.state,
+        WorkoutSessionState.finished,
+      );
+      expect(felt, isEmpty);
+
+      fixture.recording.value = glanceRecording();
+      await fixture.controller.pause();
+      await fixture.controller.resume();
+      await fixture.controller.endAtStill();
+      expect(felt, [actionTick, lightTick, successTick]);
+
+      await fixture.controller.endAtStill();
+      expect(felt, hasLength(3), reason: 'it had already ended');
     });
 
     test('notification actions pause and resume', () async {

@@ -1,24 +1,22 @@
 // ignore_for_file: deprecated_member_use
 
-import 'package:dotted_border/dotted_border.dart';
-
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/td_modal_layer.dart';
 import 'package:heliolytics/core/widgets/components/td_pill.dart';
 import 'package:heliolytics/core/widgets/components/td_sheet_scope.dart';
-import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/core/widgets/td_screen.dart';
 import 'package:heliolytics/data/models/workout_session.dart';
 import 'package:heliolytics/modules/workouts/controllers/live_modes_controller.dart';
 import 'package:heliolytics/modules/workouts/views/live_modes_copy.dart';
-import 'package:heliolytics/modules/workouts/views/live_modes_header.dart';
-import 'package:heliolytics/modules/workouts/views/live_modes_hero.dart';
 import 'package:heliolytics/modules/workouts/views/live_modes_signals.dart';
 import 'package:heliolytics/modules/workouts/views/live_modes_strap.dart';
 import 'package:heliolytics/modules/workouts/views/workout_live_controls.dart';
+import 'package:heliolytics/modules/workouts/views/workout_live_header.dart';
+import 'package:heliolytics/modules/workouts/views/workout_live_hero.dart';
+import 'package:heliolytics/modules/workouts/views/workout_save_banner.dart';
 import 'package:heliolytics/modules/workouts/views/workout_stop_sheet.dart';
 import 'package:heliolytics/modules/workouts/views/workout_ticker.dart';
 
@@ -36,10 +34,18 @@ class LiveModesView extends GetView<LiveModesController> {
 
   Widget _body() {
     final paused = controller.sessionState == WorkoutSessionState.paused;
-    // The sheet sits outside TdScreen's Scaffold: the Material gives its text the theme's style instead of the debug underline.
-    final ending = controller.endAsked.value;
-    final page = Material(
-      type: MaterialType.transparency,
+    final stop = controller.endAsked.value
+        ? WorkoutStopSheet.end(
+            sportName: controller.sport.name,
+            elapsedSec: controller.elapsedSec ?? 0,
+            paused: paused,
+            onEnd: controller.stop,
+            onKeepGoing: controller.keepGoing,
+          )
+        : null;
+    return TdSheetScope(
+      open: stop != null,
+      onClose: controller.keepGoing,
       child: Stack(
         children: [
           TdScreen(
@@ -51,21 +57,13 @@ class LiveModesView extends GetView<LiveModesController> {
             ),
             child: _page(paused),
           ),
-          if (ending)
-            WorkoutStopSheet.end(
-              sportName: controller.sport.name,
-              elapsedSec: controller.elapsedSec ?? 0,
-              paused: paused,
-              onEnd: controller.stop,
-              onKeepGoing: controller.keepGoing,
-            ),
+          TdModalLayer(
+            label: stop?.title ?? '',
+            onDismiss: controller.keepGoing,
+            child: stop,
+          ),
         ],
       ),
-    );
-    return TdSheetScope(
-      open: ending,
-      onClose: controller.keepGoing,
-      child: page,
     );
   }
 
@@ -76,19 +74,29 @@ class LiveModesView extends GetView<LiveModesController> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp10,
       children: [
-        LiveModesHeader(controller: controller, paused: paused),
-        if (away) LiveModesStrapStrip(controller: controller),
-        LiveModesHero(
+        WorkoutLiveHeader(
+          sportName: controller.sport.name,
+          status: LiveModesCopy.status(controller),
+          chip: paused ? LiveModesCopy.pausedChip : LiveModesCopy.rec,
+          chipTone: paused ? PillTone.ink : PillTone.accent,
+        ),
+        ?workoutSaveBanner(
+          paused: paused,
+          offline: controller.offline,
+          notSaved: controller.notSaved,
+          retrying: controller.retrying,
+          error: controller.retryError,
+          onRetry: controller.retryUpload,
+        ),
+        if (away) LiveModesStrapStrip(controller: controller, paused: paused),
+        WorkoutLiveHero(
+          ticks: true,
           caption: LiveModesCopy.timeCaption,
           chip: away
-              ? const _MutedChip()
+              ? const WorkoutNoHeartChip()
               : bpm == null
               ? null
-              : TdPill(
-                  label: LiveModesCopy.zoneChip(bpm, controller.zone),
-                  icon: TdIcons.heart,
-                  tone: PillTone.well,
-                ),
+              : WorkoutHeartChip(LiveModesCopy.zoneChip(bpm, controller.zone)),
           value: LiveModesCopy.clock(controller.elapsedSec),
           foot: away
               ? LiveModesCopy.heartRatePaused
@@ -101,48 +109,6 @@ class LiveModesView extends GetView<LiveModesController> {
           LiveModesHeart(controller: controller),
         LiveModesSignals(controller: controller),
       ],
-    );
-  }
-}
-
-/// The strap away chip: no reading, drawn in the dim colour.
-class _MutedChip extends StatelessWidget {
-  const _MutedChip();
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.td;
-    return DottedBorder(
-      options: RoundedRectDottedBorderOptions(
-        radius: const Radius.circular(TdSize.rPill),
-        dashPattern: const [3.0833, 3.0833],
-        strokeWidth: 1,
-        color: colors.dim,
-        padding: EdgeInsets.zero,
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: TdSize.sp10,
-          vertical: TdSize.sp6,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: TdSize.sp5,
-          children: [
-            Icon(TdIcons.heart, size: 14, color: colors.dim),
-            Text(
-              '${LiveModesCopy.empty} ${LiveModesCopy.bpm}',
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsSm,
-                fontWeight: TdWeight.fwBold,
-                color: colors.dim,
-                height: 15 / TdSize.fsSm,
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

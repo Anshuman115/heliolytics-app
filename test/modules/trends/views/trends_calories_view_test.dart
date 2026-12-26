@@ -45,11 +45,11 @@ void main() {
   });
 
   for (final (delta, shown, line) in const <(double?, String, String?)>[
-    (-128.0, '-128', 'below your month'),
+    (-128.0, '\u2212128', 'below your month'),
     (128.0, '+128', 'above your month'),
-    (0.0, '+0', 'steady this month'),
-    (0.4, '+0', 'steady this month'),
-    (-0.4, '+0', 'steady this month'),
+    (0.0, '0', 'steady this month'),
+    (0.4, '0', 'steady this month'),
+    (-0.4, '0', 'steady this month'),
     (null, '—', null),
   ]) {
     testWidgets('Calories Day compare line reads a $delta kcal delta', (

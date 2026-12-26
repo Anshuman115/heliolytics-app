@@ -17,6 +17,7 @@ import 'package:heliolytics/modules/today/views/today_view.dart';
 
 import '../../../core/support/component_harness.dart';
 import '../../../support/getx_test_helpers.dart';
+import '../../../support/haptics_support.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import '../edit_today_test_support.dart';
 
@@ -228,6 +229,25 @@ void main() {
     expect(screen.controller.pageState, EditTodayPageState.editMode);
     expect(find.text(EditTodayCopy.sheetTitle), findsOneWidget);
   });
+
+  for (final (row, id) in [
+    ('pinned', TodayCardId.sleep),
+    ('rest', TodayCardId.load),
+  ]) {
+    testWidgets('holding a $row row is felt once', (tester) async {
+      final felt = recordHaptics();
+      final screen = EditTodayScreen(
+        layout: const TodayLayout(pinned: [TodayCardId.sleep]),
+      );
+      await _pump(tester, screen);
+
+      await tester.longPress(find.text(EditTodayCopy.cardLabel(id)).last);
+      await tester.pumpAndSettle();
+
+      expect(screen.controller.menuCard.value, id);
+      expect(felt, [longPressTick]);
+    });
+  }
 
   testWidgets('the hold menu Pin pins the card and saves the layout', (
     tester,

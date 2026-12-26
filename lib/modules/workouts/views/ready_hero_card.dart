@@ -8,6 +8,7 @@ import 'package:heliolytics/core/widgets/components/td_card.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/sport.dart';
 import 'package:heliolytics/modules/workouts/views/ready_copy.dart';
+import 'package:heliolytics/modules/workouts/views/workout_ends_row.dart';
 
 /// The Ready hero: the workout counts up and ends when the user stops it.
 class ReadyHeroCard extends StatelessWidget {
@@ -29,38 +30,35 @@ class ReadyHeroCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp8,
         children: [
-          SizedBox(
-            height: 26,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  ReadyCopy.time,
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsCaption,
-                    fontWeight: TdWeight.fwMedium,
-                    color: colors.mut,
-                    letterSpacing: TdSize.lsCaps,
-                    height: 14 / TdSize.fsCaption,
-                  ),
-                ),
-                Text(
-                  ReadyCopy.countsUp,
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsCaption,
-                    fontWeight: TdWeight.fwRegular,
-                    color: colors.mut,
-                    height: 14 / TdSize.fsCaption,
-                  ),
-                ),
-              ],
+          WorkoutEndsRow(
+            minHeight: 26,
+            start: Text(
+              ReadyCopy.time,
+              style: TextStyle(
+                fontFamily: TdFont.fontSans,
+                fontSize: TdSize.fsCaption,
+                fontWeight: TdWeight.fwMedium,
+                color: colors.mut,
+                letterSpacing: TdSize.lsCaps,
+                height: 14 / TdSize.fsCaption,
+              ),
+            ),
+            end: Text(
+              ReadyCopy.countsUp,
+              style: TextStyle(
+                fontFamily: TdFont.fontSans,
+                fontSize: TdSize.fsCaption,
+                fontWeight: TdWeight.fwRegular,
+                color: colors.mut,
+                height: 14 / TdSize.fsCaption,
+              ),
             ),
           ),
           SizedBox(
             height: 64,
-            child: Align(
+            // "Just dance" is wider than a small phone's card.
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
               child: Text(
                 ReadyCopy.justDo(sport),
@@ -78,13 +76,12 @@ class ReadyHeroCard extends StatelessWidget {
               ),
             ),
           ),
-          SizedBox(
-            height: 17,
-            child: Row(
-              spacing: TdSize.sp6,
-              children: [
-                Icon(TdIcons.timer, size: 14, color: colors.acx),
-                Text(
+          Row(
+            spacing: TdSize.sp6,
+            children: [
+              Icon(TdIcons.timer, size: 14, color: colors.acx),
+              Expanded(
+                child: Text(
                   ReadyCopy.endsWhenStop,
                   style: TextStyle(
                     fontFamily: TdFont.fontSans,
@@ -94,8 +91,8 @@ class ReadyHeroCard extends StatelessWidget {
                     height: 17 / TdSize.fsLabel,
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ],
       ),

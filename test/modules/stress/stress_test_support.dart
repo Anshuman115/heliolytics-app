@@ -367,7 +367,7 @@ class StressFixture {
 
   SyncOrchestratorService get sync => _sync;
 
-  StressController put() {
+  StressController put({DateTime Function()? now}) {
     when(() => _notes.fetchDay(stressDayKey)).thenAnswer(
       (_) async => stressNotes(note),
     );
@@ -395,6 +395,7 @@ class StressFixture {
       notes: _notes,
       auth: _auth,
       sync: _sync,
+      now: now ?? () => DateTime.utc(2026, 11, 30, 12),
     );
     Get.put(controller);
     if (infoOpen) controller.openInfo();

@@ -82,8 +82,13 @@ class SportChooserView extends GetView<SportChooserController> {
         );
 
   Widget _loadingContent() => _scrolled([
-    const SportUsualSkeleton(),
-    const SportRecentSkeleton(),
+    const TdLoading(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: TdSize.sp10,
+        children: [SportUsualSkeleton(), SportRecentSkeleton()],
+      ),
+    ),
     const _Caption(SportChooserCopy.allSports),
     SportFamilyGrid(controller: controller),
   ]);

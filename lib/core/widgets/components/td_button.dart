@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/td_large_text.dart';
 import 'package:heliolytics/core/widgets/components/td_spinning.dart';
 import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
@@ -13,7 +14,8 @@ enum ButtonKind { primary, secondary }
 
 /// A full-width button with an optional leading icon: 48 px, the size most
 /// OpenPencil screens draw; the setup wizard draws it 52 px ([TdButton.setup]) and a
-/// screen can pass [height] for its own frame.
+/// screen can pass [height] for its own frame. Enlarged text takes a second
+/// line, and the button grows with it.
 class TdButton extends StatelessWidget {
   const TdButton({
     super.key,
@@ -40,6 +42,7 @@ class TdButton extends StatelessWidget {
     this.radius = TdSize.rButton,
   });
 
+  /// The least the button takes.
   final double height;
 
   final String label;
@@ -62,6 +65,7 @@ class TdButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
+    final large = tdLargeText(context);
     final disabled =
         this.disabled ||
         (onPressed == null && !dimmed && icon != TdIcons.loader);
@@ -70,10 +74,17 @@ class TdButton extends StatelessWidget {
         ? colors.dim
         : (primary ? colors.onac : colors.ink);
     final button = TdTap(
+      control: true,
       onTap: disabled || dimmed ? null : onPressed,
       child: Container(
         width: double.infinity,
-        height: height,
+        constraints: BoxConstraints(minHeight: height),
+        padding: large
+            ? const EdgeInsets.symmetric(
+                vertical: TdSize.sp6,
+                horizontal: TdSize.sp8,
+              )
+            : null,
         decoration: BoxDecoration(
           color: primary ? colors.ac : colors.well,
           borderRadius: BorderRadius.circular(radius),
@@ -91,7 +102,8 @@ class TdButton extends StatelessWidget {
             Flexible(
               child: Text(
                 label,
-                maxLines: 1,
+                maxLines: large ? 2 : 1,
+                textAlign: large ? TextAlign.center : null,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontFamily: TdFont.fontSans,

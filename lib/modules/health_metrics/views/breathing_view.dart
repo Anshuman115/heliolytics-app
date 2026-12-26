@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/td_modal_layer.dart';
 import 'package:heliolytics/core/widgets/components/td_sheet_scope.dart';
 import 'package:heliolytics/core/widgets/components/td_back_bar.dart';
 import 'package:heliolytics/core/widgets/components/td_dot.dart';
@@ -27,41 +28,42 @@ class BreathingView extends GetView<BreathingController> {
   Widget build(BuildContext context) {
     return Obx(() {
       final state = controller.pageState;
-      // The sheets sit outside TdScreen's Scaffold: the Material gives their text the theme's style instead of the debug underline.
       return TdSheetScope(
         open: controller.infoOpen.value,
         onClose: controller.closeInfo,
-        child: Material(
-          type: MaterialType.transparency,
-          child: Stack(
-            children: [
-              TdScreen(
-                top: Padding(
-                  padding: const EdgeInsets.only(top: TdSize.sp18),
-                  child: TdBackBar(
-                    title: BreathingCopy.title,
-                    padding: EdgeInsets.zero,
-                    actions: [
-                      TdIconButton(
-                        icon: TdIcons.info,
-                        label: BreathingCopy.about,
-                        onPressed: controller.openInfo,
-                      ),
-                    ],
-                  ),
+        child: Stack(
+          children: [
+            TdScreen(
+              top: Padding(
+                padding: const EdgeInsets.only(top: TdSize.sp18),
+                child: TdBackBar(
+                  title: BreathingCopy.title,
+                  padding: EdgeInsets.zero,
+                  actions: [
+                    TdIconButton(
+                      icon: TdIcons.info,
+                      label: BreathingCopy.about,
+                      onPressed: controller.openInfo,
+                    ),
+                  ],
                 ),
-                padding: const EdgeInsets.fromLTRB(
-                  TdSize.sp16,
-                  TdSize.sp10,
-                  TdSize.sp16,
-                  TdSize.sp16,
-                ),
-                child: _page(state),
               ),
-              if (controller.infoOpen.value)
-                BreathingInfoSheet(onClose: controller.closeInfo),
-            ],
-          ),
+              padding: const EdgeInsets.fromLTRB(
+                TdSize.sp16,
+                TdSize.sp10,
+                TdSize.sp16,
+                TdSize.sp16,
+              ),
+              child: _page(state),
+            ),
+            TdModalLayer(
+              label: BreathingCopy.title,
+              onDismiss: controller.closeInfo,
+              child: controller.infoOpen.value
+                  ? BreathingInfoSheet(onClose: controller.closeInfo)
+                  : null,
+            ),
+          ],
         ),
       );
     });
@@ -246,21 +248,12 @@ class BreathingOffline extends StatelessWidget {
           actionLabel: BreathingCopy.retry,
           onRetry: onRetry,
         ),
-        Opacity(
-          opacity: HealthMetricsCopy.cachedFade,
-          child: BreathingHeroCard(
-            controller: controller,
-            note: BreathingCopy.savedCopyNote,
-          ),
+        BreathingHeroCard(
+          controller: controller,
+          note: BreathingCopy.savedCopyNote,
         ),
-        Opacity(
-          opacity: HealthMetricsCopy.cachedFade,
-          child: BreathingBandCard(controller: controller),
-        ),
-        Opacity(
-          opacity: HealthMetricsCopy.cachedFade,
-          child: BreathingWeekCard(controller: controller),
-        ),
+        BreathingBandCard(controller: controller),
+        BreathingWeekCard(controller: controller),
       ],
     );
   }

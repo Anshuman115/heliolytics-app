@@ -279,4 +279,39 @@ void main() {
     expect(find.byType(SleepGoalView), findsNothing);
     expect(await result, 480);
   });
+
+  testWidgets('the leaving sheet keeps its buttons waiting', (tester) async {
+    final fixture = SleepGoalFixture.wheels()..put();
+    final pending = Completer<GoalTargets>();
+    when(
+      () => fixture.goalsService.update(any()),
+    ).thenAnswer((_) => pending.future);
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: tdTheme(TdMode.light, TdDayState.on),
+        home: const Text('start'),
+        getPages: [
+          GetPage<void>(
+            name: '/goal',
+            page: () => const SleepGoalView(),
+            transitionDuration: const Duration(milliseconds: 180),
+          ),
+        ],
+      ),
+    );
+    unawaited(Get.toNamed<int>('/goal'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pump();
+    pending.complete(goalTargets());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 40));
+
+    for (final label in ['Cancel', 'Save']) {
+      final button = find.widgetWithText(TdButton, label);
+      expect(tester.widget<TdButton>(button).disabled, isTrue, reason: label);
+    }
+    await tester.pumpAndSettle();
+    expect(find.byType(SleepGoalView), findsNothing);
+  });
 }
