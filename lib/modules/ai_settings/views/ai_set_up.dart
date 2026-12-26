@@ -8,6 +8,7 @@ import 'package:get/get.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
+import 'package:heliolytics/data/services/ai/chatgpt_sign_in_service.dart';
 import 'package:heliolytics/modules/ai_settings/controllers/ai_settings_controller.dart';
 import 'package:heliolytics/modules/ai_settings/views/ai_checks_card.dart';
 import 'package:heliolytics/modules/ai_settings/views/ai_parts.dart';

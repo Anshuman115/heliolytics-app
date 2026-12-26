@@ -5,7 +5,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get/get.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
@@ -147,13 +146,6 @@ class ChatGptPlanRow extends StatelessWidget {
     ],
   );
 }
-
-void openChatGptUsage() => unawaited(
-  launchUrl(
-    Uri.https('chatgpt.com', '/settings/usage'),
-    mode: LaunchMode.externalApplication,
-  ),
-);
 
 /// OpenAI's sign-in button. Its colours, font and sizes are theirs, not the
 /// app's.

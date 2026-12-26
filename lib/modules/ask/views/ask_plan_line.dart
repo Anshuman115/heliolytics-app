@@ -1,22 +1,12 @@
 // ignore_for_file: deprecated_member_use
 
-import 'dart:async';
-
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
+import 'package:heliolytics/data/services/ai/chatgpt_sign_in_service.dart';
 import 'package:heliolytics/modules/ask/views/ask_copy.dart';
-
-/// Opens the page where ChatGPT shows and limits what this app uses.
-void openChatGptUsage() => unawaited(
-  launchUrl(
-    Uri.https('chatgpt.com', '/settings/usage'),
-    mode: LaunchMode.externalApplication,
-  ),
-);
 
 /// Says that questions count against the owner's ChatGPT plan. OpenAI's rules
 /// ask for this line and its link near the input.

@@ -9,8 +9,8 @@ import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/ai_chat.dart';
+import 'package:heliolytics/data/services/ai/chatgpt_sign_in_service.dart';
 import 'package:heliolytics/modules/ask/views/ask_copy.dart';
-import 'package:heliolytics/modules/ask/views/ask_plan_line.dart';
 import 'package:heliolytics/modules/ask/views/ask_sources.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
