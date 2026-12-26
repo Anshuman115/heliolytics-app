@@ -121,6 +121,9 @@ abstract final class Routes {
   /// You › Server: the address and a new sign-in.
   static const server = '/you/server';
 
+  /// You › AI: the AI service, its test and the ChatGPT sign-in.
+  static const aiSettings = '/ai-settings';
+
   /// You & settings › Settings hub, opened from the You menu.
   static const settings = '/you/settings';
 

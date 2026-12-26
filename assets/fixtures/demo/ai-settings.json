@@ -1,22 +1,56 @@
 {
-  "enabled": false,
-  "configured": false,
+  "enabled": true,
+  "configured": true,
   "briefs": true,
-  "service": null,
-  "baseUrl": null,
-  "host": null,
-  "model": null,
-  "keyHint": null,
+  "service": "bifrost",
+  "baseUrl": "https://bifrost.example.com/v1",
+  "host": "bifrost.example.com",
+  "model": "deepseek/deepseek-v4.1-flash",
+  "keyHint": "abcd",
   "keyReadable": true,
   "headerNames": [],
-  "testedAt": null,
-  "chatgpt": { "signedIn": false, "email": null, "needsSignIn": false },
+  "testedAt": "@T-1@09:30",
+  "chatgpt": {
+    "signedIn": false,
+    "email": null,
+    "needsSignIn": false
+  },
   "services": [
-    { "id": "bifrost", "name": "Bifrost", "baseUrl": "", "needsKey": true },
-    { "id": "commandcode", "name": "Command Code", "baseUrl": "https://ai.example.com/v1", "needsKey": true },
-    { "id": "openrouter", "name": "OpenRouter", "baseUrl": "https://openrouter.ai/api/v1", "needsKey": true },
-    { "id": "openai", "name": "OpenAI", "baseUrl": "https://api.openai.com/v1", "needsKey": true },
-    { "id": "ollama", "name": "Ollama", "baseUrl": "", "needsKey": false },
-    { "id": "custom", "name": "Custom", "baseUrl": "", "needsKey": true }
+    {
+      "id": "bifrost",
+      "name": "Bifrost",
+      "baseUrl": "",
+      "needsKey": true
+    },
+    {
+      "id": "commandcode",
+      "name": "Command Code",
+      "baseUrl": "https://ai.example.com/v1",
+      "needsKey": true
+    },
+    {
+      "id": "openrouter",
+      "name": "OpenRouter",
+      "baseUrl": "https://openrouter.ai/api/v1",
+      "needsKey": true
+    },
+    {
+      "id": "openai",
+      "name": "OpenAI",
+      "baseUrl": "https://api.openai.com/v1",
+      "needsKey": true
+    },
+    {
+      "id": "ollama",
+      "name": "Ollama",
+      "baseUrl": "",
+      "needsKey": false
+    },
+    {
+      "id": "custom",
+      "name": "Custom",
+      "baseUrl": "",
+      "needsKey": true
+    }
   ]
 }
