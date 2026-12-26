@@ -44,6 +44,7 @@ WeekSummary weekSummary({
   String start = weekStart,
   List<WeekSummaryDay>? days,
   int? lastWeekSteps = 50000,
+  int? lastWeekStepDays,
   int? lastWeekWorkouts = 3,
   String? busiestDay,
 }) => WeekSummary(
@@ -51,6 +52,7 @@ WeekSummary weekSummary({
   days: days ?? [for (var i = 0; i < 7; i++) weekDay(i)],
   lastWeek: WeekSummaryLastWeek(
     steps: lastWeekSteps,
+    stepDays: lastWeekStepDays,
     workouts: lastWeekWorkouts,
   ),
   busiestDay: busiestDay,
@@ -191,6 +193,7 @@ void main() {
   test('five recorded days at 0.80 times last week draw rough', () async {
     final data = await loaded(
       days: recordedDays(5, steps: 8000),
+      lastWeekSteps: 70000,
       now: endOfWeek(),
     );
     expect(data.state, YourWeekState.roughWeek);
@@ -199,6 +202,7 @@ void main() {
   test('five recorded days at 0.81 draw the up card', () async {
     final data = await loaded(
       days: recordedDays(5, steps: 8100),
+      lastWeekSteps: 70000,
       now: endOfWeek(),
     );
     expect(data.state, YourWeekState.sevenDaysUpOnLastWeek);
@@ -342,6 +346,27 @@ void main() {
     expect(data.stepsChangePct, 7);
   });
 
+  test('missing days in either week do not change the step comparison', () {
+    int? change({required int recorded, int? lastSteps, int? lastDays}) =>
+        YourWeekController.changePctOf(
+          weekSummary(
+            days: recordedDays(recorded, steps: 8000),
+            lastWeekSteps: lastSteps,
+            lastWeekStepDays: lastDays,
+          ),
+          asOf: shiftDayKey(weekStart, 6),
+        );
+
+    // 8,000 a day in both weeks, with days missing from one of them.
+    expect(change(recorded: 7, lastSteps: 40000, lastDays: 5), 0);
+    expect(change(recorded: 5, lastSteps: 56000, lastDays: 7), 0);
+    // Four days or fewer last week are not compared.
+    expect(change(recorded: 7, lastSteps: 32000, lastDays: 4), isNull);
+    expect(change(recorded: 7, lastSteps: null, lastDays: 0), isNull);
+    // A server without the count still means a whole week.
+    expect(change(recorded: 7, lastSteps: 56000), 0);
+  });
+
   test('a running week counts workouts against last week pace', () async {
     final days = [
       weekDay(0, workouts: 1),
@@ -448,28 +473,25 @@ void main() {
     );
   });
 
-  test(
-    'the week request sends the chosen week start',
-    () async {
-      addTearDown(Get.reset);
-      final sunday = shiftDayKey(weekStart, 6);
-      for (final (preference, daysBack) in [
-        ('monday', 6),
-        ('sunday', 0),
-        ('saturday', 1),
-      ]) {
-        final start = shiftDayKey(sunday, -daysBack);
-        await chooseDisplayPrefs(weekStart: preference);
-        clearInteractions(week);
-        final data = controller(dayKey: sunday);
-        await data.load();
+  test('the week request sends the chosen week start', () async {
+    addTearDown(Get.reset);
+    final sunday = shiftDayKey(weekStart, 6);
+    for (final (preference, daysBack) in [
+      ('monday', 6),
+      ('sunday', 0),
+      ('saturday', 1),
+    ]) {
+      final start = shiftDayKey(sunday, -daysBack);
+      await chooseDisplayPrefs(weekStart: preference);
+      clearInteractions(week);
+      final data = controller(dayKey: sunday);
+      await data.load();
 
-        expect(data.weekStart, start);
-        expect(data.weekEnd, shiftDayKey(start, 6));
-        verify(() => week.fetchWeek(start)).called(1);
-      }
-    },
-  );
+      expect(data.weekStart, start);
+      expect(data.weekEnd, shiftDayKey(start, 6));
+      verify(() => week.fetchWeek(start)).called(1);
+    }
+  });
 
   test('the day letters start on the chosen day', () async {
     addTearDown(Get.reset);

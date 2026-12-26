@@ -29,6 +29,7 @@ Map<String, dynamic> _$WeekSummaryDayToJson(WeekSummaryDay instance) =>
 WeekSummaryLastWeek _$WeekSummaryLastWeekFromJson(Map<String, dynamic> json) =>
     WeekSummaryLastWeek(
       steps: (json['steps'] as num?)?.toInt(),
+      stepDays: (json['stepDays'] as num?)?.toInt(),
       workouts: (json['workouts'] as num?)?.toInt(),
     );
 
@@ -36,6 +37,7 @@ Map<String, dynamic> _$WeekSummaryLastWeekToJson(
   WeekSummaryLastWeek instance,
 ) => <String, dynamic>{
   'steps': instance.steps,
+  'stepDays': ?instance.stepDays,
   'workouts': instance.workouts,
 };
 

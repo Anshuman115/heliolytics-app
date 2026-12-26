@@ -192,18 +192,22 @@ class YourWeekController extends GetxController {
   static int elapsedDaysOf(WeekSummary summary, {required String asOf}) =>
       summary.days.where((day) => day.dayKey.compareTo(asOf) <= 0).length;
 
-  /// The week's steps a day over last week's steps a day; null without last
-  /// week's total. A week still running is averaged over its elapsed days, so
-  /// it is not set against a whole week's total.
+  /// The week's steps a day over last week's steps a day. Both weeks are
+  /// averaged over the days that have steps, so a day without a reading does
+  /// not count as a day without steps. Null without last week's total, or when
+  /// last week has [tooFewDays] or fewer such days.
   static double? ratioOf(WeekSummary summary, {required String asOf}) {
     final last = summary.lastWeek?.steps;
     if (last == null || last <= 0) return null;
-    final elapsed = elapsedDaysOf(summary, asOf: asOf);
-    if (elapsed == 0) return null;
-    final steps = summary.days
-        .where((day) => day.dayKey.compareTo(asOf) <= 0)
-        .fold(0, (sum, day) => sum + (day.steps ?? 0));
-    return (steps / elapsed) / (last / weekDays);
+    final lastDays = summary.lastWeek?.stepDays ?? weekDays;
+    if (lastDays <= tooFewDays) return null;
+    final steps = [
+      for (final day in summary.days)
+        if (day.dayKey.compareTo(asOf) <= 0) ?day.steps,
+    ];
+    if (steps.isEmpty) return null;
+    final total = steps.fold(0, (sum, count) => sum + count);
+    return (total / steps.length) / (last / lastDays);
   }
 
   /// The signed percent change of a week against the one before it.
