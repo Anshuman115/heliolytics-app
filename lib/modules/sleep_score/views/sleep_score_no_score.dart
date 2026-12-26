@@ -12,10 +12,9 @@ import 'package:heliolytics/modules/sleep_score/views/sleep_score_actions.dart';
 import 'package:heliolytics/modules/sleep_score/views/sleep_score_copy.dart';
 import 'package:heliolytics/modules/sleep_score/views/sleep_score_style.dart';
 
-/// A night with no score: the missing score, the factors and a line that says
-/// why. A night the strap never recorded keeps the server's hand note that asks
-/// for tonight. A trimmed night names the edit and keeps the Adjust times and
-/// Delete actions.
+/// A night with no score: the missing score, a line that says only what the
+/// server confirmed, and the factors. A trimmed night names the edit and keeps
+/// the Adjust times and Delete actions.
 class SleepScoreNoScore extends StatelessWidget {
   const SleepScoreNoScore({super.key, required this.controller});
 
@@ -32,14 +31,26 @@ class SleepScoreNoScore extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp10,
         children: [
-          _Hero(edited: edited),
-          _Factors(factors: factors),
-          TdHandNote(
-            edited
-                ? SleepScoreCopy.editedNightBody
-                : SleepScoreCopy.noScoreNote,
+          _Hero(
+            title: edited
+                ? SleepScoreCopy.editedNightTitle
+                : controller.nightKnown
+                ? SleepScoreCopy.noScoreThisNight
+                : controller.nightAbsent
+                ? SleepScoreCopy.noNightSleep
+                : SleepScoreCopy.noScore,
+            showPill: !edited && controller.nightAbsent,
           ),
-          if (edited) SleepScoreActions(controller: controller),
+          _Factors(
+            factors: factors,
+            missing: controller.nightAbsent
+                ? SleepScoreCopy.noNightFound
+                : SleepScoreCopy.noReading,
+          ),
+          if (edited) ...[
+            const TdHandNote(SleepScoreCopy.editedNightBody),
+            SleepScoreActions(controller: controller),
+          ],
         ],
       );
     });
@@ -58,10 +69,12 @@ class SleepScoreNoScore extends StatelessWidget {
 }
 
 class _Hero extends StatelessWidget {
-  const _Hero({required this.edited});
+  const _Hero({required this.title, required this.showPill});
 
-  /// True for a trimmed night: its own title, and no pill repeating it.
-  final bool edited;
+  final String title;
+
+  /// Adds the No score pill, for a title that does not say it itself.
+  final bool showPill;
 
   @override
   Widget build(BuildContext context) {
@@ -72,39 +85,27 @@ class _Hero extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: TdSize.sp6,
         children: [
-          SizedBox(
-            height: TdSize.fsHero,
-            child: Text(
-              SleepScoreCopy.dash,
-              style: scoreSans(
-                size: TdSize.fsHero,
-                weight: TdWeight.fwBold,
-                color: td.dim,
-                height: 1,
-                letterSpacing: -3.5,
-              ),
-            ),
+          ScoreHeroWord(
+            SleepScoreCopy.dash,
+            color: td.dim,
+            semanticsLabel: SleepScoreCopy.scoreSpoken(null),
           ),
-          SizedBox(
-            height: 27,
-            child: Row(
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 27),
+            child: Wrap(
               spacing: TdSize.sp10,
+              runSpacing: TdSize.sp4,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Flexible(
-                  child: Text(
-                    edited
-                        ? SleepScoreCopy.editedNightTitle
-                        : SleepScoreCopy.strapNotWorn,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: scoreSans(
-                      size: TdSize.fsBody,
-                      color: td.mut,
-                      height: 18 / TdSize.fsBody,
-                    ),
+                Text(
+                  title,
+                  style: scoreSans(
+                    size: TdSize.fsBody,
+                    color: td.mut,
+                    height: 18 / TdSize.fsBody,
                   ),
                 ),
-                if (!edited)
+                if (showPill)
                   const TdPill(
                     label: SleepScoreCopy.noScore,
                     tone: PillTone.accent,
@@ -119,9 +120,12 @@ class _Hero extends StatelessWidget {
 }
 
 class _Factors extends StatelessWidget {
-  const _Factors({required this.factors});
+  const _Factors({required this.factors, required this.missing});
 
   final List<SleepScoreFactor> factors;
+
+  /// The line under a factor with no value.
+  final String missing;
 
   @override
   Widget build(BuildContext context) {
@@ -135,7 +139,8 @@ class _Factors extends StatelessWidget {
         spacing: TdSize.sp14,
         children: [
           Text(SleepScoreCopy.whatShapedIt, style: scoreCaption(context)),
-          for (final factor in factors) _Factor(factor: factor),
+          for (final factor in factors)
+            _Factor(factor: factor, missing: missing),
         ],
       ),
     );
@@ -143,9 +148,10 @@ class _Factors extends StatelessWidget {
 }
 
 class _Factor extends StatelessWidget {
-  const _Factor({required this.factor});
+  const _Factor({required this.factor, required this.missing});
 
   final SleepScoreFactor factor;
+  final String missing;
 
   @override
   Widget build(BuildContext context) {
@@ -156,44 +162,33 @@ class _Factor extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp8,
       children: [
-        SizedBox(
-          height: 27,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Flexible(
-                child: Text(
-                  factor.label ?? '',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: scoreSans(
-                    size: TdSize.fsBodyLg,
-                    weight: TdWeight.fwBold,
-                    color: td.dim,
-                    height: 19 / TdSize.fsBodyLg,
-                  ),
-                ),
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: TdSize.sp8,
+          runSpacing: TdSize.sp4,
+          children: [
+            Text(
+              factor.label ?? '',
+              style: scoreSans(
+                size: TdSize.fsBodyLg,
+                weight: TdWeight.fwBold,
+                color: td.dim,
+                height: 19 / TdSize.fsBodyLg,
               ),
-              if (rating == null)
-                TdPill(
-                  label: SleepScoreCopy.noRating,
-                  tone: PillTone.well,
-                  labelColor: td.mut,
-                )
-              else
-                TdPill(
-                  label: SleepScoreCopy.rating(rating),
-                  tone: rating == SleepFactorRating.onTrack
-                      ? PillTone.well
-                      : PillTone.accent,
-                ),
-            ],
-          ),
+            ),
+            if (rating == null)
+              TdPill(
+                label: SleepScoreCopy.noRating,
+                tone: PillTone.well,
+                labelColor: td.mut,
+              )
+            else
+              ScoreRatingPill(rating),
+          ],
         ),
         Text(
-          value == null
-              ? SleepScoreCopy.noNightFound
-              : SleepScoreCopy.factorValue(factor),
+          value == null ? missing : SleepScoreCopy.factorValue(factor),
           style: scoreSans(
             size: TdSize.fsLabel,
             color: td.mut,

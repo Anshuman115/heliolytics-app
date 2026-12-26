@@ -1,5 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -51,6 +53,30 @@ void main() {
     );
   });
   tearDown(resetGetx);
+
+  testWidgets('the leaving wake sheet keeps Saving', (tester) async {
+    final fixture = SleepPlanFixture.set();
+    final gate = Completer<SleepPlan>();
+    when(() => fixture.sleep.savePlan(any())).thenAnswer((_) => gate.future);
+    final controller = await _pump(tester, fixture);
+    controller.openEditWake();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    final sheet = find.byType(SleepPlanWakeSheet);
+    Finder inSheet(String text) =>
+        find.descendant(of: sheet, matching: find.text(text));
+
+    await tester.tap(inSheet(SleepPlanCopy.save));
+    await tester.pump();
+    gate.complete(planFixture());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 40));
+    expect(controller.editWakeOpen.value, isFalse);
+    expect(inSheet(SleepPlanCopy.saving), findsOneWidget);
+
+    await tester.pumpAndSettle();
+    expect(sheet, findsNothing);
+  });
 
   testWidgets('tapping a night chip turns that night off and saves the plan', (
     tester,
@@ -265,8 +291,7 @@ void main() {
     final fixture = SleepPlanFixture.set();
     final controller = await _pump(tester, fixture);
     when(() => fixture.profile.fetchProfile()).thenAnswer(
-      (_) async =>
-          profileFixture(sleepNeedMin: 510, sleepNeedSource: 'user'),
+      (_) async => profileFixture(sleepNeedMin: 510, sleepNeedSource: 'user'),
     );
     await controller.load();
     controller.openEditNeed();
@@ -282,5 +307,24 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  testWidgets('a screen reader hears each plan value with its name', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    // Offline rows are no buttons, so only the merge joins their words.
+    final controller = await _pump(tester, SleepPlanFixture.offline());
+
+    final weekday = controller.plan.value!.wakeWeekday;
+    expect(
+      find.bySemanticsLabel('${SleepPlanCopy.weekdays}\n$weekday'),
+      findsOneWidget,
+    );
+    expect(
+      find.bySemanticsLabel('${SleepPlanCopy.wake}\n${controller.tonightWake}'),
+      findsOneWidget,
+    );
+    handle.dispose();
   });
 }

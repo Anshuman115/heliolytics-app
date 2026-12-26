@@ -55,7 +55,7 @@ SleepScore _score({int? score = 86}) => SleepScore(
   ),
 );
 
-SleepDay _day({int wakes = 4}) => SleepDay(
+SleepDay _day({int? wakes = 4}) => SleepDay(
   dayKey: _dayKey,
   main: SleepSession(
     id: 'slp_01J',
@@ -96,9 +96,7 @@ SleepDay _day({int wakes = 4}) => SleepDay(
 
 DayNotes _notes() => const DayNotes(
   dayKey: _dayKey,
-  notes: {
-    SleepScoreController.noteSlot: 'all night, all right',
-  },
+  notes: {SleepScoreController.noteSlot: 'all night, all right'},
 );
 
 void main() {
@@ -228,6 +226,44 @@ void main() {
 
     expect(controller.pageState, SleepScorePageState.rated);
     expect(controller.wakeTimes, isEmpty);
+    expect(controller.wakeCount, isNull);
+  });
+
+  test(
+    'a scoreless night is told apart from no night and a failed look-up',
+    () async {
+      when(
+        () => sleep.fetchTimes('slp_01J'),
+      ).thenAnswer((_) async => const SleepTimes(id: 'slp_01J'));
+      final known = await loaded(score: null);
+      expect((known.nightKnown, known.nightAbsent), (true, false));
+
+      for (final answer in [null, const SleepDay(dayKey: _dayKey)]) {
+        when(() => sleep.fetchDay(_dayKey)).thenAnswer((_) async => answer);
+        final absent = await loaded(score: null);
+        expect((absent.nightKnown, absent.nightAbsent), (false, true));
+      }
+
+      when(() => sleep.fetchDay(_dayKey)).thenThrow(
+        const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/sleep',
+        ),
+      );
+      final failed = await loaded(score: null);
+      expect(failed.pageState, SleepScorePageState.noScore);
+      expect((failed.nightKnown, failed.nightAbsent), (false, false));
+      expect(failed.dayStatus.value, LoadStatus.failed);
+    },
+  );
+
+  test('the wake count is the served one, never the drawn stages', () async {
+    when(
+      () => sleep.fetchDay(_dayKey),
+    ).thenAnswer((_) async => _day(wakes: null));
+    final controller = await loaded();
+
+    expect(controller.wakeTimes, hasLength(4));
     expect(controller.wakeCount, isNull);
   });
 

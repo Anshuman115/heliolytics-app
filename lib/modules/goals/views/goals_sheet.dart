@@ -21,6 +21,7 @@ class GoalsSheet extends StatelessWidget {
   });
 
   final GoalsController controller;
+
   /// Null while a save runs, so Cancel cannot pretend to stop it.
   final VoidCallback? onCancel;
 
@@ -44,41 +45,43 @@ class GoalsSheet extends StatelessWidget {
           top: Radius.circular(TdSize.rCard),
         ),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: TdSize.sp12,
-        children: [
-          const SizedBox(
-            height: TdSize.sp8,
-            child: Center(child: TdGrabHandle()),
-          ),
-          if (state == GoalsPageState.offline)
-            TdBanner(
-              icon: TdIcons.cloudOff,
-              title: GoalsCopy.offlineTitle,
-              subtitle: GoalsCopy.offlineSub,
-              actionLabel: GoalsCopy.retry,
-              onAction: controller.load,
-              size: TdBannerSize.offline,
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: TdSize.sp12,
+          children: [
+            const SizedBox(
+              height: TdSize.sp8,
+              child: Center(child: TdGrabHandle()),
             ),
-          _head(context, state),
-          if (failed)
-            TdLoadFailed(
-              caption: GoalsCopy.caption,
-              title: GoalsCopy.notLoaded,
-              message: GoalsCopy.loadFailed,
-              tryAgainLabel: GoalsCopy.tryAgain,
-              onTryAgain: controller.load,
-              spacing: TdSize.sp12,
-            )
-          else ...[
-            if (shown) _list(context),
-            if (state == GoalsPageState.saveFailed)
-              _Problem(controller: controller),
-            _buttons(context, state),
+            if (state == GoalsPageState.offline)
+              TdBanner(
+                icon: TdIcons.cloudOff,
+                title: GoalsCopy.offlineTitle,
+                subtitle: GoalsCopy.offlineSub,
+                actionLabel: GoalsCopy.retry,
+                onAction: controller.load,
+                size: TdBannerSize.offline,
+              ),
+            _head(context, state),
+            if (failed)
+              TdLoadFailed(
+                caption: GoalsCopy.caption,
+                title: GoalsCopy.notLoaded,
+                message: GoalsCopy.loadFailed,
+                tryAgainLabel: GoalsCopy.tryAgain,
+                onTryAgain: controller.load,
+                spacing: TdSize.sp12,
+              )
+            else ...[
+              if (shown) _list(context),
+              if (state == GoalsPageState.saveFailed)
+                _Problem(controller: controller),
+              _buttons(context, state),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -282,6 +285,7 @@ class _GoalRow extends StatelessWidget {
             ),
           ),
           _Stepper(
+            label: GoalsCopy.label(kind),
             value: shown == null
                 ? GoalsCopy.noValue
                 : GoalsCopy.value(kind, shown),
@@ -301,12 +305,15 @@ class _GoalRow extends StatelessWidget {
 /// The 30 px minus and plus of a row, with its 66 px value box.
 class _Stepper extends StatelessWidget {
   const _Stepper({
+    required this.label,
     required this.value,
     required this.muted,
     required this.enabled,
     required this.onStep,
   });
 
+  /// The goal the value is spoken with.
+  final String label;
   final String value;
   final bool muted;
 
@@ -332,6 +339,7 @@ class _Stepper extends StatelessWidget {
           width: 66,
           child: Text(
             value,
+            semanticsLabel: GoalsCopy.valueSpoken(label, value),
             textAlign: TextAlign.center,
             maxLines: 1,
             style: TextStyle(
@@ -461,25 +469,33 @@ class _GoalEditorState extends State<_GoalEditor> {
             spacing: TdSize.sp8,
             children: [
               Icon(_icon(kind), size: 18, color: colors.acx),
-              Text(
-                GoalsCopy.editorLabel(kind),
-                style: TextStyle(
-                  fontFamily: TdFont.fontSans,
-                  fontSize: TdSize.fsBodyLg,
-                  fontWeight: TdWeight.fwSemibold,
-                  color: colors.ink,
-                  height: 19 / TdSize.fsBodyLg,
-                ),
-              ),
-              const Spacer(),
-              Text(
-                GoalsCopy.step(controller.stepOf(kind)),
-                style: TextStyle(
-                  fontFamily: TdFont.fontSans,
-                  fontSize: TdSize.fsSm,
-                  fontWeight: TdWeight.fwRegular,
-                  color: colors.mut,
-                  height: 15 / TdSize.fsSm,
+              Expanded(
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: TdSize.sp8,
+                  children: [
+                    Text(
+                      GoalsCopy.editorLabel(kind),
+                      style: TextStyle(
+                        fontFamily: TdFont.fontSans,
+                        fontSize: TdSize.fsBodyLg,
+                        fontWeight: TdWeight.fwSemibold,
+                        color: colors.ink,
+                        height: 19 / TdSize.fsBodyLg,
+                      ),
+                    ),
+                    Text(
+                      GoalsCopy.step(controller.stepOf(kind)),
+                      style: TextStyle(
+                        fontFamily: TdFont.fontSans,
+                        fontSize: TdSize.fsSm,
+                        fontWeight: TdWeight.fwRegular,
+                        color: colors.mut,
+                        height: 15 / TdSize.fsSm,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -502,6 +518,7 @@ class _GoalEditorState extends State<_GoalEditor> {
             )
           else ...[
             _BigStepper(
+              label: GoalsCopy.editorLabel(kind),
               value: value == null ? '' : GoalsCopy.value(kind, value),
               onStep: (direction) => controller.step(kind, direction),
               onType: () => _type(value),
@@ -626,11 +643,14 @@ class _TypedField extends StatelessWidget {
 
 class _BigStepper extends StatelessWidget {
   const _BigStepper({
+    required this.label,
     required this.value,
     required this.onStep,
     required this.onType,
   });
 
+  /// The goal the value is spoken with.
+  final String label;
   final String value;
   final void Function(int direction) onStep;
   final VoidCallback onType;
@@ -648,6 +668,7 @@ class _BigStepper extends StatelessWidget {
               onTap: onType,
               child: Text(
                 value,
+                semanticsLabel: GoalsCopy.valueSpoken(label, value),
                 textAlign: TextAlign.center,
                 maxLines: 1,
                 style: TextStyle(

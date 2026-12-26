@@ -7,6 +7,7 @@ import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/modules/sleep_edit/controllers/delete_sleep_controller.dart';
+import 'package:heliolytics/modules/sleep_edit/views/sleep_edit_copy.dart';
 import 'package:heliolytics/modules/sleep_edit/views/sleep_sheets.dart';
 import 'package:heliolytics/modules/sleep_edit/views/sleep_undo_toast.dart';
 
@@ -62,18 +63,16 @@ class DeleteSleepView extends GetView<DeleteSleepController> {
             fit: StackFit.expand,
             children: [
               if (!deleted)
-                ColoredBox(
-                  color: colors.ink.withValues(alpha: SleepSheet.scrimAlpha),
-                ),
-              if (!deleted)
-                Align(
-                  alignment: Alignment.bottomCenter,
+                TdRouteModal(
+                  label: SleepEditCopy.deleteTitle,
+                  onDismiss: null,
+                  scrim: colors.ink.withValues(alpha: SleepSheet.scrimAlpha),
                   child: DeleteSleepSheet(
                     controller: controller,
                     onDelete: () => _delete(context),
                   ),
-                ),
-              if (deleted)
+                )
+              else
                 Positioned(
                   left: TdSize.sp16,
                   right: TdSize.sp16,
