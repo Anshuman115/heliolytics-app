@@ -8,18 +8,15 @@ import 'package:heliolytics/data/services/storage/settings_store.dart';
 /// The update check's memory: the newest release seen and when it was asked.
 class UpdateCheckStorage extends GetxService {
   UpdateCheckStorage(this._store)
-    : _daily = RxBool(_store.getBool(dailyKey) ?? true),
-      _lastCheckedAt = Rxn<DateTime>(_readTime(_store, lastCheckedKey)),
+    : _lastCheckedAt = Rxn<DateTime>(_readTime(_store, lastCheckedKey)),
       _release = Rxn<AppRelease>(_readRelease(_store));
 
   final SettingsStore _store;
 
-  static const String dailyKey = 'update_check_daily';
   static const String lastCheckedKey = 'update_check_last_at';
   static const String lastTriedKey = 'update_check_tried_at';
   static const String releaseKey = 'update_check_release';
 
-  final RxBool _daily;
   final Rxn<DateTime> _lastCheckedAt;
   final Rxn<AppRelease> _release;
 
@@ -30,8 +27,6 @@ class UpdateCheckStorage extends GetxService {
   DateTime? get lastTriedAt => _readTime(_store, lastTriedKey);
 
   Rxn<AppRelease> get release => _release;
-
-  Future<void> setDaily(bool value) => _store.setRx(_daily, dailyKey, value);
 
   Future<void> recordTry(DateTime at) =>
       _store.set(lastTriedKey, at.toUtc().toIso8601String());

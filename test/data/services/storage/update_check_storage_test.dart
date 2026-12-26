@@ -7,7 +7,7 @@ import 'package:heliolytics/data/services/storage/update_check_storage.dart';
 import '../../../support/memory_settings.dart';
 
 void main() {
-  test('starts with the daily check on and nothing seen', () async {
+  test('starts with nothing seen', () async {
     final storage = UpdateCheckStorage(await openMemorySettings());
 
     expect(storage.lastCheckedAt.value, isNull);
@@ -15,9 +15,8 @@ void main() {
     expect(storage.release.value, isNull);
   });
 
-  test('the switch, the release and its time survive a restart', () async {
+  test('the release and its time survive a restart', () async {
     final first = UpdateCheckStorage(await openMemorySettings());
-    await first.setDaily(false);
     await first.recordRelease(
       const AppRelease(version: '1.0.6', notes: ['Faster sync']),
       at: DateTime(2026, 12, 12, 7, 30),
