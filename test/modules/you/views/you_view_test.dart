@@ -80,7 +80,7 @@ void main() {
 
     fixture.ai.value = aiConfigured(enabled: false);
     await tester.pump();
-    expect(find.text('Not enabled'), findsOneWidget);
+    expect(find.text('Turned off'), findsOneWidget);
 
     fixture.ai.value = aiConfigured(keyReadable: false);
     await tester.pump();

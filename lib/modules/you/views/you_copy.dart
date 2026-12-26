@@ -76,7 +76,8 @@ abstract final class YouCopy {
   static const String signedIn = 'Signed in';
   static const String signedOut = 'Signed out';
   static const String ai = 'AI';
-  static const String aiOff = 'Not enabled';
+  static const String aiNotSetUp = 'Not enabled';
+  static const String aiOff = 'Turned off';
   static const String aiAttention = 'Needs attention';
   static const String diagnostics = 'Diagnostics';
   static const String logs = 'Logs';
