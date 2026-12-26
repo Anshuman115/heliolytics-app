@@ -341,6 +341,26 @@ void main() {
     },
   );
 
+  test('a page that is gone follows no answer', () async {
+    final fixture = AskFixture();
+    final controller = await start(fixture);
+    final slow = Completer<AiAsked>();
+    when(
+      () => fixture.service.ask(any(), chatId: any(named: 'chatId')),
+    ).thenAnswer((_) => slow.future);
+    await Future.wait([
+      ask(controller, 'Why?'),
+      Future(() async {
+        await Get.delete<AskController>();
+        slow.complete(
+          const AiAsked(chatId: 'c1', questionId: 'q1', answerId: 'a1'),
+        );
+      }),
+    ]);
+
+    expect(fixture.lives, isEmpty);
+  });
+
   test('a new chat drops what the earlier one still sends', () async {
     final fixture = AskFixture();
     final controller = await start(fixture);

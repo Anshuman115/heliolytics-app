@@ -147,6 +147,7 @@ class AskController extends GetxController {
 
   @override
   void onClose() {
+    _visit++;
     _lifecycle.dispose();
     unawaited(_regained?.cancel());
     unawaited(_following?.cancel());
