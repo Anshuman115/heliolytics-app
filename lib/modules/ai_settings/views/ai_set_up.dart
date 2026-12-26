@@ -98,11 +98,13 @@ class AiSetUp extends StatelessWidget {
           disabled: (!idle && !testing) || !canTest,
           onPressed: testing ? null : () => unawaited(controller.test()),
         ),
-        TdButton(
-          label: AiSettingsCopy.change,
-          kind: ButtonKind.secondary,
-          disabled: !idle,
-          onPressed: controller.change,
+        TdPageOutline(
+          child: TdButton(
+            label: AiSettingsCopy.change,
+            kind: ButtonKind.secondary,
+            disabled: !idle,
+            onPressed: controller.change,
+          ),
         ),
         AiRemoveButton(controller: controller),
         if (onPlan && !settings.needsAttention)
@@ -152,12 +154,14 @@ class AiRemoveButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Obx(() {
     final removing = controller.work.value == AiWork.removing;
-    return TdButton(
-      label: removing ? AiSettingsCopy.removing : AiSettingsCopy.remove,
-      icon: removing ? TdIcons.loader : null,
-      kind: ButtonKind.secondary,
-      disabled: controller.work.value != null && !removing,
-      onPressed: removing ? null : () => unawaited(_ask(context)),
+    return TdPageOutline(
+      child: TdButton(
+        label: removing ? AiSettingsCopy.removing : AiSettingsCopy.remove,
+        icon: removing ? TdIcons.loader : null,
+        kind: ButtonKind.secondary,
+        disabled: controller.work.value != null && !removing,
+        onPressed: removing ? null : () => unawaited(_ask(context)),
+      ),
     );
   });
 }

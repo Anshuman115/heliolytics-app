@@ -281,30 +281,21 @@ class TodayView extends GetView<TodayController> {
       if (!controller.workoutRunning.value)
         Padding(
           padding: const EdgeInsets.only(bottom: TdSize.sp6),
-          child: Builder(builder: _startButton),
+          child: _startButton(),
         ),
     ],
   );
 
   /// The quiet way into a workout, under the day's own answer. Its fill is
   /// close to the light page, so light draws an edge around it.
-  Widget _startButton(BuildContext context) {
-    final button = TdButton(
+  Widget _startButton() => TdPageOutline(
+    child: TdButton(
       label: TodayCopy.startWorkout,
       icon: TdIcons.play,
       kind: ButtonKind.secondary,
       onPressed: _openSportChooser,
-    );
-    if (Theme.of(context).brightness == Brightness.dark) return button;
-    return DecoratedBox(
-      position: DecorationPosition.foreground,
-      decoration: BoxDecoration(
-        border: Border.all(color: context.td.mut),
-        borderRadius: BorderRadius.circular(TdSize.rButton),
-      ),
-      child: button,
-    );
-  }
+    ),
+  );
 
   /// The sheet or dialog over the day, in the order Back closes them. A tap
   /// beside the Bluetooth dialog does not answer it.

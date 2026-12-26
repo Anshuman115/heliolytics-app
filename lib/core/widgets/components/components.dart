@@ -14,6 +14,7 @@ export 'td_list_row.dart';
 export 'td_load_failed.dart';
 export 'td_modal_layer.dart';
 export 'td_nav.dart';
+export 'td_page_outline.dart';
 export 'td_pill.dart';
 export 'td_round_control.dart';
 export 'td_tab_bar.dart';
