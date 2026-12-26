@@ -21,22 +21,24 @@ class TodayLoading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: TdSize.sp6,
-      children: [
-        TodayHero(controller: controller, mode: TodayHeroMode.loading),
-        Row(
-          spacing: TdSize.sp8,
-          children: [
-            for (var i = 0; i < 2; i++)
-              const Expanded(child: _PairSkeleton(height: _pairHeight)),
-          ],
-        ),
-        const TodayBodySkeleton(),
-        const _StripSkeleton(),
-        const _DaySkeleton(),
-      ],
+    return TdLoading(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: TdSize.sp6,
+        children: [
+          TodayHero(controller: controller, mode: TodayHeroMode.loading),
+          Row(
+            spacing: TdSize.sp8,
+            children: [
+              for (var i = 0; i < 2; i++)
+                const Expanded(child: _PairSkeleton(height: _pairHeight)),
+            ],
+          ),
+          const TodayBodySkeleton(),
+          const _StripSkeleton(),
+          const _DaySkeleton(),
+        ],
+      ),
     );
   }
 }

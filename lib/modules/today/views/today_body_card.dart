@@ -6,6 +6,7 @@ import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
+import 'package:heliolytics/core/widgets/value_fade.dart';
 import 'package:heliolytics/modules/today/controllers/today_controller.dart';
 import 'package:heliolytics/modules/today/views/today_copy.dart';
 import 'package:heliolytics/modules/today/views/today_parts.dart';
@@ -52,6 +53,7 @@ class TodayBodyCard extends StatelessWidget {
 
   Widget _readings(BuildContext context) {
     final td = context.td;
+    final summary = stale ? controller.displayedShortDay : _summary();
     return TodayCard(
       height: height,
       padding: const EdgeInsets.symmetric(
@@ -60,40 +62,39 @@ class TodayBodyCard extends StatelessWidget {
       ),
       gap: TodayCard.supportingGap,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: CrossAxisAlignment.center,
+        TodayHead(
+          minHeight: TdSize.sp13,
           children: [
             TodayCaption(caption),
-            Text(
-              stale ? controller.displayedShortDay : _summary(),
-              style: todaySans(
-                size: TdSize.fsXs,
-                weight: TdWeight.fwBold,
-                color: stale ? td.mut : td.acx,
+            ValueFade(
+              entity: controller.displayedDayKey,
+              value: summary,
+              child: Text(
+                summary,
+                style: todaySans(
+                  size: TdSize.fsXs,
+                  weight: TdWeight.fwBold,
+                  color: stale ? td.mut : td.acx,
+                ),
               ),
             ),
           ],
         ),
-        Row(
-          spacing: TdSize.sp6,
-          children: [
+        TodaySignalTiles(
+          roomy: true,
+          faded: stale,
+          tiles: [
             for (final vital in controller.vitals)
-              Expanded(
-                child: TdSignal(
-                  size: SignalSize.compact,
-                  roomy: true,
-                  label: TodayCopy.vitalLabel(vital.vital.name),
-                  value: _value(vital),
-                  faded: stale,
-                  outlineColor: td.dl,
-                  tone: switch (vital.status) {
-                    TodayVitalStatus.missing => SignalTone.missing,
-                    TodayVitalStatus.low ||
-                    TodayVitalStatus.high => SignalTone.accent,
-                    TodayVitalStatus.within => SignalTone.normal,
-                  },
-                ),
+              (
+                label: TodayCopy.vitalLabel(vital.vital.name),
+                value: _value(vital),
+                tone: switch (vital.status) {
+                  TodayVitalStatus.missing => SignalTone.missing,
+                  TodayVitalStatus.low ||
+                  TodayVitalStatus.high => SignalTone.accent,
+                  TodayVitalStatus.within ||
+                  TodayVitalStatus.baseline => SignalTone.normal,
+                },
               ),
           ],
         ),
@@ -108,29 +109,29 @@ class TodayBodyCard extends StatelessWidget {
     return TodayCard(
       gap: TdSize.sp6,
       children: [
-        SizedBox(
-          height: TdSize.sp18 + TdSize.sp1,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              const TodayCaption(TodayCopy.body),
-              TodayInkChip(
-                label: TodayCopy.retryAction,
-                onTap: onRetry,
-              ),
-            ],
-          ),
+        TodayHead(
+          minHeight: TdSize.sp18 + TdSize.sp1,
+          children: [
+            const TodayCaption(TodayCopy.body),
+            TodayInkChip(
+              label: TodayCopy.retryAction,
+              onTap: onRetry,
+            ),
+          ],
         ),
-        SizedBox(
-          height: TdSize.sp40 - TdSize.sp6,
+        ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: TdSize.sp40 - TdSize.sp6,
+          ),
           child: Row(
             spacing: TdSize.sp8,
             children: [
               Icon(TdIcons.cloudOff, size: TdSize.sp16, color: td.dim),
-              Text(
-                TodayCopy.couldNotLoadBody,
-                style: todaySans(size: TdSize.fsSm, color: td.mut),
+              Expanded(
+                child: Text(
+                  TodayCopy.couldNotLoadBody,
+                  style: todaySans(size: TdSize.fsSm, color: td.mut),
+                ),
               ),
             ],
           ),
@@ -140,9 +141,10 @@ class TodayBodyCard extends StatelessWidget {
   }
 
   String _summary() => switch (controller.bodySummary) {
-    TodayBodySummary.allNormal => TodayCopy.allNormal,
+    TodayBodySummary.inRange => TodayCopy.inRange,
     TodayBodySummary.off => TodayCopy.off(controller.offVitalCount),
     TodayBodySummary.missing => TodayCopy.missing(controller.missingVitalCount),
+    TodayBodySummary.baseline => TodayCopy.noBaseline,
   };
 
   /// The value as OpenPencil writes it: the unit for SpO2 and an arrow for a reading
@@ -154,7 +156,9 @@ class TodayBodyCard extends StatelessWidget {
     final arrow = switch (vital.status) {
       TodayVitalStatus.low => '\u2193',
       TodayVitalStatus.high => '\u2191',
-      TodayVitalStatus.within || TodayVitalStatus.missing => '',
+      TodayVitalStatus.within ||
+      TodayVitalStatus.baseline ||
+      TodayVitalStatus.missing => '',
     };
     return '$value$unit$arrow';
   }
@@ -167,38 +171,40 @@ class TodayBodySkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return TodayCard(
-      height: TdSize.sp40 + TdSize.sp40,
-      padding: const EdgeInsets.symmetric(
-        vertical: TdSize.sp10,
-        horizontal: TdSize.sp14,
-      ),
-      children: [
-        SizedBox(
-          height: TdSize.sp13,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.center,
+    return TdLoading(
+      child: TodayCard(
+        minHeight: TdSize.sp40 + TdSize.sp40,
+        padding: const EdgeInsets.symmetric(
+          vertical: TdSize.sp10,
+          horizontal: TdSize.sp14,
+        ),
+        children: [
+          TodayHead(
+            minHeight: TdSize.sp13,
             children: [
               const TodayCaption(TodayCopy.body),
-              Text(
-                TodayCopy.loading,
-                style: todaySans(
-                  size: TdSize.fsXs,
-                  weight: TdWeight.fwBold,
-                  color: td.mut,
+              // The loading root already says it.
+              ExcludeSemantics(
+                child: Text(
+                  TodayCopy.loading,
+                  style: todaySans(
+                    size: TdSize.fsXs,
+                    weight: TdWeight.fwBold,
+                    color: td.mut,
+                  ),
                 ),
               ),
             ],
           ),
-        ),
-        Row(
-          spacing: TdSize.sp6,
-          children: [
-            for (var i = 0; i < 5; i++) const Expanded(child: _TileSkeleton()),
-          ],
-        ),
-      ],
+          Row(
+            spacing: TdSize.sp6,
+            children: [
+              for (var i = 0; i < 5; i++)
+                const Expanded(child: _TileSkeleton()),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

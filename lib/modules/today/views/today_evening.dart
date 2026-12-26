@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import 'package:heliolytics/core/ist_time.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/data/models/activity_metric.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
@@ -45,48 +46,44 @@ class TodayWindDownCard extends StatelessWidget {
       ),
       gap: TdSize.sp7,
       children: [
-        SizedBox(
-          height: TdSize.sp22,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              const TodayCaption(TodayCopy.windDown),
-              Text(
-                headTime ?? TodayCopy.dash,
-                style: todaySans(
-                  size: TdSize.fsXs,
-                  weight: TdWeight.fwMedium,
-                  color: td.mut,
-                ),
+        TodayHead(
+          minHeight: TdSize.sp22,
+          children: [
+            const TodayCaption(TodayCopy.windDown),
+            Text(
+              headTime ?? TodayCopy.dash,
+              style: todaySans(
+                size: TdSize.fsXs,
+                weight: TdWeight.fwMedium,
+                color: td.mut,
               ),
-            ],
-          ),
+            ),
+          ],
         ),
-        SizedBox(
-          height: TdSize.sp64 + TdSize.sp20,
-          child: soon ? _countdown(context, minutes) : _now(context),
+        ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: TdSize.sp64 + TdSize.sp20,
+          ),
+          child: MergeSemantics(
+            child: soon ? _countdown(context, minutes) : _now(context),
+          ),
         ),
         _TodayProgressBar(progress: controller.windDownProgress),
-        SizedBox(
-          height: TdSize.sp24 + TdSize.sp6,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Text(
-                soon
-                    ? TodayCopy.lightsOut(controller.bedtime ?? TodayCopy.dash)
-                    : TodayCopy.lightsOutNow,
-                style: todaySans(size: TdSize.fsXs, color: td.mut),
+        TodayHead(
+          minHeight: TdSize.sp24 + TdSize.sp6,
+          children: [
+            Text(
+              soon
+                  ? TodayCopy.lightsOut(controller.bedtime ?? TodayCopy.dash)
+                  : TodayCopy.lightsOutNow,
+              style: todaySans(size: TdSize.fsXs, color: td.mut),
+            ),
+            if (soon)
+              const TdHandNote(
+                TodayCopy.windDownNote,
+                size: TdHandNoteSize.compact,
               ),
-              if (soon)
-                const TdHandNote(
-                  TodayCopy.windDownNote,
-                  size: TdHandNoteSize.compact,
-                ),
-            ],
-          ),
+          ],
         ),
       ],
     );
@@ -94,17 +91,18 @@ class TodayWindDownCard extends StatelessWidget {
 
   Widget _countdown(BuildContext context, int? minutes) {
     final td = context.td;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return _ends(
       children: [
-        Text(
-          '${minutes ?? 0}',
-          style: todaySans(
-            size: TdSize.fsNum84,
-            weight: TdWeight.fwBold,
-            color: td.ink,
-            height: 1,
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            '${minutes ?? 0}',
+            style: todaySans(
+              size: TdSize.fsNum84,
+              weight: TdWeight.fwBold,
+              color: td.ink,
+              height: 1,
+            ),
           ),
         ),
         Column(
@@ -130,11 +128,20 @@ class TodayWindDownCard extends StatelessWidget {
     );
   }
 
+  /// Two parts at the ends of one bottom line; the second goes under the first
+  /// when enlarged text leaves no room.
+  Widget _ends({required List<Widget> children}) => Wrap(
+    alignment: WrapAlignment.spaceBetween,
+    runAlignment: WrapAlignment.end,
+    crossAxisAlignment: WrapCrossAlignment.end,
+    spacing: TdSize.sp8,
+    runSpacing: TdSize.sp4,
+    children: children,
+  );
+
   Widget _now(BuildContext context) {
     final td = context.td;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return _ends(
       children: [
         Text(
           TodayCopy.windDownValue,
@@ -192,7 +199,12 @@ class TodayEveningStressCard extends StatelessWidget {
 
   final TodayController controller;
 
-  static const double _barMax = TdSize.sp24 + TdSize.sp3;
+  static const double _slot = TdSize.sp32 + TdSize.sp2;
+  static const double _barMax = _slot - TodayStressBarMark.dotRoom;
+
+  /// The half hours the strip draws: 07:00 to 21:30.
+  static const int _firstHalfHour = 14;
+  static const int _halfHours = 30;
 
   @override
   Widget build(BuildContext context) =>
@@ -202,6 +214,11 @@ class TodayEveningStressCard extends StatelessWidget {
     final td = context.td;
     final summary = controller.stressDay.value;
     final bars = _bars(summary?.halfHours ?? const []);
+    final latestAt = summary?.latestAt;
+    final latestWall = latestAt == null ? null : istWallClock(latestAt);
+    final latest = latestWall == null
+        ? null
+        : latestWall.hour * 2 + latestWall.minute ~/ 30 - _firstHalfHour;
     final peak = bars.fold<double>(
       0,
       (max, value) => value > max ? value : max,
@@ -215,49 +232,49 @@ class TodayEveningStressCard extends StatelessWidget {
       ),
       gap: TdSize.sp6,
       children: [
-        SizedBox(
-          height: TdSize.sp15,
-          child: Row(
-            spacing: TdSize.sp6,
-            children: [
-              Icon(TdIcons.activity, size: TdSize.sp14, color: td.acx),
-              const TodayCaption(TodayCopy.stressToday),
-              const Spacer(),
-              Text(
-                TodayCopy.zoneReading(
-                  controller.stressZone,
-                  controller.stressAvg,
-                ),
-                style: todaySans(
-                  size: TdSize.fsSm,
-                  weight: TdWeight.fwBold,
-                  color: td.ink,
-                ),
+        TodayHead(
+          minHeight: TdSize.sp15,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: TdSize.sp6,
+              children: [
+                Icon(TdIcons.activity, size: TdSize.sp14, color: td.acx),
+                const TodayCaption(TodayCopy.stressToday),
+              ],
+            ),
+            Text(
+              TodayCopy.zoneReading(
+                controller.stressZone,
+                controller.stressAvg,
               ),
-            ],
-          ),
+              style: todaySans(
+                size: TdSize.fsSm,
+                weight: TdWeight.fwBold,
+                color: td.ink,
+              ),
+            ),
+          ],
         ),
         SizedBox(
-          height: TdSize.sp32 + TdSize.sp2,
+          height: _slot,
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             spacing: TdSize.sp3,
             children: [
-              for (final value in bars)
+              for (final (index, value) in bars.indexed)
                 Expanded(
-                  child: Container(
+                  child: TodayStressBarMark(
                     height: peak <= 0 ? 0 : value / peak * _barMax,
-                    decoration: BoxDecoration(
-                      color: todayZoneBarColor(td, stressZoneOf(value)),
-                      borderRadius: BorderRadius.circular(TdSize.rHair),
-                    ),
+                    zone: stressZoneOf(value),
+                    latest: index == latest && value > 0,
                   ),
                 ),
             ],
           ),
         ),
-        SizedBox(
-          height: TdSize.sp11,
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: TdSize.sp11),
           child: Row(
             children: [
               for (final label in const ['07', '12', '17', '21'])
@@ -270,26 +287,22 @@ class TodayEveningStressCard extends StatelessWidget {
             ],
           ),
         ),
-        SizedBox(
-          height: TdSize.sp13,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Text(
-                TodayCopy.duringSleep,
-                style: todaySans(size: TdSize.fsXs, color: td.mut),
+        TodayHead(
+          minHeight: TdSize.sp13,
+          children: [
+            Text(
+              TodayCopy.duringSleep,
+              style: todaySans(size: TdSize.fsXs, color: td.mut),
+            ),
+            Text(
+              TodayCopy.sleepStress(duringSleep, sleepZone),
+              style: todaySans(
+                size: TdSize.fsXs,
+                weight: TdWeight.fwBold,
+                color: td.acx,
               ),
-              Text(
-                TodayCopy.sleepStress(duringSleep, sleepZone),
-                style: todaySans(
-                  size: TdSize.fsXs,
-                  weight: TdWeight.fwBold,
-                  color: td.acx,
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ],
     );
@@ -297,9 +310,13 @@ class TodayEveningStressCard extends StatelessWidget {
 
   /// The 30 half hours from 07:00 to 21:30, empty halves drawn flat.
   static List<double> _bars(List<StressHourPoint> halfHours) {
-    if (halfHours.isEmpty) return List<double>.filled(30, 0);
+    if (halfHours.isEmpty) return List<double>.filled(_halfHours, 0);
     return [
-      for (var index = 14; index < 44; index++)
+      for (
+        var index = _firstHalfHour;
+        index < _firstHalfHour + _halfHours;
+        index++
+      )
         halfHours.length > index ? halfHours[index].value ?? 0 : 0,
     ];
   }
@@ -330,6 +347,9 @@ class TodayEveningDayCard extends StatelessWidget {
     final td = context.td;
     final steps = controller.steps;
     final kcal = controller.dayCaloriesKcal;
+    final load = controller.trainingLoad;
+    SignalTone tone(num? value) =>
+        value == null ? SignalTone.missing : SignalTone.normal;
     return TodayCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp12,
@@ -337,51 +357,32 @@ class TodayEveningDayCard extends StatelessWidget {
       ),
       gap: TdSize.sp6,
       children: [
-        SizedBox(
-          height: TdSize.sp13,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              const TodayCaption(TodayCopy.todayCaption),
-              Text(
-                TodayCopy.activities(controller.activities.length),
-                style: todaySans(size: TdSize.fsXs, color: td.mut),
-              ),
-            ],
-          ),
-        ),
-        Row(
-          spacing: TdSize.sp6,
+        TodayHead(
+          minHeight: TdSize.sp13,
           children: [
-            Expanded(
-              child: TdSignal(
-                size: SignalSize.compact,
-                label: TodayCopy.loadTile,
-                value: TodayCopy.loadValue(controller.trainingLoad),
-                tone: controller.trainingLoad == null
-                    ? SignalTone.missing
-                    : SignalTone.normal,
-                outlineColor: td.dl,
-              ),
+            const TodayCaption(TodayCopy.todayCaption),
+            Text(
+              TodayCopy.activities(controller.activities.length),
+              style: todaySans(size: TdSize.fsXs, color: td.mut),
             ),
-            Expanded(
-              child: TdSignal(
-                size: SignalSize.compact,
-                label: TodayCopy.stepsTile,
-                value: steps == null ? null : formatStepCount(steps),
-                tone: steps == null ? SignalTone.missing : SignalTone.normal,
-                outlineColor: td.dl,
-              ),
+          ],
+        ),
+        TodaySignalTiles(
+          tiles: [
+            (
+              label: TodayCopy.loadTile,
+              value: TodayCopy.loadValue(load),
+              tone: tone(load),
             ),
-            Expanded(
-              child: TdSignal(
-                size: SignalSize.compact,
-                label: TodayCopy.kcalTile,
-                value: kcal == null ? null : formatStepCount(kcal),
-                tone: kcal == null ? SignalTone.missing : SignalTone.normal,
-                outlineColor: td.dl,
-              ),
+            (
+              label: TodayCopy.stepsTile,
+              value: steps == null ? null : formatStepCount(steps),
+              tone: tone(steps),
+            ),
+            (
+              label: TodayCopy.kcalTile,
+              value: kcal == null ? null : formatStepCount(kcal),
+              tone: tone(kcal),
             ),
           ],
         ),
@@ -423,25 +424,21 @@ class TodayLastNightCard extends StatelessWidget {
       ),
       gap: TdSize.sp6,
       children: [
-        SizedBox(
-          height: TdSize.sp18 + TdSize.sp1,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              const TodayCaption(TodayCopy.lastNight),
-              TdPill(
-                label: '${controller.sleepScore ?? TodayCopy.dash}',
-                tone: PillTone.well,
-                size: PillSize.status,
-              ),
-            ],
-          ),
+        TodayHead(
+          minHeight: TdSize.sp18 + TdSize.sp1,
+          children: [
+            const TodayCaption(TodayCopy.lastNight),
+            TdPill(
+              label: '${controller.sleepScore ?? TodayCopy.dash}',
+              tone: PillTone.well,
+              size: PillSize.status,
+            ),
+          ],
         ),
-        SizedBox(
-          height: TdSize.sp26,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: TdSize.sp26),
+          child: Wrap(
+            crossAxisAlignment: WrapCrossAlignment.end,
             spacing: TdSize.sp6,
             children: [
               Text(
@@ -460,18 +457,15 @@ class TodayLastNightCard extends StatelessWidget {
           ),
         ),
         if (session != null) TodayStageStrip(session: session),
-        SizedBox(
-          height: TdSize.sp10,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              for (final (label, mins) in _legend(session))
-                Text(
-                  '$label ${TodayCopy.sleepDuration(mins)}',
-                  style: todaySans(size: TdSize.fsMicro, color: td.mut),
-                ),
-            ],
-          ),
+        TodayHead(
+          minHeight: TdSize.sp10,
+          children: [
+            for (final (label, mins) in _legend(session))
+              Text(
+                '$label ${TodayCopy.sleepDuration(mins)}',
+                style: todaySans(size: TdSize.fsMicro, color: td.mut),
+              ),
+          ],
         ),
       ],
     );
@@ -506,43 +500,43 @@ class TodaySleepDebtCard extends StatelessWidget {
       ),
       gap: TdSize.sp5,
       children: [
-        SizedBox(
-          height: TdSize.sp18 + TdSize.sp1,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              TodayCaption(TodayCopy.sleepDebt, color: td.acx),
-              TdPill(
-                label: controller.reminderOn
-                    ? TodayCopy.switchOn
-                    : TodayCopy.switchOff,
-                tone: PillTone.accent,
-                size: PillSize.status,
-                onTap: () => Get.toNamed<void>(Routes.windDown),
-              ),
-            ],
-          ),
+        TodayHead(
+          minHeight: TdSize.sp18 + TdSize.sp1,
+          children: [
+            TodayCaption(TodayCopy.sleepDebt, color: td.acx),
+            TdPill(
+              label: controller.reminderOn
+                  ? TodayCopy.switchOn
+                  : TodayCopy.switchOff,
+              tone: PillTone.accent,
+              size: PillSize.status,
+              onTap: () => Get.toNamed<void>(Routes.windDown),
+            ),
+          ],
         ),
-        SizedBox(
-          height: TdSize.sp24 + TdSize.sp6,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            spacing: TdSize.sp6,
-            children: [
-              Text(
-                TodayCopy.sleepDuration(debt),
-                style: todaySans(
-                  size: TdSize.fsNum30,
-                  weight: TdWeight.fwBold,
-                  color: td.ink,
+        ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: TdSize.sp24 + TdSize.sp6,
+          ),
+          child: MergeSemantics(
+            child: Wrap(
+              crossAxisAlignment: WrapCrossAlignment.end,
+              spacing: TdSize.sp6,
+              children: [
+                Text(
+                  TodayCopy.sleepDuration(debt),
+                  style: todaySans(
+                    size: TdSize.fsNum30,
+                    weight: TdWeight.fwBold,
+                    color: td.ink,
+                  ),
                 ),
-              ),
-              Text(
-                TodayCopy.behind,
-                style: todaySans(size: TdSize.fsCaption, color: td.mut),
-              ),
-            ],
+                Text(
+                  TodayCopy.behind,
+                  style: todaySans(size: TdSize.fsCaption, color: td.mut),
+                ),
+              ],
+            ),
           ),
         ),
         Text(
@@ -553,27 +547,23 @@ class TodaySleepDebtCard extends StatelessWidget {
           style: todaySans(size: TdSize.fsXs, color: td.mut),
         ),
         if (session != null) TodayStageStrip(session: session, small: true),
-        SizedBox(
-          height: TdSize.sp26,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Text(
-                session == null
-                    ? TodayCopy.dash
-                    : '${formatChartTime(session.startedAt)}'
-                          '${TodayCopy.range}'
-                          '${formatChartTime(session.endedAt)}',
-                style: todaySans(size: TdSize.fsTiny, color: td.mut),
+        TodayHead(
+          minHeight: TdSize.sp26,
+          children: [
+            Text(
+              session == null
+                  ? TodayCopy.dash
+                  : '${formatChartTime(session.startedAt)}'
+                        '${TodayCopy.range}'
+                        '${formatChartTime(session.endedAt)}',
+              style: todaySans(size: TdSize.fsTiny, color: td.mut),
+            ),
+            if ((debt ?? 0) >= 60)
+              const TdHandNote(
+                TodayCopy.catchUpNote,
+                size: TdHandNoteSize.title,
               ),
-              if ((debt ?? 0) >= 60)
-                const TdHandNote(
-                  TodayCopy.catchUpNote,
-                  size: TdHandNoteSize.title,
-                ),
-            ],
-          ),
+          ],
         ),
       ],
     );
@@ -591,26 +581,25 @@ class TodayEveningSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return TodayCard(
-      padding: const EdgeInsets.symmetric(
-        vertical: TdSize.sp18,
-        horizontal: TdSize.sp20,
+    return TdLoading(
+      child: TodayCard(
+        padding: const EdgeInsets.symmetric(
+          vertical: TdSize.sp18,
+          horizontal: TdSize.sp20,
+        ),
+        gap: TdSize.sp10,
+        stretch: false,
+        children: [
+          const TodayCaption(
+            TodayCopy.eveningCaption,
+            size: TdSize.fsCaption,
+            height: 14 / TdSize.fsCaption,
+          ),
+          Text(TodayCopy.gettingTonightReady, style: _eveningBig(td.ink)),
+          const TodayEmptyDots(),
+          TdPill(label: TodayCopy.plan, tone: PillTone.well, onTap: onPlan),
+        ],
       ),
-      gap: TdSize.sp10,
-      stretch: false,
-      children: [
-        const TodayCaption(
-          TodayCopy.eveningCaption,
-          size: TdSize.fsCaption,
-          height: 14 / TdSize.fsCaption,
-        ),
-        Text(TodayCopy.gettingTonightReady, style: _eveningBig(td.ink)),
-        const SizedBox(
-          height: TdSize.sp64 + TdSize.sp12,
-          child: TodayEmptyDots(),
-        ),
-        TdPill(label: TodayCopy.plan, tone: PillTone.well, onTap: onPlan),
-      ],
     );
   }
 }

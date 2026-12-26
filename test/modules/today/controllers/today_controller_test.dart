@@ -31,9 +31,11 @@ import 'package:heliolytics/data/services/sync/sync_run.dart';
 import 'package:heliolytics/modules/today/controllers/today_controller.dart';
 
 import '../../../support/display_prefs.dart';
+import '../../../support/haptics_support.dart';
 import '../today_test_support.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() {
     registerFallbackValue(const DayBundle());
   });
@@ -415,11 +417,11 @@ void main() {
       expect(missing.signalsCount, 3);
     });
 
-    test('the body caption is all normal, N off, or N missing', () async {
+    test('the body caption is in range, N off, or N missing', () async {
       final normalFixture = TodayFixture();
       final normal = normalFixture.put();
       await normal.load();
-      expect(normal.bodySummary, TodayBodySummary.allNormal);
+      expect(normal.bodySummary, TodayBodySummary.inRange);
       expect(normal.offVitalCount, 0);
       expect(normal.missingVitalCount, 0);
 
@@ -436,7 +438,49 @@ void main() {
       await missing.load();
       expect(missing.missingVitalCount, 1);
       expect(missing.offVitalCount, 1);
-      expect(missing.bodySummary, TodayBodySummary.missing);
+      // The known high reading is not hidden by the missing one.
+      expect(missing.bodySummary, TodayBodySummary.off);
+
+      final incomplete = (TodayFixture()
+            ..metric = (dayKey) => dayMetric(dayKey, hrv: null))
+          .put();
+      await incomplete.load();
+      expect(incomplete.bodySummary, TodayBodySummary.missing);
+    });
+
+    test('a reading without its band waits for a baseline', () async {
+      Map<TodayVital, TodayVitalStatus> statuses(TodayController c) => {
+        for (final read in c.vitals) read.vital: read.status,
+      };
+
+      final none = (TodayFixture()
+            ..normal = const YourNormal(
+              dayKey: todayKey,
+              baseline: YourNormalBaseline(nights: 2, of: 30),
+              signals: [],
+            ))
+          .put();
+      await none.load();
+      expect(statuses(none)[TodayVital.hrv], TodayVitalStatus.baseline);
+      // SpO2 has no personal band, so it neither waits for one nor is judged.
+      expect(statuses(none)[TodayVital.spo2], TodayVitalStatus.within);
+      expect(none.missingVitalCount, 0);
+      expect(none.bodySummary, TodayBodySummary.baseline);
+
+      final one = (TodayFixture()
+            ..normal = const YourNormal(
+              dayKey: todayKey,
+              baseline: YourNormalBaseline(nights: 4, of: 30),
+              signals: [
+                YourNormalSignal(id: 'rhr', today: 62, low: 49, high: 58),
+              ],
+            )
+            ..metric = (dayKey) => dayMetric(dayKey, restingHr: 62))
+          .put();
+      await one.load();
+      expect(statuses(one)[TodayVital.rhr], TodayVitalStatus.high);
+      expect(statuses(one)[TodayVital.hrv], TodayVitalStatus.baseline);
+      expect(one.bodySummary, TodayBodySummary.off);
     });
 
     test('the vitals are formatted in OpenPencil order', () async {
@@ -2181,6 +2225,44 @@ void main() {
       expect(controller.missingVitalCount, 0);
       expect(controller.mainSleep, isNotNull);
       expect(controller.activities, isNotEmpty);
+    });
+
+    test('each manual entry that fails is felt once', () async {
+      final felt = recordHaptics();
+      final fixture = failedSyncFixture();
+      final controller = fixture.put();
+      await controller.load();
+      expect(felt, isEmpty, reason: 'a failure already on screen is silent');
+      const failed = SyncFailed('Stopped');
+      when(() => fixture.sync.manualSync()).thenAnswer((_) async => failed);
+      when(
+        () => fixture.sync.turnBluetoothOnAndSync(),
+      ).thenAnswer((_) async => failed);
+
+      await controller.pullToSync();
+      expect(felt, [failureTick]);
+      await controller.retrySync();
+      expect(felt, [failureTick, failureTick]);
+      await controller.turnBluetoothOn();
+      expect(felt, [failureTick, failureTick, failureTick]);
+    });
+
+    test('a pull that only opens the Bluetooth dialog is silent', () async {
+      final felt = recordHaptics();
+      final fixture = failedSyncFixture();
+      final controller = fixture.put();
+      await controller.load();
+      when(() => fixture.sync.manualSync()).thenAnswer(
+        (_) async => const SyncFailed(
+          'Bluetooth is off',
+          cause: SyncFailureCause.bluetoothOff,
+        ),
+      );
+
+      await controller.pullToSync();
+
+      expect(controller.bluetoothPromptOpen.value, isTrue);
+      expect(felt, isEmpty);
     });
 
     test('a successful retry clears the failed state', () async {

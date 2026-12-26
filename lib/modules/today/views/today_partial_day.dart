@@ -106,7 +106,7 @@ class TodayPartialDaySheet extends StatelessWidget {
   final TodayController controller;
 
   /// OpenPencil draws the sheet 420 tall.
-  static const double sheetHeight = 420;
+  static const double _minHeight = 420;
 
   @override
   Widget build(BuildContext context) =>
@@ -118,106 +118,116 @@ class TodayPartialDaySheet extends StatelessWidget {
     final span = controller.partialSpanMin ?? worn;
     final threshold = controller.partialThresholdMin ?? 0;
     final segments = controller.partialSegments;
-    return TdCard(
-      height: sheetHeight,
-      padding: const EdgeInsets.fromLTRB(
-        TdSize.sp22,
-        TdSize.sp16,
-        TdSize.sp22,
-        TdSize.sp18,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: TdSize.sp12,
-        children: [
-          Center(
-            child: Container(
-              width: TdSize.sp40,
-              height: TdSize.sp4,
-              decoration: BoxDecoration(
-                color: td.line,
-                borderRadius: BorderRadius.circular(TdSize.rBar),
-              ),
-            ),
-          ),
-          SizedBox(
-            height: TdSize.sp15,
-            child: Row(
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: _minHeight),
+      child: TdCard(
+        padding: const EdgeInsets.fromLTRB(
+          TdSize.sp22,
+          TdSize.sp16,
+          TdSize.sp22,
+          TdSize.sp18,
+        ),
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: TdSize.sp12,
               children: [
+                Center(
+                  child: Container(
+                    width: TdSize.sp40,
+                    height: TdSize.sp4,
+                    decoration: BoxDecoration(
+                      color: td.line,
+                      borderRadius: BorderRadius.circular(TdSize.rBar),
+                    ),
+                  ),
+                ),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: TdSize.sp15),
+                  child: Row(
+                    children: [
+                      Text(
+                        TodayCopy.partialCaps,
+                        style: todaySans(
+                          size: TdSize.fsCaption,
+                          weight: TdWeight.fwMedium,
+                          color: td.mut,
+                          letterSpacing: TdSize.lsCaps,
+                        ),
+                      ),
+                      const Spacer(),
+                      Icon(TdIcons.info, size: TdSize.sp15, color: td.mut),
+                    ],
+                  ),
+                ),
                 Text(
-                  TodayCopy.partialCaps,
+                  TodayCopy.partialWornTitle(worn, span),
                   style: todaySans(
-                    size: TdSize.fsCaption,
+                    size: TdSize.fsH2,
+                    weight: TdWeight.fwBold,
+                    color: td.ink,
+                    letterSpacing: -0.6,
+                  ),
+                ),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: TdSize.sp20 + TdSize.sp10,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: TdSize.sp5,
+                    children: [
+                      _WearBar(segments: segments),
+                      _WearLabels(segments: segments),
+                    ],
+                  ),
+                ),
+                Text(
+                  TodayCopy.whatItLowers,
+                  style: todaySans(
+                    size: TdSize.fsXs,
                     weight: TdWeight.fwMedium,
                     color: td.mut,
                     letterSpacing: TdSize.lsCaps,
                   ),
                 ),
-                const Spacer(),
-                Icon(TdIcons.info, size: TdSize.sp15, color: td.mut),
+                const Wrap(
+                  spacing: TdSize.sp6,
+                  runSpacing: TdSize.sp6,
+                  children: [
+                    _LoweredChip(TodayCopy.stepsChip),
+                    _LoweredChip(TodayCopy.caloriesChip),
+                  ],
+                ),
+                Text(
+                  TodayCopy.onlyWornTime,
+                  style: todaySans(size: TdSize.fsSm, color: td.mut),
+                ),
+                Text(
+                  TodayCopy.whenPartial,
+                  style: todaySans(
+                    size: TdSize.fsXs,
+                    weight: TdWeight.fwMedium,
+                    color: td.mut,
+                    letterSpacing: TdSize.lsCaps,
+                  ),
+                ),
+                Text(
+                  TodayCopy.partialUnder(threshold),
+                  style: todaySans(size: TdSize.fsSm, color: td.mut),
+                ),
+                TdButton(
+                  label: TodayCopy.gotIt,
+                  height: TdSize.sp40 + TdSize.sp4,
+                  radius: TdSize.rXl,
+                  onPressed: controller.closePartialDaySheet,
+                ),
               ],
             ),
           ),
-          Text(
-            TodayCopy.partialWornTitle(worn, span),
-            style: todaySans(
-              size: TdSize.fsH2,
-              weight: TdWeight.fwBold,
-              color: td.ink,
-              letterSpacing: -0.6,
-            ),
-          ),
-          SizedBox(
-            height: TdSize.sp20 + TdSize.sp10,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: TdSize.sp5,
-              children: [
-                _WearBar(segments: segments),
-                _WearLabels(segments: segments),
-              ],
-            ),
-          ),
-          Text(
-            TodayCopy.whatItLowers,
-            style: todaySans(
-              size: TdSize.fsXs,
-              weight: TdWeight.fwMedium,
-              color: td.mut,
-              letterSpacing: TdSize.lsCaps,
-            ),
-          ),
-          const Row(
-            spacing: TdSize.sp6,
-            children: [
-              _LoweredChip(TodayCopy.stepsChip),
-              _LoweredChip(TodayCopy.caloriesChip),
-            ],
-          ),
-          Text(
-            TodayCopy.onlyWornTime,
-            style: todaySans(size: TdSize.fsSm, color: td.mut),
-          ),
-          Text(
-            TodayCopy.whenPartial,
-            style: todaySans(
-              size: TdSize.fsXs,
-              weight: TdWeight.fwMedium,
-              color: td.mut,
-              letterSpacing: TdSize.lsCaps,
-            ),
-          ),
-          Text(
-            TodayCopy.partialUnder(threshold),
-            style: todaySans(size: TdSize.fsSm, color: td.mut),
-          ),
-          TdButton(
-            label: TodayCopy.gotIt,
-            height: TdSize.sp40 + TdSize.sp4,
-            radius: TdSize.rXl,
-            onPressed: controller.closePartialDaySheet,
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -289,15 +299,17 @@ class _WearLabels extends StatelessWidget {
       }
       labels.add(segments.last.end);
     }
-    return SizedBox(
-      height: TdSize.sp11,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: TdSize.sp11),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           for (final label in labels)
-            Text(
-              label,
-              style: todaySans(size: TdSize.fsTiny, color: td.mut),
+            Flexible(
+              child: Text(
+                label,
+                style: todaySans(size: TdSize.fsTiny, color: td.mut),
+              ),
             ),
         ],
       ),
