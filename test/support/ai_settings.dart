@@ -1,3 +1,9 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+
 import 'package:heliolytics/data/models/ai_settings.dart';
 
 const List<AiService> aiServices = [
@@ -55,19 +61,23 @@ AiSettings aiConfigured({
 );
 
 /// A saved ChatGPT sign-in.
-AiSettings aiChatGpt({bool signedIn = true, bool needsSignIn = false}) =>
-    aiConfigured(
-      service: chatGptServiceId,
-      baseUrl: null,
-      host: 'chatgpt.com',
-      model: 'gpt-5.5',
-      keyHint: null,
-      chatgpt: AiChatGpt(
-        signedIn: signedIn,
-        email: signedIn ? 'me@example.com' : null,
-        needsSignIn: needsSignIn,
-      ),
-    );
+AiSettings aiChatGpt({
+  bool signedIn = true,
+  bool needsSignIn = false,
+  bool briefs = true,
+}) => aiConfigured(
+  briefs: briefs,
+  service: chatGptServiceId,
+  baseUrl: null,
+  host: 'api.openai.com',
+  model: 'gpt-5.5',
+  keyHint: null,
+  chatgpt: AiChatGpt(
+    signedIn: signedIn,
+    email: signedIn ? 'me@example.com' : null,
+    needsSignIn: needsSignIn,
+  ),
+);
 
 const AiChecks aiPassed = AiChecks(
   connected: true,
@@ -76,3 +86,33 @@ const AiChecks aiPassed = AiChecks(
   tools: true,
   millis: 1240,
 );
+
+/// Answers each request with the next reply and keeps what was asked.
+class AiTestServer implements HttpClientAdapter {
+  final List<RequestOptions> asked = [];
+  final List<Object?> bodies = [];
+  final List<FutureOr<(int, Object?)> Function()> replies = [];
+
+  void reply(int status, [Object? body]) => replies.add(() => (status, body));
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    asked.add(options);
+    final sent = requestStream == null
+        ? const <int>[]
+        : [await for (final part in requestStream) ...part];
+    bodies.add(sent.isEmpty ? null : jsonDecode(utf8.decode(sent)));
+    final (status, body) = await replies.removeAt(0)();
+    return ResponseBody.fromString(
+      body == null ? '' : jsonEncode(body),
+      status,
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
+}

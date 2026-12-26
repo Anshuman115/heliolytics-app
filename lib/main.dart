@@ -13,6 +13,7 @@ import 'package:heliolytics/data/services/ai/ai_settings_service.dart';
 import 'package:heliolytics/data/services/ai/ask_service.dart';
 import 'package:heliolytics/data/services/ai/briefs_service.dart';
 import 'package:heliolytics/data/services/ai/journal_service.dart';
+import 'package:heliolytics/data/services/ai/chatgpt_sign_in_service.dart';
 import 'package:heliolytics/data/services/storage/check_in_pending_storage.dart';
 import 'package:heliolytics/data/services/storage/journal_draft_storage.dart';
 import 'package:heliolytics/data/services/storage/number_style_storage.dart';
@@ -347,8 +348,12 @@ Future<void> main([List<String> args = const <String>[]]) async {
     permanent: true,
   );
   Get.put(GoalsService(server), permanent: true);
-  Get.put(AiSettingsService(server), permanent: true);
   Get.put(AskService(server), permanent: true);
+  final aiSettings = Get.put(AiSettingsService(server), permanent: true);
+  Get.put(
+    ChatGptSignInService(ai: aiSettings, settings: settings),
+    permanent: true,
+  );
   Get.put(ZeppSignInService(server), permanent: true);
   Get.put(HealthMetricsService(server), permanent: true);
   Get.put(

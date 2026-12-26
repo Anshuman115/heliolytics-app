@@ -5,11 +5,13 @@ import 'package:get/get.dart';
 import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
+import 'package:heliolytics/data/models/ai_settings.dart';
 import 'package:heliolytics/data/models/band_alerts_runtime.dart';
 import 'package:heliolytics/data/models/day_metric.dart';
 import 'package:heliolytics/data/models/strap_battery_status.dart';
 import 'package:heliolytics/data/models/user_profile_details.dart';
 import 'package:heliolytics/data/models/your_normal.dart';
+import 'package:heliolytics/data/services/ai/ai_settings_service.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/api/server_connection.dart';
@@ -79,9 +81,11 @@ class YouController extends GetxController {
     required BandSessionService band,
     required SyncOrchestratorService sync,
     required ReleaseService releases,
+    required AiSettingsService ai,
     required this.server,
   }) : _dayKey = dayKey,
        _releases = releases,
+       _ai = ai,
        _profileService = profile,
        _metrics = metrics,
        _normalService = normal,
@@ -116,6 +120,7 @@ class YouController extends GetxController {
   final BandSessionService _band;
   final SyncOrchestratorService _sync;
   final ReleaseService _releases;
+  final AiSettingsService _ai;
   final ServerConnection server;
 
   /// The records card: loading, the served 30 days, or the card's own error.
@@ -144,6 +149,9 @@ class YouController extends GetxController {
 
   /// The newer release's version, or null.
   String? get availableVersion => _releases.availableVersion;
+
+  /// The AI service as last read; null while the server has not said.
+  AiSettings? get ai => _ai.settings.value;
 
   /// When the last full sync finished, the same time Today and Strap show.
   Rxn<DateTime> get syncedAt => _sync.lastSyncDone;
@@ -219,6 +227,7 @@ class YouController extends GetxController {
       _readProfile(generation),
       _readNormal(generation),
       _readRecords(generation),
+      _readAi(),
     ]);
     _syncOffline(generation);
   }
@@ -234,6 +243,7 @@ class YouController extends GetxController {
       if (records) _readRecords(generation),
       if (profile) _readProfile(generation),
       if (normal.value == null) _readNormal(generation),
+      if (ai == null) _readAi(),
     ]);
     _syncOffline(generation);
   }
@@ -494,6 +504,16 @@ class YouController extends GetxController {
       normal.value = loaded;
     } catch (error) {
       _log('You baselines failed', error);
+    }
+  }
+
+  Future<void> _readAi() async {
+    try {
+      await _ai.refreshSettings();
+    } on AiServerTooOld {
+      return;
+    } catch (error) {
+      _log('You AI settings failed', error);
     }
   }
 
