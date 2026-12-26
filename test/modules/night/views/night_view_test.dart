@@ -148,7 +148,9 @@ void main() {
       expect(find.text('22:58'), findsNothing);
     });
 
-    testWidgets('a night without a session does not claim the strap was off', (tester) async {
+    testWidgets('a night without a session does not claim the strap was off', (
+      tester,
+    ) async {
       await _pump(tester, NightFixture.notWorn(), mode: mode);
 
       expect(find.text('Tue 1 Dec'), findsOneWidget);
