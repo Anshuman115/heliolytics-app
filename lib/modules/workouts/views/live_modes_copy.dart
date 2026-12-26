@@ -3,7 +3,6 @@ import 'package:heliolytics/modules/workouts/controllers/live_modes_controller.d
 
 /// The words the Live · modes screen puts around its numbers.
 abstract final class LiveModesCopy {
-  static const String back = 'Back';
   static const String separator = ' \u00b7 ';
   static const String percent = '%';
 
@@ -23,10 +22,10 @@ abstract final class LiveModesCopy {
   static const String hard = 'Hard';
   static const String steps = 'Steps';
 
-  static const String bpm = 'bpm';
-
   static const String strapNotConnected = 'Strap not connected';
+  static const String noReadings = 'No readings from your strap';
   static const String recordingGoesOn = 'Recording goes on';
+  static const String workoutPaused = 'Workout paused';
   static const String retry = 'Retry';
   static const String connecting = 'Connecting\u2026';
   static const String heartRatePaused = 'HEART RATE PAUSED';
@@ -34,9 +33,12 @@ abstract final class LiveModesCopy {
 
   static const String empty = '\u2014';
 
+  /// `Min 138 · Max 151`.
+  static String minMax(int low, int high) => 'Min $low${separator}Max $high';
+
   /// The strap line under the sport name.
   static String status(LiveModesController controller) {
-    if (controller.state == LiveModesState.strapAway) return strapAway;
+    if (controller.strapAway && !controller.readingsStopped) return strapAway;
     final battery = controller.batteryPercent.value;
     return battery == null ? strap : '$strap $battery$percent';
   }

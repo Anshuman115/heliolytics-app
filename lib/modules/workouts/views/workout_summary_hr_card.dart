@@ -1,14 +1,9 @@
-// ignore_for_file: deprecated_member_use
-
-import 'package:fl_chart/fl_chart.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 
-import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
-import 'package:heliolytics/core/widgets/chart_bounds.dart';
-import 'package:heliolytics/data/models/hr_sample.dart';
 import 'package:heliolytics/modules/workouts/controllers/workout_summary_controller.dart';
+import 'package:heliolytics/modules/workouts/views/workout_hr_line.dart';
 import 'package:heliolytics/modules/workouts/views/workout_summary_copy.dart';
 import 'package:heliolytics/modules/workouts/views/workout_summary_parts.dart';
 
@@ -19,33 +14,23 @@ class WorkoutHrCard extends StatelessWidget {
 
   final WorkoutSummaryController controller;
 
-  static const double _chartHeight = TdSize.sp40 * 2 + TdSize.sp12;
-
   @override
   Widget build(BuildContext context) {
-    final colors = context.td;
     return Obx(() {
-      final samples = controller.samples.toList();
+      final line = workoutHrLine(controller);
       final labels = [
         (WorkoutSummaryCopy.chartMin, controller.minHr),
         (WorkoutSummaryCopy.chartAvg, controller.avgHr),
         (WorkoutSummaryCopy.chartMax, controller.maxHr),
       ];
-      if (samples.isEmpty && labels.every((label) => label.$2 == null)) {
+      if (line == null && labels.every((label) => label.$2 == null)) {
         return const SizedBox.shrink();
       }
       return WorkoutCard(
         gap: TdSize.sp6,
         children: [
           const WorkoutCardHead(caption: WorkoutSummaryCopy.heartRate),
-          if (samples.isNotEmpty)
-            Container(
-              height: _chartHeight,
-              decoration: BoxDecoration(
-                border: Border(bottom: BorderSide(color: colors.line)),
-              ),
-              child: _Line(samples: samples, bounds: controller.chartBounds),
-            ),
+          ?line,
           Wrap(
             alignment: WrapAlignment.spaceBetween,
             spacing: TdSize.sp8,
@@ -61,41 +46,20 @@ class WorkoutHrCard extends StatelessWidget {
   }
 }
 
-class _Line extends StatelessWidget {
-  const _Line({required this.samples, this.bounds});
-
-  final List<HeartRateSample> samples;
-  final (double, double)? bounds;
-
-  @override
-  Widget build(BuildContext context) {
-    final (minY, maxY) =
-        bounds ??
-        chartYBounds([for (final sample in samples) sample.bpm.toDouble()]);
-    return LineChart(
-      LineChartData(
-        minX: 0,
-        maxX: (samples.length - 1).toDouble(),
-        minY: minY,
-        maxY: maxY,
-        gridData: const FlGridData(show: false),
-        titlesData: const FlTitlesData(show: false),
-        borderData: FlBorderData(show: false),
-        lineTouchData: const LineTouchData(enabled: false),
-        lineBarsData: [
-          LineChartBarData(
-            spots: [
-              for (var i = 0; i < samples.length; i++)
-                FlSpot(i.toDouble(), samples[i].bpm.toDouble()),
-            ],
-            isCurved: false,
-            color: context.td.acx,
-            barWidth: TdSize.sp2,
-            dotData: const FlDotData(show: false),
-            belowBarData: BarAreaData(show: false),
-          ),
-        ],
-      ),
-    );
-  }
+/// The open workout's heart rate line, or null while there is no reading.
+/// Read it inside an [Obx]: the readings arrive after the workout.
+Widget? workoutHrLine(WorkoutSummaryController controller) {
+  final samples = controller.samples.toList();
+  final start = controller.startedAt;
+  final end = controller.endedAt;
+  if (samples.isEmpty || start == null || end == null) return null;
+  return WorkoutHrLine(
+    samples: samples,
+    start: start,
+    end: end,
+    maxGap: controller.maxSampleGap,
+    pauses: controller.pauses,
+    low: controller.minHr,
+    high: controller.maxHr,
+  );
 }

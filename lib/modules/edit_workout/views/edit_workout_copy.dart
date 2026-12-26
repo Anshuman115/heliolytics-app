@@ -47,6 +47,8 @@ abstract final class EditWorkoutCopy {
   static const String close = 'Close';
   static const String startTime = 'Start time';
   static const String endTime = 'End time';
+  static const String startHandle = 'Start handle';
+  static const String endHandle = 'End handle';
 
   static const String couldNotSave = "Couldn't save";
   static const String couldNotDismiss = "Couldn't dismiss";

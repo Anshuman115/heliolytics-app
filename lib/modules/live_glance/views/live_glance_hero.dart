@@ -8,6 +8,7 @@ import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/utils/sport_display.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
+import 'package:heliolytics/core/widgets/text_width.dart';
 import 'package:heliolytics/data/services/workouts/workout_track_math.dart';
 import 'package:heliolytics/modules/live_glance/controllers/live_glance_controller.dart';
 import 'package:heliolytics/modules/live_glance/views/live_glance_copy.dart';
@@ -27,6 +28,7 @@ class LiveGlanceHero extends StatelessWidget {
   static const double _pillHeight = 27;
   static const double _signalHeight = 57;
   static const double _actionHeight = 48;
+  static const double _pauseWidth = 108;
 
   @override
   Widget build(BuildContext context) {
@@ -128,7 +130,7 @@ class LiveGlanceHero extends StatelessWidget {
         ),
         if (bpm != null)
           Container(
-            height: _pillHeight,
+            constraints: const BoxConstraints(minHeight: _pillHeight),
             padding: const EdgeInsets.symmetric(
               horizontal: TdSize.sp10,
               vertical: TdSize.sp6,
@@ -185,31 +187,36 @@ class LiveGlanceHero extends StatelessWidget {
   /// Pace, average heart rate and calories, each with the capsule's dash when
   /// the workout has no value.
   Widget _signals(BuildContext context, LiveGlanceController controller) {
-    return Row(
-      spacing: TdSize.sp8,
-      children: [
-        Expanded(
-          child: _Signal(
-            label: LiveGlanceCopy.paceLabel,
-            value: _clockOrDash(switch (controller.paceSecPerKm) {
-              null => null,
-              final pace => paceInChosenUnit(pace),
-            }),
+    // Enlarged text shrinks to its tile's width, so the tiles would differ in
+    // height.
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: TdSize.sp8,
+        children: [
+          Expanded(
+            child: _Signal(
+              label: LiveGlanceCopy.paceLabel,
+              value: _clockOrDash(switch (controller.paceSecPerKm) {
+                null => null,
+                final pace => paceInChosenUnit(pace),
+              }),
+            ),
           ),
-        ),
-        Expanded(
-          child: _Signal(
-            label: LiveGlanceCopy.avgHrLabel,
-            value: _numberOrDash(controller.avgBpm),
+          Expanded(
+            child: _Signal(
+              label: LiveGlanceCopy.avgHrLabel,
+              value: _numberOrDash(controller.avgBpm),
+            ),
           ),
-        ),
-        Expanded(
-          child: _Signal(
-            label: LiveGlanceCopy.kcalLabel,
-            value: _numberOrDash(controller.kcal),
+          Expanded(
+            child: _Signal(
+              label: LiveGlanceCopy.kcalLabel,
+              value: _numberOrDash(controller.kcal),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -219,37 +226,57 @@ class LiveGlanceHero extends StatelessWidget {
   static String _numberOrDash(int? value) =>
       value == null ? LiveGlanceCopy.dash : '$value';
 
-  /// Pause, or Resume while paused, and back to run.
+  /// Pause, or Resume while paused, and back to run; one above the other when
+  /// a label does not fit on its line.
   Widget _actions(
     BuildContext context,
     LiveGlanceController controller,
     LiveGlanceState state,
   ) {
     final paused = state == LiveGlanceState.paused;
-    return Row(
-      spacing: TdSize.sp8,
-      children: [
-        SizedBox(
-          width: 108,
-          child: TdButton(
-            label: paused ? LiveGlanceCopy.resume : LiveGlanceCopy.pause,
-            icon: paused ? TdIcons.play : TdIcons.pause,
-            kind: ButtonKind.secondary,
-            height: _actionHeight,
-            onPressed: paused ? controller.resume : controller.pause,
-          ),
-        ),
-        Expanded(
-          child: TdButton(
-            label: LiveGlanceCopy.backToWorkout,
-            icon: TdIcons.arrowUpRight,
-            height: _actionHeight,
-            onPressed: () => _open(controller),
-          ),
-        ),
-      ],
+    final pauseLabel = paused ? LiveGlanceCopy.resume : LiveGlanceCopy.pause;
+    final pause = TdButton(
+      label: pauseLabel,
+      icon: paused ? TdIcons.play : TdIcons.pause,
+      kind: ButtonKind.secondary,
+      height: _actionHeight,
+      onPressed: paused ? controller.resume : controller.pause,
+    );
+    final back = TdButton(
+      label: LiveGlanceCopy.backToWorkout,
+      icon: TdIcons.arrowUpRight,
+      height: _actionHeight,
+      onPressed: () => _open(controller),
+    );
+    return LayoutBuilder(
+      builder: (context, box) {
+        // TdButton's icon and gap, and its padding around enlarged text.
+        final taken =
+            18 + TdSize.sp8 + (tdLargeText(context) ? TdSize.sp8 * 2 : 0);
+        bool fits(String label, double width) =>
+            textWidth(context, label, _actionLabel) <= width - taken;
+        return fits(pauseLabel, _pauseWidth) &&
+                fits(
+                  LiveGlanceCopy.backToWorkout,
+                  box.maxWidth - _pauseWidth - TdSize.sp8,
+                )
+            ? Row(
+                spacing: TdSize.sp8,
+                children: [
+                  SizedBox(width: _pauseWidth, child: pause),
+                  Expanded(child: back),
+                ],
+              )
+            : Column(spacing: TdSize.sp8, children: [pause, back]);
+      },
     );
   }
+
+  static const TextStyle _actionLabel = TextStyle(
+    fontFamily: TdFont.fontSans,
+    fontSize: TdSize.fsTitleSm,
+    fontWeight: TdWeight.fwBold,
+  );
 
   /// The row shown when the finished workout did not reach the server.
   ///
@@ -324,45 +351,53 @@ class _Signal extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return Container(
-      height: LiveGlanceHero._signalHeight,
-      padding: const EdgeInsets.fromLTRB(
-        TdSize.sp10,
-        TdSize.sp9,
-        TdSize.sp10,
-        TdSize.sp8,
-      ),
-      decoration: BoxDecoration(
-        color: td.well,
-        borderRadius: BorderRadius.circular(TdSize.rTile),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: TdSize.sp2,
-        children: [
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsCaption,
-              fontWeight: TdWeight.fwRegular,
-              color: td.mut,
+    return MergeSemantics(
+      child: Container(
+        constraints: const BoxConstraints(
+          minHeight: LiveGlanceHero._signalHeight,
+        ),
+        padding: const EdgeInsets.fromLTRB(
+          TdSize.sp10,
+          TdSize.sp9,
+          TdSize.sp10,
+          TdSize.sp8,
+        ),
+        decoration: BoxDecoration(
+          color: td.well,
+          borderRadius: BorderRadius.circular(TdSize.rTile),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: TdSize.sp2,
+          children: [
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                style: TextStyle(
+                  fontFamily: TdFont.fontSans,
+                  fontSize: TdSize.fsCaption,
+                  fontWeight: TdWeight.fwRegular,
+                  color: td.mut,
+                ),
+              ),
             ),
-          ),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsValue,
-              fontWeight: TdWeight.fwBold,
-              color: td.ink,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                value,
+                maxLines: 1,
+                style: TextStyle(
+                  fontFamily: TdFont.fontSans,
+                  fontSize: TdSize.fsValue,
+                  fontWeight: TdWeight.fwBold,
+                  color: td.ink,
+                ),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
