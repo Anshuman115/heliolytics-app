@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/core/widgets/components/components.dart';
@@ -179,5 +180,67 @@ void main() {
     );
     await tester.tap(find.byType(TdPill));
     expect(taps, 1);
+  });
+
+  testWidgets('the chosen pill draws a check, the others none', (tester) async {
+    Future<void> pump(bool? selected) => tester.pumpWidget(
+      MaterialApp(
+        home: themed(
+          TdMode.light,
+          TdDayState.on,
+          TdPill(label: 'Run', selected: selected),
+        ),
+      ),
+    );
+
+    await pump(true);
+    expect(find.byIcon(TdIcons.check), findsOneWidget);
+    await pump(false);
+    expect(find.byIcon(TdIcons.check), findsNothing);
+    await pump(null);
+    expect(find.byIcon(TdIcons.check), findsNothing);
+  });
+
+  testWidgets('a long pill stays in its box, and keeps its full width in a '
+      'sideways scroller', (tester) async {
+    const label = 'Finish setting up the strap first';
+    Future<void> pump(Widget child, double scale) => tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+          child: themed(TdMode.light, TdDayState.on, Center(child: child)),
+        ),
+      ),
+    );
+    RenderParagraph text() => tester.renderObject(find.text(label));
+
+    for (final scale in [1.0, 2.0]) {
+      await pump(
+        const SizedBox(
+          width: 120,
+          child: TdPill(label: label, icon: TdIcons.check),
+        ),
+        scale,
+      );
+      expect(tester.takeException(), isNull);
+      expect(text().didExceedMaxLines, scale == 1);
+
+      await pump(
+        const SizedBox(
+          width: 120,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [TdPill(label: label)]),
+          ),
+        ),
+        scale,
+      );
+      expect(tester.takeException(), isNull);
+      expect(text().didExceedMaxLines, isFalse);
+      expect(
+        text().size.width,
+        text().getMaxIntrinsicWidth(double.infinity),
+      );
+    }
   });
 }

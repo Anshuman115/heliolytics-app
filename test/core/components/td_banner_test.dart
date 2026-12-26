@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/core/widgets/components/td_banner.dart';
+import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/td_theme.dart';
@@ -202,5 +203,84 @@ void main() {
       find.text("Couldn't save. Try again."),
     );
     expect(subtitle.style?.fontSize, TdSize.fsSm);
+  });
+
+  testWidgets('title and caption are one item, apart from the action', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      app(
+        TdBanner(
+          icon: TdIcons.bluetooth,
+          title: 'Strap disconnected',
+          subtitle: 'Out of range',
+          actionLabel: 'Retry',
+          onAction: () {},
+        ),
+      ),
+    );
+
+    final text = tester.getSemantics(find.text('Out of range'));
+    expect(
+      text,
+      isSemantics(
+        label: 'Strap disconnected\nOut of range',
+        isButton: false,
+        hasTapAction: false,
+      ),
+    );
+    final action = tester.getSemantics(find.text('Retry'));
+    expect(action.id, isNot(text.id));
+    expect(
+      action,
+      isSemantics(label: 'Retry', isButton: true, hasTapAction: true),
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('a banner tapped as a whole is one button', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      app(
+        TdTap(
+          onTap: () {},
+          child: const TdBanner(
+            icon: TdIcons.wifiOff,
+            title: 'Strap disconnected',
+            subtitle: 'Out of range',
+          ),
+        ),
+      ),
+    );
+
+    final button = tester.getSemantics(find.text('Out of range'));
+    expect(
+      button,
+      isSemantics(
+        label: 'Strap disconnected\nOut of range',
+        isButton: true,
+        hasTapAction: true,
+      ),
+    );
+    expect(button.childrenCount, 0);
+    semantics.dispose();
+  });
+
+  testWidgets('an action that cannot run is a disabled button', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(app(_banner));
+
+    expect(
+      tester.getSemantics(find.text('Set up')),
+      isSemantics(
+        label: 'Set up',
+        isButton: true,
+        hasEnabledState: true,
+        isEnabled: false,
+        hasTapAction: false,
+      ),
+    );
+    semantics.dispose();
   });
 }

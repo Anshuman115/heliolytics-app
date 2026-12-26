@@ -1,14 +1,87 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:async';
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
-import 'package:heliolytics/core/widgets/td_icons.dart';
+import 'package:heliolytics/core/theme/td_motion.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_tap.dart';
+import 'package:heliolytics/core/widgets/td_icons.dart';
 
 /// The three destinations of the bottom nav.
 enum NavTab { today, trends, you }
+
+/// Moves the chip of every [TdNav] below it when the shell changes [selected].
+///
+/// Each tab page draws its own nav with its own fixed tab, so no nav sees the
+/// change itself; they all draw the fills this keeps.
+class TdNavScope extends StatefulWidget {
+  const TdNavScope({super.key, required this.selected, required this.child});
+
+  final NavTab selected;
+  final Widget child;
+
+  @override
+  State<TdNavScope> createState() => _TdNavScopeState();
+}
+
+class _TdNavScopeState extends State<TdNavScope>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _move;
+
+  /// How full each tab's chip was when [TdNavScope.selected] last changed.
+  late List<double> _from;
+
+  @override
+  void initState() {
+    super.initState();
+    _move = AnimationController(vsync: this, value: 1);
+    _from = [
+      for (final tab in NavTab.values) tab == widget.selected ? 1 : 0,
+    ];
+  }
+
+  @override
+  void didUpdateWidget(TdNavScope oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selected == widget.selected) return;
+    _from = [
+      for (final tab in NavTab.values) _fillTo(oldWidget.selected, tab),
+    ];
+    _move.duration = tdMotion(context, const Duration(milliseconds: 150));
+    unawaited(_move.forward(from: 0));
+  }
+
+  double _fillTo(NavTab selected, NavTab tab) => lerpDouble(
+    _from[tab.index],
+    tab == selected ? 1 : 0,
+    Curves.easeOut.transform(_move.value),
+  )!;
+
+  double fillOf(NavTab tab) => _fillTo(widget.selected, tab);
+
+  @override
+  void dispose() {
+    _move.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      _NavFills(state: this, child: widget.child);
+}
+
+class _NavFills extends InheritedWidget {
+  const _NavFills({required this.state, required super.child});
+
+  final _TdNavScopeState state;
+
+  @override
+  bool updateShouldNotify(_NavFills oldWidget) => false;
+}
 
 /// The bottom nav bar: three named tabs on a 54 high bar.
 ///
@@ -44,9 +117,30 @@ class TdNav extends StatelessWidget {
     NavTab.you => 'You',
   };
 
+  /// The tab's icon on its chip, whose fill fades in over [fill] 0 to 1.
+  Widget _chip(TdColors colors, NavTab tab, double fill) => Container(
+    width: _chipWidth,
+    height: _chipHeight,
+    alignment: Alignment.center,
+    decoration: fill == 0
+        ? null
+        : BoxDecoration(
+            color: colors.navon.withValues(alpha: colors.navon.a * fill),
+            borderRadius: BorderRadius.circular(TdSize.rChip),
+          ),
+    child: Icon(
+      _iconFor(tab),
+      size: _iconSize,
+      color: tab == active ? colors.ac : colors.nav,
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
+    final fills = active == null
+        ? null
+        : context.getInheritedWidgetOfExactType<_NavFills>()?.state;
     return SizedBox(
       height: _barHeight,
       child: Row(
@@ -64,24 +158,14 @@ class TdNav extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   spacing: TdSize.sp2,
                   children: [
-                    Container(
-                      width: _chipWidth,
-                      height: _chipHeight,
-                      alignment: Alignment.center,
-                      decoration: tab == active
-                          ? BoxDecoration(
-                              color: colors.navon,
-                              borderRadius: BorderRadius.circular(
-                                TdSize.rChip,
-                              ),
-                            )
-                          : null,
-                      child: Icon(
-                        _iconFor(tab),
-                        size: _iconSize,
-                        color: tab == active ? colors.ac : colors.nav,
+                    if (fills == null)
+                      _chip(colors, tab, tab == active ? 1 : 0)
+                    else
+                      ListenableBuilder(
+                        listenable: fills._move,
+                        builder: (_, _) =>
+                            _chip(colors, tab, fills.fillOf(tab)),
                       ),
-                    ),
                     Text(
                       _nameFor(tab),
                       maxLines: 1,

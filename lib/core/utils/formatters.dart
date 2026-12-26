@@ -5,7 +5,8 @@ import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/utils/display_format.dart';
 
 final _stepsFmt = NumberFormat.decimalPattern();
-final _shortDayFmt = DateFormat.MMMEd();
+final _weekdayFmt = DateFormat('EEE d MMM');
+final _shortDateFmt = DateFormat('d MMM');
 
 String initials(String? name) {
   if (name == null || name.trim().isEmpty) return '?';
@@ -15,8 +16,40 @@ String initials(String? name) {
 
 String formatStepCount(int steps) => _stepsFmt.format(steps);
 
+/// The rounded share of a positive [goal] reached, e.g. `75`. It reads 100
+/// only once the goal is met, and keeps counting above it.
+int displayGoalPercent(num actual, num goal) {
+  final percent = (actual * 100 / goal).round();
+  return actual < goal && percent > 99 ? 99 : percent;
+}
+
 int _daysBeforeIstToday(DateTime date, DateTime? now) =>
     istToday(now: now).difference(date).inDays;
+
+/// `+0.3`, `−0.2` with the true minus sign, or a bare `0.0` when it rounds to
+/// zero.
+String formatSigned(double value, int decimals) {
+  final digits = value.abs().toStringAsFixed(decimals);
+  if (double.parse(digits) == 0) return digits;
+  return value < 0 ? '\u2212$digits' : '+$digits';
+}
+
+/// `24 Nov`, the short date an axis or a range draws.
+String formatShortDate(String dayKey) =>
+    _shortDateFmt.format(dayKeyToDate(dayKey));
+
+/// The span a page head names for the Day, W, M, 6M or Y tile at [period].
+String periodStatus(
+  int period, {
+  required String dayKey,
+  required bool isToday,
+}) => switch (period) {
+  0 => isToday ? 'Today' : formatShortDate(dayKey),
+  1 => '7 days',
+  2 => '30 days',
+  3 => '6 months',
+  _ => '12 months',
+};
 
 String formatDayLabel(String dayKey, {DateTime? now}) {
   final DateTime d;
@@ -28,7 +61,7 @@ String formatDayLabel(String dayKey, {DateTime? now}) {
   final diff = _daysBeforeIstToday(d, now);
   if (diff == 0) return 'Today';
   if (diff == 1) return 'Yesterday';
-  return _shortDayFmt.format(d);
+  return _weekdayFmt.format(d);
 }
 
 /// A clock time on the IST wall clock in the chosen 12 h or 24 h format.
