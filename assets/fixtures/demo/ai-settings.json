@@ -1,0 +1,22 @@
+{
+  "enabled": false,
+  "configured": false,
+  "briefs": true,
+  "service": null,
+  "baseUrl": null,
+  "host": null,
+  "model": null,
+  "keyHint": null,
+  "keyReadable": true,
+  "headerNames": [],
+  "testedAt": null,
+  "chatgpt": { "signedIn": false, "email": null, "needsSignIn": false },
+  "services": [
+    { "id": "bifrost", "name": "Bifrost", "baseUrl": "", "needsKey": true },
+    { "id": "commandcode", "name": "Command Code", "baseUrl": "https://ai.example.com/v1", "needsKey": true },
+    { "id": "openrouter", "name": "OpenRouter", "baseUrl": "https://openrouter.ai/api/v1", "needsKey": true },
+    { "id": "openai", "name": "OpenAI", "baseUrl": "https://api.openai.com/v1", "needsKey": true },
+    { "id": "ollama", "name": "Ollama", "baseUrl": "", "needsKey": false },
+    { "id": "custom", "name": "Custom", "baseUrl": "", "needsKey": true }
+  ]
+}

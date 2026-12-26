@@ -152,8 +152,15 @@ class ApiService extends GetxService {
   /// A write the server accepted (any non-GET with a 2xx reply) ends the read
   /// epoch here, the one place every write passes, so a read that started
   /// before it never answers a read that starts after it.
-  Future<Response<dynamic>> send(ApiRequest request) async {
-    final response = await _dispatch(request);
+  ///
+  /// A [secret] request carries a key or a sign-in code, so the HTTP log never
+  /// receives it. [receiveLimit] replaces the usual wait for a reply.
+  Future<Response<dynamic>> send(
+    ApiRequest request, {
+    bool secret = false,
+    Duration? receiveLimit,
+  }) async {
+    final response = await _dispatch(request, secret, receiveLimit);
     final status = response.statusCode;
     if (request.method != 'GET' &&
         status != null &&
@@ -172,7 +179,11 @@ class ApiService extends GetxService {
   /// its place. The server answers a read well within a second.
   static const Duration _readLimit = Duration(seconds: 10);
 
-  Future<Response<dynamic>> _dispatch(ApiRequest request) async {
+  Future<Response<dynamic>> _dispatch(
+    ApiRequest request,
+    bool secret,
+    Duration? receiveLimit,
+  ) async {
     if (demo) {
       AppLogger.instance.log('demo: ${request.method} ${request.uri.path}');
       return Response<dynamic>(
@@ -203,9 +214,12 @@ class ApiService extends GetxService {
           responseType: ResponseType.plain,
           validateStatus: (_) => true,
           sendTimeout: bulk ? const Duration(minutes: 10) : null,
-          receiveTimeout: bulk
-              ? const Duration(minutes: 2)
-              : (request.method == 'GET' ? _readLimit : null),
+          receiveTimeout:
+              receiveLimit ??
+              (bulk
+                  ? const Duration(minutes: 2)
+                  : (request.method == 'GET' ? _readLimit : null)),
+          extra: secret ? const {secretRequestExtra: true} : null,
         ),
       );
       if (response.statusCode == 401) server.expire(token);
