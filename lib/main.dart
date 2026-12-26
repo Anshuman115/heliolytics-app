@@ -9,7 +9,10 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:http_cache_hive_store/http_cache_hive_store.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'package:heliolytics/data/services/ai/briefs_service.dart';
+import 'package:heliolytics/data/services/ai/journal_service.dart';
 import 'package:heliolytics/data/services/storage/check_in_pending_storage.dart';
+import 'package:heliolytics/data/services/storage/journal_draft_storage.dart';
 import 'package:heliolytics/data/services/storage/number_style_storage.dart';
 import 'package:heliolytics/data/services/storage/battery_reminder_storage.dart';
 import 'package:heliolytics/data/services/storage/settings_store.dart';
@@ -331,6 +334,8 @@ Future<void> main([List<String> args = const <String>[]]) async {
   Get.put(WeekSummaryService(server), permanent: true);
   Get.put(NotesService(server), permanent: true);
   Get.put(CheckInsService(server), permanent: true);
+  Get.put(BriefsService(server), permanent: true);
+  Get.put(JournalService(server), permanent: true);
   Get.put(RecoveryTimeService(server), permanent: true);
   Get.put(
     RecoveryTimeSummaryService(
@@ -453,6 +458,7 @@ Future<void> main([List<String> args = const <String>[]]) async {
   unawaited(appUpdates.clear());
   unawaited(shown.then((_) => releases.checkIfDue()));
   Get.put(CheckInPendingStorage(settings), permanent: true);
+  Get.put(JournalDraftStorage(settings), permanent: true);
   Get.put(RouteLocationStorage(settings), permanent: true);
   Get.put(ThemeService(settings), permanent: true);
   Get.put(NumberStyleStorage(settings), permanent: true);
