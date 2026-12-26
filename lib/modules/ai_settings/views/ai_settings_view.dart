@@ -14,6 +14,7 @@ import 'package:heliolytics/modules/ai_settings/views/ai_form.dart';
 import 'package:heliolytics/modules/ai_settings/views/ai_set_up.dart';
 import 'package:heliolytics/modules/ai_settings/views/ai_parts.dart';
 import 'package:heliolytics/modules/ai_settings/views/ai_settings_copy.dart';
+import 'package:heliolytics/modules/ai_settings/views/chatgpt_card.dart';
 
 /// You > AI: the service that answers questions about the owner's data.
 class AiSettingsView extends StatefulWidget {
@@ -43,9 +44,24 @@ class _AiSettingsViewState extends State<AiSettingsView> {
     super.dispose();
   }
 
+  bool _welcoming = false;
+
+  /// Tells the owner once that the ChatGPT plan is in use, also when the page
+  /// was left or the app was stopped while the sign-in ended.
+  void _welcomeOnce() {
+    if (_welcoming || !controller.owesWelcome) return;
+    _welcoming = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(controller.markWelcomed());
+      unawaited(ChatGptCard.welcome(context));
+    });
+  }
+
   @override
-  Widget build(BuildContext context) => Obx(
-    () => TdDiscardScope(
+  Widget build(BuildContext context) => Obx(() {
+    _welcomeOnce();
+    return TdDiscardScope(
       dirty: controller.dirty,
       child: TdScreen(
         child: Column(
@@ -62,8 +78,8 @@ class _AiSettingsViewState extends State<AiSettingsView> {
           ],
         ),
       ),
-    ),
-  );
+    );
+  });
 
   List<Widget> _content() {
     final state = controller.state;

@@ -21,74 +21,101 @@ class ChatGptCard extends StatelessWidget {
 
   final AiSettingsController controller;
 
-  Future<void> _signIn(BuildContext context) async {
-    final signedIn = await controller.signIn();
-    if (!signedIn || controller.welcomed || !context.mounted) return;
-    unawaited(controller.markWelcomed());
-    await AiDialog.open<void>(
-      context,
-      AiDialog(
-        leading: const _Logo(),
-        title: AiSettingsCopy.welcomeTitle,
-        body: AiSettingsCopy.welcomeBody,
-        actions: [
-          TdButton(
-            label: AiSettingsCopy.gotIt,
-            onPressed: () => Navigator.of(context, rootNavigator: true).pop(),
-          ),
-        ],
-      ),
-    );
-  }
+  /// Says once, after the first sign-in, who pays for what is asked here.
+  static Future<void> welcome(BuildContext context) => AiDialog.open<void>(
+    context,
+    AiDialog(
+      leading: const _Logo(),
+      title: AiSettingsCopy.welcomeTitle,
+      body: AiSettingsCopy.welcomeBody,
+      actions: [
+        TdButton(
+          label: AiSettingsCopy.gotIt,
+          onPressed: () => Navigator.of(context, rootNavigator: true).pop(),
+        ),
+      ],
+    ),
+  );
 
   @override
-  Widget build(BuildContext context) => Obx(() {
-    final step = controller.signInStep.value;
-    if (step == ChatGptStep.waiting) {
-      return AiCard(
-        children: [
-          const AiText.title(AiSettingsCopy.waiting),
-          const AiText.body(AiSettingsCopy.waitingBody),
-          TdButton(
-            label: AiSettingsCopy.cancel,
-            kind: ButtonKind.secondary,
-            onPressed: controller.cancelSignIn,
-          ),
-        ],
-      );
-    }
-    if (controller.chatGptReady) return _account();
-    final again = controller.settings?.chatgpt.needsSignIn ?? false;
+  Widget build(BuildContext context) => Obx(
+    () => switch (controller.signInStep.value) {
+      ChatGptStep.idle when controller.chatGptReady => _account(),
+      ChatGptStep.idle => _signedOut(),
+      final step => _running(step),
+    },
+  );
+
+  Widget _running(ChatGptStep step) => AiCard(
+    children: [
+      AiText.title(switch (step) {
+        ChatGptStep.starting => AiSettingsCopy.opening,
+        ChatGptStep.finishing => AiSettingsCopy.finishing,
+        _ => AiSettingsCopy.waiting,
+      }),
+      if (step == ChatGptStep.waiting)
+        const AiText.body(AiSettingsCopy.waitingBody),
+      // The answer is on its way to the server, so there is nothing to stop.
+      if (step != ChatGptStep.finishing)
+        TdButton(
+          label: AiSettingsCopy.cancel,
+          kind: ButtonKind.secondary,
+          onPressed: controller.cancelSignIn,
+        ),
+    ],
+  );
+
+  Widget _signedOut() {
+    final account = controller.settings?.chatgpt;
+    final again = account?.needsSignIn ?? false;
     final failure = controller.signInFailure.value;
     return AiCard(
       children: [
         AiText.title(
           again ? AiSettingsCopy.needsSignIn : AiSettingsCopy.planTitle,
         ),
+        if (account?.email case final email? when again)
+          AiText.body('${AiSettingsCopy.lastSignedInAs} $email'),
         AiText.body(
           again ? AiSettingsCopy.needsSignInBody : AiSettingsCopy.planBody,
         ),
         if (failure != null)
           SetupFieldError(
-            AiSettingsCopy.signInFailure(failure, offline: controller.offline),
+            AiSettingsCopy.signInFailure(
+              failure,
+              offline: controller.offline,
+              renewing: again,
+            ),
           ),
         ChatGptButton(
-          label: switch (step) {
-            ChatGptStep.starting => AiSettingsCopy.opening,
-            ChatGptStep.finishing => AiSettingsCopy.finishing,
-            _ => AiSettingsCopy.continueWithChatGpt,
-          },
-          onPressed: step == ChatGptStep.idle && controller.work.value == null
-              ? () => unawaited(_signIn(context))
+          label: AiSettingsCopy.continueWithChatGpt,
+          onPressed: controller.work.value == null
+              ? () => unawaited(controller.signIn())
               : null,
         ),
+        if (again) ..._signOut(),
       ],
     );
-  });
+  }
+
+  /// The way out of an account, and to another one.
+  List<Widget> _signOut() {
+    final leaving = controller.work.value == AiWork.signingOut;
+    return [
+      TdButton(
+        label: leaving ? AiSettingsCopy.signingOut : AiSettingsCopy.signOut,
+        icon: leaving ? TdIcons.loader : null,
+        kind: ButtonKind.secondary,
+        onPressed: controller.work.value == null
+            ? () => unawaited(controller.signOut())
+            : null,
+      ),
+      const AiText.body(AiSettingsCopy.signOutNote),
+    ];
+  }
 
   Widget _account() {
     final email = controller.settings?.chatgpt.email;
-    final leaving = controller.work.value == AiWork.signingOut;
     return AiCard(
       children: [
         Row(
@@ -111,15 +138,7 @@ class ChatGptCard extends StatelessWidget {
           ],
         ),
         const AiText.body(AiSettingsCopy.planBody),
-        TdButton(
-          label: leaving ? AiSettingsCopy.signingOut : AiSettingsCopy.signOut,
-          icon: leaving ? TdIcons.loader : null,
-          kind: ButtonKind.secondary,
-          onPressed: controller.work.value == null
-              ? () => unawaited(controller.signOut())
-              : null,
-        ),
-        const AiText.body(AiSettingsCopy.signOutNote),
+        ..._signOut(),
       ],
     );
   }

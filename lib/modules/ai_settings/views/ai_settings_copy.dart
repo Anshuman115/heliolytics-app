@@ -131,7 +131,7 @@ abstract final class AiSettingsCopy {
       'The key is erased from your server and AI turns off. Your chats stay.';
   static const String removePlanBody =
       'Your ChatGPT sign-in is erased from your server and AI turns off. Your '
-      'chats stay.';
+      'chats stay. You can also disconnect Heliolytics in ChatGPT settings.';
   static const String keep = 'Keep';
 
   // ChatGPT.
@@ -143,15 +143,17 @@ abstract final class AiSettingsCopy {
   static const String opening = 'Opening the browser';
   static const String waiting = 'Finish signing in in your browser';
   static const String waitingBody =
-      'Then come back here. The page waits for up to 10 minutes.';
+      'Then come back here, even if the browser page keeps loading. If you '
+      'closed it, cancel and start again. The page waits for 10 minutes.';
   static const String finishing = 'Signing in';
   static const String signedInAs = 'Signed in as';
+  static const String lastSignedInAs = 'Last signed in as';
   static const String signedIn = 'Signed in to ChatGPT';
   static const String signOut = 'Sign out';
   static const String signingOut = 'Signing out';
   static const String signOutNote =
-      'To end access on their side too, disconnect Heliolytics in ChatGPT '
-      'settings.';
+      'To use another account, sign out first. To end access on their side '
+      'too, disconnect Heliolytics in ChatGPT settings.';
   static const String needsSignIn = 'ChatGPT needs you to sign in again';
   static const String needsSignInBody =
       'AI cannot answer until you do. Your settings are kept.';
@@ -163,17 +165,34 @@ abstract final class AiSettingsCopy {
       'ChatGPT settings.';
   static const String gotIt = 'Got it';
 
-  static String signInFailure(Object error, {bool offline = false}) {
+  /// [renewing] is true while an earlier account is still kept: only that one
+  /// can sign in again.
+  static String signInFailure(
+    Object error, {
+    bool offline = false,
+    bool renewing = false,
+  }) {
     if (error is ChatGptSignInException) {
       return switch (error.problem) {
+        ChatGptProblem.notSignedIn when renewing =>
+          'Not signed in. Use the same account, or sign out first.',
         ChatGptProblem.notSignedIn => 'Not signed in. You can try again.',
+        ChatGptProblem.unconfirmed =>
+          'Your server did not confirm the sign-in. Try again.',
+        ChatGptProblem.interrupted =>
+          'Android stopped the app before the sign-in was done. Try again.',
         ChatGptProblem.timedOut =>
           'The browser did not come back in 10 minutes. Try again.',
         ChatGptProblem.noBrowser => 'No browser could be opened on this phone.',
       };
     }
     if (error is ApiException &&
-        (error.code == 'ai_unreachable' || error.code == 'ai_failed')) {
+        const {
+          'ai_unreachable',
+          'ai_failed',
+          'ai_timeout',
+          'ai_rate_limited',
+        }.contains(error.code)) {
       return 'ChatGPT did not finish the sign-in. Try again.';
     }
     return failure(error, offline: offline);
@@ -212,13 +231,20 @@ abstract final class AiSettingsCopy {
     _ => null,
   };
 
-  static const String planLimited =
-      'ChatGPT is limiting requests on your plan right now.';
+  static const String planLimited = 'You reached a usage limit in ChatGPT.';
 
-  static String checkProblem(AiChecks checks, {required bool onPlan}) {
-    if (onPlan && checks.code == 'ai_rate_limited') return planLimited;
-    return problem(checks.code) ?? 'The service did not pass the test.';
-  }
+  static const String planUnreachable =
+      'Your server could not reach ChatGPT. Try again in a moment.';
+
+  static String checkProblem(AiChecks checks, {required bool onPlan}) =>
+      (onPlan ? _planProblem(checks.code) : problem(checks.code)) ??
+      'The service did not pass the test.';
+
+  static String? _planProblem(String? code) => switch (code) {
+    'ai_rate_limited' => planLimited,
+    'ai_unreachable' => planUnreachable,
+    _ => problem(code),
+  };
 
   static String failure(
     Object error, {
@@ -226,8 +252,7 @@ abstract final class AiSettingsCopy {
     bool onPlan = false,
   }) {
     if (error is ApiException) {
-      if (onPlan && error.code == 'ai_rate_limited') return planLimited;
-      final known = problem(error.code);
+      final known = onPlan ? _planProblem(error.code) : problem(error.code);
       if (known != null) return known;
     }
     if (offline) return 'This phone is offline. Try again when it is back.';

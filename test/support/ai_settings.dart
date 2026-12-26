@@ -73,8 +73,8 @@ AiSettings aiChatGpt({
   model: 'gpt-5.5',
   keyHint: null,
   chatgpt: AiChatGpt(
-    signedIn: signedIn,
-    email: signedIn ? 'me@example.com' : null,
+    signedIn: signedIn && !needsSignIn,
+    email: signedIn || needsSignIn ? 'me@example.com' : null,
     needsSignIn: needsSignIn,
   ),
 );

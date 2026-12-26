@@ -60,6 +60,7 @@ class AiPage {
           : settings.value = first,
     );
     when(() => chatGpt.step).thenReturn(step);
+    when(() => chatGpt.takeInterrupted()).thenAnswer((_) => interrupted);
     when(() => chatGpt.welcomed).thenAnswer((_) => welcomed);
     when(() => chatGpt.markWelcomed()).thenAnswer((_) async {
       welcomed = true;
@@ -75,7 +76,8 @@ class AiPage {
   final connectivity = ConnectivityState();
   final settings = Rxn<AiSettings>();
   final step = ChatGptStep.idle.obs;
-  bool welcomed = false;
+  bool interrupted = false;
+  bool welcomed = true;
 
   late final AiSettingsController controller;
 
@@ -290,8 +292,26 @@ final Map<String, AiPageCase> aiPageCases = {
       await page.controller.signIn();
     },
   ),
+  'chatgpt-opening': (
+    () => AiPage(aiUnset)..step.value = ChatGptStep.starting,
+    (tester, page) async => page.controller.pickService(chatGptServiceId),
+  ),
+  'chatgpt-finishing': (
+    () => AiPage(aiUnset)..step.value = ChatGptStep.finishing,
+    (tester, page) async => page.controller.pickService(chatGptServiceId),
+  ),
+  'chatgpt-waiting-over-saved': (
+    () => AiPage(aiConfigured()),
+    (tester, page) async {
+      page.controller
+        ..change()
+        ..pickService(chatGptServiceId);
+      page.step.value = ChatGptStep.waiting;
+    },
+  ),
+  'chatgpt-interrupted': (() => AiPage(aiUnset)..interrupted = true, null),
   'chatgpt-first-sign-in': (
-    () => AiPage(aiUnset),
+    () => AiPage(aiUnset)..welcomed = false,
     (tester, page) async {
       page.controller.pickService(chatGptServiceId);
       await tester.pump();

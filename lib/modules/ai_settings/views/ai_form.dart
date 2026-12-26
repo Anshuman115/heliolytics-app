@@ -112,7 +112,8 @@ class AiForm extends StatelessWidget {
           onPressed: saving ? null : _save,
         ),
         const AiText.body(AiSettingsCopy.testNote),
-        if (controller.changing.value)
+        // A running sign-in has its own Cancel.
+        if (controller.changing.value && !controller.signingIn)
           TdButton(
             label: AiSettingsCopy.cancel,
             kind: ButtonKind.secondary,

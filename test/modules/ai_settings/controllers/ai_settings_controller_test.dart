@@ -250,6 +250,34 @@ void main() {
     expect(server.bodies, isEmpty);
   });
 
+  test('a sign-in ChatGPT refuses brings the button back', () async {
+    final ended = {
+      'error': {'code': 'ai_sign_in_needed', 'message': 'x'},
+    };
+    final (page, server) = await _open(aiChatGpt());
+    page.change();
+    server.reply(422, ended);
+    await page.loadModels();
+    expect(page.chatGptReady, isFalse);
+    expect(page.settings?.chatgpt.email, 'me@example.com');
+    expect(page.model.value, 'gpt-5.5');
+
+    final (saved, server2) = await _open(aiChatGpt());
+    server2.reply(200, {
+      'checks': const AiChecks(
+        connected: false,
+        model: false,
+        streams: false,
+        tools: false,
+        millis: 1,
+        code: 'ai_sign_in_needed',
+      ).toJson(),
+    });
+    await saved.test();
+    expect(saved.settings?.needsAttention, isTrue);
+    expect(saved.checks.value?.code, 'ai_sign_in_needed');
+  });
+
   test('remove goes back to an empty form', () async {
     final (page, server) = await _open(aiConfigured());
     server.reply(204);

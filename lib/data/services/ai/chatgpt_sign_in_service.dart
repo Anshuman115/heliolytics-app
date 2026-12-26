@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'package:heliolytics/data/models/ai_settings.dart';
 import 'package:heliolytics/data/services/ai/ai_settings_service.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/storage/settings_store.dart';
@@ -19,7 +20,17 @@ enum ChatGptStep {
   finishing,
 }
 
-enum ChatGptProblem { notSignedIn, timedOut, noBrowser }
+enum ChatGptProblem {
+  notSignedIn,
+  timedOut,
+  noBrowser,
+
+  /// The server did not say how the sign-in ended.
+  unconfirmed,
+
+  /// The app was stopped while the browser was open.
+  interrupted,
+}
 
 /// Why a sign-in ended without an account. It holds no part of the answer.
 class ChatGptSignInException implements Exception {
@@ -57,6 +68,10 @@ class ChatGptSignInService extends GetxService {
 
   static const String welcomedKey = 'ai_chatgpt_welcomed';
 
+  /// Set while a sign-in runs. One found without a running sign-in was cut off
+  /// when Android stopped the app.
+  static const String runningKey = 'ai_chatgpt_signing_in';
+
   final AiSettingsService _ai;
   final SettingsStore _settings;
   final Future<bool> Function(Uri url) _openBrowser;
@@ -76,6 +91,15 @@ class ChatGptSignInService extends GetxService {
 
   Future<void> markWelcomed() => _settings.set(welcomedKey, true);
 
+  /// Whether an earlier run of the app stopped during a sign-in. True once.
+  bool takeInterrupted() {
+    if (_attempt != null || !(_settings.getBool(runningKey) ?? false)) {
+      return false;
+    }
+    unawaited(_settings.remove(runningKey));
+    return true;
+  }
+
   static Future<bool> _openSystemBrowser(Uri url) =>
       launchUrl(url, mode: LaunchMode.externalApplication);
 
@@ -88,8 +112,15 @@ class ChatGptSignInService extends GetxService {
     step.value = ChatGptStep.starting;
     try {
       final port = await attempt.bind(this.port);
+      if (attempt.isOver) return false;
       final start = await _ai.startChatGpt(port);
       if (attempt.isOver) return false;
+      await _settings.set(runningKey, true);
+      if (attempt.isOver) {
+        // Cancelled during the write, so the mark came after its removal.
+        if (_attempt == null) await _settings.remove(runningKey);
+        return false;
+      }
       attempt.listen(start.redirectPath);
       step.value = ChatGptStep.waiting;
       if (!await _open(Uri.parse(start.authorizeUrl))) {
@@ -104,20 +135,29 @@ class ChatGptSignInService extends GetxService {
       step.value = ChatGptStep.finishing;
       await _finish(start.attemptId, query);
       return true;
+    } catch (_) {
+      // What fails after a cancel is no news to the owner.
+      if (attempt.cancelled) return false;
+      rethrow;
     } finally {
       attempt.end();
-      if (identical(_attempt, attempt)) {
-        _attempt = null;
-        step.value = ChatGptStep.idle;
-      }
+      if (identical(_attempt, attempt)) _rest();
     }
+  }
+
+  void _rest() {
+    _attempt = null;
+    step.value = ChatGptStep.idle;
+    unawaited(_settings.remove(runningKey));
   }
 
   /// Stops waiting for the browser. An answer already on its way to the
   /// server is left to finish.
   void cancel() {
-    if (step.value == ChatGptStep.finishing) return;
-    _attempt?.end();
+    final attempt = _attempt;
+    if (attempt == null || step.value == ChatGptStep.finishing) return;
+    attempt.end();
+    _rest();
   }
 
   Future<bool> _open(Uri url) async {
@@ -132,15 +172,28 @@ class ChatGptSignInService extends GetxService {
     try {
       await _ai.finishChatGpt(attemptId, query);
     } on ApiException catch (error) {
-      if (error.code != 'ai_sign_in_needed') rethrow;
-      throw const ChatGptSignInException(ChatGptProblem.notSignedIn);
-    } on DioException {
-      // The answer works once and may have arrived, so the server is asked
-      // for the result instead of sending it again.
-      final chatgpt = (await _ai.refreshSettings()).chatgpt;
-      if (!chatgpt.signedIn || chatgpt.needsSignIn) {
+      final code = error.code ?? '';
+      if (code == 'ai_sign_in_needed') {
         throw const ChatGptSignInException(ChatGptProblem.notSignedIn);
       }
+      if (code.startsWith('ai_')) rethrow;
+      await _confirm();
+    } on DioException {
+      await _confirm();
+    }
+  }
+
+  /// Asks the server how the sign-in ended after its reply was lost. The
+  /// answer works once and may have arrived, so it is never sent again.
+  Future<void> _confirm() async {
+    final AiChatGpt account;
+    try {
+      account = (await _ai.refreshSettings()).chatgpt;
+    } catch (_) {
+      throw const ChatGptSignInException(ChatGptProblem.unconfirmed);
+    }
+    if (!account.signedIn || account.needsSignIn) {
+      throw const ChatGptSignInException(ChatGptProblem.notSignedIn);
     }
   }
 
@@ -159,6 +212,9 @@ class _Attempt {
 
   /// The raw query of the browser's return; null when the attempt was ended.
   Future<String?> get query => _query.future;
+
+  /// The attempt was ended before the browser answered.
+  bool cancelled = false;
 
   bool get isOver => _query.isCompleted;
 
@@ -200,7 +256,10 @@ class _Attempt {
   });
 
   void end() {
-    if (!isOver) _query.complete(null);
+    if (!isOver) {
+      cancelled = true;
+      _query.complete(null);
+    }
     unawaited(_server?.close());
     _server = null;
   }

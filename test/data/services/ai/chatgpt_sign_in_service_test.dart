@@ -198,6 +198,47 @@ void main() {
     verifyNever(() => run.ai.finishChatGpt(any(), any()));
   });
 
+  test('cancel before the browser opened stops it from opening', () async {
+    final run = _Run();
+    final start = Completer<AiChatGptStart>();
+    when(() => run.ai.startChatGpt(any())).thenAnswer((_) => start.future);
+    final done = run.service.signIn();
+    await pumpEventQueue();
+    run.service.cancel();
+    expect(run.service.step.value, ChatGptStep.idle);
+
+    start.completeError(StateError('late'));
+
+    expect(await done, isFalse);
+    expect(run.opened.isCompleted, isFalse);
+    expect(run.service.takeInterrupted(), isFalse);
+  });
+
+  test('a sign-in the app did not survive is told once', () async {
+    final run = _Run();
+    final done = run.service.signIn();
+    await run.opened.future;
+    expect(run.service.takeInterrupted(), isFalse, reason: 'it still runs');
+
+    // The app starts again and finds what the stopped one left.
+    final next = ChatGptSignInService(ai: run.ai, settings: testSettings);
+    expect(next.takeInterrupted(), isTrue);
+    expect(next.takeInterrupted(), isFalse);
+
+    run.service.cancel();
+    await done;
+  });
+
+  test('a sign-in that ended leaves nothing to tell', () async {
+    final run = _Run();
+    final done = run.service.signIn();
+    await run.opened.future;
+    await _ask(run.port, '$_path?$_query');
+    await done;
+    await pumpEventQueue();
+    expect(run.service.takeInterrupted(), isFalse);
+  });
+
   test('a new attempt ends the one before it', () async {
     final run = _Run();
     final first = run.service.signIn();
@@ -247,6 +288,47 @@ void main() {
           : expectLater(done, _fails(ChatGptProblem.notSignedIn)));
       verify(() => run.ai.finishChatGpt(any(), any())).called(1);
     }
+  });
+
+  test('a failure on the way back counts as a lost reply', () async {
+    final run = _Run();
+    when(() => run.ai.finishChatGpt(any(), any())).thenThrow(
+      const ApiException(type: ApiFailureType.serverError, path: '/'),
+    );
+    when(() => run.ai.refreshSettings()).thenAnswer((_) async => aiChatGpt());
+    final done = run.service.signIn();
+    await run.opened.future;
+    await _ask(run.port, '$_path?$_query');
+    expect(await done, isTrue);
+
+    when(() => run.ai.refreshSettings()).thenThrow(StateError('offline'));
+    run.opened = Completer();
+    final failed = expectLater(
+      run.service.signIn(),
+      _fails(ChatGptProblem.unconfirmed),
+    );
+    await run.opened.future;
+    await _ask(run.port, '$_path?$_query');
+    await failed;
+  });
+
+  test('an OpenAI failure is not a lost reply', () async {
+    final run = _Run();
+    when(() => run.ai.finishChatGpt(any(), any())).thenThrow(
+      const ApiException(
+        type: ApiFailureType.clientError,
+        path: '/',
+        code: 'ai_unreachable',
+      ),
+    );
+    final done = expectLater(
+      run.service.signIn(),
+      throwsA(isA<ApiException>()),
+    );
+    await run.opened.future;
+    await _ask(run.port, '$_path?$_query');
+    await done;
+    verifyNever(() => run.ai.refreshSettings());
   });
 
   test('neither the sign-in page nor the answer is logged', () async {

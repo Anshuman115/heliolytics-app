@@ -148,11 +148,22 @@ class AiSettingsService extends ApiService {
       method: 'POST',
       body: {'attemptId': attemptId, 'query': query},
       secret: true,
+      limit: testLimit,
     );
     final email = parseModel(path, () => data['email'] as String?);
     _keepChatGpt(AiChatGpt(signedIn: true, email: email, needsSignIn: false));
     return email;
   }
+
+  /// Notes that ChatGPT refused the stored sign-in. The settings the server
+  /// sends may still call it good.
+  void endChatGpt() => _keepChatGpt(
+    AiChatGpt(
+      signedIn: false,
+      email: settings.value?.chatgpt.email,
+      needsSignIn: true,
+    ),
+  );
 
   Future<void> signOutChatGpt() async {
     await _delete(chatGptPath);

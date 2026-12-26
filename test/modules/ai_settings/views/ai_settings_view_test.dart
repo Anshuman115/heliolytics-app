@@ -8,6 +8,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/data/models/ai_settings.dart';
+import 'package:heliolytics/data/services/ai/chatgpt_sign_in_service.dart';
 import 'package:heliolytics/modules/ai_settings/views/ai_parts.dart';
 import 'package:heliolytics/modules/ai_settings/views/ai_settings_copy.dart';
 import 'package:heliolytics/modules/ai_settings/views/chatgpt_card.dart';
@@ -249,16 +250,40 @@ void main() {
     expect(find.text('me@example.com'), findsOneWidget);
     expect(find.text('Using ChatGPT plan'), findsOneWidget);
 
+    // Opened again, the page says nothing more.
+    final page = AiPage(aiChatGpt());
     resetGetx();
-    final again = AiPage(aiUnset)..welcomed = true;
     await tester.pumpWidget(const SizedBox());
-    await again.pump(tester);
-    again.controller.pickService(chatGptServiceId);
-    await tester.pump();
-    await _tap(tester, find.byType(ChatGptButton));
+    await page.pump(tester);
     await tester.pumpAndSettle();
     expect(find.text(AiSettingsCopy.welcomeTitle), findsNothing);
+  });
+
+  testWidgets('the plan is explained on return when the page was left', (
+    tester,
+  ) async {
+    final page = AiPage(aiUnset.withChatGpt(aiChatGpt().chatgpt))
+      ..welcomed = false;
+    await page.pump(tester);
+    await tester.pumpAndSettle();
+
+    expect(find.text(AiSettingsCopy.welcomeTitle), findsOneWidget);
+    expect(page.welcomed, isTrue);
+    await tester.tap(_button('Got it'));
+    await tester.pumpAndSettle();
+    // The set-up goes on where it was left.
     expect(find.text('me@example.com'), findsOneWidget);
+    expect(find.text('Using ChatGPT plan'), findsOneWidget);
+  });
+
+  testWidgets('a renewed sign-in on the saved page explains the plan too', (
+    tester,
+  ) async {
+    final page = AiPage(aiChatGpt(needsSignIn: true))..welcomed = false;
+    await page.pump(tester);
+    await _tap(tester, find.byType(ChatGptButton));
+    await tester.pumpAndSettle();
+    expect(find.text(AiSettingsCopy.welcomeTitle), findsOneWidget);
   });
 
   testWidgets('a denied sign-in offers the button again', (tester) async {
@@ -270,6 +295,66 @@ void main() {
     );
     expect(_button('Test and save'), findsOneWidget);
     expect(tester.widget<TdButton>(_button('Test and save')).disabled, isTrue);
+  });
+
+  testWidgets('a running sign-in shows one Cancel, then the form has its own', (
+    tester,
+  ) async {
+    final page = await _show(tester, 'chatgpt-waiting-over-saved');
+    clearInteractions(page.chatGpt);
+    when(page.chatGpt.cancel).thenAnswer((_) {
+      page.step.value = ChatGptStep.idle;
+    });
+    expect(_button('Cancel'), findsOneWidget);
+    await _tap(tester, _button('Cancel'));
+    verify(page.chatGpt.cancel).called(1);
+    expect(find.byType(ChatGptButton), findsOneWidget);
+    expect(page.controller.changing.value, isTrue);
+
+    expect(_button('Cancel'), findsOneWidget);
+    await _tap(tester, _button('Cancel'));
+    expect(page.controller.changing.value, isFalse);
+    expect(_button('Test again'), findsOneWidget);
+  });
+
+  testWidgets('an answer on its way to the server cannot be cancelled', (
+    tester,
+  ) async {
+    await _show(tester, 'chatgpt-finishing');
+    expect(find.text('Signing in'), findsOneWidget);
+    expect(_button('Cancel'), findsNothing);
+    expect(find.byType(ChatGptButton), findsNothing);
+  });
+
+  testWidgets('a sign-in Android cut off is offered again', (tester) async {
+    for (final saved in [aiUnset, aiConfigured(), aiChatGpt(signedIn: false)]) {
+      final page = AiPage(saved)..interrupted = true;
+      await page.pump(tester);
+      await tester.pump();
+      expect(
+        find.text(
+          'Android stopped the app before the sign-in was done. Try again.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester.widget<ChatGptButton>(find.byType(ChatGptButton)).onPressed,
+        isNotNull,
+      );
+      resetGetx();
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('a cut-off sign-in that worked just shows the account', (
+    tester,
+  ) async {
+    final page = AiPage(aiUnset.withChatGpt(aiChatGpt().chatgpt))
+      ..interrupted = true;
+    await page.pump(tester);
+    await tester.pump();
+    expect(find.text('me@example.com'), findsOneWidget);
+    expect(find.textContaining('Android stopped'), findsNothing);
   });
 
   testWidgets('the wait for the browser can be cancelled', (tester) async {
@@ -302,10 +387,29 @@ void main() {
   testWidgets('a sign-in that stopped working asks for a new one', (
     tester,
   ) async {
-    await _show(tester, 'chatgpt-needs-sign-in');
+    final page = await _show(tester, 'chatgpt-needs-sign-in');
     expect(find.text(AiSettingsCopy.needsSignIn), findsOneWidget);
+    expect(find.text('Last signed in as me@example.com'), findsOneWidget);
     expect(find.byType(ChatGptButton), findsOneWidget);
     expect(tester.widget<TdButton>(_button('Test again')).disabled, isTrue);
+
+    // Another account is refused until this one is signed out.
+    when(
+      page.chatGpt.signIn,
+    ).thenThrow(const ChatGptSignInException(ChatGptProblem.notSignedIn));
+    await _tap(tester, find.byType(ChatGptButton));
+    expect(
+      find.text('Not signed in. Use the same account, or sign out first.'),
+      findsOneWidget,
+    );
+    expect(find.text(AiSettingsCopy.signOutNote), findsOneWidget);
+    when(page.ai.signOutChatGpt).thenAnswer((_) async {
+      page.settings.value = page.settings.value!.withChatGpt(aiSignedOut);
+    });
+    await _tap(tester, _button('Sign out'));
+    expect(find.text(AiSettingsCopy.planTitle), findsOneWidget);
+    expect(find.textContaining('Not signed in'), findsNothing);
+    expect(_button('Sign out'), findsNothing);
   });
 
   testWidgets('Back asks before typed values are lost', (tester) async {

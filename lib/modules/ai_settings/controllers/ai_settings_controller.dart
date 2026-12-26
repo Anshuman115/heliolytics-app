@@ -236,7 +236,15 @@ class AiSettingsController extends GetxController {
 
   Rx<ChatGptStep> get signInStep => _chatGpt.step;
 
-  bool get welcomed => _chatGpt.welcomed;
+  bool get signingIn => signInStep.value != ChatGptStep.idle;
+
+  /// The owner has not been told yet that this ChatGPT account pays for what
+  /// is asked here.
+  bool get owesWelcome =>
+      chatGptReady &&
+      !signingIn &&
+      (picksChatGpt || (settings?.usesChatGpt ?? false)) &&
+      !_chatGpt.welcomed;
 
   Worker? _firstRead;
 
@@ -256,12 +264,24 @@ class AiSettingsController extends GetxController {
     try {
       await _ai.refreshSettings();
       if (isClosed) return;
-      if (!dirty && work.value == null) _startForm();
+      if (!dirty && work.value == null && !signingIn) _startForm();
+      if (_chatGpt.takeInterrupted() && !chatGptReady) _showInterrupted();
     } catch (error) {
       if (isClosed) return;
       _log('AI settings read failed', error);
       loadFailure.value = error;
     }
+  }
+
+  /// Goes back to where the owner was when Android stopped the app.
+  void _showInterrupted() {
+    if (!(settings?.usesChatGpt ?? false)) {
+      if (state == AiPageState.setUp) changing.value = true;
+      _fill(chatGptServiceId);
+    }
+    signInFailure.value = const ChatGptSignInException(
+      ChatGptProblem.interrupted,
+    );
   }
 
   /// Opens the form over the saved service.
@@ -346,6 +366,7 @@ class AiSettingsController extends GetxController {
     );
     if (result == null || isClosed) return;
     checks.value = result.checks;
+    _noteEnded(result.checks.code);
     if (!result.saved) return;
     changing.value = false;
     _startForm(keepChecks: true);
@@ -355,7 +376,9 @@ class AiSettingsController extends GetxController {
   Future<void> test() async {
     if (work.value != null) return;
     final found = await _run(AiWork.testing, _ai.test);
-    if (found != null && !isClosed) checks.value = found;
+    if (found == null || isClosed) return;
+    checks.value = found;
+    _noteEnded(found.code);
   }
 
   Future<void> setEnabled(bool value) => _switch(enabled: value);
@@ -373,6 +396,7 @@ class AiSettingsController extends GetxController {
   /// Erases the saved service and its key on the server.
   Future<void> remove() async {
     if (work.value != null) return;
+    _chatGpt.cancel();
     final removed = await _run(AiWork.removing, () async {
       await _ai.remove();
       return true;
@@ -387,6 +411,7 @@ class AiSettingsController extends GetxController {
     if (work.value != null) return false;
     signInFailure.value = null;
     failure.value = null;
+    checks.value = null;
     try {
       final done = await _chatGpt.signIn();
       if (done && !isClosed) _clearModels();
@@ -405,11 +430,14 @@ class AiSettingsController extends GetxController {
 
   Future<void> signOut() async {
     if (work.value != null) return;
+    _chatGpt.cancel();
     await _run(AiWork.signingOut, () async {
       await _ai.signOutChatGpt();
       return true;
     });
-    if (!isClosed) _clearModels();
+    if (isClosed) return;
+    _clearModels();
+    if (failure.value == null) signInFailure.value = null;
   }
 
   AiConnection get _connection {
@@ -443,15 +471,22 @@ class AiSettingsController extends GetxController {
       if (isClosed) return null;
       _log('AI ${kind.name} failed', error);
       failure.value = error;
+      if (error is ApiException) _noteEnded(error.code);
       return null;
     } finally {
       if (!isClosed) work.value = null;
     }
   }
 
+  /// A sign-in that ChatGPT no longer takes brings its button back.
+  void _noteEnded(String? code) {
+    if (code == 'ai_sign_in_needed') _ai.endChatGpt();
+  }
+
   void _startForm({bool keepChecks = false}) {
     final current = settings!;
-    final saved = current.service;
+    // An account without a saved service is a set-up that was left halfway.
+    final saved = current.service ?? (chatGptReady ? chatGptServiceId : null);
     final known = services.any((service) => service.id == saved);
     _fill(known ? saved! : services.first.id, keepChecks: keepChecks);
   }
