@@ -1,16 +1,22 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:math' as math;
+
 import 'package:dotted_border/dotted_border.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
+import 'package:heliolytics/core/theme/td_motion.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/chart_summary.dart';
 import 'package:heliolytics/core/widgets/td_big_number.dart';
+import 'package:heliolytics/core/widgets/dot_grid.dart';
 import 'package:heliolytics/core/widgets/components/td_card.dart';
 import 'package:heliolytics/core/widgets/components/td_dot.dart';
 import 'package:heliolytics/core/widgets/components/td_hand_note.dart';
+import 'package:heliolytics/core/widgets/components/td_legend.dart';
 import 'package:heliolytics/core/widgets/components/td_nav.dart';
 import 'package:heliolytics/core/widgets/components/td_pill.dart';
 import 'package:heliolytics/core/widgets/components/td_skeleton.dart';
@@ -18,6 +24,7 @@ import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/components/td_top_bar.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/core/widgets/td_screen.dart';
+import 'package:heliolytics/core/widgets/value_fade.dart';
 import 'package:heliolytics/modules/health_metrics/views/health_metrics_copy.dart';
 import 'package:heliolytics/modules/health_metrics/views/metric_links.dart';
 import 'package:heliolytics/modules/shell/controllers/shell_nav_controller.dart';
@@ -217,11 +224,14 @@ class MetricPeriodControl extends StatelessWidget {
   /// How many tiles the page can serve, from Day on; null draws all five.
   final int? count;
 
+  /// How long a chosen tile takes to fill.
+  static const Duration fillTime = Duration(milliseconds: 150);
+
   @override
   Widget build(BuildContext context) {
     final td = context.td;
     return Container(
-      height: TdSize.sp40,
+      constraints: const BoxConstraints(minHeight: TdSize.sp40),
       padding: const EdgeInsets.all(TdSize.sp4),
       decoration: BoxDecoration(
         color: td.well,
@@ -259,22 +269,28 @@ class MetricPeriodControl extends StatelessWidget {
     );
     return TdTap(
       selected: isSelected,
+      control: isLocked,
       onTap: isLocked ? null : () => onChanged(index),
-      child: Container(
-        height: TdSize.sp32,
+      child: AnimatedContainer(
+        duration: tdMotion(context, fillTime),
+        curve: Curves.easeOut,
+        constraints: const BoxConstraints(minHeight: TdSize.sp32),
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: isSelected ? td.ink : null,
           borderRadius: BorderRadius.circular(TdSize.rMd),
         ),
         child: isLocked
-            ? Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: TdSize.sp3,
-                children: [
-                  Icon(TdIcons.lock, size: TdSize.sp10, color: td.dim),
-                  text,
-                ],
+            ? FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: TdSize.sp3,
+                  children: [
+                    Icon(TdIcons.lock, size: TdSize.sp10, color: td.dim),
+                    text,
+                  ],
+                ),
               )
             : text,
       ),
@@ -299,6 +315,9 @@ class HealthMetricsDateNav extends StatelessWidget {
   final VoidCallback onNext;
   final bool atEnd;
 
+  /// Keeps the arrows' finger reach clear of the period control above.
+  static const double _minHeight = TdSize.sp28;
+
   @override
   Widget build(BuildContext context) {
     final td = context.td;
@@ -312,18 +331,27 @@ class HealthMetricsDateNav extends StatelessWidget {
     return Stack(
       alignment: Alignment.center,
       children: [
-        Text.rich(
-          TextSpan(
-            style: style,
-            children: [
-              TextSpan(text: '${HealthMetricsCopy.dayOpen}$label'),
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: _minHeight),
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: Text.rich(
               TextSpan(
-                text: HealthMetricsCopy.dayClose,
-                style: atEnd ? style.copyWith(color: td.dim) : null,
+                style: style,
+                children: [
+                  TextSpan(text: '${HealthMetricsCopy.dayOpen}$label'),
+                  TextSpan(
+                    text: HealthMetricsCopy.dayClose,
+                    style: atEnd ? style.copyWith(color: td.dim) : null,
+                  ),
+                ],
               ),
-            ],
+              // The two arrows are the buttons over the line.
+              semanticsLabel: label,
+              maxLines: 1,
+            ),
           ),
-          maxLines: 1,
         ),
         Positioned.fill(
           child: Row(
@@ -337,7 +365,8 @@ class HealthMetricsDateNav extends StatelessWidget {
               ),
               Expanded(
                 child: TdTap(
-                  label: atEnd ? null : HealthMetricsCopy.nextDayLabel,
+                  label: HealthMetricsCopy.nextDayLabel,
+                  control: true,
                   onTap: atEnd ? null : onNext,
                   child: const SizedBox.expand(),
                 ),
@@ -396,6 +425,7 @@ class MetricSpanSection extends StatelessWidget {
               '$label${HealthMetricsCopy.dot}'
               '${days == 7 ? HealthMetricsCopy.lastSevenDays : HealthMetricsCopy.lastThirtyDays}',
           dayHeader: HealthMetricsCopy.dateSpan(from, to),
+          entity: (endKey, days),
           value: average == null ? null : format(average),
           unit: '$unit ${HealthMetricsCopy.avgPerDay}',
           chip: MetricChipSpec(
@@ -543,6 +573,27 @@ class MetricRangeBarsCard extends StatelessWidget {
   }
 }
 
+/// What a screen reader says for a day's hourly bars. [hours] ends at [asOf],
+/// the last recorded minute; null is a whole day.
+String hourlyBarsSummary({
+  required String metric,
+  required String unit,
+  required String? asOf,
+  required Iterable<int> hours,
+  required String Function(int value) format,
+}) => ChartCopy.summary(
+  metric: '$metric ${HealthMetricsCopy.byTheHour}'.toLowerCase(),
+  from: '00:00',
+  to: asOf ?? '24:00',
+  range: hours.isEmpty
+      ? null
+      : ChartCopy.range(
+          format(hours.reduce(math.min)),
+          format(hours.reduce(math.max)),
+          unit,
+        ),
+);
+
 /// The colour treatment of the chip beside a metric number.
 enum MetricChipTone { accent, well }
 
@@ -566,6 +617,7 @@ class HealthMetricsHero extends StatelessWidget {
     required this.caption,
     required this.dayHeader,
     this.trailing,
+    this.entity,
     this.value,
     this.unit,
     this.chip,
@@ -579,6 +631,10 @@ class HealthMetricsHero extends StatelessWidget {
   /// Replaces the day header text on the caption row, e.g. the day detail's
   /// tappable date nav.
   final Widget? trailing;
+
+  /// What the number belongs to: its day and period. A changed number of the
+  /// same entity fades; another entity's is drawn at once. Null never fades.
+  final Object? entity;
 
   /// The number, or null when [dashed] stands in for it.
   final String? value;
@@ -606,13 +662,15 @@ class HealthMetricsHero extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp2,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: CrossAxisAlignment.start,
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: trailing == null
+              ? WrapCrossAlignment.start
+              : WrapCrossAlignment.center,
+          spacing: TdSize.sp8,
           children: [
             Text(
               caption,
-              maxLines: 1,
               style: TextStyle(
                 fontFamily: TdFont.fontSans,
                 fontSize: TdSize.fsCaption,
@@ -668,6 +726,23 @@ class HealthMetricsHero extends StatelessWidget {
     );
   }
 
+  Widget _number(TdColors td, double size) {
+    final number = TdBigNumber(
+      value: value ?? '',
+      style: TextStyle(
+        fontFamily: TdFont.fontSans,
+        fontSize: size,
+        fontWeight: TdWeight.fwBold,
+        color: td.ink,
+        height: 1,
+        letterSpacing: _numberTracking,
+      ),
+    );
+    final owner = entity;
+    if (owner == null) return number;
+    return ValueFade(entity: owner, value: value ?? '', child: number);
+  }
+
   Widget _valueRow(TdColors td, double size) => SizedBox(
     height: size,
     child: Row(
@@ -683,17 +758,7 @@ class HealthMetricsHero extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               spacing: TdSize.sp5,
               children: [
-                TdBigNumber(
-                  value: value ?? '',
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: size,
-                    fontWeight: TdWeight.fwBold,
-                    color: td.ink,
-                    height: 1,
-                    letterSpacing: _numberTracking,
-                  ),
-                ),
+                _number(td, size),
                 if (unit != null)
                   Text(
                     unit!,
@@ -830,8 +895,6 @@ class MetricDotsCard extends StatelessWidget {
   /// The card's head, e.g. `LAST 30 NIGHTS`.
   final String caption;
 
-  static const int _perLine = 10;
-
   @override
   Widget build(BuildContext context) {
     final td = context.td;
@@ -861,41 +924,23 @@ class MetricDotsCard extends StatelessWidget {
                     height: 14 / TdSize.fsCaption,
                   ),
                 ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
+                Wrap(
+                  spacing: TdSize.sp10,
                   children: [
-                    for (var index = 0; index < legend.length; index++) ...[
-                      if (index > 0) const SizedBox(width: TdSize.sp10),
-                      TdDot(kind: legend[index].kind, size: TdSize.sp10),
-                      const SizedBox(width: TdSize.sp5),
-                      Text(
-                        legend[index].label,
-                        style: TextStyle(
-                          fontFamily: TdFont.fontSans,
-                          fontSize: TdSize.fsSm,
-                          fontWeight: TdWeight.fwRegular,
-                          color: td.mut,
-                          height: 15 / TdSize.fsSm,
-                        ),
+                    for (final key in legend)
+                      TdLegend(
+                        marker: TdDot(kind: key.kind, size: TdSize.sp10),
+                        label: key.label,
+                        lineHeight: 15,
                       ),
-                    ],
                   ],
                 ),
               ],
             ),
           ),
-          Column(
-            spacing: TdSize.sp8,
-            children: [
-              for (var start = 0; start < dots.length; start += _perLine)
-                Row(
-                  spacing: TdSize.sp8,
-                  children: [
-                    for (final kind in dots.skip(start).take(_perLine))
-                      TdDot(kind: kind),
-                  ],
-                ),
-            ],
+          DotGrid(
+            count: dots.length,
+            dot: (index) => TdDot(kind: dots[index]),
           ),
         ],
       ),
@@ -1041,8 +1086,8 @@ class HealthMetricsDashedBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return SizedBox(
-      height: height,
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: height),
       child: DottedBorder(
         options: RoundedRectDottedBorderOptions(
           radius: const Radius.circular(TdSize.r22),
@@ -1051,7 +1096,10 @@ class HealthMetricsDashedBox extends StatelessWidget {
           dashPattern: const [3.0833, 3.0833],
           padding: EdgeInsets.zero,
         ),
-        child: Center(
+        child: Container(
+          constraints: BoxConstraints(minHeight: height),
+          padding: const EdgeInsets.all(TdSize.sp8),
+          alignment: Alignment.center,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             spacing: TdSize.sp8,
@@ -1073,6 +1121,7 @@ class HealthMetricsDashedBox extends StatelessWidget {
               ),
               Text(
                 title,
+                textAlign: TextAlign.center,
                 style: TextStyle(
                   fontFamily: TdFont.fontSans,
                   fontSize: TdSize.fsBodyLg,
@@ -1083,6 +1132,7 @@ class HealthMetricsDashedBox extends StatelessWidget {
               if (subtitle != null)
                 Text(
                   subtitle!,
+                  textAlign: TextAlign.center,
                   style: TextStyle(
                     fontFamily: TdFont.fontSans,
                     fontSize: TdSize.fsSm,
@@ -1243,19 +1293,7 @@ class HealthMetricsDotsSkeleton extends StatelessWidget {
             radius: TdSize.rPill,
             color: color,
           ),
-          Column(
-            spacing: TdSize.sp8,
-            children: [
-              for (var row = 0; row < 3; row++)
-                Row(
-                  spacing: TdSize.sp8,
-                  children: [
-                    for (var column = 0; column < 10; column++)
-                      const TdDot(kind: DotKind.empty),
-                  ],
-                ),
-            ],
-          ),
+          DotGrid(dot: (_) => const TdDot(kind: DotKind.empty)),
         ],
       ),
     );

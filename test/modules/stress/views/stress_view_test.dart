@@ -8,14 +8,22 @@ import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/utils/stress_zones.dart';
+import 'package:heliolytics/core/widgets/stress_zone_parts.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
+import 'package:heliolytics/core/widgets/zone_color.dart';
+import 'package:heliolytics/data/models/sleep_day.dart';
 import 'package:heliolytics/data/services/sync/sync_run.dart';
 import 'package:heliolytics/modules/stress/controllers/stress_controller.dart';
+import 'package:heliolytics/modules/stress/views/stress_day_chart.dart';
+import 'package:heliolytics/modules/stress/views/stress_hero.dart';
 import 'package:heliolytics/modules/stress/views/stress_loading.dart';
 import 'package:heliolytics/modules/stress/views/stress_view.dart';
 
 import '../../../core/support/component_harness.dart';
 import '../../../support/getx_test_helpers.dart';
+import '../../../support/large_text.dart';
+import '../../../support/readable_text.dart';
 import '../stress_test_support.dart';
 
 Future<void> _pump(
@@ -23,15 +31,17 @@ Future<void> _pump(
   StressFixture fixture, {
   TdMode mode = TdMode.light,
   TdDayState dayState = TdDayState.on,
+  DateTime Function()? now,
+  double width = 360,
 }) async {
-  fixture.put();
+  fixture.put(now: now);
   tester.view.devicePixelRatio = 1;
-  tester.view.physicalSize = const Size(360, 760);
+  tester.view.physicalSize = Size(width, 760);
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     MaterialApp(
       home: SizedBox.fromSize(
-        size: const Size(360, 760),
+        size: Size(width, 760),
         child: themeWithoutMaterial(mode, dayState, const StressView()),
       ),
     ),
@@ -41,7 +51,158 @@ Future<void> _pump(
 
 void main() {
   setUpAll(loadOpenPencilFonts);
+
+  testWidgets('a past day is titled with its date, not today', (tester) async {
+    await _pump(
+      tester,
+      StressFixture.calm(),
+      now: () => DateTime.utc(2026, 12, 3, 12),
+    );
+    expect(find.text('TODAY'), findsNothing);
+    expect(find.text('MON 30 NOV'), findsOneWidget);
+    expect(find.text('Half-hour averages · sleep shaded'), findsOneWidget);
+    expect(find.text('Latest 22:40'), findsOneWidget);
+  });
+
+  for (final mode in TdMode.values) {
+    testWidgets('${mode.name}: zones keep one colour each and low an outline', (
+      tester,
+    ) async {
+      await _pump(tester, StressFixture.medium(), mode: mode);
+      final td = TdColors.of(mode, TdDayState.on);
+      final dots = tester.widgetList<StressZoneDot>(find.byType(StressZoneDot));
+      expect(dots.map((dot) => dot.zone).toSet(), StressZone.values.toSet());
+      expect(stressZoneColor(td, StressZone.low.index), td.dl);
+      expect(stressZoneColor(td, StressZone.medium.index), td.df);
+      expect(stressZoneColor(td, StressZone.high.index), td.ink);
+      expect(stressZoneOutline(td, StressZone.low), td.mut);
+      expect(stressZoneOutline(td, StressZone.medium), isNull);
+      expect(stressZoneOutline(td, StressZone.high), isNull);
+      // The latest half hour is a dot of its own, in the day's accent.
+      expect(
+        find.byType(StressDayChart),
+        paints..circle(radius: 3, color: td.acx),
+      );
+    });
+
+    testWidgets('${mode.name}: text at 1.6 fits a 320 dp phone', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await _pump(tester, StressFixture.medium(), mode: mode, width: 320);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  test('sleep is shaded only for the minutes inside the day', () {
+    SleepSession sleep(DateTime from, DateTime to) => SleepSession(
+      startedAt: from,
+      endedAt: to,
+      score: 80,
+      totalMins: 400,
+      deepMins: 80,
+      remMins: 100,
+      lightMins: 220,
+      wakeMins: 0,
+      stagesTruncated: false,
+    );
+    // 22:30 the evening before to 06:30 IST.
+    expect(
+      sleepMinutesOn(
+        '2026-11-30',
+        sleep(DateTime.utc(2026, 11, 29, 17), DateTime.utc(2026, 11, 30, 1)),
+      ),
+      (0, 390),
+    );
+    // A nap wholly inside the day.
+    expect(
+      sleepMinutesOn(
+        '2026-11-30',
+        sleep(
+          DateTime.utc(2026, 11, 30, 8, 30),
+          DateTime.utc(2026, 11, 30, 9, 30),
+        ),
+      ),
+      (840, 900),
+    );
+    // The next night starts after this day ends.
+    expect(
+      sleepMinutesOn(
+        '2026-11-30',
+        sleep(DateTime.utc(2026, 11, 30, 19), DateTime.utc(2026, 12, 1, 1)),
+      ),
+      isNull,
+    );
+    expect(sleepMinutesOn('2026-11-30', null), isNull);
+  });
   tearDown(resetGetx);
+
+  for (final (mode, day) in tdThemes) {
+    testWidgets('${themeSuffix(mode, day)}: the hero marker shows on Low', (
+      tester,
+    ) async {
+      await _pump(tester, StressFixture.calm(), mode: mode, dayState: day);
+      final colors = TdColors.of(mode, day);
+      final rings = tester
+          .widgetList<DecoratedBox>(
+            find.descendant(
+              of: find.byType(StressHero),
+              matching: find.byType(DecoratedBox),
+            ),
+          )
+          .map((box) => box.decoration)
+          .whereType<BoxDecoration>()
+          .where(
+            (box) => box.shape == BoxShape.circle && box.color == colors.ac,
+          );
+      final ring = (rings.single.border! as Border).top.color;
+      expect(contrastOf(ring, colors.dl), greaterThanOrEqualTo(3));
+    });
+  }
+
+  testWidgets('the sleeping hours are the shaded ones and hold the moon', (
+    tester,
+  ) async {
+    await _pump(tester, StressFixture.calm());
+    final moon = find.descendant(
+      of: find.byType(StressDayChart),
+      matching: find.byIcon(TdIcons.moon),
+    );
+    final shade = tester.widget<Container>(
+      find.ancestor(of: moon, matching: find.byType(Container)).first,
+    );
+    expect(
+      (shade.decoration! as BoxDecoration).color,
+      TdColors.of(TdMode.light, TdDayState.on).well,
+    );
+  });
+
+  testWidgets('loading fits a 320 dp phone', (tester) async {
+    await _pump(tester, StressFixture.loading(), width: 320);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the caption and the latest time never touch', (tester) async {
+    for (final scale in const [1.0, 1.3, 1.6, 2.0]) {
+      StressFixture.calm().put();
+      await pumpAtTextScale(
+        tester,
+        const StressView(),
+        width: 320,
+        scale: scale,
+      );
+      final caption = tester.getRect(find.text('STRESS'));
+      final latest = tester.getRect(find.text('LATEST · 22:40'));
+      expect(
+        latest.left - caption.right >= 8 || latest.top >= caption.bottom,
+        isTrue,
+        reason: 'at $scale',
+      );
+      await tester.pumpWidget(const SizedBox());
+      resetGetx();
+    }
+  });
 
   for (final mode in TdMode.values) {
     testWidgets('calm shows the low hero, chart and both zone splits', (

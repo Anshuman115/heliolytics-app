@@ -31,6 +31,7 @@ class TodayNoticeStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
+    final lines = tdLargeText(context) ? 3 : 1;
     return TodayCard(
       radius: TdSize.r22,
       padding: const EdgeInsets.symmetric(
@@ -57,7 +58,7 @@ class TodayNoticeStrip extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    maxLines: 1,
+                    maxLines: lines,
                     overflow: TextOverflow.ellipsis,
                     style: todaySans(
                       size: TdSize.fsLabel,
@@ -67,7 +68,7 @@ class TodayNoticeStrip extends StatelessWidget {
                   ),
                   Text(
                     subtitle,
-                    maxLines: 1,
+                    maxLines: lines,
                     overflow: TextOverflow.ellipsis,
                     style: todaySans(size: TdSize.fsXs, color: td.mut),
                   ),
@@ -177,8 +178,8 @@ class TodayWaitingCard extends StatelessWidget {
       ),
       gap: TdSize.sp8,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        TodayHead(
+          minHeight: 0,
           children: [
             const TodayCaption(TodayCopy.waitingForSync),
             Text(
@@ -189,12 +190,9 @@ class TodayWaitingCard extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(
-          height: TdSize.sp64 + TdSize.sp12,
-          child: TodayEmptyDots(),
-        ),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        const TodayEmptyDots(),
+        TodayHead(
+          minHeight: 0,
           children: [
             Text(
               TodayCopy.lastGoodDay,
@@ -291,8 +289,8 @@ class TodayAfterSyncCard extends StatelessWidget {
       ),
       gap: TdSize.sp7,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        TodayHead(
+          minHeight: 0,
           children: [
             const TodayCaption(TodayCopy.afterSync),
             Text(
@@ -310,8 +308,8 @@ class TodayAfterSyncCard extends StatelessWidget {
 
   Widget _row(BuildContext context, IconData icon, String label) {
     final td = context.td;
-    return SizedBox(
-      height: TdSize.sp18,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: TdSize.sp18),
       child: Row(
         spacing: TdSize.sp8,
         children: [

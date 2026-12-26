@@ -6,6 +6,7 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/data/models/workout_session.dart';
+import 'package:heliolytics/data/services/strap/live_hr/live_hr_service.dart';
 
 import '../../../core/support/component_harness.dart';
 import '../../../support/getx_test_helpers.dart';
@@ -17,14 +18,18 @@ Future<LiveModesFixture> _pump(
   WidgetTester tester,
   LiveModesScene scene, {
   TdMode mode = TdMode.light,
+  Size size = const Size(360, 760),
+  double textScale = 1,
 }) async {
   tester.view.devicePixelRatio = 1;
-  tester.view.physicalSize = const Size(360, 760);
+  tester.view.physicalSize = size;
+  tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(tester.view.reset);
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   await tester.pumpWidget(
     MaterialApp(
       home: SizedBox.fromSize(
-        size: const Size(360, 760),
+        size: size,
         child: themed(mode, TdDayState.on, LiveModesSceneView(scene)),
       ),
     ),
@@ -131,6 +136,80 @@ void main() {
     expect(find.text('REC'), findsOneWidget);
     expect(fixture.recorder.session?.state, WorkoutSessionState.recording);
   });
+
+  testWidgets('a workout the server does not have says so, paused too', (
+    tester,
+  ) async {
+    final fixture = LiveModesFixture.create(uploadFails: true);
+    await _pump(tester, LiveModesScene(fixture));
+    expect(find.text('Not saved yet'), findsOneWidget);
+
+    await tester.tap(find.text('Pause'));
+    await tester.pumpAndSettle();
+    expect(find.text('PAUSED'), findsOneWidget);
+    expect(find.text('Not saved yet'), findsOneWidget);
+
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(find.text("Can't reach the server"), findsOneWidget);
+
+    fixture.offline.value = true;
+    await tester.pumpAndSettle();
+    expect(find.text('Offline'), findsOneWidget);
+    expect(find.text('Not saved yet'), findsNothing);
+  });
+
+  testWidgets('a connected strap with no readings is not called away', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      LiveModesScene(LiveModesFixture.create(phase: LiveHrPhase.stale)),
+    );
+
+    expect(find.text('No heart rate'), findsWidgets);
+    expect(find.text('No readings from your strap'), findsOneWidget);
+    expect(find.text('Strap not connected'), findsNothing);
+  });
+
+  testWidgets('a near-flat heart line keeps its measured range', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      LiveModesScene(
+        LiveModesFixture.create(
+          samples: const [
+            LiveHrSample(bpm: 120),
+            LiveHrSample(bpm: 121),
+            LiveHrSample(bpm: 120),
+          ],
+        ),
+      ),
+    );
+
+    expect(find.text('Min 120 \u00b7 Max 121'), findsOneWidget);
+  });
+
+  for (final width in [320.0, 360.0]) {
+    for (final scene in ['10-free', '07-strap-away', '11-end-workout']) {
+      testWidgets('double-size text fits at $width: $scene', (tester) async {
+        await _pump(
+          tester,
+          liveModesScene(scene),
+          size: Size(width, 760),
+          textScale: 2,
+        );
+
+        expect(tester.takeException(), isNull);
+        final action = find.text(
+          scene == '11-end-workout' ? 'Keep going' : 'Stop',
+        );
+        await tester.ensureVisible(action);
+        expect(action.hitTestable(), findsOneWidget);
+      });
+    }
+  }
 
   testWidgets('the clock moves every second', (tester) async {
     final fixture = await _pump(tester, liveModesScene('10-free'));

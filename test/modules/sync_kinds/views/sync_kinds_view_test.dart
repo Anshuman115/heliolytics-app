@@ -195,8 +195,8 @@ void main() {
     expect(find.text('STEP 7 OF 7'), findsOneWidget);
     expect(find.text('interrupted'), findsOneWidget);
     expect(find.text('Strap disconnected'), findsOneWidget);
-    expect(find.text('Reconnect to sync 20 days.'), findsOneWidget);
-    expect(find.text('Your range is saved.'), findsOneWidget);
+    expect(find.text('Reconnect to continue syncing.'), findsOneWidget);
+    expect(find.textContaining('days'), findsNothing);
 
     await tester.tap(find.text('Reconnect'));
     await tester.pump();

@@ -77,21 +77,12 @@ class TimeToRecoverView extends GetView<TimeToRecoverController> {
           },
           onRetry: controller.retry,
         ),
-        Opacity(
-          opacity: HealthMetricsCopy.cachedFade,
-          child: TimeToRecoverHero(controller: controller, state: state),
-        ),
-        Opacity(
-          opacity: HealthMetricsCopy.cachedFade,
-          child: TimeToRecoverWindowCard(controller: controller, state: state),
-        ),
-        Opacity(
-          opacity: HealthMetricsCopy.cachedFade,
-          child: TimeToRecoverListCard(
-            controller: controller,
-            showSource: false,
-            openable: false,
-          ),
+        TimeToRecoverHero(controller: controller, state: state),
+        TimeToRecoverWindowCard(controller: controller, state: state),
+        TimeToRecoverListCard(
+          controller: controller,
+          showSource: false,
+          openable: false,
         ),
       ],
       TimeToRecoverPageState.hoursLeft => [

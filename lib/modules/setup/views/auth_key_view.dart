@@ -203,14 +203,16 @@ class _KeyCard extends StatelessWidget {
                   spacing: TdSize.sp4,
                   children: [
                     for (var column = 0; column < 16; column++)
-                      Container(
-                        width: 14,
-                        height: 14,
-                        decoration: BoxDecoration(
-                          color: row * 16 + column < filled
-                              ? colors.ac
-                              : colors.dl,
-                          borderRadius: BorderRadius.circular(TdSize.rXs),
+                      Flexible(
+                        child: Container(
+                          width: 14,
+                          height: 14,
+                          decoration: BoxDecoration(
+                            color: row * 16 + column < filled
+                                ? colors.ac
+                                : colors.dl,
+                            borderRadius: BorderRadius.circular(TdSize.rXs),
+                          ),
                         ),
                       ),
                   ],
@@ -234,14 +236,16 @@ class _KeySavingRow extends StatelessWidget {
       spacing: TdSize.sp8,
       children: [
         Icon(TdIcons.loader, size: 16, color: colors.acx),
-        Text(
-          'Saving on this device…',
-          style: TextStyle(
-            fontFamily: TdFont.fontSans,
-            fontSize: TdSize.fsLabel,
-            fontWeight: TdWeight.fwRegular,
-            height: 17 / TdSize.fsLabel,
-            color: colors.mut,
+        Expanded(
+          child: Text(
+            'Saving on this device…',
+            style: TextStyle(
+              fontFamily: TdFont.fontSans,
+              fontSize: TdSize.fsLabel,
+              fontWeight: TdWeight.fwRegular,
+              height: 17 / TdSize.fsLabel,
+              color: colors.mut,
+            ),
           ),
         ),
       ],

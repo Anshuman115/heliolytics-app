@@ -4,9 +4,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/data/models/day_metric.dart';
+import 'package:heliolytics/data/models/health_sample.dart';
 import 'package:heliolytics/data/models/trend_summaries.dart';
 import 'package:heliolytics/modules/hrv_detail/controllers/hrv_detail_controller.dart';
 
+import '../../../support/haptics_support.dart';
 import '../hrv_detail_test_support.dart';
 
 void main() {
@@ -245,6 +247,55 @@ void main() {
       expect(controller.readingValue, 52);
     });
 
+    group('across a gap', () {
+      // 23:01 and 23:41 on an hour-long night, nothing between.
+      Future<HrvDetailController> gappy() async {
+        final fixture = Fixture()
+          ..useNight(
+            startedAt: istAt(23, 0, day: 29),
+            endedAt: istAt(23, 59, day: 29),
+          )
+          ..series = [
+            for (final (minute, value) in const [(1, 40.0), (41, 60.0)])
+              HealthSample(
+                metric: HealthSeries.hrv,
+                dayKey: todayKey,
+                sampledAt: istAt(23, minute, day: 29),
+                value: value,
+              ),
+          ];
+        final controller = fixture.put();
+        await controller.load();
+        return controller;
+      }
+
+      test('a touch reads the nearest measured reading', () async {
+        final controller = await gappy();
+        controller.startScrub(18 / 59);
+        expect(controller.scrubValue, 40);
+        expect(controller.scrubAt, istAt(23, 1, day: 29));
+        controller.moveScrub(25 / 59);
+        expect(controller.scrubValue, 60);
+        expect(controller.scrubAt, istAt(23, 41, day: 29));
+      });
+
+      test('a touch halfway reads the earlier one', () async {
+        final controller = await gappy();
+        controller.startScrub(21 / 59);
+        expect(controller.scrubAt, istAt(23, 1, day: 29));
+      });
+
+      test('a step lands on readings only and stops at the ends', () async {
+        final controller = await gappy();
+        controller.stepScrub(0);
+        expect(controller.scrubValue, 60);
+        controller.stepScrub(-1);
+        expect(controller.scrubValue, 40);
+        controller.stepScrub(-1);
+        expect(controller.scrubValue, 40);
+      });
+    });
+
     test('a night without samples has nothing to scrub', () async {
       final fixture = Fixture()..series = const [];
       final controller = fixture.put();
@@ -252,6 +303,79 @@ void main() {
       controller.startScrub(0.5);
       expect(controller.scrubbing, isFalse);
       expect(controller.scrubValue, isNull);
+    });
+  });
+
+  group('scrub ticks', () {
+    // The first bucket ends halfway through the night.
+    const first = 0.1;
+    const second = 0.55;
+
+    Future<(Fixture, HrvDetailController, List<String>)> scrubbing() async {
+      final felt = recordHaptics();
+      final fixture = Fixture();
+      final controller = fixture.put();
+      await controller.load();
+      return (fixture, controller, felt);
+    }
+
+    test('each new bucket ticks; start, stay and release do not', () async {
+      final (fixture, controller, felt) = await scrubbing();
+
+      controller.startScrub(first);
+      controller.moveScrub(0.12);
+      expect(felt, isEmpty);
+
+      controller.moveScrub(second);
+      controller.moveScrub(0.58);
+      expect(felt, [selectionTick]);
+
+      fixture.elapsed = const Duration(seconds: 1);
+      controller.moveScrub(1);
+      expect(felt, [selectionTick], reason: 'the end is in the last bucket');
+
+      controller.endScrub();
+      expect(felt, [selectionTick]);
+    });
+
+    test('ticks of one gesture are at least 50 ms apart', () async {
+      final (fixture, controller, felt) = await scrubbing();
+      controller.startScrub(first);
+      controller.moveScrub(second);
+      expect(felt, hasLength(1));
+
+      fixture.elapsed = const Duration(milliseconds: 49);
+      controller.moveScrub(first);
+      expect(felt, hasLength(1));
+      controller.moveScrub(second);
+      expect(felt, hasLength(1));
+
+      fixture.elapsed = const Duration(milliseconds: 50);
+      controller.moveScrub(first);
+      expect(felt, [selectionTick, selectionTick]);
+    });
+
+    test('the next gesture does not wait for the last one', () async {
+      final (_, controller, felt) = await scrubbing();
+      controller.startScrub(first);
+      controller.moveScrub(second);
+      controller.endScrub();
+
+      controller.startScrub(first);
+      expect(felt, hasLength(1));
+      controller.moveScrub(second);
+      expect(felt, hasLength(2));
+    });
+
+    test('a night without samples never ticks', () async {
+      final felt = recordHaptics();
+      final controller = (Fixture()..series = const []).put();
+      await controller.load();
+
+      controller.startScrub(first);
+      controller.moveScrub(second);
+
+      expect(felt, isEmpty);
     });
   });
 }

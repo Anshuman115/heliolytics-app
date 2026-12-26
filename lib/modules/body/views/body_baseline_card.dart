@@ -28,9 +28,10 @@ class BodyBaselineCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp8,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.center,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: TdSize.sp8,
             children: [
               Text(
                 BodyCopy.baseline,
@@ -54,8 +55,9 @@ class BodyBaselineCard extends StatelessWidget {
               ),
             ],
           ),
-          Row(
+          Wrap(
             spacing: TdSize.sp6,
+            runSpacing: TdSize.sp6,
             children: [
               for (var i = 0; i < total; i++)
                 Container(

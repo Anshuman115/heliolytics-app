@@ -9,8 +9,8 @@ import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/modules/upload_queue/controllers/upload_queue_controller.dart';
 import 'package:heliolytics/modules/upload_queue/views/upload_queue_copy.dart';
 
-/// The dark hero: nights still to send, the dots, the status chip and the
-/// line under it.
+/// The dark hero: uploads still to send, the dots, the status chip and the
+/// line under it. Its quiet text is `dim`: `mut` is too close to `ink`.
 class UploadQueueHero extends StatelessWidget {
   const UploadQueueHero({
     super.key,
@@ -35,14 +35,16 @@ class UploadQueueHero extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp12,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: TdSize.sp8,
+            runSpacing: TdSize.sp2,
             children: [
               _caption(colors, UploadQueueCopy.captionLeft),
               _caption(colors, UploadQueueCopy.captionRight),
             ],
           ),
-          if (loading) const _LoadingBody() else _body(colors),
+          if (loading) const _LoadingBody() else _body(context, colors),
         ],
       ),
     );
@@ -55,12 +57,12 @@ class UploadQueueHero extends StatelessWidget {
       fontSize: TdSize.fsTiny,
       fontWeight: TdWeight.fwBold,
       letterSpacing: 1.4,
-      color: colors.mut,
+      color: colors.dim,
       height: 11 / TdSize.fsTiny,
     ),
   );
 
-  Widget _body(TdColors colors) {
+  Widget _body(BuildContext context, TdColors colors) {
     final chip = _chip();
     final foot = _foot();
     final blocked = state == UploadQueueState.blocked;
@@ -69,36 +71,50 @@ class UploadQueueHero extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp12,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
+        // The dots move under the count when the text leaves them no room.
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.end,
           spacing: TdSize.sp10,
+          runSpacing: TdSize.sp10,
           children: [
-            ...[
-              Text(
-                '$count',
-                style: TextStyle(
-                  fontFamily: TdFont.fontSans,
-                  fontSize: TdSize.fsHero,
-                  fontWeight: TdWeight.fwBold,
-                  letterSpacing: -5,
-                  color: colors.bg,
-                  height: 0.9,
-                ),
-              ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _unit(colors, UploadQueueCopy.nightsUnit(count)),
-                  _unit(colors, switch (state) {
-                    UploadQueueState.uploading => UploadQueueCopy.leftWord,
-                    UploadQueueState.blocked => UploadQueueCopy.blockedWord,
-                    _ => UploadQueueCopy.waitingWord,
-                  }),
-                ],
-              ),
-            ],
-            const Spacer(),
             Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              spacing: TdSize.sp10,
+              children: [
+                Text(
+                  '$count',
+                  // The number is large already; its unit needs the width.
+                  textScaler: MediaQuery.textScalerOf(
+                    context,
+                  ).clamp(maxScaleFactor: 1.3),
+                  style: TextStyle(
+                    fontFamily: TdFont.fontSans,
+                    fontSize: TdSize.fsHero,
+                    fontWeight: TdWeight.fwBold,
+                    letterSpacing: -5,
+                    color: colors.bg,
+                    height: 0.9,
+                  ),
+                ),
+                Flexible(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _unit(colors, UploadQueueCopy.uploadsUnit(count)),
+                      _unit(colors, switch (state) {
+                        UploadQueueState.uploading => UploadQueueCopy.leftWord,
+                        UploadQueueState.blocked => UploadQueueCopy.blockedWord,
+                        _ => UploadQueueCopy.waitingWord,
+                      }),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
               spacing: TdSize.sp8,
               children: [
                 for (final dot in controller.heroDots) _HeroDot(dot: dot),
@@ -106,24 +122,32 @@ class UploadQueueHero extends StatelessWidget {
             ),
           ],
         ),
-        SizedBox(
-          height: 32,
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 32),
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              chip,
-              if (foot != null)
-                Text(
-                  foot,
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsCaption,
-                    fontWeight: TdWeight.fwRegular,
-                    color: colors.mut,
-                    height: 14 / TdSize.fsCaption,
-                  ),
+              Expanded(
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: TdSize.sp8,
+                  runSpacing: TdSize.sp4,
+                  children: [
+                    chip,
+                    if (foot != null)
+                      Text(
+                        foot,
+                        style: TextStyle(
+                          fontFamily: TdFont.fontSans,
+                          fontSize: TdSize.fsCaption,
+                          fontWeight: TdWeight.fwRegular,
+                          color: colors.dim,
+                          height: 14 / TdSize.fsCaption,
+                        ),
+                      ),
+                  ],
                 ),
+              ),
             ],
           ),
         ),
@@ -137,13 +161,13 @@ class UploadQueueHero extends StatelessWidget {
       fontFamily: TdFont.fontSans,
       fontSize: TdSize.fsTitle,
       fontWeight: TdWeight.fwBold,
-      color: colors.mut,
+      color: colors.dim,
       height: 1.15,
     ),
   );
 
   Widget _chip() => switch (state) {
-    UploadQueueState.blocked => const TdPill(
+    UploadQueueState.blocked || UploadQueueState.signedOut => const TdPill(
       label: UploadQueueCopy.chipNotSent,
       icon: TdIcons.circleAlert,
     ),
@@ -180,6 +204,7 @@ class UploadQueueHero extends StatelessWidget {
       controller.totalBytes,
     ),
     UploadQueueState.failed ||
+    UploadQueueState.signedOut ||
     UploadQueueState.offline => UploadQueueCopy.kept(controller.waitingBytes),
     UploadQueueState.wifiOnly => UploadQueueCopy.size(controller.waitingBytes),
     UploadQueueState.threeWaiting => switch (controller.oldestNightDate) {
@@ -208,7 +233,7 @@ class _HeroDot extends StatelessWidget {
       UploadHeroDot.sent => (colors.bg, null),
       UploadHeroDot.active => (colors.ac, null),
       UploadHeroDot.waiting => (null, colors.ac),
-      UploadHeroDot.empty => (null, colors.mut),
+      UploadHeroDot.empty => (null, colors.dim),
     };
     return Container(
       width: TdSize.sp20,

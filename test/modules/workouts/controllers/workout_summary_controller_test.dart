@@ -317,6 +317,8 @@ void main() {
       expect(controller.hrStart, 78);
       expect(controller.hrEnd, 62);
       expect(controller.hrMin, 59);
+      expect(controller.hrFall, 16);
+      expect(controller.maxSampleGap, const Duration(seconds: 120));
       verify(
         () => harness.readSeries.fetchHeartRateForDay(workoutSummaryDayKey),
       ).called(1);
@@ -339,7 +341,17 @@ void main() {
       expect(controller.hrStart, isNull);
       expect(controller.hrEnd, isNull);
       expect(controller.hrMin, 98);
+      expect(controller.hrFall, isNull);
+      expect(controller.samplesLoading.value, isFalse);
       expect(controller.mindSeriesFailed, isTrue);
+    });
+
+    test('one reading is no change', () async {
+      final controller = await _loaded(
+        WorkoutSummaryHarness(samples: [mindSamples()[1]]),
+      );
+      expect(controller.hrStart, 78);
+      expect(controller.hrFall, isNull);
     });
 
     test('every served workout keeps the heart rate of its window', () async {

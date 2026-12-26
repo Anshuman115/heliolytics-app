@@ -11,6 +11,7 @@ import 'package:heliolytics/data/models/trend_summaries.dart';
 import 'package:heliolytics/modules/trends/controllers/trends_controller.dart';
 import 'package:heliolytics/modules/trends/views/trends_copy.dart';
 import 'package:heliolytics/modules/trends/views/trend_metric_parts.dart';
+import 'package:heliolytics/modules/trends/views/trend_plots.dart';
 
 /// The Trends · Heart rate body: the Day frame and the Day-only card that
 /// replaces the range chart.
@@ -42,8 +43,12 @@ class HeartRateTrendView extends StatelessWidget {
         ),
         if (controller.period.value == TrendPeriod.day) ...[
           TrendChartCard(
-            chart: TrendLineChart(points: day?.chart ?? const []),
-            chartHeight: 160,
+            chart: TrendDayLine(
+              metric: TrendsCopy.metricLabel(TrendsMetric.heartRate),
+              unit: 'bpm',
+              points: day?.chart ?? const [],
+              height: 160,
+            ),
             caption: 'One value per measured minute',
           ),
           const TdHandNote('blank means no reading', size: TdHandNoteSize.h3),

@@ -34,28 +34,29 @@ class SettingsHubHero extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: TdSize.sp5,
         children: [
-          SizedBox(
-            height: loading ? 50 : _line,
+          ConstrainedBox(
+            constraints: BoxConstraints(minHeight: loading ? 50 : _line),
             child: loading
-                ? Align(
-                    alignment: Alignment.centerLeft,
-                    child: Container(
-                      width: 200,
-                      height: 50,
-                      decoration: BoxDecoration(
-                        color: colors.well,
-                        borderRadius: BorderRadius.circular(TdSize.rTile),
-                      ),
+                ? Container(
+                    width: 200,
+                    height: 50,
+                    decoration: BoxDecoration(
+                      color: colors.well,
+                      borderRadius: BorderRadius.circular(TdSize.rTile),
                     ),
                   )
-                : Row(
+                : Wrap(
                     spacing: TdSize.sp10,
+                    runSpacing: TdSize.sp6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Flexible(
+                      // The word shrinks to the page only when one line of it
+                      // is wider than the page.
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
                         child: Text(
                           _word,
                           maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontFamily: TdFont.fontSans,
                             fontSize: TdSize.fsNum62,

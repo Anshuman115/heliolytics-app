@@ -11,6 +11,7 @@ abstract final class YouCopy {
   static const String title = 'You';
   static const String percent = '%';
   static const String empty = '\u2014';
+  static const String notLoaded = 'Not loaded';
 
   // Profile hero.
   static const String profileFallback = 'Your profile';
@@ -62,6 +63,8 @@ abstract final class YouCopy {
   // Strap card.
   static const String syncedJustNow = 'Synced just now';
   static const String battery = 'battery';
+  static const String batteryLastRead = 'last read';
+  static const String strap = 'Strap';
   static const String strapPrefix = ' ..';
 
   // Banners.
@@ -87,6 +90,7 @@ abstract final class YouCopy {
   static const String paused = 'Paused';
   static const String required = 'Required';
   static const String saved = 'Saved';
+  static const String rejected = 'Rejected';
 
   static final DateFormat _dayMonth = DateFormat('d MMM');
 

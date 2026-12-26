@@ -3,6 +3,7 @@ import 'dart:async';
 
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:get/get.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -35,7 +36,8 @@ void main() {
     await _pump(tester, TrendPeriod.day);
 
     expect(find.widgetWithText(TdTopBar, 'Trends'), findsOneWidget);
-    expect(find.text('30 days'), findsOneWidget);
+    expect(find.text('Today'), findsWidgets);
+    expect(find.text('30 days'), findsNothing);
     expect(find.text('Recovery'), findsOneWidget);
     expect(find.text('Sleep'), findsOneWidget);
     expect(find.text('Stress'), findsOneWidget);
@@ -53,14 +55,14 @@ void main() {
 
     expect(find.text('CONTRIBUTORS'), findsOneWidget);
     expect(find.text('HRV'), findsWidgets);
-    expect(find.text('71'), findsOneWidget);
+    expect(find.text('71/100'), findsOneWidget);
     expect(find.text('Skin temp'), findsOneWidget);
-    expect(find.text('99'), findsOneWidget);
+    expect(find.text('99/100'), findsOneWidget);
     expect(find.text('Resting HR'), findsOneWidget);
-    expect(find.text('86'), findsOneWidget);
+    expect(find.text('86/100'), findsOneWidget);
     expect(find.text('Breathing'), findsOneWidget);
-    expect(find.text('100'), findsOneWidget);
-    expect(find.text('Sleep HRV 52 ms · RHR 54'), findsOneWidget);
+    expect(find.text('100/100'), findsOneWidget);
+    expect(find.text('Measured · HRV 52 ms · RHR 54 bpm'), findsOneWidget);
 
     expect(find.text('30-DAY BASELINE'), findsOneWidget);
     expect(find.text('68 avg'), findsOneWidget);
@@ -78,7 +80,8 @@ void main() {
     expect(find.text('78'), findsOneWidget);
     expect(find.text('70'), findsOneWidget);
     expect(find.text('3 days off normal'), findsOneWidget);
-    expect(find.text('NOV 24 – NOV 30'), findsOneWidget);
+    expect(find.text('24 Nov'), findsOneWidget);
+    expect(find.text('30 Nov'), findsOneWidget);
     expect(find.text('GOOD'), findsOneWidget);
     expect(find.text('4'), findsOneWidget);
     expect(find.text('FAIR'), findsOneWidget);
@@ -125,7 +128,8 @@ void main() {
     expect(find.text('78'), findsOneWidget);
     expect(find.text('68'), findsOneWidget);
     expect(find.text('15 good days'), findsOneWidget);
-    expect(find.text('NOV 1 – NOV 30'), findsOneWidget);
+    expect(find.text('1 Nov'), findsOneWidget);
+    expect(find.text('30 Nov'), findsOneWidget);
     expect(find.text('15'), findsOneWidget);
     expect(find.text('14'), findsOneWidget);
     expect(find.text('1'), findsOneWidget);
@@ -140,7 +144,8 @@ void main() {
     expect(find.text('AVERAGE · 6 MONTHS'), findsOneWidget);
     expect(find.text('78'), findsOneWidget);
     expect(find.text('66'), findsOneWidget);
-    expect(find.text('JUN 4 – NOV 30'), findsOneWidget);
+    expect(find.text('Jun'), findsOneWidget);
+    expect(find.text('Nov'), findsOneWidget);
     expect(find.text('96'), findsOneWidget);
     expect(find.text('72'), findsOneWidget);
     expect(find.text('12'), findsOneWidget);
@@ -159,7 +164,7 @@ void main() {
     expect(find.text('67'), findsOneWidget);
     expect(find.text('%'), findsOneWidget);
     expect(find.text('a steady year'), findsOneWidget);
-    expect(find.text('DEC 1 – NOV 30'), findsOneWidget);
+    expect(find.text('1 Dec – 30 Nov'), findsOneWidget);
     expect(find.text('Dec'), findsOneWidget);
     expect(find.text('Mar'), findsOneWidget);
     expect(find.text('Jun'), findsOneWidget);
@@ -231,6 +236,7 @@ void main() {
     expect(find.text('saved copy'), findsOneWidget);
     expect(find.text('67'), findsOneWidget);
     expect(find.byType(BarChart), findsOneWidget);
+    expect(find.byType(Opacity), findsNothing);
   });
 
   testWidgets('The Y tile opens the year frame for Recovery', (tester) async {
@@ -289,11 +295,43 @@ void main() {
 
     expect(
       find.text(
-        '28 nights scored · HRV low · Temp high · RHR high · Breath high',
+        '28 nights scored · HRV score low · Skin temp score low · '
+        'Resting HR score low · Breathing score low',
       ),
       findsOneWidget,
     );
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the low parts wrap in full on a narrow phone at large text', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await _pump(
+      tester,
+      TrendPeriod.day,
+      width: 320,
+      day: const RecoveryDaySummary(
+        dayKey: recoveryDayKey,
+        readiness: 31,
+        verdict: Verdict.rest,
+        status: ReadinessStatus.scored,
+        nightsScored: 28,
+        strapReadiness: StrapReadiness(
+          dayKey: recoveryDayKey,
+          score: 31,
+          holdingBack: ['hrv', 'skinTemp', 'restingHr', 'breathing'],
+        ),
+      ),
+    );
+
+    expect(tester.takeException(), isNull);
+    final words = find.textContaining('28 nights scored');
+    expect(tester.getRect(words).right, lessThanOrEqualTo(320));
+    final paragraph = tester.renderObject<RenderParagraph>(words);
+    expect(paragraph.didExceedMaxLines, isFalse);
+    expect(paragraph.size.height, greaterThan(paragraph.preferredLineHeight));
   });
 
   testWidgets('Recovery Day points an Easy verdict down', (tester) async {

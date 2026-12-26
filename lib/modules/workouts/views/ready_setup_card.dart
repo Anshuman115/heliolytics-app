@@ -90,7 +90,7 @@ class ReadySetupCard extends StatelessWidget {
     return TdTap(
       onTap: controller.setupLoaded.value ? controller.openBuzzSheet : null,
       child: Container(
-        constraints: const BoxConstraints(minHeight: TdTap.minSize),
+        constraints: const BoxConstraints(minHeight: TdTap.minReach),
         padding: const EdgeInsets.symmetric(vertical: TdSize.sp8),
         child: Row(
           children: [

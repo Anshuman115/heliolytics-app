@@ -1,6 +1,7 @@
 import 'package:get/get.dart';
 
 import 'package:heliolytics/data/models/sport.dart';
+import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/data/services/workouts/workout_recorder_service.dart';
@@ -19,6 +20,7 @@ class LiveModesBinding extends Bindings {
         recorder: Get.find<WorkoutRecorderService>(),
         liveHr: Get.find<LiveHrService>(),
         band: Get.find<BandSessionService>(),
+        connectivity: Get.find<ConnectivityState>(),
       ),
     );
   }

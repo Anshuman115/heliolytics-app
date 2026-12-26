@@ -163,8 +163,7 @@ void main() {
 
     Get.toNamed<void>(Routes.workoutSummary(_id));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Delete workout'));
-    await tester.pumpAndSettle();
+    await pickFromMoreMenu(tester, 'Delete workout');
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
 
@@ -218,8 +217,7 @@ void main() {
 
     Get.toNamed<void>(Routes.workoutSummary(_id));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Delete workout'));
-    await tester.pumpAndSettle();
+    await pickFromMoreMenu(tester, 'Delete workout');
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
     expect(find.text('Workout deleted'), findsOneWidget);
@@ -266,8 +264,7 @@ void main() {
 
     Get.toNamed<void>(Routes.workoutSummaryLocal(clientId));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Discard copy'));
-    await tester.pumpAndSettle();
+    await pickFromMoreMenu(tester, 'Discard phone copy');
     expect(find.text('Discard this copy?'), findsOneWidget);
     expect(find.text('Undo'), findsNothing);
 

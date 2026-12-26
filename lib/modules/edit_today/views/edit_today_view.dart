@@ -1,5 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -43,45 +45,33 @@ class EditTodayView extends GetView<EditTodayController> {
         open: state == EditTodayPageState.longPressMenu,
         onClose: controller.closeMenu,
         child: Material(
-        type: MaterialType.transparency,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            TodayView(
-              tag: todayTag ?? EditTodayBinding.todayTag,
-              editing: true,
-              footer: _footer(context, state),
-              onShowCards: controller.showCards,
-              onEdit: controller.startEdit,
-            ),
-            if (controller.sheetOpen.value) ...[
-              const TodayScrim(),
-              _sheet(context, state),
-            ],
-            if (state == EditTodayPageState.longPressMenu) ...[
-              GestureDetector(
-                excludeFromSemantics: true,
-                behavior: HitTestBehavior.opaque,
-                onTap: controller.closeMenu,
-                child: const TodayScrim(),
+          type: MaterialType.transparency,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              TodayView(
+                tag: todayTag ?? EditTodayBinding.todayTag,
+                editing: true,
+                footer: _footer(context, state),
+                onShowCards: controller.showCards,
+                onEdit: controller.startEdit,
               ),
-              _holdMenu(context),
-            ],
-            if (state == EditTodayPageState.savedToast)
-              const Positioned(
-                left: 0,
-                right: 0,
-                bottom: TdSize.sp64 + TdSize.sp16,
-                child: Center(
-                  child: TdToast(
-                    icon: TdIcons.check,
-                    label: EditTodayCopy.todaySaved,
-                    size: TdToastSize.compact,
+              _modal(context, state),
+              if (state == EditTodayPageState.savedToast)
+                const Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: TdSize.sp64 + TdSize.sp16,
+                  child: Center(
+                    child: TdToast(
+                      icon: TdIcons.check,
+                      label: EditTodayCopy.todaySaved,
+                      size: TdToastSize.compact,
+                    ),
                   ),
                 ),
-              ),
-          ],
-        ),
+            ],
+          ),
         ),
       );
     });
@@ -143,14 +133,34 @@ class EditTodayView extends GetView<EditTodayController> {
     ),
   );
 
+  /// The hold menu, or the edit sheet it hides. Only Cancel and Done leave the
+  /// sheet, so a tap on its scrim keeps the edit.
+  Widget _modal(BuildContext context, EditTodayPageState state) {
+    final card = state == EditTodayPageState.longPressMenu
+        ? controller.menuCard.value
+        : null;
+    return TdModalLayer(
+      label: card == null
+          ? EditTodayCopy.sheetTitle
+          : EditTodayCopy.cardLabel(card),
+      onDismiss: card == null ? null : controller.closeMenu,
+      alignment: card == null ? Alignment.bottomCenter : Alignment.topLeft,
+      scrim: todayScrim(context),
+      child: card != null
+          ? _holdMenu(context)
+          : controller.sheetOpen.value
+          ? _sheet(context, state)
+          : null,
+    );
+  }
+
   Widget _sheet(BuildContext context, EditTodayPageState state) {
-    return Positioned(
-      left: 0,
-      right: 0,
-      top: state == EditTodayPageState.saveFailed
-          ? TdSize.sp64 * 2 + TdSize.sp22
-          : TdSize.sp64 * 2 + TdSize.sp40 + TdSize.sp2,
-      bottom: 0,
+    final top = state == EditTodayPageState.saveFailed
+        ? TdSize.sp64 * 2 + TdSize.sp22
+        : TdSize.sp64 * 2 + TdSize.sp40 + TdSize.sp2;
+    return SizedBox(
+      key: const ValueKey('sheet'),
+      height: MediaQuery.sizeOf(context).height - top,
       child: TdCard(
         padding: const EdgeInsets.fromLTRB(
           TdSize.sp18,
@@ -158,25 +168,30 @@ class EditTodayView extends GetView<EditTodayController> {
           TdSize.sp18,
           TdSize.sp16,
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: TdSize.sp8,
-          children: [
-            const Center(child: TdGrabHandle()),
-            SizedBox(
-              height: TdSize.sp32 - TdSize.sp2,
-              child: _sheetHead(context, state),
-            ),
-            Expanded(
-              child: Opacity(
-                opacity: state == EditTodayPageState.saving ? 0.4 : 1,
-                child: IgnorePointer(
-                  ignoring: state == EditTodayPageState.saving,
-                  child: _sheetBody(context, state),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: TdSize.sp8,
+            children: [
+              const Center(child: TdGrabHandle()),
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: TdSize.sp32 - TdSize.sp2,
+                ),
+                child: _sheetHead(context, state),
+              ),
+              Expanded(
+                child: Opacity(
+                  opacity: state == EditTodayPageState.saving ? 0.4 : 1,
+                  child: IgnorePointer(
+                    ignoring: state == EditTodayPageState.saving,
+                    child: _sheetBody(context, state),
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -184,7 +199,38 @@ class EditTodayView extends GetView<EditTodayController> {
 
   Widget _sheetBody(BuildContext context, EditTodayPageState state) {
     final td = context.td;
-    return Column(
+    // Enlarged text leaves the rest list no room of its own, so the whole
+    // sheet scrolls instead of the list alone.
+    final large = tdLargeText(context);
+    final rest = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: TdSize.sp6,
+      children: [
+        for (final id in controller.restCards) _restRow(context, id),
+        if (state == EditTodayPageState.thirdPinRefused) ...[
+          const Center(
+            child: TdToast(
+              icon: TdIcons.pin,
+              label: EditTodayCopy.twoPinned,
+              size: TdToastSize.compact,
+            ),
+          ),
+        ],
+        if (state == EditTodayPageState.saveFailed) ...[
+          const SizedBox(height: TdSize.sp8),
+          TdBanner(
+            icon: TdIcons.cloudOff,
+            title: EditTodayCopy.couldNotSave,
+            subtitle: EditTodayCopy.keptOnThisPhone,
+            actionLabel: EditTodayCopy.retry,
+            onAction: () => _save(controller.retry),
+            size: TdBannerSize.problem,
+            radius: TdSize.r22,
+          ),
+        ],
+      ],
+    );
+    final body = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp8,
       children: [
@@ -196,10 +242,10 @@ class EditTodayView extends GetView<EditTodayController> {
         _recoveryRow(context),
         _pinnedHead(context),
         _pinnedRows(context),
-        SizedBox(
-          height: TdSize.sp13,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: TdSize.sp13),
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
             children: [
               TodayCaption(EditTodayCopy.rest, color: td.mut),
               Text(
@@ -209,40 +255,13 @@ class EditTodayView extends GetView<EditTodayController> {
             ],
           ),
         ),
-        Expanded(
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: TdSize.sp6,
-              children: [
-                for (final id in controller.restCards) _restRow(context, id),
-                if (state == EditTodayPageState.thirdPinRefused) ...[
-                  const Center(
-                    child: TdToast(
-                      icon: TdIcons.pin,
-                      label: EditTodayCopy.twoPinned,
-                      size: TdToastSize.compact,
-                    ),
-                  ),
-                ],
-                if (state == EditTodayPageState.saveFailed) ...[
-                  const SizedBox(height: TdSize.sp8),
-                  TdBanner(
-                    icon: TdIcons.cloudOff,
-                    title: EditTodayCopy.couldNotSave,
-                    subtitle: EditTodayCopy.keptOnThisPhone,
-                    actionLabel: EditTodayCopy.retry,
-                    onAction: () => _save(controller.retry),
-                    size: TdBannerSize.problem,
-                    radius: TdSize.r22,
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
+        if (large)
+          rest
+        else
+          Expanded(child: SingleChildScrollView(child: rest)),
       ],
     );
+    return large ? SingleChildScrollView(child: body) : body;
   }
 
   Widget _sheetHead(BuildContext context, EditTodayPageState state) {
@@ -290,7 +309,7 @@ class EditTodayView extends GetView<EditTodayController> {
   Widget _recoveryRow(BuildContext context) {
     final td = context.td;
     return Container(
-      height: TdSize.sp40 + TdSize.sp4,
+      constraints: const BoxConstraints(minHeight: TdSize.sp40 + TdSize.sp4),
       padding: const EdgeInsets.only(left: TdSize.sp10, right: TdSize.sp6),
       decoration: BoxDecoration(
         color: td.well,
@@ -315,8 +334,8 @@ class EditTodayView extends GetView<EditTodayController> {
 
   Widget _pinnedHead(BuildContext context) {
     final td = context.td;
-    return SizedBox(
-      height: TdSize.sp13,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: TdSize.sp13),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -360,6 +379,11 @@ class EditTodayView extends GetView<EditTodayController> {
     );
   }
 
+  void _openMenu(BuildContext context, TodayCardId id) {
+    unawaited(Feedback.forLongPress(context));
+    controller.openMenu(id);
+  }
+
   Widget _pinnedRow(
     BuildContext context,
     TodayCardId id,
@@ -367,9 +391,9 @@ class EditTodayView extends GetView<EditTodayController> {
     TdColors td,
   ) => GestureDetector(
     behavior: HitTestBehavior.opaque,
-    onLongPress: () => controller.openMenu(id),
+    onLongPress: () => _openMenu(context, id),
     child: Container(
-      height: TdSize.sp40 + TdSize.sp4,
+      constraints: const BoxConstraints(minHeight: TdSize.sp40 + TdSize.sp4),
       padding: const EdgeInsets.only(right: TdSize.sp10),
       decoration: BoxDecoration(
         color: td.well,
@@ -383,7 +407,7 @@ class EditTodayView extends GetView<EditTodayController> {
             // The whole left end of the row drags, not only the small grip.
             child: Container(
               color: Colors.transparent,
-              height: double.infinity,
+              height: TdSize.sp40 + TdSize.sp4,
               padding: const EdgeInsets.only(left: TdSize.sp10),
               child: Icon(TdIcons.gripVertical, size: 18, color: td.mut),
             ),
@@ -434,9 +458,9 @@ class EditTodayView extends GetView<EditTodayController> {
     final full = controller.isFull(id);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onLongPress: () => controller.openMenu(id),
+      onLongPress: () => _openMenu(context, id),
       child: Container(
-        height: TdSize.sp40 + TdSize.sp4,
+        constraints: const BoxConstraints(minHeight: TdSize.sp40 + TdSize.sp4),
         padding: const EdgeInsets.symmetric(horizontal: TdSize.sp10),
         decoration: BoxDecoration(
           color: td.well,
@@ -517,39 +541,49 @@ class EditTodayView extends GetView<EditTodayController> {
 
   Widget _holdMenu(BuildContext context) {
     final td = context.td;
-    return Positioned(
-      left: TdSize.sp16,
-      top: TdSize.sp64 * 6 + TdSize.sp32 + TdSize.sp2,
-      width: TdSize.sp64 * 3 + TdSize.sp40 + TdSize.sp4,
+    return Padding(
+      key: const ValueKey('menu'),
+      padding: EdgeInsets.only(
+        left: TdSize.sp16,
+        // The layer starts below the status bar; the place is the screen's.
+        top:
+            TdSize.sp64 * 6 +
+            TdSize.sp32 +
+            TdSize.sp2 -
+            MediaQuery.paddingOf(context).top,
+      ),
       child: Container(
+        width: TdSize.sp64 * 3 + TdSize.sp40 + TdSize.sp4,
         padding: const EdgeInsets.all(TdSize.sp6),
         decoration: BoxDecoration(
           color: td.card,
           borderRadius: BorderRadius.circular(TdSize.r22),
         ),
-        child: Column(
-          spacing: TdSize.sp6,
-          children: [
-            _menuItem(
-              context,
-              icon: TdIcons.pin,
-              label: EditTodayCopy.menuPin,
-              onTap: controller.menuPin,
-            ),
-            _menuItem(
-              context,
-              icon: TdIcons.eyeOff,
-              label: EditTodayCopy.menuHide,
-              onTap: controller.menuHide,
-            ),
-            _menuItem(
-              context,
-              icon: TdIcons.pencil,
-              label: EditTodayCopy.menuEdit,
-              onTap: controller.menuEdit,
-              fill: td.well,
-            ),
-          ],
+        child: SingleChildScrollView(
+          child: Column(
+            spacing: TdSize.sp6,
+            children: [
+              _menuItem(
+                context,
+                icon: TdIcons.pin,
+                label: EditTodayCopy.menuPin,
+                onTap: controller.menuPin,
+              ),
+              _menuItem(
+                context,
+                icon: TdIcons.eyeOff,
+                label: EditTodayCopy.menuHide,
+                onTap: controller.menuHide,
+              ),
+              _menuItem(
+                context,
+                icon: TdIcons.pencil,
+                label: EditTodayCopy.menuEdit,
+                onTap: controller.menuEdit,
+                fill: td.well,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -566,7 +600,7 @@ class EditTodayView extends GetView<EditTodayController> {
     return TdTap(
       onTap: onTap,
       child: Container(
-        height: TdSize.sp40 + TdSize.sp4,
+        constraints: const BoxConstraints(minHeight: TdSize.sp40 + TdSize.sp4),
         padding: const EdgeInsets.symmetric(horizontal: TdSize.sp12),
         decoration: BoxDecoration(
           color: fill,
@@ -576,9 +610,11 @@ class EditTodayView extends GetView<EditTodayController> {
           spacing: TdSize.sp12,
           children: [
             Icon(icon, size: 18, color: td.acx),
-            Text(
-              label,
-              style: _sans(TdSize.fsBodyLg, TdWeight.fwSemibold, td.ink),
+            Expanded(
+              child: Text(
+                label,
+                style: _sans(TdSize.fsBodyLg, TdWeight.fwSemibold, td.ink),
+              ),
             ),
           ],
         ),

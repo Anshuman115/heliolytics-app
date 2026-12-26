@@ -9,6 +9,7 @@ import 'package:heliolytics/core/utils/formatters.dart';
 abstract final class WorkoutSummaryCopy {
   static const String aboutLoad = 'About training load';
   static const String editWorkout = 'Edit workout';
+  static const String more = 'More';
   static const String title = 'Workout';
   static const String titleDone = 'Workout done';
   static const String dash = '--';
@@ -22,10 +23,10 @@ abstract final class WorkoutSummaryCopy {
 
   static const String distance = 'DISTANCE';
   static const String duration = 'DURATION';
-  static const String heartSettled = 'HEART SETTLED';
+  static const String heartRateChange = 'HEART RATE CHANGE';
   static const String timeToRecover = 'TIME TO RECOVER';
   static const String bpm = 'bpm';
-  static const String justNow = 'Just now';
+  static const String today = 'Today';
 
   static const String heartRateDrop = 'HEART RATE DROP';
   static const String bpmInOneMinute = 'bpm in 1 min';
@@ -34,6 +35,33 @@ abstract final class WorkoutSummaryCopy {
   static const String minuteAfter = '1 min after';
 
   static const String splits = 'SPLITS \u00b7 PER KM';
+  static const String tallerIsFaster = 'Taller is faster';
+
+  /// `Fastest km 10 · 6:40`, or every kilometre that shares the best time.
+  static String fastestSplit(Iterable<int> kms, int sec) =>
+      'Fastest km ${kms.join(', ')}$separator${paceText(sec)}';
+
+  /// A split for a screen reader: `Km 3, 6:40, zone 4`.
+  static String splitSpoken({
+    required int km,
+    required int sec,
+    required int? zone,
+  }) => 'Km $km, ${paceText(sec)}${zone == null ? '' : ', zone $zone'}';
+
+  /// A heart rate line for a screen reader.
+  static String heartRateSpoken({
+    required int low,
+    required int high,
+    required DateTime start,
+    required DateTime end,
+    required int gaps,
+  }) =>
+      'Heart rate $low to $high bpm, ${timeRange(start, end)}'
+      '${switch (gaps) {
+        0 => '',
+        1 => ', 1 gap',
+        _ => ', $gaps gaps',
+      }}';
   static const String routeZones = 'ROUTE \u00b7 ZONES';
   static const String route = 'ROUTE';
   static const String routeFailed = 'Route didn\u2019t load.';
@@ -58,7 +86,6 @@ abstract final class WorkoutSummaryCopy {
   static const String stepsUnit = 'steps';
   static const String statLowest = 'LOWEST';
 
-
   static const String heartRate = 'HEART RATE';
   static const String minimum = 'Min';
 
@@ -78,6 +105,7 @@ abstract final class WorkoutSummaryCopy {
   static const String noHeartRate = 'No heart rate';
   static const String syncForDrop = 'Sync your strap to see this';
   static const String notEnoughHeartRate = 'Not enough heart rate';
+  static const String heartRateFailed = 'Heart rate didn\u2019t load';
   static const String noZones = 'No zones';
 
   static const String offline = "You're offline";
@@ -94,7 +122,7 @@ abstract final class WorkoutSummaryCopy {
 
   static const String done = 'Done';
   static const String deleteWorkout = 'Delete workout';
-  static const String discardCopy = 'Discard copy';
+  static const String discardCopy = 'Discard phone copy';
   static const String deletedToast = 'Workout deleted';
   static const String undo = 'Undo';
   static const String restoreFailed = 'Couldn\u2019t restore workout';
@@ -174,8 +202,21 @@ abstract final class WorkoutSummaryCopy {
     _ => '0',
   };
 
-  /// `0:09` for a pace move of nine seconds.
-  static String paceDelta(int seconds) => paceText(seconds.abs());
+  static const String same = 'same';
+
+  /// `0:09 faster` for a pace nine seconds under the compared one.
+  static String paceDelta(int seconds) => switch (seconds) {
+    0 => same,
+    < 0 => '${paceText(-seconds)} faster',
+    _ => '${paceText(seconds)} slower',
+  };
+
+  /// `4 lower` for an average four beats under the compared one.
+  static String heartRateDelta(int bpm) => switch (bpm) {
+    0 => same,
+    < 0 => '${-bpm} lower',
+    _ => '$bpm higher',
+  };
 
   /// `7:10\u20137:52`, the workout's span in IST wall-clock time.
   static String timeRange(DateTime startedAt, DateTime endedAt) {
@@ -185,7 +226,7 @@ abstract final class WorkoutSummaryCopy {
         '${formatWallClock(end, padHour: false)}';
   }
 
-  /// The header line: `Just now \u00b7 7:10\u20137:52` on the day the page
+  /// The header line: `Today \u00b7 7:10\u20137:52` on the day the page
   /// opens, `Sun 29 Nov \u00b7 17:30\u201318:22` on an earlier day.
   static String spanText({
     required DateTime startedAt,
@@ -194,7 +235,7 @@ abstract final class WorkoutSummaryCopy {
   }) {
     final start = istWallClock(startedAt);
     final sameDay = istToday(now: now) == istToday(now: startedAt);
-    final prefix = sameDay ? justNow : _dayMonth.format(start);
+    final prefix = sameDay ? today : _dayMonth.format(start);
     return '$prefix$separator${timeRange(startedAt, endedAt)}';
   }
 }

@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
-import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/workout_setup.dart';
 import 'package:heliolytics/data/services/strap/live_hr/live_hr_service.dart';
@@ -20,6 +19,8 @@ Future<void> _pump(
   WidgetTester tester,
   LiveDistanceFixture fixture, {
   Future<void> Function(LiveDistanceFixture fixture)? setup,
+  Size size = const Size(360, 760),
+  double textScale = 1,
 }) async {
   fixture.put();
   await fixture.controller.load();
@@ -27,12 +28,14 @@ Future<void> _pump(
     await setup(fixture);
   }
   tester.view.devicePixelRatio = 1;
-  tester.view.physicalSize = const Size(360, 760);
+  tester.view.physicalSize = size;
+  tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(tester.view.reset);
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   await tester.pumpWidget(
     MaterialApp(
       home: SizedBox.fromSize(
-        size: const Size(360, 760),
+        size: size,
         child: themeWithoutMaterial(
           TdMode.light,
           TdDayState.on,
@@ -249,10 +252,33 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Looks like you stopped'), findsNothing);
-    expect(find.text('PACE NOW'), findsOneWidget);
+    expect(find.text('No pace'), findsOneWidget);
   });
 
-  testWidgets('the finding frame waits for GPS and offers steps', (
+  testWidgets('Stop during the still question asks the end question alone', (
+    tester,
+  ) async {
+    final fixture = LiveDistanceFixture.create(
+      openSummary: (_) {},
+      bpm: 96,
+      clock: TestClock(DateTime.utc(2026, 12, 11, 2, 24, 2)),
+    );
+    await _pump(tester, fixture);
+    expect(find.text('Looks like you stopped'), findsOneWidget);
+
+    fixture.controller.askEnd();
+    await tester.pump();
+    expect(find.text('End run?'), findsOneWidget);
+    expect(find.text('Looks like you stopped'), findsNothing);
+    expect(find.text('Keep going'), findsOneWidget);
+
+    await tester.tap(find.text('End workout'));
+    await tester.pumpAndSettle();
+    expect(find.text('End run?'), findsNothing);
+    expect(fixture.recorder.isRunning, isFalse);
+  });
+
+  testWidgets('the finding frame waits for GPS and promises nothing', (
     tester,
   ) async {
     await _pump(
@@ -267,14 +293,9 @@ void main() {
     expect(find.text('TIME'), findsOneWidget);
     expect(find.text('DISTANCE WAITS FOR GPS'), findsOneWidget);
     expect(find.text('FINDING GPS'), findsOneWidget);
-    expect(find.text('Use steps'), findsOneWidget);
-    // Nothing to tap, so it is not drawn as a button.
-    expect(
-      find.ancestor(of: find.text('Use steps'), matching: find.byType(TdPill)),
-      findsNothing,
-    );
+    expect(find.text('Use steps'), findsNothing);
     expect(find.text('Phone near open sky'), findsOneWidget);
-    expect(find.text('almost there'), findsOneWidget);
+    expect(find.text('almost there'), findsNothing);
     expect(find.text('0:42'), findsWidgets);
   });
 
@@ -292,8 +313,132 @@ void main() {
     expect(find.text('Not saved yet'), findsOneWidget);
     expect(find.text('Still recording'), findsOneWidget);
     expect(find.text('Retry'), findsOneWidget);
-    expect(find.text('PACE NOW'), findsOneWidget);
+    expect(find.text('TIME'), findsOneWidget);
   });
+
+  testWidgets('a paused workout still says it is not saved', (tester) async {
+    await _pump(
+      tester,
+      LiveDistanceFixture.create(uploadFails: true),
+      setup: (fixture) => fixture.controller.pause(),
+    );
+
+    expect(find.text('PAUSED'), findsOneWidget);
+    expect(find.text('Not saved yet'), findsOneWidget);
+    expect(find.text('Still recording'), findsNothing);
+    expect(find.text('Retry'), findsOneWidget);
+  });
+
+  testWidgets('no pace leads with the time until a pace is back', (
+    tester,
+  ) async {
+    final fixture = LiveDistanceFixture.create();
+    await _pump(tester, fixture);
+
+    expect(find.text('TIME'), findsOneWidget);
+    expect(find.text('24:36'), findsOneWidget);
+    expect(find.text('No pace'), findsOneWidget);
+    expect(find.text('4.32 km'), findsOneWidget);
+    expect(find.text('AVG 5:41 /KM'), findsOneWidget);
+    expect(find.text('/km'), findsNothing);
+    expect(find.text('PACE NOW'), findsNothing);
+
+    fixture.recorder.recording.value = fixture.recorder.current!.copyWith(
+      stillSince: fixture.clock.now,
+    );
+    await tester.pump();
+
+    expect(find.text('PACE NOW'), findsOneWidget);
+    expect(find.text('5:42'), findsOneWidget);
+    expect(find.text('No pace'), findsNothing);
+  });
+
+  testWidgets('a lost strap reading clears the chip and says so once', (
+    tester,
+  ) async {
+    final fixture = LiveDistanceFixture.create();
+    await _pump(tester, fixture);
+    expect(find.textContaining('152'), findsOneWidget);
+
+    fixture.live.value = LiveHrState(
+      phase: LiveHrPhase.stale,
+      bpm: 152,
+      sampledAt: fixture.clock.now,
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('152'), findsNothing);
+    expect(find.bySemanticsLabel('No heart rate'), findsOneWidget);
+    expect(find.text('REC'), findsOneWidget);
+  });
+
+  for (final width in [320.0, 360.0]) {
+    for (final (name, fixture, setup) in <(
+      String,
+      LiveDistanceFixture Function(),
+      Future<void> Function(LiveDistanceFixture)?,
+    )>[
+      ('no pace', () => LiveDistanceFixture.create(), null),
+      (
+        'pace',
+        () => LiveDistanceFixture.create(
+          fixture: recordingFixture(stillSinceSec: 2),
+        ),
+        null,
+      ),
+      (
+        'paused and unsaved',
+        () => LiveDistanceFixture.create(uploadFails: true),
+        (fixture) => fixture.controller.pause(),
+      ),
+      (
+        'weak GPS',
+        () => LiveDistanceFixture.create(
+          fixture: recordingFixture(accuracyM: 48),
+        ),
+        null,
+      ),
+      (
+        'finding GPS',
+        () => LiveDistanceFixture.create(
+          fixture: recordingFixture(finding: true),
+        ),
+        null,
+      ),
+      (
+        'location off',
+        () => LiveDistanceFixture.create(locationAllowed: false),
+        null,
+      ),
+      (
+        'open map',
+        () => LiveDistanceFixture.create(),
+        (fixture) async => fixture.controller.toggleMap(),
+      ),
+      (
+        'stop sheet',
+        () => LiveDistanceFixture.create(),
+        (fixture) async => fixture.controller.askEnd(),
+      ),
+      ('still sheet', () => LiveDistanceFixture.create(bpm: 96), null),
+    ]) {
+      testWidgets('double-size text fits at $width: $name', (tester) async {
+        await _pump(
+          tester,
+          fixture(),
+          setup: setup,
+          size: Size(width, 760),
+          textScale: 2,
+        );
+
+        expect(tester.takeException(), isNull);
+        final sheet = name.endsWith('sheet');
+        final action = find.text(sheet ? 'Keep going' : 'Stop');
+        await tester.ensureVisible(action);
+        expect(action.hitTestable(), findsOneWidget);
+      });
+    }
+  }
 
   testWidgets('the map view draws the route card and the panel', (
     tester,
@@ -308,10 +453,37 @@ void main() {
 
     expect(find.text('Route only'), findsOneWidget);
     expect(find.text('Km'), findsOneWidget);
-    expect(find.text('Time'), findsOneWidget);
+    // The pace is too old, so the hero has the time and the panel does not.
+    expect(find.text('TIME'), findsOneWidget);
+    expect(find.text('24:36'), findsOneWidget);
+    expect(find.text('Time'), findsNothing);
+    expect(find.text('No pace'), findsOneWidget);
     expect(find.text('4.32'), findsOneWidget);
     expect(find.text('Route'), findsNothing);
     expect(find.text('Stop'), findsOneWidget);
+  });
+
+  testWidgets('the map panel shows the time while the hero has a pace', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      LiveDistanceFixture.create(fixture: recordingFixture(stillSinceSec: 2)),
+      setup: (fixture) async => fixture.controller.toggleMap(),
+    );
+
+    expect(find.text('PACE NOW'), findsOneWidget);
+    expect(find.text('Time'), findsOneWidget);
+    expect(find.text('No pace'), findsNothing);
+  });
+
+  testWidgets('each live tile is read as one item', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await _pump(tester, LiveDistanceFixture.create());
+
+    expect(find.bySemanticsLabel('Avg HR\n148'), findsOneWidget);
+    expect(find.bySemanticsLabel('No pace\n\u2014'), findsOneWidget);
+    semantics.dispose();
   });
 
   testWidgets('location off draws the permission strip and the steps note', (

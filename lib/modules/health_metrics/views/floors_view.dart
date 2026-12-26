@@ -5,8 +5,10 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/utils/formatters.dart';
 import 'package:heliolytics/core/widgets/components/td_dot.dart';
 import 'package:heliolytics/core/widgets/components/td_nav.dart';
+import 'package:heliolytics/core/widgets/components/td_skeleton.dart';
 import 'package:heliolytics/core/widgets/components/td_top_bar.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/core/widgets/td_screen.dart';
@@ -62,7 +64,11 @@ class FloorsView extends GetView<FloorsController> {
   String _status(FloorsPageState state) => switch (state) {
     FloorsPageState.loading => HealthMetricsCopy.statusSyncing,
     FloorsPageState.failed => HealthMetricsCopy.statusSyncError,
-    _ => HealthMetricsCopy.statusThirtyDays,
+    _ => periodStatus(
+      controller.span.value.index,
+      dayKey: controller.dayKey.value,
+      isToday: !controller.canGoNext,
+    ),
   };
 
   bool _muted(FloorsPageState state) =>
@@ -76,9 +82,17 @@ class FloorsView extends GetView<FloorsController> {
     };
     return switch (state) {
       FloorsPageState.loading => const [
-        HealthMetricsHeroSkeleton(),
-        HealthMetricsChartSkeleton(),
-        HealthMetricsDotsSkeleton(),
+        TdLoading(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: TdSize.sp10,
+            children: [
+              HealthMetricsHeroSkeleton(),
+              HealthMetricsChartSkeleton(),
+              HealthMetricsDotsSkeleton(),
+            ],
+          ),
+        ),
       ],
       FloorsPageState.failed => [
         HealthMetricsBanner(
@@ -114,9 +128,11 @@ class FloorsView extends GetView<FloorsController> {
       ],
       FloorsPageState.neverCounted => [
         _hero(state),
-        const HealthMetricsDashedBox(
+        HealthMetricsDashedBox(
           height: 200,
-          title: HealthMetricsCopy.noFloorsRecorded,
+          title: controller.canGoNext
+              ? HealthMetricsCopy.noFloors
+              : HealthMetricsCopy.noFloorsYet,
         ),
         _dots(),
       ],
@@ -151,6 +167,7 @@ class FloorsView extends GetView<FloorsController> {
         onNext: controller.nextDay,
         atEnd: !controller.canGoNext,
       ),
+      entity: controller.dayKey.value,
       value: total == null ? null : HealthMetricsCopy.floorsCount(total),
       unit: HealthMetricsCopy.floorsUnit,
       chip: chip,

@@ -6,6 +6,7 @@ import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/utils/formatters.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
+import 'package:heliolytics/core/widgets/dot_grid.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/readiness_components.dart';
 import 'package:heliolytics/data/services/sync/sync_run.dart';
@@ -208,28 +209,26 @@ class _OnStrapHero extends StatelessWidget {
       ),
       gap: TdSize.sp6,
       children: [
-        SizedBox(
-          height: TdSize.sp22,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const TodayCaption(TodayCopy.lastNight),
-              Text(
-                formatChartTime(controller.clock.value),
-                style: todaySans(
-                  size: TdSize.fsXs,
-                  weight: TdWeight.fwMedium,
-                  color: td.mut,
-                  letterSpacing: 1.2,
-                ),
+        TodayHead(
+          minHeight: TdSize.sp22,
+          children: [
+            const TodayCaption(TodayCopy.lastNight),
+            Text(
+              formatChartTime(controller.clock.value),
+              style: todaySans(
+                size: TdSize.fsXs,
+                weight: TdWeight.fwMedium,
+                color: td.mut,
+                letterSpacing: 1.2,
               ),
-            ],
-          ),
+            ),
+          ],
         ),
-        SizedBox(
-          height: TdSize.sp64,
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: TdSize.sp64),
           child: Align(
             alignment: Alignment.bottomLeft,
+            heightFactor: 1,
             child: Text(
               TodayCopy.onStrap,
               style: todaySans(
@@ -252,28 +251,27 @@ class _OnStrapHero extends StatelessWidget {
             color: td.ink,
           ),
         ),
-        SizedBox(height: TdSize.sp64 + TdSize.sp12, child: _StuckDots(controller: controller)),
-        SizedBox(
-          height: TdSize.sp20 + TdSize.sp10,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: retrying
-                ? [
-                    _SyncProgress(run: controller.syncRun, dots: controller.syncDots),
-                    const TdHandNote(
-                      TodayCopy.hangOn,
-                      size: TdHandNoteSize.compact,
-                    ),
-                  ]
-                : [
-                    Text(
-                      TodayCopy.lastTried(_lastTriedLabel(controller)),
-                      style: todaySans(size: TdSize.fsXs, color: td.mut),
-                    ),
-                    _SyncNowAction(onTap: onSync),
-                  ],
-          ),
+        _StuckDots(controller: controller),
+        TodayHead(
+          minHeight: TdSize.sp20 + TdSize.sp10,
+          children: retrying
+              ? [
+                  _SyncProgress(
+                    run: controller.syncRun,
+                    dots: controller.syncDots,
+                  ),
+                  const TdHandNote(
+                    TodayCopy.hangOn,
+                    size: TdHandNoteSize.compact,
+                  ),
+                ]
+              : [
+                  Text(
+                    TodayCopy.lastTried(_lastTriedLabel(controller)),
+                    style: todaySans(size: TdSize.fsXs, color: td.mut),
+                  ),
+                  _SyncNowAction(onTap: onSync),
+                ],
         ),
       ],
     );
@@ -326,8 +324,8 @@ class _SyncProgress extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
       spacing: TdSize.sp8,
       children: [
         Row(
@@ -354,7 +352,6 @@ class _SyncProgress extends StatelessWidget {
         ),
         Text(
           TodayCopy.syncingUnits(run),
-          maxLines: 1,
           style: todaySans(
             size: TdSize.fsXs,
             weight: TdWeight.fwBold,
@@ -378,23 +375,11 @@ class _StuckDots extends StatelessWidget {
   Widget _build(BuildContext context) {
     final dots = controller.dots;
     final today = dots.length - 1;
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        for (var row = 0; row < 3; row++)
-          Row(
-            spacing: TdSize.sp8,
-            children: [
-              for (var column = 0; column < 10; column++)
-                if (row * 10 + column < dots.length)
-                  TdDot(
-                    kind: row * 10 + column == today
-                        ? DotKind.pending
-                        : _dotKind(dots[row * 10 + column]),
-                  ),
-            ],
-          ),
-      ],
+    return DotGrid(
+      count: dots.length,
+      dot: (index) => TdDot(
+        kind: index == today ? DotKind.pending : _dotKind(dots[index]),
+      ),
     );
   }
 
@@ -414,7 +399,6 @@ class _StuckBodyCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final td = context.td;
     return TodayCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp10,
@@ -422,35 +406,27 @@ class _StuckBodyCard extends StatelessWidget {
       ),
       gap: TdSize.sp5,
       children: [
-        SizedBox(
-          height: TdSize.sp13,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              TodayCaption(caption),
-              Text(
-                right,
-                style: todaySans(
-                  size: TdSize.fsXs,
-                  weight: TdWeight.fwBold,
-                  color: td.mut,
-                ),
-              ),
-            ],
-          ),
-        ),
-        Row(
-          spacing: TdSize.sp6,
+        TodayHead(
+          minHeight: TdSize.sp13,
           children: [
+            TodayCaption(caption),
+            Text(
+              right,
+              style: todaySans(
+                size: TdSize.fsXs,
+                weight: TdWeight.fwBold,
+                color: context.td.mut,
+              ),
+            ),
+          ],
+        ),
+        TodaySignalTiles(
+          tiles: [
             for (final vital in TodayVital.values)
-              Expanded(
-                child: TdSignal(
-                  size: SignalSize.compact,
-                  label: TodayCopy.vitalLabel(vital.name),
-                  tone: SignalTone.missing,
-                  outlineColor: td.dl,
-                ),
+              (
+                label: TodayCopy.vitalLabel(vital.name),
+                value: null,
+                tone: SignalTone.missing,
               ),
           ],
         ),
@@ -479,14 +455,20 @@ class _LastNightRow extends StatelessWidget {
           spacing: TdSize.sp8,
           children: [
             Icon(TdIcons.moon, size: TdSize.sp14, color: td.acx),
-            const TodayCaption(TodayCopy.lastNightCaption),
-            const Spacer(),
-            Text(
-              label,
-              style: todaySans(
-                size: TdSize.fsSm,
-                weight: TdWeight.fwBold,
-                color: td.ink,
+            Expanded(
+              child: TodayHead(
+                minHeight: 0,
+                children: [
+                  const TodayCaption(TodayCopy.lastNightCaption),
+                  Text(
+                    label,
+                    style: todaySans(
+                      size: TdSize.fsSm,
+                      weight: TdWeight.fwBold,
+                      color: td.ink,
+                    ),
+                  ),
+                ],
               ),
             ),
             Icon(TdIcons.chevronRight, size: TdSize.sp14, color: td.mut),

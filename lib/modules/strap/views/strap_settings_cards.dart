@@ -113,15 +113,12 @@ class StrapSettingRows extends StatelessWidget {
                           color: colors.ink,
                         ),
                       ),
-                    Opacity(
-                      opacity: sending ? 0.45 : 1,
-                      child: TdToggle(
-                        label: StrapCopy.shareHeartRate,
-                        value: sharing,
-                        onChanged: locked
-                            ? null
-                            : (_) => unawaited(controller.toggleSharing()),
-                      ),
+                    TdToggle(
+                      label: StrapCopy.shareHeartRate,
+                      value: sharing,
+                      onChanged: locked
+                          ? null
+                          : (_) => unawaited(controller.toggleSharing()),
                     ),
                   ],
                 ),

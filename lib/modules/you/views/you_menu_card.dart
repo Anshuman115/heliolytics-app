@@ -23,7 +23,12 @@ class YouMenuCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     final band = _bandStatus(colors);
-    final keyMissing = controller.authKeySaved.value == false;
+    // A key the strap refused needs the same page as a missing one.
+    final keyProblem = controller.authKeySaved.value == false
+        ? YouCopy.required
+        : controller.authKeyRejected.value
+        ? YouCopy.rejected
+        : null;
     return TdCard(
       padding: const EdgeInsets.symmetric(
         horizontal: TdSize.sp16,
@@ -38,6 +43,7 @@ class YouMenuCard extends StatelessWidget {
             valueDotColor: band.dot,
             valueDotOutlined: band.outlined,
             first: true,
+            minHeight: TdTap.minReach,
             onTap: () => Get.toNamed<void>(Routes.bandAlerts),
           ),
           Obx(() {
@@ -46,6 +52,7 @@ class YouMenuCard extends StatelessWidget {
             return TdListRow(
               icon: TdIcons.server,
               label: YouCopy.server,
+              minHeight: TdTap.minReach,
               value: signedOut ? null : YouCopy.signedIn,
               valueWidget: signedOut
                   ? TdPill(
@@ -61,25 +68,31 @@ class YouMenuCard extends StatelessWidget {
           TdListRow(
             icon: TdIcons.keyRound,
             label: YouCopy.authKey,
-            value: keyMissing ? null : _keyText,
-            valueWidget: keyMissing
+            minHeight: TdTap.minReach,
+            value: keyProblem == null ? _keyText : null,
+            valueWidget: keyProblem != null
                 ? TdPill(
-                    label: YouCopy.required,
+                    label: keyProblem,
                     tone: PillTone.well,
                     size: PillSize.status,
                     dotColor: colors.acx,
                   )
                 : null,
-            onTap: () => Get.toNamed<void>(Routes.authKey),
+            onTap: () async {
+              await Get.toNamed<void>(Routes.authKey);
+              await controller.refreshDevice();
+            },
           ),
           TdListRow(
             icon: TdIcons.stethoscope,
             label: YouCopy.diagnostics,
+            minHeight: TdTap.minReach,
             onTap: () => Get.toNamed<void>(Routes.settingsDiagnostics),
           ),
           TdListRow(
             icon: TdIcons.scrollText,
             label: YouCopy.logs,
+            minHeight: TdTap.minReach,
             onTap: () => Get.toNamed<void>(Routes.settingsLogs),
           ),
           Obx(() {
@@ -87,6 +100,7 @@ class YouMenuCard extends StatelessWidget {
             return TdListRow(
               icon: TdIcons.info,
               label: YouCopy.about,
+              minHeight: TdTap.minReach,
               value: version == null
                   ? null
                   : YouCopy.updateAvailable(version),
@@ -101,7 +115,7 @@ class YouMenuCard extends StatelessWidget {
   String get _keyText => switch (controller.authKeySaved.value) {
     true => YouCopy.saved,
     false => YouCopy.required,
-    null => YouCopy.empty,
+    null => controller.deviceRead.value ? YouCopy.notLoaded : YouCopy.empty,
   };
 
   ({String text, Color? dot, bool outlined}) _bandStatus(TdColors colors) {

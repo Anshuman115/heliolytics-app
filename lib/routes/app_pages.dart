@@ -287,6 +287,7 @@ abstract final class AppPages {
       binding: DeleteSleepBinding(),
       opaque: false,
       transition: Transition.noTransition,
+      transitionDuration: _sheetDuration,
       // A full-screen dialog keeps the page beneath from playing its exit
       // transition, which on Android fades it out and leaves a bare scrim.
       fullscreenDialog: true,
@@ -323,6 +324,7 @@ abstract final class AppPages {
       binding: SleepGoalBinding(),
       opaque: false,
       transition: Transition.noTransition,
+      transitionDuration: _sheetDuration,
       // A full-screen dialog keeps the page beneath from playing its exit
       // transition, which on Android fades it out and leaves a bare scrim.
       fullscreenDialog: true,
@@ -460,6 +462,7 @@ abstract final class AppPages {
       binding: GoalsBinding(),
       opaque: false,
       transition: Transition.noTransition,
+      transitionDuration: _sheetDuration,
       // A full-screen dialog keeps the page beneath from playing its exit
       // transition, which on Android fades it out and leaves a bare scrim.
       fullscreenDialog: true,
@@ -477,6 +480,7 @@ abstract final class AppPages {
       binding: EditWorkoutBinding(),
       opaque: false,
       transition: Transition.noTransition,
+      transitionDuration: _sheetDuration,
       // A full-screen dialog keeps the page beneath from playing its exit
       // transition, which on Android fades it out and leaves a bare scrim.
       fullscreenDialog: true,
@@ -596,6 +600,10 @@ abstract final class AppPages {
     ),
   ];
 
+  /// How long a sheet drawn over its page takes to open and to close: as long
+  /// as a `TdModalLayer`.
+  static const Duration _sheetDuration = Duration(milliseconds: 180);
+
   static GetPage<void> _page(
     String name,
     Widget Function() page, {
@@ -603,6 +611,7 @@ abstract final class AppPages {
     bool opaque = true,
     bool fullscreenDialog = false,
     Transition? transition,
+    Duration? transitionDuration,
   }) => GetPage(
     name: name,
     page: page,
@@ -610,6 +619,7 @@ abstract final class AppPages {
     opaque: opaque,
     fullscreenDialog: fullscreenDialog,
     transition: transition,
+    transitionDuration: transitionDuration,
     middlewares: [SetupGateMiddleware(), RouteParamsMiddleware(name)],
   );
 }

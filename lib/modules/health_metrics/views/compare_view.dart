@@ -5,12 +5,14 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/td_modal_layer.dart';
 import 'package:heliolytics/core/widgets/components/td_sheet_scope.dart';
 import 'package:heliolytics/core/widgets/components/td_back_bar.dart';
 import 'package:heliolytics/core/widgets/components/td_dot.dart';
 import 'package:heliolytics/core/widgets/components/td_icon_button.dart';
 import 'package:heliolytics/core/widgets/components/td_nav.dart';
 import 'package:heliolytics/core/widgets/components/td_pill.dart';
+import 'package:heliolytics/core/widgets/components/td_skeleton.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/core/widgets/td_screen.dart';
 import 'package:heliolytics/data/models/compare_series.dart';
@@ -32,59 +34,58 @@ class CompareView extends GetView<CompareController> {
     return Obx(() {
       final state = controller.pageState;
       final td = context.td;
-      // The sheets sit outside TdScreen's Scaffold: the Material gives their text the theme's style instead of the debug underline.
       return TdSheetScope(
         open: controller.pickerOpen.value,
         onClose: controller.closePicker,
-        child: Material(
-          type: MaterialType.transparency,
-          child: Stack(
-            children: [
-              TdScreen(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: TdSize.sp10,
-                  children: [
-                    TdBackBar(
-                      title: CompareCopy.title,
-                      padding: EdgeInsets.zero,
-                      actions: [
-                        TdIconButton(
-                          icon: TdIcons.arrowLeftRight,
-                          label: CompareCopy.swap,
-                          onPressed: controller.swap,
-                        ),
-                      ],
-                    ),
-                    MetricPeriodControl(
-                      selected: controller.range.value.index,
-                      dayLocked: true,
-                      onChanged: _changeRange,
-                    ),
-                    if (_showsPickers(state))
-                      ComparePickers(
-                        first: CompareCopy.metricName(controller.metricA.value),
-                        second: CompareCopy.metricName(
-                          controller.metricB.value,
-                        ),
-                        onTap: controller.openPicker,
+        child: Stack(
+          children: [
+            TdScreen(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: TdSize.sp10,
+                children: [
+                  TdBackBar(
+                    title: CompareCopy.title,
+                    padding: EdgeInsets.zero,
+                    actions: [
+                      TdIconButton(
+                        icon: TdIcons.arrowLeftRight,
+                        label: CompareCopy.swap,
+                        onPressed: controller.swap,
                       ),
-                    ..._content(state, td.dl),
-                    const Spacer(),
-                    TdNav(
-                      active: NavTab.trends,
-                      onTap: (tab) => Get.find<ShellNavController>().open(tab),
+                    ],
+                  ),
+                  MetricPeriodControl(
+                    selected: controller.range.value.index,
+                    dayLocked: true,
+                    onChanged: _changeRange,
+                  ),
+                  if (_showsPickers(state))
+                    ComparePickers(
+                      first: CompareCopy.metricName(controller.metricA.value),
+                      second: CompareCopy.metricName(controller.metricB.value),
+                      onTap: controller.openPicker,
                     ),
-                  ],
-                ),
+                  ..._content(state, td.dl),
+                  const Spacer(),
+                  TdNav(
+                    active: NavTab.trends,
+                    onTap: (tab) => Get.find<ShellNavController>().open(tab),
+                  ),
+                ],
               ),
-              if (controller.pickerOpen.value)
-                ComparePickerSheet(
-                  controller: controller,
-                  side: controller.pickerSide.value,
-                ),
-            ],
-          ),
+            ),
+            TdModalLayer(
+              label: CompareCopy.pickHeading,
+              onDismiss: controller.closePicker,
+              child: controller.pickerOpen.value
+                  ? ComparePickerSheet(
+                      controller: controller,
+                      side: controller.pickerSide.value,
+                    )
+                  : null,
+            ),
+          ],
         ),
       );
     });
@@ -110,9 +111,17 @@ class CompareView extends GetView<CompareController> {
     switch (state) {
       case ComparePageState.loading:
         return [
-          HealthMetricsHeroSkeleton(color: skeleton),
-          HealthMetricsChartSkeleton(color: skeleton),
-          HealthMetricsDotsSkeleton(color: skeleton),
+          TdLoading(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: TdSize.sp10,
+              children: [
+                HealthMetricsHeroSkeleton(color: skeleton),
+                HealthMetricsChartSkeleton(color: skeleton),
+                HealthMetricsDotsSkeleton(color: skeleton),
+              ],
+            ),
+          ),
         ];
       case ComparePageState.failed:
         return [
@@ -144,8 +153,8 @@ class CompareView extends GetView<CompareController> {
                 : HealthMetricsCopy.showingSync(clock),
             onRetry: controller.retry,
           ),
-          Opacity(opacity: HealthMetricsCopy.cachedFade, child: _hero(state)),
-          Opacity(opacity: HealthMetricsCopy.cachedFade, child: _dots(state)),
+          _hero(state),
+          _dots(state),
           HealthMetricsNote(
             text: clock == null
                 ? HealthMetricsCopy.cloudIsQuiet
@@ -180,8 +189,8 @@ class CompareView extends GetView<CompareController> {
           CompareChartCard(
             days: controller.days,
             axis: controller.axisDays,
-            firstLegend: CompareCopy.legendName(controller.metricA.value),
-            secondLegend: CompareCopy.legendName(controller.metricB.value),
+            first: controller.metricA.value,
+            second: controller.metricB.value,
           ),
           _dots(state),
           HealthMetricsNote(

@@ -9,6 +9,7 @@ import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/ist_time.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/core/utils/display_format.dart';
+import 'package:heliolytics/core/utils/formatters.dart';
 import 'package:heliolytics/data/models/day_metric.dart';
 import 'package:heliolytics/data/models/day_notes.dart';
 import 'package:heliolytics/data/models/steps.dart';
@@ -49,8 +50,9 @@ enum StepsPeriod {
   bool get fromHistory => this == sixMonths || this == year;
 }
 
-/// The words of the steps chip beside the number.
-enum StepsChip { goalMet, ahead, behindUsual }
+/// The words of the steps chip beside the number; [none] when there is no
+/// usual count to compare with.
+enum StepsChip { goalMet, ahead, behindUsual, none }
 
 /// How one hour of the bar strip is drawn.
 enum StepsBarTone { past, peak, current, future }
@@ -79,7 +81,9 @@ class StepsController extends GetxController {
     required StepsService steps,
     required NotesService notes,
     required ConnectivityState connectivity,
+    DateTime Function() now = DateTime.now,
   }) : dayKey = dayKey.obs,
+       _now = now,
        _metrics = metrics,
        _steps = steps,
        _notes = notes,
@@ -103,6 +107,7 @@ class StepsController extends GetxController {
   final StepsService _steps;
   final NotesService _notes;
   final ConnectivityState _connectivity;
+  final DateTime Function() _now;
 
   /// The day this page shows; [setDay] moves it.
   final RxString dayKey;
@@ -154,7 +159,7 @@ class StepsController extends GetxController {
     if (_connectivity.offline.value) return StepsPageState.offline;
     return switch (chip) {
       StepsChip.goalMet => StepsPageState.goalMet,
-      StepsChip.ahead => StepsPageState.hourlyBars,
+      StepsChip.ahead || StepsChip.none => StepsPageState.hourlyBars,
       StepsChip.behindUsual => StepsPageState.behindUsual,
     };
   }
@@ -175,14 +180,15 @@ class StepsController extends GetxController {
   List<StepsDayTotal> get totals30 => steps.value?.totals30 ?? const [];
 
   /// The chip rule: the goal first, then the usual count by now. A total at
-  /// the usual count is ahead; a total at the goal has met it.
+  /// the usual count is ahead; a total at the goal has met it; a day without
+  /// a usual count is neither ahead nor behind.
   StepsChip get chip {
     final total = this.total ?? 0;
     final goal = this.goal;
     if (goal != null && total >= goal) return StepsChip.goalMet;
     final usual = usualByNow;
-    if (usual == null || total >= usual) return StepsChip.ahead;
-    return StepsChip.behindUsual;
+    if (usual == null) return StepsChip.none;
+    return total >= usual ? StepsChip.ahead : StepsChip.behindUsual;
   }
 
   double get fillFraction {
@@ -205,7 +211,28 @@ class StepsController extends GetxController {
     final goal = this.goal;
     final total = this.total;
     if (goal == null || goal <= 0 || total == null) return null;
-    return (total * 100 / goal).round();
+    return displayGoalPercent(total, goal);
+  }
+
+  /// The steps still to go once the share would round up to the goal, so a day
+  /// just short of it never reads as done; null otherwise.
+  int? get lastStepsToGoal {
+    final goal = this.goal;
+    final total = this.total;
+    if (goal == null || goal <= 0 || total == null || total >= goal) {
+      return null;
+    }
+    return (total * 100 / goal).round() < 100 ? null : goal - total;
+  }
+
+  /// The steps counted past the goal; null at or under it.
+  int? get stepsAboveGoal {
+    final goal = this.goal;
+    final total = this.total;
+    if (goal == null || goal <= 0 || total == null || total <= goal) {
+      return null;
+    }
+    return total - goal;
   }
 
   /// The IST hour the day's records run to, or null without one.
@@ -233,7 +260,7 @@ class StepsController extends GetxController {
   }
 
   /// True while a later day exists to move to; the next chevron stops at today.
-  bool get canGoNext => dayKey.value.compareTo(todayDayKey()) < 0;
+  bool get canGoNext => dayKey.value.compareTo(todayDayKey(now: _now())) < 0;
 
   /// The first day of the range the period shows, the page's day last.
   String get rangeStart => shiftDayKey(dayKey.value, 1 - period.value.days);
@@ -358,7 +385,7 @@ class StepsController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    if (dayKey.value.isEmpty) dayKey.value = todayDayKey();
+    if (dayKey.value.isEmpty) dayKey.value = todayDayKey(now: _now());
     unawaited(load());
   }
 

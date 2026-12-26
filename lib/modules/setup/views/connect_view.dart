@@ -9,7 +9,9 @@ import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
+import 'package:heliolytics/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/modules/setup/controllers/connect_controller.dart';
+import 'package:heliolytics/modules/setup/views/setup_copy.dart';
 import 'package:heliolytics/modules/setup/views/setup_parts.dart';
 import 'package:heliolytics/modules/setup/views/setup_wizard_layout.dart';
 import 'package:heliolytics/routes/app_routes.dart';
@@ -22,6 +24,9 @@ class ConnectView extends GetView<ConnectController> {
   Widget build(BuildContext context) {
     return Obx(() {
       final state = controller.state.value;
+      final keyRejected =
+          state == ConnectState.failed &&
+          controller.failure.value == BandFailure.keyRejected;
       return SetupWizardLayout(
         stepLabel: setupStepLabel(Routes.setupConnect),
         activeSegment: SetupWizard.stepNumber(Routes.setupConnect),
@@ -41,8 +46,9 @@ class ConnectView extends GetView<ConnectController> {
           strapLabel: _strapLabel,
           battery: controller.battery.value,
           failureMessage: controller.failureMessage.value,
+          keyRejected: keyRejected,
         ),
-        action: _action(state),
+        action: SetupCta(action: _action(state, keyRejected: keyRejected)),
       );
     });
   }
@@ -57,33 +63,39 @@ class ConnectView extends GetView<ConnectController> {
     return '..${mac.substring(mac.length - 4)}';
   }
 
-  Widget _action(ConnectState state) => switch (state) {
-    ConnectState.connecting => const TdButton.setup(
-      label: 'Connecting…',
-      icon: TdIcons.loader,
-      disabled: true,
-    ),
-    ConnectState.authenticating => const TdButton.setup(
-      label: 'Checking…',
-      icon: TdIcons.loader,
-      disabled: true,
-    ),
-    ConnectState.retrying => const TdButton.setup(
-      label: 'Retrying…',
-      icon: TdIcons.loader,
-      disabled: true,
-    ),
-    ConnectState.failed => TdButton.setup(
-      label: 'Retry',
-      icon: TdIcons.refreshCw,
-      onPressed: () => unawaited(controller.retry()),
-    ),
-    ConnectState.connected => TdButton.setup(
-      label: 'Continue',
-      icon: TdIcons.arrowRight,
-      onPressed: () => Get.toNamed(SetupWizard.after(Routes.setupConnect)),
-    ),
-  };
+  Widget _action(ConnectState state, {required bool keyRejected}) =>
+      switch (state) {
+        ConnectState.connecting => const TdButton.setup(
+          label: 'Connecting…',
+          icon: TdIcons.loader,
+          disabled: true,
+        ),
+        ConnectState.authenticating => const TdButton.setup(
+          label: 'Checking…',
+          icon: TdIcons.loader,
+          disabled: true,
+        ),
+        ConnectState.retrying => const TdButton.setup(
+          label: 'Retrying…',
+          icon: TdIcons.loader,
+          disabled: true,
+        ),
+        ConnectState.failed when keyRejected => TdButton.setup(
+          label: SetupCopy.enterKeyAgain,
+          icon: TdIcons.key,
+          onPressed: () => unawaited(controller.enterKeyAgain()),
+        ),
+        ConnectState.failed => TdButton.setup(
+          label: 'Retry',
+          icon: TdIcons.refreshCw,
+          onPressed: () => unawaited(controller.retry()),
+        ),
+        ConnectState.connected => TdButton.setup(
+          label: 'Continue',
+          icon: TdIcons.arrowRight,
+          onPressed: () => Get.toNamed(SetupWizard.after(Routes.setupConnect)),
+        ),
+      };
 }
 
 class _ConnectBody extends StatelessWidget {
@@ -92,12 +104,16 @@ class _ConnectBody extends StatelessWidget {
     required this.strapLabel,
     required this.battery,
     required this.failureMessage,
+    required this.keyRejected,
   });
 
   final ConnectState state;
   final String strapLabel;
   final int? battery;
   final String? failureMessage;
+
+  /// The link opened and the strap refused the saved key.
+  final bool keyRejected;
 
   @override
   Widget build(BuildContext context) {
@@ -124,8 +140,12 @@ class _ConnectBody extends StatelessWidget {
         if (failed)
           SetupBanner(
             icon: TdIcons.circleAlert,
-            title: 'Connection failed',
-            subtitle: failureMessage ?? '',
+            title: keyRejected
+                ? SetupCopy.keyRejectedTitle
+                : SetupCopy.connectFailedTitle,
+            subtitle: keyRejected
+                ? SetupCopy.keyRejected
+                : failureMessage ?? '',
           ),
         if (!failed)
           _StrapCard(
@@ -140,9 +160,9 @@ class _ConnectBody extends StatelessWidget {
               ConnectState.failed => null,
             },
           ),
-        _Checklist(state: state),
+        _Checklist(state: state, keyRejected: keyRejected),
         const Spacer(),
-        if (failed) const SetupNote('keep it close'),
+        if (failed && !keyRejected) const SetupNote('keep it close'),
         if (connected) const SetupNote('ready to sync'),
       ],
     );
@@ -193,8 +213,6 @@ class _StrapCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontFamily: TdFont.fontSans,
                     fontSize: TdSize.fsBodyLg,
@@ -245,9 +263,10 @@ class _StrapCard extends StatelessWidget {
 }
 
 class _Checklist extends StatelessWidget {
-  const _Checklist({required this.state});
+  const _Checklist({required this.state, required this.keyRejected});
 
   final ConnectState state;
+  final bool keyRejected;
 
   @override
   Widget build(BuildContext context) {
@@ -255,56 +274,90 @@ class _Checklist extends StatelessWidget {
     // In the retry frame the first attempt already failed; OpenPencil still spins
     // the Connecting row while the retry opens the link.
     final connectingDone =
-        state == ConnectState.authenticating || state == ConnectState.connected;
+        keyRejected ||
+        state == ConnectState.authenticating ||
+        state == ConnectState.connected;
     final connectingSpinning =
         state == ConnectState.connecting || state == ConnectState.retrying;
     final authenticatingDone = state == ConnectState.connected;
     final authenticatingSpinning = state == ConnectState.authenticating;
     final connectedDone = state == ConnectState.connected;
-    Widget row(String label, _CheckProgress progress) => Row(
-      spacing: TdSize.sp12,
-      children: [
-        SizedBox(
-          width: 22,
-          height: 22,
-          child: switch (progress) {
-            _CheckProgress.done => Container(
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: colors.ac,
+    // Only a rejected key names the step that failed.
+    final pendingLabel = state == ConnectState.failed && !keyRejected
+        ? SetupCopy.stepNotFinished
+        : SetupCopy.stepNotStarted;
+    Widget row(String label, _CheckProgress progress) => Semantics(
+      container: true,
+      excludeSemantics: true,
+      label:
+          '$label, ${switch (progress) {
+            _CheckProgress.done => SetupCopy.stepDone,
+            _CheckProgress.spinning => SetupCopy.stepInProgress,
+            _CheckProgress.failed => SetupCopy.stepFailed,
+            _CheckProgress.pending => pendingLabel,
+          }}',
+      child: Row(
+        spacing: TdSize.sp12,
+        children: [
+          SizedBox(
+            width: 22,
+            height: 22,
+            child: switch (progress) {
+              _CheckProgress.done => Container(
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: colors.ac,
+                ),
+                child: Icon(TdIcons.check, size: 14, color: colors.onac),
               ),
-              child: Icon(TdIcons.check, size: 14, color: colors.onac),
-            ),
-            _CheckProgress.spinning => Container(
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: colors.well,
+              _CheckProgress.spinning => Container(
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: colors.well,
+                ),
+                child: Icon(TdIcons.loader, size: 12, color: colors.acx),
               ),
-              child: Icon(TdIcons.loader, size: 12, color: colors.acx),
-            ),
-            _CheckProgress.pending => Container(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: colors.df),
+              _CheckProgress.failed => Container(
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: colors.ink,
+                ),
+                child: Icon(TdIcons.x, size: 14, color: colors.card),
               ),
-            ),
-          },
-        ),
-        Text(
-          label,
-          style: TextStyle(
-            fontFamily: TdFont.fontSans,
-            fontSize: TdSize.fsTitleSm,
-            fontWeight: progress == _CheckProgress.done
-                ? TdWeight.fwBold
-                : TdWeight.fwMedium,
-            height: 20 / TdSize.fsTitleSm,
-            color: progress == _CheckProgress.done ? colors.ink : colors.mut,
+              _CheckProgress.pending => Container(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: colors.df),
+                ),
+              ),
+            },
           ),
-        ),
-      ],
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontFamily: TdFont.fontSans,
+                  fontSize: TdSize.fsTitleSm,
+                  fontWeight: progress == _CheckProgress.done
+                      ? TdWeight.fwBold
+                      : TdWeight.fwMedium,
+                  height: 20 / TdSize.fsTitleSm,
+                  color: switch (progress) {
+                    _CheckProgress.done || _CheckProgress.failed => colors.ink,
+                    _CheckProgress.spinning ||
+                    _CheckProgress.pending => colors.mut,
+                  },
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
     return Container(
       width: double.infinity,
@@ -330,7 +383,9 @@ class _Checklist extends StatelessWidget {
           ),
           row(
             'Authenticating',
-            authenticatingDone
+            keyRejected
+                ? _CheckProgress.failed
+                : authenticatingDone
                 ? _CheckProgress.done
                 : authenticatingSpinning
                 ? _CheckProgress.spinning
@@ -346,4 +401,4 @@ class _Checklist extends StatelessWidget {
   }
 }
 
-enum _CheckProgress { done, spinning, pending }
+enum _CheckProgress { done, spinning, failed, pending }

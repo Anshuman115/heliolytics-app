@@ -104,28 +104,30 @@ class _LoadingBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: TdSize.sp8,
-      children: [
-        _LoadingHero(controller: controller),
-        const _LoadingCard(
-          height: _numbersHeight,
-          gap: TdSize.sp5,
-          caption: YourWeekCopy.weekInNumbers,
-          bars: [(_tileWidth, _tileHeight)],
-        ),
-        const _LoadingCard(
-          height: _comparedHeight,
-          gap: TdSize.sp10,
-          caption: YourWeekCopy.againstLastWeek,
-          bars: [
-            (TdSize.sp64 + TdSize.sp40 + TdSize.sp40 + TdSize.sp6, _barHeight),
-            (TdSize.sp64 + TdSize.sp64 + TdSize.sp40 + TdSize.sp22, _barHeight),
-            (TdSize.sp64 + TdSize.sp64 + TdSize.sp2, _barHeight),
-          ],
-        ),
-      ],
+    return TdLoading(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: TdSize.sp8,
+        children: [
+          _LoadingHero(controller: controller),
+          const _LoadingCard(
+            height: _numbersHeight,
+            gap: TdSize.sp5,
+            caption: YourWeekCopy.weekInNumbers,
+            bars: [(_tileWidth, _tileHeight)],
+          ),
+          const _LoadingCard(
+            height: _comparedHeight,
+            gap: TdSize.sp10,
+            caption: YourWeekCopy.againstLastWeek,
+            bars: [
+              (TdSize.sp64 + TdSize.sp40 * 2 + TdSize.sp6, _barHeight),
+              (TdSize.sp64 * 2 + TdSize.sp40 + TdSize.sp22, _barHeight),
+              (TdSize.sp64 * 2 + TdSize.sp2, _barHeight),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

@@ -107,14 +107,14 @@ class FindStrapController extends GetxController {
     if (_scanning) return;
     _scanning = true;
     _collected.clear();
-    state.value = devices.isEmpty
+    state.value = strap == null
         ? FindStrapState.scanning
         : FindStrapState.scanningAgain;
     try {
       await _band.startScan(window: scanWindow);
       if (isClosed) return;
       _publish();
-      state.value = devices.isEmpty
+      state.value = strap == null
           ? FindStrapState.noneFound
           : FindStrapState.results;
     } catch (error) {

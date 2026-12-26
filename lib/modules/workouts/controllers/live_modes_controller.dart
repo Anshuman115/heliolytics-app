@@ -4,13 +4,16 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/day_key.dart';
+import 'package:heliolytics/core/haptics/workout_haptics.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/data/models/sport.dart';
 import 'package:heliolytics/data/models/workout_session.dart';
+import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/data/services/workouts/strap_release.dart';
 import 'package:heliolytics/data/services/workouts/workout_recorder_service.dart';
+import 'package:heliolytics/modules/workouts/controllers/workout_zone_feedback.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
 /// The Live · modes frames OpenPencil draws: [strapAway] while the strap is
@@ -30,11 +33,13 @@ class LiveModesController extends GetxController {
     required WorkoutRecorderService recorder,
     required LiveHrService liveHr,
     required BandSessionService band,
+    required ConnectivityState connectivity,
     DateTime Function()? now,
     void Function(String clientId)? openSummary,
   }) : _recorder = recorder,
        _liveHr = liveHr,
        _band = band,
+       _connectivity = connectivity,
        _now = now ?? DateTime.now,
        _openSummary = openSummary ?? _defaultOpenSummary {
     live = Rx<LiveHrState>(_liveHr.state.value);
@@ -53,6 +58,7 @@ class LiveModesController extends GetxController {
   final WorkoutRecorderService _recorder;
   final LiveHrService _liveHr;
   final BandSessionService _band;
+  final ConnectivityState _connectivity;
   final DateTime Function() _now;
 
   /// Opens the summary of the finished workout from the phone's copy; the
@@ -82,6 +88,7 @@ class LiveModesController extends GetxController {
   Worker? _liveWorker;
   Worker? _strapWorker;
   Worker? _endWorker;
+  final WorkoutZoneFeedback _zoneFeedback = WorkoutZoneFeedback();
 
   /// The workout this page shows while it has not ended it itself.
   String? _attachedId;
@@ -89,7 +96,10 @@ class LiveModesController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    _liveWorker = ever(_liveHr.state, (value) => live.value = value);
+    _liveWorker = ever(_liveHr.state, (value) {
+      live.value = value;
+      _zoneFeedback.onLive(value, _recorder.current);
+    });
     _strapWorker = onStrapReleased(_band, () {
       if (!isClosed) unawaited(startLive());
     });
@@ -102,6 +112,7 @@ class LiveModesController extends GetxController {
     _liveWorker?.dispose();
     _strapWorker?.dispose();
     _endWorker?.dispose();
+    _zoneFeedback.dispose();
     // A running workout keeps its strap heart rate after the page closes.
     if (!_recorder.isRunning) unawaited(_liveHr.stopMonitoring());
     super.onClose();
@@ -172,6 +183,23 @@ class LiveModesController extends GetxController {
       live.value.phase == LiveHrPhase.idle ||
       live.value.phase == LiveHrPhase.stale;
 
+  /// True when the strap is connected but its readings stopped.
+  bool get readingsStopped => live.value.isStale && !connecting.value;
+
+  bool get offline => _connectivity.offline.value;
+
+  /// True while the server holds an older copy than the phone.
+  bool get notSaved => _recorder.notSaved.value;
+
+  /// True while a retry of a failed upload is running.
+  bool get retrying => _recorder.retrying.value;
+
+  /// Why the newest retry failed, or null.
+  Object? get retryError => _recorder.retryError.value;
+
+  /// Uploads the current session again after a failed upload.
+  Future<void> retryUpload() => _recorder.retryUpload();
+
   /// Seconds the workout has run, pauses excluded. Reads [tick] so the page
   /// redraws it every second even with no sensor update.
   int? get elapsedSec {
@@ -206,10 +234,10 @@ class LiveModesController extends GetxController {
   }
 
   /// Pauses the workout.
-  Future<void> pause() => _recorder.pause();
+  Future<void> pause() => _recorder.pauseWithFeedback();
 
   /// Resumes a paused workout.
-  Future<void> resume() => _recorder.resume();
+  Future<void> resume() => _recorder.resumeWithFeedback();
 
   /// Asks whether to end the workout.
   void askEnd() => endAsked.value = true;
@@ -223,13 +251,14 @@ class LiveModesController extends GetxController {
     final clientId = _recorder.clientId;
     if (clientId == null || !_recorder.isRunning) return;
     _attachedId = null;
-    await _recorder.stop();
+    await _recorder.stopWithFeedback();
     _openSummary(clientId);
   }
 
   /// Opens the summary when the workout ends elsewhere, as from the
   /// notification's End.
   void _onRecording(WorkoutRecording? value) {
+    _zoneFeedback.onRecording(value);
     if (value == null || value.clientId != _attachedId) return;
     if (value.session.state != WorkoutSessionState.finished) return;
     _attachedId = null;

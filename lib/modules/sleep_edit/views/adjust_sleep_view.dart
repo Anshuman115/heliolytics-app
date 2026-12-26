@@ -112,55 +112,62 @@ class _Hero extends StatelessWidget {
       ),
       _ => (SleepEditCopy.checkTimes, PillTone.well),
     };
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(TdSize.sp4, TdSize.sp6, TdSize.sp4, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            SleepEditCopy.duration(controller.durationMin),
-            maxLines: 1,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: nap ? TdSize.fsDisplay : TdSize.fsNum72,
-              fontWeight: TdWeight.fwBold,
-              letterSpacing: -3.5,
-              height: 1,
-              color: colors.ink,
+    return MergeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          TdSize.sp4,
+          TdSize.sp6,
+          TdSize.sp4,
+          0,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              SleepEditCopy.duration(controller.durationMin),
+              maxLines: 1,
+              style: TextStyle(
+                fontFamily: TdFont.fontSans,
+                fontSize: nap ? TdSize.fsDisplay : TdSize.fsNum72,
+                fontWeight: TdWeight.fwBold,
+                letterSpacing: -3.5,
+                height: 1,
+                color: colors.ink,
+              ),
             ),
-          ),
-          const SizedBox(height: TdSize.sp6),
-          SizedBox(
-            height: 27,
-            child: Row(
-              spacing: TdSize.sp8,
-              children: [
-                Text(
-                  state == AdjustSleepPageState.invalidTimes
-                      ? SleepEditCopy.upBeforeBed
-                      : SleepEditCopy.inBedLine(
-                          controller.startClockMin,
-                          controller.endClockMin,
-                        ),
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsBody,
-                    fontWeight: TdWeight.fwMedium,
-                    height: 18 / TdSize.fsBody,
-                    color: colors.mut,
+            const SizedBox(height: TdSize.sp6),
+            SizedBox(
+              height: 27,
+              child: Row(
+                spacing: TdSize.sp8,
+                children: [
+                  Text(
+                    state == AdjustSleepPageState.invalidTimes
+                        ? SleepEditCopy.upBeforeBed
+                        : SleepEditCopy.inBedLine(
+                            controller.startClockMin,
+                            controller.endClockMin,
+                          ),
+                    style: TextStyle(
+                      fontFamily: TdFont.fontSans,
+                      fontSize: TdSize.fsBody,
+                      fontWeight: TdWeight.fwMedium,
+                      height: 18 / TdSize.fsBody,
+                      color: colors.mut,
+                    ),
                   ),
-                ),
-                if (nap)
-                  const TdPill(
-                    label: SleepEditCopy.napPill,
-                    tone: PillTone.well,
-                  )
-                else
-                  TdPill(label: label, tone: tone),
-              ],
+                  if (nap)
+                    const TdPill(
+                      label: SleepEditCopy.napPill,
+                      tone: PillTone.well,
+                    )
+                  else
+                    TdPill(label: label, tone: tone),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -348,15 +355,18 @@ class _Step extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            caption,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsCaption,
-              fontWeight: TdWeight.fwMedium,
-              letterSpacing: TdSize.lsCaps,
-              height: 14 / TdSize.fsCaption,
-              color: colors.mut,
+          // The clock says the caption, as the buttons beside it stay apart.
+          ExcludeSemantics(
+            child: Text(
+              caption,
+              style: TextStyle(
+                fontFamily: TdFont.fontSans,
+                fontSize: TdSize.fsCaption,
+                fontWeight: TdWeight.fwMedium,
+                letterSpacing: TdSize.lsCaps,
+                height: 14 / TdSize.fsCaption,
+                color: colors.mut,
+              ),
             ),
           ),
           const SizedBox(height: TdSize.sp4),
@@ -366,6 +376,7 @@ class _Step extends StatelessWidget {
               children: [
                 Text(
                   SleepEditCopy.clock(clock),
+                  semanticsLabel: SleepEditCopy.clockSpoken(caption, clock),
                   style: TextStyle(
                     fontFamily: TdFont.fontSans,
                     fontSize: TdSize.fsH3,

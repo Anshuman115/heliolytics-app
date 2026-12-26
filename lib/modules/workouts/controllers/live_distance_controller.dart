@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/day_key.dart';
+import 'package:heliolytics/core/haptics/workout_haptics.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/data/models/sport.dart';
 import 'package:heliolytics/data/models/workout_session.dart';
@@ -15,6 +16,7 @@ import 'package:heliolytics/data/services/workouts/workout_location_permission.d
 import 'package:heliolytics/data/services/workouts/strap_release.dart';
 import 'package:heliolytics/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/data/services/workouts/workout_setup_storage.dart';
+import 'package:heliolytics/modules/workouts/controllers/workout_zone_feedback.dart';
 import 'package:heliolytics/modules/workouts/views/route_location_prompt.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
@@ -22,7 +24,7 @@ import 'package:heliolytics/routes/app_routes.dart';
 ///
 /// 1. [paused] while the user has paused the workout.
 /// 2. [autoPaused] when the phone has seen no movement for the fixture's
-///    window and the heart rate sits in zone 1.
+///    window and the heart rate has sat in zone 1 since then.
 /// 3. [locationOff] when the sport records a route and location is denied.
 /// 4. [findingGps] while the phone has no GPS fix yet.
 /// 5. [gpsWeak] when the latest fix is worse than [weakAccuracyM].
@@ -120,7 +122,20 @@ class LiveDistanceController extends GetxController {
   Worker? _strapWorker;
   Worker? _endWorker;
   Worker? _positionWorker;
+  final WorkoutZoneFeedback _zoneFeedback = WorkoutZoneFeedback();
+
+  /// The workout last seen and whether it was paused, to notice a pause from
+  /// any place: this page, the capsule or the notification.
+  String? _seenId;
+  bool _seenPaused = false;
+
+  /// The live heart rate at the moment the current pause began; null when that
+  /// moment was not seen.
   int? _bpmBeforePause;
+
+  /// The still stretch the page asks about. The heart rate chose to ask; it
+  /// does not take the question back.
+  (String, DateTime?)? _stillAsked;
 
   /// The workout this page shows while it has not ended it itself.
   String? _attachedId;
@@ -128,10 +143,14 @@ class LiveDistanceController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    _liveWorker = ever(_liveHr.state, (value) => live.value = value);
+    _liveWorker = ever(_liveHr.state, (value) {
+      live.value = value;
+      _zoneFeedback.onLive(value, _recorder.current);
+    });
     _strapWorker = onStrapReleased(_band, () {
       if (!isClosed) unawaited(startLive());
     });
+    _watchPause(_recorder.current);
     _endWorker = ever(_recorder.recording, _onRecording);
     // The stream knows first: right after the switch moves, the phone can
     // still answer the old way when asked.
@@ -155,6 +174,7 @@ class LiveDistanceController extends GetxController {
     _strapWorker?.dispose();
     _endWorker?.dispose();
     _positionWorker?.dispose();
+    _zoneFeedback.dispose();
     // A running workout keeps its strap heart rate after the page closes.
     if (!_recorder.isRunning) unawaited(_liveHr.stopMonitoring());
     super.onClose();
@@ -244,8 +264,9 @@ class LiveDistanceController extends GetxController {
   String? get heartRateReason =>
       live.value.isMonitoring ? null : live.value.errorMessage;
 
-  /// The newest strap heart rate, kept after it ages.
-  int? get bpm => live.value.bpm;
+  /// True while no heart rate comes in: the strap is away, or connected with
+  /// no fresh reading.
+  bool get heartRateMissing => live.value.isStale || heartRateReason != null;
 
   /// The strap heart rate while it is live; null once the newest sample has
   /// aged, so the zone chip clears instead of showing an old reading.
@@ -281,6 +302,15 @@ class LiveDistanceController extends GetxController {
   /// The pace the frame draws: steps while GPS is weak or absent.
   int? get paceSecPerKm => _recorder.paceFor(steps: usesSteps);
 
+  /// True while the hero would show a pace and there is none, so it shows the
+  /// time instead.
+  bool get noPace => switch (state) {
+    LiveDistanceState.paused ||
+    LiveDistanceState.autoPaused ||
+    LiveDistanceState.findingGps => false,
+    _ => paceSecPerKm == null,
+  };
+
   int? get averagePaceSecPerKm => _recorder.current?.avgPaceSecPerKm;
 
   int? get averageBpm => _recorder.current?.avgBpm;
@@ -310,10 +340,10 @@ class LiveDistanceController extends GetxController {
   }
 
   /// The fall in heart rate since the pause started, negative for a rise; null
-  /// unless both readings exist.
+  /// unless both readings were live.
   int? get pauseHrDropBpm {
     final before = _bpmBeforePause;
-    final now = bpm;
+    final now = liveBpm;
     if (before == null || now == null) return null;
     return before - now;
   }
@@ -324,13 +354,10 @@ class LiveDistanceController extends GetxController {
   RxBool get notSaved => _recorder.notSaved;
 
   /// Pauses the workout.
-  Future<void> pause() async {
-    _bpmBeforePause = bpm;
-    await _recorder.pause();
-  }
+  Future<void> pause() => _recorder.pauseWithFeedback();
 
   /// Resumes a paused workout.
-  Future<void> resume() => _recorder.resume();
+  Future<void> resume() => _recorder.resumeWithFeedback();
 
   /// Asks whether to end the workout.
   void askEnd() => endAsked.value = true;
@@ -339,7 +366,7 @@ class LiveDistanceController extends GetxController {
   void cancelEnd() => endAsked.value = false;
 
   /// Ends the workout and opens its summary.
-  Future<void> stop() => _end(_recorder.stop);
+  Future<void> stop() => _end(_recorder.stopWithFeedback);
 
   /// Uploads the current session again after a failed upload.
   Future<void> retry() => _recorder.retryUpload();
@@ -348,7 +375,7 @@ class LiveDistanceController extends GetxController {
   void keepGoing() => _recorder.dismissStill();
 
   /// Ends the workout at the moment the phone last saw movement.
-  Future<void> endAtStill() => _end(_recorder.stopAtStill);
+  Future<void> endAtStill() => _end(_recorder.stopAtStillWithFeedback);
 
   Future<void> _end(Future<void> Function() end) async {
     endAsked.value = false;
@@ -362,10 +389,25 @@ class LiveDistanceController extends GetxController {
   /// Opens the summary when the workout ends elsewhere, as from the
   /// notification's End.
   void _onRecording(WorkoutRecording? value) {
+    _zoneFeedback.onRecording(value);
+    _watchPause(value);
     if (value == null || value.clientId != _attachedId) return;
     if (value.session.state != WorkoutSessionState.finished) return;
     _attachedId = null;
     _openSummary(value.clientId);
+  }
+
+  /// Keeps the live heart rate at the moment a pause begins. A workout first
+  /// seen paused has none: its pause began before the page looked.
+  void _watchPause(WorkoutRecording? value) {
+    final paused = value?.session.state == WorkoutSessionState.paused;
+    if (value?.clientId != _seenId) {
+      _seenId = value?.clientId;
+      _bpmBeforePause = null;
+    } else if (paused != _seenPaused) {
+      _bpmBeforePause = paused ? liveBpm : null;
+    }
+    _seenPaused = paused;
   }
 
   void toggleMap() => mapOpen.value = !mapOpen.value;
@@ -407,8 +449,15 @@ class LiveDistanceController extends GetxController {
   }
 
   bool _autoPaused() {
-    if (!_recorder.asksStillAt(_now())) return false;
-    return zone == 1;
+    if (!_recorder.asksStillAt(_now())) {
+      _stillAsked = null;
+      return false;
+    }
+    final still = (clientId, stillSince);
+    if (_stillAsked == still) return true;
+    if (zone != 1) return false;
+    _stillAsked = still;
+    return true;
   }
 
   Future<WorkoutSetup> _readSetup() async {

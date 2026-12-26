@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/utils/error_messages.dart';
 import 'package:heliolytics/data/services/sync/sync_kinds.dart';
 import 'package:heliolytics/data/services/sync/sync_run.dart';
 import 'package:heliolytics/data/services/sync/upload_network_gate.dart';
@@ -152,7 +153,9 @@ void main() {
         await _pump(
           tester,
           mode: mode,
-          run: _failed(SyncFailureCause.other, pending: true),
+          run: const SyncRunSnapshot(
+            outcome: SyncFailed(noInternetMessage, hasPendingUpload: true),
+          ),
           kinds: kindsWith(done: SyncKind.values),
           lastSync: Duration.zero,
         );
@@ -160,7 +163,7 @@ void main() {
         expect(find.text('Upload waiting'), findsOneWidget);
         expect(find.text('No internet \u00b7 16 kinds ready'), findsOneWidget);
         expect(find.text('Synced just now'), findsOneWidget);
-        expect(find.text('Not uploaded'), findsOneWidget);
+        expect(find.text('Saved on phone'), findsOneWidget);
         expect(find.text('16 of 16'), findsOneWidget);
         expect(find.text('safe on phone'), findsOneWidget);
         expect(find.text('Sync now'), findsOneWidget);

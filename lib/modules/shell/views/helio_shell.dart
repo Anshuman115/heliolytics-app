@@ -74,12 +74,19 @@ class _HelioShellState extends State<HelioShell> {
             child: SafeArea(
               top: true,
               bottom: false,
-              child: IndexedStack(
-                index: selected.index,
-                children: [
-                  for (final tab in NavTab.values)
-                    _visited.contains(tab) ? _page(tab) : const SizedBox.shrink(),
-                ],
+              child: TdNavScope(
+                selected: selected,
+                child: IndexedStack(
+                  index: selected.index,
+                  children: [
+                    for (final tab in NavTab.values)
+                      if (_visited.contains(tab))
+                        // A hidden tab keeps its state but draws no frames.
+                        TickerMode(enabled: tab == selected, child: _page(tab))
+                      else
+                        const SizedBox.shrink(),
+                  ],
+                ),
               ),
             ),
           );

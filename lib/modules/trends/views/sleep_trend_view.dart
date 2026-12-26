@@ -1,6 +1,5 @@
 // ignore_for_file: deprecated_member_use
 
-import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -8,11 +7,14 @@ import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/utils/stress_zones.dart';
+import 'package:heliolytics/core/widgets/chart_summary.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/data/models/sleep_day.dart';
 import 'package:heliolytics/data/models/trend_summaries.dart';
 import 'package:heliolytics/modules/trends/controllers/trends_controller.dart';
 import 'package:heliolytics/modules/trends/views/trend_metric_parts.dart';
+import 'package:heliolytics/modules/trends/views/trend_plots.dart';
+import 'package:heliolytics/modules/trends/views/trends_copy.dart';
 
 /// OpenPencil chart geometry for the Sleep ranges. The token set has no chart sizes.
 const double _weekChartHeight = 110;
@@ -69,7 +71,14 @@ class SleepTrendView extends StatelessWidget {
         else
           TdHandNote(note, size: TdHandNoteSize.h3),
         _timeline(context, day),
-        _dayStats(context),
+        TrendStats(
+          tiles: [
+            ('LIGHT', controller.sleepLightText),
+            ('REM', controller.sleepRemText),
+            ('DEEP', controller.sleepDeepText),
+            ('AWAKE', controller.sleepAwakeText),
+          ],
+        ),
         if (day.stagesTruncated)
           Text(
             'Stage totals may be low.',
@@ -98,13 +107,26 @@ class SleepTrendView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp10,
       children: [
-        _rangeHero(context, period),
+        TrendHero(
+          caption: _averageCaption(period),
+          value: controller.sleepAverageText,
+          unit: '',
+          todayValue: controller.isToday
+              ? controller.sleepTodayValueText
+              : null,
+        ),
         if (note == null)
           const SizedBox(height: _noteSpace)
         else
           TdHandNote(note, size: TdHandNoteSize.h3),
         _chartCard(context, trend, period),
-        _rangeStats(context),
+        TrendStats(
+          tiles: [
+            ('ASLEEP', controller.sleepAverageAsleepText),
+            ('EFFICIENT', _percent(controller.sleepAverageEfficiencyText)),
+            ('SHORT', controller.sleepShortNightsText),
+          ],
+        ),
       ],
     );
   }
@@ -120,31 +142,20 @@ class SleepTrendView extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _caption(context, _dayHeading()),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                spacing: TdSize.sp3,
-                children: [
-                  Text(
-                    controller.sleepScoreText,
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsDisplay,
-                      fontWeight: TdWeight.fwBold,
-                      color: td.ink,
-                      letterSpacing: -4,
-                      height: 0.95,
-                    ),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.bottomLeft,
+                child: Text(
+                  controller.sleepScoreText,
+                  style: TextStyle(
+                    fontFamily: TdFont.fontSans,
+                    fontSize: TdSize.fsDisplay,
+                    fontWeight: TdWeight.fwBold,
+                    color: td.ink,
+                    letterSpacing: -4,
+                    height: 0.95,
                   ),
-                  Text(
-                    '%',
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsBody,
-                      fontWeight: TdWeight.fwSemibold,
-                      color: td.mut,
-                    ),
-                  ),
-                ],
+                ),
               ),
             ],
           ),
@@ -154,12 +165,10 @@ class SleepTrendView extends StatelessWidget {
           spacing: TdSize.sp5,
           children: [
             Container(
-              height: TdSize.sp26 + TdSize.sp1,
               padding: const EdgeInsets.symmetric(
                 vertical: TdSize.sp5,
                 horizontal: TdSize.sp12,
               ),
-              alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: td.ink,
                 borderRadius: BorderRadius.circular(TdSize.rPill),
@@ -193,6 +202,7 @@ class SleepTrendView extends StatelessWidget {
     final td = context.td;
     final partial = day.stagesTruncated;
     final height = partial ? _partialStripHeight : _stripHeight;
+    final stages = _stageTotals(day.stages);
     return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp14,
@@ -202,15 +212,37 @@ class SleepTrendView extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp8,
         children: [
-          _caption(context, 'SLEEP CYCLE'),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              _timelineLabel(context, controller.sleepStartText),
-              _timelineLabel(context, controller.sleepEndText),
-            ],
+          ChartSummary(
+            label: ChartCopy.summary(
+              metric: TrendsCopy.sleepCycleChart,
+              from: controller.sleepStartText,
+              to: controller.sleepEndText,
+              range: stages.isEmpty
+                  ? null
+                  : [
+                      for (final (kind, _) in stages)
+                        '${TrendsCopy.sleepStage(kind)} ${_stageText(kind)}',
+                    ].join(', '),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: TdSize.sp8,
+              children: [
+                _caption(context, TrendsCopy.sleepCycle),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    _timelineLabel(context, controller.sleepStartText),
+                    _timelineLabel(context, controller.sleepEndText),
+                  ],
+                ),
+                SizedBox(
+                  height: height,
+                  child: _strip(context, stages, height),
+                ),
+              ],
+            ),
           ),
-          SizedBox(height: height, child: _strip(context, day, height)),
           if (partial)
             Text(
               'Strap sent part of the timeline.',
@@ -226,8 +258,20 @@ class SleepTrendView extends StatelessWidget {
     );
   }
 
-  Widget _strip(BuildContext context, SleepDaySummary day, double height) {
-    final stages = _stageTotals(day.stages);
+  /// The total the tile below gives the same stage.
+  String _stageText(SleepStageKind kind) => switch (kind) {
+    SleepStageKind.light => controller.sleepLightText,
+    SleepStageKind.rem => controller.sleepRemText,
+    SleepStageKind.deep => controller.sleepDeepText,
+    SleepStageKind.awake => controller.sleepAwakeText,
+    SleepStageKind.unknown => '',
+  };
+
+  Widget _strip(
+    BuildContext context,
+    List<(SleepStageKind, int)> stages,
+    double height,
+  ) {
     if (stages.isEmpty) return const SizedBox.shrink();
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
@@ -244,18 +288,6 @@ class SleepTrendView extends StatelessWidget {
               ),
             ),
           ),
-      ],
-    );
-  }
-
-  Widget _dayStats(BuildContext context) {
-    return Row(
-      spacing: TdSize.sp8,
-      children: [
-        _stat(context, 'LIGHT', controller.sleepLightText),
-        _stat(context, 'REM', controller.sleepRemText),
-        _stat(context, 'DEEP', controller.sleepDeepText),
-        _stat(context, 'AWAKE', controller.sleepAwakeText),
       ],
     );
   }
@@ -285,10 +317,11 @@ class SleepTrendView extends StatelessWidget {
 
   Widget _fact(BuildContext context, String label, String value) {
     final td = context.td;
-    return SizedBox(
-      height: TdSize.sp22,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
+    return MergeSemantics(
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: TdSize.sp8,
         children: [
           Text(
             label,
@@ -297,11 +330,9 @@ class SleepTrendView extends StatelessWidget {
               fontSize: TdSize.fsSm,
               fontWeight: TdWeight.fwRegular,
               color: td.mut,
+              height: TdSize.sp22 / TdSize.fsSm,
             ),
           ),
-          const SizedBox(width: TdSize.sp8),
-          const Spacer(),
-          const SizedBox(width: TdSize.sp8),
           Text(
             value,
             style: TextStyle(
@@ -319,8 +350,9 @@ class SleepTrendView extends StatelessWidget {
   Widget _comparison(BuildContext context, SleepDaySummary day) {
     final td = context.td;
     final value = controller.sleepVsPriorText;
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      spacing: TdSize.sp8,
       children: [
         Text(
           'vs prior 30 days',
@@ -344,85 +376,6 @@ class SleepTrendView extends StatelessWidget {
     );
   }
 
-  Widget _rangeHero(BuildContext context, TrendPeriod period) {
-    final td = context.td;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: TdSize.sp2,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            _caption(context, _averageCaption(period)),
-            if (controller.isToday)
-              Container(
-                height: TdSize.sp24 + TdSize.sp1,
-                padding: const EdgeInsets.symmetric(
-                  vertical: TdSize.sp5,
-                  horizontal: TdSize.sp9,
-                ),
-                decoration: BoxDecoration(
-                  color: td.ink,
-                  borderRadius: BorderRadius.circular(TdSize.rPill),
-                ),
-                child: Row(
-                  spacing: TdSize.sp4,
-                  children: [
-                    Text(
-                      'TODAY',
-                      style: TextStyle(
-                        fontFamily: TdFont.fontSans,
-                        fontSize: TdSize.fsTiny,
-                        fontWeight: TdWeight.fwRegular,
-                        color: td.mut,
-                        letterSpacing: 1,
-                      ),
-                    ),
-                    Text(
-                      controller.sleepTodayValueText,
-                      style: TextStyle(
-                        fontFamily: TdFont.fontSans,
-                        fontSize: TdSize.fsSm,
-                        fontWeight: TdWeight.fwBold,
-                        color: td.card,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-          ],
-        ),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          spacing: TdSize.sp5,
-          children: [
-            Text(
-              controller.sleepAverageText,
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsDisplay,
-                fontWeight: TdWeight.fwBold,
-                color: td.ink,
-                letterSpacing: -4,
-                height: 0.95,
-              ),
-            ),
-            Text(
-              '%',
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsBody,
-                fontWeight: TdWeight.fwSemibold,
-                color: td.mut,
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
   Widget _chartCard(
     BuildContext context,
     SleepTrendSummary trend,
@@ -433,115 +386,20 @@ class SleepTrendView extends StatelessWidget {
         vertical: TdSize.sp18,
         horizontal: TdSize.sp20,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: TdSize.sp14,
-        children: [
-          SizedBox(
-            height: _chartHeight(period),
-            child: _bars(context, trend, period),
-          ),
-          TrendPeriodNav(label: _rangeLabel(trend)),
+      child: TrendRangeBars(
+        metric: TrendsCopy.sleepScore,
+        unit: '',
+        values: [for (final point in trend.points) point.value],
+        colors: [
+          for (var index = 0; index < trend.points.length; index++)
+            _barColor(context, trend, period, index),
         ],
-      ),
-    );
-  }
-
-  Widget _bars(
-    BuildContext context,
-    SleepTrendSummary trend,
-    TrendPeriod period,
-  ) {
-    final points = trend.points;
-    final gap = _barGap(period);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final count = points.length;
-        final width = count == 0
-            ? 0.0
-            : (constraints.maxWidth - gap * (count - 1)) / count;
-        return BarChart(
-          BarChartData(
-            maxY: _chartHeight(period),
-            minY: 0,
-            alignment: BarChartAlignment.spaceBetween,
-            barGroups: [
-              for (var index = 0; index < count; index++)
-                BarChartGroupData(
-                  x: index,
-                  barRods: [
-                    BarChartRodData(
-                      toY: points[index].value ?? 0,
-                      width: width.clamp(0, double.infinity),
-                      color: _barColor(context, trend, period, index),
-                      borderRadius: BorderRadius.circular(TdSize.rBar),
-                    ),
-                  ],
-                ),
-            ],
-            titlesData: const FlTitlesData(show: false),
-            gridData: const FlGridData(show: false),
-            borderData: FlBorderData(show: false),
-            barTouchData: BarTouchData(enabled: false),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _rangeStats(BuildContext context) {
-    return Row(
-      spacing: TdSize.sp8,
-      children: [
-        _stat(context, 'ASLEEP', controller.sleepAverageAsleepText),
-        _stat(
-          context,
-          'EFFICIENT',
-          _percent(controller.sleepAverageEfficiencyText),
-        ),
-        _stat(context, 'SHORT', controller.sleepShortNightsText),
-      ],
-    );
-  }
-
-  Widget _stat(BuildContext context, String label, String value) {
-    final td = context.td;
-    return Expanded(
-      child: Container(
-        height: TdSize.sp40 + TdSize.sp22,
-        padding: const EdgeInsets.symmetric(
-          vertical: TdSize.sp12,
-          horizontal: TdSize.sp10,
-        ),
-        decoration: BoxDecoration(
-          color: td.well,
-          borderRadius: BorderRadius.circular(TdSize.rTile),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: TdSize.sp5,
-          children: [
-            Text(
-              label,
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsXs,
-                fontWeight: TdWeight.fwRegular,
-                color: td.mut,
-                letterSpacing: 0.7,
-              ),
-            ),
-            Text(
-              value,
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsTitleSm,
-                fontWeight: TdWeight.fwBold,
-                color: td.ink,
-              ),
-            ),
-          ],
-        ),
+        fromDayKey: trend.fromDayKey,
+        toDayKey: trend.toDayKey,
+        height: _chartHeight(period),
+        gap: _barGap(period),
+        maxY: 100,
+        months: period == TrendPeriod.sixMonths,
       ),
     );
   }
@@ -586,13 +444,6 @@ class SleepTrendView extends StatelessWidget {
     TrendPeriod.sixMonths => 'AVERAGE · 6 MONTHS',
     TrendPeriod.year => 'AVERAGE · 6 MONTHS',
   };
-
-  String _rangeLabel(SleepTrendSummary trend) {
-    final format = DateFormat('MMM d');
-    final from = format.format(dayKeyToDate(trend.fromDayKey)).toUpperCase();
-    final to = format.format(dayKeyToDate(trend.toDayKey)).toUpperCase();
-    return '$from – $to';
-  }
 
   String _percent(String value) => value == '—' ? value : '$value%';
 

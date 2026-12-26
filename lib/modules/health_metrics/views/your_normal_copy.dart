@@ -1,5 +1,7 @@
 import 'package:intl/intl.dart';
 
+import 'package:heliolytics/core/utils/formatters.dart';
+
 /// Every word and number format on Health metrics › Your normal. OpenPencil's frames
 /// for `health-metrics/your-normal` carry the text; the controller carries the
 /// bands, the counts and the month of values.
@@ -7,25 +9,25 @@ abstract final class YourNormalCopy {
   static const String title = 'Your normal';
 
   // The hero.
-  static const String captionToday = 'IN YOUR RANGE TODAY';
+  static const String captionRange = 'IN YOUR RANGE';
   static const String captionBuilding = 'BASELINE NIGHTS';
   static const String atLabel = 'AT';
 
   static String savedCaption(String clock) =>
-      'IN YOUR RANGE \u00b7 $atLabel $clock';
+      '$captionRange \u00b7 $atLabel $clock';
 
   static String ofSignals(int count) => 'of $count';
 
   static String ofNights(int nights) => 'of $nights nights';
 
-  static const String chipAllNormal = 'All normal';
+  static const String chipInRange = 'In range';
   static const String chipLearning = 'Learning';
 
   // The ranges card.
   static const String rangesCaption = 'PERSONAL RANGES';
   static const String rangesBuildingCaption = 'RANGES SO FAR';
-  static const String legendYourNormal = 'Your normal';
-  static const String legendToday = 'Today';
+  static const String legendUsual = 'Usual';
+  static const String legendReading = 'Reading';
 
   /// `Range after 14 nights`: the line under a band still being built.
   static String rangeAfter(int nights) => 'Range after $nights nights';
@@ -98,7 +100,7 @@ abstract final class YourNormalCopy {
     return DateFormat('MMMM').format(DateTime(date.year, date.month - 1, 1));
   }
 
-  /// `NOV 1`, `NOV 15`, `NOV 30`: the three labels under the opened chart.
+  /// `1 NOV`, `15 NOV`, `30 NOV`: the three labels under the opened chart.
   static List<String> axisLabels(String? fromDayKey, String? toDayKey) {
     final from = _date(fromDayKey);
     final to = _date(toDayKey);
@@ -118,18 +120,14 @@ abstract final class YourNormalCopy {
   /// The en dash OpenPencil puts between a band's two ends.
   static const String _dash = '\u2013';
 
-  /// The true minus sign OpenPencil uses for a negative temperature.
-  static const String _minus = '\u2212';
-
   static String _whole(double value) => value.round().toString();
 
   static String _tenths(double value) => value.toStringAsFixed(1);
 
-  static String _signed(double value) =>
-      value < 0 ? '$_minus${_tenths(-value)}' : '+${_tenths(value)}';
+  static String _signed(double value) => formatSigned(value, 1);
 
   static String _axisDate(DateTime date) =>
-      DateFormat('MMM d').format(date).toUpperCase();
+      DateFormat('d MMM').format(date).toUpperCase();
 
   static DateTime? _date(String? dayKey) {
     if (dayKey == null) return null;

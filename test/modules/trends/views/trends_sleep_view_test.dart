@@ -22,11 +22,19 @@ void main() {
 
     expect(find.text('TODAY · MON 30 NOV'), findsOneWidget);
     expect(find.text('86'), findsOneWidget);
-    expect(find.text('%'), findsOneWidget);
+    // The sleep score is points, never a percentage.
+    expect(find.text('%'), findsNothing);
     expect(find.text('7h 46m'), findsOneWidget);
     expect(find.text('95% efficient'), findsOneWidget);
     expect(find.text('woke 4 times'), findsOneWidget);
 
+    expect(
+      find.bySemanticsLabel(
+        'Sleep cycle, 22:58 to 06:44. '
+        'Light 3h 51m, REM 1h 52m, Deep 1h 38m, Awake 25m',
+      ),
+      findsOneWidget,
+    );
     expect(find.text('SLEEP CYCLE'), findsOneWidget);
     expect(find.text('22:58'), findsOneWidget);
     expect(find.text('06:44'), findsOneWidget);
@@ -94,7 +102,8 @@ void main() {
     expect(find.text('86'), findsOneWidget);
     expect(find.text('80'), findsOneWidget);
     expect(find.text('one short night'), findsOneWidget);
-    expect(find.text('NOV 24 – NOV 30'), findsOneWidget);
+    expect(find.text('24 Nov'), findsOneWidget);
+    expect(find.text('30 Nov'), findsOneWidget);
     expect(find.text('ASLEEP'), findsOneWidget);
     expect(find.text('7h 52m'), findsOneWidget);
     expect(find.text('EFFICIENT'), findsOneWidget);
@@ -110,7 +119,8 @@ void main() {
     expect(find.text('AVERAGE · 30 DAYS'), findsOneWidget);
     expect(find.text('86'), findsOneWidget);
     expect(find.text('82'), findsOneWidget);
-    expect(find.text('NOV 1 – NOV 30'), findsOneWidget);
+    expect(find.text('1 Nov'), findsOneWidget);
+    expect(find.text('30 Nov'), findsOneWidget);
     expect(find.text('7h 48m'), findsOneWidget);
     expect(find.text('94%'), findsOneWidget);
     expect(find.text('4'), findsOneWidget);
@@ -137,7 +147,8 @@ void main() {
     expect(find.text('AVERAGE · 6 MONTHS'), findsOneWidget);
     expect(find.text('86'), findsOneWidget);
     expect(find.text('81'), findsOneWidget);
-    expect(find.text('JUN 4 – NOV 30'), findsOneWidget);
+    expect(find.text('Jun'), findsOneWidget);
+    expect(find.text('Nov'), findsOneWidget);
     expect(find.text('7h 51m'), findsOneWidget);
     expect(find.text('93%'), findsOneWidget);
     expect(find.text('22'), findsOneWidget);
