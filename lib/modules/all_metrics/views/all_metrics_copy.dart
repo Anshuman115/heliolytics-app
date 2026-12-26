@@ -15,6 +15,7 @@ abstract final class AllMetricsCopy {
   static const String searchHint = 'Search metrics';
   static const String compare = 'Compare';
   static const String yourNormal = 'Your normal';
+  static const String journal = 'Journal';
   static const String groupMatch = 'Group match';
 
   static const String good = 'Good';

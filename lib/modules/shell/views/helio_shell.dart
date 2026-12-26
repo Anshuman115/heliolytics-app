@@ -37,6 +37,7 @@ class _HelioShellState extends State<HelioShell> {
   Widget _page(NavTab tab) => switch (tab) {
     NavTab.today => TodayTabView(
       onOpenActivity: () => Get.toNamed<void>(Routes.workoutSportChooser),
+      onOpenAsk: () => _nav.open(NavTab.ask),
     ),
     NavTab.trends => const TrendsView(tag: TrendsBinding.tag),
     NavTab.ask => const AskView(),
@@ -80,7 +81,9 @@ class _HelioShellState extends State<HelioShell> {
                 index: selected.index,
                 children: [
                   for (final tab in NavTab.values)
-                    _visited.contains(tab) ? _page(tab) : const SizedBox.shrink(),
+                    _visited.contains(tab)
+                        ? _page(tab)
+                        : const SizedBox.shrink(),
                 ],
               ),
             ),

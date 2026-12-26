@@ -6,7 +6,9 @@ import 'package:heliolytics/core/widgets/components/td_nav.dart';
 import 'package:heliolytics/data/models/trend_summaries.dart';
 import 'package:heliolytics/modules/ask/controllers/ask_controller.dart';
 import 'package:heliolytics/modules/today/bindings/today_binding.dart';
+import 'package:heliolytics/modules/journal/controllers/journal_day_controller.dart';
 import 'package:heliolytics/modules/today/controllers/check_in_controller.dart';
+import 'package:heliolytics/modules/today/controllers/today_briefs_controller.dart';
 import 'package:heliolytics/modules/today/controllers/today_controller.dart';
 import 'package:heliolytics/modules/trends/bindings/trends_binding.dart';
 import 'package:heliolytics/modules/trends/controllers/trends_controller.dart';
@@ -36,6 +38,8 @@ class ShellNavController extends GetxController {
         final today = _built<TodayController>(tag: TodayBinding.tag);
         if (today != null) unawaited(today.retryFailed());
         _built<CheckInController>()?.retryLoad();
+        _built<TodayBriefsController>()?.refreshOnVisit();
+        _built<JournalDayController>()?.retryLoad();
       case NavTab.trends:
         _built<TrendsController>(tag: TrendsBinding.tag)?.retryFailed();
       case NavTab.ask:

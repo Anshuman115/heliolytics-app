@@ -1,0 +1,11 @@
+{
+ "days": [
+  { "dayKey": "@D-1", "tags": ["late_caffeine"], "text": "" },
+  { "dayKey": "@D-3", "tags": ["alcohol", "late_meal"], "text": "Dinner with friends, home after midnight." },
+  { "dayKey": "@D-6", "tags": ["sauna"], "text": "" },
+  { "dayKey": "@D-9", "tags": ["alcohol"], "text": "" },
+  { "dayKey": "@D-12", "tags": ["travel"], "text": "Early flight." },
+  { "dayKey": "@D-13", "tags": ["stressed", "late_caffeine"], "text": "" }
+ ],
+ "ownTags": ["sauna"]
+}

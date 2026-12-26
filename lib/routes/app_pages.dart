@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
+import 'package:heliolytics/modules/journal/bindings/journal_binding.dart';
+import 'package:heliolytics/modules/journal/views/journal_view.dart';
 import 'package:heliolytics/modules/shell/bindings/shell_binding.dart';
 import 'package:heliolytics/modules/shell/views/helio_shell.dart';
 import 'package:heliolytics/modules/band_alert_patterns/bindings/band_alert_patterns_binding.dart';
@@ -335,6 +337,11 @@ abstract final class AppPages {
       Routes.sleepScore,
       () => const SleepScoreView(),
       binding: SleepScoreBinding(),
+    ),
+    _page(
+      Routes.journal,
+      () => const JournalView(),
+      binding: JournalBinding(),
     ),
     _page(Routes.home, () => const HelioShell(), binding: ShellBinding()),
     _page(
