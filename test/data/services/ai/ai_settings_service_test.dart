@@ -1,6 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,35 +19,8 @@ const _connection = AiConnection(
   key: _key,
 );
 
-/// Answers each request with the next reply and keeps what was asked.
-class _Server implements HttpClientAdapter {
-  final List<RequestOptions> asked = [];
-  final List<Object?> bodies = [];
-  final List<FutureOr<(int, Object?)> Function()> replies = [];
-
-  void reply(int status, [Object? body]) => replies.add(() => (status, body));
-
-  @override
-  Future<ResponseBody> fetch(
-    RequestOptions options,
-    Stream<Uint8List>? requestStream,
-    Future<void>? cancelFuture,
-  ) async {
-    asked.add(options);
-    final sent = requestStream == null
-        ? const <int>[]
-        : [await for (final part in requestStream) ...part];
-    bodies.add(sent.isEmpty ? null : jsonDecode(utf8.decode(sent)));
-    final (status, body) = await replies.removeAt(0)();
-    return ResponseBody.fromString(body == null ? '' : jsonEncode(body), status);
-  }
-
-  @override
-  void close({bool force = false}) {}
-}
-
-(AiSettingsService, _Server) _service() {
-  final server = _Server();
+(AiSettingsService, AiTestServer) _service() {
+  final server = AiTestServer();
   final dio = Dio(BaseOptions(receiveTimeout: const Duration(seconds: 30)))
     ..httpClientAdapter = server
     ..interceptors.add(AppLogger.instance.httpLogInterceptor);
@@ -104,10 +75,7 @@ void main() {
     final (service, server) = _service();
     server.reply(500);
 
-    await expectLater(
-      service.refreshSettings(),
-      throwsA(isA<ApiException>()),
-    );
+    await expectLater(service.refreshSettings(), throwsA(isA<ApiException>()));
   });
 
   test('a save sends the key once and keeps the settings it returns', () async {
@@ -235,7 +203,10 @@ void main() {
     expect(start.attemptId, 'a1');
     expect(server.bodies[0], {'port': 1455});
 
-    expect(await service.finishChatGpt('a1', 'code=c&state=s'), 'me@example.com');
+    expect(
+      await service.finishChatGpt('a1', 'code=c&state=s'),
+      'me@example.com',
+    );
     expect(server.bodies[1], {'attemptId': 'a1', 'query': 'code=c&state=s'});
     expect(service.settings.value?.chatgpt.signedIn, isTrue);
 

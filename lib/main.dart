@@ -10,6 +10,7 @@ import 'package:http_cache_hive_store/http_cache_hive_store.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'package:heliolytics/data/services/ai/ai_settings_service.dart';
+import 'package:heliolytics/data/services/ai/chatgpt_sign_in_service.dart';
 import 'package:heliolytics/data/services/storage/check_in_pending_storage.dart';
 import 'package:heliolytics/data/services/storage/number_style_storage.dart';
 import 'package:heliolytics/data/services/storage/battery_reminder_storage.dart';
@@ -341,7 +342,11 @@ Future<void> main([List<String> args = const <String>[]]) async {
     permanent: true,
   );
   Get.put(GoalsService(server), permanent: true);
-  Get.put(AiSettingsService(server), permanent: true);
+  final aiSettings = Get.put(AiSettingsService(server), permanent: true);
+  Get.put(
+    ChatGptSignInService(ai: aiSettings, settings: settings),
+    permanent: true,
+  );
   Get.put(ZeppSignInService(server), permanent: true);
   Get.put(HealthMetricsService(server), permanent: true);
   Get.put(
