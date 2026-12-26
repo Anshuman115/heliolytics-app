@@ -24,6 +24,7 @@ abstract final class AllWorkoutsCopy {
   /// The empty card's title: a selected sport says it found none of its own.
   static String emptyTitle(AllWorkoutsFilter filter) => switch (filter) {
     AllWorkoutsFilter.all => 'No workouts yet',
+    AllWorkoutsFilter.badminton => 'No badminton in 30 days',
     AllWorkoutsFilter.run => 'No runs in 30 days',
     AllWorkoutsFilter.walk => 'No walks in 30 days',
     AllWorkoutsFilter.strength => 'No strength workouts in 30 days',
@@ -55,8 +56,9 @@ abstract final class AllWorkoutsCopy {
 
   static String bestValue(PersonalBest best) => switch (best.kind) {
     BestKind.longestRun => displayDistance(best.value.toDouble()),
-    BestKind.fastest1k || BestKind.fastest5k || BestKind.fastest10k =>
-      formatClockDuration(best.value.round()),
+    BestKind.fastest1k ||
+    BestKind.fastest5k ||
+    BestKind.fastest10k => formatClockDuration(best.value.round()),
     BestKind.mostSteps => formatStepCount(best.value.round()),
   };
 
@@ -93,6 +95,7 @@ abstract final class AllWorkoutsCopy {
   /// The hero unit word for the selected filter.
   static String heroUnit(AllWorkoutsFilter filter) => switch (filter) {
     AllWorkoutsFilter.all => workouts,
+    AllWorkoutsFilter.badminton => 'badminton',
     AllWorkoutsFilter.run => 'runs',
     AllWorkoutsFilter.walk => 'walks',
     AllWorkoutsFilter.strength => 'strength',

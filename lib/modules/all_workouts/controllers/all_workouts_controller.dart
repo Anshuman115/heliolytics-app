@@ -14,6 +14,7 @@ import 'package:heliolytics/data/services/health/activities_service.dart';
 /// The sport filter chips OpenPencil draws on All workouts.
 enum AllWorkoutsFilter {
   all(null, 'All', ''),
+  badminton('badminton', 'Badminton', 'badminton'),
   run('run', 'Run', 'run'),
   walk('walk', 'Walk', 'walk'),
   strength('strength', 'Strength', 'strength'),
