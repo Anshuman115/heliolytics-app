@@ -108,8 +108,8 @@ abstract final class AiSettingsCopy {
   static const String nothingSaved = 'Nothing was saved.';
   static const String connected = 'Connected';
   static const String modelFound = 'Model found';
-  static const String streams = 'Streams';
-  static const String tools = 'Can use tools';
+  static const String streams = 'Shows answers as it writes';
+  static const String tools = 'Can read your data';
   static const String passed = 'Passed';
   static const String failed = 'Failed';
   static const String notTried = 'Not tried';
@@ -196,9 +196,7 @@ abstract final class AiSettingsCopy {
           'service is running.',
     'ai_key_rejected' => 'The service refused the key.',
     'ai_model_not_found' => 'The service does not have this model.',
-    'ai_no_tools' =>
-      'This model cannot use tools, so it cannot read your data. Pick another '
-          'one.',
+    'ai_no_tools' => 'This model cannot read your data. Pick another one.',
     'ai_rate_limited' =>
       'The service is limiting requests. Wait a little and try again.',
     'ai_no_credit' => 'The account at the service has no credit left.',

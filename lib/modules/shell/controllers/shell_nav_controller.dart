@@ -69,8 +69,8 @@ class ShellNavController extends GetxController {
     return true;
   }
 
-  /// Returns to the shell, selects [next], and for Trends reads the metric and
-  /// day the link names.
+  /// Returns to the shell, selects [next], and reads what the link names: the
+  /// day for Today, and the metric, day and period for Trends.
   ///
   /// Screens that used to push the Trends or You page call this instead, so
   /// the app keeps one of each and the tab's nav stays live.
@@ -82,6 +82,10 @@ class ShellNavController extends GetxController {
   }) async {
     Get.until((route) => route.settings.name == Routes.home);
     final linked = metric != null || dayKey != null || period != null;
+    if (next == NavTab.today && dayKey != null) {
+      go(next);
+      return Get.find<TodayController>(tag: TodayBinding.tag).selectDay(dayKey);
+    }
     if (next != NavTab.trends || !linked) return go(next);
     tab.value = next;
     await trends.open(metric: metric, dayKey: dayKey, period: period);

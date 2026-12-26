@@ -48,11 +48,11 @@ void main() {
       ),
     );
     final pages = {
-      _source('day'): Routes.day(_to),
       _source('night'): Routes.night(_to),
       _source('workout', id: 'w7'): Routes.workoutSummary('w7'),
       _source('workouts'): Routes.allWorkouts,
       _source('profile'): Routes.profileEdit,
+      _source('journal'): Routes.journal,
       _source('metric', metric: 'steps'): Routes.steps(_to),
       _source('trend', metric: 'regularity'): Routes.regularity(_to),
       _source('metric', metric: 'sleepDeepMins'): Routes.night(_to),
@@ -67,13 +67,12 @@ void main() {
   });
 
   test('sources without a page are not links', () {
-    expect(sourceOpener(_source('journal')), isNull);
     expect(sourceOpener(_source('a newer kind')), isNull);
     expect(sourceOpener(_source('metric', metric: 'a newer one')), isNull);
     expect(sourceOpener(_source('workout')), isNull);
   });
 
-  group('a metric opens Trends', () {
+  group('on a tab', () {
     late _MockNav nav;
 
     setUp(() {
@@ -90,7 +89,12 @@ void main() {
       ).thenAnswer((_) async {});
     });
 
-    test('on the metric the server names, for every one of them', () {
+    test('a day opens Today on that day', () {
+      sourceOpener(_source('day'))!();
+      verify(() => nav.open(NavTab.today, dayKey: _to)).called(1);
+    });
+
+    test('a metric opens Trends, for every one the server names', () {
       const ids = [
         'readiness',
         'sleepScore',
@@ -124,7 +128,7 @@ void main() {
       }
     });
 
-    test('with the shortest period that holds the days read', () {
+    test('a trend opens the shortest period that holds its days', () {
       final periods = {
         '2026-12-20': TrendPeriod.week,
         '2026-12-19': TrendPeriod.values[TrendPeriod.week.index + 1],

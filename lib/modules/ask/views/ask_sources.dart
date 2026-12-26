@@ -41,11 +41,12 @@ void Function()? sourceOpener(AiSource source) {
   final day = source.to;
   final id = source.id;
   return switch (source.kind) {
-    'day' when day != null => _page(Routes.day(day)),
+    'day' when day != null => _tab(NavTab.today, day),
     'night' when day != null => _page(Routes.night(day)),
     'workout' when id != null => _page(Routes.workoutSummary(id)),
     'workouts' => _page(Routes.allWorkouts),
     'profile' => _page(Routes.profileEdit),
+    'journal' => _page(Routes.journal),
     'metric' || 'trend' when day != null => _metric(source, day),
     _ => null,
   };
@@ -53,6 +54,9 @@ void Function()? sourceOpener(AiSource source) {
 
 void Function() _page(String route) =>
     () => unawaited(Get.toNamed<void>(route));
+
+void Function() _tab(NavTab tab, String day) =>
+    () => unawaited(Get.find<ShellNavController>().open(tab, dayKey: day));
 
 void Function()? _metric(AiSource source, String day) {
   final page = _dayPages[source.metric];

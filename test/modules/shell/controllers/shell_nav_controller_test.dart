@@ -11,6 +11,8 @@ import 'package:heliolytics/data/models/trend_metric_summaries.dart';
 import 'package:heliolytics/data/services/health/notes_service.dart';
 import 'package:heliolytics/data/services/health/trends_service.dart';
 import 'package:heliolytics/modules/shell/controllers/shell_nav_controller.dart';
+import 'package:heliolytics/modules/today/bindings/today_binding.dart';
+import 'package:heliolytics/modules/today/controllers/today_controller.dart';
 import 'package:heliolytics/modules/trends/bindings/trends_binding.dart';
 import 'package:heliolytics/modules/trends/controllers/trends_controller.dart';
 import 'package:heliolytics/routes/app_routes.dart';
@@ -19,6 +21,13 @@ import '../../../support/fixed_today.dart';
 const _day = '2026-12-01';
 
 class _MockTrendsService extends Mock implements TrendsService {}
+
+class _MockToday extends Mock implements TodayController {
+  @override
+  final onStart = InternalFinalCallback<void>(callback: () {});
+  @override
+  final onDelete = InternalFinalCallback<void>(callback: () {});
+}
 
 class _MockNotesService extends Mock implements NotesService {}
 
@@ -104,6 +113,23 @@ void main() {
 
     expect(Get.currentRoute, Routes.home);
     expect(nav.tab.value, NavTab.you);
+  });
+
+  testWidgets('open Today with a day shows that day', (tester) async {
+    final nav = Get.put<ShellNavController>(ShellNavController());
+    final today = _MockToday();
+    when(today.retryFailed).thenAnswer((_) async {});
+    when(() => today.selectDay(any())).thenAnswer((_) async {});
+    Get.put<TodayController>(today, tag: TodayBinding.tag);
+    await tester.pumpWidget(_app());
+
+    await nav.open(NavTab.ask);
+    await nav.open(NavTab.today);
+    verifyNever(() => today.selectDay(any()));
+
+    await nav.open(NavTab.today, dayKey: '2026-11-20');
+    expect(nav.tab.value, NavTab.today);
+    verify(() => today.selectDay('2026-11-20')).called(1);
   });
 
   testWidgets('open Trends hands the metric and day to the tab controller', (
