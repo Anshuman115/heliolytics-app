@@ -91,6 +91,10 @@ class AskController extends GetxController {
   late final AppLifecycleListener _lifecycle;
   bool _away = false;
 
+  /// The answer the server was asked to write again. Until it agrees, it
+  /// still has the old one, so there is nothing to follow.
+  String? _retrying;
+
   /// Moves on when another chat takes the page, so a late reply for the
   /// earlier one is dropped.
   int _visit = 0;
@@ -176,7 +180,7 @@ class AskController extends GetxController {
     if (!canSend) return;
     final question = draft.value.trim();
     draft.value = '';
-    await _askQuestion(question);
+    await _askQuestion(question, typed: true);
   }
 
   /// Asks a starter question. A draft stays as it is.
@@ -184,7 +188,8 @@ class AskController extends GetxController {
     if (gate == AskGate.ready && !busy) await _askQuestion(question);
   }
 
-  Future<void> _askQuestion(String question) async {
+  /// A [typed] question that fails goes back in front of the draft.
+  Future<void> _askQuestion(String question, {bool typed = false}) async {
     final visit = _visit;
     problem.value = null;
     sending.value = question;
@@ -206,7 +211,11 @@ class AskController extends GetxController {
       sending.value = null;
       _start(asked.answerId);
     } catch (error) {
-      if (draft.value.isEmpty) draft.value = question;
+      if (draft.value.isEmpty) {
+        draft.value = question;
+      } else if (typed) {
+        draft.value = '$question\n${draft.value}';
+      }
       if (visit != _visit) return;
       sending.value = null;
       _refused(error);
@@ -221,11 +230,15 @@ class AskController extends GetxController {
     problem.value = null;
     messages.removeLast();
     _begin(failed.id);
+    _retrying = failed.id;
     try {
       await _ask.retry(failed.id);
-      if (visit == _visit) _follow();
+      if (visit != _visit) return;
+      _retrying = null;
+      _follow();
     } catch (error) {
       if (visit != _visit) return;
+      _retrying = null;
       live.value = null;
       messages.add(failed);
       _refused(error);
@@ -251,6 +264,7 @@ class AskController extends GetxController {
     _visit++;
     unawaited(_following?.cancel());
     _following = null;
+    _retrying = null;
     chatId.value = null;
     messages.clear();
     live.value = null;
@@ -356,7 +370,7 @@ class AskController extends GetxController {
 
   void _follow() {
     final id = live.value?.id;
-    if (id == null || _away) return;
+    if (id == null || id == _retrying || _away) return;
     unawaited(_following?.cancel());
     _following = _ask
         .answer(id)
