@@ -9,6 +9,7 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/core/theme/td_theme.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/core/widgets/components/td_pill.dart';
 import 'package:heliolytics/core/widgets/components/td_skeleton.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/activity_metric.dart';
@@ -133,7 +134,11 @@ void main() {
   testWidgets('list draws the hero, filters, day captions and rows', (
     tester,
   ) async {
-    await _pump(tester, activities: MockAllWorkoutsActivities(), rows: _weekRows());
+    await _pump(
+      tester,
+      activities: MockAllWorkoutsActivities(),
+      rows: _weekRows(),
+    );
 
     expect(find.text('Workouts'), findsOneWidget);
     expect(find.text('RECORDED \u00b7 30 DAYS'), findsOneWidget);
@@ -188,7 +193,11 @@ void main() {
   });
 
   testWidgets('tapping a row opens the summary for its id', (tester) async {
-    await _pump(tester, activities: MockAllWorkoutsActivities(), rows: _weekRows());
+    await _pump(
+      tester,
+      activities: MockAllWorkoutsActivities(),
+      rows: _weekRows(),
+    );
 
     await tester.tap(find.text('Outdoor Running'));
     await tester.pumpAndSettle();
@@ -240,11 +249,39 @@ void main() {
     expect(find.text('RECORDED \u00b7 30 DAYS'), findsOneWidget);
   });
 
+  testWidgets('the Badminton chip lists only badminton', (tester) async {
+    final activities = MockAllWorkoutsActivities();
+    await _pump(
+      tester,
+      activities: activities,
+      rows: [
+        allWorkoutsRow(id: 'game', sportType: 92, sportName: 'Badminton'),
+        allWorkoutsRow(id: 'run'),
+      ],
+    );
+
+    await tester.tap(find.widgetWithText(TdPill, 'Badminton'));
+    await tester.pumpAndSettle();
+
+    verify(
+      () => activities.fetchRange(
+        any(),
+        any(),
+        sport: 'badminton',
+        sportType: 92,
+      ),
+    ).called(1);
+    expect(find.text('BADMINTON \u00b7 30 DAYS'), findsOneWidget);
+    expect(find.text('1'), findsOneWidget);
+  });
+
   testWidgets('a sport with no rows says so, not that there are none at all', (
     tester,
   ) async {
     await _pump(tester, activities: MockAllWorkoutsActivities());
 
+    await tester.ensureVisible(find.text('Yoga'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Yoga'));
     await tester.pumpAndSettle();
 

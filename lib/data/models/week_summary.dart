@@ -44,9 +44,13 @@ class WeekSummaryDay {
 /// The previous week's totals.
 @JsonSerializable()
 class WeekSummaryLastWeek {
-  const WeekSummaryLastWeek({this.steps, this.workouts});
+  const WeekSummaryLastWeek({this.steps, this.stepDays, this.workouts});
 
   final int? steps;
+
+  /// The days [steps] sums; null from a server that does not count them.
+  @JsonKey(includeIfNull: false)
+  final int? stepDays;
   final int? workouts;
 
   factory WeekSummaryLastWeek.fromJson(Map<String, dynamic> json) =>

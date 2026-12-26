@@ -89,7 +89,7 @@ class AllWorkoutsHero extends StatelessWidget {
   }
 }
 
-/// The sport filter chips: All, Run, Walk, Strength and Yoga.
+/// The sport filter chips: All, Badminton, Run, Walk, Strength and Yoga.
 class AllWorkoutsFilters extends StatelessWidget {
   const AllWorkoutsFilters({super.key, required this.controller});
 
