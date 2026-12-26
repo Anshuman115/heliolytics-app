@@ -64,9 +64,7 @@ void main() {
       tester.platformDispatcher.textScaleFactorTestValue = 1.6;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await tester.pumpWidget(
-        _host(
-          const SizedBox(width: 288, child: TdNav(active: NavTab.trends)),
-        ),
+        _host(const SizedBox(width: 288, child: TdNav(active: NavTab.trends))),
       );
 
       expect(tester.takeException(), isNull);

@@ -18,7 +18,10 @@ abstract final class JournalRules {
   static const int maxTags = 8;
   static const int maxText = 500;
 
-  static final RegExp _ownTag = RegExp(r'^[\p{L}\p{M}\p{Nd} -]{1,24}$', unicode: true);
+  static final RegExp _ownTag = RegExp(
+    r'^[\p{L}\p{M}\p{Nd} -]{1,24}$',
+    unicode: true,
+  );
 
   /// The tag for what the owner typed, or null when it cannot be one. The name
   /// of a fixed tag gives that tag, so `Late meal` never counts twice.
