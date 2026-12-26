@@ -492,9 +492,11 @@ void main() {
     expect(find.text('Second chat'), findsNothing);
   });
 
-  testWidgets('nothing overflows at 320 wide with 160 % text', (tester) async {
+  testWidgets('nothing overflows at 320 wide with doubled text', (
+    tester,
+  ) async {
     final fixture = AskFixture();
-    await pumpAsk(tester, fixture, size: const Size(320, 640), textScale: 1.6);
+    await pumpAsk(tester, fixture, size: const Size(320, 640), textScale: 2);
     expect(tester.takeException(), isNull);
     fixture.serveChat('c1', [
       aiQuestion('Averylongwordwithoutanyspacesinitatall ' * 3),

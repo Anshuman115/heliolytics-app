@@ -83,8 +83,10 @@ class JournalTagChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final td = context.td;
     final color = selected ? td.onac : (onTap == null ? td.dim : td.ink);
+    final large = tdLargeText(context);
     return TdTap(
       selected: selected,
+      control: true,
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(
@@ -103,8 +105,8 @@ class JournalTagChip extends StatelessWidget {
             Flexible(
               child: Text(
                 label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                maxLines: large ? null : 1,
+                overflow: large ? null : TextOverflow.ellipsis,
                 style: journalSans(
                   size: TdSize.fsLabel,
                   weight: TdWeight.fwBold,

@@ -12,6 +12,7 @@ import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/modules/ai_settings/controllers/ai_settings_controller.dart';
 
 import '../../../support/ai_settings.dart';
+import '../../../support/haptics_support.dart';
 import '../../../support/memory_settings.dart';
 import '../../../support/test_server.dart';
 
@@ -59,6 +60,7 @@ void _type(AiSettingsController controller) => controller
   ..setModel('m');
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   test('nothing is saved while the form misses something', () async {
     final (page, _) = await _open(aiUnset);
     expect(page.state, AiPageState.form);
@@ -194,6 +196,15 @@ void main() {
     page.pickService(chatGptServiceId);
     expect(page.destination, AiDestination.outside);
     expect(page.host, 'api.openai.com');
+  });
+
+  test('only a changed service is felt', () async {
+    final felt = recordHaptics();
+    final (page, _) = await _open(aiUnset);
+    page
+      ..pickService('ollama')
+      ..pickService('ollama');
+    expect(felt, [selectionTick]);
   });
 
   test('an unreadable key opens the form without the saved key', () async {

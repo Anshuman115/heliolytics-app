@@ -233,7 +233,7 @@ void main() {
         ..ownTags = ['x' * 24, 'sauna', 'cold shower']
         ..store(_older, tags: ['alcohol', 'x' * 24], text: 'word ' * 120)
         ..saveError = noAnswer;
-      await open(tester, size: Size(width, 640), textScale: 1.6);
+      await open(tester, size: Size(width, 640), textScale: 2);
       expect(tester.takeException(), isNull);
       expect(find.text(JournalCopy.textCount(599)), findsOneWidget);
 

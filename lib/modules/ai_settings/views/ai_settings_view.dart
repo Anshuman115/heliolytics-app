@@ -86,9 +86,28 @@ class _AiSettingsViewState extends State<AiSettingsView> {
     final failure = controller.loadFailure.value;
     return switch (state) {
       AiPageState.loading => const [
-        TdSkeleton(height: 60, radius: TdSize.rCard, tone: SkeletonTone.card),
-        TdSkeleton(height: 110, radius: TdSize.rCard, tone: SkeletonTone.card),
-        TdSkeleton(height: 170, radius: TdSize.rCard, tone: SkeletonTone.card),
+        TdLoading(
+          child: Column(
+            spacing: TdSize.sp10,
+            children: [
+              TdSkeleton(
+                height: 60,
+                radius: TdSize.rCard,
+                tone: SkeletonTone.card,
+              ),
+              TdSkeleton(
+                height: 110,
+                radius: TdSize.rCard,
+                tone: SkeletonTone.card,
+              ),
+              TdSkeleton(
+                height: 170,
+                radius: TdSize.rCard,
+                tone: SkeletonTone.card,
+              ),
+            ],
+          ),
+        ),
       ],
       AiPageState.serverTooOld => const [
         AiText.hero(AiSettingsCopy.tooOldTitle),

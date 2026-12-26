@@ -16,6 +16,7 @@ import 'package:heliolytics/modules/ai_settings/views/chatgpt_card.dart';
 import '../../../core/support/component_harness.dart';
 import '../../../support/ai_settings.dart';
 import '../../../support/getx_test_helpers.dart';
+import '../../../support/readable_text.dart';
 import '../ai_settings_test_support.dart';
 
 Finder _button(String label) => find.widgetWithText(TdButton, label);
@@ -56,7 +57,7 @@ void main() {
   tearDown(resetGetx);
 
   for (final name in aiPageCases.keys) {
-    for (final (width, scale) in [(320.0, 1.0), (320.0, 1.6), (412.0, 1.6)]) {
+    for (final (width, scale) in [(320.0, 1.0), (320.0, 2.0), (360.0, 2.0)]) {
       testWidgets('$name fits $width at ${scale}x', (tester) async {
         await _show(
           tester,
@@ -68,6 +69,23 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
+  }
+
+  for (final name in [
+    'unset',
+    'set-up',
+    'set-up-tested',
+    'remove',
+    'chatgpt',
+  ]) {
+    testWidgets('$name breaks no word in doubled text', (tester) async {
+      await _show(tester, name, size: const Size(320, 900), textScale: 2);
+      // A host or a model name has no better place to break.
+      expect(
+        brokenWords().where((word) => !word.contains(RegExp(r'\w[./]\w'))),
+        isEmpty,
+      );
+    });
   }
 
   testWidgets('the host line follows the address as it is typed', (

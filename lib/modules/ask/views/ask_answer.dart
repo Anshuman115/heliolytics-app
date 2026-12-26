@@ -214,6 +214,7 @@ class _SourceChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     final open = sourceOpener(source);
+    final large = tdLargeText(context);
     return TdTap(
       onTap: open,
       child: Container(
@@ -233,8 +234,8 @@ class _SourceChip extends StatelessWidget {
             Flexible(
               child: Text(
                 source.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                maxLines: large ? null : 1,
+                overflow: large ? null : TextOverflow.ellipsis,
                 style: TextStyle(
                   fontFamily: TdFont.fontSans,
                   fontSize: TdSize.fsSm,

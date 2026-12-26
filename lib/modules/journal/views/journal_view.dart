@@ -146,8 +146,23 @@ class JournalView extends GetView<JournalController> {
   );
 
   List<Widget> _loading() => const [
-    TdSkeleton(height: 148, radius: TdSize.rCard, tone: SkeletonTone.card),
-    TdSkeleton(height: 220, radius: TdSize.rCard, tone: SkeletonTone.card),
+    TdLoading(
+      child: Column(
+        spacing: TdSize.sp10,
+        children: [
+          TdSkeleton(
+            height: 148,
+            radius: TdSize.rCard,
+            tone: SkeletonTone.card,
+          ),
+          TdSkeleton(
+            height: 220,
+            radius: TdSize.rCard,
+            tone: SkeletonTone.card,
+          ),
+        ],
+      ),
+    ),
   ];
 
   List<Widget> _follow(BuildContext context, JournalEffects? effects) {
@@ -180,10 +195,12 @@ class JournalView extends GetView<JournalController> {
           ),
         ],
         _ => const [
-          TdSkeleton(
-            height: 148,
-            radius: TdSize.rCard,
-            tone: SkeletonTone.card,
+          TdLoading(
+            child: TdSkeleton(
+              height: 148,
+              radius: TdSize.rCard,
+              tone: SkeletonTone.card,
+            ),
           ),
         ],
       };
@@ -340,6 +357,7 @@ class _NoteRow extends StatelessWidget {
     return TdTap(
       onTap: onTap,
       child: Container(
+        constraints: const BoxConstraints(minHeight: TdTap.minReach),
         padding: EdgeInsets.only(
           top: first ? 0 : TdSize.sp10,
           bottom: last ? 0 : TdSize.sp10,

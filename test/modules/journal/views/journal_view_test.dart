@@ -174,7 +174,7 @@ void main() {
         tags: ['x' * 24, 'late_caffeine'],
         text: 'word ' * 90,
       );
-    await pump(tester, size: const Size(320, 640), textScale: 1.6);
+    await pump(tester, size: const Size(320, 640), textScale: 2);
     expect(tester.takeException(), isNull);
     await tester.drag(find.byType(JournalView), const Offset(0, -2000));
     await tester.pumpAndSettle();

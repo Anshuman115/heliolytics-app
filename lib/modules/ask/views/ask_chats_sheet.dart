@@ -115,15 +115,17 @@ class _ChatsSheet extends StatelessWidget {
       );
     }
     if (chats == null) {
-      return const Column(
-        mainAxisSize: MainAxisSize.min,
-        spacing: TdSize.sp10,
-        children: [
-          SizedBox(height: TdSize.sp2),
-          TdSkeleton(height: 40, radius: TdSize.rLg),
-          TdSkeleton(height: 40, radius: TdSize.rLg),
-          TdSkeleton(height: 40, radius: TdSize.rLg),
-        ],
+      return const TdLoading(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: TdSize.sp10,
+          children: [
+            SizedBox(height: TdSize.sp2),
+            TdSkeleton(height: 40, radius: TdSize.rLg),
+            TdSkeleton(height: 40, radius: TdSize.rLg),
+            TdSkeleton(height: 40, radius: TdSize.rLg),
+          ],
+        ),
       );
     }
     if (chats.isEmpty) {
@@ -322,27 +324,20 @@ class _DeleteDialogState extends State<_DeleteDialog> {
               Text(widget.body, style: line(colors.mut)),
               if (_failed) Text(AskCopy.notDeleted, style: line(colors.acx)),
               const SizedBox(height: TdSize.sp2),
-              Row(
-                spacing: TdSize.sp8,
-                children: [
-                  Expanded(
-                    child: TdButton(
-                      label: _deleting ? AskCopy.deleting : AskCopy.delete,
-                      kind: ButtonKind.secondary,
-                      height: _buttonHeight,
-                      radius: TdSize.rXl,
-                      onPressed: _deleting ? null : _delete,
-                    ),
-                  ),
-                  Expanded(
-                    child: TdButton(
-                      label: AskCopy.keep,
-                      height: _buttonHeight,
-                      radius: TdSize.rXl,
-                      onPressed: () => Navigator.of(context).pop(),
-                    ),
-                  ),
-                ],
+              TdButtonPair(
+                first: TdButton(
+                  label: _deleting ? AskCopy.deleting : AskCopy.delete,
+                  kind: ButtonKind.secondary,
+                  height: _buttonHeight,
+                  radius: TdSize.rXl,
+                  onPressed: _deleting ? null : _delete,
+                ),
+                second: TdButton(
+                  label: AskCopy.keep,
+                  height: _buttonHeight,
+                  radius: TdSize.rXl,
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
               ),
             ],
           ),

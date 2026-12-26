@@ -6,6 +6,7 @@ import 'package:heliolytics/data/models/journal.dart';
 import 'package:heliolytics/data/services/storage/journal_draft_storage.dart';
 
 import '../../../support/getx_test_helpers.dart';
+import '../../../support/haptics_support.dart';
 import '../../../support/memory_settings.dart';
 import '../journal_test_support.dart';
 
@@ -20,6 +21,23 @@ void main() {
     journal = JournalFixture();
   });
   tearDown(resetGetx);
+
+  test('a tag is felt when it changes, not when the day is full', () async {
+    final felt = recordHaptics();
+    final entry = journal.entry(_day);
+    await pumpEventQueue();
+    entry
+      ..toggle('alcohol')
+      ..toggle('alcohol');
+    expect(felt, [selectionTick, selectionTick]);
+
+    for (var n = 0; !entry.atTagLimit; n++) {
+      entry.tags.add('tag $n');
+    }
+    entry.toggle('ill');
+    expect(felt, hasLength(2));
+    expect(entry.tags, isNot(contains('ill')));
+  });
 
   test('adds a note to the day it was opened for', () async {
     final entry = journal.entry('2026-11-28');

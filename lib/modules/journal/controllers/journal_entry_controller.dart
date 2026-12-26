@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 
+import 'package:heliolytics/core/haptics/app_haptics.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/data/models/journal.dart';
 import 'package:heliolytics/data/services/ai/journal_service.dart';
@@ -165,11 +166,9 @@ class JournalEntryController extends GetxController {
   }
 
   void toggle(String tag) {
-    if (tags.contains(tag)) {
-      tags.remove(tag);
-    } else if (!atTagLimit) {
-      tags.add(tag);
-    }
+    if (!tags.contains(tag) && atTagLimit) return;
+    AppHaptics.selection();
+    if (!tags.remove(tag)) tags.add(tag);
   }
 
   /// Turns the typed text into a chosen tag. False when it cannot be one.

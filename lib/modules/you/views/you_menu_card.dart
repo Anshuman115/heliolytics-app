@@ -102,9 +102,7 @@ class YouMenuCard extends StatelessWidget {
               icon: TdIcons.info,
               label: YouCopy.about,
               minHeight: TdTap.minReach,
-              value: version == null
-                  ? null
-                  : YouCopy.updateAvailable(version),
+              value: version == null ? null : YouCopy.updateAvailable(version),
               onTap: () => Get.toNamed<void>(Routes.settingsAbout),
             );
           }),
@@ -120,33 +118,22 @@ class YouMenuCard extends StatelessWidget {
     return TdListRow(
       icon: TdIcons.sparkles,
       label: YouCopy.ai,
-      valueWidget: settings == null
+      minHeight: TdTap.minReach,
+      value: settings == null || attention
           ? null
-          : attention
+          : model == null || !settings.configured
+          ? YouCopy.aiNotSetUp
+          : settings.enabled
+          ? YouCopy.aiModel(model)
+          : YouCopy.aiOff,
+      valueWidget: attention
           ? TdPill(
               label: YouCopy.aiAttention,
               tone: PillTone.well,
               size: PillSize.status,
               dotColor: colors.acx,
             )
-          // A model name can be longer than the row.
-          : ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 150),
-              child: Text(
-                model == null || !settings.configured
-                    ? YouCopy.aiNotSetUp
-                    : settings.enabled
-                    ? YouCopy.aiModel(model)
-                    : YouCopy.aiOff,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontFamily: TdFont.fontSans,
-                  fontSize: TdSize.fsCaption,
-                  color: colors.mut,
-                ),
-              ),
-            ),
+          : null,
       onTap: () => Get.toNamed<void>(Routes.aiSettings),
     );
   }

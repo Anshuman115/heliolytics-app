@@ -133,10 +133,7 @@ class AiSwitchRow extends StatelessWidget {
           children: [AiText.title(title), AiText.body(subtitle)],
         ),
       ),
-      Opacity(
-        opacity: onChanged == null ? 0.45 : 1,
-        child: TdToggle(label: title, value: value, onChanged: onChanged),
-      ),
+      TdToggle(label: title, value: value, onChanged: onChanged),
     ],
   );
 }

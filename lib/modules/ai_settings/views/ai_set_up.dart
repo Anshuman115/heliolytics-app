@@ -128,27 +128,20 @@ class AiRemoveButton extends StatelessWidget {
             ? AiSettingsCopy.removePlanBody
             : AiSettingsCopy.removeBody,
         actions: [
-          Row(
-            spacing: TdSize.sp8,
-            children: [
-              Expanded(
-                child: TdButton(
-                  label: AiSettingsCopy.remove,
-                  kind: ButtonKind.secondary,
-                  height: 44,
-                  radius: TdSize.rXl,
-                  onPressed: () => navigator.pop(true),
-                ),
-              ),
-              Expanded(
-                child: TdButton(
-                  label: AiSettingsCopy.keep,
-                  height: 44,
-                  radius: TdSize.rXl,
-                  onPressed: () => navigator.pop(false),
-                ),
-              ),
-            ],
+          TdButtonPair(
+            first: TdButton(
+              label: AiSettingsCopy.remove,
+              kind: ButtonKind.secondary,
+              height: 44,
+              radius: TdSize.rXl,
+              onPressed: () => navigator.pop(true),
+            ),
+            second: TdButton(
+              label: AiSettingsCopy.keep,
+              height: 44,
+              radius: TdSize.rXl,
+              onPressed: () => navigator.pop(false),
+            ),
           ),
         ],
       ),

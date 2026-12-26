@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:get/get.dart';
 
+import 'package:heliolytics/core/haptics/app_haptics.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/data/models/ai_settings.dart';
 import 'package:heliolytics/data/services/ai/ai_address.dart';
@@ -297,6 +298,7 @@ class AiSettingsController extends GetxController {
 
   void pickService(String id) {
     if (work.value != null || id == serviceId.value) return;
+    AppHaptics.selection();
     _chatGpt.cancel();
     _fill(id);
   }

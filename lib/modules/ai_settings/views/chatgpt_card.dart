@@ -179,9 +179,11 @@ class ChatGptButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final stacked = tdStackedText(context);
     return Opacity(
       opacity: onPressed == null ? 0.6 : 1,
       child: TdTap(
+        control: true,
         onTap: onPressed,
         child: Container(
           constraints: const BoxConstraints(minHeight: 48),
@@ -193,7 +195,9 @@ class ChatGptButton extends StatelessWidget {
               color: dark ? const Color(0xFF525252) : const Color(0xFFD4D4D4),
             ),
           ),
-          child: Row(
+          child: Flex(
+            direction: stacked ? Axis.vertical : Axis.horizontal,
+            mainAxisSize: stacked ? MainAxisSize.min : MainAxisSize.max,
             mainAxisAlignment: MainAxisAlignment.center,
             spacing: 10,
             children: [
@@ -201,6 +205,7 @@ class ChatGptButton extends StatelessWidget {
               Flexible(
                 child: Text(
                   label,
+                  textAlign: stacked ? TextAlign.center : null,
                   style: TextStyle(
                     fontFamily: 'sans-serif',
                     fontSize: 14,

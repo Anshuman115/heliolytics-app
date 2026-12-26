@@ -170,22 +170,19 @@ class _RoundButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     final on = onTap != null;
-    return Semantics(
-      button: true,
-      enabled: on,
-      child: TdTap(
-        label: label,
-        onTap: onTap,
-        child: Container(
-          width: size,
-          height: size,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: on ? colors.ink : colors.well,
-            borderRadius: BorderRadius.circular(TdSize.rPill),
-          ),
-          child: Icon(icon, size: 18, color: on ? colors.acOnInk : colors.dim),
+    return TdTap(
+      label: label,
+      control: true,
+      onTap: onTap,
+      child: Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: on ? colors.ink : colors.well,
+          borderRadius: BorderRadius.circular(TdSize.rPill),
         ),
+        child: Icon(icon, size: 18, color: on ? colors.acOnInk : colors.dim),
       ),
     );
   }

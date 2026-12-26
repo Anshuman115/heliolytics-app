@@ -94,8 +94,17 @@ class _CheckLine extends StatelessWidget {
         spacing: TdSize.sp8,
         children: [
           Icon(icon, size: 16, color: color),
-          Expanded(child: Text(label, style: style(TdWeight.fwMedium))),
-          Text(word, style: style(TdWeight.fwRegular)),
+          // The result moves under the check when both do not fit.
+          Expanded(
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: TdSize.sp8,
+              children: [
+                Text(label, style: style(TdWeight.fwMedium)),
+                Text(word, style: style(TdWeight.fwRegular)),
+              ],
+            ),
+          ),
         ],
       ),
     );

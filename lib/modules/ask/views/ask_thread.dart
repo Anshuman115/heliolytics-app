@@ -88,7 +88,9 @@ class _AskThreadState extends State<AskThread> {
   /// The questions and the ended answers. Apart from the running answer, so
   /// its new text does not draw them again.
   Widget _past() {
-    if (controller.chatLoading.value) return const _ThreadSkeleton();
+    if (controller.chatLoading.value) {
+      return const TdLoading(child: _ThreadSkeleton());
+    }
     if (controller.chatFailure.value case final failure?) {
       return _Notice(
         text: '${AskCopy.chatNotLoaded}. ${AskCopy.problem(failure)}',
