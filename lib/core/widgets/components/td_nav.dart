@@ -7,10 +7,10 @@ import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/td_tap.dart';
 
-/// The three destinations of the bottom nav.
-enum NavTab { today, trends, you }
+/// The four destinations of the bottom nav.
+enum NavTab { today, trends, ask, you }
 
-/// The bottom nav bar: three named tabs on a 54 high bar.
+/// The bottom nav bar: four named tabs on a 54 high bar.
 ///
 /// The width comes from the parent. The active tab is a `navon` chip with an
 /// `ac` icon over an `ink` name; the others show their `nav` icon over a
@@ -35,12 +35,14 @@ class TdNav extends StatelessWidget {
   static IconData _iconFor(NavTab tab) => switch (tab) {
     NavTab.today => TdIcons.house,
     NavTab.trends => TdIcons.grip,
+    NavTab.ask => TdIcons.messagesSquare,
     NavTab.you => TdIcons.user,
   };
 
   static String _nameFor(NavTab tab) => switch (tab) {
     NavTab.today => 'Today',
     NavTab.trends => 'Trends',
+    NavTab.ask => 'Ask',
     NavTab.you => 'You',
   };
 

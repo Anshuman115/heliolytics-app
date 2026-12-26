@@ -8,7 +8,7 @@ import 'package:heliolytics/modules/live_glance/controllers/live_glance_controll
 
 /// Registers the live glance controller over the services from main.dart.
 ///
-/// The shell owns it, so all three tabs and Today read the same live workout.
+/// The shell owns it, so every tab reads the same live workout.
 class LiveGlanceBinding extends Bindings {
   @override
   void dependencies() {

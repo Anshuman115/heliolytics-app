@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/core/widgets/components/td_nav.dart';
 import 'package:heliolytics/data/models/trend_summaries.dart';
+import 'package:heliolytics/modules/ask/controllers/ask_controller.dart';
 import 'package:heliolytics/modules/today/bindings/today_binding.dart';
 import 'package:heliolytics/modules/today/controllers/check_in_controller.dart';
 import 'package:heliolytics/modules/today/controllers/today_controller.dart';
@@ -14,7 +15,7 @@ import 'package:heliolytics/routes/app_routes.dart';
 
 /// The shell's selected tab and the way a screen hands a link to a tab.
 ///
-/// The shell's tabs are the three OpenPencil destinations: Today, Trends and You.
+/// The shell's tabs are Today, Trends, Ask and You.
 class ShellNavController extends GetxController {
   final trends = TrendsBinding();
 
@@ -37,6 +38,8 @@ class ShellNavController extends GetxController {
         _built<CheckInController>()?.retryLoad();
       case NavTab.trends:
         _built<TrendsController>(tag: TrendsBinding.tag)?.retryFailed();
+      case NavTab.ask:
+        _built<AskController>()?.retryFailed();
       case NavTab.you:
         final you = _built<YouController>();
         if (you != null) unawaited(you.retryFailed());
