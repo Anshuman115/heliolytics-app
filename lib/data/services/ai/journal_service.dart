@@ -53,6 +53,7 @@ class JournalService extends ApiService {
     if (status == null || status < 200 || status >= 300) {
       throw ApiException.forResponse(path: writePath, response: response);
     }
+    await forgetSavedCopies(path);
     if (!_changes.isClosed) _changes.add(day);
   }
 }

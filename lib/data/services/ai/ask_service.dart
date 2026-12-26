@@ -1,14 +1,11 @@
 import 'dart:async';
 
-import 'package:get/get.dart' hide Response;
-
 import 'package:heliolytics/data/models/ai_chat.dart';
 import 'package:heliolytics/data/services/ai/answer_events.dart';
 import 'package:heliolytics/data/services/ai/answer_feed.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/api/api_path.dart';
 import 'package:heliolytics/data/services/api/api_service.dart';
-import 'package:heliolytics/data/services/api/connectivity_state.dart';
 
 /// The chats kept on the server: asking, following an answer while it is
 /// written, and deleting.
@@ -83,18 +80,13 @@ class AskService extends ApiService {
   Future<void> deleteChat(String id) async {
     final path = _chatPath(id);
     await _write(path, method: 'DELETE');
-    await _forget('${RegExp.escape(path)}\$');
-    await _forget('${RegExp.escape(chatsPath)}\$');
+    await forgetSavedCopies('${RegExp.escape(path)}\$');
+    await forgetSavedCopies('${RegExp.escape(chatsPath)}\$');
   }
 
   Future<void> deleteAll() async {
     await _write(chatsPath, method: 'DELETE');
-    await _forget(RegExp.escape(chatsPath));
-  }
-
-  Future<void> _forget(String pattern) async {
-    if (!Get.isRegistered<ConnectivityState>()) return;
-    await Get.find<ConnectivityState>().store.deleteFromPath(RegExp(pattern));
+    await forgetSavedCopies(RegExp.escape(chatsPath));
   }
 
   Future<AiAsked> _start(String path, Map<String, dynamic>? body) async {
