@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart' show Response;
 import 'package:get/get.dart' hide Response;
 
 import 'package:heliolytics/data/models/ai_settings.dart';
@@ -12,6 +13,14 @@ class AiServerTooOld implements Exception {
   String toString() => 'AiServerTooOld';
 }
 
+/// The phone signed in to another server before the answer came.
+class AiServerLeft implements Exception {
+  const AiServerLeft();
+
+  @override
+  String toString() => 'AiServerLeft';
+}
+
 /// The AI service the owner chose, kept on the server: its settings, the
 /// connection test and the ChatGPT sign-in.
 ///
@@ -19,7 +28,13 @@ class AiServerTooOld implements Exception {
 /// Every call that can carry one is sent as a secret request, which the log
 /// never sees.
 class AiSettingsService extends ApiService {
-  AiSettingsService(super.server, {super.dio, super.policy});
+  AiSettingsService(super.server, {super.dio, super.policy}) {
+    server.status.listen((_) {
+      if (server.account == _account) return;
+      _account = server.account;
+      settings.value = null;
+    });
+  }
 
   static const String path = '/api/ai/settings';
   static const String testPath = '/api/ai/test';
@@ -28,6 +43,9 @@ class AiSettingsService extends ApiService {
 
   /// The server tries a model for up to 45 seconds.
   static const Duration testLimit = Duration(seconds: 60);
+
+  /// The server [settings] belong to.
+  late String _account = server.account;
 
   /// The settings as last read or written; null before the first read.
   final Rxn<AiSettings> settings = Rxn<AiSettings>();
@@ -39,6 +57,7 @@ class AiSettingsService extends ApiService {
   /// Reads the settings into [settings]. Throws [AiServerTooOld] when the
   /// server has no AI.
   Future<AiSettings> refreshSettings() async {
+    final account = server.account;
     final writes = _writes;
     final Map<String, dynamic> data;
     try {
@@ -47,6 +66,7 @@ class AiSettingsService extends ApiService {
       if (error.isUnservedRoute) throw const AiServerTooOld();
       rethrow;
     }
+    if (account != server.account) return refreshSettings();
     final fresh = parseModel(path, () => AiSettings.fromJson(data));
     final current = settings.value;
     if (writes != _writes && current != null) return current;
@@ -156,17 +176,36 @@ class AiSettingsService extends ApiService {
     bool secret = false,
     Duration? limit,
   }) async {
-    final request = await buildWrite(path, method: method, body: body);
-    return decodeJsonObject(
+    final response = await _sendHere(
       path,
-      await send(request, secret: secret, receiveLimit: limit),
+      method: method,
+      body: body,
+      secret: secret,
+      limit: limit,
     );
+    return decodeJsonObject(path, response);
   }
 
   Future<void> _delete(String path) async {
-    final response = await send(await buildWrite(path, method: 'DELETE'));
+    final response = await _sendHere(path, method: 'DELETE');
     final status = response.statusCode;
     if (status != null && status >= 200 && status < 300) return;
     throw ApiException.forResponse(path: path, response: response);
+  }
+
+  /// Throws [AiServerLeft] when the answer is about another server than the
+  /// phone uses now, so nothing of it reaches [settings].
+  Future<Response<dynamic>> _sendHere(
+    String path, {
+    required String method,
+    Map<String, dynamic>? body,
+    bool secret = false,
+    Duration? limit,
+  }) async {
+    final account = server.account;
+    final request = await buildWrite(path, method: method, body: body);
+    final response = await send(request, secret: secret, receiveLimit: limit);
+    if (account != server.account) throw const AiServerLeft();
+    return response;
   }
 }

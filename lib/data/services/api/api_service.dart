@@ -102,6 +102,13 @@ class ApiService extends GetxService {
     return response.data as String;
   }
 
+  /// Drops the copies on this phone of every GET whose path matches [pattern],
+  /// after a write made them wrong.
+  Future<void> forgetSavedCopies(String pattern) async {
+    if (!Get.isRegistered<ConnectivityState>()) return;
+    await Get.find<ConnectivityState>().store.deleteFromPath(RegExp(pattern));
+  }
+
   /// How long an open stream may stay silent. The server sends at least a
   /// comment every 15 seconds.
   static const Duration _streamSilence = Duration(seconds: 25);

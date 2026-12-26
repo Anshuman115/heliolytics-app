@@ -80,7 +80,7 @@ void main() {
 
     fixture.ai.value = aiConfigured(enabled: false);
     await tester.pump();
-    expect(find.text('Not enabled'), findsOneWidget);
+    expect(find.text('Turned off'), findsOneWidget);
 
     fixture.ai.value = aiConfigured(keyReadable: false);
     await tester.pump();
@@ -91,6 +91,34 @@ void main() {
     await tester.pump();
     expect(find.text('AI'), findsOneWidget);
     expect(find.text('Not enabled'), findsNothing);
+  });
+
+  testWidgets('a long model name fits a narrow phone with large text', (
+    tester,
+  ) async {
+    final fixture = YouFixture.bandOff()
+      ..ai.value = aiConfigured(model: 'a-model-with-quite-a-long-name');
+    final controller = fixture.put();
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 760);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: themed(
+          TdMode.light,
+          TdDayState.on,
+          Padding(
+            padding: const EdgeInsets.all(TdSize.sp16),
+            child: YouMenuCard(controller: controller),
+          ),
+        ),
+      ),
+    );
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('a-model-with-quite-a-long-name'), findsOneWidget);
   });
 
   testWidgets('loaded draws every card and today\'s scores', (tester) async {

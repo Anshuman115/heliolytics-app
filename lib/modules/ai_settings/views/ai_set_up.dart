@@ -8,6 +8,7 @@ import 'package:get/get.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
+import 'package:heliolytics/data/services/ai/chatgpt_sign_in_service.dart';
 import 'package:heliolytics/modules/ai_settings/controllers/ai_settings_controller.dart';
 import 'package:heliolytics/modules/ai_settings/views/ai_checks_card.dart';
 import 'package:heliolytics/modules/ai_settings/views/ai_parts.dart';
@@ -127,14 +128,27 @@ class AiRemoveButton extends StatelessWidget {
             ? AiSettingsCopy.removePlanBody
             : AiSettingsCopy.removeBody,
         actions: [
-          TdButton(
-            label: AiSettingsCopy.remove,
-            onPressed: () => navigator.pop(true),
-          ),
-          TdButton(
-            label: AiSettingsCopy.keep,
-            kind: ButtonKind.secondary,
-            onPressed: () => navigator.pop(false),
+          Row(
+            spacing: TdSize.sp8,
+            children: [
+              Expanded(
+                child: TdButton(
+                  label: AiSettingsCopy.remove,
+                  kind: ButtonKind.secondary,
+                  height: 44,
+                  radius: TdSize.rXl,
+                  onPressed: () => navigator.pop(true),
+                ),
+              ),
+              Expanded(
+                child: TdButton(
+                  label: AiSettingsCopy.keep,
+                  height: 44,
+                  radius: TdSize.rXl,
+                  onPressed: () => navigator.pop(false),
+                ),
+              ),
+            ],
           ),
         ],
       ),

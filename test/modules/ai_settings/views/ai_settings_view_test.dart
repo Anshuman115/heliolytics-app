@@ -211,6 +211,12 @@ void main() {
       page.settings.value = aiUnset;
     });
     expect(find.text(AiSettingsCopy.removeBody), findsOneWidget);
+    // The lit button is the one that loses nothing.
+    expect(tester.widget<TdButton>(_button('Keep')).kind, ButtonKind.primary);
+    expect(
+      tester.widget<TdButton>(_button('Remove').last).kind,
+      ButtonKind.secondary,
+    );
     await tester.tap(_button('Keep'));
     await tester.pumpAndSettle();
     verifyNever(() => page.ai.remove());

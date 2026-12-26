@@ -24,7 +24,7 @@ abstract final class JournalCopy {
   static const String readFailed =
       'Could not read this day. Saving will try again first.';
   static const String offline =
-      'You are offline. The note is kept on this phone. Save it when you are '
+      'You’re offline. The note is kept on this phone. Save it when you are '
       'back online.';
   static const String joined =
       'This day already had a note. Both are here now. Check them and save.';
@@ -48,7 +48,7 @@ abstract final class JournalCopy {
   static const String failedCaption = 'JOURNAL';
   static const String followFailed = 'Could not load what tends to follow.';
   static const String tryAgain = 'Try again';
-  static const String offlineTitle = 'You are offline';
+  static const String offlineTitle = 'You’re offline';
   static const String savedCopy = 'Showing saved copy';
 
   static String tag(String tag) => switch (tag) {

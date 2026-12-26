@@ -117,9 +117,11 @@ class YouMenuCard extends StatelessWidget {
             )
           // A model name can be longer than the row.
           : ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 170),
+              constraints: const BoxConstraints(maxWidth: 150),
               child: Text(
-                settings.enabled && model != null
+                model == null || !settings.configured
+                    ? YouCopy.aiNotSetUp
+                    : settings.enabled
                     ? YouCopy.aiModel(model)
                     : YouCopy.aiOff,
                 maxLines: 1,

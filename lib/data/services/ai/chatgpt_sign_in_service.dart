@@ -31,6 +31,14 @@ class ChatGptSignInException implements Exception {
   String toString() => 'ChatGptSignInException(${problem.name})';
 }
 
+/// Opens the page where ChatGPT shows and limits what this app uses.
+void openChatGptUsage() => unawaited(
+  launchUrl(
+    Uri.https('chatgpt.com', '/settings/usage'),
+    mode: LaunchMode.externalApplication,
+  ),
+);
+
 /// Signs in to ChatGPT through the phone's browser.
 ///
 /// The browser returns to a small listener on this phone, which hands the raw

@@ -159,6 +159,24 @@ void main() {
     expect(find.byType(JournalSheet), findsNothing);
   });
 
+  testWidgets('nothing can be typed into a note on its way', (tester) async {
+    journal.saving = Completer<void>();
+    await open(tester);
+    await tester.tap(text());
+    await tester.enterText(text(), 'Dinner at ten.');
+    await tester.pump();
+    expect(tester.testTextInput.isVisible, isTrue);
+    await tester.tap(find.text(JournalCopy.save));
+    await tester.pump();
+    expect(tester.testTextInput.isVisible, isFalse);
+
+    journal
+      ..saveError = noAnswer
+      ..saving!.complete();
+    await tester.pumpAndSettle();
+    expect(tester.testTextInput.isVisible, isTrue);
+  });
+
   testWidgets('All notes keeps the typed text and opens the page', (
     tester,
   ) async {

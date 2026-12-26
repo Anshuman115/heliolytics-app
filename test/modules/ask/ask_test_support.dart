@@ -59,15 +59,14 @@ ApiException refusal(int status, String code) => ApiException.forResponse(
 /// The Ask controller over a scripted server. Each time an answer is followed
 /// a new stream lands in [lives].
 class AskFixture {
-  AskFixture({AiSettings? settings, Object? settingsError}) {
+  AskFixture({AiSettings? settings, this.settingsError}) {
     when(() => ai.settings).thenReturn(current);
     when(ai.refreshSettings).thenAnswer((_) async {
       await null;
-      if (this.settingsError case final error?) throw error;
+      if (settingsError case final error?) throw error;
       return current.value = this.settings;
     });
     this.settings = settings ?? aiConfigured();
-    this.settingsError = settingsError;
     when(() => service.answer(any())).thenAnswer((_) {
       final live = StreamController<AnswerEvent>();
       lives.add(live);

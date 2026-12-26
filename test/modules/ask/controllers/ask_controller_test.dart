@@ -247,6 +247,56 @@ void main() {
     },
   );
 
+  test('a failed question joins what was typed after it', () async {
+    final fixture = AskFixture();
+    final controller = await start(fixture);
+    Future<void> failWhileTyping(Future<void> Function() asking) async {
+      final slow = Completer<AiAsked>();
+      when(
+        () => fixture.service.ask(any(), chatId: any(named: 'chatId')),
+      ).thenAnswer((_) => slow.future);
+      final asked = asking();
+      controller.draft.value = 'And last week?';
+      slow.completeError(noNetwork);
+      await asked;
+    }
+
+    controller.draft.value = 'How did I sleep?';
+    await failWhileTyping(controller.send);
+    expect(controller.draft.value, 'How did I sleep?\nAnd last week?');
+
+    // A starter is still on the page, so it stays out of the draft.
+    await failWhileTyping(() => controller.askStarter('Why?'));
+    expect(controller.draft.value, 'And last week?');
+  });
+
+  test('a return during a retry waits for the new answer', () async {
+    final fixture = AskFixture();
+    final controller = await start(fixture);
+    fixture.serveChat('c1', [
+      aiQuestion('Why?'),
+      aiAnswer(text: 'Half', error: 'ai_timeout'),
+    ]);
+    await controller.openChat('c1');
+    final slow = Completer<AiAsked>();
+    when(() => fixture.service.retry('a1')).thenAnswer((_) => slow.future);
+
+    unawaited(controller.retryAnswer());
+    leaveApp();
+    returnToApp();
+    expect(fixture.lives, isEmpty);
+
+    slow.complete(
+      const AiAsked(chatId: 'c1', questionId: 'q1', answerId: 'a1'),
+    );
+    await pumpEventQueue();
+    expect(fixture.lives, hasLength(1));
+
+    leaveApp();
+    returnToApp();
+    expect(fixture.lives, hasLength(2));
+  });
+
   group('a lost connection', () {
     test('shows the answer when it ended meanwhile', () async {
       final fixture = AskFixture();
@@ -340,6 +390,26 @@ void main() {
       expect(controller.problem.value, isNull);
     },
   );
+
+  test('a page that is gone follows no answer', () async {
+    final fixture = AskFixture();
+    final controller = await start(fixture);
+    final slow = Completer<AiAsked>();
+    when(
+      () => fixture.service.ask(any(), chatId: any(named: 'chatId')),
+    ).thenAnswer((_) => slow.future);
+    await Future.wait([
+      ask(controller, 'Why?'),
+      Future(() async {
+        await Get.delete<AskController>();
+        slow.complete(
+          const AiAsked(chatId: 'c1', questionId: 'q1', answerId: 'a1'),
+        );
+      }),
+    ]);
+
+    expect(fixture.lives, isEmpty);
+  });
 
   test('a new chat drops what the earlier one still sends', () async {
     final fixture = AskFixture();
