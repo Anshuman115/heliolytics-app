@@ -1,0 +1,14 @@
+{
+  "chats": [
+    {
+      "id": "recovery",
+      "title": "Why is my recovery what it is today?",
+      "updatedAt": "@T-0@08:10"
+    },
+    {
+      "id": "sleep",
+      "title": "How did I sleep this week?",
+      "updatedAt": "@T-0@08:05"
+    }
+  ]
+}

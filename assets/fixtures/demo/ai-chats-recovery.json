@@ -1,0 +1,49 @@
+{
+  "id": "recovery",
+  "title": "Why is my recovery what it is today?",
+  "messages": [
+    {
+      "id": "recovery-question",
+      "role": "user",
+      "text": "Why is my recovery what it is today?",
+      "status": "done",
+      "error": null,
+      "sources": [],
+      "createdAt": "@T-0@08:10"
+    },
+    {
+      "id": "recovery",
+      "role": "assistant",
+      "text": "Your recovery is **64** today, down from 85 yesterday.\n\nThe numbers behind it are close to your usual:\n\n- **Heart rate variability:** 58 ms. Your 30 day average is 57 ms.\n- **Resting heart rate:** 55 bpm, one above your average.\n- **Sleep:** 8 h 1 min, the longest night this week.\n\nNothing here stands out, so one lower day does not mean much. Your training load was 13.4 three days ago and has been lower since.",
+      "status": "done",
+      "error": null,
+      "sources": [
+        {
+          "kind": "day",
+          "label": "Today",
+          "metric": null,
+          "from": "@D-0",
+          "to": "@D-0",
+          "id": null
+        },
+        {
+          "kind": "trend",
+          "label": "HRV, last 30 days",
+          "metric": "hrv",
+          "from": "@D-29",
+          "to": "@D-0",
+          "id": null
+        },
+        {
+          "kind": "metric",
+          "label": "Training load, last 4 days",
+          "metric": "trainingLoad",
+          "from": "@D-3",
+          "to": "@D-0",
+          "id": null
+        }
+      ],
+      "createdAt": "@T-0@08:10"
+    }
+  ]
+}

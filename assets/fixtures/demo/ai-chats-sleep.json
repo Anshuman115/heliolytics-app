@@ -1,0 +1,41 @@
+{
+  "id": "sleep",
+  "title": "How did I sleep this week?",
+  "messages": [
+    {
+      "id": "sleep-question",
+      "role": "user",
+      "text": "How did I sleep this week?",
+      "status": "done",
+      "error": null,
+      "sources": [],
+      "createdAt": "@T-0@08:05"
+    },
+    {
+      "id": "sleep",
+      "role": "assistant",
+      "text": "You slept **6 h 53 min** a night on average over the last 7 nights.\n\n- **Longest:** 8 h 1 min, last night.\n- **Shortest:** 5 h 26 min, five nights ago.\n- **Sleep score:** between 74 and 89.\n\nThe time asleep changed more from night to night than the score did.",
+      "status": "done",
+      "error": null,
+      "sources": [
+        {
+          "kind": "metric",
+          "label": "Time asleep, last 7 nights",
+          "metric": "sleepMins",
+          "from": "@D-6",
+          "to": "@D-0",
+          "id": null
+        },
+        {
+          "kind": "metric",
+          "label": "Sleep score, last 7 nights",
+          "metric": "sleepScore",
+          "from": "@D-6",
+          "to": "@D-0",
+          "id": null
+        }
+      ],
+      "createdAt": "@T-0@08:05"
+    }
+  ]
+}
