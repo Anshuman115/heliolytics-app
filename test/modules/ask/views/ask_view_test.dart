@@ -321,14 +321,14 @@ void main() {
       aiQuestion('Why?'),
       aiAnswer(
         sources: const [
-          AiSource(kind: 'journal', label: 'Journal, 26 Dec'),
+          AiSource(kind: 'a newer kind', label: 'Moon, 26 Dec'),
           AiSource(kind: 'night', label: 'Night', to: '2026-12-26'),
         ],
       ),
     ]);
-    await tester.tap(find.text('Journal, 26 Dec'), warnIfMissed: false);
+    await tester.tap(find.text('Moon, 26 Dec'), warnIfMissed: false);
     await tester.pumpAndSettle();
-    expect(find.text('Journal, 26 Dec'), findsOneWidget);
+    expect(find.text('Moon, 26 Dec'), findsOneWidget);
     await tester.tap(find.text('Night'));
     await tester.pumpAndSettle();
     expect(find.textContaining('page /'), findsOneWidget);
@@ -425,6 +425,29 @@ void main() {
     tester.view.viewInsets = const FakeViewPadding(bottom: 300);
     await tester.pump();
     expect(tester.getRect(field).bottom, lessThan(780 - 300));
+  });
+
+  testWidgets('a closed keyboard stays closed after a visit to a page', (
+    tester,
+  ) async {
+    await openChat(tester, [
+      aiQuestion('Why?'),
+      aiAnswer(
+        sources: const [
+          AiSource(kind: 'night', label: 'Night', to: '2026-12-26'),
+        ],
+      ),
+    ]);
+    await tester.showKeyboard(find.byType(TextField));
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await tester.pump();
+    tester.view.viewInsets = FakeViewPadding.zero;
+    await tester.pump();
+    await tester.tap(find.text('Night'));
+    await tester.pumpAndSettle();
+    Get.back<void>();
+    await tester.pumpAndSettle();
+    expect(tester.testTextInput.isVisible, isFalse);
   });
 
   testWidgets('the length shows only near the limit', (tester) async {

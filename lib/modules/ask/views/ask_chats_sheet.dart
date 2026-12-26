@@ -232,12 +232,15 @@ class _ChatRow extends StatelessWidget {
             ),
           ),
         ),
-        TdTap(
-          label: AskCopy.deleteOne(chat.title),
-          onTap: onDelete,
-          child: SizedBox.square(
-            dimension: TdTap.minSize,
-            child: Icon(TdIcons.trash2, size: 17, color: colors.mut),
+        Semantics(
+          container: true,
+          child: TdTap(
+            label: AskCopy.deleteOne(chat.title),
+            onTap: onDelete,
+            child: SizedBox.square(
+              dimension: TdTap.minSize,
+              child: Icon(TdIcons.trash2, size: 17, color: colors.mut),
+            ),
           ),
         ),
       ],

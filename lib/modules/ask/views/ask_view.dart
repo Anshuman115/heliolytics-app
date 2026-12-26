@@ -35,6 +35,7 @@ class _AskViewState extends State<AskView> with WidgetsBindingObserver {
   static const Duration _toastTime = Duration(seconds: 2);
 
   final AskController controller = Get.find<AskController>();
+  final FocusNode _question = FocusNode();
   Timer? _toast;
   bool _typing = false;
 
@@ -48,14 +49,19 @@ class _AskViewState extends State<AskView> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _toast?.cancel();
+    _question.dispose();
     super.dispose();
   }
 
-  /// The nav leaves its room to the chat while the keyboard is open.
+  /// The nav leaves its room to the chat while the keyboard is open. A closed
+  /// keyboard leaves the question, or it opens again on the way back from a
+  /// page.
   @override
   void didChangeMetrics() {
     final typing = View.of(context).viewInsets.bottom > 0;
-    if (typing != _typing) setState(() => _typing = typing);
+    if (typing == _typing) return;
+    if (!typing) _question.unfocus();
+    setState(() => _typing = typing);
   }
 
   void _copy(AiMessage answer) {
@@ -171,7 +177,7 @@ class _AskViewState extends State<AskView> with WidgetsBindingObserver {
               child: AskNotice(text: AskCopy.problem(problem)),
             ),
           const SizedBox(height: TdSize.sp8),
-          AskComposer(controller: controller),
+          AskComposer(controller: controller, focus: _question),
           if (!_typing) ...[
             const SizedBox(height: TdSize.sp6),
             if (controller.usesChatGpt) const AskPlanLine(),

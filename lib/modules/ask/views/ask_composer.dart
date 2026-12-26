@@ -13,9 +13,10 @@ import 'package:heliolytics/modules/ask/views/ask_copy.dart';
 
 /// The question being typed, and Send, which is Stop while an answer runs.
 class AskComposer extends StatefulWidget {
-  const AskComposer({super.key, required this.controller});
+  const AskComposer({super.key, required this.controller, this.focus});
 
   final AskController controller;
+  final FocusNode? focus;
 
   @override
   State<AskComposer> createState() => _AskComposerState();
@@ -88,6 +89,7 @@ class _AskComposerState extends State<AskComposer> {
                 children: [
                   TextField(
                     controller: _text,
+                    focusNode: widget.focus,
                     onChanged: (value) => controller.draft.value = value,
                     minLines: 1,
                     maxLines: _mostLines,
