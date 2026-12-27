@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/core/day_key.dart';
+import 'package:heliolytics/data/models/ai_settings.dart';
 import 'package:heliolytics/data/models/band_alerts_config.dart';
 import 'package:heliolytics/data/models/band_alerts_readiness.dart';
 import 'package:heliolytics/data/models/band_alerts_runtime.dart';
@@ -11,6 +12,7 @@ import 'package:heliolytics/data/models/day_metric.dart';
 import 'package:heliolytics/data/models/strap_battery_status.dart';
 import 'package:heliolytics/data/models/user_profile_details.dart';
 import 'package:heliolytics/data/models/your_normal.dart';
+import 'package:heliolytics/data/services/ai/ai_settings_service.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/services/app/today_day_key_service.dart';
@@ -26,6 +28,7 @@ import 'package:heliolytics/data/services/sync/sync_run.dart';
 import 'package:heliolytics/modules/you/controllers/you_controller.dart';
 
 import '../updates/updates_test_support.dart';
+import '../../support/ai_settings.dart';
 import '../../support/test_server.dart';
 
 /// The day the You page is opened on in the fixtures.
@@ -48,6 +51,7 @@ class YouMocks {
   final MockBandAlertsService bandAlerts = MockBandAlertsService();
   final MockBandSessionService band = MockBandSessionService();
   final MockSyncOrchestratorService sync = MockSyncOrchestratorService();
+  final MockAiSettingsService ai = MockAiSettingsService();
 }
 
 class MockProfileService extends Mock
@@ -75,6 +79,10 @@ class MockBandSessionService extends Mock
 class MockSyncOrchestratorService extends Mock
     with _ServiceLifecycle
     implements SyncOrchestratorService {}
+
+class MockAiSettingsService extends Mock
+    with _ServiceLifecycle
+    implements AiSettingsService {}
 
 DayMetric youDay(
   String dayKey, {
@@ -311,6 +319,9 @@ class YouFixture {
   final bool deviceFails;
 
   final YouMocks mocks = YouMocks();
+
+  /// The AI settings the page reads; a test sets the state it shows.
+  final Rxn<AiSettings> ai = Rxn<AiSettings>(aiUnset);
   final ConnectivityState connectivity = ConnectivityState();
 
   /// The sync run the controller follows; a test moves it to end a run.
@@ -349,6 +360,7 @@ class YouFixture {
       sync: mocks.sync,
       server: testServer(),
       releases: releases,
+      ai: mocks.ai,
     );
   }
 
@@ -422,6 +434,8 @@ class YouFixture {
       () => mocks.band.connectPhase,
     ).thenReturn(Rx<BandConnectPhase?>(phase));
     when(() => mocks.sync.run).thenReturn(run);
+    when(() => mocks.ai.settings).thenReturn(ai);
+    when(() => mocks.ai.refreshSettings()).thenAnswer((_) async => ai.value!);
   }
 
   void _failDevice() {

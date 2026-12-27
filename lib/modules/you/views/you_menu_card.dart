@@ -83,6 +83,7 @@ class YouMenuCard extends StatelessWidget {
               await controller.refreshDevice();
             },
           ),
+          Obx(() => _aiRow(colors)),
           TdListRow(
             icon: TdIcons.stethoscope,
             label: YouCopy.diagnostics,
@@ -101,14 +102,39 @@ class YouMenuCard extends StatelessWidget {
               icon: TdIcons.info,
               label: YouCopy.about,
               minHeight: TdTap.minReach,
-              value: version == null
-                  ? null
-                  : YouCopy.updateAvailable(version),
+              value: version == null ? null : YouCopy.updateAvailable(version),
               onTap: () => Get.toNamed<void>(Routes.settingsAbout),
             );
           }),
         ],
       ),
+    );
+  }
+
+  Widget _aiRow(TdColors colors) {
+    final settings = controller.ai;
+    final attention = settings?.needsAttention ?? false;
+    final model = settings?.model;
+    return TdListRow(
+      icon: TdIcons.sparkles,
+      label: YouCopy.ai,
+      minHeight: TdTap.minReach,
+      value: settings == null || attention
+          ? null
+          : model == null || !settings.configured
+          ? YouCopy.aiNotSetUp
+          : settings.enabled
+          ? YouCopy.aiModel(model)
+          : YouCopy.aiOff,
+      valueWidget: attention
+          ? TdPill(
+              label: YouCopy.aiAttention,
+              tone: PillTone.well,
+              size: PillSize.status,
+              dotColor: colors.acx,
+            )
+          : null,
+      onTap: () => Get.toNamed<void>(Routes.aiSettings),
     );
   }
 

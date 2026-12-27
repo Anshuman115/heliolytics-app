@@ -1,0 +1,31 @@
+{
+ "from": "@D-365",
+ "to": "@D-0",
+ "effects": [
+  {
+   "tag": "alcohol",
+   "withNights": 12,
+   "otherNights": 60,
+   "metrics": [
+    { "metric": "hrv", "with": 44, "other": 52, "change": -8, "unit": "ms" },
+    { "metric": "restingHr", "with": 59, "other": 55, "change": 4, "unit": "bpm" },
+    { "metric": "sleepMins", "with": 402, "other": 431, "change": -29, "unit": "min" },
+    { "metric": "readiness", "with": 63, "other": 74, "change": -11, "unit": "points" }
+   ]
+  },
+  {
+   "tag": "sauna",
+   "withNights": 7,
+   "otherNights": 65,
+   "metrics": [
+    { "metric": "hrv", "with": 55, "other": 51, "change": 4, "unit": "ms" },
+    { "metric": "restingHr", "with": 55.2, "other": 55.4, "change": -0.2, "unit": "bpm" },
+    { "metric": "sleepScore", "with": 81, "other": 76, "change": 5, "unit": "points" }
+   ]
+  }
+ ],
+ "waiting": [
+  { "tag": "late_caffeine", "nights": 3, "need": 5 },
+  { "tag": "travel", "nights": 1, "need": 5 }
+ ]
+}

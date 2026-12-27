@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/core/widgets/components/td_button.dart';
+import 'package:heliolytics/core/widgets/components/td_page_outline.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/core/theme/td_theme.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
@@ -80,6 +81,39 @@ void main() {
 
     expect(taps, 1);
   });
+
+  for (final (mode, edges) in [(TdMode.light, 1), (TdMode.dark, 0)]) {
+    testWidgets('a quiet button on the ${mode.name} page has $edges outline', (
+      tester,
+    ) async {
+      var taps = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: tdTheme(mode, TdDayState.on),
+          home: Center(
+            child: TdPageOutline(
+              child: TdButton(
+                label: 'Change',
+                kind: ButtonKind.secondary,
+                onPressed: () => taps++,
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is DecoratedBox &&
+              widget.position == DecorationPosition.foreground &&
+              (widget.decoration as BoxDecoration).border != null,
+        ),
+        findsNWidgets(edges),
+      );
+      await tester.tap(find.text('Change'));
+      expect(taps, 1);
+    });
+  }
 
   testWidgets('the quiet 44 px button keeps its height and corner', (
     tester,

@@ -16,12 +16,16 @@ import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/models/today_layout.dart';
 import 'package:heliolytics/routes/app_routes.dart';
+import 'package:heliolytics/modules/journal/controllers/journal_day_controller.dart';
+import 'package:heliolytics/modules/journal/views/journal_today_row.dart';
 import 'package:heliolytics/modules/live_glance/views/live_glance_hero.dart';
 import 'package:heliolytics/modules/live_glance/views/live_glance_visibility.dart';
 import 'package:heliolytics/modules/shell/controllers/shell_nav_controller.dart';
 import 'package:heliolytics/modules/today/controllers/check_in_controller.dart';
+import 'package:heliolytics/modules/today/controllers/today_briefs_controller.dart';
 import 'package:heliolytics/modules/today/controllers/today_controller.dart';
 import 'package:heliolytics/modules/today/views/today_body_card.dart';
+import 'package:heliolytics/modules/today/views/today_brief_card.dart';
 import 'package:heliolytics/modules/today/views/today_check_in_card.dart';
 import 'package:heliolytics/modules/today/views/today_copy.dart';
 import 'package:heliolytics/modules/today/views/today_day_card.dart';
@@ -44,6 +48,7 @@ class TodayView extends GetView<TodayController> {
     super.key,
     this.tag,
     this.onOpenActivity,
+    this.onOpenAsk,
     this.onEdit,
     this.onShowCards,
     this.editing = false,
@@ -57,6 +62,9 @@ class TodayView extends GetView<TodayController> {
 
   /// The shell's way into the activity tab, drawn on the empty day card.
   final VoidCallback? onOpenActivity;
+
+  /// Opens the Ask tab from a brief; null keeps the briefs inert.
+  final VoidCallback? onOpenAsk;
 
   /// Opens Today edit from the top bar and the day card.
   final VoidCallback? onEdit;
@@ -273,30 +281,21 @@ class TodayView extends GetView<TodayController> {
       if (!controller.workoutRunning.value)
         Padding(
           padding: const EdgeInsets.only(bottom: TdSize.sp6),
-          child: Builder(builder: _startButton),
+          child: _startButton(),
         ),
     ],
   );
 
   /// The quiet way into a workout, under the day's own answer. Its fill is
   /// close to the light page, so light draws an edge around it.
-  Widget _startButton(BuildContext context) {
-    final button = TdButton(
+  Widget _startButton() => TdPageOutline(
+    child: TdButton(
       label: TodayCopy.startWorkout,
       icon: TdIcons.play,
       kind: ButtonKind.secondary,
       onPressed: _openSportChooser,
-    );
-    if (Theme.of(context).brightness == Brightness.dark) return button;
-    return DecoratedBox(
-      position: DecorationPosition.foreground,
-      decoration: BoxDecoration(
-        border: Border.all(color: context.td.mut),
-        borderRadius: BorderRadius.circular(TdSize.rButton),
-      ),
-      child: button,
-    );
-  }
+    ),
+  );
 
   /// The sheet or dialog over the day, in the order Back closes them. A tap
   /// beside the Bluetooth dialog does not answer it.
@@ -840,6 +839,7 @@ class TodayView extends GetView<TodayController> {
     variant: variant,
     onSync: controller.syncNow,
     onOpenNight: _openNight,
+    more: _journalRow(),
   );
 
   /// The four Evening edges OpenPencil draws, null for the rest of the page.
@@ -870,6 +870,7 @@ class TodayView extends GetView<TodayController> {
               controller.bedtime ?? TodayCopy.dash,
             ),
           ),
+          ..._journalRow(),
         ],
         ),
       );
@@ -898,13 +899,20 @@ class TodayView extends GetView<TodayController> {
         ),
       ),
       TodayPageState.noDataForDay => _pullable(
-        TodayEveningEmpty(
-          title: TodayCopy.quietTonight,
-          line: TodayCopy.noDayDataYet,
-          plan: true,
-          planAccent: true,
-          onPlan: _openSleepPlan,
-          onSync: controller.syncNow,
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: TdSize.sp12,
+          children: [
+            TodayEveningEmpty(
+              title: TodayCopy.quietTonight,
+              line: TodayCopy.noDayDataYet,
+              plan: true,
+              planAccent: true,
+              onPlan: _openSleepPlan,
+              onSync: controller.syncNow,
+            ),
+            ..._journalRow(),
+          ],
         ),
       ),
       _ => null,
@@ -920,12 +928,14 @@ class TodayView extends GetView<TodayController> {
       spacing: TdSize.sp12,
       children: [
         TodayWindDownCard(controller: controller, phase: phase),
+        ..._journalRow(),
         _opens(TodayEveningStressCard(controller: controller), _openStress),
         TodayEveningDayCard(
           controller: controller,
           onAdd: _addActivity,
           onActivityTap: _openWorkout,
         ),
+        ..._briefs(evening: true),
         if (controller.showsYourWeek)
           YourWeekCard(
             week: controller.weekSummary.value,
@@ -976,8 +986,29 @@ class TodayView extends GetView<TodayController> {
     ),
   );
 
-  /// The morning check-in while it shows, between the hero and the layout's
-  /// own cards.
+  /// The journal's row for the selected day; none when the server has no
+  /// journal.
+  List<Widget> _journalRow() {
+    if (editing || !Get.isRegistered<JournalDayController>()) return const [];
+    final journal = Get.find<JournalDayController>();
+    return [if (journal.available.value) JournalTodayRow(controller: journal)];
+  }
+
+  /// The briefs the AI wrote, on today only.
+  List<Widget> _briefs({bool evening = false}) {
+    if (!controller.isTodaySelected ||
+        !Get.isRegistered<TodayBriefsController>()) {
+      return const [];
+    }
+    return todayBriefCards(
+      Get.find<TodayBriefsController>(),
+      onOpenAsk: onOpenAsk,
+      evening: evening,
+    );
+  }
+
+  /// The morning check-in while it shows, the journal and the briefs, between
+  /// the hero and the layout's own cards.
   List<Widget> _conditionalCards() {
     return [
       if (controller.showsCheckIn && Get.isRegistered<CheckInController>())
@@ -985,6 +1016,8 @@ class TodayView extends GetView<TodayController> {
           controller: Get.find<CheckInController>(),
           onRetry: _retryFailed,
         ),
+      ..._journalRow(),
+      ..._briefs(),
     ];
   }
 
@@ -1079,6 +1112,7 @@ class TodayView extends GetView<TodayController> {
           mode: TodayHeroMode.stale,
           onTap: _openRecovery,
         ),
+        ..._journalRow(),
         ..._cards(dimmed: true, stale: true),
         if (footer case final footer?) footer,
       ],
@@ -1159,6 +1193,7 @@ class TodayView extends GetView<TodayController> {
             onTap: _openRecovery,
           ),
           TodaySyncCard(onSync: controller.syncNow),
+          ..._journalRow(),
           const TodayAfterSyncCard(),
         ],
       ),

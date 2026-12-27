@@ -22,6 +22,19 @@ const _hiddenHeaders = {
   'api_key',
 };
 
+/// The `extra` flag of a request whose body holds a key or a sign-in code.
+/// Talker keeps every request it logs, body included, in memory, so these
+/// never reach it.
+const String secretRequestExtra = 'heliolytics_secret';
+
+bool _mayLog(RequestOptions options) =>
+    options.extra[secretRequestExtra] != true;
+
+bool _mayLogResponse(Response<dynamic> response) =>
+    _mayLog(response.requestOptions);
+
+bool _mayLogError(DioException error) => _mayLog(error.requestOptions);
+
 /// Process-wide logging: logcat via [log], HTTP via Talker on
 /// [httpLogInterceptor], and one durable store (see [LogFileStore]) that
 /// survives restarts. The store is the only historical source; Talker's
@@ -163,6 +176,9 @@ class AppLogger {
         printResponseMessage: true,
         printResponseTime: true,
         hiddenHeaders: _hiddenHeaders,
+        requestFilter: _mayLog,
+        responseFilter: _mayLogResponse,
+        errorFilter: _mayLogError,
       );
 
   /// Interceptor that logs HTTP calls into [talker]; attach it to a Dio.

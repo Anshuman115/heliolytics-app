@@ -1,5 +1,6 @@
 import 'package:get/get.dart';
 
+import 'package:heliolytics/modules/ask/bindings/ask_binding.dart';
 import 'package:heliolytics/modules/live_glance/bindings/live_glance_binding.dart';
 import 'package:heliolytics/modules/shell/controllers/shell_nav_controller.dart';
 import 'package:heliolytics/modules/today/bindings/today_binding.dart';
@@ -13,6 +14,7 @@ class ShellBinding extends Bindings {
     LiveGlanceBinding().dependencies();
     TodayBinding().dependencies();
     nav.trends.dependencies();
+    AskBinding().dependencies();
     YouBinding().dependencies();
   }
 }

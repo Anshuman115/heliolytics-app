@@ -104,6 +104,9 @@ abstract final class Routes {
   /// Sleep › Wake buzz, opened from the sleep plan's wake buzz row.
   static const sleepWakeBuzz = '/sleep/wake-buzz';
 
+  /// The journal: what tends to follow each tag, and the past notes.
+  static const journal = '/journal';
+
   /// Sleep › Morning summary, with the night in the query:
   /// /sleep/morning?dayKey=2026-11-30.
   static const sleepMorning = '/sleep/morning';
@@ -120,6 +123,9 @@ abstract final class Routes {
 
   /// You › Server: the address and a new sign-in.
   static const server = '/you/server';
+
+  /// You › AI: the AI service, its test and the ChatGPT sign-in.
+  static const aiSettings = '/ai-settings';
 
   /// You & settings › Settings hub, opened from the You menu.
   static const settings = '/you/settings';

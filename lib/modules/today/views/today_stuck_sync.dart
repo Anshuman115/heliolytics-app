@@ -141,10 +141,14 @@ class TodayStuckSyncBody extends StatelessWidget {
     required this.variant,
     this.onSync,
     this.onOpenNight,
+    this.more = const [],
   });
 
   final TodayController controller;
   final TodayStuckSyncVariant variant;
+
+  /// Cards of the page that need no strap data, under the waiting ones.
+  final List<Widget> more;
   final VoidCallback? onSync;
   final VoidCallback? onOpenNight;
 
@@ -158,7 +162,7 @@ class TodayStuckSyncBody extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp8,
-        children: _waitingCards(context),
+        children: [..._waitingCards(context), ...more],
       ),
     );
   }

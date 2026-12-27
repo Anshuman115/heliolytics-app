@@ -11,6 +11,8 @@ import 'package:heliolytics/core/theme/td_theme.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/data/models/day_bundle.dart';
 import 'package:heliolytics/data/models/health_sample.dart';
+import 'package:heliolytics/data/services/ai/ai_settings_service.dart';
+import 'package:heliolytics/data/services/ai/ask_service.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/data/models/check_in.dart';
 import 'package:heliolytics/data/services/health/check_ins_service.dart';
@@ -43,6 +45,8 @@ import 'package:heliolytics/core/widgets/components/td_nav.dart';
 import 'package:heliolytics/core/widgets/components/td_tap.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
 import 'package:heliolytics/data/services/strap/wear/wear_segments_service.dart';
+import 'package:heliolytics/modules/ask/controllers/ask_controller.dart';
+import 'package:heliolytics/modules/ask/views/ask_view.dart';
 import 'package:heliolytics/modules/setup/controllers/first_sync_controller.dart';
 import 'package:heliolytics/modules/shell/bindings/shell_binding.dart';
 import 'package:heliolytics/modules/shell/controllers/shell_nav_controller.dart';
@@ -59,18 +63,25 @@ import 'package:heliolytics/modules/trends/controllers/trends_controller.dart';
 import 'package:heliolytics/modules/trends/views/trends_view.dart';
 import 'package:heliolytics/modules/you/controllers/you_controller.dart';
 import 'package:heliolytics/modules/you/views/you_view.dart';
+import 'package:heliolytics/data/models/briefs.dart';
+import 'package:heliolytics/data/services/ai/briefs_service.dart';
+import 'package:heliolytics/data/services/ai/journal_service.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
 import '../../../core/support/component_harness.dart';
 import '../../../support/memory_settings.dart';
+import '../../ask/ask_test_support.dart';
 import '../../live_glance/live_glance_test_support.dart' show registerLiveGlanceServices;
 import '../../../support/test_server.dart';
+import '../../journal/journal_test_support.dart';
 import '../../today/today_test_support.dart';
 import '../../you/you_test_support.dart';
 
 class _MockSeries extends Mock implements MetricSeriesService {}
 
 class _MockCheckIns extends Mock implements CheckInsService {}
+
+class _MockBriefs extends Mock implements BriefsService {}
 
 class _MockAlerts extends Mock implements BandAlertsService {}
 
@@ -151,6 +162,15 @@ TodayFixture _putServices({DateTime? now, BandAlertsService? bandAlerts}) {
   Get.put<TodayLayoutStorage>(fixture.layout);
   Get.put<CheckInsService>(checkIns);
   Get.put(CheckInPendingStorage(testSettings));
+  final journal = JournalFixture();
+  Get.put<JournalService>(journal.service);
+  Get.put(journal.drafts);
+  final briefs = _MockBriefs();
+  _stubLifecycle(briefs);
+  when(
+    () => briefs.fetchDay(any()),
+  ).thenAnswer((_) async => const Briefs(dayKey: '2026-11-30'));
+  Get.put<BriefsService>(briefs);
   Get.put<TodayCardsService>(fixture.cards);
   registerLiveGlanceServices();
   if (now != null) {
@@ -170,6 +190,9 @@ TodayFixture _putServices({DateTime? now, BandAlertsService? bandAlerts}) {
   _stubLifecycle(alerts);
   Get.put<BandAlertsService>(alerts);
   Get.lazyPut<YouController>(() => YouFixture.loaded().build());
+  final ask = AskFixture();
+  Get.put<AskService>(ask.service);
+  Get.put<AiSettingsService>(ask.ai);
   return fixture;
 }
 
@@ -398,6 +421,33 @@ void main() {
     expect(Get.find<ShellNavController>().tab.value, NavTab.today);
     expect(find.byType(TodayView), findsOneWidget);
     expect(find.byType(HelioShell), findsOneWidget);
+  });
+
+  testWidgets('Ask loads when opened, keeps its draft, and Back leads to Today', (
+    tester,
+  ) async {
+    _putServices();
+    tester.view.physicalSize = const Size(1800, 2700);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_shellApp(tab: NavTab.today));
+    await tester.pumpAndSettle();
+    expect(Get.isRegistered<AskController>(), isTrue);
+    verifyNever(() => Get.find<AiSettingsService>().refreshSettings());
+
+    await tester.tap(find.byIcon(TdIcons.messagesSquare));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'How did I sl');
+    Get.find<ShellNavController>().go(NavTab.you);
+    await tester.pumpAndSettle();
+    Get.find<ShellNavController>().go(NavTab.ask);
+    await tester.pumpAndSettle();
+    expect(find.text('How did I sl'), findsOneWidget);
+
+    expect(await tester.binding.handlePopRoute(), isTrue);
+    await tester.pumpAndSettle();
+    expect(find.byType(TodayView), findsOneWidget);
+    expect(find.byType(AskView), findsNothing);
   });
 
   testWidgets('Start syncing from You returns to the same shell', (

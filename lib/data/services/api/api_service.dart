@@ -70,13 +70,19 @@ class ApiService extends GetxService {
   /// Reads [path] once per equivalent request. Two callers asking for the same
   /// account, route and parameters while the first is still in flight share
   /// its reply; the reply is never kept, so the next read asks again.
+  ///
+  /// The HTTP log never receives a [secret] reply.
   Future<Map<String, dynamic>> getJsonObject(
     String path, {
     Map<String, String>? query,
+    bool secret = false,
   }) {
     if (demo) return _demoGet(path, query);
     Future<Map<String, dynamic>> read() async {
-      final response = await send(_buildGet(path, query: query));
+      final response = await send(
+        _buildGet(path, query: query),
+        secret: secret,
+      );
       return decodeJsonObject(path, response);
     }
 
@@ -94,6 +100,48 @@ class ApiService extends GetxService {
     final response = await send(_buildGet(path));
     _ensureSuccess(path, response);
     return response.data as String;
+  }
+
+  /// Drops the copies on this phone of every GET whose path matches [pattern],
+  /// after a write made them wrong.
+  Future<void> forgetSavedCopies(String pattern) async {
+    if (!Get.isRegistered<ConnectivityState>()) return;
+    await Get.find<ConnectivityState>().store.deleteFromPath(RegExp(pattern));
+  }
+
+  /// How long an open stream may stay silent. The server sends at least a
+  /// comment every 15 seconds.
+  static const Duration _streamSilence = Duration(seconds: 25);
+
+  /// The bytes of a GET the server keeps sending until it is done or [cancel]
+  /// is cancelled. They are never saved on the phone and never logged.
+  Future<Stream<Uint8List>> openStream(String path, CancelToken cancel) async {
+    final uri = _resolve(path);
+    final token = server.token;
+    if (token == null) throw _signedOut(path);
+    final response = await _dio.getUri<ResponseBody>(
+      uri,
+      cancelToken: cancel,
+      options: Options(
+        headers: {'Authorization': 'Bearer $token'},
+        followRedirects: false,
+        responseType: ResponseType.stream,
+        validateStatus: (_) => true,
+        receiveTimeout: _streamSilence,
+      ),
+    );
+    if (response.statusCode == 401) server.expire(token);
+    final body = response.data!;
+    if (response.statusCode == 200) return body.stream;
+    throw ApiException.forResponse(
+      path: path,
+      response: Response<dynamic>(
+        requestOptions: response.requestOptions,
+        statusCode: response.statusCode,
+        headers: response.headers,
+        data: await utf8.decodeStream(body.stream),
+      ),
+    );
   }
 
   ApiRequest _buildGet(String path, {Map<String, String>? query}) {
@@ -152,8 +200,15 @@ class ApiService extends GetxService {
   /// A write the server accepted (any non-GET with a 2xx reply) ends the read
   /// epoch here, the one place every write passes, so a read that started
   /// before it never answers a read that starts after it.
-  Future<Response<dynamic>> send(ApiRequest request) async {
-    final response = await _dispatch(request);
+  ///
+  /// A [secret] request carries a key or a sign-in code, so the HTTP log never
+  /// receives it. [receiveLimit] replaces the usual wait for a reply.
+  Future<Response<dynamic>> send(
+    ApiRequest request, {
+    bool secret = false,
+    Duration? receiveLimit,
+  }) async {
+    final response = await _dispatch(request, secret, receiveLimit);
     final status = response.statusCode;
     if (request.method != 'GET' &&
         status != null &&
@@ -172,7 +227,11 @@ class ApiService extends GetxService {
   /// its place. The server answers a read well within a second.
   static const Duration _readLimit = Duration(seconds: 10);
 
-  Future<Response<dynamic>> _dispatch(ApiRequest request) async {
+  Future<Response<dynamic>> _dispatch(
+    ApiRequest request,
+    bool secret,
+    Duration? receiveLimit,
+  ) async {
     if (demo) {
       AppLogger.instance.log('demo: ${request.method} ${request.uri.path}');
       return Response<dynamic>(
@@ -203,9 +262,12 @@ class ApiService extends GetxService {
           responseType: ResponseType.plain,
           validateStatus: (_) => true,
           sendTimeout: bulk ? const Duration(minutes: 10) : null,
-          receiveTimeout: bulk
-              ? const Duration(minutes: 2)
-              : (request.method == 'GET' ? _readLimit : null),
+          receiveTimeout:
+              receiveLimit ??
+              (bulk
+                  ? const Duration(minutes: 2)
+                  : (request.method == 'GET' ? _readLimit : null)),
+          extra: secret ? const {secretRequestExtra: true} : null,
         ),
       );
       if (response.statusCode == 401) server.expire(token);

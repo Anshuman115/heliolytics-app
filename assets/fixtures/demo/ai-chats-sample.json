@@ -1,0 +1,15 @@
+{
+  "id": "sample",
+  "title": "Sample answer",
+  "messages": [
+    {
+      "id": "sample",
+      "role": "assistant",
+      "text": "This app shows sample data, so it has no answer to this. Sign in to your own server and connect an AI service there to ask about your own data.",
+      "status": "done",
+      "error": null,
+      "sources": [],
+      "createdAt": "@T-0@08:10"
+    }
+  ]
+}

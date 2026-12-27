@@ -10,6 +10,7 @@ import 'package:heliolytics/core/lifecycle/app_lifecycle_scope.dart';
 import 'package:heliolytics/core/widgets/components/td_nav.dart';
 import 'package:heliolytics/data/services/band_alerts/band_alerts_service.dart';
 import 'package:heliolytics/data/services/sync/sync_orchestrator_service.dart';
+import 'package:heliolytics/modules/ask/views/ask_view.dart';
 import 'package:heliolytics/modules/shell/controllers/shell_nav_controller.dart';
 import 'package:heliolytics/modules/trends/bindings/trends_binding.dart';
 import 'package:heliolytics/modules/trends/views/trends_view.dart';
@@ -17,10 +18,10 @@ import 'package:heliolytics/modules/today/views/today_tab_view.dart';
 import 'package:heliolytics/modules/you/views/you_view.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
-/// The app shell: the three tabs and the strap lifecycle.
+/// The app shell: the four tabs and the strap lifecycle.
 ///
 /// Each tab draws its own top bar and bottom nav, as OpenPencil draws them, so the
-/// shell holds the selected page and nothing else. Back on Trends or You
+/// shell holds the selected page and nothing else. Back on any other tab
 /// returns to Today; only Back on Today leaves the app.
 class HelioShell extends StatefulWidget {
   const HelioShell({super.key});
@@ -36,8 +37,10 @@ class _HelioShellState extends State<HelioShell> {
   Widget _page(NavTab tab) => switch (tab) {
     NavTab.today => TodayTabView(
       onOpenActivity: () => Get.toNamed<void>(Routes.workoutSportChooser),
+      onOpenAsk: () => _nav.open(NavTab.ask),
     ),
     NavTab.trends => const TrendsView(tag: TrendsBinding.tag),
+    NavTab.ask => const AskView(),
     NavTab.you => const YouView(),
   };
 

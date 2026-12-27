@@ -231,10 +231,12 @@ class AllMetricsView extends GetView<AllMetricsController> {
       Container(width: TdSize.sp2, height: TdSize.sp20, color: td.acx);
 
   /// Compare opens on HRV, the first metric OpenPencil's compare frames draw.
-  Widget _boardLinks(String dayKey) => SizedBox(
-    height: TdSize.sp32 + TdSize.sp2,
-    child: Row(
+  Widget _boardLinks(String dayKey) => ConstrainedBox(
+    constraints: const BoxConstraints(minHeight: TdSize.sp32 + TdSize.sp2),
+    child: Wrap(
       spacing: TdSize.sp8,
+      runSpacing: TdSize.sp8,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         TdPill(
           label: AllMetricsCopy.compare,
@@ -249,6 +251,13 @@ class AllMetricsView extends GetView<AllMetricsController> {
           tone: PillTone.well,
           size: PillSize.action,
           onTap: () => Get.toNamed<void>(Routes.yourNormal(dayKey)),
+        ),
+        TdPill(
+          label: AllMetricsCopy.journal,
+          icon: TdIcons.pencil,
+          tone: PillTone.well,
+          size: PillSize.action,
+          onTap: () => Get.toNamed<void>(Routes.journal),
         ),
       ],
     ),
