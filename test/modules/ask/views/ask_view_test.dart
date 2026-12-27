@@ -129,11 +129,11 @@ void main() {
     testWidgets('a starter is asked as it reads', (tester) async {
       final fixture = AskFixture();
       await pumpAsk(tester, fixture);
-      await tester.tap(find.text('How did I sleep this week?'));
+      await tester.tap(find.text('What changed most in my body this week?'));
       await tester.pump();
       await tester.pump();
       verify(
-        () => fixture.service.ask('How did I sleep this week?', chatId: null),
+        () => fixture.service.ask('What changed most in my body this week?', chatId: null),
       ).called(1);
       expect(find.text('Thinking'), findsOneWidget);
     });

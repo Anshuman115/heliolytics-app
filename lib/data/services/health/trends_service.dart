@@ -10,6 +10,7 @@ import 'package:heliolytics/data/models/day_metric.dart';
 import 'package:heliolytics/data/models/health_sample.dart';
 import 'package:heliolytics/data/models/readiness_components.dart';
 import 'package:heliolytics/data/models/sleep_day.dart';
+import 'package:heliolytics/data/models/temp_sample.dart';
 import 'package:heliolytics/data/models/trend_bands.dart';
 import 'package:heliolytics/data/models/trend_metric_summaries.dart';
 import 'package:heliolytics/data/models/trend_summaries.dart';
@@ -541,18 +542,21 @@ class TrendsService {
   );
 
   /// The Temp day frame: the served deviation, the 30-night baseline, the
-  /// nights in range and the skin-temp minute series.
+  /// nights in range and the measured skin temperature of every minute.
   ///
-  /// The minute series comes from `skinTemp` packets, whose values are the
-  /// deviation in degrees Celsius. A day without packets keeps its spread
-  /// null.
+  /// A failed minute read keeps the summary and sets
+  /// [MetricDaySummary.seriesFailed].
   Future<TempDaySummary> tempDay(String dayKey) async {
     final from = shiftDayKey(dayKey, 1 - priorDays);
     final daysFuture = _dailyMetrics.fetchRange(from: from, to: dayKey);
-    final seriesFuture = _series.fetchSeriesForDay(dayKey);
+    final samplesFuture = _series
+        .fetchTemperatureForDay(dayKey)
+        .then<List<TempSample>?>((samples) => samples, onError: (_) => null);
     final days = await daysFuture;
-    final samples = _ofSeries(await seriesFuture, HealthSeries.skinTemp);
+    final samples = await samplesFuture;
     final day = _findDay(days, dayKey);
+    final readings = samples ?? const <TempSample>[];
+    final degrees = [for (final sample in readings) sample.celsius];
 
     final baseline = _mean([
       for (final entry in days)
@@ -570,12 +574,23 @@ class TrendsService {
     }
 
     return TempDaySummary(
-      minute: _daySummary(
+      minute: MetricDaySummary(
         dayKey: dayKey,
         value: day?.skinTempDeviationC,
-        samples: samples,
+        average: _mean(degrees),
+        min: _min(degrees),
+        max: _max(degrees),
+        points: degrees.length,
+        chart: [
+          for (final sample in readings)
+            TrendChartPoint(
+              x: _minuteOfDay(sample.sampledAt),
+              value: sample.celsius,
+            ),
+        ],
         baseline: baseline,
         hasDay: day != null,
+        seriesFailed: samples == null,
       ),
       nightsInRange: nights == 0 ? null : nightsInRange,
     );

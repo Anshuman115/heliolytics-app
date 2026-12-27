@@ -10,6 +10,7 @@ import 'package:heliolytics/data/models/trend_bands.dart';
 import 'package:heliolytics/data/models/trend_metric_summaries.dart';
 import 'package:heliolytics/data/models/trend_summaries.dart';
 import 'package:heliolytics/modules/trends/controllers/trends_controller.dart';
+import 'package:heliolytics/modules/trends/views/temp_minutes.dart';
 import 'package:heliolytics/modules/trends/views/trends_copy.dart';
 import 'package:heliolytics/modules/trends/views/trend_metric_parts.dart';
 import 'package:heliolytics/modules/trends/views/trend_plots.dart';
@@ -18,8 +19,8 @@ import 'package:heliolytics/modules/trends/views/trend_plots.dart';
 const double _tempBandLow = -0.5;
 const double _tempBandHigh = 0.5;
 
-/// The chart domain that places the in-range band where the OpenPencil day and M
-/// frames draw it. In a 112 px chart the band spans 52 px from 24 px down, so
+/// The chart domain that places the in-range band where the OpenPencil M frame
+/// draws it. In a 112 px chart the band spans 52 px from 24 px down, so
 /// one degree is 52 px and the domain is 2.1538 degrees tall: the top is
 /// 0.5 + 24 / 52 = 0.9615 and the bottom is 0.5 - 88 / 52 = -1.1923.
 const double _tempMinY = -1.1923;
@@ -35,8 +36,6 @@ const double _tempRangeMaxY = 1.1308;
 /// When the server has no line for the period, the line's height is kept so
 /// the chart, tiles and dots stay where OpenPencil draws them.
 const double _rangeNoteSpace = 28;
-
-const String _bandCaption = 'In range shaded · -0.5 to +0.5 °C';
 
 /// The row id the Trends Temp notes use in their slots.
 const String _noteRow = 'trends-temp';
@@ -85,7 +84,7 @@ class TempTrendView extends StatelessWidget {
     return TrendDayValueCard(
       caption: 'SKIN TEMP · ${TrendsCopy.dayName(controller)}',
       value: controller.tempValueText,
-      unit: '°C',
+      unit: TrendsCopy.degreesFromUsual,
       statusWord: band == null ? null : _bandWord(band),
     );
   }
@@ -104,31 +103,18 @@ class TempTrendView extends StatelessWidget {
           TrendStats(
             large: true,
             tiles: [
-              (
-                'Avg',
-                switch (day?.minute.average) {
-                  null => '—',
-                  final average => trendSigned(average),
-                },
-              ),
+              ('Avg', controller.tempAverageText),
               ('Min', controller.tempMinText),
               ('Max', controller.tempMaxText),
             ],
           ),
-          TrendDayLine(
-            metric: TrendsCopy.metricLabel(TrendsMetric.temp),
-            unit: '°C',
+          TempMinutes(
+            key: ValueKey(day?.minute.dayKey),
             points: day?.minute.chart ?? const [],
-            height: 112,
-            format: trendSigned,
-            bandLow: _tempBandLow,
-            bandHigh: _tempBandHigh,
-            minY: _tempMinY,
-            maxY: _tempMaxY,
             count: controller.tempPointsText,
           ),
           Text(
-            _bandCaption,
+            TrendsCopy.skinNotBody,
             style: TextStyle(
               fontFamily: TdFont.fontSans,
               fontSize: TdSize.fsCaption,

@@ -18,6 +18,10 @@ import 'package:heliolytics/data/services/ai/answer_events.dart';
 import 'package:heliolytics/data/services/ai/ask_service.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
+import 'package:heliolytics/data/services/app/today_day_key_service.dart';
+import 'package:heliolytics/data/services/health/activities_service.dart';
+import 'package:heliolytics/data/services/health/daily_metrics_service.dart';
+import 'package:heliolytics/data/services/health/sleep_service.dart';
 import 'package:heliolytics/modules/ask/controllers/ask_controller.dart';
 import 'package:heliolytics/modules/ask/views/ask_view.dart';
 import 'package:heliolytics/modules/live_glance/bindings/live_glance_binding.dart';
@@ -39,6 +43,14 @@ class MockAsk extends Mock with _Lifecycle implements AskService {}
 class MockAiSettings extends Mock
     with _Lifecycle
     implements AiSettingsService {}
+
+class MockDaily extends Mock with _Lifecycle implements DailyMetricsService {}
+
+class MockSleep extends Mock with _Lifecycle implements SleepService {}
+
+class MockActivities extends Mock
+    with _Lifecycle
+    implements ActivitiesService {}
 
 final DioException noNetwork = DioException.connectionError(
   requestOptions: RequestOptions(),
@@ -92,12 +104,25 @@ class AskFixture {
         AiChatSummary(id: 'c2', title: 'Second chat', updatedAt: aiAskedAt),
       ],
     );
+    when(() => daily.fetchDay(any())).thenAnswer((_) async => null);
+    when(
+      () => sleep.fetchScore(any()),
+    ).thenAnswer((_) async => throw noNetwork);
+    when(
+      () => activities.fetchRange(any(), any()),
+    ).thenAnswer((_) async => const []);
     when(() => service.deleteChat(any())).thenAnswer((_) async {});
     when(service.deleteAll).thenAnswer((_) async {});
   }
 
   final service = MockAsk();
   final ai = MockAiSettings();
+  final daily = MockDaily();
+  final sleep = MockSleep();
+  final activities = MockActivities();
+
+  /// 27 December 2026, 12:00 IST.
+  DateTime now = DateTime.utc(2026, 12, 27, 6, 30);
   final Rxn<AiSettings> current = Rxn<AiSettings>();
   final regained = StreamController<List<ConnectivityResult>>.broadcast();
   late final connectivity = ConnectivityState(changes: regained.stream);
@@ -110,6 +135,11 @@ class AskFixture {
     ask: service,
     settings: ai,
     connectivity: connectivity,
+    daily: daily,
+    sleep: sleep,
+    activities: activities,
+    dayKey: TodayDayKeyService(now: () => now),
+    now: () => now,
   );
 
   /// The answer being followed now.

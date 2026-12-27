@@ -613,9 +613,13 @@ class TrendLineChart extends StatelessWidget {
     this.maxY,
     this.minX,
     this.maxX,
+    this.picked,
   });
 
   final List<TrendChartPoint> points;
+
+  /// The measured point being read. It takes the dot from the latest one.
+  final TrendChartPoint? picked;
   final double? bandLow;
   final double? bandHigh;
 
@@ -672,7 +676,7 @@ class TrendLineChart extends StatelessWidget {
     final left = minX ?? points.first.x;
     final right = maxX ?? points.last.x;
 
-    final latest = points.last;
+    final marked = picked ?? points.last;
     final runs = runsOf(points);
     return LineChart(
       LineChartData(
@@ -684,6 +688,12 @@ class TrendLineChart extends StatelessWidget {
         gridData: const FlGridData(show: false),
         borderData: FlBorderData(show: false),
         lineTouchData: const LineTouchData(enabled: false),
+        extraLinesData: ExtraLinesData(
+          verticalLines: [
+            if (picked case final point?)
+              VerticalLine(x: point.x, color: td.ink, strokeWidth: 1),
+          ],
+        ),
         rangeAnnotations: RangeAnnotations(
           horizontalRangeAnnotations: [
             if (low != null && high != null)
@@ -711,9 +721,9 @@ class TrendLineChart extends StatelessWidget {
               ),
               belowBarData: BarAreaData(show: false),
             ),
-          if (latest.value case final value?)
+          if (marked.value case final value?)
             LineChartBarData(
-              spots: [FlSpot(latest.x, value)],
+              spots: [FlSpot(marked.x, value)],
               color: Colors.transparent,
               barWidth: 0,
               dotData: FlDotData(
@@ -723,6 +733,47 @@ class TrendLineChart extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// A small arrow that steps to the next metric, day or reading.
+class TrendArrow extends StatelessWidget {
+  const TrendArrow({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+
+  /// Null draws the arrow dim and without its tile, the look the year pager
+  /// gives a button that cannot act now.
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final td = context.td;
+    return TdTap(
+      label: label,
+      control: true,
+      onTap: onTap,
+      child: Container(
+        width: TdSize.sp28,
+        height: TdSize.sp28,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: onTap == null ? null : td.well,
+          borderRadius: BorderRadius.circular(TdSize.rTile),
+        ),
+        child: Icon(
+          icon,
+          size: TdSize.sp14,
+          color: onTap == null ? td.dim : td.mut,
+        ),
       ),
     );
   }

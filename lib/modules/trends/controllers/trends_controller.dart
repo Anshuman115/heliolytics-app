@@ -1075,6 +1075,8 @@ class TrendsController extends GetxController {
   TrendsScreenState? get _sharedDayState {
     final day = _sharedDaySummary;
     if (day == null) return null;
+    // Minute temperatures stand without a night to compare.
+    if (metric.value == TrendsMetric.temp && day.points > 0) return null;
     if (!day.hasDay) return TrendsScreenState.noDayData;
     if (day.value == null) return TrendsScreenState.dayNoReading;
     if (day.seriesFailed) return TrendsScreenState.seriesError;
@@ -1400,9 +1402,11 @@ class TrendsController extends GetxController {
 
   String get tempValueText => _signedDecimal(tempDay.value?.minute.value, 1);
 
-  String get tempMinText => _signedDecimal(tempDay.value?.minute.min, 1);
+  String get tempAverageText => _fixed(tempDay.value?.minute.average, 2);
 
-  String get tempMaxText => _signedDecimal(tempDay.value?.minute.max, 1);
+  String get tempMinText => _fixed(tempDay.value?.minute.min, 2);
+
+  String get tempMaxText => _fixed(tempDay.value?.minute.max, 2);
 
   String get tempPointsText => _countText(tempDay.value?.minute.points);
 

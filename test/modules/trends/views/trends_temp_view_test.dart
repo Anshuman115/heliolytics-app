@@ -28,16 +28,17 @@ void main() {
     expect(find.text('SKIN TEMP · TODAY'), findsOneWidget);
     expect(find.text('TODAY'), findsOneWidget);
     expect(find.text('in range'), findsOneWidget);
-    // The hero and the average tile, both signed.
-    expect(find.text('+0.1'), findsNWidgets(2));
-    expect(find.text('°C'), findsOneWidget);
+    expect(find.text('+0.1'), findsOneWidget);
+    expect(find.text('°C from usual'), findsOneWidget);
     expect(find.text('Avg'), findsOneWidget);
     expect(find.text('Min'), findsOneWidget);
-    expect(find.text('\u22120.2'), findsOneWidget);
+    expect(find.text('31.60'), findsOneWidget);
+    expect(find.text('32.88'), findsOneWidget);
     expect(find.text('Max'), findsOneWidget);
-    expect(find.text('+0.4'), findsOneWidget);
+    expect(find.text('34.05'), findsOneWidget);
     expect(find.text('MINUTE SERIES'), findsOneWidget);
-    expect(find.textContaining('412 pts'), findsOneWidget);
+    expect(find.textContaining('90 pts'), findsOneWidget);
+    expect(find.textContaining('not body temperature'), findsOneWidget);
     expect(find.text('Last night'), findsOneWidget);
     expect(find.text('+0.1 °C'), findsOneWidget);
     expect(find.text('Baseline'), findsOneWidget);
@@ -48,19 +49,70 @@ void main() {
     expect(find.byType(TdHandNote), findsNothing);
   });
 
+  testWidgets('a touch reads one minute and the arrows step from it', (
+    tester,
+  ) async {
+    await _pump(tester, TrendPeriod.day);
+    Finder reading(String clock, String degrees) =>
+        find.text('$clock  $degrees °C', findRichText: true);
+    final before = find.bySemanticsLabel('Reading before');
+    final after = find.bySemanticsLabel('Reading after');
+    final chart = tester.getRect(find.byType(LineChart));
+    Offset at(double minute) =>
+        Offset(chart.left + chart.width * minute / 1439, chart.center.dy);
+
+    // The latest reading, with nothing after it.
+    expect(reading('07:59', '32.89'), findsOneWidget);
+    await tester.tap(after);
+    await tester.pump();
+    expect(reading('07:59', '32.89'), findsOneWidget);
+    await tester.tap(before);
+    await tester.pump();
+    expect(reading('07:58', '32.88'), findsOneWidget);
+
+    await tester.tapAt(at(345));
+    await tester.pump();
+    expect(reading('05:45', '32.15'), findsOneWidget);
+    await tester.tap(after);
+    await tester.pump();
+    expect(reading('05:46', '32.16'), findsOneWidget);
+
+    // Inside the gap the nearest reading answers, and a step crosses it.
+    await tester.tapAt(at(400));
+    await tester.pump();
+    expect(reading('06:29', '32.59'), findsOneWidget);
+    await tester.tap(after);
+    await tester.pump();
+    expect(reading('07:30', '32.60'), findsOneWidget);
+
+    // A drag follows the finger and keeps its last reading, past the edge too.
+    final finger = await tester.startGesture(at(450));
+    await finger.moveTo(at(400));
+    await finger.moveTo(at(350));
+    await tester.pump();
+    expect(reading('05:50', '32.20'), findsOneWidget);
+    await finger.moveTo(at(-60));
+    await finger.up();
+    await tester.pump();
+    expect(reading('05:30', '32.00'), findsOneWidget);
+    await tester.tap(before);
+    await tester.pump();
+    expect(reading('05:30', '32.00'), findsOneWidget);
+  });
+
   testWidgets('the arrows move the day and stop at today', (tester) async {
     await _pump(tester, TrendPeriod.day);
 
-    await tester.tap(find.byIcon(TdIcons.chevronLeft).last);
+    await tester.tap(find.byIcon(TdIcons.chevronLeft).at(1));
     await tester.pumpAndSettle();
     expect(find.text('TODAY'), findsNothing);
     expect(find.text('SUN 29 NOV'), findsOneWidget);
 
-    await tester.tap(find.byIcon(TdIcons.chevronRight).last);
+    await tester.tap(find.byIcon(TdIcons.chevronRight).at(1));
     await tester.pumpAndSettle();
     expect(find.text('TODAY'), findsOneWidget);
 
-    await tester.tap(find.byIcon(TdIcons.chevronRight).last);
+    await tester.tap(find.byIcon(TdIcons.chevronRight).at(1));
     await tester.pumpAndSettle();
     expect(find.text('TODAY'), findsOneWidget);
   });

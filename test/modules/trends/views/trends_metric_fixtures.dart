@@ -633,16 +633,17 @@ TempDaySummary tempDayFixture() => TempDaySummary(
   minute: MetricDaySummary(
     dayKey: metricDayKey,
     value: 0.1,
-    average: 0.1,
-    min: -0.2,
-    max: 0.4,
-    points: 412,
+    average: 32.88,
+    min: 31.6,
+    max: 34.05,
+    points: 90,
     baseline: 0,
+    // The strap is off from 06:30 to 07:30.
     chart: [
       for (var index = 0; index < 90; index++)
         TrendChartPoint(
-          x: 330 + index.toDouble(),
-          value: 0.1 + _offsets[index % _offsets.length] / 10,
+          x: (index < 60 ? 330 : 390) + index.toDouble(),
+          value: 32 + index / 100,
         ),
     ],
   ),

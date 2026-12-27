@@ -161,7 +161,13 @@ class _AskViewState extends State<AskView> with WidgetsBindingObserver {
     }
     return switch (controller.gate) {
       AskGate.loading => const TdLoading(child: AskWelcomeSkeleton()),
-      AskGate.ready => AskWelcome(onAsk: controller.askStarter),
+      AskGate.ready => switch (controller.starters.value) {
+        null => const TdLoading(child: AskWelcomeSkeleton()),
+        final starters => AskWelcome(
+          starters: starters,
+          onAsk: controller.askStarter,
+        ),
+      },
       _ => SingleChildScrollView(child: AskGateCard(controller: controller)),
     };
   }
