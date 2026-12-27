@@ -73,7 +73,10 @@ void main() {
       expect(find.text('CONTRIBUTORS'), findsOneWidget);
       expect(find.text('87'), findsNothing);
       expect(find.text('78/100'), findsOneWidget);
-      expect(find.text('Measured · HRV 61 ms · RHR 53 bpm'), findsOneWidget);
+      expect(
+        find.text('Strap measured · HRV 61 ms · RHR 53 bpm'),
+        findsOneWidget,
+      );
       expect(bars(tester), [0.78, 0.99, 0.9, 1.0]);
       expect(tester.takeException(), isNull);
     });
@@ -86,7 +89,7 @@ void main() {
       expect(find.text('—'), findsNWidgets(3));
       expect(bars(tester), [0.78, 0.0, 0.0, 0.0]);
       expect(find.textContaining('RHR '), findsNothing);
-      expect(find.textContaining('Measured'), findsNothing);
+      expect(find.textContaining('measured'), findsNothing);
       expect(find.bySemanticsLabel('Skin temp, not recorded'), findsOneWidget);
       expect(find.bySemanticsLabel('HRV, score 78 out of 100'), findsOneWidget);
       expect(tester.takeException(), isNull);
