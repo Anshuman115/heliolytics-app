@@ -67,6 +67,14 @@ abstract final class TrendsCopy {
 
   static String latestAt(String time) => 'Latest $time';
 
+  static const String degrees = '°C';
+  static const String degreesFromUsual = '°C from usual';
+  static const String skinNotBody =
+      'Skin temperature at your wrist, not body temperature. '
+      'Touch the line to pick a time.';
+  static const String readingBefore = 'Reading before';
+  static const String readingAfter = 'Reading after';
+
   static String pointCount(String count) => '$count pts';
 
   static String usualBand(String low, String high, String unit) =>

@@ -125,7 +125,15 @@ class TrendDayLine extends StatelessWidget {
     this.minY,
     this.maxY,
     this.count,
+    this.picked,
+    this.onPick,
   });
+
+  /// See [TrendLineChart.picked].
+  final TrendChartPoint? picked;
+
+  /// Gets the minute of the day under a tap or a sideways drag.
+  final ValueChanged<double>? onPick;
 
   final String metric;
   final String unit;
@@ -151,6 +159,16 @@ class TrendDayLine extends StatelessWidget {
     final extremes = _extremes([for (final point in points) point.value]);
     final latestTime = latest == null ? null : TrendsCopy.clockAt(latest.x);
     final readings = count;
+    final line = TrendLineChart(
+      points: points,
+      bandLow: bandLow,
+      bandHigh: bandHigh,
+      minY: minY,
+      maxY: maxY,
+      minX: 0,
+      maxX: trendDayLastMinute,
+      picked: picked,
+    );
     return ChartSummary(
       label: ChartCopy.summary(
         metric: metric,
@@ -180,15 +198,26 @@ class TrendDayLine extends StatelessWidget {
         children: [
           SizedBox(
             height: height,
-            child: TrendLineChart(
-              points: points,
-              bandLow: bandLow,
-              bandHigh: bandHigh,
-              minY: minY,
-              maxY: maxY,
-              minX: 0,
-              maxX: trendDayLastMinute,
-            ),
+            child: switch (onPick) {
+              null => line,
+              final onPick => LayoutBuilder(
+                builder: (context, constraints) {
+                  void pick(Offset at) => onPick(
+                    (at.dx / constraints.maxWidth).clamp(0.0, 1.0) *
+                        trendDayLastMinute,
+                  );
+                  return GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTapUp: (details) => pick(details.localPosition),
+                    onHorizontalDragStart: (details) =>
+                        pick(details.localPosition),
+                    onHorizontalDragUpdate: (details) =>
+                        pick(details.localPosition),
+                    child: line,
+                  );
+                },
+              ),
+            },
           ),
           TrendAxis(
             start: start,

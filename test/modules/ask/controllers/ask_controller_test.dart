@@ -6,7 +6,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:heliolytics/data/models/activity_metric.dart';
 import 'package:heliolytics/data/models/ai_chat.dart';
+import 'package:heliolytics/data/models/day_metric.dart';
+import 'package:heliolytics/data/models/readiness_components.dart';
+import 'package:heliolytics/data/models/sleep_score.dart';
 import 'package:heliolytics/data/services/ai/ai_settings_service.dart';
 import 'package:heliolytics/data/services/ai/answer_events.dart';
 import 'package:heliolytics/modules/ask/controllers/ask_controller.dart';
@@ -52,6 +56,118 @@ void main() {
   }
 
   tearDown(resetGetx);
+
+  group('the starters', () {
+    DayMetric day(ReadinessBand? band) =>
+        DayMetric(dayKey: '2026-12-27', readinessBand: band);
+    SleepScore night(SleepFactorRating rating) => SleepScore(
+      dayKey: '2026-12-27',
+      score: 60,
+      factors: [SleepScoreFactor(key: 'asleep', rating: rating)],
+    );
+    ActivityMetric workout(DateTime end, {ActivityKind? kind}) =>
+        ActivityMetric(
+          kind: kind ?? ActivityKind.workout,
+          dayKey: '2026-12-26',
+          startedAt: end.subtract(const Duration(minutes: 30)),
+          endedAt: end,
+          durationSec: 1800,
+          sportType: 1,
+          sportName: 'Run',
+          hasDetail: false,
+        );
+
+    test('without day data the ones for any day fill the page', () async {
+      final fixture = AskFixture();
+      when(
+        () => fixture.daily.fetchDay(any()),
+      ).thenAnswer((_) async => throw noNetwork);
+      final controller = await start(fixture);
+      final first = controller.starters.value!;
+      expect(first.toSet(), {
+        AskStarter.weekChange,
+        AskStarter.bestDays,
+        AskStarter.fitness,
+        AskStarter.tonight,
+      });
+    });
+
+    test('the day comes first and a new day turns the rest', () async {
+      final fixture = AskFixture();
+      when(
+        () => fixture.daily.fetchDay('2026-12-27'),
+      ).thenAnswer((_) async => day(ReadinessBand.low));
+      when(
+        () => fixture.sleep.fetchScore('2026-12-27'),
+      ).thenAnswer((_) async => night(SleepFactorRating.holdingBackALittle));
+      when(
+        () => fixture.activities.fetchRange('2026-12-26', '2026-12-27'),
+      ).thenAnswer(
+        (_) async => [
+          workout(fixture.now.subtract(const Duration(hours: 23))),
+        ],
+      );
+      final controller = await start(fixture);
+      expect(controller.starters.value, [
+        AskStarter.lowRecovery,
+        AskStarter.shortSleep,
+        AskStarter.recentWorkout,
+        AskStarter.tonight,
+      ]);
+    });
+
+    test('a good day, enough sleep and no own workout', () async {
+      final fixture = AskFixture();
+      when(
+        () => fixture.daily.fetchDay(any()),
+      ).thenAnswer((_) async => day(ReadinessBand.good));
+      when(
+        () => fixture.sleep.fetchScore(any()),
+      ).thenAnswer((_) async => night(SleepFactorRating.onTrack));
+      when(() => fixture.activities.fetchRange(any(), any())).thenAnswer(
+        (_) async => [
+          workout(fixture.now.subtract(const Duration(hours: 25))),
+          workout(fixture.now, kind: ActivityKind.auto),
+        ],
+      );
+      final controller = await start(fixture);
+      expect(controller.starters.value, [
+        AskStarter.goodRecovery,
+        AskStarter.tonight,
+        AskStarter.weekChange,
+        AskStarter.bestDays,
+      ]);
+    });
+
+    test('a new chat and a return to the tab read the day again', () async {
+      final fixture = AskFixture();
+      final controller = await start(fixture);
+      when(
+        () => fixture.daily.fetchDay(any()),
+      ).thenAnswer((_) async => day(ReadinessBand.good));
+      controller.retryFailed();
+      await pumpEventQueue();
+      expect(controller.starters.value!.first, AskStarter.goodRecovery);
+      when(
+        () => fixture.daily.fetchDay(any()),
+      ).thenAnswer((_) async => day(ReadinessBand.low));
+      controller.newChat();
+      await pumpEventQueue();
+      expect(controller.starters.value!.first, AskStarter.lowRecovery);
+    });
+
+    testWidgets('a slow server does not hold the page', (tester) async {
+      final fixture = AskFixture();
+      when(
+        () => fixture.daily.fetchDay(any()),
+      ).thenAnswer((_) => Completer<DayMetric?>().future);
+      final controller = Get.put(fixture.controller);
+      await tester.pump(const Duration(seconds: 2));
+      expect(controller.starters.value, isNull);
+      await tester.pump(const Duration(seconds: 2));
+      expect(controller.starters.value, hasLength(4));
+    });
+  });
 
   group('the gate', () {
     final cases = <String, (AskFixture Function(), AskGate)>{

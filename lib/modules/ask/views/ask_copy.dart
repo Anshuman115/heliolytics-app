@@ -1,6 +1,7 @@
 import 'package:heliolytics/core/utils/error_messages.dart';
 import 'package:heliolytics/data/models/ai_chat.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
+import 'package:heliolytics/modules/ask/controllers/ask_controller.dart';
 
 /// Every text of the Ask tab.
 abstract final class AskCopy {
@@ -11,12 +12,16 @@ abstract final class AskCopy {
   static const String welcome = 'Ask about your own data';
   static const String welcomeLine =
       'Answers come from your recovery, sleep, heart and workouts.';
-  static const List<String> starters = [
-    'Why is my recovery what it is today?',
-    'How did I sleep this week?',
-    'Is my resting heart rate changing?',
-    'How hard did I train this month?',
-  ];
+  static String starter(AskStarter starter) => switch (starter) {
+    AskStarter.lowRecovery => 'What pulled my recovery down today?',
+    AskStarter.goodRecovery => 'Am I ready for a hard workout today?',
+    AskStarter.shortSleep => "How is last night's short sleep affecting me?",
+    AskStarter.recentWorkout => 'How hard was my last workout on my body?',
+    AskStarter.weekChange => 'What changed most in my body this week?',
+    AskStarter.bestDays => 'What do my best recovery days have in common?',
+    AskStarter.fitness => 'Is my fitness improving this month?',
+    AskStarter.tonight => 'What should I do differently tonight?',
+  };
   static const String caution =
       'AI can be wrong. It does not give medical advice.';
 

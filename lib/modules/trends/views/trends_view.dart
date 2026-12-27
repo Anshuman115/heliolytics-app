@@ -27,6 +27,7 @@ import 'package:heliolytics/modules/trends/views/sleep_trend_view.dart';
 import 'package:heliolytics/modules/trends/views/spo2_trend_view.dart';
 import 'package:heliolytics/modules/trends/views/stress_trend_view.dart';
 import 'package:heliolytics/modules/trends/views/temp_trend_view.dart';
+import 'package:heliolytics/modules/trends/views/trend_metric_parts.dart';
 import 'package:heliolytics/modules/trends/views/trends_copy.dart';
 import 'package:heliolytics/modules/trends/views/trends_shared_states.dart';
 import 'package:heliolytics/modules/trends/views/unknown_metric_view.dart';
@@ -242,7 +243,7 @@ class _MetricSwitcher extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          _Arrow(
+          TrendArrow(
             icon: TdIcons.chevronLeft,
             label: TrendsCopy.previousMetric,
             onTap: () => _step(-1),
@@ -272,7 +273,7 @@ class _MetricSwitcher extends StatelessWidget {
               ),
             ),
           ),
-          _Arrow(
+          TrendArrow(
             icon: TdIcons.chevronRight,
             label: TrendsCopy.nextMetric,
             onTap: () => _step(1),
@@ -340,45 +341,6 @@ class _MetricSwitcher extends StatelessWidget {
   }
 }
 
-class _Arrow extends StatelessWidget {
-  const _Arrow({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-
-  /// Null draws the arrow dim and without its tile, the look the year pager
-  /// gives a button that cannot act now.
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final td = context.td;
-    return TdTap(
-      label: label,
-      control: true,
-      onTap: onTap,
-      child: Container(
-        width: TdSize.sp28,
-        height: TdSize.sp28,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: onTap == null ? null : td.well,
-          borderRadius: BorderRadius.circular(TdSize.rTile),
-        ),
-        child: Icon(
-          icon,
-          size: TdSize.sp14,
-          color: onTap == null ? td.dim : td.mut,
-        ),
-      ),
-    );
-  }
-}
-
 /// The day every Day frame shows, between the arrows that move it.
 class _DayNav extends StatelessWidget {
   const _DayNav({required this.controller});
@@ -393,7 +355,7 @@ class _DayNav extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        _Arrow(
+        TrendArrow(
           icon: TdIcons.chevronLeft,
           label: TrendsCopy.previousDay,
           onTap: controller.previousDay,
@@ -411,7 +373,7 @@ class _DayNav extends StatelessWidget {
             ),
           ),
         ),
-        _Arrow(
+        TrendArrow(
           icon: TdIcons.chevronRight,
           label: TrendsCopy.nextDay,
           onTap: today ? null : controller.nextDay,

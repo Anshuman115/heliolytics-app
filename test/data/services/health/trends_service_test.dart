@@ -710,31 +710,49 @@ void main() {
               skinTemp: index < 24 ? 0.2 : 0.9,
             ),
         ]);
-        _mockSeriesMetric(mocked, _dayKey, 'skinTemp', [0.1, 0.3, -0.2]);
+        _mockTemperature(mocked, _dayKey, [32.41, 32.5, 31.98]);
 
         final summary = await _service(mocked.dio).tempDay(_dayKey);
 
         expect(summary.minute.value, 0.9);
-        expect(summary.minute.average, closeTo(0.0667, 0.001));
-        expect(summary.minute.min, -0.2);
-        expect(summary.minute.max, 0.3);
+        expect(summary.minute.average, closeTo(32.2967, 0.001));
+        expect(summary.minute.min, 31.98);
+        expect(summary.minute.max, 32.5);
         expect(summary.minute.points, 3);
         expect(summary.minute.chart, hasLength(3));
         expect(summary.minute.chart.first.x, 330);
         expect(summary.minute.chart.last.x, 332);
+        expect(summary.minute.chart.last.value, 31.98);
         expect(summary.minute.baseline, closeTo(0.34, 0.001));
         expect(summary.nightsInRange, 24);
       },
     );
 
-    test('a day with no skin temp packet keeps the spread null', () async {
+    test('failed minutes keep the night and say so', () async {
+      final mocked = _mockDio();
+      _mockRecentDays(mocked, [_dailyDay(_dayKey, skinTemp: 0.4)]);
+      mocked.adapter.onGet(
+        '$_baseUrl/api/metrics/temperature?from=$_dayKey&to=$_dayKey',
+        (server) => server.reply(500, {
+          'error': {'code': 'boom'},
+        }),
+      );
+
+      final summary = await _service(mocked.dio).tempDay(_dayKey);
+
+      expect(summary.minute.value, 0.4);
+      expect(summary.minute.seriesFailed, isTrue);
+      expect(summary.minute.points, 0);
+    });
+
+    test('a day with no reading keeps the spread null', () async {
       final mocked = _mockDio();
       final from = shiftDayKey(_dayKey, 1 - TrendsService.priorDays);
       _mockRecentDays(mocked, [
         for (var index = 0; index < 30; index++)
           _dailyDay(shiftDayKey(from, index)),
       ]);
-      _mockSeriesMetric(mocked, _dayKey, 'skinTemp', const []);
+      _mockTemperature(mocked, _dayKey, const []);
 
       final summary = await _service(mocked.dio).tempDay(_dayKey);
 
@@ -1192,25 +1210,20 @@ void _mockRecentDays(_MockedDio mocked, List<Map<String, dynamic>> days) {
   _mockRange(mocked, shiftDayKey(_dayKey, 1 - TrendsService.priorDays), days);
 }
 
-void _mockSeriesMetric(
-  _MockedDio mocked,
-  String dayKey,
-  String metric,
-  List<num> values,
-) {
+void _mockTemperature(_MockedDio mocked, String dayKey, List<num> values) {
   mocked.adapter.onGet(
-    '$_baseUrl/api/metrics/series?from=$dayKey&to=$dayKey',
+    '$_baseUrl/api/metrics/temperature?from=$dayKey&to=$dayKey',
     (server) => server.reply(200, {
       'days': [
-        {
-          'dayKey': dayKey,
-          'metric': metric,
-          'startTime': '2026-11-30T00:00:00Z',
-          'offsets': [
-            for (var index = 0; index < values.length; index++) index * 60,
-          ],
-          'values': values,
-        },
+        if (values.isNotEmpty)
+          {
+            'dayKey': dayKey,
+            'startTime': '2026-11-30T00:00:00Z',
+            'offsets': [
+              for (var index = 0; index < values.length; index++) index * 60,
+            ],
+            'values': values,
+          },
       ],
     }),
   );

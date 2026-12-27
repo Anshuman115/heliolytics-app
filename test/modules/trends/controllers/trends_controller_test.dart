@@ -733,13 +733,41 @@ void main() {
 
       expect(controller.screenState, TrendsScreenState.tempDay);
       expect(controller.tempValueText, '+0.1');
-      expect(controller.tempMinText, '\u22120.2');
-      expect(controller.tempMaxText, '+0.4');
+      expect(controller.tempAverageText, '32.88');
+      expect(controller.tempMinText, '31.60');
+      expect(controller.tempMaxText, '34.05');
       expect(controller.tempPointsText, '412');
       expect(controller.tempLastNightText, '+0.1');
       expect(controller.tempBaselineText, '0.0');
       expect(controller.tempInRangeText, '24');
     });
+
+    for (final hasDay in [true, false]) {
+      test('minutes show without a night, day row $hasDay', () async {
+        final service = _MockTrendsService();
+        when(() => service.tempDay(any())).thenAnswer(
+          (_) async => TempDaySummary(
+            minute: MetricDaySummary(
+              dayKey: _dayKey,
+              points: 3,
+              max: 32.5,
+              hasDay: hasDay,
+            ),
+          ),
+        );
+
+        final controller = TrendsController(
+          service,
+          notes: _stubNotes(),
+          dayKeys: fixedToday(_dayKey),
+        );
+        await controller.selectMetric(TrendsMetric.temp);
+
+        expect(controller.screenState, TrendsScreenState.tempDay);
+        expect(controller.tempValueText, '—');
+        expect(controller.tempMaxText, '32.50');
+      });
+    }
 
     test('reports W, M and 6M with counts and dots', () async {
       final service = _MockTrendsService();
@@ -2071,9 +2099,9 @@ TempDaySummary _tempDay() => const TempDaySummary(
   minute: MetricDaySummary(
     dayKey: _dayKey,
     value: 0.1,
-    average: 0.1,
-    min: -0.2,
-    max: 0.4,
+    average: 32.884,
+    min: 31.6,
+    max: 34.05,
     points: 412,
     baseline: 0.0,
   ),

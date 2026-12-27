@@ -123,8 +123,8 @@ class SdnnSummary {
 class TempDaySummary {
   const TempDaySummary({required this.minute, this.nightsInRange});
 
-  /// The day value (`skinTempDeviationC`), the minute series spread and the
-  /// 30-night mean baseline.
+  /// The night against the usual (`skinTempDeviationC`) with its 30-night mean
+  /// as the baseline. The spread and the line are measured degrees Celsius.
   final MetricDaySummary minute;
 
   /// How many of the last 30 nights had a deviation inside plus or minus

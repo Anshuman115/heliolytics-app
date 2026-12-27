@@ -191,6 +191,12 @@ TodayFixture _putServices({DateTime? now, BandAlertsService? bandAlerts}) {
   Get.put<BandAlertsService>(alerts);
   Get.lazyPut<YouController>(() => YouFixture.loaded().build());
   final ask = AskFixture();
+  when(
+    () => fixture.sleepService.fetchScore(any()),
+  ).thenAnswer((_) async => throw noNetwork);
+  when(
+    () => fixture.activitiesService.fetchRange(any(), any()),
+  ).thenAnswer((_) async => const []);
   Get.put<AskService>(ask.service);
   Get.put<AiSettingsService>(ask.ai);
   return fixture;

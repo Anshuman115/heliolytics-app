@@ -4,13 +4,21 @@ import 'package:dio/dio.dart' show DioException;
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 
+import 'package:heliolytics/core/day_key.dart';
+import 'package:heliolytics/data/models/activity_metric.dart';
 import 'package:heliolytics/data/models/ai_chat.dart';
+import 'package:heliolytics/data/models/readiness_components.dart';
+import 'package:heliolytics/data/models/sleep_score.dart';
 import 'package:heliolytics/data/services/ai/ai_settings_service.dart';
 import 'package:heliolytics/data/services/ai/answer_events.dart';
 import 'package:heliolytics/data/services/ai/answer_feed.dart';
 import 'package:heliolytics/data/services/ai/ask_service.dart';
 import 'package:heliolytics/data/services/api/api_exception.dart';
 import 'package:heliolytics/data/services/api/connectivity_state.dart';
+import 'package:heliolytics/data/services/app/today_day_key_service.dart';
+import 'package:heliolytics/data/services/health/activities_service.dart';
+import 'package:heliolytics/data/services/health/daily_metrics_service.dart';
+import 'package:heliolytics/data/services/health/sleep_service.dart';
 
 /// Whether questions can be asked, and if not, why.
 enum AskGate {
@@ -33,6 +41,21 @@ enum AskGate {
   ready,
 }
 
+/// A question a new chat offers.
+enum AskStarter {
+  // These fit only some days.
+  lowRecovery,
+  goodRecovery,
+  shortSleep,
+  recentWorkout,
+
+  // These fit every day.
+  weekChange,
+  bestDays,
+  fitness,
+  tonight,
+}
+
 /// The chat on the Ask tab and the past chats.
 ///
 /// The server writes an answer on its own; this controller only follows it.
@@ -43,13 +66,46 @@ class AskController extends GetxController {
     required AskService ask,
     required AiSettingsService settings,
     required ConnectivityState connectivity,
+    required DailyMetricsService daily,
+    required SleepService sleep,
+    required ActivitiesService activities,
+    required TodayDayKeyService dayKey,
+    DateTime Function()? now,
   }) : _ask = ask,
        _settings = settings,
-       _connectivity = connectivity;
+       _connectivity = connectivity,
+       _daily = daily,
+       _sleep = sleep,
+       _activities = activities,
+       _dayKey = dayKey,
+       _now = now ?? DateTime.now;
+
+  static const int starterCount = 4;
+
+  /// How long ago a workout may have ended to be asked about.
+  static const Duration _recentWorkout = Duration(hours: 24);
+
+  /// The page does not wait longer than this to fit its questions to the day.
+  static const Duration _starterWait = Duration(seconds: 3);
+
+  static const List<AskStarter> _anyDay = [
+    AskStarter.weekChange,
+    AskStarter.bestDays,
+    AskStarter.fitness,
+    AskStarter.tonight,
+  ];
 
   final AskService _ask;
   final AiSettingsService _settings;
   final ConnectivityState _connectivity;
+  final DailyMetricsService _daily;
+  final SleepService _sleep;
+  final ActivitiesService _activities;
+  final TodayDayKeyService _dayKey;
+  final DateTime Function() _now;
+
+  /// The questions a new chat offers; null before the first read.
+  final Rxn<List<AskStarter>> starters = Rxn<List<AskStarter>>();
 
   /// Why the AI settings did not load.
   final Rxn<Object> settingsFailure = Rxn<Object>();
@@ -147,6 +203,7 @@ class AskController extends GetxController {
       if (connectionLost.value) checkAgain();
     });
     unawaited(loadSettings());
+    unawaited(loadStarters());
   }
 
   @override
@@ -167,8 +224,47 @@ class AskController extends GetxController {
     }
   }
 
+  /// Picks the questions that fit today, then fills up with ones that always
+  /// fit, starting at another one each day. What cannot be read is left out.
+  Future<void> loadStarters() async {
+    final today = _dayKey.today.value;
+    final (day, night, workouts) = await (
+      _orNull(_daily.fetchDay(today)),
+      _orNull(_sleep.fetchScore(today)),
+      _orNull(_activities.fetchRange(shiftDayKey(today, -1), today)),
+    ).wait;
+    final asleep = night?.factors
+        .where((factor) => factor.key == 'asleep')
+        .firstOrNull
+        ?.rating;
+    final since = _now().subtract(_recentWorkout);
+    final first = dayKeyToDate(today).day % _anyDay.length;
+    starters.value = [
+      if (day?.readinessBand == ReadinessBand.low) AskStarter.lowRecovery,
+      if (day?.readinessBand == ReadinessBand.good) AskStarter.goodRecovery,
+      if (asleep == SleepFactorRating.holdingBackALittle ||
+          asleep == SleepFactorRating.holdingBack)
+        AskStarter.shortSleep,
+      if (workouts?.any(
+            (workout) =>
+                workout.kind == ActivityKind.workout &&
+                workout.endedAt.isAfter(since),
+          ) ??
+          false)
+        AskStarter.recentWorkout,
+      ..._anyDay.skip(first),
+      ..._anyDay.take(first),
+    ].take(starterCount).toList();
+  }
+
+  Future<T?> _orNull<T>(Future<T> read) => read
+      .then<T?>((value) => value)
+      .timeout(_starterWait)
+      .catchError((Object _) => null);
+
   /// Reads again what failed, for a return to the tab.
   void retryFailed() {
+    if (blank) unawaited(loadStarters());
     if (settingsFailure.value != null) unawaited(loadSettings());
     if (connectionLost.value) checkAgain();
     final id = chatId.value;
@@ -261,6 +357,11 @@ class AskController extends GetxController {
   }
 
   void newChat() {
+    _clear();
+    unawaited(loadStarters());
+  }
+
+  void _clear() {
     _visit++;
     unawaited(_following?.cancel());
     _following = null;
@@ -278,7 +379,7 @@ class AskController extends GetxController {
   }
 
   Future<void> openChat(String id) async {
-    newChat();
+    _clear();
     final visit = _visit;
     chatId.value = id;
     chatLoading.value = true;

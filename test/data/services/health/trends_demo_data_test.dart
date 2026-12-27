@@ -20,6 +20,7 @@ const _assets = {
   'assets/fixtures/demo/daily-metrics.json': 'daily-metrics.json',
   'assets/fixtures/demo/metrics-series.json': 'metrics-series.json',
   'assets/fixtures/demo/metrics-hr.json': 'metrics-hr.json',
+  'assets/fixtures/demo/metrics-temperature.json': 'metrics-temperature.json',
   'assets/fixtures/demo/sleep.json': 'sleep.json',
 };
 
@@ -49,10 +50,9 @@ void main() {
 
         final tempDay = await service.tempDay(today);
         expect(tempDay.minute.value, 0.16);
-        expect(tempDay.minute.points, 412);
-        expect(tempDay.minute.average, closeTo(0.1, 0.01));
-        expect(tempDay.minute.min, -0.2);
-        expect(tempDay.minute.max, 0.4);
+        expect(tempDay.minute.points, 1415);
+        expect(tempDay.minute.min, inInclusiveRange(31, 32));
+        expect(tempDay.minute.max, inInclusiveRange(34, 36));
         expect(tempDay.nightsInRange, isNotNull);
 
         final heartRateDay = await service.heartRateDay(today);

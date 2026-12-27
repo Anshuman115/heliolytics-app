@@ -6,12 +6,14 @@ import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
+import 'package:heliolytics/modules/ask/controllers/ask_controller.dart';
 import 'package:heliolytics/modules/ask/views/ask_copy.dart';
 
-/// A new chat: what to ask here and four questions to start with.
+/// A new chat: what to ask here and the questions to start with.
 class AskWelcome extends StatelessWidget {
-  const AskWelcome({super.key, required this.onAsk});
+  const AskWelcome({super.key, required this.starters, required this.onAsk});
 
+  final List<AskStarter> starters;
   final ValueChanged<String> onAsk;
 
   @override
@@ -56,7 +58,7 @@ class AskWelcome extends StatelessWidget {
               ],
             ),
           ),
-          for (final question in AskCopy.starters)
+          for (final question in starters.map(AskCopy.starter))
             TdTap(
               onTap: () => onAsk(question),
               child: Container(
@@ -109,7 +111,7 @@ class AskWelcomeSkeleton extends StatelessWidget {
         const SizedBox(height: TdSize.sp10),
         const TdSkeleton(width: 160, height: 14, tone: SkeletonTone.dl),
         const SizedBox(height: TdSize.sp18),
-        for (final _ in AskCopy.starters)
+        for (var row = 0; row < AskController.starterCount; row++)
           const Padding(
             padding: EdgeInsets.only(bottom: TdSize.sp8),
             child: TdSkeleton(
