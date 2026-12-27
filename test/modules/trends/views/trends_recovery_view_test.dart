@@ -62,7 +62,10 @@ void main() {
     expect(find.text('86/100'), findsOneWidget);
     expect(find.text('Breathing'), findsOneWidget);
     expect(find.text('100/100'), findsOneWidget);
-    expect(find.text('Measured · HRV 52 ms · RHR 54 bpm'), findsOneWidget);
+    expect(
+      find.text('Strap measured · HRV 52 ms · RHR 54 bpm'),
+      findsOneWidget,
+    );
 
     expect(find.text('30-DAY BASELINE'), findsOneWidget);
     expect(find.text('68 avg'), findsOneWidget);

@@ -14,13 +14,14 @@ abstract final class StrapPartsCopy {
       ? '$label, not recorded'
       : '$label, score $value out of 100';
 
-  /// `Measured · HRV 62 ms · RHR 66 bpm`: the night's own readings, or null
-  /// when there are none.
+  /// `Strap measured · HRV 62 ms · RHR 66 bpm`: the strap's own readings of the
+  /// night, or null when there are none. They can differ a little from the
+  /// server's HRV and resting heart rate on the other pages.
   static String? measured({int? hrvMs, int? rhrBpm}) =>
       hrvMs == null && rhrBpm == null
       ? null
       : [
-          'Measured',
+          'Strap measured',
           if (hrvMs != null) 'HRV $hrvMs ms',
           if (rhrBpm != null) 'RHR $rhrBpm bpm',
         ].join(' \u00b7 ');

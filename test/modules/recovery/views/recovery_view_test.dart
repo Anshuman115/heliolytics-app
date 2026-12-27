@@ -191,7 +191,10 @@ void main() {
     expect(find.text('Resting HR'), findsOneWidget);
     expect(find.text('Breathing'), findsOneWidget);
     expect(find.text('89/100'), findsOneWidget);
-    expect(find.text('Measured · HRV 62 ms · RHR 66 bpm'), findsOneWidget);
+    expect(
+      find.text('Strap measured · HRV 62 ms · RHR 66 bpm'),
+      findsOneWidget,
+    );
     expect(find.text('Usual 71'), findsOneWidget);
     expect(find.text('Today 78'), findsOneWidget);
     expect(find.text('26 nights scored'), findsOneWidget);
