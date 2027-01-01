@@ -53,13 +53,7 @@ class AskAnswer extends StatelessWidget {
         if (answer.sources.isNotEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: TdSize.sp6),
-            child: Wrap(
-              spacing: TdSize.sp6,
-              runSpacing: TdSize.sp6,
-              children: [
-                for (final source in answer.sources) _SourceChip(source),
-              ],
-            ),
+            child: _Sources(answer.sources),
           ),
         if (_ending case final ending?)
           Padding(
@@ -199,6 +193,68 @@ class AskNotice extends StatelessWidget {
                 ),
             ],
           ),
+      ],
+    );
+  }
+}
+
+/// What the answer read. Several sources fold into one line, so they do not
+/// take more room than the answer.
+class _Sources extends StatefulWidget {
+  const _Sources(this.sources);
+
+  final List<AiSource> sources;
+
+  @override
+  State<_Sources> createState() => _SourcesState();
+}
+
+class _SourcesState extends State<_Sources> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.td;
+    final sources = widget.sources;
+    final chips = Wrap(
+      spacing: TdSize.sp6,
+      runSpacing: TdSize.sp6,
+      children: [for (final source in sources) _SourceChip(source)],
+    );
+    if (sources.length == 1) return chips;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: TdSize.sp8,
+      children: [
+        Semantics(
+          expanded: _open,
+          child: TdTap(
+            onTap: () => setState(() => _open = !_open),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: TdSize.sp4,
+              children: [
+                Flexible(
+                  child: Text(
+                    AskCopy.basedOn(sources.length),
+                    style: TextStyle(
+                      fontFamily: TdFont.fontSans,
+                      fontSize: TdSize.fsLabel,
+                      height: 17 / TdSize.fsLabel,
+                      color: colors.mut,
+                    ),
+                  ),
+                ),
+                Icon(
+                  _open ? TdIcons.chevronUp : TdIcons.chevronDown,
+                  size: 14,
+                  color: colors.mut,
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (_open) chips,
       ],
     );
   }

@@ -326,6 +326,9 @@ void main() {
         ],
       ),
     ]);
+    expect(find.text('Night'), findsNothing);
+    await tester.tap(find.text('Based on 2 readings'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Moon, 26 Dec'), warnIfMissed: false);
     await tester.pumpAndSettle();
     expect(find.text('Moon, 26 Dec'), findsOneWidget);
@@ -512,6 +515,11 @@ void main() {
       ),
     ]);
     unawaited(fixture.controller.openChat('c1'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.ensureVisible(find.text('Based on 2 readings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Based on 2 readings'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     await tester.tap(find.byIcon(TdIcons.history));
