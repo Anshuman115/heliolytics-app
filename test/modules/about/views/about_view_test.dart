@@ -58,7 +58,7 @@ void main() {
       expect(find.text('Helio Band ..A3F2'), findsOneWidget);
       expect(find.text('Updates'), findsOneWidget);
       expect(find.text('MADE WITH'), findsOneWidget);
-      expect(find.text('2026'), findsOneWidget);
+      expect(find.text('2027'), findsOneWidget);
       expect(find.text('Thirty Dots concept.'), findsOneWidget);
       expect(find.text('Flutter · Lucide · Space Grotesk'), findsOneWidget);
       expect(find.text('made for one strap'), findsOneWidget);
