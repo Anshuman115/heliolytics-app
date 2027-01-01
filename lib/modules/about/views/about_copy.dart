@@ -13,6 +13,11 @@ abstract final class AboutCopy {
   static const String updatesEntry = 'Updates';
   static String updateAvailable(String version) => '$version available';
 
+  static const String usageTitle = 'Share app usage';
+  static const String usageNote =
+      'Screens, sync results, errors and app version. '
+      'Never your health data.';
+
   static const String creditsCaption = 'MADE WITH';
   static const String creditsYear = '2026';
   static const String creditsTitle = 'Thirty Dots concept.';

@@ -6,6 +6,7 @@ import 'package:heliolytics/core/controllers/load_status.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/data/services/app/release_service.dart';
 import 'package:heliolytics/data/services/app/app_version_service.dart';
+import 'package:heliolytics/data/services/app/usage_service.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 
 /// The About states OpenPencil draws, named after its frame.
@@ -40,15 +41,18 @@ class AboutController extends GetxController {
     required AppVersionService version,
     required ReleaseService releases,
     required AuthKeyStorage auth,
+    required UsageService usage,
     required String platform,
   }) : _version = version,
        _releases = releases,
        _auth = auth,
+       _usage = usage,
        _platform = platform;
 
   final AppVersionService _version;
   final ReleaseService _releases;
   final AuthKeyStorage _auth;
+  final UsageService _usage;
   final String _platform;
 
   /// How the strap name read stands.
@@ -70,6 +74,14 @@ class AboutController extends GetxController {
     }
     return AboutPageState.about;
   }
+
+  /// Whether this build sends usage counts, so the switch has a job.
+  bool get canShareUsage => _usage.available;
+
+  /// Whether the user lets the app send usage counts.
+  bool get sharesUsage => _usage.shared.value;
+
+  Future<void> setSharesUsage(bool value) => _usage.setShared(value);
 
   /// The newer release's version, or null.
   String? get availableVersion => _releases.availableVersion;

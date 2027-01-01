@@ -78,10 +78,10 @@ object StrapChannels {
             }
         }
         MethodChannel(messenger, PHONE).setMethodCallHandler { call, result ->
-            if (call.method == "model") {
-                result.success("${Build.MANUFACTURER} ${Build.MODEL}")
-            } else {
-                result.notImplemented()
+            when (call.method) {
+                "model" -> result.success("${Build.MANUFACTURER} ${Build.MODEL}")
+                "androidVersion" -> result.success(Build.VERSION.RELEASE)
+                else -> result.notImplemented()
             }
         }
     }

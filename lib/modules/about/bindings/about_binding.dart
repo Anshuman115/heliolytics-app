@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/data/services/app/release_service.dart';
 import 'package:heliolytics/data/services/app/app_version_service.dart';
+import 'package:heliolytics/data/services/app/usage_service.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/modules/about/controllers/about_controller.dart';
 
@@ -19,6 +20,7 @@ class AboutBinding extends Bindings {
         version: Get.find<AppVersionService>(),
         releases: Get.find<ReleaseService>(),
         auth: Get.find<AuthKeyStorage>(),
+        usage: Get.find<UsageService>(),
         platform: _platformWord,
       ),
     );

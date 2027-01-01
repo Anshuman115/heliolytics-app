@@ -16,6 +16,7 @@ import 'package:heliolytics/routes/app_routes.dart';
 
 import '../support/getx_test_helpers.dart';
 import '../support/setup_state_support.dart';
+import '../support/usage_support.dart';
 import '../core/support/component_harness.dart';
 import '../modules/about/about_test_support.dart';
 import '../modules/updates/updates_test_support.dart';
@@ -37,6 +38,7 @@ void main() {
     Get.put<AppVersionService>(installedVersion());
     Get.put<ReleaseService>(FakeReleases());
     Get.put<AuthKeyStorage>(auth);
+    Get.put(testUsage());
     Get.put(setupStateFor(), permanent: true);
 
     final page = AppPages.pages.firstWhere(

@@ -73,6 +73,16 @@ void main() {
     expect(nav.tab.value, NavTab.you);
   });
 
+  test('tells which tab is on show, the first one included', () {
+    final shown = <NavTab>[];
+    final nav = Get.put(ShellNavController(onTab: shown.add));
+
+    nav.go(NavTab.ask);
+    nav.go(NavTab.ask);
+
+    expect(shown, [NavTab.today, NavTab.ask]);
+  });
+
   testWidgets('returning to a tab reads again only what failed', (
     tester,
   ) async {

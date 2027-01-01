@@ -101,6 +101,29 @@ void main() {
     });
   }
 
+  testWidgets('the usage switch starts on and turns sharing off', (
+    tester,
+  ) async {
+    final fixture = AboutFixture();
+    await _pump(tester, await fixture.loaded());
+
+    expect(find.textContaining('Never your health data.'), findsOneWidget);
+    expect(tester.widget<TdToggle>(find.byType(TdToggle)).value, isTrue);
+
+    await tester.tap(find.byType(TdToggle));
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<TdToggle>(find.byType(TdToggle)).value, isFalse);
+    expect(fixture.usage.shared.value, isFalse);
+  });
+
+  testWidgets('a build that sends nothing has no usage switch', (tester) async {
+    await _pump(tester, await AboutFixture(siteId: '').loaded());
+
+    expect(find.text('Share app usage'), findsNothing);
+    expect(find.text('MADE WITH'), findsOneWidget);
+  });
+
   testWidgets('no version known hides the figures but keeps the card', (
     tester,
   ) async {

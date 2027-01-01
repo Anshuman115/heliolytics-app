@@ -12,6 +12,7 @@ import 'package:heliolytics/modules/you/controllers/you_controller.dart';
 
 import '../modules/live_glance/live_glance_test_support.dart';
 import '../support/memory_settings.dart';
+import '../support/usage_support.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -21,6 +22,7 @@ void main() {
   test('the shell binding registers the tab, the glance and You', () {
     registerLiveGlanceServices();
     Get.put(CheckInPendingStorage(testSettings));
+    Get.put(testUsage());
     ShellBinding().dependencies();
 
     expect(Get.isRegistered<ShellNavController>(), isTrue);

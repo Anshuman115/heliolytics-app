@@ -10,6 +10,15 @@ const bool debugBuild = kDebugMode;
 /// `assets/fixtures/demo/`. Never on in a release or profile build.
 const bool demoMode = bool.fromEnvironment('HELIO_DEMO') && debugBuild;
 
+/// The Rybbit site the app's usage counts go to. Only the published release
+/// sets it, so a build made from the source sends nothing.
+const String usageSiteId = demoMode
+    ? ''
+    : String.fromEnvironment('HELIO_RYBBIT_SITE_ID');
+
+/// Where usage counts go: the maker's own Rybbit server.
+const String usageUrl = 'https://heartbeat.anshuman115.in/beat/track';
+
 const String _releaseApiOverride = String.fromEnvironment('HELIO_RELEASE_API');
 
 /// Where the update check asks. A debug build can point it at a local fake

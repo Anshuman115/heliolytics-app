@@ -73,6 +73,7 @@ import '../../../support/memory_settings.dart';
 import '../../ask/ask_test_support.dart';
 import '../../live_glance/live_glance_test_support.dart' show registerLiveGlanceServices;
 import '../../../support/test_server.dart';
+import '../../../support/usage_support.dart';
 import '../../journal/journal_test_support.dart';
 import '../../today/today_test_support.dart';
 import '../../you/you_test_support.dart';
@@ -134,6 +135,7 @@ TodayFixture _putServices({DateTime? now, BandAlertsService? bandAlerts}) {
   Get.put<MetricSeriesService>(series);
   Get.put<SleepService>(fixture.sleepService);
   Get.put(GoalsService(testServer()));
+  Get.put(testUsage());
   Get.put<ActivitiesService>(fixture.activitiesService);
   Get.put<ProfileService>(fixture.profile);
   Get.put(

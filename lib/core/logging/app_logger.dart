@@ -57,11 +57,13 @@ class AppLogger {
         details.stack ?? StackTrace.current,
         'flutter_error',
       );
+      onUncaught?.call(details.exception, details.stack);
       log(details.exceptionAsString(), tag: 'flutter_error');
       FlutterError.presentError(details);
     };
     PlatformDispatcher.instance.onError = (error, stack) {
       _talker.handle(error, stack, 'platform_error');
+      onUncaught?.call(error, stack);
       log('$error\n$stack', tag: 'platform_error');
       return true;
     };
@@ -77,6 +79,9 @@ class AppLogger {
 
   final LogFileStore _store;
   late final Talker _talker;
+
+  /// Also told of every error nothing caught.
+  void Function(Object error, StackTrace? stack)? onUncaught;
 
   /// Exposed for the App Logs settings screen and existing callers.
   Talker get talker => _talker;
