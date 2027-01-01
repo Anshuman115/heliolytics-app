@@ -14,7 +14,7 @@ abstract final class AboutCopy {
   static String updateAvailable(String version) => '$version available';
 
   static const String creditsCaption = 'MADE WITH';
-  static const String creditsYear = '2026';
+  static const String creditsYear = '2027';
   static const String creditsTitle = 'Thirty Dots concept.';
   static const String creditsSub = 'Flutter · Lucide · Space Grotesk';
 
