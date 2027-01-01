@@ -64,9 +64,13 @@ jobs:
       - name: Test
         run: flutter test
 
+      # RYBBIT_SITE_ID is a repository variable. Without it the app counts nothing.
       - name: Build
+        env:
+          RYBBIT_SITE_ID: ${{ vars.RYBBIT_SITE_ID }}
         run: |
-          flutter build apk --release --split-per-abi --target-platform android-arm64,android-arm
+          flutter build apk --release --split-per-abi --target-platform android-arm64,android-arm \
+            --dart-define="HELIO_RYBBIT_SITE_ID=$RYBBIT_SITE_ID"
           mkdir dist
           cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk dist/heliolytics-arm64.apk
           cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk dist/heliolytics-arm32.apk

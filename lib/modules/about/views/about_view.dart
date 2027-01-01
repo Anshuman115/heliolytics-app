@@ -1,5 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -12,8 +14,8 @@ import 'package:heliolytics/modules/about/views/about_copy.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 
 /// You and settings, About (Y12): the brand dots, the brand wordmark, the
-/// installed version, the app card with the way into Updates, and the
-/// credits card.
+/// installed version, the app card with the way into Updates, the usage
+/// switch, and the credits card.
 class AboutView extends GetView<AboutController> {
   const AboutView({super.key});
 
@@ -45,6 +47,25 @@ class AboutView extends GetView<AboutController> {
               ),
             ),
             _AppCard(controller: controller),
+            if (controller.canShareUsage)
+              TdCard(
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(
+                  TdSize.sp12,
+                  TdSize.sp16,
+                  TdSize.sp12,
+                  TdSize.sp18,
+                ),
+                child: TdSwitchRow(
+                  title: AboutCopy.usageTitle,
+                  subtitle: AboutCopy.usageNote,
+                  value: controller.sharesUsage,
+                  onChanged: (value) =>
+                      unawaited(controller.setSharesUsage(value)),
+                  dense: true,
+                  wrap: true,
+                ),
+              ),
             const _CreditsCard(),
             const Align(
               alignment: Alignment.centerLeft,

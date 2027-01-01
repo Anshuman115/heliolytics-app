@@ -64,6 +64,7 @@ import 'package:heliolytics/routes/app_pages.dart';
 import 'package:heliolytics/routes/app_routes.dart';
 import 'package:heliolytics/routes/middlewares/setup_gate_middleware.dart';
 import 'package:heliolytics/routes/notification_tap.dart';
+import 'package:heliolytics/routes/usage_observer.dart';
 import 'package:heliolytics/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/data/services/strap/battery/battery_history_service.dart';
 import 'package:heliolytics/data/services/strap/wear/wear_segments_service.dart';
@@ -111,6 +112,7 @@ import 'package:heliolytics/data/services/app/app_version_service.dart';
 import 'package:heliolytics/core/lifecycle/first_shown.dart';
 import 'package:heliolytics/data/services/app/today_day_key_service.dart';
 import 'package:heliolytics/data/services/app/release_service.dart';
+import 'package:heliolytics/data/services/app/usage_service.dart';
 import 'package:heliolytics/data/services/profile/user_profile_storage.dart';
 import 'package:heliolytics/data/services/setup/setup_permissions.dart';
 import 'package:heliolytics/data/services/notifications/notification_permission.dart';
@@ -437,6 +439,18 @@ Future<void> main([List<String> args = const <String>[]]) async {
   });
   Get.put(userProfile, permanent: true);
   Get.put(await AppVersionService().init(), permanent: true);
+  final usage = Get.put(
+    UsageService(
+      settings: settings,
+      version: Get.find<AppVersionService>(),
+      androidVersion: phone.androidVersion,
+    ),
+    permanent: true,
+  );
+  AppLogger.instance.onUncaught = usage.uncaughtError;
+  ever(syncOrchestrator.run, (run) {
+    if (run.hasEnded) usage.syncEnded(run.outcome!);
+  });
   Get.put(SportHistoryStorage(settings), permanent: true);
   final workoutSetups = Get.put(WorkoutSetupStorage(settings), permanent: true);
   Get.put(
@@ -611,6 +625,9 @@ GetMaterialApp buildApp({required ThemeMode themeMode, Widget? home}) {
     home: home,
     initialRoute: home == null ? AppPages.initial : null,
     getPages: home == null ? AppPages.pages : null,
+    navigatorObservers: [
+      if (home == null) UsageObserver(Get.find<UsageService>()),
+    ],
   );
 }
 

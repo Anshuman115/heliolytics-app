@@ -20,6 +20,7 @@ class TdSwitchRow extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.dense = false,
+    this.wrap = false,
   });
 
   final String title;
@@ -31,17 +32,20 @@ class TdSwitchRow extends StatelessWidget {
   /// default is at least 39 px.
   final bool dense;
 
+  /// Lets the text of a [dense] row take more than one line.
+  final bool wrap;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
     final large = tdLargeText(context);
-    final oneLine = dense && !large;
+    final oneLine = dense && !large && !wrap;
     final titleSize = dense ? TdSize.fsBodyLg : TdSize.fsTitleSm;
     final titleLine = dense ? 19.0 : 20.0;
     final subtitleSize = dense ? TdSize.fsCaption : TdSize.fsSm;
     final subtitleLine = dense ? 14.0 : 15.0;
     final row = Row(
-      spacing: large ? TdSize.sp12 : 0,
+      spacing: large || wrap ? TdSize.sp12 : 0,
       children: [
         Expanded(
           child: Column(

@@ -19,10 +19,24 @@ import 'package:heliolytics/routes/app_routes.dart';
 ///
 /// The shell's tabs are Today, Trends, Ask and You.
 class ShellNavController extends GetxController {
+  ShellNavController({this.onTab});
+
+  /// Told the tab on show, at the start and on every change.
+  final void Function(NavTab tab)? onTab;
+
   final trends = TrendsBinding();
 
   /// The selected bottom-nav tab.
   final tab = NavTab.today.obs;
+
+  @override
+  void onInit() {
+    super.onInit();
+    final onTab = this.onTab;
+    if (onTab == null) return;
+    onTab(tab.value);
+    ever(tab, onTab);
+  }
 
   /// Selects [next] on the tab in place, for a tap on the nav.
   void go(NavTab next) {

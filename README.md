@@ -57,7 +57,7 @@ The [browser dashboard](https://dashboard-heliolytics.anshuman115.in) shows the 
 
 ## Privacy
 
-Your health data goes to your own server. The server sign-in and strap key are kept in the phone's secure storage, and the app only accepts https addresses. The route map draws tiles from [OpenFreeMap](https://openfreemap.org), which sees the map area you view but not your route. The update check asks GitHub for the newest release and sends nothing about you.
+Your health data goes to your own server. The server sign-in and strap key are kept in the phone's secure storage, and the app only accepts https addresses. The route map draws tiles from [OpenFreeMap](https://openfreemap.org), which sees the map area you view but not your route. The update check asks GitHub for the newest release and sends nothing about you. The app also counts how it is used, without your health data; see [App usage](#app-usage).
 
 ## Development
 
@@ -76,7 +76,7 @@ To use a server on your computer, run `adb reverse tcp:8080 tcp:8080` and enter 
 1. Raise `version` in `pubspec.yaml` and merge to `main`.
 2. Tag `main` with the same version, for example `v1.0.3`, and push the tag.
 
-GitHub Actions then builds and publishes `heliolytics-arm64.apk` and `heliolytics-arm32.apk`. It needs two repository secrets, `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD`, for a PKCS12 keystore with the key alias `heliolytics`. Back up the keystore: without it, no phone can update.
+GitHub Actions then builds and publishes `heliolytics-arm64.apk` and `heliolytics-arm32.apk`. The repository variable `RYBBIT_SITE_ID` turns on [app usage](#app-usage); without it the app sends none. It needs two repository secrets, `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD`, for a PKCS12 keystore with the key alias `heliolytics`. Back up the keystore: without it, no phone can update.
 
 </details>
 
@@ -84,6 +84,15 @@ GitHub Actions then builds and publishes `heliolytics-arm64.apk` and `heliolytic
 
 - [heliolytics](https://github.com/Anshuman115/heliolytics): the server
 - [heliolytics-web](https://github.com/Anshuman115/heliolytics-web): the website and the dashboard
+
+## App usage
+
+The released app tells me how it is used, so I can see what is worth improving and where it breaks. This is on by default. Turn it off in **You > About > Share app usage**.
+
+- **Sent:** the screens you open, whether a sync worked, the type of an error and where in the code it happened, the app version, the Android version, and a random number made at install, so one phone counts once. Turning it off deletes that number.
+- **Never sent:** health values, dates or workouts you look at, strap details, your server address, your location, or anything you type.
+
+It goes to a [Rybbit](https://github.com/rybbit-io/rybbit) server I run, not to another company. Rybbit works out a rough area, such as the city, from the internet address and does not store the address. An app you build from this source sends nothing.
 
 ## License
 
