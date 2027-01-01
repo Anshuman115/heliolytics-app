@@ -6,6 +6,7 @@ export 'td_banner.dart';
 export 'td_brand_mark.dart';
 export 'td_button.dart';
 export 'td_button_pair.dart';
+export 'td_disclosure.dart';
 export 'td_dot.dart';
 export 'td_grab_handle.dart';
 export 'td_hand_note.dart';

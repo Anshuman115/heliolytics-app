@@ -5,7 +5,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import 'package:heliolytics/core/theme/day_tone.dart';
 import 'package:heliolytics/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/core/widgets/components/components.dart';
 import 'package:heliolytics/core/widgets/td_icons.dart';
@@ -68,7 +67,7 @@ class AiForm extends StatelessWidget {
               else
                 _connection(),
               if (!onPlan || controller.chatGptReady) _model(context, onPlan),
-              if (controller.serviceId.value == 'custom') _advanced(context),
+              if (controller.serviceId.value == 'custom') _advanced(),
             ],
           ),
         ),
@@ -221,26 +220,15 @@ class AiForm extends StatelessWidget {
     );
   }
 
-  Widget _advanced(BuildContext context) {
+  Widget _advanced() {
     final open = controller.advancedOpen.value;
     final stored = controller.storedHeaders;
     return AiCard(
       children: [
-        Semantics(
+        TdDisclosure(
+          label: const AiText.title(AiSettingsCopy.advanced),
           expanded: open,
-          child: TdTap(
-            onTap: controller.advancedOpen.toggle,
-            child: Row(
-              children: [
-                const Expanded(child: AiText.title(AiSettingsCopy.advanced)),
-                Icon(
-                  open ? TdIcons.chevronUp : TdIcons.chevronDown,
-                  size: 18,
-                  color: context.td.mut,
-                ),
-              ],
-            ),
-          ),
+          onTap: controller.advancedOpen.toggle,
         ),
         if (open) ...[
           const AiText.body(AiSettingsCopy.headersBody),

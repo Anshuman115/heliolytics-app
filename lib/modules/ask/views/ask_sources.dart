@@ -14,6 +14,7 @@ import 'package:heliolytics/routes/app_routes.dart';
 const Map<String, String Function(String dayKey)> _dayPages = {
   'steps': Routes.steps,
   'regularity': Routes.regularity,
+  'sleepWithNapsMins': Routes.night,
   'sleepDeepMins': Routes.night,
   'sleepRemMins': Routes.night,
 };
