@@ -326,8 +326,15 @@ void main() {
         ],
       ),
     ]);
+    final toggle = find.text('Based on 2 sources');
     expect(find.text('Night'), findsNothing);
-    await tester.tap(find.text('Based on 2 readings'));
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(find.text('Night'), findsOneWidget);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(find.text('Night'), findsNothing);
+    await tester.tap(toggle);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Moon, 26 Dec'), warnIfMissed: false);
     await tester.pumpAndSettle();
@@ -517,9 +524,9 @@ void main() {
     unawaited(fixture.controller.openChat('c1'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    await tester.ensureVisible(find.text('Based on 2 readings'));
+    await tester.ensureVisible(find.text('Based on 2 sources'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Based on 2 readings'));
+    await tester.tap(find.text('Based on 2 sources'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     await tester.tap(find.byIcon(TdIcons.history));

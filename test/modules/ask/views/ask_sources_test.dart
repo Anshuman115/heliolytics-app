@@ -56,6 +56,8 @@ void main() {
       _source('metric', metric: 'steps'): Routes.steps(_to),
       _source('trend', metric: 'regularity'): Routes.regularity(_to),
       _source('metric', metric: 'sleepDeepMins'): Routes.night(_to),
+      _source('metric', metric: 'sleepWithNapsMins'): Routes.night(_to),
+      _source('trend', metric: 'sleepWithNapsMins'): Routes.night(_to),
     };
     for (final MapEntry(key: source, value: route) in pages.entries) {
       sourceOpener(source)!();

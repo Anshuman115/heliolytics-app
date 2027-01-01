@@ -145,6 +145,13 @@ class AskAnswerText extends StatelessWidget {
   }
 }
 
+TextStyle _hintStyle(BuildContext context) => TextStyle(
+  fontFamily: TdFont.fontSans,
+  fontSize: TdSize.fsLabel,
+  height: 17 / TdSize.fsLabel,
+  color: context.td.mut,
+);
+
 /// A sentence that says why there is no more, and the way on.
 class AskNotice extends StatelessWidget {
   const AskNotice({
@@ -164,21 +171,12 @@ class AskNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.td;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: TdSize.sp8,
       children: [
-        Text(
-          text,
-          style: TextStyle(
-            fontFamily: TdFont.fontSans,
-            fontSize: TdSize.fsLabel,
-            height: 17 / TdSize.fsLabel,
-            color: colors.mut,
-          ),
-        ),
+        Text(text, style: _hintStyle(context)),
         if (action case final label? when onAction != null)
           Wrap(
             spacing: TdSize.sp8,
@@ -214,47 +212,27 @@ class _SourcesState extends State<_Sources> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.td;
     final sources = widget.sources;
-    final chips = Wrap(
-      spacing: TdSize.sp6,
-      runSpacing: TdSize.sp6,
-      children: [for (final source in sources) _SourceChip(source)],
-    );
-    if (sources.length == 1) return chips;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: TdSize.sp8,
       children: [
-        Semantics(
-          expanded: _open,
-          child: TdTap(
-            onTap: () => setState(() => _open = !_open),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: TdSize.sp4,
-              children: [
-                Flexible(
-                  child: Text(
-                    AskCopy.basedOn(sources.length),
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsLabel,
-                      height: 17 / TdSize.fsLabel,
-                      color: colors.mut,
-                    ),
-                  ),
-                ),
-                Icon(
-                  _open ? TdIcons.chevronUp : TdIcons.chevronDown,
-                  size: 14,
-                  color: colors.mut,
-                ),
-              ],
+        if (sources.length > 1)
+          TdDisclosure(
+            inline: true,
+            label: Text(
+              AskCopy.basedOn(sources.length),
+              style: _hintStyle(context),
             ),
+            expanded: _open,
+            onTap: () => setState(() => _open = !_open),
           ),
-        ),
-        if (_open) chips,
+        if (sources.length == 1 || _open)
+          Wrap(
+            spacing: TdSize.sp6,
+            runSpacing: TdSize.sp6,
+            children: [for (final source in sources) _SourceChip(source)],
+          ),
       ],
     );
   }
