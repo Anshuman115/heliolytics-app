@@ -45,6 +45,8 @@ abstract final class AskCopy {
     return 'Reading $name';
   }
 
+  static String basedOn(int sources) => 'Based on $sources readings';
+
   static const String copyAnswer = 'copy the answer';
   static const String copied = 'Answer copied';
   static const String retry = 'Retry';
